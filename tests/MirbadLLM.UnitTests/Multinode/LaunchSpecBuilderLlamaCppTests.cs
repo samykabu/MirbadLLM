@@ -499,6 +499,67 @@ public sealed class LaunchSpecBuilderLlamaCppTests
     }
 
     [Fact]
+    public void TensorFoldContainer_UsesPerSlotContextAndTheExternalDraft()
+    {
+        var model = ContainerModel(RuntimeKind.TensorFold) with
+        {
+            MaxModelLen = 262_144,
+            MaxNumSeqs = 8,
+            KvCacheDtype = "fp8",
+            Speculative = new SpeculativeDecoding("DFLASH2", 0) { DraftModel = "/models/inkling-draft" },
+            Container = new ContainerRuntimeSettings
+            {
+                Image = "tensorfold-inkling2:c4-dc2ca8a",
+                ExtraArgs = ["--max-tokens", "32768", "--thinking", "--vision"],
+                Env = new Dictionary<string, string> { ["TF_INKLING2_ATTN_FP8"] = "1" },
+            },
+        };
+
+        var spec = LaunchSpecBuilder.Build(model, ContainerNode(), "unused", 120, false,
+            nodeFeatures: [AgentFeatures.RuntimeTensorFoldContainer]).Spec;
+
+        Assert.Equal(
+            ["tensorfold-native", "serve", "/models/repo/model", "--name", "served", "--host", "0.0.0.0", "--port", "8000",
+                "--context", "262144", "--parallel", "8", "--kv-cache", "fp8", "--drafter", "/models/inkling-draft",
+                "--max-tokens", "32768", "--thinking", "--vision"], spec.Argv);
+        Assert.Equal("/health", spec.HealthPath);
+        Assert.True(spec.IpcHost);
+        Assert.Contains(spec.Mounts, m => m.Volume == LogicalVolumes.Models && m.ReadOnly);
+        Assert.Equal("1", spec.Env["TF_INKLING2_ATTN_FP8"]);
+
+        var launch = new LaunchConfig { Runtime = model.Runtime, Image = spec.Image, Argv = spec.Argv };
+        Assert.Empty(MirbadLLM.Web.SettingChanges.AllRestartNeeded(ContainerRuntimeArgsParser.Parse(launch, model), model));
+
+        var bundled = model with { Speculative = new SpeculativeDecoding("dspark", 0) };
+        var dspark = LaunchSpecBuilder.Build(bundled, ContainerNode(), "unused", 120, false,
+            nodeFeatures: [AgentFeatures.RuntimeTensorFoldContainer]).Spec;
+        Assert.Equal(["--drafter", "/models/repo/model"], dspark.Argv.SkipWhile(a => a != "--drafter").Take(2));
+
+        var off = LaunchSpecBuilder.Build(model with { Speculative = null }, ContainerNode(), "unused", 120, false,
+            nodeFeatures: [AgentFeatures.RuntimeTensorFoldContainer]).Spec;
+        Assert.Contains("--no-drafts", off.Argv);
+        Assert.Throws<NotSupportedException>(() => LaunchSpecBuilder.Build(model, ContainerNode(), "unused", 120, false,
+            nodeFeatures: [AgentFeatures.RuntimeSglangContainer]));
+    }
+
+    [Theory]
+    [InlineData("--parallel=8")]
+    [InlineData("--drafter")]
+    [InlineData("--kv-cache")]
+    public void TensorFoldContainer_RefusesOverridingManagedArguments(string arg) =>
+        Assert.NotNull(LaunchSpecBuilder.ContainerExtraArgProblem(RuntimeKind.TensorFold, [arg]));
+
+    [Fact]
+    public void TensorFoldContainer_RefusesADraftOutsideTheModelsMount()
+    {
+        var model = ContainerModel(RuntimeKind.TensorFold) with
+        {
+            Speculative = new SpeculativeDecoding("dflash2", 0) { DraftModel = "/models/../draft" },
+        };
+        Assert.Contains("separate draft model folder", TensorFoldArgs.Problem(model), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void SglangContainer_KeepsHealthChecksFromQueueing_UnlessTheModelSaysOtherwise()
     {
         var model = ContainerModel(RuntimeKind.Sglang) with { Container = new ContainerRuntimeSettings { Image = "lmsysorg/sglang:1" } };

@@ -239,6 +239,45 @@ public sealed class McpEndpointTests : IDisposable
     }
 
     [Fact]
+    public async Task TensorFold_DeploysWithAPinnedDraft_AndSwitchesToBundledDrafter()
+    {
+        using var client = Client();
+        string key = await NodeReporting(Capabilities(new RuntimeCapability
+        {
+            Kind = RuntimeKind.TensorFold,
+            Delivery = LaunchDelivery.Container,
+            Available = true,
+        }));
+        const string DraftRevision = "4f9088ea66c21f2b99ed657d1941c306b03e84d2";
+
+        string deployed = await CallTool(client, key, "mirbad_deploy_model", new
+        {
+            modelId = "inkling-tf", servedName = "inkling-tf", repoId = "thinkingmachines/Inkling-2-Mini", folder = "inkling",
+            nodeId = "dgx", runtime = "tensorfold", image = "tensorfold-inkling2:c4-dc2ca8a",
+            contextSize = 262_144, parallelSlots = 8, kvCacheDtype = "fp8", speculativeMethod = "dflash2",
+            draftRepoId = "incoai/Inkling-2-Mini-DFlash2", draftFolder = "inkling-draft", draftRevision = DraftRevision,
+        });
+
+        Assert.DoesNotContain("\"isError\":true", deployed, StringComparison.Ordinal);
+        var model = (await Models().GetAsync("inkling-tf"))!;
+        Assert.Equal(RuntimeKind.TensorFold, model.Runtime);
+        Assert.Equal((262_144, 8, "fp8"), (model.MaxModelLen, model.MaxNumSeqs, model.KvCacheDtype));
+        Assert.Equal(("dflash2", 0, "/models/inkling-draft"),
+            (model.Speculative!.Method, model.Speculative.NumSpeculativeTokens, model.Speculative.DraftModel));
+        Assert.Equal(DraftRevision, model.Sources[1].Revision);
+
+        string updated = await CallTool(client, key, "mirbad_update_model", new
+        {
+            modelId = model.Id, parallelSlots = 4, speculativeMethod = "dspark",
+        });
+        Assert.DoesNotContain("\"isError\":true", updated, StringComparison.Ordinal);
+        model = (await Models().GetAsync(model.Id))!;
+        Assert.Equal(4, model.MaxNumSeqs);
+        Assert.Equal("dspark", model.Speculative!.Method);
+        Assert.Null(model.Speculative.DraftModel);
+    }
+
+    [Fact]
     public async Task DeployAndUpdate_RefuseLlamaCppSizingOnVllm()
     {
         using var client = Client();
@@ -444,8 +483,9 @@ public sealed class McpEndpointTests : IDisposable
 
         using var connected = await Post(client, Initialize(), key);
         string instructions = await connected.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
-        Assert.Contains("speculative decoding on vllm, sglang, mlx and llamacpp, never on nim", instructions, StringComparison.Ordinal);
-        Assert.Contains("llamacpp takes only a draft GGUF, draftFolder with draftFile", instructions, StringComparison.Ordinal);
+        Assert.Contains("Speculative decoding is available on vllm, sglang, mlx, llamacpp and tensorfold.", instructions, StringComparison.Ordinal);
+        Assert.Contains("llamacpp takes a draft GGUF with draftFolder and draftFile", instructions, StringComparison.Ordinal);
+        Assert.Contains("tensorfold takes speculativeMethod dflash2 with draftFolder, or dspark for the bundled drafter", instructions, StringComparison.Ordinal);
         Assert.Contains("depends on the runtime's image and the drafter", instructions.Replace("\\u0027", "'", StringComparison.Ordinal), StringComparison.Ordinal);
 
         string plain = await CallTool(client, key, "mirbad_deploy_model", new { modelId = "plain", servedName = "p", repoId = "org/p", folder = "p", nodeId = "dgx" });

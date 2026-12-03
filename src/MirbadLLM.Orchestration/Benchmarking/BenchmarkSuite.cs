@@ -62,7 +62,7 @@ public sealed class BenchmarkSuite(
     {
         ArgumentNullException.ThrowIfNull(target);
         // A runtime with a fixed number of slots gets levels up to them; SGLang and NIM queue the rest, and that load is worth measuring.
-        if (target.Runtime is not (RuntimeKind.LlamaCpp or RuntimeKind.Mlx))
+        if (target.Runtime is not (RuntimeKind.LlamaCpp or RuntimeKind.Mlx or RuntimeKind.TensorFold))
         {
             return options.Levels;
         }
@@ -989,12 +989,15 @@ public sealed class BenchmarkSuite(
         return doc.RootElement.Clone();
     }
 
-    /// <summary>The concurrency levels of a v2 benchmark: 1, 16 and the configuration's max num seqs (capped).</summary>
+    /// <summary>The concurrency levels of a v2 benchmark, with a slot cap for TensorFold.</summary>
     public IReadOnlyList<int> WorkloadLevels(BenchmarkTarget target)
     {
         ArgumentNullException.ThrowIfNull(target);
-        return options.WorkloadLevels
-            .Append(Math.Min(target.MaxNumSeqs, options.MaxConcurrency))
+        int slots = Math.Min(target.MaxNumSeqs, options.MaxConcurrency);
+        var levels = target.Runtime == RuntimeKind.TensorFold
+            ? options.WorkloadLevels.Concat(LlamaCppChatLevels).Where(n => n <= slots)
+            : options.WorkloadLevels;
+        return levels.Append(slots)
             .Where(n => n > 0)
             .Distinct()
             .Order()

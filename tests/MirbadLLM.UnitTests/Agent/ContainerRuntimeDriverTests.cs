@@ -531,6 +531,30 @@ public sealed class ContainerRuntimeDriverTests
     // ------------------------------------------------------------ ports
 
     [Fact]
+    public async Task TensorFoldLaunch_UsesRecipeUlimitsAndRegistersTheRuntime()
+    {
+        var h = new Harness();
+        var spec = SpecFor(Saved) with
+        {
+            Runtime = RuntimeKind.TensorFold,
+            Image = "tensorfold-inkling2:c4-dc2ca8a",
+            Argv = ["tensorfold-native", "serve", "/models/inkling", "--host", "0.0.0.0", "--port", "8000"],
+        };
+
+        await h.LaunchAsync(LaunchMode.EnsureStarted, spec);
+
+        var body = h.Docker.CreateBodies.Single();
+        Assert.Equal("tensorfold", body["Labels"]![ContainerLabels.Runtime]!.GetValue<string>());
+        var host = body["HostConfig"]!;
+        Assert.Equal("host", host["IpcMode"]!.GetValue<string>());
+        Assert.Equal("memlock", host["Ulimits"]![0]!["Name"]!.GetValue<string>());
+        Assert.Equal(-1, host["Ulimits"]![0]!["Hard"]!.GetValue<int>());
+        Assert.Equal("stack", host["Ulimits"]![1]!["Name"]!.GetValue<string>());
+        Assert.Equal(67_108_864, host["Ulimits"]![1]!["Soft"]!.GetValue<int>());
+        Assert.Equal(RuntimeKind.TensorFold, (await h.Driver.GetAsync("m1"))!.Runtime);
+    }
+
+    [Fact]
     public async Task Ports_ComeFromTheInjectedAllocator_WhenTheLaunchCarriesNone()
     {
         var h = new Harness();

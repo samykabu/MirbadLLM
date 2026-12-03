@@ -37,7 +37,8 @@ else if (Node is not null)
     bool offerMlx = mlx is not null || IsMlx;
     bool offerSglang = Node.RuntimeKinds.Contains(RuntimeKind.Sglang) || IsSglang;
     bool offerNim = Node.RuntimeKinds.Contains(RuntimeKind.Nim) || IsNim;
-    bool offerChoice = offerLlamaCpp || offerMlx || offerSglang || offerNim;
+    bool offerTensorFold = Node.RuntimeKinds.Contains(RuntimeKind.TensorFold) || IsTensorFold;
+    bool offerChoice = offerLlamaCpp || offerMlx || offerSglang || offerNim || offerTensorFold;
     <div class="field">
         <FieldHelp Label="Runtime" For="placement-runtime" ShowLabel="false" Help="@(offerMlx ? MlxFieldHelp.Runtime : offerLlamaCpp ? LlamaCppFieldHelp.Runtime : ModelFieldHelp.Runtime)">
             <Leading><span class="field-label" id="placement-runtime-label">Runtime</span></Leading>
@@ -82,6 +83,14 @@ else if (Node is not null)
                         SGLang
                     </label>
                 }
+                @if (offerTensorFold)
+                {
+                    <label class="segmented-option @(RuntimeLocked && !IsTensorFold ? "segmented-option--disabled" : null)">
+                        <input type="radio" name="placement-runtime" value="tensorfold" data-testid="placement-runtime-tensorfold"
+                               checked="@IsTensorFold" disabled="@(RuntimeLocked && !IsTensorFold)" @onchange="() => SetRuntimeAsync(RuntimeKind.TensorFold)" />
+                        TensorFold
+                    </label>
+                }
                 @if (offerNim)
                 {
                     <label class="segmented-option @(RuntimeLocked && !IsNim ? "segmented-option--disabled" : null)">
@@ -106,6 +115,10 @@ else if (Node is not null)
                 else if (IsSglang)
                 {
                     <span>SGLang serves an OpenAI-compatible endpoint in a Linux container on @Node.Id.</span>
+                }
+                else if (IsTensorFold)
+                {
+                    <span>TensorFold serves an OpenAI-compatible endpoint from a CUDA container on @Node.Id.</span>
                 }
                 else if (IsNim)
                 {
@@ -132,6 +145,11 @@ else if (Node is not null)
                     if (offerNim)
                     {
                         others.Add("NIM");
+                    }
+
+                    if (offerTensorFold)
+                    {
+                        others.Add("TensorFold");
                     }
 
                     <span>@Node.Id also runs @UiFormat.JoinNames(others, "and").</span>
@@ -173,8 +191,8 @@ else if (Node is not null)
     /// </summary>
     public static bool Offers(PlacementNode? node, RuntimeKind runtime) =>
         node is not null && (LlamaCppEditing.Runtime(node) is not null || MlxEditing.Runtime(node) is not null ||
-            node.RuntimeKinds.Contains(RuntimeKind.Sglang) || node.RuntimeKinds.Contains(RuntimeKind.Nim) ||
-            runtime is RuntimeKind.LlamaCpp or RuntimeKind.Mlx or RuntimeKind.Sglang or RuntimeKind.Nim);
+            node.RuntimeKinds.Contains(RuntimeKind.Sglang) || node.RuntimeKinds.Contains(RuntimeKind.Nim) || node.RuntimeKinds.Contains(RuntimeKind.TensorFold) ||
+            runtime is RuntimeKind.LlamaCpp or RuntimeKind.Mlx or RuntimeKind.Sglang or RuntimeKind.Nim or RuntimeKind.TensorFold);
 
     private bool IsLlamaCpp => Runtime == RuntimeKind.LlamaCpp;
 
@@ -183,6 +201,8 @@ else if (Node is not null)
     private bool IsSglang => Runtime == RuntimeKind.Sglang;
 
     private bool IsNim => Runtime == RuntimeKind.Nim;
+
+    private bool IsTensorFold => Runtime == RuntimeKind.TensorFold;
 
     /// <summary>An existing model keeps its runtime (its settings belong to it); a new one picks it.</summary>
     private bool RuntimeLocked => !IsNew;

@@ -150,7 +150,7 @@ public sealed partial class PlacementValidator : IModelDefinitionValidator
         bool mlx = proposed.Runtime == RuntimeKind.Mlx && proposed.Mlx is not null;
         bool sglangSpeculative = proposed.Runtime == RuntimeKind.Sglang && proposed.Speculative is not null;
         // Like llama.cpp's and MLX's: otherwise a cleared image or a reserved flag saves fine and only fails at the next start.
-        bool sharedContainer = proposed.Runtime is RuntimeKind.Sglang or RuntimeKind.Nim;
+        bool sharedContainer = proposed.Runtime is RuntimeKind.Sglang or RuntimeKind.Nim or RuntimeKind.TensorFold;
         if (mustValidate || llamaCpp || mlx || sharedContainer)
         {
             var problems = new List<PlacementProblem>();
@@ -557,7 +557,7 @@ public sealed partial class PlacementValidator : IModelDefinitionValidator
 
     private static void CheckContainerSettings(ModelDefinition model, List<PlacementProblem> problems)
     {
-        bool sharedContainer = model.Runtime is RuntimeKind.Sglang or RuntimeKind.Nim;
+        bool sharedContainer = model.Runtime is RuntimeKind.Sglang or RuntimeKind.Nim or RuntimeKind.TensorFold;
         if (sharedContainer && model.Container is null)
         {
             problems.Add(new PlacementProblem(
@@ -598,6 +598,11 @@ public sealed partial class PlacementValidator : IModelDefinitionValidator
             problems.Add(new PlacementProblem(PlacementProblemCodes.ContainerSettingsInvalid, argProblem));
         }
 
+        if (model.Runtime == RuntimeKind.TensorFold && TensorFoldArgs.Problem(model) is { } tensorFoldProblem)
+        {
+            problems.Add(new PlacementProblem(PlacementProblemCodes.ContainerSettingsInvalid, tensorFoldProblem));
+        }
+
         if (LaunchSpecBuilder.ContainerEnvProblem(settings) is { } envProblem)
         {
             problems.Add(new PlacementProblem(PlacementProblemCodes.ContainerSettingsInvalid, envProblem));
@@ -622,6 +627,7 @@ public sealed partial class PlacementValidator : IModelDefinitionValidator
         RuntimeKind.Mlx => "MLX",
         RuntimeKind.Sglang => "SGLang",
         RuntimeKind.Nim => "NIM",
+        RuntimeKind.TensorFold => "TensorFold",
         _ => kind.ToString(),
     };
 

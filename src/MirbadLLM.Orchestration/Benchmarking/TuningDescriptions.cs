@@ -177,7 +177,7 @@ public static class TuningDescriptions
             return string.Create(Culture, $"parallel {mlx.Parallel} · KV bits {(mlx.KvBits is { } bits ? bits.ToString(Culture) : "off")} · prompt cache {mlx.PromptCacheGiB:0.##} GiB{(mlx.NumDraftTokens is { } draft ? $" · draft {draft}" : "")}");
         }
 
-        if (model.Runtime is RuntimeKind.Sglang or RuntimeKind.Nim)
+        if (model.Runtime is RuntimeKind.Sglang or RuntimeKind.Nim or RuntimeKind.TensorFold)
         {
             string args = model.Container is { ExtraArgs.Count: > 0 } container ? string.Join(' ', container.ExtraArgs) : "no extra arguments";
             return model.Speculative is { } draft ? string.Create(Culture, $"{draft.Method} × {draft.NumSpeculativeTokens} · {args}") : args;

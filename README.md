@@ -178,7 +178,7 @@ The details are in [What your old machines can run](#what-your-old-machines-can-
   `/api/chat`, `/api/generate` and `/api/embed` are translated to their `/v1` requests, and `/api/tags`, `/api/show`,
   `/api/ps` and `/api/version` describe the same models, so the API key, the served names and the routing are the
   same. Pulling, creating and deleting models through Ollama routes is not offered.
-- **Runtimes follow node capabilities.** Linux and DGX agents run vLLM, llama.cpp and SGLang containers, with NIM only
+- **Runtimes follow node capabilities.** Linux and DGX agents run vLLM, llama.cpp, SGLang and [TensorFold](docs/tensorfold.md) containers, with NIM only
   when explicitly enabled and digest-approved. Windows and macOS keep native llama.cpp, and Apple Silicon also runs MLX
   (`mlx_lm.server`). SGLang/NIM on Windows require a separately enrolled Linux agent in WSL2, not native-agent control.
 - **Models from Hugging Face.** Download a repository or pick a single GGUF variant; the agent downloads on its own

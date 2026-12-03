@@ -299,6 +299,9 @@ public static class AgentFeatures
     /// <summary>NVIDIA NIM in a container on a node explicitly configured for it.</summary>
     public const string RuntimeNimContainer = "runtime.nim.container";
 
+    /// <summary>Native TensorFold CUDA server in a Docker container.</summary>
+    public const string RuntimeTensorFoldContainer = "runtime.tensorfold.container";
+
     /// <summary>Hugging Face downloads through the container helper.</summary>
     public const string DownloadsHfContainer = "downloads.hf-container";
 
@@ -400,7 +403,7 @@ public static class AgentFeatures
     public static IReadOnlyList<string> P3 { get; } = [DownloadsOllama, GgufInspect, AdmissionGpuBudgets];
 
     /// <summary>Container runtimes added by the runtime expansion.</summary>
-    public static IReadOnlyList<string> RuntimeExpansion { get; } = [RuntimeSglangContainer, RuntimeNimContainer];
+    public static IReadOnlyList<string> RuntimeExpansion { get; } = [RuntimeSglangContainer, RuntimeNimContainer, RuntimeTensorFoldContainer];
 
     /// <summary>
     /// Every flag a P3/P4 agent may report that no P1/P2 agent reports: <see cref="P3"/> plus the three P1 constants first

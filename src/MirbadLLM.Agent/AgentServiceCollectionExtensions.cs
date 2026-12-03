@@ -910,6 +910,7 @@ internal sealed class RuntimeCapabilityContributor(DockerProbe docker, bool enab
         {
             kinds.Add((RuntimeKind.LlamaCpp, AgentFeatures.RuntimeLlamaCppContainer));
             kinds.Add((RuntimeKind.Sglang, AgentFeatures.RuntimeSglangContainer));
+            kinds.Add((RuntimeKind.TensorFold, AgentFeatures.RuntimeTensorFoldContainer));
             if (enableNim)
             {
                 kinds.Add((RuntimeKind.Nim, AgentFeatures.RuntimeNimContainer));

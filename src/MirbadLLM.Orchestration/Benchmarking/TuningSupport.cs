@@ -17,6 +17,11 @@ public static class TuningSupport
             return null;
         }
 
+        if (model.Runtime == RuntimeKind.TensorFold)
+        {
+            return "TensorFold supports benchmarks. Its settings are not part of the automatic tuning search.";
+        }
+
         string runtime = model.Runtime switch
         {
             RuntimeKind.LlamaCpp => "llama.cpp",
