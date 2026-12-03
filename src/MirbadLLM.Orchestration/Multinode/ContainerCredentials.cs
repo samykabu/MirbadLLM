@@ -16,7 +16,7 @@ public static class ContainerCredentials
     public static async Task<ResolvedContainerCredentials> ResolveAsync(ITokenStore? tokens, ModelDefinition model, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(model);
-        if (model.Runtime is not (RuntimeKind.Sglang or RuntimeKind.Nim) || model.Container is not { } settings ||
+        if (model.Runtime is not (RuntimeKind.Sglang or RuntimeKind.Nim or RuntimeKind.TensorFold) || model.Container is not { } settings ||
             (settings.SecretEnv is not { Count: > 0 } && settings.RegistryLogin is null))
         {
             return ResolvedContainerCredentials.None;

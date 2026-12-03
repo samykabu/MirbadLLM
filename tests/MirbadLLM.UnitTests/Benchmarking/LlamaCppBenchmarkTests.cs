@@ -180,6 +180,17 @@ public sealed class LlamaCppBenchmarkTests
     }
 
     [Fact]
+    public void TensorFoldBenchmarkLevels_StopAtTheSlotCount()
+    {
+        var suite = new BenchmarkSuite(new HttpClient(new FakeLlamaServer()), null, Options());
+        var target = Vllm with { Runtime = RuntimeKind.TensorFold, MaxNumSeqs = 8 };
+
+        Assert.Equal([1, 2, 4, 8], suite.ChatLevels(target));
+        Assert.Equal([1, 2, 4, 8], suite.WorkloadLevels(target));
+        Assert.Equal([1, 2, 3], suite.WorkloadLevels(target with { MaxNumSeqs = 3 }));
+    }
+
+    [Fact]
     public async Task ChatSuite_RunsTheCappedLevels_WithIgnoreEos_AndReportsTheServersCountersNextToTheClients()
     {
         var server = new FakeLlamaServer();

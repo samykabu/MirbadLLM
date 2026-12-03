@@ -104,7 +104,7 @@ public sealed class NoDockerModeTests : IDisposable
         Assert.Contains(AgentFeatures.RuntimeVllmContainer, withSwitch.Features);
         Assert.Contains(AgentFeatures.DownloadsHfContainer, withSwitch.Features);
         RuntimeKind[] expected = OperatingSystem.IsLinux()
-            ? [RuntimeKind.Vllm, RuntimeKind.LlamaCpp, RuntimeKind.Sglang]
+            ? [RuntimeKind.Vllm, RuntimeKind.LlamaCpp, RuntimeKind.Sglang, RuntimeKind.TensorFold]
             : [RuntimeKind.Vllm];
         Assert.Equal(expected, withSwitch.Runtimes.Select(runtime => runtime.Kind));
         Assert.All(withSwitch.Runtimes, runtime =>

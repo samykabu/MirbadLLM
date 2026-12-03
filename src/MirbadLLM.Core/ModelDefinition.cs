@@ -268,6 +268,10 @@ public enum RuntimeKind
     /// <summary>NVIDIA NIM in an approved container on configured nodes.</summary>
     [JsonStringEnumMemberName("nim")]
     Nim,
+
+    /// <summary>TensorFold native CUDA server in a Linux container.</summary>
+    [JsonStringEnumMemberName("tensorfold")]
+    TensorFold,
 }
 
 /// <summary>Minimal settings shared by the additional container runtimes.</summary>

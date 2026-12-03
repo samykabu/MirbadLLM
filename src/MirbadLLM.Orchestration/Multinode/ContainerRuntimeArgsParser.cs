@@ -4,9 +4,7 @@ using MirbadLLM.Core;
 namespace MirbadLLM.Orchestration.Multinode;
 
 /// <summary>
-/// What a SGLang or NIM container was launched with, as a definition to compare with the saved one. Without it these
-/// models went through the vLLM parser, and the Apply dialog listed changes nobody made. Every other setting stays the
-/// saved value, because these servers don't take it.
+/// Reads shared container runtime settings from a recorded launch for the Apply dialog.
 /// </summary>
 public static class ContainerRuntimeArgsParser
 {
@@ -32,7 +30,62 @@ public static class ContainerRuntimeArgsParser
             launched = launched with { ServedName = served };
         }
 
-        return launch.Runtime == RuntimeKind.Sglang ? ParseSglang(launch.Argv, launched) : launched;
+        return launch.Runtime switch
+        {
+            RuntimeKind.Sglang => ParseSglang(launch.Argv, launched),
+            RuntimeKind.TensorFold => ParseTensorFold(launch.Argv, launched),
+            _ => launched,
+        };
+    }
+
+    private static ModelDefinition ParseTensorFold(IReadOnlyList<string> argv, ModelDefinition model)
+    {
+        if (argv.Count < 3 || argv[0] != TensorFoldArgs.Binary || argv[1] != "serve")
+        {
+            return model;
+        }
+
+        var extra = new List<string>();
+        for (int i = 3; i < argv.Count; i++)
+        {
+            if (argv[i] == "--no-drafts")
+            {
+                continue;
+            }
+
+            if (TensorFoldArgs.OwnedFlags.Contains(argv[i], StringComparer.Ordinal))
+            {
+                i++;
+            }
+            else
+            {
+                extra.Add(argv[i]);
+            }
+        }
+
+        string modelPath = argv[2];
+        string prefix = LogicalVolumes.ModelsTarget + "/";
+        string? kv = ValueOf(argv, "--kv-cache");
+        string? draft = ValueOf(argv, "--drafter");
+        string? method = draft is null ? null : draft == modelPath ? "dspark" : "dflash2";
+        if (method is not null && string.Equals(method, model.Speculative?.Method, StringComparison.OrdinalIgnoreCase))
+        {
+            method = model.Speculative!.Method;
+        }
+
+        return model with
+        {
+            ServedName = ValueOf(argv, "--name") ?? model.ServedName,
+            ModelPath = modelPath.StartsWith(prefix, StringComparison.Ordinal) ? modelPath[prefix.Length..] : model.ModelPath,
+            KvCacheDtype = kv == "fp8" && model.KvCacheDtype == "auto" ? "auto" : kv ?? model.KvCacheDtype,
+            MaxModelLen = int.TryParse(ValueOf(argv, "--context"), out int context) ? context : model.MaxModelLen,
+            MaxNumSeqs = int.TryParse(ValueOf(argv, "--parallel"), out int slots) ? slots : model.MaxNumSeqs,
+            Speculative = method is null ? null : new SpeculativeDecoding(method, 0)
+            {
+                DraftModel = draft == modelPath ? null : draft,
+            },
+            Container = model.Container! with { ExtraArgs = extra },
+        };
     }
 
     private static ModelDefinition ParseSglang(IReadOnlyList<string> argv, ModelDefinition model)

@@ -85,6 +85,7 @@ public sealed record CreateJobContainerRequest(
 /// no <c>DeviceRequests</c> at all and maps each path as a device node (<c>HostConfig.Devices</c>, same path inside,
 /// <c>rwm</c>). An empty list is a CPU-only container; a Vulkan node passes the selected GPUs' DRM render nodes.
 /// </param>
+/// <param name="Ulimits">Runtime-specific process limits; omitted for the Docker defaults.</param>
 public sealed record CreateContainerRequest(
     string Name,
     string Image,
@@ -99,12 +100,19 @@ public sealed record CreateContainerRequest(
     string IpcMode,
     IReadOnlyList<string>? Env = null,
     IReadOnlyList<string>? GpuDeviceIds = null,
-    IReadOnlyList<string>? DevicePaths = null)
+    IReadOnlyList<string>? DevicePaths = null,
+    IReadOnlyList<DockerUlimit>? Ulimits = null)
 {
     /// <summary>Everything but the environment values, which may be secrets.</summary>
     public override string ToString() =>
         $"CreateContainerRequest {{ Name = {Name}, Image = {Image}, Env = {Env?.Count ?? 0} entries }}";
 }
+
+/// <summary>One Docker HostConfig ulimit.</summary>
+public sealed record DockerUlimit(
+    [property: JsonPropertyName("Name")] string Name,
+    [property: JsonPropertyName("Soft")] long Soft,
+    [property: JsonPropertyName("Hard")] long Hard);
 
 /// <summary>
 /// Thin HTTP client over the Docker Engine API (<c>/v1.47</c>), reached over a Unix socket, a Windows
@@ -221,6 +229,7 @@ public sealed class DockerEngineClient(HttpClient httpClient)
                 // found no memory left for its KV cache. A model that should come back after a reboot sets AutoStart.
                 RestartPolicy = new RestartPolicyBody { Name = "no" },
                 IpcMode = request.IpcMode,
+                Ulimits = request.Ulimits,
                 DeviceRequests = request.DevicePaths is not null
                     ? null
                     :
@@ -602,6 +611,10 @@ public sealed class DockerEngineClient(HttpClient httpClient)
 
         [JsonPropertyName("IpcMode")]
         public required string IpcMode { get; set; }
+
+        [JsonPropertyName("Ulimits")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public IReadOnlyList<DockerUlimit>? Ulimits { get; set; }
 
         /// <summary>The NVIDIA device request; omitted when null (a CPU-only or Vulkan node), so an NVIDIA body is unchanged.</summary>
         [JsonPropertyName("DeviceRequests")]

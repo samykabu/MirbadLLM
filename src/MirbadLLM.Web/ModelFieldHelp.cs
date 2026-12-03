@@ -190,6 +190,26 @@ public static class ModelFieldHelp
         Why: "Add the same folder under Extra checkpoints so a move or restore can download it; a move is refused without it.",
         Example: "/models/my-model-DFlash");
 
+    public static readonly FieldHelpText TensorFoldContext = new(
+        What: "Maximum combined prompt and output tokens per request.",
+        Why: "TensorFold reserves a full context window for each concurrent slot when it starts.",
+        Example: "262144 tokens for each of the eight slots in the Inkling 2 Mini DGX Spark recipe.");
+
+    public static readonly FieldHelpText TensorFoldSlots = new(
+        What: "Number of requests TensorFold can serve at the same time.",
+        Why: "Each slot adds a full context window to memory usage. TensorFold rejects new requests when every slot is occupied.",
+        Example: "Eight slots for the Inkling 2 Mini DGX Spark recipe.");
+
+    public static readonly FieldHelpText TensorFoldSpeculative = new(
+        What: "Select DFlash2 for an external draft checkpoint or DSpark for the target checkpoint's bundled draft head.",
+        Why: "TensorFold loads the drafter and uses the draft depth supplied by the checkpoint.",
+        Example: "DFlash2 with incoai/Inkling-2-Mini-DFlash2 under Extra checkpoints.");
+
+    public static readonly FieldHelpText TensorFoldDraftModel = new(
+        What: "Path of the DFlash2 checkpoint under /models inside the TensorFold container.",
+        Why: "Add the same folder under Extra checkpoints so MirbadLLM can download or move it with the model.",
+        Example: "/models/Inkling-2-Mini-DFlash2");
+
     public static readonly FieldHelpText SpeculativeExtra = new(
         What: "Any other --speculative-config key, as a JSON object; kept verbatim and merged with the fields above.",
         Why: "vLLM's speculative config has many more knobs than this form; they round-trip here instead of hiding in the extra args.",

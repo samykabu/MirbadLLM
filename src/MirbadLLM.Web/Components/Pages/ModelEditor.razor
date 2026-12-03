@@ -736,10 +736,31 @@ else
                         <div class="field"><label class="field-label" for="field-registry-token">Registry login: saved token name</label><InputText class="form-control num" id="field-registry-token" data-testid="field-registry-token" spellcheck="false" autocomplete="off" data-1p-ignore data-lpignore="true" data-bwignore aria-describedby="field-registry-hint" @bind-Value="_model.RegistryTokenName" /></div>
                         <div class="field"><label class="field-label" for="field-registry-username">Registry login: username</label><InputText class="form-control num" id="field-registry-username" data-testid="field-registry-username" spellcheck="false" autocomplete="off" data-1p-ignore data-lpignore="true" data-bwignore placeholder="$oauthtoken" aria-describedby="field-registry-hint" @bind-Value="_model.RegistryUsername" /></div>
                         <div class="field field--wide"><div class="field-hint" id="field-registry-hint">For a private image only. The token is sent only to this image's registry. nvcr.io uses the username $oauthtoken and your NGC key.</div></div>
-                        @if (_runtime == RuntimeKind.Sglang)
+                        @if (IsTensorFold)
+                        {
+                            <div class="field">
+                                <FieldHelp Label="Context tokens per request" For="field-tensorfold-context" Help="@ModelFieldHelp.TensorFoldContext" />
+                                <InputNumber class="form-control num" id="field-tensorfold-context" @bind-Value="_model.MaxModelLen" />
+                                <ValidationMessage For="() => _model.MaxModelLen" />
+                            </div>
+                            <div class="field">
+                                <FieldHelp Label="Concurrent slots" For="field-tensorfold-slots" Help="@ModelFieldHelp.TensorFoldSlots" />
+                                <InputNumber class="form-control num" id="field-tensorfold-slots" @bind-Value="_model.MaxNumSeqs" />
+                                <ValidationMessage For="() => _model.MaxNumSeqs" />
+                            </div>
+                            <div class="field">
+                                <label class="field-label" for="field-tensorfold-kv">KV cache dtype</label>
+                                <InputSelect class="form-select" id="field-tensorfold-kv" @bind-Value="_model.KvCacheDtype">
+                                    <option value="auto">FP8 (default)</option>
+                                    <option value="fp8">FP8</option>
+                                    <option value="bf16">BF16</option>
+                                </InputSelect>
+                            </div>
+                        }
+                        @if (_runtime == RuntimeKind.Sglang || IsTensorFold)
                         {
                             <div class="field field--wide">
-                                <FieldHelp Label="Speculative decoding" For="speculativeEnabled" ShowLabel="false" Help="@ModelFieldHelp.SglangSpeculativeEnabled">
+                                <FieldHelp Label="Speculative decoding" For="speculativeEnabled" ShowLabel="false" Help="@(IsTensorFold ? ModelFieldHelp.TensorFoldSpeculative : ModelFieldHelp.SglangSpeculativeEnabled)">
                                     <Leading>
                                         <div class="form-check form-switch switch-row">
                                             <InputCheckbox class="form-check-input" role="switch" @bind-Value="_model.SpeculativeEnabled" id="speculativeEnabled" data-testid="field-speculative-enabled" />
@@ -751,27 +772,30 @@ else
                             @if (_model.SpeculativeEnabled)
                             {
                                 <div class="field">
-                                    <FieldHelp Label="Algorithm" For="field-speculative-method" Help="@ModelFieldHelp.SglangSpeculativeAlgorithm" />
+                                    <FieldHelp Label="Algorithm" For="field-speculative-method" Help="@(IsTensorFold ? ModelFieldHelp.TensorFoldSpeculative : ModelFieldHelp.SglangSpeculativeAlgorithm)" />
                                     <select class="form-select" id="field-speculative-method" data-testid="field-speculative-method" @bind="_model.SpeculativeMethod">
                                         <option value="">Choose an algorithm</option>
-                                        @foreach (string algorithm in SglangSpeculativeArgs.Algorithms)
+                                        @foreach (string algorithm in ContainerSpeculativeMethods)
                                         {
                                             <option value="@algorithm">@algorithm</option>
                                         }
-                                        @if (!string.IsNullOrEmpty(_model.SpeculativeMethod) && !SglangSpeculativeArgs.Algorithms.Contains(_model.SpeculativeMethod))
+                                        @if (!string.IsNullOrEmpty(_model.SpeculativeMethod) && !ContainerSpeculativeMethods.Contains(_model.SpeculativeMethod))
                                         {
                                             <option value="@_model.SpeculativeMethod">@_model.SpeculativeMethod</option>
                                         }
                                     </select>
                                 </div>
-                                <div class="field">
-                                    <FieldHelp Label="Draft depth" For="field-speculative-num-tokens" Help="@ModelFieldHelp.SglangSpeculativeDepth" />
-                                    <InputNumber class="form-control num" id="field-speculative-num-tokens" data-testid="field-speculative-num-tokens" @bind-Value="_model.SpeculativeNumTokens"
-                                                 aria-describedby="field-speculative-num-tokens-error" />
-                                    <div id="field-speculative-num-tokens-error"><ValidationMessage For="() => _model.SpeculativeNumTokens" /></div>
-                                </div>
-                                <div class="field field--wide">
-                                    <FieldHelp Label="Draft model path" For="field-speculative-draft-model" Help="@ModelFieldHelp.SglangSpeculativeDraftModel" />
+                                @if (!IsTensorFold)
+                                {
+                                    <div class="field">
+                                        <FieldHelp Label="Draft depth" For="field-speculative-num-tokens" Help="@ModelFieldHelp.SglangSpeculativeDepth" />
+                                        <InputNumber class="form-control num" id="field-speculative-num-tokens" data-testid="field-speculative-num-tokens" @bind-Value="_model.SpeculativeNumTokens"
+                                                     aria-describedby="field-speculative-num-tokens-error" />
+                                        <div id="field-speculative-num-tokens-error"><ValidationMessage For="() => _model.SpeculativeNumTokens" /></div>
+                                    </div>
+                                }
+                                <div class="field field--wide" hidden="@(IsTensorFold && _model.SpeculativeMethod == "dspark")">
+                                    <FieldHelp Label="Draft model path" For="field-speculative-draft-model" Help="@(IsTensorFold ? ModelFieldHelp.TensorFoldDraftModel : ModelFieldHelp.SglangSpeculativeDraftModel)" />
                                     <InputText class="form-control num" id="field-speculative-draft-model" data-testid="field-speculative-draft-model"
                                                @bind-Value="_model.SpeculativeDraftModel" placeholder="/models/…" spellcheck="false" />
                                     @if (DraftFolderWithoutSource is { } draftFolder)
@@ -1465,6 +1489,7 @@ else
     private string[] StepFields(WizardStep step) => step switch
     {
         WizardStep.Identity => IdentityFields,
+        WizardStep.Memory when IsTensorFold => [.. MemoryFields, nameof(EditModel.IdleStopMinutes)],
         WizardStep.Memory => IsSharedContainer ? [nameof(EditModel.MemoryBudgetGiB), .. TuningFields]
             : IsLlamaCpp || IsMlx ? [nameof(EditModel.MemoryBudgetGiB), nameof(EditModel.IdleStopMinutes)] : MemoryFields,
         WizardStep.Tuning => TuningFields,
@@ -1825,7 +1850,7 @@ else
                 _mlx = MlxForm.From(existing.Mlx ?? new MlxSettings { ModelFolder = existing.ModelPath });
                 _budgetTouched = true;
             }
-            else if (existing.Runtime is RuntimeKind.Sglang or RuntimeKind.Nim)
+            else if (existing.Runtime is RuntimeKind.Sglang or RuntimeKind.Nim or RuntimeKind.TensorFold)
             {
                 _runtime = existing.Runtime;
                 _model.Image = existing.Container?.Image ?? "";
@@ -3192,9 +3217,13 @@ else
 
     private bool IsLlamaCpp => _runtime == RuntimeKind.LlamaCpp;
 
-    private bool IsSharedContainer => _runtime is RuntimeKind.Sglang or RuntimeKind.Nim;
+    private bool IsSharedContainer => _runtime is RuntimeKind.Sglang or RuntimeKind.Nim or RuntimeKind.TensorFold;
 
     private bool IsNim => _runtime == RuntimeKind.Nim;
+
+    private bool IsTensorFold => _runtime == RuntimeKind.TensorFold;
+
+    private IReadOnlyList<string> ContainerSpeculativeMethods => IsTensorFold ? TensorFoldArgs.Methods : SglangSpeculativeArgs.Algorithms;
 
     /// <summary>The model the form describes: the vLLM fields on <paramref name="baseline"/>, plus the llama.cpp settings for a llama.cpp model.</summary>
     private ModelDefinition Draft(string id, ModelDefinition? baseline)
@@ -3229,10 +3258,17 @@ else
                 ExtraArgs = [],
                 ToolCallParser = null,
                 ReasoningParser = null,
-                // The advanced JSON keys are vLLM's; a model switched to SGLang in the wizard must not carry them over.
-                Speculative = _runtime == RuntimeKind.Sglang && definition.Speculative is { } speculative
-                    ? speculative with { Extra = JsonFields.Empty }
-                    : null,
+                Speculative = definition.Speculative is { } speculative ? _runtime switch
+                {
+                    RuntimeKind.Sglang => speculative with { Extra = JsonFields.Empty },
+                    RuntimeKind.TensorFold => speculative with
+                    {
+                        Extra = JsonFields.Empty,
+                        NumSpeculativeTokens = 0,
+                        DraftModel = speculative.Method == "dspark" ? null : speculative.DraftModel,
+                    },
+                    _ => null,
+                } : null,
             };
         }
 
@@ -3335,6 +3371,12 @@ else
     {
         bool wasNim = IsNim;
         _runtime = kind;
+        if (IsTensorFold)
+        {
+            _model.MaxNumSeqs = 4;
+            _model.KvCacheDtype = "fp8";
+        }
+
         if (IsNim)
         {
             _model.ModelPath = "nim"; // Passes the form's check; the saved value is the model's id.
@@ -3592,6 +3634,11 @@ else
                 names.Add("SGLang");
             }
 
+            if (IsTensorFold || kinds.Contains(RuntimeKind.TensorFold))
+            {
+                names.Add("TensorFold");
+            }
+
             if (_runtime == RuntimeKind.Nim || kinds.Contains(RuntimeKind.Nim))
             {
                 names.Add("NIM");
@@ -3606,7 +3653,12 @@ else
     {
         get
         {
-            string name = _runtime == RuntimeKind.Nim ? "nim" : "sglang";
+            string name = _runtime switch
+            {
+                RuntimeKind.Nim => "nim",
+                RuntimeKind.TensorFold => "tensorfold",
+                _ => "sglang",
+            };
             var images = (SelectedNode ?? _singleNode)?.Record.LastCapabilities?.Images ?? [];
             return images.Select(i => i.Ref).Where(r => r.Contains(name, StringComparison.OrdinalIgnoreCase)).Distinct(StringComparer.Ordinal).ToList();
         }

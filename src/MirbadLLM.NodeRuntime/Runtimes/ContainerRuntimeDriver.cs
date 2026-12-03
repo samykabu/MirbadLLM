@@ -577,7 +577,10 @@ public sealed class ContainerRuntimeDriver : IRuntimeDriver
             IpcMode: plan.IpcMode,
             Env: plan.Environment.IsEmpty ? null : plan.Environment.ToDockerEnv(),
             GpuDeviceIds: plan.GpuUuids,
-            DevicePaths: DevicePaths(plan));
+            DevicePaths: DevicePaths(plan),
+            Ulimits: plan.Runtime == RuntimeKind.TensorFold
+                ? [new("memlock", -1, -1), new("stack", 64 * 1024 * 1024, 64 * 1024 * 1024)]
+                : null);
 
         await stages.BeforeStepAsync(OperationStages.Created, ct).ConfigureAwait(false);
         string containerId;
@@ -827,6 +830,7 @@ public sealed class ContainerRuntimeDriver : IRuntimeDriver
         RuntimeKind.LlamaCpp => "llamacpp",
         RuntimeKind.Sglang => "sglang",
         RuntimeKind.Nim => "nim",
+        RuntimeKind.TensorFold => "tensorfold",
         _ => "vllm",
     };
 
@@ -836,6 +840,7 @@ public sealed class ContainerRuntimeDriver : IRuntimeDriver
             "llamacpp" => RuntimeKind.LlamaCpp,
             "sglang" => RuntimeKind.Sglang,
             "nim" => RuntimeKind.Nim,
+            "tensorfold" => RuntimeKind.TensorFold,
             _ => RuntimeKind.Vllm,
         };
 

@@ -146,6 +146,7 @@ public static class UiFormat
         RuntimeKind.Mlx => model.Mlx?.KvBits is int bits ? $"{bits}-bit" : "Full precision",
         RuntimeKind.Sglang => ModelCapabilities.ContainerFlag(model, "--kv-cache-dtype") is { Length: > 0 } dtype ? dtype : "auto (default)",
         RuntimeKind.Nim => "NIM default",
+        RuntimeKind.TensorFold => model.KvCacheDtype == "auto" ? "FP8 (default)" : model.KvCacheDtype,
         _ => model.KvCacheDtype,
     };
 

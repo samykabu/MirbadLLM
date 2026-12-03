@@ -292,7 +292,7 @@ else
                 <dt>KV cache</dt><dd class="num" data-testid="models-detail-kv">@UiFormat.KvCacheLabel(definition)</dd>
                 <dt>Speculative</dt><dd class="num" data-testid="models-detail-spec">@UiFormat.SpeculativeLabel(definition.Speculative)</dd>
                 <dt>On demand</dt><dd data-testid="models-detail-on-demand">@(OnDemand(definition) ?? "Off")</dd>
-                @if (definition.Container is { } container && definition.Runtime is RuntimeKind.Sglang or RuntimeKind.Nim)
+                @if (definition.Container is { } container && definition.Runtime is RuntimeKind.Sglang or RuntimeKind.Nim or RuntimeKind.TensorFold)
                 {
                     <dt>Image</dt><dd class="num kv-full models-detail-image" data-testid="models-detail-image">@container.Image</dd>
                 }

@@ -246,7 +246,7 @@ public static class LaunchSpecBuilder
             return BuildMlx(model, node, tuning, environment, nodeFeatures);
         }
 
-        if (model.Runtime is RuntimeKind.Sglang or RuntimeKind.Nim)
+        if (model.Runtime is RuntimeKind.Sglang or RuntimeKind.Nim or RuntimeKind.TensorFold)
         {
             return BuildAdditionalContainer(model, node, tuning, environment, nodeFeatures);
         }
@@ -650,7 +650,7 @@ public static class LaunchSpecBuilder
         return translated;
     }
 
-    /// <summary>Builds an SGLang or NIM container launch using the shared container settings.</summary>
+    /// <summary>Builds an SGLang, TensorFold or NIM container launch using the shared container settings.</summary>
     public static BuiltLaunchSpec BuildAdditionalContainer(
         ModelDefinition model,
         NodeRecord node,
@@ -660,14 +660,17 @@ public static class LaunchSpecBuilder
     {
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(node);
-        if (model.Runtime is not (RuntimeKind.Sglang or RuntimeKind.Nim))
+        if (model.Runtime is not (RuntimeKind.Sglang or RuntimeKind.Nim or RuntimeKind.TensorFold))
         {
-            throw new ArgumentException($"Model '{model.Id}' is not an SGLang or NIM model.", nameof(model));
+            throw new ArgumentException($"Model '{model.Id}' does not use a supported shared container runtime.", nameof(model));
         }
 
-        string feature = model.Runtime == RuntimeKind.Sglang
-            ? AgentFeatures.RuntimeSglangContainer
-            : AgentFeatures.RuntimeNimContainer;
+        string feature = model.Runtime switch
+        {
+            RuntimeKind.Sglang => AgentFeatures.RuntimeSglangContainer,
+            RuntimeKind.TensorFold => AgentFeatures.RuntimeTensorFoldContainer,
+            _ => AgentFeatures.RuntimeNimContainer,
+        };
         if (!NodeReports(node, feature, nodeFeatures))
         {
             throw new NotSupportedException($"Node '{node.Id}' does not report {feature} for model '{model.Id}'.");
@@ -695,6 +698,11 @@ public static class LaunchSpecBuilder
             throw new ArgumentException(speculativeProblem, nameof(model));
         }
 
+        if (model.Runtime == RuntimeKind.TensorFold && TensorFoldArgs.Problem(model) is { } tensorFoldProblem)
+        {
+            throw new ArgumentException(tensorFoldProblem, nameof(model));
+        }
+
         if (ContainerEnvProblem(settings) is { } envProblem)
         {
             throw new ArgumentException(envProblem, nameof(model));
@@ -713,6 +721,10 @@ public static class LaunchSpecBuilder
         {
             variables.TryAdd(SglangHealthGenerationVariable, "false");
         }
+        else if (model.Runtime == RuntimeKind.TensorFold)
+        {
+            variables.TryAdd("CUDA_CACHE_PATH", LogicalVolumes.CacheTarget + "/tensorfold-cuda");
+        }
 
         foreach (var (name, value) in environment.Variables)
         {
@@ -730,16 +742,19 @@ public static class LaunchSpecBuilder
             throw new NotSupportedException($"Node '{node.Id}' cannot select the GPUs placed for model '{model.Id}'.");
         }
 
-        IReadOnlyList<string> argv = model.Runtime == RuntimeKind.Sglang
-            ? ["python3", "-m", "sglang.launch_server", "--model-path", $"{LogicalVolumes.ModelsTarget}/{model.ModelPath}",
+        IReadOnlyList<string> argv = model.Runtime switch
+        {
+            RuntimeKind.TensorFold => TensorFoldArgs.Build(model, VllmContainerPort),
+            RuntimeKind.Sglang => ["python3", "-m", "sglang.launch_server", "--model-path", $"{LogicalVolumes.ModelsTarget}/{model.ModelPath}",
                 "--served-model-name", model.ServedName, "--host", "0.0.0.0", "--port", VllmContainerPort.ToString(CultureInfo.InvariantCulture),
                 // Selecting GPUs only makes them visible: without this flag SGLang would use one of them.
                 .. gpuUuids.Count > 1 && !SetsSglangTpSize(settings.ExtraArgs) ? ["--tp-size", gpuUuids.Count.ToString(CultureInfo.InvariantCulture)] : Array.Empty<string>(),
                 // Without it SGLang has no /metrics, and the portal has no live numbers for the model.
                 .. settings.ExtraArgs.Contains(SglangEnableMetrics, StringComparer.Ordinal) ? Array.Empty<string>() : [SglangEnableMetrics],
                 .. model.Speculative is { } speculative ? SglangSpeculativeArgs.Build(speculative) : [],
-                .. settings.ExtraArgs]
-            : [.. settings.ExtraArgs];
+                .. settings.ExtraArgs],
+            _ => [.. settings.ExtraArgs],
+        };
         var spec = new LaunchSpec
         {
             Kind = LaunchDelivery.Container,
@@ -750,7 +765,7 @@ public static class LaunchSpecBuilder
             Env = variables,
             SecretEnvNames = secretNames,
             ContainerPort = VllmContainerPort,
-            Mounts = model.Runtime == RuntimeKind.Sglang
+            Mounts = model.NeedsCheckpoint
                 ? [new MountSpec(LogicalVolumes.Models, null, LogicalVolumes.ModelsTarget, ReadOnly: true),
                     new MountSpec(LogicalVolumes.Cache, null, LogicalVolumes.CacheTarget, ReadOnly: false)]
                 : [new MountSpec(LogicalVolumes.Cache, null, LogicalVolumes.CacheTarget, ReadOnly: false)],
@@ -857,19 +872,22 @@ public static class LaunchSpecBuilder
         }
     }
 
-    /// <summary>Why <paramref name="args"/> can't be passed to a SGLang or NIM container; null when they can. Checked on save and at launch.</summary>
+    /// <summary>Why <paramref name="args"/> can't be passed to a shared runtime container; null when they can. Checked on save and at launch.</summary>
     internal static string? ContainerExtraArgProblem(RuntimeKind runtime, IReadOnlyList<string> args)
     {
-        string[] owned = runtime == RuntimeKind.Sglang
-            ? ["--model", "--model-path", "--served-model-name", "--served-model", "--host", "--port", "-p"]
-            : ["--host", "--port", "-p"];
+        IReadOnlyList<string> owned = runtime switch
+        {
+            RuntimeKind.Sglang => ["--model", "--model-path", "--served-model-name", "--served-model", "--host", "--port", "-p"],
+            RuntimeKind.TensorFold => TensorFoldArgs.OwnedFlags,
+            _ => ["--host", "--port", "-p"],
+        };
         foreach (string arg in args)
         {
             if (string.IsNullOrWhiteSpace(arg) || arg.Any(char.IsControl) || arg.Contains('\\') ||
                 arg.StartsWith(ProcessArgvTokens.Models, StringComparison.Ordinal) ||
                 owned.Any(flag => arg == flag || arg.StartsWith(flag + "=", StringComparison.Ordinal) || arg.StartsWith(flag + " ", StringComparison.Ordinal)))
             {
-                return $"Extra argument '{arg}' is not allowed for {runtime}; mirbadllm owns paths, served name, host and port.";
+                return $"Extra argument '{arg}' is not allowed for {runtime}. Set managed options in the model's runtime settings.";
             }
         }
 
@@ -898,7 +916,7 @@ public static class LaunchSpecBuilder
                 string? image = string.IsNullOrWhiteSpace(llama.Image) ? node.DefaultLlamaCppImage : llama.Image;
                 string? digest = string.IsNullOrWhiteSpace(llama.Image) ? node.DefaultLlamaCppImageDigest : llama.ImageDigest;
                 return string.IsNullOrWhiteSpace(image) ? null : (image, digest);
-            case RuntimeKind.Sglang or RuntimeKind.Nim:
+            case RuntimeKind.Sglang or RuntimeKind.Nim or RuntimeKind.TensorFold:
                 return string.IsNullOrWhiteSpace(model.Container?.Image) ? null : (model.Container.Image, model.Container.ImageDigest);
             default:
                 string defaultImage = DefaultImage(node, options);
