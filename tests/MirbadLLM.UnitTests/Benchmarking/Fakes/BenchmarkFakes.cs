@@ -166,6 +166,11 @@ internal sealed class FakeCluster : IModelRuntime, IModelLauncher
 /// </summary>
 internal sealed class FakeSuite(FakeCluster cluster) : IBenchmarkSuite
 {
+    public Task<ScenarioSample> MeasurePromptAsync(BenchmarkTarget target, string prompt, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        return Task.FromResult(new ScenarioSample(1, .2, 4, 8, $"{prompt}:{target.MaxModelLen}"));
+    }
     public Func<ModelDefinition, BenchmarkResult> Score { get; set; } = _ => Results.Make(10, 100);
 
     /// <summary>Called with the definition and target instead of <see cref="Score"/> when set.</summary>

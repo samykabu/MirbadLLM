@@ -76,6 +76,45 @@ public sealed class ModelJobServiceTests : IDisposable
         return new Harness(jobs, cluster, suite, registry, maintenance, store, history);
     }
 
+    [Fact]
+    public async Task ScenarioSweepPersistsEveryModelAndWindowAndRestoresBoth()
+    {
+        var h = Create();
+        var other = Saved with { Id = "second", ServedName = "Second" };
+        h.Registry.Add(other);
+        h.Cluster.Running(other);
+        var ct = TestContext.Current.CancellationToken;
+        var revision = await h.Store.SaveRevisionAsync(null, "CSV", "Extract data", "Invoice", ct);
+        await h.Jobs.ExecuteScenariosAsync(revision, [Saved.Id,other.Id], [4096,8192], 2, ct);
+        var runs = await h.Store.ScenarioExecutionsAsync(ct);
+        Assert.Equal(2,runs.Count);
+        foreach (var run in runs)
+        {
+            Assert.Equal("Completed",run.Status);
+            Assert.Equal([4096,4096,8192,8192],run.Trials.Select(t=>t.Window));
+            Assert.All(run.Trials,t=>Assert.Equal($"Invoice:{t.Window}",t.Sample?.Output));
+            Assert.Equal(FakeCluster.Hash(run.Model),await h.Cluster.GetLaunchedConfigHashAsync(run.Model.Id,ct));
+        }
+        Assert.Empty(await h.Cluster.ListTuningContainersAsync(ct));
+        Assert.Null(h.Maintenance.Current);
+    }
+
+    [Fact]
+    public async Task InterruptedContextSweepRestoresEvenWhenCandidateContainerIsGone()
+    {
+        var h = Create();
+        var ct = TestContext.Current.CancellationToken;
+        var scenario = await h.Store.SaveRevisionAsync(null, "CSV", "Extract data", "Invoice", ct);
+        var run = new ScenarioExecution(Guid.NewGuid(),scenario,Saved,DateTimeOffset.UtcNow,[],"Running",RestorePending:true);
+        await h.Store.SaveExecutionAsync(run);
+        await h.Cluster.StopAsync(Saved.Id,ct);
+        await h.Jobs.RecoverAsync(ct);
+        var recovered = Assert.Single(await h.Store.ScenarioExecutionsAsync(ct));
+        Assert.False(recovered.RestorePending);
+        Assert.Equal("Interrupted",recovered.Status);
+        Assert.Equal(FakeCluster.Hash(Saved),await h.Cluster.GetLaunchedConfigHashAsync(Saved.Id,ct));
+    }
+
     // ------------------------------------------------------------ on-demand benchmark
 
     [Fact]

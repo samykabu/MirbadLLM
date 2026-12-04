@@ -4,11 +4,12 @@ using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Extensions.Configuration;
+using MirbadLLM.Core;
 
 namespace MirbadLLM.Orchestration.Benchmarking;
 
 /// <summary>Server-side client for explicit publication of an operator-reviewed benchmark.</summary>
-public sealed class AlmanacPublisher(IHttpClientFactory clients, IConfiguration configuration)
+public sealed class AlmanacPublisher(IHttpClientFactory clients, IConfiguration configuration, ITokenStore? secrets = null)
 {
     public const string ClientName = "ModelAlmanac";
     private readonly AlmanacOptions _settings = configuration.GetSection("MirbadLLM:Almanac").Get<AlmanacOptions>() ?? new();
@@ -25,7 +26,56 @@ public sealed class AlmanacPublisher(IHttpClientFactory clients, IConfiguration 
         }
     }
 
-    public bool IsConfigured => Origin is not null && !string.IsNullOrWhiteSpace(Token);
+    private string CredentialName => $"Almanac {Origin?.GetLeftPart(UriPartial.Authority)}";
+    private async Task<string?> CredentialAsync(CancellationToken ct)
+    {
+        if (!string.IsNullOrWhiteSpace(Token)) return Token;
+        if (secrets is null || Origin is null) return null;
+        var saved = (await secrets.ListAsync(ct).ConfigureAwait(false)).FirstOrDefault(t => t.Name == CredentialName);
+        return saved is null ? null : await secrets.GetValueAsync(saved.Id, ct).ConfigureAwait(false);
+    }
+
+    public async Task<bool> IsConfiguredAsync(CancellationToken ct = default) => Origin is not null && !string.IsNullOrEmpty(await CredentialAsync(ct).ConfigureAwait(false));
+
+    public async Task PairAsync(string code, CancellationToken ct = default)
+    {
+        if (Origin is not { } origin || secrets is null || code.Length is < 32 or > 256)
+            throw new InvalidOperationException("Enter a valid invitation and configure a portal origin.");
+        if (await IsConfiguredAsync(ct).ConfigureAwait(false)) throw new InvalidOperationException("This instance already has a publisher credential.");
+        string pendingName = CredentialName + " pending";
+        var pending = (await secrets.ListAsync(ct).ConfigureAwait(false)).FirstOrDefault(t => t.Name == pendingName)
+            ?? await secrets.AddAsync(pendingName, Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32)), ct).ConfigureAwait(false);
+        string token = await secrets.GetValueAsync(pending.Id, ct).ConfigureAwait(false) ?? throw new InvalidOperationException("Pairing credential unavailable.");
+        using var client = clients.CreateClient(ClientName);
+        using var response = await client.PostAsJsonAsync(new Uri(origin, "/api/benchmarks/pair"), new {code,token}, ct).ConfigureAwait(false);
+        if (!response.IsSuccessStatusCode) throw new HttpRequestException("Pairing failed. Check the invitation and its expiry.", null, response.StatusCode);
+        if (await secrets.UpdateAsync(pending.Id, CredentialName, null, ct).ConfigureAwait(false) is null)
+            throw new InvalidOperationException("The pairing credential was removed. Request another invitation.");
+    }
+
+    public async Task<Guid?> FindPublicationAsync(string source, CancellationToken ct = default)
+    {
+        string key = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(source)));
+        using var response = await SendOwnerRequestAsync(HttpMethod.Get, $"receipt/{key}", ct).ConfigureAwait(false);
+        if (response.StatusCode == HttpStatusCode.NotFound) return null;
+        response.EnsureSuccessStatusCode();
+        var receipt = await response.Content.ReadFromJsonAsync<PublicationReceipt>(ct).ConfigureAwait(false);
+        return receipt is {Withdrawn: 0} && Guid.TryParseExact(receipt.Id, "D", out var id) ? id : null;
+    }
+
+    public async Task WithdrawAsync(Guid id, CancellationToken ct = default)
+    {
+        using var response = await SendOwnerRequestAsync(HttpMethod.Delete, id.ToString("D"), ct).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+    }
+
+    private async Task<HttpResponseMessage> SendOwnerRequestAsync(HttpMethod method, string path, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(method, new Uri(Origin ?? throw new InvalidOperationException("Invalid portal origin."), "/api/benchmarks/" + path));
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await CredentialAsync(ct).ConfigureAwait(false) ?? throw new InvalidOperationException("Configure a publisher credential."));
+        using var client = clients.CreateClient(ClientName);
+        return await client.SendAsync(request, ct).ConfigureAwait(false);
+    }
     public string? Destination => Origin?.Authority;
 
     public Task<Uri> PublishAsync(BenchmarkRun run, CancellationToken ct = default)
@@ -37,14 +87,15 @@ public sealed class AlmanacPublisher(IHttpClientFactory clients, IConfiguration 
     public async Task<Uri> PublishSnapshotAsync(string source, string json, CancellationToken ct = default)
     {
         var origin = Origin;
-        if (origin is null || string.IsNullOrWhiteSpace(Token))
+        string? credential = await CredentialAsync(ct).ConfigureAwait(false);
+        if (origin is null || string.IsNullOrWhiteSpace(credential))
         {
             throw new InvalidOperationException("Configure the Model Almanac publisher on this instance.");
         }
 
         if (Encoding.UTF8.GetByteCount(json) > 256 * 1024) throw new InvalidOperationException("Snapshot exceeds 256 KiB. Share fewer outputs.");
         using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(origin, "/api/benchmarks"));
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Token);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", credential);
         var key = SHA256.HashData(Encoding.UTF8.GetBytes(source));
         request.Headers.Add("Idempotency-Key", Convert.ToHexStringLower(key));
         request.Content = new StringContent(json, Encoding.UTF8, "application/json");
@@ -83,5 +134,5 @@ public sealed class AlmanacPublisher(IHttpClientFactory clients, IConfiguration 
         return DeploymentRecipe.Parse(recipe.GetRawText());
     }
 
-    private sealed record PublicationReceipt(string Id);
+    private sealed record PublicationReceipt(string Id, int Withdrawn = 0);
 }

@@ -361,6 +361,7 @@ public sealed record BenchmarkTarget(
     /// Null = no scope known (wiring without a provenance source, tests): every model in the metrics history, as before.
     /// </summary>
     public NoiseScope? Scope { get; init; }
+    public BenchmarkProvenance? MeasuredProvenance { get; init; }
 
     /// <summary>
     /// The measured runtime (MN-225). <see cref="RuntimeKind.LlamaCpp"/>: chat levels 1/2/4/8 capped at the slots
