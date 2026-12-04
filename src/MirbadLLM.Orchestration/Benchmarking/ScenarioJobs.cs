@@ -63,6 +63,11 @@ public sealed partial class ModelJobService
                 var ready = initial;
                 if (settings != model || touched)
                 {
+                    if (!touched)
+                    {
+                        run = run with { RestorePending = true };
+                        await store.SaveExecutionAsync(run).ConfigureAwait(false);
+                    }
                     touched = true;
                     Update(job, j => j.Phase = $"Starting context {window}");
                     var launchedAt = _time.GetUtcNow();
@@ -103,12 +108,40 @@ public sealed partial class ModelJobService
             if (touched)
             {
                 var note = await RestoreAsync(model.Id, model, wasRunning: true).ConfigureAwait(false);
-                if (note is not null) run = run with { Note = string.Join(" ", new[] { run.Note, note }.Where(n => n is not null)) };
+                bool restored = await BaselineIsRunningAsync(model, CancellationToken.None).ConfigureAwait(false);
+                run = run with { Status = restored ? run.Status : "Restore required", RestorePending = !restored,
+                    Note = string.Join(" ", new[] { run.Note, note }.Where(n => n is not null)) };
             }
             run = run with { FinishedAt = _time.GetUtcNow() };
             await store.SaveExecutionAsync(run).ConfigureAwait(false);
             await FinishAsync(job, new JobOutcome(job.JobId, job.Kind, model.Id, run.Id.ToString("N"), run.Status, run.FinishedAt.Value, run.Note)).ConfigureAwait(false);
         }
         ct.ThrowIfCancellationRequested();
+        if (run.RestorePending) throw new InvalidOperationException("Restore the model before continuing the scenario sweep.");
+    }
+
+    private async Task RecoverScenarioSweepsAsync(string? node, CancellationToken ct)
+    {
+        foreach (var run in await store.ScenarioExecutionsAsync(ct).ConfigureAwait(false))
+        {
+            if (!run.RestorePending || (node is not null && node != NodeOf(run.Model)) || IsUnderTest(run.Model.Id)) continue;
+            var saved = await registry.GetAsync(run.Model.Id, ct).ConfigureAwait(false);
+            if (saved is null || NodeOf(saved) != NodeOf(run.Model) ||
+                await launcher.ComputeConfigHashAsync(saved, ct).ConfigureAwait(false) != await launcher.ComputeConfigHashAsync(run.Model, ct).ConfigureAwait(false))
+            {
+                await store.SaveExecutionAsync(run with { Status = "Interrupted", FinishedAt = _time.GetUtcNow(), RestorePending = false,
+                    Note = "Deployment changed since the interrupted sweep. Review its current configuration." }).ConfigureAwait(false);
+                continue;
+            }
+            if (!await BaselineIsRunningAsync(saved, ct).ConfigureAwait(false))
+            {
+                var start = _time.GetUtcNow();
+                await launcher.LaunchAsync(saved, new LaunchOptions(Force: true), ct).ConfigureAwait(false);
+                await WaitForReadyAsync(saved.Id, start, ct).ConfigureAwait(false);
+            }
+            bool restored = await BaselineIsRunningAsync(saved, ct).ConfigureAwait(false);
+            await store.SaveExecutionAsync(run with { Status = restored ? "Interrupted" : "Restore required", FinishedAt = _time.GetUtcNow(),
+                RestorePending = !restored, Note = restored ? "Original settings restored after interruption." : "Check the deployment on the Dashboard." }).ConfigureAwait(false);
+        }
     }
 }

@@ -44,6 +44,8 @@ public sealed class ScenarioTests
             Assert.Contains(first, history);
             Assert.Contains(second, history);
             Assert.NotEqual(first.Revision, second.Revision);
+            store.ArchiveScenario(first.Id);
+            Assert.Empty(await store.ScenarioRevisionsAsync(TestContext.Current.CancellationToken));
             Assert.Null(new ScenarioSample(1, null, null, null, "CSV").DecodeTokensPerSecond);
         }
         finally { root.Delete(true); }

@@ -16,7 +16,11 @@ operators only edit that file.
 
 Set `MIRBADLLM_ALMANAC_PUBLISHER_TOKEN` in the master's private Compose environment to the credential issued for this installation. For a native master use `MirbadLLM__Almanac__PublisherToken`. Protect the console with its normal administrator login before enabling publication. A custom portal can be selected with `MIRBADLLM_ALMANAC_ORIGIN` (native setting `MirbadLLM__Almanac__Origin`). Use an HTTPS origin, or HTTP on loopback for local development.
 
-Open **Models → Saved runs**, select a completed benchmark, and choose **Preview export**. Inspect its fields and destination, then click **Publish to Model Almanac**. The receipt links to the public result. Retry after a timeout to recover the same link. Keep the installation's publisher identity stable when rotating its credential. Without a credential, local preview and JSON download are still available.
+Alternatively, open **Models → Saved runs → Publisher settings** and enter the portal operator's ten-minute pairing invitation. Paired credentials are saved in the master's encrypted token store. A new installation has its own publication history.
+
+Under **Models → Scenario Studio**, save a prompt revision, select running vLLM or llama.cpp chat deployments, and choose context windows and repetitions. A sweep temporarily changes the model's context configuration and restores the saved settings at the end. Each response stays private. To collect files, request a JSON object with a `files` array containing `name` and `content` strings. Review a completed trial to publish its prompt and metrics, and choose whether to include its response or files. The portal accepts up to 256 KiB per snapshot.
+
+Open **Models → Saved runs**, select a completed benchmark, and choose **Preview export**. Inspect its fields and destination, then click **Publish to Model Almanac**. The receipt links to the public result. Retry after a timeout to recover the same link. Keep the installation's publisher identity stable when rotating its credential. Use **Check publication status → Confirm withdrawal** to remove a published snapshot and its downloads. Without a credential, local preview and JSON download are still available.
 
 ## `deploy/.env`
 

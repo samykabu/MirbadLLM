@@ -660,6 +660,14 @@ public sealed partial class ModelJobService(
             }
         }
 
+        try
+        {
+            await RecoverScenarioSweepsAsync(nodeId, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            JobLog.RecoveryFailed(logger, ex);
+        }
         await ReleaseStaleOwnershipAsync(nodeId, ct).ConfigureAwait(false);
     }
 

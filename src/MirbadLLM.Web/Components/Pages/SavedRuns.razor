@@ -11,6 +11,7 @@
 <PageHeader Title="Saved runs" BackHref="models" BackLabel="Models">
     <Subtitle>Inspect benchmark and tuning results saved on this instance, including history for removed models.</Subtitle>
 </PageHeader>
+<p><a href="almanac-publisher">Publisher settings</a></p>
 
 @if (_error is not null)
 {
@@ -71,7 +72,7 @@ else
                                 {
                                     <p role="status">Published. <a href="@_publicLink">Open public benchmark</a></p>
                                 }
-                                else if (Publisher.IsConfigured)
+                                else if (_configured)
                                 {
                                     <p>Destination: <strong>@Publisher.Destination</strong></p>
                                     <button class="btn btn-primary" data-testid="publish-almanac" disabled="@_publishing"
@@ -81,6 +82,7 @@ else
                                 {
                                     <p>To publish, configure a Model Almanac publisher token on this instance.</p>
                                 }
+                                @if (_configured) { <AlmanacWithdrawal Source="@($"benchmark\n{run.ModelId}\n{run.Id}")" /> }
                                 @if (_publishError is not null)
                                 {
                                     <p role="alert">@_publishError</p>
@@ -125,7 +127,7 @@ else
     private string? _error;
     private BenchmarkRun? _previewRun;
     private string? _json;
-    private bool _publishing;
+    private bool _publishing, _configured;
     private Uri? _publicLink;
     private string? _publishError;
 
@@ -176,6 +178,7 @@ else
         _json = null;
         try
         {
+            _configured = await Publisher.IsConfiguredAsync();
             var ids = Store.ListHistoryModelIds();
             var registered = await Registry.ListAsync();
             IReadOnlyList<BenchmarkRun> benchmarks = [];

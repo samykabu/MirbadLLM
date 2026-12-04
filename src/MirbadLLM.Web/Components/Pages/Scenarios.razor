@@ -1,6 +1,7 @@
 @page "/scenarios"
 @rendermode InteractiveServer
 @using MirbadLLM.Orchestration.Benchmarking
+@implements IAsyncDisposable
 @inject BenchmarkStore Store
 @inject ModelJobService Jobs
 @inject IModelRegistry Registry
@@ -9,6 +10,7 @@
 <PageHeader Title="Scenario Studio" BackHref="models" BackLabel="Models">
     <Subtitle>Save a prompt, measure it across deployments and inspect each private execution.</Subtitle>
 </PageHeader>
+<p><a href="almanac-publisher">Publisher settings</a></p>
 @if (_message is not null) { <p role="status">@_message</p> }
 <section class="panel form-section">
     <h2>My scenarios</h2>
@@ -25,6 +27,7 @@
     <label>Test prompt <textarea maxlength="7000" rows="6" @bind="_prompt"></textarea></label>
     <p>To collect text files, ask for a JSON response in this format: <code>{"files":[{"name":"invoices.csv","content":"CSV text"}]}</code>.</p>
     <button class="btn btn-outline-secondary" @onclick="SaveAsync">Save private revision</button>
+    @if (_selected is not null) { <button @onclick="ArchiveAsync">Archive preset</button> }
 </section>
 @if (_selected is { } revision)
 {
@@ -85,6 +88,41 @@
         _models = (await Registry.ListAsync()).Where(m => m.Runtime is RuntimeKind.Vllm or RuntimeKind.LlamaCpp && PoolingDetection.Detect(m) == PoolingMode.None).ToList();
         _revisions = await Store.ScenarioRevisionsAsync();
         await RefreshAsync();
+    }
+    private readonly CancellationTokenSource _pollStop = new();
+    private Task? _poll;
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender) _poll = PollAsync();
+    }
+    private async Task PollAsync()
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(2));
+        bool previouslyActive = false;
+        try
+        {
+            while (await timer.WaitForNextTickAsync(_pollStop.Token))
+            {
+                var active = Jobs.Running.Count > 0;
+                if (active || previouslyActive) await InvokeAsync(async () => { await RefreshAsync(); StateHasChanged(); });
+                previouslyActive = active;
+            }
+        }
+        catch (OperationCanceledException) when (_pollStop.IsCancellationRequested) { }
+    }
+    public async ValueTask DisposeAsync()
+    {
+        await _pollStop.CancelAsync();
+        if (_poll is not null) await _poll;
+        _pollStop.Dispose();
+    }
+    private async Task ArchiveAsync()
+    {
+        if (_selected is null) return;
+        Store.ArchiveScenario(_selected.Id);
+        _revisions = await Store.ScenarioRevisionsAsync();
+        Select(new ChangeEventArgs());
+        _message = "Preset archived. Previous executions retain their prompt.";
     }
     private async Task RefreshAsync() => _runs = await Store.ScenarioExecutionsAsync();
     private void Toggle(string id, bool include) { if (include) _ids.Add(id); else _ids.Remove(id); }
