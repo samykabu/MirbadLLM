@@ -2005,6 +2005,7 @@ public sealed partial class ModelJobService(
         return BenchmarkSuite.TargetFor(modelId, settings, endpoint.BaseUri, preset, repetitions) with
         {
             Scope = measured?.Scope,
+            MeasuredProvenance = measured?.Provenance,
         };
     }
 

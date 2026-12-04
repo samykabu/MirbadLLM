@@ -82,7 +82,6 @@ public sealed partial class ModelJobService
                     }
                 }
                 var target = await TargetAsync(job, settings, ready, ct).ConfigureAwait(false);
-                run = run with { Provenance = ProvenanceOf(job) };
                 for (int i = 1; i <= repetitions; i++)
                 {
                     ct.ThrowIfCancellationRequested();
@@ -90,7 +89,7 @@ public sealed partial class ModelJobService
                     try
                     {
                         var sample = await suite.MeasurePromptAsync(target, scenario.Prompt, ct).ConfigureAwait(false);
-                        trials.Add(new(window, i, sample, null));
+                        trials.Add(new(window, i, sample, null, target.MeasuredProvenance));
                     }
                     catch (Exception ex) when (!ct.IsCancellationRequested)
                     {
@@ -107,14 +106,21 @@ public sealed partial class ModelJobService
         {
             if (touched)
             {
-                var note = await RestoreAsync(model.Id, model, wasRunning: true).ConfigureAwait(false);
-                bool restored = await BaselineIsRunningAsync(model, CancellationToken.None).ConfigureAwait(false);
-                run = run with { Status = restored ? run.Status : "Restore required", RestorePending = !restored,
-                    Note = string.Join(" ", new[] { run.Note, note }.Where(n => n is not null)) };
+                try
+                {
+                    var note = await RestoreAsync(model.Id, model, wasRunning: true).ConfigureAwait(false);
+                    bool restored = await BaselineIsRunningAsync(model, CancellationToken.None).ConfigureAwait(false);
+                    run = run with { Status = restored ? run.Status : "Restore required", RestorePending = !restored,
+                        Note = string.Join(" ", new[] { run.Note, note }.Where(n => n is not null)) };
+                }
+                catch (Exception ex)
+                {
+                    run = run with { Status = "Restore required", Note = ex.Message, RestorePending = true };
+                }
             }
             run = run with { FinishedAt = _time.GetUtcNow() };
-            await store.SaveExecutionAsync(run).ConfigureAwait(false);
-            await FinishAsync(job, new JobOutcome(job.JobId, job.Kind, model.Id, run.Id.ToString("N"), run.Status, run.FinishedAt.Value, run.Note)).ConfigureAwait(false);
+            try { await store.SaveExecutionAsync(run).ConfigureAwait(false); }
+            finally { await FinishAsync(job, new JobOutcome(job.JobId, job.Kind, model.Id, run.Id.ToString("N"), run.Status, run.FinishedAt.Value, run.Note)).ConfigureAwait(false); }
         }
         ct.ThrowIfCancellationRequested();
         if (run.RestorePending) throw new InvalidOperationException("Restore the model before continuing the scenario sweep.");
@@ -125,23 +131,29 @@ public sealed partial class ModelJobService
         foreach (var run in await store.ScenarioExecutionsAsync(ct).ConfigureAwait(false))
         {
             if (!run.RestorePending || (node is not null && node != NodeOf(run.Model)) || IsUnderTest(run.Model.Id)) continue;
-            var saved = await registry.GetAsync(run.Model.Id, ct).ConfigureAwait(false);
-            if (saved is null || NodeOf(saved) != NodeOf(run.Model) ||
-                await launcher.ComputeConfigHashAsync(saved, ct).ConfigureAwait(false) != await launcher.ComputeConfigHashAsync(run.Model, ct).ConfigureAwait(false))
-            {
-                await store.SaveExecutionAsync(run with { Status = "Interrupted", FinishedAt = _time.GetUtcNow(), RestorePending = false,
-                    Note = "Deployment changed since the interrupted sweep. Review its current configuration." }).ConfigureAwait(false);
-                continue;
-            }
-            if (!await BaselineIsRunningAsync(saved, ct).ConfigureAwait(false))
-            {
-                var start = _time.GetUtcNow();
-                await launcher.LaunchAsync(saved, new LaunchOptions(Force: true), ct).ConfigureAwait(false);
-                await WaitForReadyAsync(saved.Id, start, ct).ConfigureAwait(false);
-            }
-            bool restored = await BaselineIsRunningAsync(saved, ct).ConfigureAwait(false);
-            await store.SaveExecutionAsync(run with { Status = restored ? "Interrupted" : "Restore required", FinishedAt = _time.GetUtcNow(),
-                RestorePending = !restored, Note = restored ? "Original settings restored after interruption." : "Check the deployment on the Dashboard." }).ConfigureAwait(false);
+            try { await RecoverScenarioAsync(run, ct).ConfigureAwait(false); }
+            catch (Exception ex) when (!ct.IsCancellationRequested) { JobLog.RecoveryFailed(logger, ex); }
         }
+    }
+
+    private async Task RecoverScenarioAsync(ScenarioExecution run, CancellationToken ct)
+    {
+        var saved = await registry.GetAsync(run.Model.Id, ct).ConfigureAwait(false);
+        if (saved is null || NodeOf(saved) != NodeOf(run.Model) ||
+            await launcher.ComputeConfigHashAsync(saved, ct).ConfigureAwait(false) != await launcher.ComputeConfigHashAsync(run.Model, ct).ConfigureAwait(false))
+        {
+            await store.SaveExecutionAsync(run with { Status = "Interrupted", FinishedAt = _time.GetUtcNow(), RestorePending = false,
+                Note = "Deployment changed since the interrupted sweep. Review its current configuration." }).ConfigureAwait(false);
+            return;
+        }
+        if (!await BaselineIsRunningAsync(saved, ct).ConfigureAwait(false))
+        {
+            var start = _time.GetUtcNow();
+            await launcher.LaunchAsync(saved, new LaunchOptions(Force: true), ct).ConfigureAwait(false);
+            await WaitForReadyAsync(saved.Id, start, ct).ConfigureAwait(false);
+        }
+        bool restored = await BaselineIsRunningAsync(saved, ct).ConfigureAwait(false);
+        await store.SaveExecutionAsync(run with { Status = restored ? "Interrupted" : "Restore required", FinishedAt = _time.GetUtcNow(),
+            RestorePending = !restored, Note = restored ? "Original settings restored after interruption." : "Check the deployment on the Dashboard." }).ConfigureAwait(false);
     }
 }

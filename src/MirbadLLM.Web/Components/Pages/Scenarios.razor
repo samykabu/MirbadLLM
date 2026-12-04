@@ -25,7 +25,7 @@
     <label>Title <input maxlength="90" @bind="_title" /></label>
     <label>Description <textarea maxlength="400" @bind="_description"></textarea></label>
     <label>Test prompt <textarea maxlength="7000" rows="6" @bind="_prompt"></textarea></label>
-    <p>To collect text files, ask for a JSON response in this format: <code>{"files":[{"name":"invoices.csv","content":"CSV text"}]}</code>.</p>
+    <p>To collect text files, ask for a JSON response in this format: <code>{"files":[{"name":"invoices.csv","content":"CSV text"}]}</code>. Use <code>base64</code> in place of <code>content</code> for a binary file.</p>
     <button class="btn btn-outline-secondary" @onclick="SaveAsync">Save private revision</button>
     @if (_selected is not null) { <button @onclick="ArchiveAsync">Archive preset</button> }
 </section>
