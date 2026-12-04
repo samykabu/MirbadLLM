@@ -2,13 +2,17 @@
 @inject AlmanacPublisher Publisher
 <details>
     <summary>Review public snapshot</summary>
+    <div class="snapshot-export">
     <p>These fields will be visible to everyone on @Publisher.Destination.</p>
-    <pre>@Json</pre>
+    <pre tabindex="0" aria-label="Public snapshot JSON">@Json</pre>
+    <div class="snapshot-actions">
     @if (_link is not null) { <a href="@_link">Open publication</a> }
     else if (_configured) { <button class="btn btn-primary" disabled="@_busy" @onclick="PublishAsync">Publish to Model Almanac</button> }
     else { <p>Configure the publisher credential on this instance to publish.</p> }
     @if (_configured) { <AlmanacWithdrawal Source="@Source" /> }
+    </div>
     @if (_message is not null) { <p role="alert">@_message</p> }
+    </div>
 </details>
 @code {
     [Parameter, EditorRequired] public string Source { get; set; } = "";

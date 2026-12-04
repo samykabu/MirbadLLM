@@ -4711,3 +4711,12 @@ kbd {
 .bench-work .output-grid { align-items:start; }
 
 .bench-work > :is(h2, p) { margin-block: 0; }
+
+.saved-runs-panel { margin-block-start: var(--ss-sp-4); }
+.saved-runs-panel > details { min-width: 0; }
+.saved-runs-panel > label { display: grid; gap: var(--ss-sp-1); max-width: 32rem; }
+.snapshot-export { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ss-sp-3); margin-block-start: var(--ss-sp-3); }
+.snapshot-export p { margin: 0; }
+.snapshot-export pre { margin: 0; padding: var(--ss-sp-3); max-height: 24rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--ss-sunken); border-radius: var(--ss-radius); }
+.snapshot-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--ss-sp-2); }
+.snapshot-actions > :is(p, [role=status]) { flex-basis: 100%; }
