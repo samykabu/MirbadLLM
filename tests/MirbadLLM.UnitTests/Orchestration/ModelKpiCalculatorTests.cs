@@ -1,3 +1,4 @@
+using MirbadLLM.Agent.Telemetry;
 using MirbadLLM.Orchestration;
 
 #pragma warning disable CA1707 // underscore test names.
@@ -71,6 +72,47 @@ public sealed class ModelKpiCalculatorTests
 
         Assert.Equal(20, ModelKpiCalculator.Compute(after, idle, 5).Load.GenerationTokensPerSecond);
     }
+
+    [Fact]
+    public void TensorFold_TracksActiveTokensWithoutCountingThemAgainAtCompletion()
+    {
+        var idle = ParseTensorFold("""
+            tensorfold:requests_running 0
+            tensorfold:requests_waiting 0
+            tensorfold:generation_tokens_running 0
+            tensorfold:generation_tokens_total 1000
+            tensorfold:prompt_tokens_total 500
+            """);
+        var decoding = ParseTensorFold("""
+            tensorfold:requests_running 2
+            tensorfold:requests_waiting 1
+            tensorfold:generation_tokens_running 100
+            tensorfold:generation_tokens_total 1000
+            tensorfold:prompt_tokens_total 500
+            """);
+        var finished = ParseTensorFold("""
+            tensorfold:requests_running 0
+            tensorfold:requests_waiting 0
+            tensorfold:generation_tokens_running 0
+            tensorfold:generation_tokens_total 1120
+            tensorfold:prompt_tokens_total 800
+            """);
+
+        var live = ModelKpiCalculator.Compute(decoding, idle, 5).Load;
+        Assert.Equal((2d, 1d, 20d), (live.RunningRequests, live.WaitingRequests, live.GenerationTokensPerSecond));
+        Assert.False(live.GenerationRateOnCompletion);
+        Assert.Equal(0, ModelKpiCalculator.TensorFoldCompletedRate(decoding, idle, 5));
+
+        var after = ModelKpiCalculator.Compute(finished, decoding, 5).Load;
+        Assert.Equal(4, after.GenerationTokensPerSecond);
+        Assert.Equal(60, after.PromptTokensPerSecond);
+        Assert.Equal(24, ModelKpiCalculator.TensorFoldCompletedRate(finished, decoding, 5));
+        Assert.Equal(0, ModelKpiCalculator.Compute(finished, finished, 5).Load.GenerationTokensPerSecond);
+        Assert.Equal(0, ModelKpiCalculator.Compute(idle, decoding, 5).Load.GenerationTokensPerSecond);
+    }
+
+    private static List<PrometheusSample> ParseTensorFold(string text) =>
+        PrometheusText.Parse(MetricFamilyFilter.Filter(text));
 
     [Fact]
     public void Nim_ReadsVllmsFamiliesWithoutThePrefix()

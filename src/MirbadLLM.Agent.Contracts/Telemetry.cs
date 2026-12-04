@@ -124,7 +124,7 @@ public sealed record ModelMetricsScrape
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public long? LlamaDecodedTokens { get; init; }
 
-    /// <summary>Runtime identity for comparing consecutive llama.cpp scrapes.</summary>
+    /// <summary>Runtime identity for comparing consecutive llama.cpp or TensorFold scrapes.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? RuntimeInstance { get; init; }
 
