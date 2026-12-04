@@ -32,6 +32,7 @@
         public string Visibility { get; set; } = "Checking…";
     }
     private readonly List<Row> _rows = [];
+    private bool _loaded, _checking;
     private string _query = "";
     protected override async Task OnInitializedAsync()
     {
@@ -46,6 +47,7 @@
         foreach (var run in await Store.ScenarioExecutionsAsync())
             _rows.Add(new(run.Model,run.Scenario.Title,run.StartedAt,run.Status,$"benchmark-jobs#run-{run.Id}",Sources(run)));
         _rows.Sort((a,b) => b.At.CompareTo(a.At));
+        _loaded = true;
     }
     private static IEnumerable<string> Sources(ScenarioExecution run)
     {
@@ -61,7 +63,8 @@
     }
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender) return;
+        if (!_loaded || _checking) return;
+        _checking = true;
         bool configured = await Publisher.IsConfiguredAsync();
         foreach (var row in _rows)
         {
