@@ -8,7 +8,7 @@ namespace MirbadLLM.Agent.Telemetry;
 /// Reduces a model's raw Prometheus <c>/metrics</c> text to the metric families the master reads (design §8.1):
 /// exactly the names <c>ModelKpiCalculator</c> and <c>BenchmarkSuite</c> use for vLLM, plus the llama.cpp
 /// (<c>--metrics</c>) families that map to the same KPIs (<see cref="LlamaCppMetrics.Families"/>, design-p3p4 §A.1.9),
-/// SGLang's (<c>--enable-metrics</c>), and NIM's, which are vLLM's without the prefix.
+/// SGLang's (<c>--enable-metrics</c>), TensorFold's, and NIM's, which are vLLM's without the prefix.
 /// Lines are kept byte for byte (no parsing or reformatting; <c>PrometheusText</c> stays on the master), so the master
 /// computes identical KPIs from the filtered text.
 /// <para>A sample line is kept when its metric name is listed, or is a listed histogram's <c>_bucket</c>, <c>_sum</c> or
@@ -47,6 +47,13 @@ public static class MetricFamilyFilter
         "sglang:cached_tokens_total",
         "sglang:num_requests_total",
         "sglang:spec_accept_rate",
+
+        // ModelKpiCalculator (TensorFold)
+        "tensorfold:requests_running",
+        "tensorfold:requests_waiting",
+        "tensorfold:generation_tokens_running",
+        "tensorfold:generation_tokens_total",
+        "tensorfold:prompt_tokens_total",
 
         // ModelKpiCalculator (NIM)
         "num_requests_running",

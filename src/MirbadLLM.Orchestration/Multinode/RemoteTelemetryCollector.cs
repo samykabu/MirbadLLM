@@ -500,6 +500,10 @@ public sealed partial class RemoteTelemetryCollector(
                     },
                 };
             }
+            else if (ModelKpiCalculator.IsTensorFold(samples))
+            {
+                completedRate = ModelKpiCalculator.TensorFoldCompletedRate(samples, previous?.Samples, elapsedSeconds);
+            }
 
             cursor.Baselines[modelId] = new Baseline(samples, scrape.At, scrape.RuntimeInstance, scrape.LlamaDecodedTokens);
             history.AddModel(modelId, new ModelSample(sampleAt, kpis)

@@ -235,10 +235,10 @@ public sealed partial class TelemetrySampler(
 
             string text = await response.Content.ReadAsStringAsync(timeoutCts.Token).ConfigureAwait(false);
             var at = timeProvider.GetUtcNow();
-            string? identity = runtime == RuntimeKind.LlamaCpp && instance.InstanceId is { } id
+            string? identity = runtime is RuntimeKind.LlamaCpp or RuntimeKind.TensorFold && instance.InstanceId is { } id
                 ? FormattableString.Invariant($"{instance.Delivery}/{id}/{instance.Since:O}/{instance.RestartCount}")
                 : null;
-            long? composite = identity is null ? null : await ReadDecodedTokensAsync(
+            long? composite = runtime != RuntimeKind.LlamaCpp || identity is null ? null : await ReadDecodedTokensAsync(
                 driver, instance, upstream, apiKey, text, timeoutCts.Token, ct).ConfigureAwait(false);
             return new ModelMetricsScrape
             {

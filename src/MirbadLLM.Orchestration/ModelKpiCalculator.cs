@@ -6,7 +6,7 @@ namespace MirbadLLM.Orchestration;
 /// <summary>
 /// Computes <see cref="ModelKpis"/> from two consecutive Prometheus scrapes of one model's <c>/metrics</c>: vLLM's families
 /// as before, llama.cpp's (<c>--metrics</c>, <see cref="LlamaCppMetrics"/>) mapped as design-p3p4 §A.1.9 says, SGLang's
-/// (<c>--enable-metrics</c>), or NIM's, which are vLLM's without the prefix.
+/// (<c>--enable-metrics</c>), TensorFold's, or NIM's, which are vLLM's without the prefix.
 /// <para>A scrape is read as llama.cpp when it has a <c>llamacpp:</c> sample and no <c>vllm:</c> one, so every vLLM scrape
 /// takes exactly the P1/P2 path. llama.cpp has no source for KV-cache usage, the latency histograms, finished requests,
 /// preemptions or tool calls: the nullable KPIs are null and the non-nullable ones (<see cref="ModelMetrics.KvCacheUsage"/>,
@@ -59,6 +59,12 @@ internal static class ModelKpiCalculator
     private const string SglangE2eLatencyHistogram = "sglang:e2e_request_latency_seconds";
     private const string SglangQueueTimeHistogram = "sglang:queue_time_seconds";
 
+    private const string TensorFoldRunningMetric = "tensorfold:requests_running";
+    private const string TensorFoldWaitingMetric = "tensorfold:requests_waiting";
+    private const string TensorFoldActiveTokensMetric = "tensorfold:generation_tokens_running";
+    private const string TensorFoldGenerationTokensMetric = "tensorfold:generation_tokens_total";
+    private const string TensorFoldPromptTokensMetric = "tensorfold:prompt_tokens_total";
+
     // NIM publishes vLLM's families without the prefix, so its scrape takes the vLLM path.
     private const string NimRunningMetric = "num_requests_running";
 
@@ -76,6 +82,11 @@ internal static class ModelKpiCalculator
         if (current.Any(s => s.Name.StartsWith("sglang:", StringComparison.Ordinal)))
         {
             return ComputeSglang(current, previous, elapsedSeconds);
+        }
+
+        if (IsTensorFold(current))
+        {
+            return ComputeTensorFold(current, previous, elapsedSeconds);
         }
 
         if (PrometheusText.HasMetric(current, NimRunningMetric))
@@ -163,6 +174,48 @@ internal static class ModelKpiCalculator
             PrefixCacheHitRate: RatioOfPresent(previous, current, SglangCachedTokensMetric, SglangPromptTokensMetric),
             // 0 until a speculative batch has been verified, and always on a model without speculative decoding.
             SpecDecodeAcceptanceRate: acceptRate > 0 ? Math.Min(1, acceptRate) : null,
+            PreemptionsPerMinute: double.NaN,
+            FinishedByReasonPerMinute: new Dictionary<string, double>(StringComparer.Ordinal),
+            ToolCallsPerMinute: double.NaN);
+    }
+
+    internal static bool IsTensorFold(IReadOnlyList<PrometheusSample> samples) =>
+        PrometheusText.HasMetric(samples, TensorFoldRunningMetric);
+
+    internal static double TensorFoldCompletedRate(IReadOnlyList<PrometheusSample> current, IReadOnlyList<PrometheusSample>? previous, double elapsedSeconds) =>
+        CounterMath.PerSecond(SumOrNull(previous, TensorFoldGenerationTokensMetric), PrometheusText.Sum(current, TensorFoldGenerationTokensMetric), elapsedSeconds);
+
+    private static ModelKpis ComputeTensorFold(IReadOnlyList<PrometheusSample> current, IReadOnlyList<PrometheusSample>? previous, double elapsedSeconds)
+    {
+        bool hasActiveTokens = PrometheusText.HasMetric(current, TensorFoldActiveTokensMetric);
+        double generationRate = TensorFoldCompletedRate(current, previous, elapsedSeconds);
+        if (hasActiveTokens && previous is not null && PrometheusText.HasMetric(previous, TensorFoldActiveTokensMetric) && elapsedSeconds > 0)
+        {
+            // Tokens move from the active gauge to the completed counter when a request finishes.
+            double decoded = PrometheusText.Sum(current, TensorFoldGenerationTokensMetric) + PrometheusText.Sum(current, TensorFoldActiveTokensMetric);
+            double prior = PrometheusText.Sum(previous, TensorFoldGenerationTokensMetric) + PrometheusText.Sum(previous, TensorFoldActiveTokensMetric);
+            generationRate = Math.Max(0, (decoded - prior) / elapsedSeconds);
+        }
+
+        var load = new ModelMetrics(
+            PrometheusText.Sum(current, TensorFoldRunningMetric),
+            PrometheusText.Sum(current, TensorFoldWaitingMetric),
+            double.NaN,
+            generationRate,
+            CounterMath.PerSecond(SumOrNull(previous, TensorFoldPromptTokensMetric), PrometheusText.Sum(current, TensorFoldPromptTokensMetric), elapsedSeconds))
+        {
+            GenerationRateOnCompletion = !hasActiveTokens,
+        };
+
+        return new ModelKpis(
+            load,
+            RequestsPerMinute: double.NaN,
+            TimeToFirstToken: null,
+            InterTokenLatency: null,
+            EndToEndLatency: null,
+            QueueTime: null,
+            PrefixCacheHitRate: null,
+            SpecDecodeAcceptanceRate: null,
             PreemptionsPerMinute: double.NaN,
             FinishedByReasonPerMinute: new Dictionary<string, double>(StringComparer.Ordinal),
             ToolCallsPerMinute: double.NaN);
