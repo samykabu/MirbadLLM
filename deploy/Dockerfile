@@ -137,11 +137,29 @@ RUN set -eu; \
     rm -rf /publish/osx-arm64 /publish/osx-arm64-hostd; \
     ls -l /bundles
 
+# Resolve Poppler against the target runtime's installed packages and extract on the build
+# platform. No target executable runs during the amd64/arm64 cross-build.
+FROM mcr.microsoft.com/dotnet/aspnet:${DOTNET_TAG} AS pdf-runtime
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:${DOTNET_TAG} AS pdf-tools
+ARG TARGETARCH
+RUN --mount=from=pdf-runtime,target=/target,ro set -eu; \
+    arch="${TARGETARCH:-$(dpkg --print-architecture)}"; \
+    printf 'APT::Architecture "%s";\n#clear APT::Architectures;\nAPT::Architectures { "%s"; };\n' "$arch" "$arch" > /tmp/pdf-apt; \
+    printf '%s\n' 'Dir::State::status "/target/var/lib/dpkg/status";' \
+        'Dir::Etc::sourcelist "/target/etc/apt/sources.list";' \
+        'Dir::Etc::sourceparts "/target/etc/apt/sources.list.d";' >> /tmp/pdf-apt; \
+    export APT_CONFIG=/tmp/pdf-apt; \
+    apt-get update; \
+    apt-get -y --no-install-recommends --download-only install poppler-utils fonts-dejavu-core; \
+    mkdir -p /overlay; \
+    for pkg in /var/cache/apt/archives/*.deb; do dpkg-deb -x "$pkg" /overlay; done
+
 # Demo image (--target demo; docs/setup.md, "Demo"): the master's files and deploy/demo. demo.sh starts this master and
 # two agents on the development fake runtime in the one container, with the agent binary taken from the Linux bundle
 # above, adds fake models and keeps sending them requests. Fake data, no login: for a look at the UI, never a deployment.
-# No RUN, so the other architecture needs no QEMU; the state lives in /tmp and goes with the container.
+# The demo state lives in /tmp and goes with the container.
 FROM mcr.microsoft.com/dotnet/aspnet:${DOTNET_TAG} AS demo
+COPY --from=pdf-tools /overlay/ /
 WORKDIR /app
 COPY --from=build /app .
 COPY --from=agent-bundles /bundles /app/agent-bundles
@@ -154,6 +172,7 @@ HEALTHCHECK --interval=5s --timeout=3s --start-period=120s --retries=3 CMD ["tes
 ENTRYPOINT ["bash", "/opt/mirbadllm-demo/demo.sh"]
 
 FROM mcr.microsoft.com/dotnet/aspnet:${DOTNET_TAG}
+COPY --from=pdf-tools /overlay/ /
 WORKDIR /app
 COPY --from=build /app .
 # Read (and hashed) once at startup by AgentBundleCatalog (MirbadLLM:NodeApi:AgentBundleDirectory overrides the folder).

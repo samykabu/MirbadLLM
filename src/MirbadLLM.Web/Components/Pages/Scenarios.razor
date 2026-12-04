@@ -14,27 +14,51 @@
 @if (_message is not null) { <p role="status">@_message</p> }
 <section class="panel form-section">
     <h2>My scenarios</h2>
-    <label>Revision <select value="@_selected?.Revision" @onchange="Select">
+    <label>Revision <select disabled="@_adding" value="@_selected?.Revision" @onchange="Select">
         <option value="">New scenario</option>
         @foreach (var item in _revisions.OrderByDescending(s => s.SavedAt))
         {
             <option value="@item.Revision">@item.Title · @UiFormat.RunTime(item.SavedAt)</option>
         }
     </select></label>
-    <button class="btn btn-outline-secondary" @onclick="Example">Use invoice extraction preset</button>
+    <button class="btn btn-outline-secondary" disabled="@_adding" @onclick="Example">Use invoice extraction preset</button>
     <label>Title <input maxlength="90" @bind="_title" /></label>
     <label>Description <textarea maxlength="400" @bind="_description"></textarea></label>
     <label>Test prompt <textarea maxlength="7000" rows="6" @bind="_prompt"></textarea></label>
+    <fieldset>
+        <legend>Input attachments</legend>
+        <p>Choose up to four files, 4 MiB each. Each saved revision keeps its inputs private.</p>
+        <InputFile @key="_uploadVersion" disabled="@_adding" OnChange="PickFile" accept=".png,.jpg,.jpeg,.webp,.pdf,.docx,.xlsx" />
+        @if (_file is not null)
+        {
+            @if (_ext == ".pdf")
+            {
+                <label>Read PDF as <select @bind="_pdfMode"><option value="pdf-text">Document text</option><option value="pdf-image">Rendered image (vision)</option></select></label>
+                <label>Page <input type="number" min="1" @bind="_page" /></label>
+            }
+            @if (_ext == ".xlsx") { <label>Worksheet and range <input placeholder="Sheet1!A1:D20" @bind="_range" /></label> }
+            <button type="button" disabled="@_adding" @onclick="AddFileAsync">Add input</button>
+        }
+        @foreach (var input in _inputs)
+        {
+            <div>@input.Name · @input.Mode @input.Selection <button type="button" disabled="@_adding" @onclick="() => RemoveInput(input)">Remove</button></div>
+        }
+    </fieldset>
+    <label>Expected answer fields (optional JSON object)
+        <textarea rows="2" placeholder='{"invoice":"A17","total":120.50}' @bind="_expected"></textarea>
+    </label>
+    <p>Ask the model for a JSON object. Each named field is scored against its expected JSON value. The model never sees the answer key.</p>
     <p>To collect text files, ask for a JSON response in this format: <code>{"files":[{"name":"invoices.csv","content":"CSV text"}]}</code>. Use <code>base64</code> in place of <code>content</code> for a binary file.</p>
-    <button class="btn btn-outline-secondary" @onclick="SaveAsync">Save private revision</button>
-    @if (_selected is not null) { <button @onclick="ArchiveAsync">Archive preset</button> }
+    <button class="btn btn-outline-secondary" disabled="@(_adding || _file is not null)" @onclick="SaveAsync">Save private revision</button>
+    @if (_selected is not null) { <button disabled="@_adding" @onclick="ArchiveAsync">Archive preset</button> }
 </section>
 @if (_selected is { } revision)
 {
     <section class="panel form-section">
         <h2>Run saved revision · @revision.Title</h2>
         <fieldset disabled="@_busy"><legend>Deployed chat models</legend>
-            @foreach (var model in _models)
+            @if (_inputs.Any(ScenarioInputs.RequiresVision)) { <p>Image inputs require a deployment marked for vision. A runtime rejection is recorded as a failed trial.</p> }
+            @foreach (var model in _models.Where(Eligible))
             {
                 <label><input type="checkbox" checked="@_ids.Contains(model.Id)" @onchange="e => Toggle(model.Id, e.Value is true)" /> @model.ServedName · @model.Id</label>
             }
@@ -42,7 +66,7 @@
         <label>Context windows in tokens, separated by commas <input @bind="_windows" /></label>
         <label>Repetitions per window <input type="number" min="1" max="10" @bind="_repetitions" /></label>
         <p>A context change temporarily restarts the model. MirbadLLM restores the saved configuration after the sweep. Repetitions reuse the same loaded context configuration.</p>
-        <button class="btn btn-primary" disabled="@(_busy || _ids.Count == 0 || revision.Prompt != _prompt || revision.Title != _title || revision.Description != _description)" @onclick="RunAsync">Run private benchmark</button>
+        <button class="btn btn-primary" disabled="@(_busy || _adding || _file is not null || !(_selected.Inputs ?? []).SequenceEqual(_inputs) || (_selected.Expected ?? "") != _expected || _ids.Count == 0 || revision.Prompt != _prompt || revision.Title != _title || revision.Description != _description)" @onclick="RunAsync">Run private benchmark</button>
         @if (_busy) { <button @onclick="Cancel">Cancel remaining trials</button> }
     </section>
 }
@@ -64,6 +88,11 @@
                 @if (trial.Sample is { } s)
                 {
                     <p>@s.ElapsedSeconds.ToString("0.###") s elapsed · @s.FirstTokenSeconds?.ToString("0.###") s to first token · @s.InputTokens input / @s.OutputTokens output tokens · @s.DecodeTokensPerSecond?.ToString("0.##") tok/s</p>
+                    @if (trial.Checks is { } checks)
+                    {
+                        <p>Expected fields matched · @checks.Count(c => c.Passed) / @checks.Count</p>
+                        @foreach (var check in checks) { <div>@check.Field · @(check.Passed ? "Match" : "Mismatch")</div> }
+                    }
                     <details><summary>Response</summary><pre>@s.Output</pre></details>
                     @if (run.FinishedAt.HasValue) { <ScenarioShare @key="(run.Id,trial.Window,trial.Repetition)" Run="run" Trial="trial" /> }
                 }
@@ -73,6 +102,41 @@
 </section>
 
 @code {
+    private List<ScenarioInput> _inputs = [];
+    private readonly Dictionary<Guid,ScenarioInputData> _pending = [];
+    private IBrowserFile? _file;
+    private int _uploadVersion, _page = 1;
+    private string _expected = "", _ext = "", _pdfMode = "pdf-text", _range = "";
+    private bool _adding;
+    private bool Eligible(ModelDefinition model) => !_inputs.Any(ScenarioInputs.RequiresVision) || ModelCapabilities.Vision(model);
+    private void PickFile(InputFileChangeEventArgs e)
+    {
+        _file = e.File; _ext = Path.GetExtension(_file.Name).ToLowerInvariant();
+        _page = 1; _range = ""; _pdfMode = "pdf-text";
+    }
+    private void RemoveInput(ScenarioInput input) { _inputs.Remove(input); _pending.Remove(input.Id); }
+    private async Task AddFileAsync()
+    {
+        if (_file is null || _adding) return;
+        _adding = true;
+        try
+        {
+            if (_inputs.Count >= 4 || _inputs.Any(i => i.Name.Equals(_file.Name,StringComparison.OrdinalIgnoreCase)))
+                throw new ArgumentException("Choose up to four files with distinct names.");
+            using var stream = _file.OpenReadStream(ScenarioInputs.MaxBytes);
+            using var buffer = new MemoryStream();
+            await stream.CopyToAsync(buffer);
+            string mode = _ext switch { ".pdf" => _pdfMode, ".xlsx" => "worksheet", ".docx" => "document", _ => "image" };
+            var input = new ScenarioInput(Guid.NewGuid(), _file.Name, mode,_ext == ".pdf" ? _page.ToString(System.Globalization.CultureInfo.InvariantCulture) : _ext == ".xlsx" ? _range.Trim() : "");
+            var bytes = buffer.ToArray();
+            var prepared = await ScenarioInputs.PrepareAsync(input.Name,bytes,input.Mode,input.Selection,CancellationToken.None);
+            _pending.Add(input.Id,new ScenarioInputData(bytes,prepared));
+            _inputs.Add(input); _ids.RemoveWhere(id => !_models.Any(m => m.Id == id && Eligible(m)));
+            _message = "Input added. Save a revision to use it.";
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or ArgumentException or System.Xml.XmlException or InvalidOperationException) { _message = ex.Message; }
+        finally { _adding = false; _file = null; _uploadVersion++; }
+    }
     private IReadOnlyList<ScenarioRevision> _revisions = [];
     private IReadOnlyList<ScenarioExecution> _runs = [];
     private IReadOnlyList<ModelDefinition> _models = [];
@@ -85,7 +149,7 @@
     private CancellationTokenSource? _cancel;
     protected override async Task OnInitializedAsync()
     {
-        _models = (await Registry.ListAsync()).Where(m => m.Runtime is RuntimeKind.Vllm or RuntimeKind.LlamaCpp && PoolingDetection.Detect(m) == PoolingMode.None).ToList();
+        _models = (await Registry.ListAsync()).Where(ScenarioInputs.Supports).ToList();
         _revisions = await Store.ScenarioRevisionsAsync();
         await RefreshAsync();
     }
@@ -129,22 +193,24 @@
     private void Select(ChangeEventArgs e)
     {
         _selected = _revisions.FirstOrDefault(s => s.Revision.ToString() == e.Value?.ToString());
+        _pending.Clear(); _inputs = [.. _selected?.Inputs ?? []]; _expected = _selected?.Expected ?? ""; _file = null; _uploadVersion++; _ids.Clear();
         _title = _selected?.Title ?? ""; _description = _selected?.Description ?? ""; _prompt = _selected?.Prompt ?? "";
     }
     private async Task SaveAsync()
     {
         try
         {
-            _selected = await Store.SaveRevisionAsync(_selected?.Id, _title, _description, _prompt);
+            _selected = await Store.SaveRevisionAsync(_selected?.Id, _title, _description, _prompt, inputs: _inputs, expected: _expected, pending: _pending);
+            _pending.Clear();
             _title = _selected.Title; _description = _selected.Description;
             _revisions = await Store.ScenarioRevisionsAsync();
             _message = "Private revision saved.";
         }
-        catch (Exception ex) when (ex is ArgumentException or IOException) { _message = ex.Message; }
+        catch (Exception ex) when (ex is ArgumentException or IOException or System.Text.Json.JsonException) { _message = ex.Message; }
     }
     private void Example()
     {
-        _selected = null;
+        Select(new ChangeEventArgs());
         _title = "Extract invoice totals";
         _description = "Convert two invoice totals into a sorted CSV.";
         _prompt = "Invoice B04 totals SAR 89.00. Invoice A17 totals SAR 120.50. Return CSV with header invoice_id,total_sar, sorted by invoice_id. Preserve two decimal places.";
