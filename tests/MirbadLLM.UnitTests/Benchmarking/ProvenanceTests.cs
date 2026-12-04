@@ -829,7 +829,8 @@ public sealed class ProvenanceTests : IDisposable
         private int _reads;
 
         public bool Appended { get; private set; }
-        public void Record(ModelSample sample) { lock (_gate) _samples.Add(sample); }
+        private readonly List<ModelSample> _pending = [];
+        public void Record(ModelSample sample) { lock (_gate) _pending.Add(sample); }
 
         public IReadOnlyList<HostSample> GetHost(TimeSpan window) => [];
 
@@ -844,6 +845,7 @@ public sealed class ProvenanceTests : IDisposable
 
                 if (++_reads == 2)
                 {
+                    _samples.AddRange(_pending);
                     _samples.Add(new ModelSample(DateTimeOffset.UtcNow, Kpis(running: 1)));
                     Appended = true;
                 }
