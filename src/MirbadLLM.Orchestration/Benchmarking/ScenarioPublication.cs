@@ -1,10 +1,13 @@
 using System.IO.Compression;
+using MirbadLLM.Core;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
 namespace MirbadLLM.Orchestration.Benchmarking;
 
-public sealed record ScenarioFile(string Name, string Content);
+public sealed record ScenarioFile(string Name,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? Content,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? Base64 = null);
 public static partial class ScenarioPublication
 {
     // Structured chat output is data only. A filename never resolves against the host filesystem.
@@ -23,13 +26,18 @@ public static partial class ScenarioPublication
             foreach (var entry in files.EnumerateArray())
             {
                 if (entry.ValueKind != JsonValueKind.Object || !entry.TryGetProperty("name", out var n) || n.ValueKind != JsonValueKind.String ||
-                    !entry.TryGetProperty("content", out var c) || c.ValueKind != JsonValueKind.String ||
                     n.GetString() is not { } name || !SafeName().IsMatch(name) || !names.Add(name)) return [];
-                found.Add(new(name, c.GetString()!));
+                bool text = entry.TryGetProperty("content", out var c);
+                bool binary = entry.TryGetProperty("base64", out var b);
+                if (text == binary) return [];
+                if (text && c.ValueKind == JsonValueKind.String) found.Add(new(name, c.GetString()));
+                else if (binary && b.ValueKind == JsonValueKind.String && b.GetString() is { } encoded &&
+                    encoded == Convert.ToBase64String(Convert.FromBase64String(encoded))) found.Add(new(name,null,encoded));
+                else return [];
             }
             return found;
         }
-        catch (JsonException) { return []; }
+        catch (Exception ex) when (ex is JsonException or FormatException) { return []; }
     }
 
     public static byte[] Zip(IReadOnlyList<ScenarioFile> files)
@@ -41,8 +49,9 @@ public static partial class ScenarioPublication
             foreach (var file in files)
             {
                 if (!SafeName().IsMatch(file.Name)) throw new InvalidDataException("Invalid filename.");
-                using var writer = new StreamWriter(zip.CreateEntry(file.Name).Open());
-                writer.Write(file.Content);
+                using var entry = zip.CreateEntry(file.Name).Open();
+                if (file.Base64 is { } encoded) entry.Write(Convert.FromBase64String(encoded));
+                else { using var writer = new StreamWriter(entry); writer.Write(file.Content); }
             }
         }
         return bytes.ToArray();
@@ -54,10 +63,13 @@ public static partial class ScenarioPublication
         ArgumentNullException.ThrowIfNull(trial);
         var s = trial.Sample ?? throw new ArgumentException("Select a completed trial.", nameof(trial));
         var model = run.Model;
+        var provenance = trial.Provenance ?? run.Provenance;
         var source = model.Sources.FirstOrDefault(item => item.Folder == model.ModelPath);
-        return JsonSerializer.Serialize(new { SchemaVersion = 1, Kind = "scenario", ModelName = model.ServedName,
+        return JsonSerializer.Serialize(new { SchemaVersion = 1, Kind = "scenario", Recipe = DeploymentRecipe.From(model, provenance, trial.Window), ModelName = model.ServedName,
+            Family = model.AlmanacFamily, MaximumContext = model.AdvertisedContext,
+            ConfiguredContext = trial.Window, Artifact = Path.GetFileName(model.LlamaCpp?.ModelFile),
             Repository = source?.RepoId, RequestedRevision = source?.Revision, OnlineQuantization = model.Quantization,
-            model.Runtime, Hardware = run.Provenance?.Gpus.Select(g => g.Name), run.StartedAt, run.FinishedAt,
+            model.Runtime, Hardware = provenance?.Gpus.Select(g => g.Name), run.StartedAt, run.FinishedAt,
             ProtocolVersion = 1, run.Scenario.Revision, run.Scenario.Title, run.Scenario.Description, run.Scenario.Prompt,
             trial.Window, trial.Repetition, s.ElapsedSeconds, s.FirstTokenSeconds, s.InputTokens, s.OutputTokens,
             DecodeTokS = s.DecodeTokensPerSecond, Output = shareOutput ? s.Output : null,

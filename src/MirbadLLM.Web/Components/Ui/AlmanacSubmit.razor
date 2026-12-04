@@ -5,15 +5,17 @@
     <p>These fields will be visible to everyone on @Publisher.Destination.</p>
     <pre>@Json</pre>
     @if (_link is not null) { <a href="@_link">Open publication</a> }
-    else if (Publisher.IsConfigured) { <button class="btn btn-primary" disabled="@_busy" @onclick="PublishAsync">Publish to Model Almanac</button> }
+    else if (_configured) { <button class="btn btn-primary" disabled="@_busy" @onclick="PublishAsync">Publish to Model Almanac</button> }
     else { <p>Configure the publisher credential on this instance to publish.</p> }
+    @if (_configured) { <AlmanacWithdrawal Source="@Source" /> }
     @if (_message is not null) { <p role="alert">@_message</p> }
 </details>
 @code {
     [Parameter, EditorRequired] public string Source { get; set; } = "";
     [Parameter, EditorRequired] public string Json { get; set; } = "";
     private Uri? _link;
-    private bool _busy;
+    private bool _busy, _configured;
+    protected override async Task OnInitializedAsync() => _configured = await Publisher.IsConfiguredAsync();
     private string? _message;
     private async Task PublishAsync()
     {

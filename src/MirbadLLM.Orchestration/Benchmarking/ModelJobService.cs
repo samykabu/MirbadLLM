@@ -660,6 +660,14 @@ public sealed partial class ModelJobService(
             }
         }
 
+        try
+        {
+            await RecoverScenarioSweepsAsync(nodeId, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            JobLog.RecoveryFailed(logger, ex);
+        }
         await ReleaseStaleOwnershipAsync(nodeId, ct).ConfigureAwait(false);
     }
 
@@ -1997,6 +2005,7 @@ public sealed partial class ModelJobService(
         return BenchmarkSuite.TargetFor(modelId, settings, endpoint.BaseUri, preset, repetitions) with
         {
             Scope = measured?.Scope,
+            MeasuredProvenance = measured?.Provenance,
         };
     }
 
