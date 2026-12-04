@@ -11,13 +11,14 @@ namespace MirbadLLM.Orchestration.Benchmarking;
 public sealed class AlmanacPublisher(IHttpClientFactory clients, IConfiguration configuration)
 {
     public const string ClientName = "ModelAlmanac";
-    private string? Token => configuration["MirbadLLM:Almanac:PublisherToken"];
+    private readonly AlmanacOptions _settings = configuration.GetSection("MirbadLLM:Almanac").Get<AlmanacOptions>() ?? new();
+    private string? Token => _settings.PublisherToken;
 
     private Uri? Origin
     {
         get
         {
-            var url = configuration["MirbadLLM:Almanac:Origin"] ?? "https://mirbadllm.vektragrid.com";
+            var url = _settings.Origin;
             return Uri.TryCreate(url, UriKind.Absolute, out var uri) &&
                 (uri.Scheme == Uri.UriSchemeHttps || (uri.Scheme == Uri.UriSchemeHttp && uri.IsLoopback)) &&
                 uri.PathAndQuery == "/" && uri.UserInfo.Length == 0 && uri.Fragment.Length == 0 ? uri : null;
