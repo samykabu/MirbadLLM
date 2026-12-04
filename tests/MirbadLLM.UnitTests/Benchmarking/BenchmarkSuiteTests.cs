@@ -267,17 +267,27 @@ public sealed class BenchmarkSuiteTests
         Assert.Empty(result.Noise.Reasons);
     }
 
-    [Fact]
-    public async Task OutsideTrafficOnTheMeasuredModel_IsNoisyToo()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task OutsideTrafficOnTheMeasuredModel_OnlyCountsInsideTheRun(bool inside)
     {
         var history = new FakeMetricsHistory { LatestKpis = new Dictionary<string, ModelKpis> { ["qwen"] = Results.Kpis(5) } };
-        history.ModelSamplesById["qwen"] = [new ModelSample(DateTimeOffset.UtcNow.AddSeconds(30), Results.Kpis(5))];
-        var suite = new BenchmarkSuite(new HttpClient(FakeVllm()), history, SmallOptions());
+        var samples = new List<ModelSample>();
+        history.ModelSamplesById["qwen"] = samples;
+        var server = FakeVllm();
+        var handler = new LockedHandler { Handler = request =>
+        {
+            lock (samples) samples.Add(new ModelSample(DateTimeOffset.UtcNow.AddSeconds(inside ? 0 : 30), Results.Kpis(5)));
+            return server.Handler(request);
+        }};
+        using var client = new HttpClient(handler);
+        var suite = new BenchmarkSuite(client, history, SmallOptions());
 
         var result = await suite.RunAsync(Target, null, TestContext.Current.CancellationToken);
 
-        Assert.True(result.Noise.Noisy);
-        Assert.Contains("more requests than the benchmark sent", Assert.Single(result.Noise.Reasons), StringComparison.Ordinal);
+        Assert.Equal(inside, result.Noise.Noisy);
+        if (inside) Assert.Contains("more requests than the benchmark sent", Assert.Single(result.Noise.Reasons), StringComparison.Ordinal);
     }
 
     [Fact]

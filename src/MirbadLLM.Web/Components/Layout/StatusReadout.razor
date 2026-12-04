@@ -119,7 +119,7 @@ else
             <strong>Models (@_items.Models.Count)</strong>
             @foreach (var issue in _items.Models)
             {
-                <a href="@($"models/{Uri.EscapeDataString(issue.Definition.Id)}")">@issue.Definition.ServedName <small>@(issue.Progress is null ? issue.Status.State.ToString() : "Stalled")</small></a>
+                <a href="@($"models/{Uri.EscapeDataString(issue.Definition.Id)}")">@issue.Definition.ServedName <small>@(issue.Progress is null ? issue.Status.State.ToString() : issue.Progress.Stalled ? "Stalled" : "Slow")</small></a>
             }
             <strong>Nodes (@_items.Nodes.Count)</strong>
             @foreach (var node in _items.Nodes)

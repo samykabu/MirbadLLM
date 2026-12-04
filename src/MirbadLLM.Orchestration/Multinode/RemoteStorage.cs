@@ -269,8 +269,8 @@ public sealed class RemoteModelFolders
             return false;
         }
 
-        return CheckpointPaths(model).Any(p => string.Equals(TopFolder(p), folder, StringComparison.Ordinal))
-            || model.ExtraArgs.Any(a => MentionsModelsPath(a, folder));
+        return CheckpointPaths(model).Any(p => string.Equals(TopFolder(p), folder, StringComparison.OrdinalIgnoreCase))
+            || model.ExtraArgs.Concat(model.Container?.ExtraArgs ?? []).Concat(model.LlamaCpp?.ExtraArgs ?? []).Any(a => MentionsModelsPath(a, folder));
     }
 
     internal static IEnumerable<string?> CheckpointPaths(ModelDefinition model) =>
@@ -278,6 +278,7 @@ public sealed class RemoteModelFolders
             model.ModelPath,
             .. model.Sources.Select(s => s.Folder),
             model.Speculative?.DraftModel,
+            model.Mlx?.DraftModelFolder,
             model.LlamaCpp?.ModelFile,
             model.LlamaCpp?.ProjectorFile,
             model.LlamaCpp?.DraftModelFile,
@@ -306,7 +307,7 @@ public sealed class RemoteModelFolders
     private static bool MentionsModelsPath(string argument, string folder)
     {
         string needle = LogicalVolumes.ModelsTarget + "/" + folder;
-        int at = argument.IndexOf(needle, StringComparison.Ordinal);
+        int at = argument.IndexOf(needle, StringComparison.OrdinalIgnoreCase);
         while (at >= 0)
         {
             int end = at + needle.Length;
@@ -315,7 +316,7 @@ public sealed class RemoteModelFolders
                 return true;
             }
 
-            at = argument.IndexOf(needle, end, StringComparison.Ordinal);
+            at = argument.IndexOf(needle, end, StringComparison.OrdinalIgnoreCase);
         }
 
         return false;
