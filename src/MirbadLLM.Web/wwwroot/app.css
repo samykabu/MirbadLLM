@@ -163,6 +163,8 @@
     --ss-sp-5: 24px;
     --ss-sp-6: 32px;
     --ss-sp-7: 48px;
+    --ss-card-inset: var(--ss-sp-5);
+    --ss-badge-padding: 2px var(--ss-sp-2);
 
     /* Destructive confirm fill: white text passes 4.5:1 on it in both themes. */
     --ss-danger-fill: #b3363e;
@@ -427,6 +429,7 @@ main:focus {
 .login-brand .brand-word { font-size: 2rem; }
 
 /* Azeret Mono runs wider than a condensed mono: the statusbar's alert chips read in Inter so they fit a phone. */
+.statusbar-alerts { display: flex; align-items: center; flex-wrap: wrap; gap: var(--ss-sp-2); }
 .statusbar-alerts .chip { font-family: var(--ss-font-sans); font-weight: 500; }
 
 .brand-host {
@@ -477,9 +480,9 @@ main:focus {
 .chip {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--ss-sp-1);
     min-height: 28px;
-    padding: 2px 10px;
+    padding: var(--ss-badge-padding);
     border-radius: var(--ss-radius-sm);
     font-family: var(--ss-font-mono);
     font-size: var(--ss-fs-100);
@@ -936,7 +939,7 @@ button.nav-link-ss {
 }
 
 .panel-body {
-    padding: var(--ss-sp-4);
+    padding: var(--ss-card-inset);
 }
 
 /* Shared composition for the v2 pages. */
@@ -959,14 +962,14 @@ button.nav-link-ss {
     --bs-btn-font-family: var(--ss-font-sans);
     --bs-btn-font-size: 0.8125rem;
     --bs-btn-font-weight: 500;
-    --bs-btn-padding-y: 5px;
-    --bs-btn-padding-x: 12px;
+    --bs-btn-padding-y: var(--ss-sp-1);
+    --bs-btn-padding-x: var(--ss-sp-3);
     --bs-btn-border-radius: var(--ss-radius);
     --bs-btn-focus-box-shadow: none;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
+    gap: var(--ss-sp-1);
     min-height: var(--ss-control-h);
     white-space: nowrap;
     transition: background-color var(--ss-dur) var(--ss-ease), border-color var(--ss-dur) var(--ss-ease), color var(--ss-dur) var(--ss-ease);
@@ -974,8 +977,8 @@ button.nav-link-ss {
 
 .btn-sm {
     --bs-btn-font-size: var(--ss-fs-100);
-    --bs-btn-padding-y: 3px;
-    --bs-btn-padding-x: 10px;
+    --bs-btn-padding-y: var(--ss-sp-1);
+    --bs-btn-padding-x: var(--ss-sp-2);
     --bs-btn-border-radius: var(--ss-radius);
     min-height: 28px;
 }
@@ -1366,6 +1369,7 @@ legend { float: none; width: auto; margin: 0; padding: 0; font-size: inherit; }
 .callout--busy > .icon { color: var(--ss-busy); }
 .callout--ready { background: var(--ss-ready-subtle); border-color: color-mix(in srgb, var(--ss-ready) 40%, transparent); }
 .callout--ready > .icon { color: var(--ss-ready); }
+.callout-body > :is(p, ul, ol) { margin-block: 0; }
 .callout + .callout { margin-top: var(--ss-sp-2); }
 .page-alert { margin-bottom: var(--ss-sp-4); }
 
@@ -1374,9 +1378,9 @@ legend { float: none; width: auto; margin: 0; padding: 0; font-size: inherit; }
 .state {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--ss-sp-1);
     min-height: 24px;
-    padding: 2px 9px 2px 7px;
+    padding: var(--ss-badge-padding);
     border: 1px solid transparent;
     border-radius: var(--ss-radius-sm);
     font-family: var(--ss-font-mono);
@@ -2402,7 +2406,7 @@ legend { float: none; width: auto; margin: 0; padding: 0; font-size: inherit; }
     display: grid;
     grid-template-columns: minmax(180px, 240px) minmax(0, 1fr);
     gap: var(--ss-sp-5);
-    padding: var(--ss-sp-5);
+    padding: var(--ss-card-inset);
 }
 
 .form-section-intro h2 { margin-bottom: var(--ss-sp-1); }
@@ -2832,6 +2836,7 @@ legend { float: none; width: auto; margin: 0; padding: 0; font-size: inherit; }
 }
 
 @media (max-width: 767.98px) {
+    :root { --ss-card-inset: var(--ss-sp-4); }
     .form-section {
         grid-template-columns: minmax(0, 1fr);
         gap: var(--ss-sp-3);
@@ -3184,7 +3189,7 @@ legend { float: none; width: auto; margin: 0; padding: 0; font-size: inherit; }
 .tag-quant {
     display: inline-flex;
     align-items: center;
-    padding: 1px 6px;
+    padding: var(--ss-badge-padding);
     border: 1px solid var(--ss-border);
     border-radius: 4px;
     font-size: var(--ss-fs-100);
@@ -3238,7 +3243,7 @@ legend { float: none; width: auto; margin: 0; padding: 0; font-size: inherit; }
     display: inline-flex;
     align-items: center;
     gap: var(--ss-sp-1);
-    padding: 1px 8px 1px 6px;
+    padding: var(--ss-badge-padding);
     border: 1px solid var(--ss-border-control);
     border-radius: 999px;
     font-size: var(--ss-fs-100);
@@ -3403,7 +3408,7 @@ legend { float: none; width: auto; margin: 0; padding: 0; font-size: inherit; }
     display: inline-flex;
     align-items: center;
     gap: var(--ss-sp-1);
-    padding: 1px 8px 1px 6px;
+    padding: var(--ss-badge-padding);
     border: 1px solid color-mix(in srgb, var(--ss-ready) 35%, transparent);
     border-radius: 999px;
     background: var(--ss-ready-subtle);
@@ -3756,7 +3761,7 @@ legend { float: none; width: auto; margin: 0; padding: 0; font-size: inherit; }
     flex-wrap: wrap;
     align-items: center;
     gap: var(--ss-sp-2) var(--ss-sp-3);
-    padding: var(--ss-sp-2) var(--ss-sp-5);
+    padding: var(--ss-sp-3) var(--ss-sp-4);
     background: var(--ss-busy-subtle);
     border-bottom: 1px solid color-mix(in srgb, var(--ss-busy) 40%, transparent);
     color: var(--ss-text);
@@ -3840,7 +3845,7 @@ legend { float: none; width: auto; margin: 0; padding: 0; font-size: inherit; }
     align-items: center;
     gap: var(--ss-sp-2);
     max-width: calc(100vw - 32px);
-    padding: var(--ss-sp-2) var(--ss-sp-4);
+    padding: var(--ss-sp-3) var(--ss-sp-4);
     border: 1px solid color-mix(in srgb, var(--ss-busy) 45%, transparent);
     border-radius: 999px;
     background: var(--ss-busy-subtle);
@@ -4066,7 +4071,7 @@ kbd {
     align-items: center;
     gap: 2px;
     min-height: 20px;
-    padding: 0 8px;
+    padding: var(--ss-badge-padding);
     border: 1px solid var(--ss-border);
     border-radius: 999px;
     background: var(--ss-sunken);
@@ -4080,9 +4085,9 @@ kbd {
 .tag-toggle {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--ss-sp-1);
     min-height: 28px;
-    padding: 2px 10px;
+    padding: var(--ss-sp-1) var(--ss-sp-3);
     border: 1px solid var(--ss-border-control);
     border-radius: 999px;
     background: var(--ss-panel);
@@ -4690,17 +4695,19 @@ kbd {
 .btn-danger-fill:hover { background:var(--ss-danger-fill-hover); color:var(--ss-on-danger); }
 
 /* Work surfaces shared by the benchmark designer, runner and output review. */
-.bench-work { display:grid; gap:1.25rem; max-width:88rem; }
-.bench-panel { display:flex; flex-direction:column; align-items:stretch; gap:1rem; min-width:0; padding:clamp(1rem,2vw,1.75rem); }
+.bench-work { display:grid; gap:var(--ss-sp-4); max-width:88rem; }
+.bench-panel { display:flex; flex-direction:column; align-items:stretch; gap:var(--ss-sp-4); min-width:0; padding:var(--ss-card-inset); }
 .bench-panel :is(h2,h3,p,pre), .bench-work legend { margin:0; }
-.bench-work label { display:grid; gap:.35rem; max-width:62rem; }
-.bench-work label:has(input[type=checkbox]) { display:flex; gap:.6rem; align-items:center; }
+.bench-work label { display:grid; gap:var(--ss-sp-1); max-width:62rem; }
+.bench-work label:has(input[type=checkbox]) { display:flex; gap:var(--ss-sp-2); align-items:center; }
 .bench-work fieldset { min-width:0; }
-.bench-work fieldset:not(.bench-panel) { display:grid; gap:.65rem; padding:.8rem 0; }
-.bench-work legend { font-weight:650; margin-bottom:.5rem; }
+.bench-work fieldset:not(.bench-panel) { display:grid; gap:var(--ss-sp-2); padding:var(--ss-sp-2) 0; }
+.bench-work legend { font-weight:650; margin-bottom:var(--ss-sp-2); }
 .bench-work .btn { width:fit-content; }
-.bench-work details { min-width:0; padding:.5rem 0; }
+.bench-work details { min-width:0; padding:var(--ss-sp-1) 0; }
 .bench-work summary { cursor:pointer; }
 .bench-work pre { white-space:pre-wrap; overflow-wrap:anywhere; }
-.bench-actions { display:flex; flex-wrap:wrap; align-items:center; gap:.65rem; }
+.bench-actions { display:flex; flex-wrap:wrap; align-items:center; gap:var(--ss-sp-2); }
 .bench-work .output-grid { align-items:start; }
+
+.bench-work > :is(h2, p) { margin-block: 0; }
