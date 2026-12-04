@@ -95,10 +95,10 @@ public sealed class ModelJobServiceTests : IDisposable
         cut.Find("button").Click();
         var source=cut.FindComponent<global::MirbadLLM.Web.Components.Ui.AlmanacSubmit>().Instance.Source;
         Assert.DoesNotContain(input.Name,cut.Find("pre").TextContent);
-        cut.FindAll("input[type=checkbox]").Last().Change(true);
+        cut.FindAll("input[type=checkbox]")[^1].Change(true);
         cut.WaitForAssertion(()=>Assert.Contains(input.Name,cut.Find("pre").TextContent));
         Assert.Equal(source,cut.FindComponent<global::MirbadLLM.Web.Components.Ui.AlmanacSubmit>().Instance.Source);
-        cut.FindAll("input[type=checkbox]").Last().Change(false);
+        cut.FindAll("input[type=checkbox]")[^1].Change(false);
         cut.WaitForAssertion(()=>Assert.DoesNotContain(input.Name,cut.Find("pre").TextContent));
         Assert.Equal(source,cut.FindComponent<global::MirbadLLM.Web.Components.Ui.AlmanacSubmit>().Instance.Source);
     }
