@@ -87,7 +87,15 @@ public sealed class ProvenanceTests : IDisposable
     }
 
     private static BenchmarkSuite Suite(IMetricsHistory? history, BenchmarkSuiteOptions? options = null) =>
-        new(new HttpClient(new FakeVllm()), history, options ?? Options());
+        new(new HttpClient(new FakeVllm(() =>
+        {
+            var sample = new ModelSample(DateTimeOffset.UtcNow, Kpis(running: 1));
+            if (history is LaggingHistory lagging) lagging.Record(sample);
+            if (history is FakeMetricsHistory fake)
+                lock (fake.ModelSamplesById)
+                    if (fake.ModelSamplesById.TryGetValue("qwen", out var samples))
+                        fake.ModelSamplesById["qwen"] = [.. samples, sample];
+        })), history, options ?? Options());
 
     [Fact]
     public async Task LoadOnAnotherNodeIsNotNoiseOnlyTheModelsSharingTheNodeAreRead()
@@ -754,12 +762,13 @@ public sealed class ProvenanceTests : IDisposable
     // ================================================================ fakes
 
     /// <summary>A vLLM stand-in for the classic suite and the embeddings benchmark (no metrics endpoint needed).</summary>
-    private sealed class FakeVllm : HttpMessageHandler
+    private sealed class FakeVllm(Action? record = null) : HttpMessageHandler
     {
         private static readonly double[] UnitVector = [0.6, 0.8];
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
+            record?.Invoke();
             string path = request.RequestUri!.AbsolutePath;
             string body = request.Content is null ? "" : await request.Content.ReadAsStringAsync(cancellationToken);
             if (path == "/tokenize")
@@ -820,6 +829,7 @@ public sealed class ProvenanceTests : IDisposable
         private int _reads;
 
         public bool Appended { get; private set; }
+        public void Record(ModelSample sample) { lock (_gate) _samples.Add(sample); }
 
         public IReadOnlyList<HostSample> GetHost(TimeSpan window) => [];
 

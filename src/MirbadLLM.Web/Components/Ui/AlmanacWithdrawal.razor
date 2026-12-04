@@ -1,10 +1,10 @@
 @using MirbadLLM.Orchestration.Benchmarking
 @inject AlmanacPublisher Publisher
-<button disabled="@_busy" @onclick="CheckAsync">Check publication status</button>
+<button class="btn btn-outline-secondary" disabled="@_busy" @onclick="CheckAsync">Check publication status</button>
 @if (_id is { } id)
 {
     <p>This public record can be withdrawn. Its public link and file downloads will stop working.</p>
-    <button disabled="@_busy" @onclick="() => WithdrawAsync(id)">Confirm withdrawal</button>
+    <button class="btn btn-outline-secondary" disabled="@_busy" @onclick="() => WithdrawAsync(id)">Confirm withdrawal</button>
 }
 @if (_message is not null) { <span role="status">@_message</span> }
 @code {

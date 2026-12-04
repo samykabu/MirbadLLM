@@ -1,20 +1,18 @@
 @page "/scenarios"
 @rendermode InteractiveServer
 @using MirbadLLM.Orchestration.Benchmarking
-@implements IAsyncDisposable
-@inject BenchmarkStore Store
-@inject ModelJobService Jobs
-@inject IModelRegistry Registry
 
-<PageTitle>Scenario Studio · MirbadLLM</PageTitle>
-<PageHeader Title="Scenario Studio" BackHref="models" BackLabel="Models">
-    <Subtitle>Save a prompt, measure it across deployments and inspect each private execution.</Subtitle>
+@inject BenchmarkStore Store
+
+<PageTitle>Scenario designer · MirbadLLM</PageTitle>
+<PageHeader Title="Benchmark scenario designer" BackHref="benchmarks" BackLabel="Benchmarks">
+    <Subtitle>Define the prompt, attachments and scoring criteria for a repeatable test.</Subtitle>
 </PageHeader>
-<p><a class="btn btn-outline-secondary" href="scenario-reviews">Review outputs</a> <a href="almanac-publisher">Publisher settings</a></p>
+<div class="bench-work">
 @if (_message is not null) { <p role="status">@_message</p> }
-<section class="panel form-section">
-    <h2>My scenarios</h2>
-    <label>Revision <select disabled="@_adding" value="@_selected?.Revision" @onchange="Select">
+<section class="panel bench-panel">
+    <h2>Scenario brief</h2>
+    <label>Revision <select class="form-select" disabled="@_adding" value="@_selected?.Revision" @onchange="Select">
         <option value="">New scenario</option>
         @foreach (var item in _revisions.OrderByDescending(s => s.SavedAt))
         {
@@ -22,9 +20,11 @@
         }
     </select></label>
     <button class="btn btn-outline-secondary" disabled="@_adding" @onclick="Example">Use invoice extraction preset</button>
-    <label>Title <input maxlength="90" @bind="_title" /></label>
-    <label>Description <textarea maxlength="400" @bind="_description"></textarea></label>
-    <label>Test prompt <textarea maxlength="7000" rows="6" @bind="_prompt"></textarea></label>
+    <label>Title <input class="form-control" maxlength="90" @bind="_title" /></label>
+    <label>Description <textarea class="form-control" maxlength="400" @bind="_description"></textarea></label>
+    <label>Test prompt <textarea class="form-control" maxlength="7000" rows="6" @bind="_prompt"></textarea></label>
+</section>
+<section class="panel bench-panel">
     <fieldset>
         <legend>Input attachments</legend>
         <p>Choose up to four files, 4 MiB each. Each saved revision keeps its inputs private.</p>
@@ -33,79 +33,30 @@
         {
             @if (_ext == ".pdf")
             {
-                <label>Read PDF as <select @bind="_pdfMode"><option value="pdf-text">Document text</option><option value="pdf-image">Rendered image (vision)</option></select></label>
-                <label>Page <input type="number" min="1" @bind="_page" /></label>
+                <label>Read PDF as <select class="form-select" @bind="_pdfMode"><option value="pdf-text">Document text</option><option value="pdf-image">Rendered image (vision)</option></select></label>
+                <label>Page <input class="form-control" type="number" min="1" @bind="_page" /></label>
             }
-            @if (_ext == ".xlsx") { <label>Worksheet and range <input placeholder="Sheet1!A1:D20" @bind="_range" /></label> }
-            <button type="button" disabled="@_adding" @onclick="AddFileAsync">Add input</button>
+            @if (_ext == ".xlsx") { <label>Worksheet and range <input class="form-control" placeholder="Sheet1!A1:D20" @bind="_range" /></label> }
+            <button class="btn btn-outline-secondary" type="button" disabled="@_adding" @onclick="AddFileAsync">Add input</button>
         }
         @foreach (var input in _inputs)
         {
-            <div>@input.Name · @input.Mode @input.Selection <button type="button" disabled="@_adding" @onclick="() => RemoveInput(input)">Remove</button></div>
+            <div>@input.Name · @input.Mode @input.Selection <button class="btn btn-outline-secondary" type="button" disabled="@_adding" @onclick="() => RemoveInput(input)">Remove</button></div>
         }
     </fieldset>
+</section>
+<section class="panel bench-panel">
     <ScenarioRubric Value="_rubric" ValueChanged="value => _rubric = value" />
     <label>Expected answer fields (optional JSON object)
-        <textarea rows="2" placeholder='{"invoice":"A17","total":120.50}' @bind="_expected"></textarea>
+        <textarea class="form-control" rows="2" placeholder='{"invoice":"A17","total":120.50}' @bind="_expected"></textarea>
     </label>
     <p>Ask the model for a JSON object. Each named field is scored against its expected JSON value. The model never sees the answer key.</p>
     <p>To collect text files, ask for a JSON response in this format: <code>{"files":[{"name":"invoices.csv","content":"CSV text"}]}</code>. Use <code>base64</code> in place of <code>content</code> for a binary file.</p>
-    <button class="btn btn-outline-secondary" disabled="@(_adding || _file is not null)" @onclick="SaveAsync">Save private revision</button>
-    @if (_selected is not null) { <button disabled="@_adding" @onclick="ArchiveAsync">Archive preset</button> }
+    <div class="bench-actions"><button class="btn btn-primary" disabled="@(_adding || _file is not null)" @onclick="SaveAsync">Save private revision</button>
+    @if (_selected is not null) { <button class="btn btn-outline-secondary" disabled="@_adding" @onclick="ArchiveAsync">Archive preset</button> }
+<a class="btn btn-outline-secondary" href="benchmark-jobs">Open job runner</a></div>
 </section>
-@if (_selected is { } revision)
-{
-    <section class="panel form-section">
-        <h2>Run saved revision · @revision.Title</h2>
-        <fieldset disabled="@_busy"><legend>Deployed chat models</legend>
-            @if (_inputs.Any(ScenarioInputs.RequiresVision)) { <p>Image inputs require a deployment marked for vision. A runtime rejection is recorded as a failed trial.</p> }
-            @foreach (var model in _models.Where(Eligible))
-            {
-                <label><input type="checkbox" checked="@_ids.Contains(model.Id)" @onchange="e => Toggle(model.Id, e.Value is true)" /> @model.ServedName · @model.Id</label>
-            }
-        </fieldset>
-        <label>Context windows in tokens, separated by commas <input @bind="_windows" /></label>
-        <label>Repetitions per window <input type="number" min="1" max="10" @bind="_repetitions" /></label>
-        <p>A context change temporarily restarts the model. MirbadLLM restores the saved configuration after the sweep. Repetitions reuse the same loaded context configuration.</p>
-        <button class="btn btn-primary" disabled="@(_busy || _adding || _file is not null || !(_selected.Inputs ?? []).SequenceEqual(_inputs) || (_selected.Expected ?? "") != _expected || !(_selected.Rubric ?? []).SequenceEqual(_rubric) || _ids.Count == 0 || revision.Prompt != _prompt || revision.Title != _title || revision.Description != _description)" @onclick="RunAsync">Run private benchmark</button>
-        @if (_busy) { <button @onclick="Cancel">Cancel remaining trials</button> }
-    </section>
-}
-<section class="panel form-section">
-    <h2>Private executions</h2>
-    <button @onclick="RefreshAsync">Refresh results</button>
-    @foreach (var job in Jobs.Running.Where(j => j.Kind == JobKind.Benchmark))
-    {
-        <p>@job.ModelId · @job.Phase <button @onclick="() => Jobs.CancelJob(job.JobId)">Cancel job</button></p>
-    }
-    @foreach (var run in _runs.OrderByDescending(r => r.StartedAt))
-    {
-        <details @key="run.Id">
-            <summary>@run.Scenario.Title · @run.Model.ServedName · @(run.FinishedAt is null && !Jobs.Running.Any(j => j.ModelId == run.Model.Id) ? "Interrupted" : run.Status) · @UiFormat.RunTime(run.StartedAt)</summary>
-            <p>@run.Note</p><pre>@run.Scenario.Prompt</pre>
-            @foreach (var trial in run.Trials)
-            {
-                <p>@trial.Window tokens · trial @trial.Repetition · @trial.Error</p>
-                @if (trial.Sample is { } s)
-                {
-                    <p>@s.ElapsedSeconds.ToString("0.###") s elapsed · @s.FirstTokenSeconds?.ToString("0.###") s to first token · @s.InputTokens input / @s.OutputTokens output tokens · @s.DecodeTokensPerSecond?.ToString("0.##") tok/s</p>
-                    @if (trial.Checks is { } checks)
-                    {
-                        <p>Expected fields matched · @checks.Count(c => c.Passed) / @checks.Count</p>
-                        @foreach (var check in checks) { <div>@check.Field · @(check.Passed ? "Match" : "Mismatch")</div> }
-                    }
-                    @if (run.Scenario.Rubric is { Count: > 0 } && run.FinishedAt.HasValue)
-                    {
-                        <a href="@($"scenario-reviews?run={run.Id}&window={trial.Window}&repetition={trial.Repetition}")">Review this output</a>
-                    }
-                    <details><summary>Response</summary><pre>@s.Output</pre></details>
-                    @if (run.FinishedAt.HasValue) { <ScenarioShare @key="(run.Id,trial.Window,trial.Repetition)" Run="run" Trial="trial" /> }
-                }
-            }
-        </details>
-    }
-</section>
-
+</div>
 @code {
     private IReadOnlyList<ReviewCriterion> _rubric = [];
     private List<ScenarioInput> _inputs = [];
@@ -114,7 +65,6 @@
     private int _uploadVersion, _page = 1;
     private string _expected = "", _ext = "", _pdfMode = "pdf-text", _range = "";
     private bool _adding;
-    private bool Eligible(ModelDefinition model) => !_inputs.Any(ScenarioInputs.RequiresVision) || ModelCapabilities.Vision(model);
     private void PickFile(InputFileChangeEventArgs e)
     {
         _file = e.File; _ext = Path.GetExtension(_file.Name).ToLowerInvariant();
@@ -137,55 +87,17 @@
             var bytes = buffer.ToArray();
             var prepared = await ScenarioInputs.PrepareAsync(input.Name,bytes,input.Mode,input.Selection,CancellationToken.None);
             _pending.Add(input.Id,new ScenarioInputData(bytes,prepared));
-            _inputs.Add(input); _ids.RemoveWhere(id => !_models.Any(m => m.Id == id && Eligible(m)));
+            _inputs.Add(input);
             _message = "Input added. Save a revision to use it.";
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or ArgumentException or System.Xml.XmlException or InvalidOperationException) { _message = ex.Message; }
         finally { _adding = false; _file = null; _uploadVersion++; }
     }
     private IReadOnlyList<ScenarioRevision> _revisions = [];
-    private IReadOnlyList<ScenarioExecution> _runs = [];
-    private IReadOnlyList<ModelDefinition> _models = [];
-    private readonly HashSet<string> _ids = new(StringComparer.Ordinal);
     private ScenarioRevision? _selected;
-    private string _title = "", _description = "", _prompt = "", _windows = "4096,8192";
-    private int _repetitions = 1;
+    private string _title = "", _description = "", _prompt = "";
     private string? _message;
-    private bool _busy;
-    private CancellationTokenSource? _cancel;
-    protected override async Task OnInitializedAsync()
-    {
-        _models = (await Registry.ListAsync()).Where(ScenarioInputs.Supports).ToList();
-        _revisions = await Store.ScenarioRevisionsAsync();
-        await RefreshAsync();
-    }
-    private readonly CancellationTokenSource _pollStop = new();
-    private Task? _poll;
-    protected override void OnAfterRender(bool firstRender)
-    {
-        if (firstRender) _poll = PollAsync();
-    }
-    private async Task PollAsync()
-    {
-        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(2));
-        bool previouslyActive = false;
-        try
-        {
-            while (await timer.WaitForNextTickAsync(_pollStop.Token))
-            {
-                var active = Jobs.Running.Count > 0;
-                if (active || previouslyActive) await InvokeAsync(async () => { await RefreshAsync(); StateHasChanged(); });
-                previouslyActive = active;
-            }
-        }
-        catch (OperationCanceledException) when (_pollStop.IsCancellationRequested) { }
-    }
-    public async ValueTask DisposeAsync()
-    {
-        await _pollStop.CancelAsync();
-        if (_poll is not null) await _poll;
-        _pollStop.Dispose();
-    }
+    protected override async Task OnInitializedAsync() => _revisions = await Store.ScenarioRevisionsAsync();
     private async Task ArchiveAsync()
     {
         if (_selected is null) return;
@@ -194,12 +106,10 @@
         Select(new ChangeEventArgs());
         _message = "Preset archived. Previous executions retain their prompt.";
     }
-    private async Task RefreshAsync() => _runs = await Store.ScenarioExecutionsAsync();
-    private void Toggle(string id, bool include) { if (include) _ids.Add(id); else _ids.Remove(id); }
     private void Select(ChangeEventArgs e)
     {
         _selected = _revisions.FirstOrDefault(s => s.Revision.ToString() == e.Value?.ToString());
-        _rubric = _selected?.Rubric ?? []; _pending.Clear(); _inputs = [.. _selected?.Inputs ?? []]; _expected = _selected?.Expected ?? ""; _file = null; _uploadVersion++; _ids.Clear();
+        _rubric = _selected?.Rubric ?? []; _pending.Clear(); _inputs = [.. _selected?.Inputs ?? []]; _expected = _selected?.Expected ?? ""; _file = null; _uploadVersion++;
         _title = _selected?.Title ?? ""; _description = _selected?.Description ?? ""; _prompt = _selected?.Prompt ?? "";
     }
     private async Task SaveAsync()
@@ -220,23 +130,5 @@
         _title = "Extract invoice totals";
         _description = "Convert two invoice totals into a sorted CSV.";
         _prompt = "Invoice B04 totals SAR 89.00. Invoice A17 totals SAR 120.50. Return CSV with header invoice_id,total_sar, sorted by invoice_id. Preserve two decimal places.";
-    }
-    private void Cancel() => _cancel?.Cancel();
-    private async Task RunAsync()
-    {
-        if (_selected is null || _busy) return;
-        _busy = true;
-        using var cancellation = new CancellationTokenSource();
-        _cancel = cancellation;
-        try
-        {
-            var windows = _windows.Split(',').Select(s => int.Parse(s.Trim(), System.Globalization.CultureInfo.InvariantCulture)).ToArray();
-            _message = "Running private benchmark.";
-            await Jobs.ExecuteScenariosAsync(_selected, _ids.ToArray(), windows, _repetitions, cancellation.Token);
-            _message = "Sweep finished. Inspect the trial results below.";
-        }
-        catch (OperationCanceledException) { _message = "Sweep cancelled."; }
-        catch (Exception ex) { _message = ex.Message; }
-        finally { _cancel = null; _busy = false; await RefreshAsync(); }
     }
 }

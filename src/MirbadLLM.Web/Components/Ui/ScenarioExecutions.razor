@@ -1,0 +1,35 @@
+@using MirbadLLM.Orchestration.Benchmarking
+@inject ModelJobService Jobs
+<section class="panel bench-panel">
+    <h2>Private executions</h2>
+
+    @foreach (var run in Runs.OrderByDescending(r => r.StartedAt))
+    {
+        <details @key="run.Id" id="@($"run-{run.Id}")">
+            <summary>@run.Scenario.Title · @run.Model.ServedName · @(run.FinishedAt is null && !Jobs.Running.Any(j => j.ModelId == run.Model.Id) ? "Interrupted" : run.Status) · @UiFormat.RunTime(run.StartedAt)</summary>
+            <p>@run.Note</p><pre>@run.Scenario.Prompt</pre>
+            @foreach (var trial in run.Trials)
+            {
+                <p>@trial.Window tokens · trial @trial.Repetition · @trial.Error</p>
+                @if (trial.Sample is { } s)
+                {
+                    <p>@s.ElapsedSeconds.ToString("0.###") s elapsed · @s.FirstTokenSeconds?.ToString("0.###") s to first token · @s.InputTokens input / @s.OutputTokens output tokens · @s.DecodeTokensPerSecond?.ToString("0.##") tok/s</p>
+                    @if (trial.Checks is { } checks)
+                    {
+                        <p>Expected fields matched · @checks.Count(c => c.Passed) / @checks.Count</p>
+                        @foreach (var check in checks) { <div>@check.Field · @(check.Passed ? "Match" : "Mismatch")</div> }
+                    }
+                    @if (run.Scenario.Rubric is { Count: > 0 } && run.FinishedAt.HasValue)
+                    {
+                        <a href="@($"scenario-reviews?run={run.Id}&window={trial.Window}&repetition={trial.Repetition}")">Review this output</a>
+                    }
+                    <details><summary>Response</summary><pre>@s.Output</pre></details>
+                    @if (run.FinishedAt.HasValue) { <ScenarioShare @key="(run.Id,trial.Window,trial.Repetition)" Run="run" Trial="trial" /> }
+                }
+            }
+        </details>
+    }
+</section>
+
+
+@code { [Parameter] public IReadOnlyList<ScenarioExecution> Runs {get;set;} = []; }

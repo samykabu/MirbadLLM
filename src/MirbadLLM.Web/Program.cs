@@ -77,6 +77,7 @@ builder.Services.AddSingleton<INodeHostServices, NodeHostServices>();
 builder.Services.AddSingleton<INodeHostServiceManagers>(sp => sp.GetRequiredService<INodeHostServices>()); // backups carry each node's units
 builder.Services.AddMirbadLLMBackup(builder.Configuration);
 builder.Services.AddMirbadLLMAdminReauth();
+builder.Services.AddSingleton<AdminCredential>();
 builder.Services.AddMirbadLLMRouter();
 builder.Services.AddMirbadLLMAgentRouting();
 // P2 APIs wired by the W7 review (MN-126) for the Wave 8 UI: node admin (MN-102), takeover (MN-115) and the audit log
@@ -274,7 +275,7 @@ app.MapEnrollEndpoint();
 // A distinct path from the "/login" GET page (mapped by MapRazorComponents, above): Blazor's own enhanced-
 // navigation form handling also listens for POSTs to a page's own route, which would otherwise collide
 // with this minimal API endpoint and make routing ambiguous.
-app.MapPost("/login/submit", async (HttpContext http, IAntiforgery antiforgery, IOptions<AuthOptions> authOptions) =>
+app.MapPost("/login/submit", async (HttpContext http, IAntiforgery antiforgery, AdminCredential credential) =>
 {
     try
     {
@@ -289,8 +290,8 @@ app.MapPost("/login/submit", async (HttpContext http, IAntiforgery antiforgery, 
     string password = form["password"].ToString();
     string? returnUrl = form["returnUrl"].ToString();
 
-    string? adminPassword = authOptions.Value.AdminPassword;
-    if (string.IsNullOrEmpty(adminPassword) || !ConstantTimeCompare.Equals(password, adminPassword))
+    string? stamp = credential.Authenticate(password);
+    if (stamp is null)
     {
         string failureRedirect = "/login?error=1" + (IsLocalUrl(returnUrl) ? $"&returnUrl={Uri.EscapeDataString(returnUrl!)}" : "");
         return Results.Redirect(failureRedirect);
@@ -299,7 +300,7 @@ app.MapPost("/login/submit", async (HttpContext http, IAntiforgery antiforgery, 
     // A random session id kept in the ticket, so the audit actor (AuditActorResolver: admin:{hash of sid}) stays the same
     // across sliding renewals of the cookie and never exposes the cookie itself (W7 review MN-126).
     var identity = new ClaimsIdentity(
-        [new Claim(ClaimTypes.Name, "admin"), new Claim(ClaimTypes.Sid, Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16)))],
+        [new Claim("admin-credential", stamp), new Claim(ClaimTypes.Name, "admin"), new Claim(ClaimTypes.Sid, Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16)))],
         CookieAuthenticationDefaults.AuthenticationScheme);
     await http.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity));
 
@@ -307,6 +308,20 @@ app.MapPost("/login/submit", async (HttpContext http, IAntiforgery antiforgery, 
 })
 .AllowAnonymous()
 .RequireRateLimiting(LoginRateLimiterPolicy);
+
+app.MapPost("/profile/password", async (HttpContext http, IAntiforgery antiforgery, AdminCredential credential) =>
+{
+    if (http.User.Identity?.IsAuthenticated != true || !SessionCookieValidation.HasSessionId(http.User))
+        return Results.Unauthorized();
+    try { await antiforgery.ValidateRequestAsync(http); }
+    catch (AntiforgeryValidationException) { return Results.BadRequest(); }
+    var form = await http.Request.ReadFormAsync();
+    string next = form["next"].ToString();
+    if (next != form["confirm"].ToString() || !credential.Change(form["current"].ToString(), next))
+        return Results.Redirect("/profile?error=1");
+    await http.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+    return Results.Redirect("/login");
+}).RequireRateLimiting(LoginRateLimiterPolicy);
 
 app.MapPost("/logout", async (HttpContext http) =>
 {

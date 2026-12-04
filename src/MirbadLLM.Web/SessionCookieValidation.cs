@@ -36,7 +36,8 @@ public sealed class SessionCookieValidation : IPostConfigureOptions<CookieAuthen
                 await inner(context).ConfigureAwait(false);
             }
 
-            if (context.Principal is { } principal && !HasSessionId(principal))
+            if (context.Principal is { } principal && (!HasSessionId(principal) ||
+                context.HttpContext.RequestServices.GetService<AdminCredential>()?.IsCurrent(principal.FindFirst("admin-credential")?.Value) == false))
             {
                 context.RejectPrincipal();
                 await context.HttpContext.SignOutAsync(context.Scheme.Name).ConfigureAwait(false);

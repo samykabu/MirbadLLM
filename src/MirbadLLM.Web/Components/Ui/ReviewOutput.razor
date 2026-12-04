@@ -1,10 +1,10 @@
 @using MirbadLLM.Orchestration.Benchmarking
-<div class="panel form-section">
+<div class="panel bench-panel">
     <h3>@Label</h3>
     @if (_html is not null)
     {
-        <label>Preview size <select @bind="_width"><option value="390px">Mobile · 390 px</option><option value="1024px">Desktop · 1024 px</option></select></label>
-        <button type="button" @onclick="() => _playing = !_playing">@(_playing ? "Close preview" : "Open interactive preview")</button>
+        <label>Preview size <select class="form-select" @bind="_width"><option value="390px">Mobile · 390 px</option><option value="1024px">Desktop · 1024 px</option></select></label>
+        <button class="btn btn-outline-secondary" type="button" @onclick="() => _playing = !_playing">@(_playing ? "Close preview" : "Open interactive preview")</button>
         @if (_playing)
         {
             <div style="overflow:auto"><iframe title="@Label" sandbox="allow-scripts" credentialless referrerpolicy="no-referrer" style="@($"width:{_width};height:540px;background:white;border:0")" srcdoc="@(_policy + _html)"></iframe></div>

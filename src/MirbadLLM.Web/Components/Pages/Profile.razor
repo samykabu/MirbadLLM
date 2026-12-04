@@ -1,0 +1,27 @@
+@page "/profile"
+@inject IOptions<AuthOptions> Auth
+<PageTitle>Admin profile · MirbadLLM</PageTitle>
+<PageHeader Title="Admin profile" />
+<div class="bench-work">
+    <section class="panel bench-panel">
+        <h2>Change admin password</h2>
+        @if (string.IsNullOrEmpty(Auth.Value.AdminPassword))
+        {
+            <p>Admin login is disabled. Set <code>MirbadLLM__AdminPassword</code> on the controller and restart it to enable sign-in.</p>
+        }
+        else
+        {
+            @if (Error == "1") { <p role="alert">Check your current password and enter a matching new password of 12–256 characters.</p> }
+            <form class="bench-panel" method="post" action="/profile/password">
+                <AntiforgeryToken />
+                <label>Current password<input class="form-control" type="password" name="current" autocomplete="current-password" required /></label>
+                <label>New password<input class="form-control" type="password" name="next" autocomplete="new-password" minlength="12" maxlength="256" required /></label>
+                <label>Confirm new password<input class="form-control" type="password" name="confirm" autocomplete="new-password" required /></label>
+                <button type="submit" class="btn btn-primary">Change password and sign out</button>
+            </form>
+        }
+        <details><summary>Reset a forgotten password</summary><p>On the controller host, stop MirbadLLM, set a new <code>MirbadLLM__AdminPassword</code>, remove <code>admin-password.hash</code> from the controller data directory if present, and restart MirbadLLM. Sign in with the new password.</p></details>
+    </section>
+</div>
+@code { [SupplyParameterFromQuery] public string? Error { get; set; } }
+

@@ -1,0 +1,80 @@
+@page "/benchmarks"
+@rendermode InteractiveServer
+@using MirbadLLM.Orchestration.Benchmarking
+@inject BenchmarkStore Store
+@inject AlmanacPublisher Publisher
+
+<PageTitle>Model benchmarks · MirbadLLM</PageTitle>
+<PageHeader Title="Model benchmarks">
+    <Subtitle>Benchmark, tuning and scenario history grouped by model.</Subtitle>
+    <Actions><a class="btn btn-outline-secondary" href="scenario-reviews">Review outputs</a><a class="btn btn-primary" href="benchmark-jobs">Run a job</a></Actions>
+</PageHeader>
+<div class="bench-work">
+    <label>Find a model or scenario<input class="form-control" type="search" @bind="_query" @bind:event="oninput" /></label>
+    @foreach (var group in _rows.Where(r => (r.Family+" "+r.Model.Id+" "+r.Title+" "+r.Model.ServedName).Contains(_query,StringComparison.OrdinalIgnoreCase)).GroupBy(r => r.Family,StringComparer.OrdinalIgnoreCase))
+    {
+        <section class="panel bench-panel"><h2>@group.Key</h2>
+            <div class="panel--scroll-x"><table class="data-table"><thead><tr><th>Run</th><th>Deployment</th><th>Node / runtime</th><th>Started</th><th>Result</th><th>Publication</th></tr></thead><tbody>
+            @foreach (var row in group)
+            {
+                <tr><td><a href="@row.Link">@row.Title</a></td><td>@row.Model.ServedName</td><td>@row.Model.Placement?.NodeId · @row.Model.Runtime</td><td>@UiFormat.RunTime(row.At)</td><td>@row.Status</td><td>@row.Visibility</td></tr>
+            }
+            </tbody></table></div>
+        </section>
+    }
+    @if (!_rows.Any()) { <p>No saved benchmarks yet.</p> }
+    <a href="almanac-publisher">Publisher settings</a>
+</div>
+@code {
+    private sealed record Row(ModelDefinition Model, string Title, DateTimeOffset At, string Status, string Link, IEnumerable<string> Sources)
+    {
+        public string Family => string.IsNullOrWhiteSpace(Model.AlmanacFamily) ? Model.ServedName : Model.AlmanacFamily;
+        public string Visibility { get; set; } = "Checking…";
+    }
+    private readonly List<Row> _rows = [];
+    private string _query = "";
+    protected override async Task OnInitializedAsync()
+    {
+        foreach (var id in Store.ListHistoryModelIds())
+        {
+            var link = $"benchmark-history/{Uri.EscapeDataString(id)}";
+            foreach (var b in await Store.ListBenchmarksAsync(id))
+                _rows.Add(new(b.Settings,"Benchmark",b.StartedAt,b.Cancelled ? "Cancelled" : b.Result is null ? "Failed" : "Completed",link,[$"benchmark\n{id}\n{b.Id}"]));
+            foreach (var t in await Store.ListTuningAsync(id))
+                _rows.Add(new(t.Baseline,"Tuning",t.StartedAt,t.Status.ToString(),link,[$"tuning/{id}/{t.Id}"]));
+        }
+        foreach (var run in await Store.ScenarioExecutionsAsync())
+            _rows.Add(new(run.Model,run.Scenario.Title,run.StartedAt,run.Status,$"benchmark-jobs#run-{run.Id}",Sources(run)));
+        _rows.Sort((a,b) => b.At.CompareTo(a.At));
+    }
+    private static IEnumerable<string> Sources(ScenarioExecution run)
+    {
+        foreach (var trial in run.Trials.Where(t => t.Sample is not null))
+        {
+            var key = $"scenario/{run.Id}/{trial.Window}/{trial.Repetition}";
+            yield return key;
+            if (run.Scenario.Rubric?.Count > 0) yield return key + "/review";
+            else if (run.Scenario.Inputs?.Count is not > 0 && string.IsNullOrWhiteSpace(run.Scenario.Expected))
+                foreach (var output in new[]{false,true})
+                    foreach (var files in new[]{false,true}) yield return $"{key}/{output}/{files}";
+        }
+    }
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        bool configured = await Publisher.IsConfiguredAsync();
+        foreach (var row in _rows)
+        {
+            row.Visibility = configured ? "Private" : "Publisher unpaired";
+            if (!configured) continue;
+            try
+            {
+                foreach (var source in row.Sources)
+                    if (await Publisher.FindPublicationAsync(source) is not null) { row.Visibility = "Published"; break; }
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException or InvalidOperationException)
+            { row.Visibility = "Status unavailable"; }
+        }
+        StateHasChanged();
+    }
+}

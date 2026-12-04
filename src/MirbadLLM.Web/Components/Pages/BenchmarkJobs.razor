@@ -1,0 +1,110 @@
+@page "/benchmark-jobs"
+@rendermode InteractiveServer
+@implements IAsyncDisposable
+@using MirbadLLM.Orchestration.Benchmarking
+@inject BenchmarkStore Store
+@inject ModelJobService Jobs
+@inject IModelRegistry Registry
+
+<PageTitle>Benchmark job runner · MirbadLLM</PageTitle>
+<PageHeader Title="Benchmark job runner"><Subtitle>Run the same saved scenarios across deployments, one node at a time.</Subtitle></PageHeader>
+<div class="bench-work">
+    <fieldset class="panel bench-panel" disabled="@_busy">
+        <h2>Scenarios</h2>
+        @if (_scenarios.Count == 0) { <a href="scenarios">Create a scenario</a> }
+        @foreach (var s in _scenarios)
+        {
+            <label><input type="checkbox" checked="@_selected.Contains(s.Revision)" @onchange="e => Toggle(_selected,s.Revision,e)" /> @s.Title · @UiFormat.RunTime(s.SavedAt)</label>
+        }
+        <h2>Target deployments</h2>
+        @foreach (var group in _models.GroupBy(m => m.Placement!.NodeId))
+        {
+            <fieldset><legend>@group.Key</legend>
+                @foreach (var m in group)
+                {
+                    <label><input type="checkbox" checked="@_targets.Contains(m.Id)" @onchange="e => Toggle(_targets,m.Id,e)" /> @m.ServedName · @m.Runtime</label>
+                }
+            </fieldset>
+        }
+        <label>Context windows (tokens, comma-separated)<input class="form-control" @bind="_windows" /></label>
+        <label>Repetitions per window<input class="form-control" type="number" min="1" max="10" @bind="_repeat" /></label>
+        <p>Each selected model runs all scenarios and is unloaded before the next model starts. This also unloads selected models that were already serving.</p>
+        <button class="btn btn-primary" disabled="@(_targets.Count == 0 || _selected.Count == 0)" @onclick="Run">Run benchmark job</button>
+    </fieldset>
+    @if (_busy) { <button class="btn btn-outline-secondary" @onclick="() => _stop?.Cancel()">Cancel remaining trials</button> }
+    <p role="status">@_message</p>
+    @foreach (var job in Jobs.Running.Where(j => j.Kind == JobKind.Benchmark))
+    {
+        <div class="panel bench-panel">@job.ModelId · @job.Phase <button class="btn btn-outline-secondary" @onclick="() => Jobs.CancelJob(job.JobId)">Cancel active job</button></div>
+    }
+    <div class="bench-actions"><a class="btn btn-outline-secondary" href="benchmarks">View model benchmarks</a><button class="btn btn-outline-secondary" @onclick="Refresh">Refresh results</button></div>
+    <ScenarioExecutions Runs="_runs" />
+</div>
+@code {
+    private IReadOnlyList<ScenarioRevision> _scenarios = [];
+    private IReadOnlyList<ModelDefinition> _models = [];
+    private IReadOnlyList<ScenarioExecution> _runs = [];
+    private readonly HashSet<Guid> _selected = [];
+    private readonly HashSet<string> _targets = [];
+    private string _windows = "4096", _message = "";
+    private int _repeat = 1;
+    private bool _busy;
+    private CancellationTokenSource? _stop;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _scenarios = (await Store.ScenarioRevisionsAsync()).OrderByDescending(s => s.SavedAt).ToArray();
+        _models = (await Registry.ListAsync()).Where(m => m.Placement is not null && ScenarioInputs.Supports(m)).OrderBy(m => m.Placement!.NodeId).ThenBy(m => m.Id).ToArray();
+        await Refresh();
+    }
+    private readonly CancellationTokenSource _pollStop = new();
+    private Task? _poll;
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender) _poll = PollAsync();
+    }
+    private async Task PollAsync()
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(2));
+        bool wasRunning = false;
+        try
+        {
+            while (await timer.WaitForNextTickAsync(_pollStop.Token))
+            {
+                bool running = Jobs.Running.Any(j => j.Kind == JobKind.Benchmark);
+                if (running || wasRunning) await InvokeAsync(async () => { await Refresh(); StateHasChanged(); });
+                wasRunning = running;
+            }
+        }
+        catch (OperationCanceledException) when (_pollStop.IsCancellationRequested) { }
+    }
+    public async ValueTask DisposeAsync()
+    {
+        await _pollStop.CancelAsync();
+        if (_poll is not null) await _poll;
+        _pollStop.Dispose();
+    }
+    private async Task Refresh() => _runs = await Store.ScenarioExecutionsAsync();
+    private static void Toggle<T>(HashSet<T> set, T value, ChangeEventArgs e)
+    {
+        if (e.Value is true) set.Add(value);
+        else set.Remove(value);
+    }
+    private async Task Run()
+    {
+        if (_busy) return;
+        _busy = true;
+        using var stop = new CancellationTokenSource();
+        _stop = stop;
+        try
+        {
+            var windows = _windows.Split(',').Select(s => int.Parse(s.Trim(), System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+            _message = $"Running {_selected.Count} scenario(s) on {_targets.Count} deployment(s).";
+            await Jobs.ExecuteScenarioPlanAsync(_scenarios.Where(s => _selected.Contains(s.Revision)).ToArray(), _targets.ToArray(), windows, _repeat, true, stop.Token);
+            _message = "Finished. Open an execution to inspect each trial.";
+        }
+        catch (OperationCanceledException) { _message = "Job cancelled."; }
+        catch (Exception ex) { _message = ex.Message; }
+        finally { _busy = false; _stop = null; await Refresh(); }
+    }
+}

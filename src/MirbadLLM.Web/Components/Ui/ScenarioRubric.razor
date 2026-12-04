@@ -7,15 +7,15 @@
         var c = item.criterion;
         <fieldset class="panel">
             <legend>@(string.IsNullOrWhiteSpace(c.Name) ? "New criterion" : c.Name)</legend>
-            <label>Criterion <input maxlength="80" value="@c.Name" @onchange="e => Change(item.index,c with { Name = Text(e) })" /></label>
-            <label>1 · Needs work <input maxlength="200" value="@c.Low" @onchange="e => Change(item.index,c with { Low = Text(e) })" /></label>
-            <label>3 · Meets expectations <input maxlength="200" value="@c.Middle" @onchange="e => Change(item.index,c with { Middle = Text(e) })" /></label>
-            <label>5 · Excellent <input maxlength="200" value="@c.High" @onchange="e => Change(item.index,c with { High = Text(e) })" /></label>
-            <button type="button" @onclick="() => Remove(item.index)">Remove criterion</button>
+            <label>Criterion <input class="form-control" maxlength="80" value="@c.Name" @onchange="e => Change(item.index,c with { Name = Text(e) })" /></label>
+            <label>1 · Needs work <input class="form-control" maxlength="200" value="@c.Low" @onchange="e => Change(item.index,c with { Low = Text(e) })" /></label>
+            <label>3 · Meets expectations <input class="form-control" maxlength="200" value="@c.Middle" @onchange="e => Change(item.index,c with { Middle = Text(e) })" /></label>
+            <label>5 · Excellent <input class="form-control" maxlength="200" value="@c.High" @onchange="e => Change(item.index,c with { High = Text(e) })" /></label>
+            <button class="btn btn-outline-secondary" type="button" @onclick="() => Remove(item.index)">Remove criterion</button>
         </fieldset>
     }
-    <button type="button" disabled="@(Value.Count >= 8)" @onclick="Add">Add criterion</button>
-    @if (Value.Count == 0) { <button type="button" @onclick="Preset">Use game review rubric</button> }
+    <button class="btn btn-outline-secondary" type="button" disabled="@(Value.Count >= 8)" @onclick="Add">Add criterion</button>
+    @if (Value.Count == 0) { <button class="btn btn-outline-secondary" type="button" @onclick="Preset">Use game review rubric</button> }
 </fieldset>
 @code {
     [Parameter] public IReadOnlyList<ReviewCriterion> Value { get; set; } = [];

@@ -4688,3 +4688,19 @@ kbd {
 .add-node .wizard-steps .num { border:1px solid var(--ss-border-control); border-radius:50%; width:24px; height:24px; display:grid; place-items:center; }
 .btn-danger-fill { background:var(--ss-danger-fill); color:var(--ss-on-danger); border:1px solid var(--ss-danger-fill); }
 .btn-danger-fill:hover { background:var(--ss-danger-fill-hover); color:var(--ss-on-danger); }
+
+/* Work surfaces shared by the benchmark designer, runner and output review. */
+.bench-work { display:grid; gap:1.25rem; max-width:88rem; }
+.bench-panel { display:flex; flex-direction:column; align-items:stretch; gap:1rem; min-width:0; padding:clamp(1rem,2vw,1.75rem); }
+.bench-panel :is(h2,h3,p,pre), .bench-work legend { margin:0; }
+.bench-work label { display:grid; gap:.35rem; max-width:62rem; }
+.bench-work label:has(input[type=checkbox]) { display:flex; gap:.6rem; align-items:center; }
+.bench-work fieldset { min-width:0; }
+.bench-work fieldset:not(.bench-panel) { display:grid; gap:.65rem; padding:.8rem 0; }
+.bench-work legend { font-weight:650; margin-bottom:.5rem; }
+.bench-work .btn { width:fit-content; }
+.bench-work details { min-width:0; padding:.5rem 0; }
+.bench-work summary { cursor:pointer; }
+.bench-work pre { white-space:pre-wrap; overflow-wrap:anywhere; }
+.bench-actions { display:flex; flex-wrap:wrap; align-items:center; gap:.65rem; }
+.bench-work .output-grid { align-items:start; }

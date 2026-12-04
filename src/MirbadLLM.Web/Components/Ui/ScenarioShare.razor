@@ -1,6 +1,6 @@
 @using MirbadLLM.Orchestration.Benchmarking
 @inject BenchmarkStore Store
-<button type="button" aria-expanded="@_open.ToString().ToLowerInvariant()" @onclick="Toggle">Share this trial</button>
+<button class="btn btn-outline-secondary" type="button" aria-expanded="@_open.ToString().ToLowerInvariant()" @onclick="Toggle">Share this trial</button>
 @if (_open)
 {
     @if (_zip is not null)
@@ -8,7 +8,7 @@
         <a download="scenario-files.zip" href="@_zip">Download private files (.zip)</a>
     }
     <p>The public record includes the model, repository, hardware, context, exact prompt, scenario description and trial timings.</p>
-    <label>Catalog family override (optional) <input maxlength="120" placeholder="Gemma 3 12B" @bind="_family" /></label>
+    <label>Catalog family override (optional) <input class="form-control" maxlength="120" placeholder="Gemma 3 12B" @bind="_family" /></label>
     <label><input type="checkbox" @bind="_output" /> Include full response</label>
     @if (_entries.Count > 0) { <label><input type="checkbox" @bind="_files" /> Include downloadable files (@string.Join(", ",_entries.Select(f => f.Name)))</label> }
     @if (_summary is { } summary && (summary.Reviewers + summary.Wins + summary.Losses + summary.Ties + summary.CannotJudge > 0))
