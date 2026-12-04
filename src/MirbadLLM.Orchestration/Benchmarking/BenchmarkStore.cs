@@ -11,7 +11,7 @@ namespace MirbadLLM.Orchestration.Benchmarking;
 /// Persists benchmark and tuning results as one JSON file per run:
 /// <c>{DataPath}/benchmarks/{modelId}/{timestamp}.json</c> and <c>{DataPath}/tuning/{modelId}/{timestamp}.json</c>.
 /// </summary>
-public sealed class BenchmarkStore(IOptions<MirbadLLMOptions> options)
+public sealed partial class BenchmarkStore(IOptions<MirbadLLMOptions> options)
 {
     public static readonly JsonSerializerOptions JsonOptions = CreateJsonOptions();
 
@@ -40,6 +40,30 @@ public sealed class BenchmarkStore(IOptions<MirbadLLMOptions> options)
     /// <summary>Newest first.</summary>
     public Task<IReadOnlyList<TuningRun>> ListTuningAsync(string modelId, CancellationToken ct = default) =>
         ReadAllAsync<TuningRun>(Path.Combine(_root, "tuning", Safe(modelId)), ct);
+
+    /// <summary>Discover saved histories independently of the live model registry.</summary>
+    public IReadOnlyList<string> ListHistoryModelIds()
+    {
+        var ids = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (string kind in new[] { "benchmarks", "tuning" })
+        {
+            string root = Path.Combine(_root, kind);
+            if (!Directory.Exists(root))
+            {
+                continue;
+            }
+
+            foreach (string directory in Directory.EnumerateDirectories(root))
+            {
+                if (Directory.EnumerateFiles(directory, "*.json").Any())
+                {
+                    ids.Add(Path.GetFileName(directory));
+                }
+            }
+        }
+
+        return [.. ids];
+    }
 
     /// <summary>
     /// Newest first, only the runs measured on the same hardware and runtime as <paramref name="reference"/>

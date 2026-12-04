@@ -42,6 +42,8 @@ services:
       MirbadLLM__ModelsLocalPath: /models
       # Empty = admin login disabled (a red banner says so).
       MirbadLLM__AdminPassword: ${MIRBADLLM_ADMIN_PASSWORD:-}
+      MirbadLLM__Almanac__PublisherToken: ${MIRBADLLM_ALMANAC_PUBLISHER_TOKEN:-}
+      MirbadLLM__Almanac__Origin: ${MIRBADLLM_ALMANAC_ORIGIN:-https://mirbadllm.vektragrid.com}
       MirbadLLM__RequireApiKey: ${MIRBADLLM_REQUIRE_API_KEY:-false}
       # Encrypts the API keys in scheduled backups. Empty = scheduled backups carry no API keys.
       MirbadLLM__Backup__Passphrase: ${MIRBADLLM_BACKUP_PASSPHRASE:-}

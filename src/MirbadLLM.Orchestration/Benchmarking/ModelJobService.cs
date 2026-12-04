@@ -109,7 +109,7 @@ public sealed record TuningPreview(
 /// <para>A llama.cpp model's tuning (MN-225, <see cref="LlamaCppTuning"/>) reads its GGUF header through
 /// <paramref name="inspectGguf"/> (node id, model) for the candidates' memory checks; null or failing = not checked.</para>
 /// </summary>
-public sealed class ModelJobService(
+public sealed partial class ModelJobService(
     IModelRegistry registry,
     IModelRuntime runtime,
     IModelLauncher launcher,
@@ -660,6 +660,14 @@ public sealed class ModelJobService(
             }
         }
 
+        try
+        {
+            await RecoverScenarioSweepsAsync(nodeId, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            JobLog.RecoveryFailed(logger, ex);
+        }
         await ReleaseStaleOwnershipAsync(nodeId, ct).ConfigureAwait(false);
     }
 
@@ -1997,6 +2005,7 @@ public sealed class ModelJobService(
         return BenchmarkSuite.TargetFor(modelId, settings, endpoint.BaseUri, preset, repetitions) with
         {
             Scope = measured?.Scope,
+            MeasuredProvenance = measured?.Provenance,
         };
     }
 

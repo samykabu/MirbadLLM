@@ -1,0 +1,46 @@
+using MirbadLLM.Core;
+
+namespace MirbadLLM.Orchestration.Benchmarking;
+
+public sealed record ScenarioRevision(Guid Id, Guid Revision, DateTimeOffset SavedAt, string Title, string Description, string Prompt);
+public sealed record ScenarioSample(double ElapsedSeconds, double? FirstTokenSeconds, int? InputTokens, int? OutputTokens, string Output)
+{
+    public double? DecodeTokensPerSecond => FirstTokenSeconds is { } first && ElapsedSeconds > first && OutputTokens is > 1
+        ? (OutputTokens - 1) / (ElapsedSeconds - first) : null;
+}
+public sealed record ScenarioTrial(int Window, int Repetition, ScenarioSample? Sample, string? Error, BenchmarkProvenance? Provenance = null);
+public sealed record ScenarioExecution(Guid Id, ScenarioRevision Scenario, ModelDefinition Model, DateTimeOffset StartedAt,
+    IReadOnlyList<ScenarioTrial> Trials, string Status, DateTimeOffset? FinishedAt = null, string? Note = null, BenchmarkProvenance? Provenance = null, bool RestorePending = false);
+
+public sealed partial class BenchmarkStore
+{
+    public async Task<IReadOnlyList<ScenarioRevision>> ScenarioRevisionsAsync(CancellationToken ct = default)
+    {
+        var all = await ReadAllAsync<ScenarioRevision>(Path.Combine(_root, "scenario-revisions"), ct).ConfigureAwait(false);
+        return [.. all.Where(s => !File.Exists(Path.Combine(_root, "scenario-archive", s.Id.ToString("N"))))];
+    }
+
+    public void ArchiveScenario(Guid id)
+    {
+        var directory = Directory.CreateDirectory(Path.Combine(_root, "scenario-archive"));
+        using var marker = File.Open(Path.Combine(directory.FullName, id.ToString("N")), FileMode.OpenOrCreate, FileAccess.Write, FileShare.ReadWrite);
+    }
+
+    public async Task<ScenarioRevision> SaveRevisionAsync(Guid? id, string title, string description, string prompt, CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(title);
+        ArgumentException.ThrowIfNullOrWhiteSpace(description);
+        ArgumentException.ThrowIfNullOrWhiteSpace(prompt);
+        if (title.Length > 90 || description.Length > 400 || prompt.Length > 7000)
+            throw new ArgumentException("Use up to 90 characters for the title, 400 for the description and 7000 for the prompt.");
+        var revision = new ScenarioRevision(id ?? Guid.NewGuid(), Guid.NewGuid(), DateTimeOffset.UtcNow, title.Trim(), description.Trim(), prompt);
+        await WriteAsync(Path.Combine(_root, "scenario-revisions"), revision.Revision.ToString("N"), revision, ct).ConfigureAwait(false);
+        return revision;
+    }
+
+    public Task<IReadOnlyList<ScenarioExecution>> ScenarioExecutionsAsync(CancellationToken ct = default) =>
+        ReadAllAsync<ScenarioExecution>(Path.Combine(_root, "scenario-executions"), ct);
+
+    internal Task SaveExecutionAsync(ScenarioExecution run) =>
+        WriteAsync(Path.Combine(_root, "scenario-executions"), run.Id.ToString("N"), run, CancellationToken.None);
+}
