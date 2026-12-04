@@ -2,13 +2,13 @@ using MirbadLLM.Core;
 
 namespace MirbadLLM.Orchestration.Benchmarking;
 
-public sealed record ScenarioRevision(Guid Id, Guid Revision, DateTimeOffset SavedAt, string Title, string Description, string Prompt);
+public sealed record ScenarioRevision(Guid Id, Guid Revision, DateTimeOffset SavedAt, string Title, string Description, string Prompt, IReadOnlyList<ScenarioInput>? Inputs = null, string? Expected = null);
 public sealed record ScenarioSample(double ElapsedSeconds, double? FirstTokenSeconds, int? InputTokens, int? OutputTokens, string Output)
 {
     public double? DecodeTokensPerSecond => FirstTokenSeconds is { } first && ElapsedSeconds > first && OutputTokens is > 1
         ? (OutputTokens - 1) / (ElapsedSeconds - first) : null;
 }
-public sealed record ScenarioTrial(int Window, int Repetition, ScenarioSample? Sample, string? Error, BenchmarkProvenance? Provenance = null);
+public sealed record ScenarioTrial(int Window, int Repetition, ScenarioSample? Sample, string? Error, BenchmarkProvenance? Provenance = null, IReadOnlyList<AnswerCheck>? Checks = null);
 public sealed record ScenarioExecution(Guid Id, ScenarioRevision Scenario, ModelDefinition Model, DateTimeOffset StartedAt,
     IReadOnlyList<ScenarioTrial> Trials, string Status, DateTimeOffset? FinishedAt = null, string? Note = null, BenchmarkProvenance? Provenance = null, bool RestorePending = false);
 
@@ -26,14 +26,27 @@ public sealed partial class BenchmarkStore
         using var marker = File.Open(Path.Combine(directory.FullName, id.ToString("N")), FileMode.OpenOrCreate, FileAccess.Write, FileShare.ReadWrite);
     }
 
-    public async Task<ScenarioRevision> SaveRevisionAsync(Guid? id, string title, string description, string prompt, CancellationToken ct = default)
+    public Task<ScenarioRevision> SaveRevisionAsync(Guid? id, string title, string description, string prompt, CancellationToken ct = default) =>
+        SaveRevisionAsync(id,title,description,prompt,null,null,null,ct);
+
+    public async Task<ScenarioRevision> SaveRevisionAsync(Guid? id, string title, string description, string prompt, IReadOnlyList<ScenarioInput>? inputs, string? expected, IReadOnlyDictionary<Guid,ScenarioInputData>? pending = null, CancellationToken ct = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(title);
         ArgumentException.ThrowIfNullOrWhiteSpace(description);
         ArgumentException.ThrowIfNullOrWhiteSpace(prompt);
         if (title.Length > 90 || description.Length > 400 || prompt.Length > 7000)
             throw new ArgumentException("Use up to 90 characters for the title, 400 for the description and 7000 for the prompt.");
-        var revision = new ScenarioRevision(id ?? Guid.NewGuid(), Guid.NewGuid(), DateTimeOffset.UtcNow, title.Trim(), description.Trim(), prompt);
+        ScenarioInputs.ValidateExpected(expected);
+        if (inputs is { Count: > 4 } || inputs?.DistinctBy(i => i.Name,StringComparer.OrdinalIgnoreCase).Count() != inputs?.Count) throw new ArgumentException("Choose up to four uniquely named inputs.");
+        foreach (var input in inputs ?? [])
+        {
+            var directory = Path.Combine(_root, "scenario-inputs");
+            if (pending?.TryGetValue(input.Id, out var data) == true)
+                await WriteAsync(directory,input.Id.ToString("N"),data,ct).ConfigureAwait(false);
+            else if (!File.Exists(Path.Combine(directory,input.Id.ToString("N")+".json")))
+                throw new IOException("A saved input could not be found.");
+        }
+        var revision = new ScenarioRevision(id ?? Guid.NewGuid(), Guid.NewGuid(), DateTimeOffset.UtcNow, title.Trim(), description.Trim(), prompt, inputs is {Count: > 0} ? inputs.ToArray() : null, expected);
         await WriteAsync(Path.Combine(_root, "scenario-revisions"), revision.Revision.ToString("N"), revision, ct).ConfigureAwait(false);
         return revision;
     }

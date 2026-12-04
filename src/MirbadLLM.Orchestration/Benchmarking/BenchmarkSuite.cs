@@ -856,14 +856,25 @@ public sealed class BenchmarkSuite(
         return JsonDocument.Parse(text);
     }
 
-    public async Task<ScenarioSample> MeasurePromptAsync(BenchmarkTarget target, string prompt, CancellationToken ct)
+    public Task<ScenarioSample> MeasurePromptAsync(BenchmarkTarget target, string prompt, CancellationToken ct) => MeasureInputsAsync(target,prompt,[],ct);
+
+    public async Task<ScenarioSample> MeasureInputsAsync(BenchmarkTarget target, string prompt, IReadOnlyList<PreparedInput> inputs, CancellationToken ct)
     {
         var output = new StringBuilder();
-        var response = await StreamOnceAsync(target, prompt, Math.Min(target.MaxModelLen / 2, 2048), ct, output: output).ConfigureAwait(false);
+        ArgumentNullException.ThrowIfNull(inputs);
+        var parts = new List<object> { new { type = "text", text = prompt } };
+        foreach (var input in inputs)
+        {
+            if (input.Text is { } text) parts.Add(new { type = "text", text });
+            if (input.ImageUrl is { } url) parts.Add(new { type = "image_url", image_url = new { url } });
+        }
+        bool vision = inputs.Any(i => i.ImageUrl is not null);
+        if (!vision && inputs.Count > 0) prompt += "\n\n" + string.Join("\n\n", inputs.Select(i=>i.Text));
+        var response = await StreamOnceAsync(target, prompt, Math.Min(target.MaxModelLen / 2, 2048), ct, output: output, parts: vision ? parts : null).ConfigureAwait(false);
         return new ScenarioSample(response.TotalSeconds, response.FirstToken, response.ReportedInput, response.ReportedOutput, output.ToString());
     }
 
-    private async Task<RequestSample> StreamOnceAsync(BenchmarkTarget target, string prompt, int maxTokens, CancellationToken ct, string? system = null, StringBuilder? output = null)
+    private async Task<RequestSample> StreamOnceAsync(BenchmarkTarget target, string prompt, int maxTokens, CancellationToken ct, string? system = null, StringBuilder? output = null, List<object>? parts = null)
     {
         var body = new Dictionary<string, object?>
         {
@@ -878,6 +889,7 @@ public sealed class BenchmarkSuite(
             ["stream_options"] = new { include_usage = true },
             ["chat_template_kwargs"] = new { enable_thinking = false },
         };
+        if (parts is not null) body["messages"] = new[] { new {role = "user", content = parts} };
         if (output is not null)
         {
             body.Remove("min_tokens");

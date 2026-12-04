@@ -1,4 +1,5 @@
 @using MirbadLLM.Orchestration.Benchmarking
+@inject BenchmarkStore Store
 <button type="button" aria-expanded="@_open.ToString().ToLowerInvariant()" @onclick="Toggle">Share this trial</button>
 @if (_open)
 {
@@ -10,17 +11,64 @@
     <label>Catalog family override (optional) <input maxlength="120" placeholder="Gemma 3 12B" @bind="_family" /></label>
     <label><input type="checkbox" @bind="_output" /> Include full response</label>
     @if (_entries.Count > 0) { <label><input type="checkbox" @bind="_files" /> Include downloadable files (@string.Join(", ",_entries.Select(f => f.Name)))</label> }
-    <AlmanacSubmit @key="(_output,_files,_family)" Source="@($"scenario/{Run.Id}/{Trial.Window}/{Trial.Repetition}/{_output}/{_files}")" Json="@BenchmarkPublicationPreview.WithFamily(ScenarioPublication.Preview(Run, Trial, _output, _files), _family)" />
+    @if (Trial.Checks is { Count: > 0 }) { <label><input type="checkbox" @bind="_checks" /> Include field names and match results</label> }
+    @foreach (var input in Run.Scenario.Inputs ?? [])
+    {
+        <label><input type="checkbox" @key="(input.Id, _error)" checked="@(_shared.ContainsKey(input.Id) || _loading.ContainsKey(input.Id))" @onchange="e => ShareInputAsync(input,e.Value is true)" /> Share entire original file · @input.Name</label>
+    }
+    @if (_error is not null) { <p role="alert">@_error</p> }
+    @if (_loading.Count > 0) { <p role="status">Preparing selected inputs…</p> }
+    else
+    {
+        <AlmanacSubmit @key="(_output,_files,_family,_checks,InputKey)" Source="@PublicationSource" Json="@BenchmarkPublicationPreview.WithFamily(ScenarioPublication.Preview(Run, Trial, _output, _files, _shared.Values.ToArray(), _checks), _family)" />
+    }
 }
 @code {
     [Parameter, EditorRequired] public ScenarioExecution Run { get; set; } = default!;
     [Parameter, EditorRequired] public ScenarioTrial Trial { get; set; } = default!;
-    private bool _open, _output, _files;
+    private bool _checks, _open, _output, _files;
     private string? _zip, _family;
     private IReadOnlyList<ScenarioFile> _entries = [];
+    private Dictionary<Guid,ScenarioFile> _shared = [];
+    private string InputKey => string.Join("-",_shared.Keys.Order());
+    private string PublicationSource
+    {
+        get
+        {
+            var trial = $"scenario/{Run.Id}/{Trial.Window}/{Trial.Repetition}";
+            return Run.Scenario.Inputs is {Count: > 0} || !string.IsNullOrWhiteSpace(Run.Scenario.Expected)
+                ? trial : $"{trial}/{_output}/{_files}";
+        }
+    }
+    private readonly Dictionary<Guid,int> _loading = [];
+    private int _generation;
+    private string? _error;
+    private async Task ShareInputAsync(ScenarioInput input, bool include)
+    {
+        _error = null;
+        if (!include)
+        {
+            _loading.Remove(input.Id);
+            _shared.Remove(input.Id);
+            return;
+        }
+        int generation = ++_generation;
+        _loading[input.Id] = generation;
+        try
+        {
+            var data = await Store.ReadInputAsync(input);
+            if (_loading.GetValueOrDefault(input.Id) != generation) return;
+            if (data.Original.Length > 180000 || _shared.Values.Sum(f => f.Base64!.Length) + ((data.Original.Length+2)/3)*4 > 240000)
+                throw new InvalidOperationException("Selected inputs exceed the public snapshot size limit. Publish a smaller sample.");
+            _shared[input.Id] = new ScenarioFile(input.Name,null,Convert.ToBase64String(data.Original));
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or System.Text.Json.JsonException or InvalidDataException)
+        { if (_loading.GetValueOrDefault(input.Id) == generation) _error = ex.Message; }
+        finally { if (_loading.GetValueOrDefault(input.Id) == generation) _loading.Remove(input.Id); }
+    }
     private void Toggle()
     {
-        _open = !_open;
+        _loading.Clear(); _open = !_open; _checks = false; _shared.Clear(); _error = null;
         _output = _files = false;
         _entries = _open && Trial.Sample is { } s ? ScenarioPublication.Files(s.Output) : [];
         _zip = _entries.Count > 0 ? "data:application/zip;base64," + Convert.ToBase64String(ScenarioPublication.Zip(_entries)) : null;

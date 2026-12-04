@@ -14,6 +14,8 @@ public static partial class ScenarioPublication
     [GeneratedRegex(@"\A(?!.*\.\.)(?!(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$))[a-z0-9][a-z0-9._-]{0,95}(?<!\.)\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex SafeName();
 
+    public static bool ValidName(string name) => SafeName().IsMatch(name);
+
     public static IReadOnlyList<ScenarioFile> Files(string output)
     {
         if (!output.AsSpan().TrimStart().StartsWith("{", StringComparison.Ordinal)) return [];
@@ -57,7 +59,7 @@ public static partial class ScenarioPublication
         return bytes.ToArray();
     }
 
-    public static string Preview(ScenarioExecution run, ScenarioTrial trial, bool shareOutput, bool shareFiles)
+    public static string Preview(ScenarioExecution run, ScenarioTrial trial, bool shareOutput, bool shareFiles, IReadOnlyList<ScenarioFile>? sharedInputs = null, bool shareChecks = false)
     {
         ArgumentNullException.ThrowIfNull(run);
         ArgumentNullException.ThrowIfNull(trial);
@@ -73,6 +75,7 @@ public static partial class ScenarioPublication
             ProtocolVersion = 1, run.Scenario.Revision, run.Scenario.Title, run.Scenario.Description, run.Scenario.Prompt,
             trial.Window, trial.Repetition, s.ElapsedSeconds, s.FirstTokenSeconds, s.InputTokens, s.OutputTokens,
             DecodeTokS = s.DecodeTokensPerSecond, Output = shareOutput ? s.Output : null,
+            FieldResults = shareChecks ? trial.Checks : null, Inputs = sharedInputs, CorrectFields = trial.Checks?.Count(c => c.Passed), CheckedFields = trial.Checks?.Count,
             Files = shareFiles ? Files(s.Output) : [] }, BenchmarkStore.JsonOptions);
     }
 }

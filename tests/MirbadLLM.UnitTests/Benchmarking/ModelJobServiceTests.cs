@@ -77,6 +77,58 @@ public sealed class ModelJobServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task SharingAndRemovingAnOriginalKeepsOneWithdrawalReceipt()
+    {
+        var h = Create();
+        var input = new ScenarioInput(Guid.NewGuid(),"Private scan.png","image","");
+        var revision = await h.Store.SaveRevisionAsync(null,"Scan","Extract invoice","Return JSON",[input],null,
+            new Dictionary<Guid,ScenarioInputData> {{input.Id,new([1,2,3],new(null,"data:image/png;base64,AQID"))}},TestContext.Current.CancellationToken);
+        var now = DateTimeOffset.UtcNow;
+        var trial = new ScenarioTrial(4096,1,new(1,null,null,null,"private output"),null);
+        var run = new ScenarioExecution(Guid.NewGuid(),revision,Saved,now,[trial],"Completed",now);
+        using var ctx = new BunitContext();
+        ctx.Services.AddSingleton(h.Store);
+        ctx.Services.AddHttpClient();
+        ctx.Services.AddSingleton<Microsoft.Extensions.Configuration.IConfiguration>(new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build());
+        ctx.Services.AddSingleton<AlmanacPublisher>();
+        var cut = ctx.Render<global::MirbadLLM.Web.Components.Ui.ScenarioShare>(p=>p.Add(c=>c.Run,run).Add(c=>c.Trial,trial));
+        cut.Find("button").Click();
+        var source=cut.FindComponent<global::MirbadLLM.Web.Components.Ui.AlmanacSubmit>().Instance.Source;
+        Assert.DoesNotContain(input.Name,cut.Find("pre").TextContent);
+        cut.FindAll("input[type=checkbox]")[^1].Change(true);
+        cut.WaitForAssertion(()=>Assert.Contains(input.Name,cut.Find("pre").TextContent));
+        Assert.Equal(source,cut.FindComponent<global::MirbadLLM.Web.Components.Ui.AlmanacSubmit>().Instance.Source);
+        cut.FindAll("input[type=checkbox]")[^1].Change(false);
+        cut.WaitForAssertion(()=>Assert.DoesNotContain(input.Name,cut.Find("pre").TextContent));
+        Assert.Equal(source,cut.FindComponent<global::MirbadLLM.Web.Components.Ui.AlmanacSubmit>().Instance.Source);
+    }
+
+    [Fact]
+    public async Task StudioSavesImageRevisionAndOffersVisionTensorFold()
+    {
+        var h = Create();
+        h.Registry.Add(Saved with {Id = "vision", ServedName = "Inkling Vision", Runtime = RuntimeKind.TensorFold, Tags = [ModelTags.Vision]});
+        using var ctx = new BunitContext();
+        ctx.JSInterop.Mode = JSRuntimeMode.Loose;
+        ctx.Services.AddSingleton(h.Store);
+        ctx.Services.AddSingleton(h.Jobs);
+        ctx.Services.AddSingleton<IModelRegistry>(h.Registry);
+        var cut = ctx.Render<global::MirbadLLM.Web.Components.Pages.Scenarios>();
+        void Click(string label) => cut.FindAll("button").Single(b => b.TextContent == label).Click();
+        Click("Use invoice extraction preset");
+        cut.FindComponent<Microsoft.AspNetCore.Components.Forms.InputFile>().UploadFiles(InputFileContent.CreateFromBinary(
+            Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jP1sAAAAASUVORK5CYII="), "invoice.png", contentType: "image/png"));
+        Click("Add input");
+        cut.WaitForAssertion(() => Assert.Contains("invoice.png", cut.Markup));
+        Assert.Empty(await h.Store.ScenarioRevisionsAsync(TestContext.Current.CancellationToken));
+        Click("Save private revision");
+        cut.WaitForAssertion(() => Assert.Contains("Inkling Vision", cut.Markup));
+        Assert.DoesNotContain("Qwen · qwen", cut.Markup);
+        var revision = Assert.Single(await h.Store.ScenarioRevisionsAsync(TestContext.Current.CancellationToken));
+        Assert.Equal("invoice.png",Assert.Single(revision.Inputs!).Name);
+    }
+
+    [Fact]
     public async Task ScenarioSweepPersistsEveryModelAndWindowAndRestoresBoth()
     {
         var h = Create();

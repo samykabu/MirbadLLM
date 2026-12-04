@@ -16,7 +16,7 @@ public sealed partial class ModelJobService
         {
             ct.ThrowIfCancellationRequested();
             var model = await registry.GetAsync(id, ct).ConfigureAwait(false) ?? throw new InvalidOperationException("Model no longer registered.");
-            if (model.Runtime is not (RuntimeKind.Vllm or RuntimeKind.LlamaCpp) || PoolingDetection.Detect(model) != PoolingMode.None)
+            if (!ScenarioInputs.Supports(model) || (scenario.Inputs?.Any(ScenarioInputs.RequiresVision) == true && !ModelCapabilities.Vision(model)))
                 throw new InvalidOperationException($"{model.ServedName} does not support chat context sweeps.");
             var node = NodeOf(model);
             ThrowIfBusy(node, JobKind.Benchmark, id);
@@ -54,6 +54,12 @@ public sealed partial class ModelJobService
             var runningHash = await launcher.GetLaunchedConfigHashAsync(model.Id, ct).ConfigureAwait(false);
             if (!string.Equals(runningHash, await launcher.ComputeConfigHashAsync(model, ct).ConfigureAwait(false), StringComparison.Ordinal))
                 throw new InvalidOperationException("The running configuration differs from the saved model. Reconcile it before a context sweep.");
+            var inputs = new List<PreparedInput>();
+            foreach (var input in scenario.Inputs ?? [])
+            {
+                var data = await store.ReadInputAsync(input, ct).ConfigureAwait(false);
+                inputs.Add(new PreparedInput($"{input.Name} ({input.Mode} {input.Selection})\n{data.Prepared.Text}",data.Prepared.ImageUrl));
+            }
             await QuietTheBoxAsync(job, ct).ConfigureAwait(false);
             foreach (int window in windows.Distinct())
             {
@@ -88,8 +94,9 @@ public sealed partial class ModelJobService
                     Update(job, j => j.Phase = $"{scenario.Title} · {window} tokens · {i}/{repetitions}");
                     try
                     {
-                        var sample = await suite.MeasurePromptAsync(target, scenario.Prompt, ct).ConfigureAwait(false);
-                        trials.Add(new(window, i, sample, null, target.MeasuredProvenance));
+                        var sample = inputs.Count == 0 ? await suite.MeasurePromptAsync(target, scenario.Prompt, ct).ConfigureAwait(false)
+                            : await suite.MeasureInputsAsync(target, scenario.Prompt, inputs, ct).ConfigureAwait(false);
+                        trials.Add(new(window, i, sample, null, target.MeasuredProvenance, ScenarioInputs.Check(scenario.Expected,sample.Output)));
                     }
                     catch (Exception ex) when (!ct.IsCancellationRequested)
                     {
