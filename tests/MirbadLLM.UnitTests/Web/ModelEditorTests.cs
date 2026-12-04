@@ -72,6 +72,33 @@ public sealed class ModelEditorTests : IDisposable
     }
 
     [Fact]
+    public async Task ImportingRecipePreparesFreshModelWithPinnedLocalRuntime()
+    {
+        var registry = new FakeModelRegistry();
+        using var ctx = MakeContext(registry);
+        ctx.JSInterop.Mode = JSRuntimeMode.Loose;
+        string digest = "sha256:" + new string('a', 64);
+        var node = ListOnlyNodeRegistry.Node("dgx") with { Approved = true, DefaultVllmImage = "approved/vllm", DefaultVllmImageDigest = digest };
+        ctx.Services.AddSingleton<INodeRegistry>(new ListOnlyNodeRegistry(node));
+        var cut = ctx.Render<ModelEditor>();
+        var recipe = new MirbadLLM.Orchestration.Benchmarking.DeploymentRecipe(1, "Gemma", "org/model", new string('b',40),
+            RuntimeKind.Vllm, digest, null, 8192, 8, null, "auto", true, null, null, null, null);
+        var json = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(recipe, MirbadLLM.Orchestration.Benchmarking.BenchmarkStore.JsonOptions);
+        cut.FindComponent<Microsoft.AspNetCore.Components.Forms.InputFile>().UploadFiles(InputFileContent.CreateFromBinary(json,"recipe.json"));
+        cut.WaitForElement("[data-testid=apply-recipe]",Wait).Click();
+        cut.WaitForAssertion(() => Assert.Contains("Recipe loaded",cut.Markup),Wait);
+        Assert.Empty(await registry.ListAsync(Xunit.TestContext.Current.CancellationToken));
+        cut.Find("form").Submit();
+        cut.WaitForAssertion(() => Assert.Single(registry.ListAsync(Xunit.TestContext.Current.CancellationToken).GetAwaiter().GetResult()),Wait);
+        var saved = Assert.Single(await registry.ListAsync(Xunit.TestContext.Current.CancellationToken));
+        Assert.StartsWith("recipe-",saved.Id,StringComparison.Ordinal);
+        Assert.Equal("approved/vllm",saved.Image);
+        Assert.Equal(digest,saved.ImageDigest);
+        Assert.Equal(8192,saved.MaxModelLen);
+        Assert.Equal(recipe.Revision,Assert.Single(saved.Sources).Revision);
+    }
+
+    [Fact]
     public async Task InvalidIdShowsValidationMessageAndDoesNotSave()
     {
         var registry = new FakeModelRegistry();

@@ -96,7 +96,7 @@ else
             {
                 <p>@recipe.ModelName · @recipe.Repository @recipe.Revision · @recipe.Runtime · @recipe.Context tokens · @recipe.Parallel slots</p>
                 <p>Required local runtime image: <code>@recipe.RuntimeDigest</code></p>
-                <button type="button" class="btn btn-outline-secondary" @onclick="ApplyRecipeAsync">Apply to new model draft</button>
+                <button type="button" class="btn btn-outline-secondary" data-testid="apply-recipe" @onclick="ApplyRecipeAsync">Apply to new model draft</button>
             }
             @if (_recipeNotice is not null) { <p role="status">@_recipeNotice</p> }
         </details>
@@ -1366,6 +1366,12 @@ else
         _download.Revision = _model.SourceRevision = r.Revision;
         _download.Folder = _model.ModelPath = _model.Id;
         _download.AllowPatternsText = _model.SourcePatternsText = r.Artifact ?? string.Join(", ", HuggingFaceDownloader.DefaultAllowPatterns);
+        ApplyMeasuredSettings(r);
+        _recipeNotice = "Recipe loaded. Review placement, download the pinned checkpoint, then save and start the new model.";
+    }
+
+    private void ApplyMeasuredSettings(DeploymentRecipe r)
+    {
         _model.Quantization = r.Quantization; _model.KvCacheDtype = r.KvCache;
         _model.ToolCallParser = r.ToolParser; _model.ReasoningParser = r.ReasoningParser;
         _model.PrefixCaching = r.PrefixCaching is true ? "on" : r.PrefixCaching is false ? "off" : "";
@@ -1378,7 +1384,6 @@ else
                 Parallel = r.Parallel, Image = target.DefaultLlamaCppImage, ImageDigest = r.RuntimeDigest }, _model.ModelPath);
         }
         else { _model.Image = target.DefaultVllmImage; _model.ImageDigest = r.RuntimeDigest; }
-        _recipeNotice = "Recipe loaded. Review placement, download the pinned checkpoint, then save and start the new model.";
     }
     private bool IsNew => string.IsNullOrEmpty(Id);
 
@@ -2692,12 +2697,14 @@ else
         _model.Quantization = _inspection.Suggestion.Quantization;
         _model.MemoryBudgetGiB = _inspection.Suggestion.MemoryBudgetGiB;
         _suggestionFormula = _inspection.Suggestion.MemoryBudgetFormula;
+        _model.AdvertisedContext = _inspection.MaxPositionEmbeddings;
         _maxModelLenPresets = VllmOptionsCatalog.MaxModelLenPresetsFor(_inspection.MaxPositionEmbeddings);
         if (_inspection.MaxPositionEmbeddings is { } cap)
         {
             _model.MaxModelLen = Math.Min(_model.MaxModelLen, cap);
         }
 
+        if (_appliedRecipe is { } r && _download.Folder == folder && RecipeFits(r)) ApplyMeasuredSettings(r);
         _maxModelLenCustom = !_maxModelLenPresets.Contains(_model.MaxModelLen);
         if (IsMlx)
         {
@@ -3613,7 +3620,9 @@ else
         {
             if (IsNew)
             {
-                _llama.ApplyGguf(summary);
+                _model.AdvertisedContext = summary.ContextLength is > 0 and <= int.MaxValue ? (int)summary.ContextLength.Value : null;
+                if (_appliedRecipe is { } r && RecipeFits(r)) ApplyMeasuredSettings(r);
+                else _llama.ApplyGguf(summary);
                 if (string.Equals(_model.ServedName, _model.ModelPath, StringComparison.Ordinal) && !string.IsNullOrWhiteSpace(summary.Name))
                 {
                     _model.ServedName = summary.Name;
