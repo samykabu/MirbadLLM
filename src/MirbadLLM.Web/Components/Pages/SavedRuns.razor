@@ -105,6 +105,10 @@ else
                             <li>@candidate.Label · @candidate.Outcome @(run.WinnerIndex == candidate.Index ? "· Winner" : "")</li>
                         }
                     </ul>
+                    @if (run.Status == TuningRunStatus.Completed)
+                    {
+                        <AlmanacSubmit Source="@($"tuning/{run.ModelId}/{run.Id}")" Json="@BenchmarkPublicationPreview.CreateJson(run)" />
+                    }
                 </details>
             }
         </section>

@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using MirbadLLM.Core;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
@@ -56,6 +57,8 @@ public static partial class ScenarioPublication
         var model = run.Model;
         var source = model.Sources.FirstOrDefault(item => item.Folder == model.ModelPath);
         return JsonSerializer.Serialize(new { SchemaVersion = 1, Kind = "scenario", ModelName = model.ServedName,
+            Family = model.AlmanacFamily, MaximumContext = model.AdvertisedContext,
+            ConfiguredContext = trial.Window, Artifact = Path.GetFileName(model.LlamaCpp?.ModelFile),
             Repository = source?.RepoId, RequestedRevision = source?.Revision, OnlineQuantization = model.Quantization,
             model.Runtime, Hardware = run.Provenance?.Gpus.Select(g => g.Name), run.StartedAt, run.FinishedAt,
             ProtocolVersion = 1, run.Scenario.Revision, run.Scenario.Title, run.Scenario.Description, run.Scenario.Prompt,

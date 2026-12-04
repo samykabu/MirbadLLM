@@ -6,6 +6,21 @@ namespace MirbadLLM.Orchestration.Benchmarking;
 /// <summary>Build the operator's local JSON preview from a completed run and its saved settings.</summary>
 public static class BenchmarkPublicationPreview
 {
+    public static string CreateJson(TuningRun run)
+    {
+        ArgumentNullException.ThrowIfNull(run);
+        if (run.Status != TuningRunStatus.Completed) throw new ArgumentException("Select a completed tuning run.", nameof(run));
+        var m = run.Baseline;
+        var source = m.Sources.FirstOrDefault(s => s.Folder == m.ModelPath);
+        return JsonSerializer.Serialize(new { SchemaVersion = 1, Kind = "tuning", ModelName = m.ServedName,
+            Family = m.AlmanacFamily, MaximumContext = m.AdvertisedContext,
+            ConfiguredContext = ModelCapabilities.MaxModelLen(m), Artifact = Path.GetFileName(m.LlamaCpp?.ModelFile),
+            Repository = source?.RepoId, RequestedRevision = source?.Revision, OnlineQuantization = m.Quantization,
+            m.Runtime, Hardware = run.Provenance?.Gpus.Select(g => g.Name), run.StartedAt, run.FinishedAt, Workload = run.Goal,
+            run.WinnerIndex, Profiles = run.Candidates.Select(c => new { c.Index, c.Label, c.Outcome, c.Score, Context = ModelCapabilities.MaxModelLen(c.Settings) }) },
+            BenchmarkStore.JsonOptions);
+    }
+
     public static string CreateJson(BenchmarkRun run)
     {
         ArgumentNullException.ThrowIfNull(run);
@@ -22,6 +37,8 @@ public static class BenchmarkPublicationPreview
             SchemaVersion = 1,
             Kind = "benchmark",
             ModelName = settings.ServedName,
+            Family = settings.AlmanacFamily, MaximumContext = settings.AdvertisedContext,
+            ConfiguredContext = ModelCapabilities.MaxModelLen(settings), Artifact = Path.GetFileName(settings.LlamaCpp?.ModelFile),
             Repository = source?.RepoId,
             RequestedRevision = source?.Revision,
             OnlineQuantization = settings.Quantization,

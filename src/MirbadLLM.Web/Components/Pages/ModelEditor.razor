@@ -489,6 +489,8 @@ else
                         <FieldHelp Label="Served name" For="field-served-name" Help="@ModelFieldHelp.ServedName" />
                         <InputText class="form-control" id="field-served-name" @bind-Value="_model.ServedName" data-testid="field-served-name" autocomplete="off" spellcheck="false"
                                    aria-describedby="field-served-name-error" />
+                        <label>Almanac model family (optional)<InputText class="form-control" maxlength="120" @bind-Value="_model.AlmanacFamily" placeholder="Gemma 3 12B" /></label>
+                        <label>Advertised maximum context in tokens (if known)<InputNumber class="form-control" @bind-Value="_model.AdvertisedContext" /></label>
                         <div id="field-served-name-error"><ValidationMessage For="() => _model.ServedName" /></div>
                     </div>
                     @if (!_multiNode)
@@ -3756,6 +3758,8 @@ else
 
         [Required]
         public string ServedName { get; set; } = "";
+        [MaxLength(120)] public string? AlmanacFamily { get; set; }
+        [Range(1, int.MaxValue)] public int? AdvertisedContext { get; set; }
 
         [Required]
         public string ModelPath { get; set; } = "";
@@ -3835,6 +3839,8 @@ else
         {
             Id = definition.Id;
             ServedName = definition.ServedName;
+            AlmanacFamily = definition.AlmanacFamily;
+            AdvertisedContext = definition.AdvertisedContext;
             ModelPath = definition.ModelPath;
             Quantization = definition.Quantization;
             KvCacheDtype = definition.KvCacheDtype;
@@ -3880,6 +3886,8 @@ else
         {
             Id = id,
             ServedName = ServedName,
+            AlmanacFamily = string.IsNullOrWhiteSpace(AlmanacFamily) ? null : AlmanacFamily.Trim(),
+            AdvertisedContext = AdvertisedContext,
             ModelPath = ModelPath,
             Quantization = string.IsNullOrWhiteSpace(Quantization) ? null : Quantization,
             KvCacheDtype = KvCacheDtype,

@@ -15,6 +15,12 @@ public sealed record ModelDefinition
     /// <summary>Name clients send in the OpenAI <c>model</c> field; passed to vLLM as <c>--served-model-name</c>.</summary>
     public required string ServedName { get; init; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? AlmanacFamily { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? AdvertisedContext { get; init; }
+
     /// <summary>Checkpoint directory relative to the models root (mounted at <c>/models</c> in the container).</summary>
     public required string ModelPath { get; init; }
 
