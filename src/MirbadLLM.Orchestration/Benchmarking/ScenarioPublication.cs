@@ -59,7 +59,7 @@ public static partial class ScenarioPublication
         return bytes.ToArray();
     }
 
-    public static string Preview(ScenarioExecution run, ScenarioTrial trial, bool shareOutput, bool shareFiles, IReadOnlyList<ScenarioFile>? sharedInputs = null, bool shareChecks = false)
+    public static string Preview(ScenarioExecution run, ScenarioTrial trial, bool shareOutput, bool shareFiles, IReadOnlyList<ScenarioFile>? sharedInputs = null, bool shareChecks = false, ReviewSummary? humanReview = null)
     {
         ArgumentNullException.ThrowIfNull(run);
         ArgumentNullException.ThrowIfNull(trial);
@@ -75,7 +75,7 @@ public static partial class ScenarioPublication
             ProtocolVersion = 1, run.Scenario.Revision, run.Scenario.Title, run.Scenario.Description, run.Scenario.Prompt,
             trial.Window, trial.Repetition, s.ElapsedSeconds, s.FirstTokenSeconds, s.InputTokens, s.OutputTokens,
             DecodeTokS = s.DecodeTokensPerSecond, Output = shareOutput ? s.Output : null,
-            FieldResults = shareChecks ? trial.Checks : null, Inputs = sharedInputs, CorrectFields = trial.Checks?.Count(c => c.Passed), CheckedFields = trial.Checks?.Count,
+            HumanReview = humanReview, FieldResults = shareChecks ? trial.Checks : null, Inputs = sharedInputs, CorrectFields = trial.Checks?.Count(c => c.Passed), CheckedFields = trial.Checks?.Count,
             Files = shareFiles ? Files(s.Output) : [] }, BenchmarkStore.JsonOptions);
     }
 }

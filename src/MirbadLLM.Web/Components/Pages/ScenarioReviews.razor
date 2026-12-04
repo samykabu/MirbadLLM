@@ -1,0 +1,112 @@
+@page "/scenario-reviews"
+@rendermode InteractiveServer
+@using MirbadLLM.Orchestration.Benchmarking
+@inject BenchmarkStore Store
+<PageTitle>Review outputs · MirbadLLM</PageTitle>
+<PageHeader Title="Review outputs" BackHref="scenarios" BackLabel="Scenario Studio" />
+@if (_message is not null) { <p role="status">@_message</p> }
+@if (_entries.Count == 0) { <p>Save a scenario with a human review criterion and finish a trial to review its output.</p> }
+else
+{
+    <label>Review group <select value="@_group" @onchange="ChooseGroup">
+        @foreach (var group in _entries.GroupBy(e=>e.Group)) { <option value="@group.Key">@group.First().Run.Scenario.Title · @group.First().Run.Scenario.SavedAt.ToString("u") · @group.First().Trial.Window tokens · trial @group.First().Trial.Repetition</option> }
+    </select></label>
+    <button type="button" @onclick="Single">Rate an output</button>
+    <button type="button" disabled="@(Group.Select(e=>e.Run.Model.Id).Distinct().Count()<2)" @onclick="Blind">Start blind comparison</button>
+    @if (_a is { } a)
+    {
+        <h2>@a.Run.Scenario.Title</h2>
+        <details><summary>Task and prompt</summary><p>@a.Run.Scenario.Description</p><pre>@a.Run.Scenario.Prompt</pre></details>
+        @if (_b is null)
+        {
+            <label>Execution <select value="@a.Run.Id" @onchange="ChooseRun">
+                @foreach(var e in Group){ <option value="@e.Run.Id">@e.Run.Model.ServedName · @e.Run.StartedAt.ToString("u")</option> }
+            </select></label>
+            <p>@(_summary?.Reviewers > 0 ? $"{_summary.Reviewers} reviewer(s)" : "Awaiting review")</p>
+            @foreach(var score in _summary?.Criteria ?? []) { <span>@score.Criterion.Name · @score.Mean.ToString("0.0")/5 </span> }
+        }
+        <div class="output-grid">
+            <ReviewOutput @key="a.Run.Id" Output="@a.Trial.Sample!.Output" Label="@(_b is null ? "Output" : "Output A")" />
+            @if (_b is { } b) { <ReviewOutput @key="b.Run.Id" Output="@b.Trial.Sample!.Output" Label="Output B" /> }
+        </div>
+        <fieldset disabled="@(_busy || _revealed)">
+            <legend>@(_b is null ? "Private rating" : "Blind preference")</legend>
+            <label>Reviewer name <input maxlength="80" @bind="_name" /></label>
+            <p>Use the same name to update your rating for this trial.</p>
+            @foreach (var row in a.Run.Scenario.Rubric!.Select((c,i)=>(c,i)))
+            {
+                <fieldset><legend>@row.c.Name</legend>
+                <p>1 · @row.c.Low<br />3 · @row.c.Middle<br />5 · @row.c.High</p>
+                @if (_b is null) { <label>Score <select @bind="_scores[row.i]"><option value="0">Choose a score</option>
+                    @for(int n=1;n<=5;n++){<option value="@n">@n</option>}
+                </select></label> }
+                </fieldset>
+            }
+            @if (_b is null)
+            {
+                <label>Comment <textarea maxlength="800" @bind="_comment"></textarea></label>
+                <label><input type="checkbox" @bind="_allowComment" /> Allow the publisher to include this comment anonymously</label>
+                <button type="button" class="btn btn-primary" @onclick="() => Save(null)">Save private rating</button>
+            }
+            else
+            {
+                @foreach(var choice in Choices){ <button type="button" @onclick="() => Save(choice)">@(choice is "A" or "B" ? choice+" wins" : choice)</button> }
+            }
+        </fieldset>
+        @if (_revealed && _b is { } other) { <p>Output A · @a.Run.Model.ServedName<br />Output B · @other.Run.Model.ServedName</p> }
+    }
+}
+@code {
+    [SupplyParameterFromQuery(Name="run")] public Guid? RunId {get;set;}
+    [SupplyParameterFromQuery] public int? Window {get;set;}
+    [SupplyParameterFromQuery] public int? Repetition {get;set;}
+    private sealed record Entry(ScenarioExecution Run, ScenarioTrial Trial)
+    {
+        public string Group => $"{Run.Scenario.Revision}/{Trial.Window}/{Trial.Repetition}";
+    }
+    private static readonly string[] Choices = ["A","B","Tie","Cannot judge"];
+    private List<Entry> _entries = [];
+    private IEnumerable<Entry> Group => _entries.Where(e=>e.Group==_group);
+    private string? _group, _message;
+    private Entry? _a, _b;
+    private ReviewSummary? _summary;
+    private string _name="", _comment="";
+    private bool _allowComment, _busy, _revealed;
+    private int[] _scores=[];
+    protected override async Task OnParametersSetAsync()
+    {
+        _entries = (await Store.ScenarioExecutionsAsync()).Where(r=>r.FinishedAt.HasValue && r.Scenario.Rubric is {Count:>0})
+            .OrderByDescending(r=>r.StartedAt).SelectMany(r=>r.Trials.Where(t=>t.Sample is not null).Select(t=>new Entry(r,t))).ToList();
+        var first = _entries.FirstOrDefault(e=>e.Run.Id==RunId && e.Trial.Window==Window && e.Trial.Repetition==Repetition) ?? _entries.FirstOrDefault();
+        if(first is not null){ _group=first.Group; if (RunId.HasValue) await Show(first,null); }
+    }
+    private Task ChooseGroup(ChangeEventArgs e){ _group=e.Value?.ToString(); return Single(); }
+    private Task ChooseRun(ChangeEventArgs e) => Show(Group.First(x=>x.Run.Id.ToString()==e.Value?.ToString()),null);
+    private Task Single() => Show(Group.First(),null);
+    private Task Blind()
+    {
+        var pairs = Group.GroupBy(x=>x.Run.Model.Id).OrderBy(_=>Random.Shared.Next()).Take(2)
+            .Select(g=>g.ElementAt(Random.Shared.Next(g.Count()))).ToArray();
+        return Show(pairs[0],pairs[1]);
+    }
+    private async Task Show(Entry a,Entry? b)
+    {
+        _a=a; _b=b; _message=null; _revealed=false; _comment=""; _allowComment=false;
+        _scores=new int[a.Run.Scenario.Rubric!.Count];
+        _summary=b is null ? await Store.SummarizeReviewsAsync(a.Run,a.Trial) : null;
+    }
+    private async Task Save(string? choice)
+    {
+        if(_a is not { } a || _busy || _revealed) return;
+        _busy=true;
+        try
+        {
+            await Store.RecordReviewAsync(a.Run,a.Trial,_name,choice is null?_scores:[],_comment,_allowComment,_b?.Run,choice);
+            _revealed=choice is not null;
+            _summary=await Store.SummarizeReviewsAsync(a.Run,a.Trial);
+            _message=choice is null?"Private rating saved.":"Private preference saved.";
+        }
+        catch(Exception ex) when(ex is ArgumentException or IOException){ _message=ex.Message; }
+        finally{ _busy=false; }
+    }
+}

@@ -613,6 +613,8 @@ public enum TuningDimension
 
     /// <summary>SGLang's draft depth, on a model with speculative decoding.</summary>
     SglangDraftDepth,
+    TensorFoldSlots,
+    TensorFoldKvCache,
 }
 
 /// <summary>

@@ -55,6 +55,9 @@
         <dt>Example</dt>
         <dd>Qwen-Coder-7B, the name VS Code or Cline then shows in its model picker.</dd></dl></div>
                         <input id="field-served-name" data-testid="field-served-name" autocomplete="off" spellcheck="false" aria-describedby="field-served-name-error" name="_model.ServedName" class="form-control valid" value="" blazor:onchange=""></input>
+                        <label>Default reasoning effort for chat requests
+                            <select name="_model.DefaultReasoningEffort" class="form-select valid" blazor:onchange=""><option value>Runtime default</option><option value="low">low</option><option value="medium">medium</option><option value="high">high</option></select></label>
+                        <small>Requires a checkpoint or chat template that supports effort levels.</small>
                         <label>Almanac model family (optional)<input maxlength="120" placeholder="Gemma 3 12B" name="_model.AlmanacFamily" class="form-control valid" blazor:onchange=""></input></label>
                         <label>Advertised maximum context in tokens (if known)<input step="any" type="number" name="_model.AdvertisedContext" class="form-control valid" blazor:onchange=""></input></label>
                         <div id="field-served-name-error"></div></div><div class="field"><span class="field-label" id="field-node-label">Node</span>

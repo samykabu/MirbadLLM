@@ -1,0 +1,74 @@
+@using MirbadLLM.Agent.Contracts
+@using MirbadLLM.Orchestration.Multinode
+@inject IServiceProvider Services
+@if (Folders is not null)
+{
+    <section class="section">
+        <div class="section-head"><h2>Unused model files</h2>
+            <button class="btn btn-sm" disabled="@_busy" @onclick="Scan">Scan storage</button></div>
+        @if (_entries is not null)
+        {
+            @foreach (var entry in _entries)
+            {
+                <label class="d-block"><input type="checkbox" disabled="@_busy" checked="@_selected.Contains(entry.Folder)" @onchange="e => Select(entry.Folder, e.Value is true)" /> @entry.Folder · @UiFormat.GiB(entry.SizeBytes / 1073741824d)</label>
+            }
+            @if (_selected.Count > 0)
+            {
+                <label>Type @NodeId to permanently delete @_selected.Count selected folders
+                    <input disabled="@_busy" @bind="_confirm" @bind:event="oninput" /></label>
+                <button class="btn btn-sm" disabled="@(_busy || _confirm != NodeId)" @onclick="Remove">Delete selected files</button>
+            }
+        }
+        <p role="status">@_message</p>
+    </section>
+}
+@code {
+    [Parameter, EditorRequired] public string NodeId { get; set; } = "";
+    private RemoteModelFolders? Folders => Services.GetService<RemoteModelFolders>();
+    private IReadOnlyList<ModelFolderEntry>? _entries;
+    private readonly HashSet<string> _selected = new(StringComparer.Ordinal);
+    private bool _busy;
+    private string _confirm = "", _message = "";
+    private void Select(string folder, bool selected)
+    {
+        _confirm = "";
+        if (selected) _selected.Add(folder);
+        else _selected.Remove(folder);
+    }
+    private async Task Scan()
+    {
+        _busy = true;
+        _entries = null;
+        _selected.Clear();
+        _confirm = "";
+        try
+        {
+            var entries = await Folders!.ListEntriesAsync(NodeId);
+            var models = await Services.GetRequiredService<IModelRegistry>().ListAsync();
+            _entries = entries.Where(e => !e.Partial && !models.Any(m => RemoteModelFolders.References(m, NodeId, e.Folder))).ToArray();
+            _message = _entries.Count == 0 ? "No unused model folders found." : "Review these unreferenced folders before deleting files.";
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { _message = ex.Message; }
+        finally { _busy = false; }
+    }
+    private async Task Remove()
+    {
+        if (_busy || _confirm != NodeId || _selected.Count == 0) return;
+        _busy = true;
+        _confirm = "";
+        var messages = new List<string>();
+        foreach (var folder in _selected.ToArray())
+        {
+            try
+            {
+                await Folders!.DeleteAsync(NodeId, folder, folder);
+                messages.Add($"{folder}: deletion submitted.");
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException) { messages.Add($"{folder}: {ex.Message}"); }
+        }
+        _entries = null;
+        _selected.Clear();
+        _message = string.Join(" ", messages);
+        _busy = false;
+    }
+}

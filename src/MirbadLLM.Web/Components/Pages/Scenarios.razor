@@ -10,7 +10,7 @@
 <PageHeader Title="Scenario Studio" BackHref="models" BackLabel="Models">
     <Subtitle>Save a prompt, measure it across deployments and inspect each private execution.</Subtitle>
 </PageHeader>
-<p><a href="almanac-publisher">Publisher settings</a></p>
+<p><a class="btn btn-outline-secondary" href="scenario-reviews">Review outputs</a> <a href="almanac-publisher">Publisher settings</a></p>
 @if (_message is not null) { <p role="status">@_message</p> }
 <section class="panel form-section">
     <h2>My scenarios</h2>
@@ -44,6 +44,7 @@
             <div>@input.Name · @input.Mode @input.Selection <button type="button" disabled="@_adding" @onclick="() => RemoveInput(input)">Remove</button></div>
         }
     </fieldset>
+    <ScenarioRubric Value="_rubric" ValueChanged="value => _rubric = value" />
     <label>Expected answer fields (optional JSON object)
         <textarea rows="2" placeholder='{"invoice":"A17","total":120.50}' @bind="_expected"></textarea>
     </label>
@@ -66,7 +67,7 @@
         <label>Context windows in tokens, separated by commas <input @bind="_windows" /></label>
         <label>Repetitions per window <input type="number" min="1" max="10" @bind="_repetitions" /></label>
         <p>A context change temporarily restarts the model. MirbadLLM restores the saved configuration after the sweep. Repetitions reuse the same loaded context configuration.</p>
-        <button class="btn btn-primary" disabled="@(_busy || _adding || _file is not null || !(_selected.Inputs ?? []).SequenceEqual(_inputs) || (_selected.Expected ?? "") != _expected || _ids.Count == 0 || revision.Prompt != _prompt || revision.Title != _title || revision.Description != _description)" @onclick="RunAsync">Run private benchmark</button>
+        <button class="btn btn-primary" disabled="@(_busy || _adding || _file is not null || !(_selected.Inputs ?? []).SequenceEqual(_inputs) || (_selected.Expected ?? "") != _expected || !(_selected.Rubric ?? []).SequenceEqual(_rubric) || _ids.Count == 0 || revision.Prompt != _prompt || revision.Title != _title || revision.Description != _description)" @onclick="RunAsync">Run private benchmark</button>
         @if (_busy) { <button @onclick="Cancel">Cancel remaining trials</button> }
     </section>
 }
@@ -93,6 +94,10 @@
                         <p>Expected fields matched · @checks.Count(c => c.Passed) / @checks.Count</p>
                         @foreach (var check in checks) { <div>@check.Field · @(check.Passed ? "Match" : "Mismatch")</div> }
                     }
+                    @if (run.Scenario.Rubric is { Count: > 0 } && run.FinishedAt.HasValue)
+                    {
+                        <a href="@($"scenario-reviews?run={run.Id}&window={trial.Window}&repetition={trial.Repetition}")">Review this output</a>
+                    }
                     <details><summary>Response</summary><pre>@s.Output</pre></details>
                     @if (run.FinishedAt.HasValue) { <ScenarioShare @key="(run.Id,trial.Window,trial.Repetition)" Run="run" Trial="trial" /> }
                 }
@@ -102,6 +107,7 @@
 </section>
 
 @code {
+    private IReadOnlyList<ReviewCriterion> _rubric = [];
     private List<ScenarioInput> _inputs = [];
     private readonly Dictionary<Guid,ScenarioInputData> _pending = [];
     private IBrowserFile? _file;
@@ -193,14 +199,14 @@
     private void Select(ChangeEventArgs e)
     {
         _selected = _revisions.FirstOrDefault(s => s.Revision.ToString() == e.Value?.ToString());
-        _pending.Clear(); _inputs = [.. _selected?.Inputs ?? []]; _expected = _selected?.Expected ?? ""; _file = null; _uploadVersion++; _ids.Clear();
+        _rubric = _selected?.Rubric ?? []; _pending.Clear(); _inputs = [.. _selected?.Inputs ?? []]; _expected = _selected?.Expected ?? ""; _file = null; _uploadVersion++; _ids.Clear();
         _title = _selected?.Title ?? ""; _description = _selected?.Description ?? ""; _prompt = _selected?.Prompt ?? "";
     }
     private async Task SaveAsync()
     {
         try
         {
-            _selected = await Store.SaveRevisionAsync(_selected?.Id, _title, _description, _prompt, inputs: _inputs, expected: _expected, pending: _pending);
+            _selected = await Store.SaveReviewedRevisionAsync(_selected?.Id, _title, _description, _prompt, inputs: _inputs, expected: _expected, pending: _pending, rubric: _rubric);
             _pending.Clear();
             _title = _selected.Title; _description = _selected.Description;
             _revisions = await Store.ScenarioRevisionsAsync();

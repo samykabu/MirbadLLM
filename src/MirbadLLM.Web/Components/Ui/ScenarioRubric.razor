@@ -1,0 +1,31 @@
+@using MirbadLLM.Orchestration.Benchmarking
+<fieldset>
+    <legend>Human review</legend>
+    <p>Define what reviewers should look for. Ratings stay with this saved revision.</p>
+    @foreach (var item in Value.Select((criterion, index) => (criterion, index)))
+    {
+        var c = item.criterion;
+        <fieldset class="panel">
+            <legend>@(string.IsNullOrWhiteSpace(c.Name) ? "New criterion" : c.Name)</legend>
+            <label>Criterion <input maxlength="80" value="@c.Name" @onchange="e => Change(item.index,c with { Name = Text(e) })" /></label>
+            <label>1 · Needs work <input maxlength="200" value="@c.Low" @onchange="e => Change(item.index,c with { Low = Text(e) })" /></label>
+            <label>3 · Meets expectations <input maxlength="200" value="@c.Middle" @onchange="e => Change(item.index,c with { Middle = Text(e) })" /></label>
+            <label>5 · Excellent <input maxlength="200" value="@c.High" @onchange="e => Change(item.index,c with { High = Text(e) })" /></label>
+            <button type="button" @onclick="() => Remove(item.index)">Remove criterion</button>
+        </fieldset>
+    }
+    <button type="button" disabled="@(Value.Count >= 8)" @onclick="Add">Add criterion</button>
+    @if (Value.Count == 0) { <button type="button" @onclick="Preset">Use game review rubric</button> }
+</fieldset>
+@code {
+    [Parameter] public IReadOnlyList<ReviewCriterion> Value { get; set; } = [];
+    [Parameter] public EventCallback<IReadOnlyList<ReviewCriterion>> ValueChanged { get; set; }
+    private static string Text(ChangeEventArgs e) => e.Value?.ToString() ?? "";
+    private Task Change(int index, ReviewCriterion value) => ValueChanged.InvokeAsync(Value.Select((c,i)=>i==index?value:c).ToArray());
+    private Task Add() => ValueChanged.InvokeAsync([..Value,new("","","","")]);
+    private Task Remove(int index) => ValueChanged.InvokeAsync(Value.Where((_,i)=>i!=index).ToArray());
+    private Task Preset() => ValueChanged.InvokeAsync([
+        new("Playability","Cannot complete a round","Playable with occasional input issues","Controls respond through play and restart"),
+        new("UI clarity","Score or game state is unclear","Score and game-over state are visible","Controls, score and restart are easy to discover"),
+        new("Visual design","Important elements are hard to distinguish","Board and text are readable","Layout, contrast and spacing stay clear on desktop and mobile")]);
+}

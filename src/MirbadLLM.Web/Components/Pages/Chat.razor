@@ -47,6 +47,13 @@
                 <input class="form-check-input" type="checkbox" role="switch" id="thinking-switch" data-testid="chat-thinking" @bind="_thinkingEnabled" />
                 <label class="form-check-label" for="thinking-switch">Thinking</label>
             </div>
+            @if (_thinkingEnabled)
+            {
+                <label for="chat-effort">Reasoning effort</label>
+                <select id="chat-effort" class="form-select" @bind="_effort"><option value="">Model default @(SelectedPlace?.DefaultReasoningEffort)</option>
+                    @foreach(var level in ReasoningEffort.Levels){ <option value="@level">@level</option> }
+                </select>
+            }
             <div class="field">
                 <label class="field-label" for="chat-system-prompt">System prompt</label>
                 <textarea id="chat-system-prompt" class="form-control" rows="4" data-testid="chat-system-prompt" @bind="_systemPrompt"
@@ -296,6 +303,7 @@
     private double _temperature = 0.7;
     private int _maxTokens = 1024;
     private bool _thinkingEnabled;
+    private string _effort="";
     private bool _settingsOpen;
     private string _systemPrompt = "";
     private string _input = "";
@@ -441,7 +449,7 @@
         await InvokeAsync(StateHasChanged);
         await ScrollToBottomAsync();
 
-        var request = new ChatRequest(_selectedModel, history, _temperature, _maxTokens, _thinkingEnabled);
+        var request = new ChatRequest(_selectedModel, history, _temperature, _maxTokens, _thinkingEnabled, _thinkingEnabled ? (string.IsNullOrEmpty(_effort) ? SelectedPlace?.DefaultReasoningEffort : _effort) : null, SelectedPlace?.Runtime ?? RuntimeKind.Vllm);
         var stopwatch = Stopwatch.StartNew();
         var lastRender = Stopwatch.StartNew();
         TimeSpan? firstTokenAt = null;

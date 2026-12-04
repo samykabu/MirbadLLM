@@ -127,7 +127,7 @@ else if (_model is not null)
     {
         <section class="section" aria-labelledby="result-title">
             <div class="section-head">
-                <h2 id="result-title">Result</h2>
+                <h2 id="result-title" tabindex="-1" @ref="_resultHeading">Result</h2>
                 <span class="section-note num">@UiFormat.RunTime(_selected.StartedAt) · took @UiFormat.Duration(_selected.Duration) · @SettingChanges.Summary(_selected.Settings)</span>
             </div>
             <div class="panel panel-body">
@@ -137,7 +137,7 @@ else if (_model is not null)
     }
     else if (_selected?.Error is { } failed)
     {
-        <div class="callout callout--failed section" role="status" data-testid="benchmark-failed">
+        <div class="callout callout--failed section" role="status" tabindex="-1" @ref="_resultHeading" data-testid="benchmark-failed">
             <Icon Name="state-failed" />
             <div class="callout-body"><span class="callout-title">The benchmark at @UiFormat.RunTime(_selected.StartedAt) failed</span><span>@failed</span></div>
         </div>
@@ -210,7 +210,7 @@ else if (_model is not null)
                                     }
                                 </td>
                                 <td class="col-actions">
-                                    <button type="button" class="btn btn-sm btn-ghost" data-testid="@($"view-{run.Id}")" @onclick="() => _selected = run">View</button>
+                                    <button type="button" class="btn btn-sm btn-ghost" data-testid="@($"view-{run.Id}")" disabled="@(run.Result is null && run.Error is null)" @onclick="() => ViewResult(run)">View</button>
                                 </td>
                             </tr>
                         }
@@ -242,6 +242,19 @@ else if (_model is not null)
     private IReadOnlyList<BenchmarkRun> _history = [];
     private int _page = 1;
     private int? _size;
+    private ElementReference _resultHeading;
+    private bool _focusResult;
+    private void ViewResult(BenchmarkRun run)
+    {
+        _selected = run;
+        _focusResult = true;
+    }
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_focusResult) return;
+        _focusResult = false;
+        await _resultHeading.FocusAsync();
+    }
     private BenchmarkRun? _selected;
     private readonly List<string> _compare = [];
     private DateTimeOffset _now = DateTimeOffset.UtcNow;

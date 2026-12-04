@@ -49,6 +49,8 @@ public static class TuningDescriptions
             "Too many waste work when guesses miss."),
         TuningDimension.MlxPromptCache => new("Size the cache of prompts seen before.",
             "It only helps requests that share a prefix, and it uses memory all the time."),
+        TuningDimension.TensorFoldSlots => new("Set TensorFold parallel slots.", "More slots can improve throughput and increase memory use."),
+        TuningDimension.TensorFoldKvCache => new("Measure fp8 and bf16 KV caches.", "BF16 can require more memory and may fail to fit the selected context."),
         TuningDimension.SglangMaxRunningRequests => new("Set how many requests SGLang runs at once.",
             "More raises total throughput until memory runs short; each request gets slower."),
         TuningDimension.SglangSchedulePolicy => new("Choose the order waiting requests start in: first come, or longest shared prefix.",
@@ -177,7 +179,8 @@ public static class TuningDescriptions
             return string.Create(Culture, $"parallel {mlx.Parallel} · KV bits {(mlx.KvBits is { } bits ? bits.ToString(Culture) : "off")} · prompt cache {mlx.PromptCacheGiB:0.##} GiB{(mlx.NumDraftTokens is { } draft ? $" · draft {draft}" : "")}");
         }
 
-        if (model.Runtime is RuntimeKind.Sglang or RuntimeKind.Nim or RuntimeKind.TensorFold)
+        if (model.Runtime == RuntimeKind.TensorFold) return $"{model.MaxNumSeqs} slots · {model.KvCacheDtype} KV · {model.MaxModelLen} context";
+        if (model.Runtime is RuntimeKind.Sglang or RuntimeKind.Nim)
         {
             string args = model.Container is { ExtraArgs.Count: > 0 } container ? string.Join(' ', container.ExtraArgs) : "no extra arguments";
             return model.Speculative is { } draft ? string.Create(Culture, $"{draft.Method} × {draft.NumSpeculativeTokens} · {args}") : args;

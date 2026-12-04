@@ -19,7 +19,7 @@ public static class TuningSupport
 
         if (model.Runtime == RuntimeKind.TensorFold)
         {
-            return "TensorFold supports benchmarks. Its settings are not part of the automatic tuning search.";
+            return "Configure a TensorFold container before tuning.";
         }
 
         string runtime = model.Runtime switch

@@ -277,7 +277,7 @@ public sealed class BenchmarkSuiteTests
         var result = await suite.RunAsync(Target, null, TestContext.Current.CancellationToken);
 
         Assert.True(result.Noise.Noisy);
-        Assert.Contains("other clients ran on this model", Assert.Single(result.Noise.Reasons), StringComparison.Ordinal);
+        Assert.Contains("more requests than the benchmark sent", Assert.Single(result.Noise.Reasons), StringComparison.Ordinal);
     }
 
     [Fact]

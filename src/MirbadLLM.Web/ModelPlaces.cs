@@ -29,7 +29,7 @@ public sealed record ModelPlace(
     int MaxModelLen,
     bool AcceptsImages = false,
     bool Thinks = false,
-    bool StartsOnRequest = false)
+    bool StartsOnRequest = false, string? DefaultReasoningEffort = null)
 {
     /// <summary>"vLLM", "llama.cpp", "MLX", or null when unknown.</summary>
     public string? RuntimeName => Runtime is { } kind ? LlamaCppEditing.RuntimeName(kind) : null;
@@ -88,7 +88,7 @@ public static class ModelPlaces
                 bool images = definition is not null && ModelCapabilities.Vision(definition);
                 bool thinks = definition is not null && NoThinking.Offered(definition);
                 bool starts = startsAny || definition?.StartOnRequest == true;
-                return new ModelPlace(e.ModelId, e.ServedName, e.State, nodeId, names.GetValueOrDefault(nodeId, nodeId), definition?.Runtime, context, images, thinks, starts);
+                return new ModelPlace(e.ModelId, e.ServedName, e.State, nodeId, names.GetValueOrDefault(nodeId, nodeId), definition?.Runtime, context, images, thinks, starts, definition?.DefaultReasoningEffort);
             })
             .OrderBy(p => p.ServedName, StringComparer.OrdinalIgnoreCase)];
     }

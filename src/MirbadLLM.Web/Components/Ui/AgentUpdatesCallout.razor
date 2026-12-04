@@ -13,14 +13,16 @@
 }
 @if (outdated.Count > 0 || automatic || canSwitch)
 {
-    <div class="callout @(outdated.Count > 0 ? "callout--busy" : "callout--ready") page-alert agent-updates" role="status" data-testid="agent-updates">
-        <Icon Name="download" />
-        <div class="callout-body">
-            @if (outdated.Count > 0)
-            {
-                <span class="callout-title" data-testid="agent-updates-title">
-                    @(outdated.Count == 1 ? "1 node runs" : $"{outdated.Count} nodes run") another build than MirbadLLM <span class="num">@ProductVersion.Display(ProductVersion.Controller)</span>
-                </span>
+    <div class="agent-updates" data-testid="agent-updates">
+        @if (canSwitch)
+        {
+            <button type="button" role="switch" aria-checked="@(automatic ? "true" : "false")" class="btn btn-sm" disabled="@_busy" data-testid="agent-updates-automatic" @onclick="() => SetAutomaticAsync(!automatic)">
+                <span class="switch-track" aria-hidden="true"></span> Auto-update agents
+            </button>
+        }
+        @if (outdated.Count > 0)
+        {
+            <details><summary data-testid="agent-updates-title">@outdated.Count awaiting update</summary>
                 <ul class="agent-updates-list">
                     @foreach (var (node, blocker) in outdated)
                     {
@@ -31,38 +33,21 @@
                         </li>
                     }
                 </ul>
-            }
-            else
-            {
-                <span class="callout-title">Every agent runs MirbadLLM's build</span>
-            }
-            <span class="muted">
-                @(automatic
-                    ? "Automatic updates are on: the master updates each outdated node it can reach, one at a time."
-                    : outdated.Count > 0
-                        ? "Open a node for what its update brings and the steps to update it by hand."
-                        : "Automatic updates are off: after the next MirbadLLM update, update the nodes from here or turn them on.")
-            </span>
-            @if (Admin is not null && Caller is not null)
-            {
-                <div class="agent-updates-actions">
+                @if (Caller is not null && Admin is not null)
+                {
                     @if (pushable > 0)
                     {
                         <button type="button" class="btn btn-sm btn-primary" data-testid="agent-updates-all" disabled="@(_busy)" @onclick="UpdateAllAsync">
                             <Icon Name="download" /> Update @(pushable == 1 ? "1 node" : $"{pushable} nodes")
                         </button>
                     }
-                    <button type="button" class="btn btn-sm btn-outline-secondary" data-testid="agent-updates-automatic" disabled="@_busy"
-                            @onclick="() => SetAutomaticAsync(!automatic)">
-                        @(automatic ? "Turn automatic updates off" : "Update automatically after each MirbadLLM update")
-                    </button>
-                </div>
-            }
-            @if (_message is not null)
-            {
-                <p class="@(_failed ? "svc-error" : "muted")" role="status" data-testid="agent-updates-message">@_message</p>
-            }
-        </div>
+                }
+            </details>
+        }
+        @if (_message is not null)
+        {
+            <small role="status" data-testid="agent-updates-message">@_message</small>
+        }
     </div>
 }
 
@@ -75,7 +60,7 @@
 
     private bool _busy;
     private string? _message;
-    private bool _failed;
+
 
     private async Task UpdateAllAsync()
     {
@@ -105,12 +90,12 @@
         try
         {
             _message = await action();
-            _failed = false;
+
         }
         catch (NodeApiException ex)
         {
             _message = ex.Message;
-            _failed = true;
+
         }
         finally
         {

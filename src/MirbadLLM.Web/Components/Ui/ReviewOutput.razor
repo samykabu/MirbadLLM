@@ -1,0 +1,38 @@
+@using MirbadLLM.Orchestration.Benchmarking
+<div class="panel form-section">
+    <h3>@Label</h3>
+    @if (_html is not null)
+    {
+        <label>Preview size <select @bind="_width"><option value="390px">Mobile · 390 px</option><option value="1024px">Desktop · 1024 px</option></select></label>
+        <button type="button" @onclick="() => _playing = !_playing">@(_playing ? "Close preview" : "Open interactive preview")</button>
+        @if (_playing)
+        {
+            <div style="overflow:auto"><iframe title="@Label" sandbox="allow-scripts" credentialless referrerpolicy="no-referrer" style="@($"width:{_width};height:540px;background:white;border:0")" srcdoc="@(_policy + _html)"></iframe></div>
+        }
+    }
+    @foreach (var image in _images) { <img src="@image" alt="Generated artwork" style="max-width:100%;height:auto" /> }
+    <details open="@(_html is null && _images.Length == 0)"><summary>Response text</summary><pre>@Output</pre></details>
+</div>
+@code {
+    [Parameter, EditorRequired] public string Output { get; set; } = "";
+    [Parameter] public string Label { get; set; } = "Output";
+    private const string _policy = "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">";
+    private string? _html, _previous;
+    private string _width = "390px";
+    private bool _playing;
+    private string[] _images = [];
+    protected override void OnParametersSet()
+    {
+        if (Output == _previous) return;
+        _previous = Output;
+        _playing = false;
+        var files = ScenarioPublication.Files(Output);
+        _html = files.FirstOrDefault(f=>f.Name.Equals("index.html",StringComparison.OrdinalIgnoreCase))?.Content ??
+            files.FirstOrDefault(f=>f.Name.EndsWith(".html",StringComparison.OrdinalIgnoreCase))?.Content;
+        var raw = Output.Trim();
+        if (raw.StartsWith("```html",StringComparison.OrdinalIgnoreCase) && raw.EndsWith("```",StringComparison.Ordinal) && raw.Length >= 10) raw = raw[7..^3].Trim();
+        if (raw.StartsWith("<!doctype html",StringComparison.OrdinalIgnoreCase) || raw.StartsWith("<html",StringComparison.OrdinalIgnoreCase)) _html ??= raw;
+        _images = files.Where(f=>f.Base64 is not null && Path.GetExtension(f.Name).ToLowerInvariant() is ".png" or ".jpg" or ".jpeg" or ".webp")
+            .Select(f=>"data:image/"+(Path.GetExtension(f.Name).ToLowerInvariant() is ".jpg" or ".jpeg" ? "jpeg" : Path.GetExtension(f.Name)[1..].ToLowerInvariant())+";base64,"+f.Base64).ToArray();
+    }
+}

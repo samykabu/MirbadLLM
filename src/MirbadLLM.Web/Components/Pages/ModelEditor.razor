@@ -501,6 +501,12 @@ else
                         <FieldHelp Label="Served name" For="field-served-name" Help="@ModelFieldHelp.ServedName" />
                         <InputText class="form-control" id="field-served-name" @bind-Value="_model.ServedName" data-testid="field-served-name" autocomplete="off" spellcheck="false"
                                    aria-describedby="field-served-name-error" />
+                        <label>Default reasoning effort for chat requests
+                            <InputSelect class="form-select" @bind-Value="_model.DefaultReasoningEffort"><option value="">Runtime default</option>
+                                @foreach (var level in ReasoningEffort.Levels) { <option value="@level">@level</option> }
+                            </InputSelect>
+                        </label>
+                        <small>Requires a checkpoint or chat template that supports effort levels.</small>
                         <label>Almanac model family (optional)<InputText class="form-control" maxlength="120" @bind-Value="_model.AlmanacFamily" placeholder="Gemma 3 12B" /></label>
                         <label>Advertised maximum context in tokens (if known)<InputNumber class="form-control" @bind-Value="_model.AdvertisedContext" /></label>
                         <div id="field-served-name-error"><ValidationMessage For="() => _model.ServedName" /></div>
@@ -3840,6 +3846,7 @@ else
 
         [Required]
         public string ServedName { get; set; } = "";
+        public string? DefaultReasoningEffort {get;set;}
         [MaxLength(120)] public string? AlmanacFamily { get; set; }
         [Range(1, int.MaxValue)] public int? AdvertisedContext { get; set; }
 
@@ -3921,6 +3928,7 @@ else
         {
             Id = definition.Id;
             ServedName = definition.ServedName;
+            DefaultReasoningEffort = definition.DefaultReasoningEffort;
             AlmanacFamily = definition.AlmanacFamily;
             AdvertisedContext = definition.AdvertisedContext;
             ModelPath = definition.ModelPath;
@@ -3968,6 +3976,7 @@ else
         {
             Id = id,
             ServedName = ServedName,
+            DefaultReasoningEffort = ReasoningEffort.Levels.Contains(DefaultReasoningEffort) ? DefaultReasoningEffort : null,
             AlmanacFamily = string.IsNullOrWhiteSpace(AlmanacFamily) ? null : AlmanacFamily.Trim(),
             AdvertisedContext = AdvertisedContext,
             ModelPath = ModelPath,

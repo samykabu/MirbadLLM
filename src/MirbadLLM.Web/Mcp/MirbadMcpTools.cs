@@ -51,7 +51,7 @@ public sealed partial class MirbadMcpTools(
         "tensorfold takes speculativeMethod dflash2 with draftFolder, or dspark for the bundled drafter. TensorFold reads draft depth from the checkpoint. " +
         "(3) A deploy only proves the settings are valid. " + UnprovenSpeculativeNote + " " +
         "(4) " + UnprovenImageNote + " " +
-        "(5) Tuning works on vllm, llamacpp, mlx and sglang, and every candidate restarts the model. Use mirbad_start_benchmark for nim and tensorfold. " +
+        "(5) Tuning works on vllm, llamacpp, mlx, sglang and tensorfold, and every candidate restarts the model. Use mirbad_start_benchmark for nim. " +
         "(6) mirbad_update_model saves settings without restarting. A running model keeps its old settings until mirbad_stop_model and then mirbad_start_model, and clients get 503 until it is Ready again, so ask before restarting a model people are using. " +
         "(7) nim takes no repoId or folder, because its image fetches the model. Its NGC_API_KEY and any other secret or registry login can only be set in the portal, from a saved token.";
 
