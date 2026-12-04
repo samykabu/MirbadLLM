@@ -236,7 +236,7 @@ public sealed class BenchmarkSuite(
         int extra = sameExtra.DefaultIfEmpty(0).Max();
         if (extra > 0)
         {
-            reasons.Add(string.Create(CultureInfo.InvariantCulture, $"noisy: up to {extra} requests from other clients ran on this model"));
+            reasons.Add(string.Create(CultureInfo.InvariantCulture, $"noisy: up to {extra} more requests than the benchmark sent were observed on this model (client identity unavailable)"));
         }
 
         var outside = (server ?? []).OfType<ServerCounters>().Where(c => c.OutsideClients).ToList();
@@ -370,8 +370,10 @@ public sealed class BenchmarkSuite(
         foreach (var window in windows)
         {
             // Outside clients on the measured model are judged on the level runs only (the other workloads vary its load).
-            int same = window.PerRun ? RunningMax(self, window) : 0;
-            selfIncomplete |= window.PerRun && !Sampled(self, window);
+            // Adjacent benchmark levels share the engine. A scrape outside this trial can contain our next level's requests.
+            var selfSamples = self.Where(s => s.At >= window.Start && s.At < window.End).ToArray();
+            int same = window.PerRun ? selfSamples.Select(s => (int)Math.Round(s.Kpis.Load.RunningRequests)).DefaultIfEmpty().Max() : 0;
+            selfIncomplete |= window.PerRun && (selfSamples.Length == 0 || !Sampled(self, window));
             int other = 0;
             bool otherServed = false;
             foreach (string id in relevant)

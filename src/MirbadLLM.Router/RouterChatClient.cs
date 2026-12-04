@@ -239,7 +239,9 @@ public sealed class RouterChatClient(
         }
     }
 
-    private static object BuildBody(ChatRequest request) => new
+    private static object BuildBody(ChatRequest request)
+    {
+        var body = new
     {
         model = request.ServedName,
         messages = request.Messages.Select(m => new { role = m.Role, content = Content(m) }),
@@ -249,6 +251,10 @@ public sealed class RouterChatClient(
         stream_options = new { include_usage = true },
         chat_template_kwargs = new { enable_thinking = request.EnableThinking },
     };
+        if (!request.EnableThinking || !ReasoningEffort.Levels.Contains(request.Effort)) return body;
+        var bytes=ReasoningEffort.Apply(JsonSerializer.SerializeToUtf8Bytes(body),request.Runtime,request.Effort);
+        return JsonSerializer.Deserialize<JsonElement>(bytes.AsSpan());
+    }
 
     /// <summary>The OpenAI content: the text alone, or text and image parts when the message carries images.</summary>
     public static object Content(ChatMessage message)

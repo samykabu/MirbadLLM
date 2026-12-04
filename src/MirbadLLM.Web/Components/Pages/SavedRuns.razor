@@ -29,7 +29,7 @@ else if (_ids.Count == 0)
 }
 else
 {
-    <section class="panel form-section">
+    <section class="panel bench-panel saved-runs-panel">
         <h2>Models with saved runs</h2>
         <ul>
             @foreach (string id in _ids)
@@ -41,9 +41,9 @@ else
 
     @if (ModelId is not null)
     {
-        <section class="panel form-section">
+        <section class="panel bench-panel saved-runs-panel">
             <h2>@ModelId</h2>
-            <label>Catalog family override (optional) <input maxlength="120" placeholder="Gemma 3 12B" @bind="_family" @bind:after="ResetPreview" /></label>
+            <label>Catalog family override (optional) <input class="form-control" maxlength="120" placeholder="Gemma 3 12B" @bind="_family" @bind:after="ResetPreview" /></label>
             @if (_benchmarks.Count == 0 && _tuning.Count == 0)
             {
                 <p>No readable runs for this model.</p>
@@ -65,29 +65,30 @@ else
                             <button class="btn btn-outline-secondary" data-testid="@($"preview-{run.Id}")" @onclick="() => Preview(run)">Preview export</button>
                             @if (_previewRun == run && _json is not null)
                             {
-                                <p>Review the snapshot below. Publishing makes these fields visible to anyone on Model Almanac.</p>
-                                <pre><code>@_json</code></pre>
-                                <a class="btn btn-outline-secondary" download="benchmark-snapshot.json"
-                                   href="@($"data:application/json;charset=utf-8,{Uri.EscapeDataString(_json)}")">Download JSON</a>
-                                @if (_publicLink is not null)
-                                {
-                                    <p role="status">Published. <a href="@_publicLink">Open public benchmark</a></p>
-                                }
-                                else if (_configured)
-                                {
-                                    <p>Destination: <strong>@Publisher.Destination</strong></p>
-                                    <button class="btn btn-primary" data-testid="publish-almanac" disabled="@_publishing"
-                                            @onclick="() => PublishAsync(run)">@(_publishing ? "Publishing…" : "Publish to Model Almanac")</button>
-                                }
-                                else
-                                {
-                                    <p>To publish, configure a Model Almanac publisher token on this instance.</p>
-                                }
-                                @if (_configured) { <AlmanacWithdrawal Source="@($"benchmark\n{run.ModelId}\n{run.Id}")" /> }
-                                @if (_publishError is not null)
-                                {
-                                    <p role="alert">@_publishError</p>
-                                }
+                                <div class="snapshot-export">
+                                    <p>Review the snapshot below. Publishing makes these fields visible to anyone on Model Almanac.</p>
+                                    <pre tabindex="0" aria-label="Benchmark snapshot JSON"><code>@_json</code></pre>
+                                    @if (_configured) { <p>Destination: <strong>@Publisher.Destination</strong></p> }
+                                    <div class="snapshot-actions">
+                                        <a class="btn btn-outline-secondary" download="benchmark-snapshot.json"
+                                           href="@($"data:application/json;charset=utf-8,{Uri.EscapeDataString(_json)}")">Download JSON</a>
+                                        @if (_publicLink is not null)
+                                        {
+                                            <p role="status">Published. <a href="@_publicLink">Open public benchmark</a></p>
+                                        }
+                                        else if (_configured)
+                                        {
+                                            <button class="btn btn-primary" data-testid="publish-almanac" disabled="@_publishing"
+                                                    @onclick="() => PublishAsync(run)">@(_publishing ? "Publishing…" : "Publish to Model Almanac")</button>
+                                        }
+                                        @if (_configured) { <AlmanacWithdrawal Source="@($"benchmark\n{run.ModelId}\n{run.Id}")" /> }
+                                    </div>
+                                    @if (!_configured) { <p>To publish, configure a Model Almanac publisher token on this instance.</p> }
+                                    @if (_publishError is not null)
+                                    {
+                                        <p role="alert">@_publishError</p>
+                                    }
+                                </div>
                             }
                         }
                     }

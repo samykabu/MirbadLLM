@@ -2,7 +2,7 @@ using MirbadLLM.Core;
 
 namespace MirbadLLM.Orchestration.Benchmarking;
 
-public sealed record ScenarioRevision(Guid Id, Guid Revision, DateTimeOffset SavedAt, string Title, string Description, string Prompt, IReadOnlyList<ScenarioInput>? Inputs = null, string? Expected = null);
+public sealed record ScenarioRevision(Guid Id, Guid Revision, DateTimeOffset SavedAt, string Title, string Description, string Prompt, IReadOnlyList<ScenarioInput>? Inputs = null, string? Expected = null, IReadOnlyList<ReviewCriterion>? Rubric = null);
 public sealed record ScenarioSample(double ElapsedSeconds, double? FirstTokenSeconds, int? InputTokens, int? OutputTokens, string Output)
 {
     public double? DecodeTokensPerSecond => FirstTokenSeconds is { } first && ElapsedSeconds > first && OutputTokens is > 1
@@ -10,7 +10,7 @@ public sealed record ScenarioSample(double ElapsedSeconds, double? FirstTokenSec
 }
 public sealed record ScenarioTrial(int Window, int Repetition, ScenarioSample? Sample, string? Error, BenchmarkProvenance? Provenance = null, IReadOnlyList<AnswerCheck>? Checks = null);
 public sealed record ScenarioExecution(Guid Id, ScenarioRevision Scenario, ModelDefinition Model, DateTimeOffset StartedAt,
-    IReadOnlyList<ScenarioTrial> Trials, string Status, DateTimeOffset? FinishedAt = null, string? Note = null, BenchmarkProvenance? Provenance = null, bool RestorePending = false);
+    IReadOnlyList<ScenarioTrial> Trials, string Status, DateTimeOffset? FinishedAt = null, string? Note = null, BenchmarkProvenance? Provenance = null, bool RestorePending = false, bool UnloadAfterJob = false);
 
 public sealed partial class BenchmarkStore
 {
@@ -31,6 +31,13 @@ public sealed partial class BenchmarkStore
 
     public async Task<ScenarioRevision> SaveRevisionAsync(Guid? id, string title, string description, string prompt, IReadOnlyList<ScenarioInput>? inputs, string? expected, IReadOnlyDictionary<Guid,ScenarioInputData>? pending = null, CancellationToken ct = default)
     {
+        return await SaveReviewedRevisionAsync(id,title,description,prompt,inputs,expected,pending,null,ct).ConfigureAwait(false);
+    }
+
+    public async Task<ScenarioRevision> SaveReviewedRevisionAsync(Guid? id, string title, string description, string prompt, IReadOnlyList<ScenarioInput>? inputs,
+        string? expected, IReadOnlyDictionary<Guid,ScenarioInputData>? pending, IReadOnlyList<ReviewCriterion>? rubric, CancellationToken ct = default)
+    {
+        ValidateRubric(rubric);
         ArgumentException.ThrowIfNullOrWhiteSpace(title);
         ArgumentException.ThrowIfNullOrWhiteSpace(description);
         ArgumentException.ThrowIfNullOrWhiteSpace(prompt);
@@ -46,7 +53,7 @@ public sealed partial class BenchmarkStore
             else if (!File.Exists(Path.Combine(directory,input.Id.ToString("N")+".json")))
                 throw new IOException("A saved input could not be found.");
         }
-        var revision = new ScenarioRevision(id ?? Guid.NewGuid(), Guid.NewGuid(), DateTimeOffset.UtcNow, title.Trim(), description.Trim(), prompt, inputs is {Count: > 0} ? inputs.ToArray() : null, expected);
+        var revision = new ScenarioRevision(id ?? Guid.NewGuid(), Guid.NewGuid(), DateTimeOffset.UtcNow, title.Trim(), description.Trim(), prompt, inputs is {Count: > 0} ? inputs.ToArray() : null, expected, rubric is {Count: > 0} ? rubric.ToArray() : null);
         await WriteAsync(Path.Combine(_root, "scenario-revisions"), revision.Revision.ToString("N"), revision, ct).ConfigureAwait(false);
         return revision;
     }

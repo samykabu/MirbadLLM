@@ -63,3 +63,9 @@
 }
 
 .readout-attention:hover { text-decoration: underline; }
+
+.issue-menu { position: relative; }
+.issue-menu summary { cursor: pointer; }
+.issue-list { position: absolute; top: 100%; inset-inline-start: 0; z-index: 20; width: min(20rem, 84vw); max-height: 65vh; overflow: auto; display: grid; gap: .4rem; padding: 1rem; background: var(--ss-panel, white); color: var(--ss-text); border: 1px solid var(--ss-panel-edge); border-radius: .6rem; box-shadow: var(--ss-panel-shadow); font: normal .9rem/1.4 system-ui; white-space: normal; }
+.issue-list a { display: flex; gap: 1rem; justify-content: space-between; overflow-wrap: anywhere; }
+@media(max-width: 700px) { .issue-list { position: fixed; inset-inline-start: .5rem; top: 3.5rem; } }

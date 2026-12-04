@@ -19,6 +19,9 @@ public sealed record ModelDefinition
     public string? AlmanacFamily { get; init; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? DefaultReasoningEffort { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? AdvertisedContext { get; init; }
 
     /// <summary>Checkpoint directory relative to the models root (mounted at <c>/models</c> in the container).</summary>

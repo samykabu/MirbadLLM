@@ -275,21 +275,21 @@ public sealed class NodesPageFullTests : IAsyncDisposable
         await PendingAsync("pc-office");
         var cut = RenderList();
 
-        Assert.Contains("Every agent runs MirbadLLM's build", Text(cut, "agent-updates"), StringComparison.Ordinal);
-        Assert.Contains("Automatic updates are off", Text(cut, "agent-updates"), StringComparison.Ordinal);
-        Assert.Equal("Update automatically after each MirbadLLM update", Text(cut, "agent-updates-automatic"));
+        Assert.Contains("Auto-update agents", Text(cut, "agent-updates"), StringComparison.Ordinal);
+        Assert.Equal("false", cut.Find("[role=switch]").GetAttribute("aria-checked"));
+        Assert.Equal("Auto-update agents", Text(cut, "agent-updates-automatic"));
 
         Assert.Empty(cut.FindAll("[data-testid=agent-updates-password]"));
         Assert.False(cut.Find("[data-testid=agent-updates-automatic]").HasAttribute("disabled"));
         cut.ClickAt("[data-testid=agent-updates-automatic]");
         cut.WaitForAssertion(() => Assert.Equal("Automatic agent updates are on.", Text(cut, "agent-updates-message")), Wait);
         Assert.True(Admin.UpdateSettings!.Automatic);
-        Assert.Equal("Turn automatic updates off", Text(cut, "agent-updates-automatic"));
+        Assert.Equal("Auto-update agents", Text(cut, "agent-updates-automatic"));
 
         cut.ClickAt("[data-testid=agent-updates-automatic]");
         cut.WaitForAssertion(() => Assert.Equal("Automatic agent updates are off.", Text(cut, "agent-updates-message")), Wait);
         Assert.False(Admin.UpdateSettings!.Automatic);
-        Assert.Equal("Update automatically after each MirbadLLM update", Text(cut, "agent-updates-automatic"));
+        Assert.Equal("Auto-update agents", Text(cut, "agent-updates-automatic"));
     }
 
     [Fact]

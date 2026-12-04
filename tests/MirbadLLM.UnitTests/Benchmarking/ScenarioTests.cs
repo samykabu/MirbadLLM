@@ -7,6 +7,29 @@ namespace MirbadLLM.UnitTests.Benchmarking;
 public sealed class ScenarioTests
 {
     [Fact]
+    public async Task RevisedRatingReplacesEarlierCommentAndScore()
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            var store = new BenchmarkStore(Options.Create(new MirbadLLMOptions { DataPath = root.FullName }));
+            var now = DateTimeOffset.UtcNow;
+            var revision = new ScenarioRevision(Guid.NewGuid(), Guid.NewGuid(), now, "Game", "", "Play", Rubric: [new("Controls", "Broken", "Usable", "Smooth")]);
+            var trial = new ScenarioTrial(4096, 1, new ScenarioSample(1, .1, 2, 4, "Game"), null);
+            var model = new ModelDefinition { Id = "one", ServedName = "One", ModelPath = "one" };
+            var run = new ScenarioExecution(Guid.NewGuid(), revision, model, now, [trial], "Completed", now);
+            var ct = TestContext.Current.CancellationToken;
+            await store.RecordReviewAsync(run, trial, "Reviewer", [2], "Old", true, ct: ct);
+            await store.RecordReviewAsync(run, trial, "reviewer", [5], "Private", false, ct: ct);
+            var summary = await store.SummarizeReviewsAsync(run, trial, ct);
+            Assert.Equal(1, summary.Reviewers);
+            Assert.Equal(5d, Assert.Single(summary.Criteria).Mean);
+            Assert.Empty(summary.Comments);
+        }
+        finally { root.Delete(true); }
+    }
+
+    [Fact]
     public void RecipeRoundTripRequiresPinnedModelAndBuild()
     {
         var model = new ModelDefinition {Id = "private", ServedName = "Gemma", ModelPath = "private-folder",

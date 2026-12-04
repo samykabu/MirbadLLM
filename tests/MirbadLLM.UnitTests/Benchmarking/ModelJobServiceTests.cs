@@ -122,7 +122,7 @@ public sealed class ModelJobServiceTests : IDisposable
         cut.WaitForAssertion(() => Assert.Contains("invoice.png", cut.Markup));
         Assert.Empty(await h.Store.ScenarioRevisionsAsync(TestContext.Current.CancellationToken));
         Click("Save private revision");
-        cut.WaitForAssertion(() => Assert.Contains("Inkling Vision", cut.Markup));
+        cut.WaitForAssertion(() => Assert.Contains("Private revision saved.", cut.Markup));
         Assert.DoesNotContain("Qwen · qwen", cut.Markup);
         var revision = Assert.Single(await h.Store.ScenarioRevisionsAsync(TestContext.Current.CancellationToken));
         Assert.Equal("invoice.png",Assert.Single(revision.Inputs!).Name);
@@ -149,6 +149,25 @@ public sealed class ModelJobServiceTests : IDisposable
         }
         Assert.Empty(await h.Cluster.ListTuningContainersAsync(ct));
         Assert.Null(h.Maintenance.Current);
+    }
+
+    [Fact]
+    public async Task BatchRunsBothScenariosOnEachTargetAndUnloads()
+    {
+        var h = Create();
+        var ct = TestContext.Current.CancellationToken;
+        var first = Saved with { Id = "batch-a", Placement = new ModelPlacement("node-a") };
+        var second = first with { Id = "batch-b", Placement = new ModelPlacement("node-b") };
+        h.Registry.Add(first);
+        h.Registry.Add(second);
+        var a = await h.Store.SaveRevisionAsync(null, "First", "First task", "One", ct);
+        var b = await h.Store.SaveRevisionAsync(null, "Second", "Second task", "Two", ct);
+        await h.Jobs.ExecuteScenarioPlanAsync([a,b], [second.Id,first.Id], [4096], 1, true, ct);
+        var runs = (await h.Store.ScenarioExecutionsAsync(ct)).OrderBy(r => r.StartedAt).ToList();
+        Assert.Equal([first.Id,first.Id,second.Id,second.Id], runs.Select(r => r.Model.Id));
+        Assert.All(runs, r => Assert.Equal("Completed", r.Status));
+        Assert.Equal(ModelState.Stopped, (await h.Cluster.GetStatusAsync(first.Id, ct)).State);
+        Assert.Equal(ModelState.Stopped, (await h.Cluster.GetStatusAsync(second.Id, ct)).State);
     }
 
     [Fact]

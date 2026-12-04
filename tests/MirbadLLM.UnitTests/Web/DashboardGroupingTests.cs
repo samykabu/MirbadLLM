@@ -537,7 +537,9 @@ public sealed partial class DashboardGroupingTests
         var rail = ctx.Render<RailCounts>(p => p.Add(x => x.Kind, "overview"));
         var status = ctx.Render<StatusReadout>();
         Assert.Equal("7", rail.Find("[data-testid=rail-attention]").TextContent);
-        Assert.Equal("7", status.Find("[data-testid=status-attention]").TextContent.Trim());
+        Assert.Equal("7", status.Find("[data-testid=status-attention] summary").TextContent.Trim());
+        Assert.Equal(4, status.FindAll(".issue-list a[href^='models/']").Count);
+        Assert.Equal(3, status.FindAll(".issue-list a[href^='nodes/']").Count);
 
         foreach (string id in new[] { "failed", "starting", "stopping", "stalled" })
         {
@@ -585,7 +587,7 @@ public sealed partial class DashboardGroupingTests
 
         Assert.Contains("0 / 2", cut.Find("[data-testid=status-ready]").TextContent, StringComparison.Ordinal);
         Assert.Equal("2 / 3 online", Words(cut.Find("[data-testid=status-nodes]").TextContent));
-        Assert.Equal("2", cut.Find("[data-testid=status-attention]").TextContent.Trim()); // one node offline + one degraded
+        Assert.Equal("2", cut.Find("[data-testid=status-attention] summary").TextContent.Trim()); // one node offline + one degraded
         Assert.Empty(cut.FindAll("[data-testid=status-free]")); // one node's free memory would mislead
         Assert.Empty(cut.FindAll("[data-testid=status-gpu]"));
 

@@ -19,11 +19,11 @@
                 <dd data-testid="status-nodes">@(_nodeCount - _notServing) / @_nodeCount <span class="readout-unit">online</span></dd>
             </div>
             <div class="readout">
-                <dt>Attention</dt>
+                <dt>Fleet attention</dt>
                 <dd data-testid="status-attention">
                     @if (_attention > 0)
                     {
-                        <a class="readout-attention" href="models" title="Models and nodes that need attention: open Models">@_attention</a>
+                        @IssueMenu
                     }
                     else
                     {
@@ -64,11 +64,11 @@ else
             <dd data-testid="status-ready">@(_total is null ? UiFormat.Missing : $"{_ready} / {_total}")</dd>
         </div>
         <div class="readout">
-            <dt>Attention</dt>
+            <dt>Fleet attention</dt>
             <dd data-testid="status-attention">
                 @if (_attention > 0)
                 {
-                    <a class="readout-attention" href="models" title="Models and nodes that need attention: open Models">@_attention</a>
+                    @IssueMenu
                 }
                 else
                 {
@@ -110,7 +110,24 @@ else
     private int _notServing;
     private bool _allOffline;
     private int _degraded;
-    private int _attention;
+    private AttentionItems _items = new([], []);
+    private int _attention => _items.Count;
+
+    private RenderFragment IssueMenu => @<details class="issue-menu">
+        <summary class="readout-attention" aria-label="@($"{_attention} fleet issues. Show affected models and nodes")">@_attention</summary>
+        <div class="issue-list">
+            <strong>Models (@_items.Models.Count)</strong>
+            @foreach (var issue in _items.Models)
+            {
+                <a href="@($"models/{Uri.EscapeDataString(issue.Definition.Id)}")">@issue.Definition.ServedName <small>@(issue.Progress is null ? issue.Status.State.ToString() : issue.Progress.Stalled ? "Stalled" : "Slow")</small></a>
+            }
+            <strong>Nodes (@_items.Nodes.Count)</strong>
+            @foreach (var node in _items.Nodes)
+            {
+                <a href="@($"nodes/{Uri.EscapeDataString(node.Id)}")">@node.Name <small>@(node.Draining ? $"{node.State} · Draining" : node.State.ToString())</small></a>
+            }
+        </div>
+    </details>;
 
     private string NotServingText => _allOffline
         ? $"{NodesText(_notServing)} offline"
@@ -148,7 +165,7 @@ else
         _notServing = down.Count;
         _allOffline = down.All(n => n.State == NodeState.Offline);
         _degraded = fleet.Count(n => n.State == NodeState.Degraded);
-        _attention = AttentionItems.Build(snapshot, fleet, ServiceProvider.GetService<IMetricsHistory>()).Count;
+        _items = AttentionItems.Build(snapshot, fleet, ServiceProvider.GetService<IMetricsHistory>());
     }
 
     /// <summary>Counts the nodes that hold models (pending and revoked ones do not) and those that are not serving.</summary>

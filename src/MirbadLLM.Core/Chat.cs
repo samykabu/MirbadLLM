@@ -8,7 +8,7 @@ public sealed record ChatRequest(
     IReadOnlyList<ChatMessage> Messages,
     double Temperature = 0.7,
     int MaxTokens = 1024,
-    bool EnableThinking = false);
+    bool EnableThinking = false, string? Effort = null, RuntimeKind Runtime = RuntimeKind.Vllm);
 
 /// <summary>One streamed piece of a reply. Exactly one of the text fields is set, except the final chunk, which carries <see cref="Usage"/>.</summary>
 public sealed record ChatChunk(string? Content = null, string? Reasoning = null, ChatUsage? Usage = null, string? FinishReason = null);

@@ -129,6 +129,7 @@ internal static partial class ProxyHandler
             }
         }
 
+        body = await ApplyDefaultEffortAsync(context,path,endpoint.ModelId,body,ct);
         stats.RequestStarted(endpoint.ServedName);
         var failed = true;
         try
@@ -144,6 +145,13 @@ internal static partial class ProxyHandler
         {
             stats.RequestCompleted(endpoint.ServedName, failed);
         }
+    }
+
+    private static async Task<ArraySegment<byte>> ApplyDefaultEffortAsync(HttpContext context,string path,string modelId,ArraySegment<byte> body,CancellationToken ct)
+    {
+        if (!path.Equals("chat/completions",StringComparison.OrdinalIgnoreCase) || context.RequestServices.GetService<IModelRegistry>() is not { } registry) return body;
+        var model=await registry.GetAsync(modelId,ct);
+        return model?.DefaultReasoningEffort is { } effort ? ReasoningEffort.Apply(body,model.Runtime,effort) : body;
     }
 
     // ---- Agent path (design §7.1, §7.2, §7.4) ----
@@ -220,6 +228,7 @@ internal static partial class ProxyHandler
             body = prepared.Body!;
         }
 
+        body = await ApplyDefaultEffortAsync(context, path, modelId, body, ct);
         using var upstreamRequest = new HttpRequestMessage(
             new HttpMethod(context.Request.Method),
             data.BuildProxyUri(modelId, $"v1/{path}{context.Request.QueryString}"))

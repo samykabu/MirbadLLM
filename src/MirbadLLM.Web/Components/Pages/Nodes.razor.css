@@ -104,7 +104,7 @@
 }
 
 .nodes-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--ss-sp-4); margin-top:var(--ss-sp-5); }
-.node-fleet-card { position:relative; padding:var(--ss-sp-4); display:grid; gap:var(--ss-sp-3); min-width:0; }
+.node-fleet-card { position:relative; padding:var(--ss-card-inset); display:grid; gap:var(--ss-sp-3); min-width:0; }
 .node-fleet-card .col-actions { position:absolute; top:var(--ss-sp-3); right:var(--ss-sp-3); }
 .node-fleet-card .nodes-col-node { padding-right:var(--ss-sp-6); white-space:normal; }
 .nodes-name { font-size:15px; white-space:normal; overflow-wrap:anywhere; }
@@ -113,16 +113,15 @@
 .node-model-dot { width:6px; height:6px; border-radius:50%; display:inline-block; background:var(--ss-idle); margin-right:6px; }
 .node-model-dot[data-ready=true] { background:var(--ss-ready); }
 .node-open { justify-self:end; }
-.node-fleet-card { gap: 10px; }
 .node-fleet-card .nodes-col-state ::deep .state { padding: 0; background: transparent; border: 0; }
 .node-fleet-card .nodes-col-state { min-width: 0; }
-.node-fleet-card .nodes-col-node { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.node-fleet-card .nodes-col-node { display: flex; align-items: center; flex-wrap: wrap; gap: var(--ss-sp-2); }
 .nodes-col-node .tag-list { margin: 0; }
 .nodes-agent-version { order: 3; flex-basis: 100%; font-size: 11px; }
 .nodes-col-headroom .nodes-cell:has(> .ring) { display: grid; grid-template-columns: 56px minmax(0,1fr); align-items: center; column-gap: 12px; }
 .nodes-col-headroom .nodes-cell ::deep > .ring { grid-row: span 2; }
 .nodes-col-headroom .nodes-cell > div { font-size: 12px; }
-.node-fleet-card .nodes-col-alerts { border-top: 1px solid var(--ss-border); padding-top: 10px; font-size: 12px; }
+.node-fleet-card .nodes-col-alerts { border-top: 1px solid var(--ss-border); padding-top: var(--ss-sp-3); font-size: 12px; }
 .node-model-pills .tag-chip { border: 1px solid var(--ss-border); background: var(--ss-panel); color: var(--ss-text); }
 .nodes-grid { margin-top: 16px; align-items: start; }
 .nodes-gpu-free { display:grid; grid-template-columns:1fr; }

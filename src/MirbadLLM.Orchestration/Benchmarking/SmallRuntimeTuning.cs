@@ -39,6 +39,8 @@ public static class SmallRuntimeTuning
 
     private static readonly CultureInfo Culture = CultureInfo.InvariantCulture;
 
+    public static readonly IReadOnlyList<TuningDimension> TensorFoldDimensions = [TuningDimension.TensorFoldSlots,TuningDimension.TensorFoldKvCache];
+
     public static readonly IReadOnlyList<TuningDimension> MlxDimensions =
         [TuningDimension.MlxParallel, TuningDimension.MlxKvBits, TuningDimension.MlxDraftTokens, TuningDimension.MlxPromptCache];
 
@@ -49,19 +51,21 @@ public static class SmallRuntimeTuning
     public static bool Applies(ModelDefinition model)
     {
         ArgumentNullException.ThrowIfNull(model);
-        return (model.Runtime == RuntimeKind.Mlx && model.Mlx is not null) || (model.Runtime == RuntimeKind.Sglang && model.Container is not null);
+        return (model.Runtime == RuntimeKind.Mlx && model.Mlx is not null) || (model.Runtime is RuntimeKind.Sglang or RuntimeKind.TensorFold && model.Container is not null);
     }
 
     public static IReadOnlyList<TuningDimension> DimensionsFor(ModelDefinition model)
     {
         ArgumentNullException.ThrowIfNull(model);
-        return model.Runtime == RuntimeKind.Mlx ? MlxDimensions : SglangDimensions;
+        return model.Runtime switch {RuntimeKind.Mlx => MlxDimensions, RuntimeKind.TensorFold => TensorFoldDimensions, _ => SglangDimensions};
     }
 
-    public static bool IsSmallDimension(TuningDimension dimension) => MlxDimensions.Contains(dimension) || SglangDimensions.Contains(dimension);
+    public static bool IsSmallDimension(TuningDimension dimension) => TensorFoldDimensions.Contains(dimension) || MlxDimensions.Contains(dimension) || SglangDimensions.Contains(dimension);
 
     public static string StepTitle(TuningDimension dimension) => dimension switch
     {
+        TuningDimension.TensorFoldSlots => "Parallel slots",
+        TuningDimension.TensorFoldKvCache => "KV cache precision",
         TuningDimension.MlxParallel => "Parallel requests",
         TuningDimension.MlxKvBits => "KV cache bits",
         TuningDimension.MlxDraftTokens => "Draft tokens",
@@ -186,6 +190,8 @@ public static class SmallRuntimeTuning
         ArgumentNullException.ThrowIfNull(best);
         return dimension switch
         {
+            TuningDimension.TensorFoldSlots when best.Runtime == RuntimeKind.TensorFold && value.Number is { } slots => best with { MaxNumSeqs = slots },
+            TuningDimension.TensorFoldKvCache when best.Runtime == RuntimeKind.TensorFold && value.Text is "fp8" or "bf16" => best with { KvCacheDtype = value.Text },
             TuningDimension.MlxParallel when best.Mlx is { } m && value.Number is { } n => best with { Mlx = m with { Parallel = n } },
             TuningDimension.MlxKvBits when best.Mlx is { } m => best with { Mlx = m with { KvBits = value.Number } },
             TuningDimension.MlxDraftTokens when best.Mlx is { } m && value.Number is { } n => best with { Mlx = m with { NumDraftTokens = n } },
@@ -206,7 +212,11 @@ public static class SmallRuntimeTuning
     {
         ArgumentNullException.ThrowIfNull(model);
         var text = new StringBuilder(model.Runtime.ToString());
-        if (model.Runtime == RuntimeKind.Mlx)
+        if (model.Runtime == RuntimeKind.TensorFold)
+        {
+            foreach (var arg in TensorFoldArgs.Build(model,8000)) text.Append('\0').Append(arg);
+        }
+        else if (model.Runtime == RuntimeKind.Mlx)
         {
             text.Append('\0').Append(model.Mlx?.ExecutableVersion);
             foreach (string arg in MlxArgsBuilder.Build(model))
@@ -235,6 +245,7 @@ public static class SmallRuntimeTuning
     {
         ArgumentNullException.ThrowIfNull(saved);
         ArgumentNullException.ThrowIfNull(candidate);
+        if (saved.Runtime == RuntimeKind.TensorFold && candidate.Runtime == saved.Runtime) return saved with {MaxNumSeqs=candidate.MaxNumSeqs,KvCacheDtype=candidate.KvCacheDtype};
         if (saved.Mlx is { } m && candidate.Mlx is { } tuned)
         {
             return saved with
@@ -304,6 +315,11 @@ public static class SmallRuntimeTuning
     {
         switch (dimension)
         {
+            case TuningDimension.TensorFoldSlots:
+                return ([.. MlxParallelValues.Where(n => n != baseline.MaxNumSeqs).Select(n => new TuningValue(n.ToString(Culture),Number:n))],null);
+            case TuningDimension.TensorFoldKvCache:
+                string dtype = baseline.KvCacheDtype == "bf16" ? "fp8" : "bf16";
+                return ([new TuningValue(dtype,Text:dtype)],null);
             case TuningDimension.MlxParallel when baseline.Mlx?.KvBits is not null:
                 return ([], "Skipped: a quantized KV cache makes mlx_lm.server serve one request at a time.");
             case TuningDimension.MlxParallel:

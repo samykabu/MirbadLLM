@@ -16,6 +16,7 @@
         <LiveStamp At="_loadedAt" TestId="nodes-updated" />
     </Subtitle>
     <Actions>
+        <AgentUpdatesCallout Admin="_admin" Caller="_caller" />
         @if (_admin is not null && _caller is not null)
         {
             <button type="button" class="btn btn-primary" data-testid="nodes-add" data-tour="nodes-add" @onclick="OpenAdd"><Icon Name="plus" /> Add node</button>
@@ -53,10 +54,7 @@ else
         </div>
     }
 
-    @if (_rows.Count > 0)
-    {
-        <AgentUpdatesCallout Admin="_admin" Caller="_caller" />
-    }
+
 
     @if (_rows.Count == 0)
     {

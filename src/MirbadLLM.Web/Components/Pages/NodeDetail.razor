@@ -188,6 +188,19 @@ else
     private int? _opsSize;
     private int _modelsPage = 1;
     private int? _modelsSize;
+    private string? _confirmClearNode;
+    private async Task ClearCommandsAsync()
+    {
+        if (_audit is null || _caller is null || _confirmClearNode != Id) return;
+        _confirmClearNode = null;
+        try
+        {
+            await _audit.WriteAsync(new AuditRecord { Time = DateTimeOffset.UtcNow, Actor = _caller.Actor, NodeId = Id, Action = "node.history.clear", Result = AuditResults.Succeeded });
+            _auditPage = 1;
+            await LoadAuditAsync();
+        }
+        catch (IOException ex) { _auditError = ex.Message; }
+    }
     private int _auditPage = 1;
     private int? _auditSize;
     private NodeActionRequest? _action;
@@ -349,7 +362,8 @@ else
 
         try
         {
-            _auditLines = await _audit.ReadAsync(new AuditQuery { NodeId = Id, Max = AuditLines });
+            var lines = await _audit.ReadAsync(new AuditQuery { NodeId = Id, Max = AuditLines });
+            _auditLines = lines.TakeWhile(line => line.Action != "node.history.clear").ToArray();
             _auditError = null;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -1171,10 +1185,26 @@ else
             @DownloadsSection(row, downloadsStatus.Snapshot.Downloads)
         }
 
+        @if (_caller is not null)
+        {
+            <NodeStorageCleanup @key="Id" NodeId="@Id" />
+        }
         <section class="section" aria-labelledby="node-commands-title" data-testid="node-commands">
             <div class="section-head">
                 <h2 id="node-commands-title">Recent commands</h2>
-                <span class="section-note">Every change made to or on this node, newest first, from the audit log.</span>
+                @if (_caller is not null && _auditLines?.Count > 0)
+                {
+                    @if (_confirmClearNode == Id)
+                    {
+                        <span>Clear this node’s visible history? The audit log is retained.</span>
+                        <button class="btn btn-sm" @onclick="ClearCommandsAsync">Confirm clear</button>
+                        <button class="btn btn-sm" @onclick="() => _confirmClearNode = null">Cancel</button>
+                    }
+                    else
+                    {
+                        <button class="btn btn-sm" @onclick="() => _confirmClearNode = Id">Clear history</button>
+                    }
+                }
             </div>
             @if (_audit is null)
             {
