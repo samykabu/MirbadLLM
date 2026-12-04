@@ -133,7 +133,7 @@ behave as they do there.
 | `POST /api/embed`, `POST /api/embeddings` | Embeddings (`/v1/embeddings`) |
 | `GET /api/tags` | The models `/v1/models` lists: the Ready ones, and the stopped ones a request starts |
 | `GET /api/ps` | The Ready models with their context length |
-| `POST /api/show` | A model's capabilities (`completion`, `embedding`, `tools`, `vision`, `thinking`) and details |
+| `POST /api/show` | A model's capabilities and details. For a chat template supporting low, medium and high, select **Default reasoning effort for chat requests** in the model settings to advertise those levels and the selected default in `thinking.values` and `thinking.default`. With **Runtime default**, the levels are unknown and omitted. The virtual `-nothink` alias reports only `false`. |
 | `GET /api/version` | MirbadLLM's version |
 
 **API key.** The rule is the one of `/v1`: open until the first key exists (unless `MIRBADLLM_REQUIRE_API_KEY=true`),
