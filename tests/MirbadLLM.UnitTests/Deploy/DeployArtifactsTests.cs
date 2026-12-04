@@ -333,6 +333,7 @@ public sealed partial class DeployArtifactsTests
     {
         var sections = new (string Prefix, Type[] Types)[]
         {
+            ("MirbadLLM__Almanac__", [typeof(MirbadLLM.Orchestration.Benchmarking.AlmanacOptions)]),
             ("MirbadLLM__Backup__", [typeof(BackupOptions)]),
             ("MirbadLLM__Enrollment__", [typeof(EnrollmentOptions)]),
             ("MirbadLLM__Nodes__", [typeof(RegistryMigrationOptions.NodesSettings)]),
