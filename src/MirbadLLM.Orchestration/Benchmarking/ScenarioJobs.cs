@@ -8,8 +8,12 @@ public sealed partial class ModelJobService
         int repetitions, CancellationToken ct = default) =>
         ExecuteScenarioPlanAsync([scenario], models, windows, repetitions, unload: false, ct);
 
+    public Task ExecuteScenarioPlanAsync(IReadOnlyList<ScenarioRevision> scenarios, IReadOnlyList<string> models,
+        IReadOnlyList<int> windows, int repetitions, bool unload, CancellationToken ct = default) =>
+        ExecuteScenarioPlanAsync(scenarios, models, windows, repetitions, unload, false, ct);
+
     public async Task ExecuteScenarioPlanAsync(IReadOnlyList<ScenarioRevision> scenarios, IReadOnlyList<string> models,
-        IReadOnlyList<int> windows, int repetitions, bool unload, CancellationToken ct = default)
+        IReadOnlyList<int> windows, int repetitions, bool unload, bool usePresetProtocol, CancellationToken ct = default)
     {
         if (scenarios.Count is < 1 or > 32 || models.Count is < 1 or > 8 || windows.Count is < 1 or > 8 ||
             windows.Any(n => n is < 256 or > 2097152) || repetitions is < 1 or > 10)
@@ -18,8 +22,7 @@ public sealed partial class ModelJobService
         foreach (string id in models.Distinct(StringComparer.Ordinal))
         {
             var model = await registry.GetAsync(id, ct).ConfigureAwait(false) ?? throw new InvalidOperationException("Model no longer registered.");
-            if ((unload && model.Placement is null) || !ScenarioInputs.Supports(model) ||
-                (scenarios.Any(s => s.Inputs?.Any(ScenarioInputs.RequiresVision) == true) && !ModelCapabilities.Vision(model)))
+            if ((unload && model.Placement is null) || !ScenarioInputs.Supports(model))
                 throw new InvalidOperationException($"{model.ServedName} requires a compatible placement for the selected scenarios.");
             targets.Add(model);
         }
@@ -38,7 +41,8 @@ public sealed partial class ModelJobService
                     using var cancel = ct.Register(() => CancelJob(job.JobId));
                     foreach (var scenario in scenarios)
                     {
-                        var run = await RunScenarioWindowsAsync(job, model, scenario, windows, repetitions, unload).ConfigureAwait(false);
+                        var preset = usePresetProtocol ? ScenarioCatalog.Find(scenario.Id) : null;
+                        var run = await RunScenarioWindowsAsync(job, model, scenario, preset?.RecommendedWindows ?? windows, preset is null ? repetitions : 3, unload).ConfigureAwait(false);
                         pending.Add(run);
                         job.Cts.Token.ThrowIfCancellationRequested();
                         if (run.Status is "Restore required" or "Failed") throw new InvalidOperationException(run.Note ?? run.Status);
@@ -71,11 +75,17 @@ public sealed partial class ModelJobService
     {
         var ct = job.Cts.Token;
         var trials = new List<ScenarioTrial>();
+        var preset = ScenarioCatalog.Find(scenario.Id);
         var run = new ScenarioExecution(Guid.NewGuid(), scenario, model, _time.GetUtcNow(), trials, "Running", UnloadAfterJob: unload);
         bool touched = false;
         try
         {
             await store.SaveExecutionAsync(run).ConfigureAwait(false);
+            if (scenario.Inputs?.Any(ScenarioInputs.RequiresVision) == true && !ModelCapabilities.Vision(model))
+            {
+                run = run with { Status = "Skipped", Note = "This scenario requires a vision model." };
+                return run with { FinishedAt = _time.GetUtcNow() };
+            }
             var initial = await runtime.GetStatusAsync(model.Id, ct).ConfigureAwait(false);
             if (initial.State != ModelState.Ready && !(unload && initial.State == ModelState.Stopped)) throw new InvalidOperationException("Start the model before running a scenario.");
             var runningHash = await launcher.GetLaunchedConfigHashAsync(model.Id, ct).ConfigureAwait(false);
@@ -95,6 +105,11 @@ public sealed partial class ModelJobService
             await QuietTheBoxAsync(job, ct).ConfigureAwait(false);
             foreach (int window in windows.Distinct())
             {
+                if (preset is not null && (window <= preset.OutputLimit || (model.AdvertisedContext is > 0 && window > model.AdvertisedContext)))
+                {
+                    trials.Add(new(window, 0, null, "Skipped: unsupported context or insufficient room for output."));
+                    continue;
+                }
                 var settings = model.Runtime == RuntimeKind.LlamaCpp
                     ? model with { LlamaCpp = model.LlamaCpp! with { ContextSize = window } }
                     : model with { MaxModelLen = window };
@@ -126,9 +141,12 @@ public sealed partial class ModelJobService
                     Update(job, j => j.Phase = $"{scenario.Title} · {window} tokens · {i}/{repetitions}");
                     try
                     {
-                        var sample = inputs.Count == 0 ? await suite.MeasurePromptAsync(target, scenario.Prompt, ct).ConfigureAwait(false)
+                        var prompt = scenario.TrialPrompt(window, i);
+                        var sample = preset is not null ? await suite.MeasureInputsAsync(target, prompt, inputs, ct, preset.OutputLimit).ConfigureAwait(false)
+                            : inputs.Count == 0 ? await suite.MeasurePromptAsync(target, scenario.Prompt, ct).ConfigureAwait(false)
                             : await suite.MeasureInputsAsync(target, scenario.Prompt, inputs, ct).ConfigureAwait(false);
-                        trials.Add(new(window, i, sample, null, target.MeasuredProvenance, ScenarioInputs.Check(scenario.Expected,sample.Output)));
+                        trials.Add(new(window, i, sample, null, target.MeasuredProvenance, ScenarioInputs.Check(scenario.Expected,sample.Output),
+                            preset?.Grade(sample.Output)));
                     }
                     catch (Exception ex) when (!ct.IsCancellationRequested)
                     {

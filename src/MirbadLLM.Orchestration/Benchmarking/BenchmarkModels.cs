@@ -397,7 +397,7 @@ public sealed record BenchmarkProgress(string Phase, int Step, int TotalSteps);
 /// <summary>The deterministic benchmark suite (one implementation, shared by on-demand benchmarks and tuning).</summary>
 public interface IBenchmarkSuite
 {
-    Task<ScenarioSample> MeasureInputsAsync(BenchmarkTarget target, string prompt, IReadOnlyList<PreparedInput> inputs, CancellationToken ct) => throw new NotSupportedException();
+    Task<ScenarioSample> MeasureInputsAsync(BenchmarkTarget target, string prompt, IReadOnlyList<PreparedInput> inputs, CancellationToken ct, int? outputLimit = null) => throw new NotSupportedException();
     Task<ScenarioSample> MeasurePromptAsync(BenchmarkTarget target, string prompt, CancellationToken ct) => throw new NotSupportedException();
 
     /// <summary>Number of progress steps one run reports.</summary>

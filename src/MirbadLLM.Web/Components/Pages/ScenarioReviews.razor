@@ -38,8 +38,8 @@ else
             {
                 <fieldset><legend>@row.c.Name</legend>
                 <p>1 · @row.c.Low<br />3 · @row.c.Middle<br />5 · @row.c.High</p>
-                @if (_b is null) { <label>Score <select class="form-select" @bind="_scores[row.i]"><option value="0">Choose a score</option>
-                    @for(int n=1;n<=5;n++){<option value="@n">@n</option>}
+                @if (_b is null) { <label>Score <select class="form-select" @bind="_scores[row.i]"><option value="-1">Choose a score</option>
+                    @for(int n=BenchmarkStore.MinimumRating(a.Run.Scenario,row.i);n<=5;n++){<option value="@n">@n</option>}
                 </select></label> }
                 </fieldset>
             }
@@ -94,7 +94,7 @@ else
     private async Task Show(Entry a,Entry? b)
     {
         _a=a; _b=b; _message=null; _revealed=false; _comment=""; _allowComment=false;
-        _scores=new int[a.Run.Scenario.Rubric!.Count];
+        _scores=Enumerable.Repeat(-1,a.Run.Scenario.Rubric!.Count).ToArray();
         _summary=b is null ? await Store.SummarizeReviewsAsync(a.Run,a.Trial) : null;
     }
     private async Task Save(string? choice)

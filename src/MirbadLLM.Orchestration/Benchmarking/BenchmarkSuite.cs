@@ -860,7 +860,7 @@ public sealed class BenchmarkSuite(
 
     public Task<ScenarioSample> MeasurePromptAsync(BenchmarkTarget target, string prompt, CancellationToken ct) => MeasureInputsAsync(target,prompt,[],ct);
 
-    public async Task<ScenarioSample> MeasureInputsAsync(BenchmarkTarget target, string prompt, IReadOnlyList<PreparedInput> inputs, CancellationToken ct)
+    public async Task<ScenarioSample> MeasureInputsAsync(BenchmarkTarget target, string prompt, IReadOnlyList<PreparedInput> inputs, CancellationToken ct, int? outputLimit = null)
     {
         var output = new StringBuilder();
         ArgumentNullException.ThrowIfNull(inputs);
@@ -872,8 +872,8 @@ public sealed class BenchmarkSuite(
         }
         bool vision = inputs.Any(i => i.ImageUrl is not null);
         if (!vision && inputs.Count > 0) prompt += "\n\n" + string.Join("\n\n", inputs.Select(i=>i.Text));
-        var response = await StreamOnceAsync(target, prompt, Math.Min(target.MaxModelLen / 2, 2048), ct, output: output, parts: vision ? parts : null).ConfigureAwait(false);
-        return new ScenarioSample(response.TotalSeconds, response.FirstToken, response.ReportedInput, response.ReportedOutput, output.ToString());
+        var response = await StreamOnceAsync(target, prompt, outputLimit ?? Math.Min(target.MaxModelLen / 2, 2048), ct, output: output, parts: vision ? parts : null).ConfigureAwait(false);
+        return new ScenarioSample(response.TotalSeconds, response.FirstToken, response.ReportedInput, response.ReportedOutput, output.ToString(), response.FinishReason);
     }
 
     private async Task<RequestSample> StreamOnceAsync(BenchmarkTarget target, string prompt, int maxTokens, CancellationToken ct, string? system = null, StringBuilder? output = null, List<object>? parts = null)
@@ -922,6 +922,7 @@ public sealed class BenchmarkSuite(
         int chunks = 0;
         int? reportedInput = null;
         int? reportedOutput = null;
+        string? finishReason = null;
         bool ended = false;
         int promptTokens = 0;
         await using var stream = await response.Content.ReadAsStreamAsync(cts.Token).ConfigureAwait(false);
@@ -943,6 +944,9 @@ public sealed class BenchmarkSuite(
 
             using var doc = JsonDocument.Parse(data);
             var root = doc.RootElement;
+            if (output is not null && root.TryGetProperty("choices", out var items) && items.ValueKind == JsonValueKind.Array && items.GetArrayLength() > 0 &&
+                items[0].TryGetProperty("finish_reason", out var finish) && finish.ValueKind == JsonValueKind.String)
+                finishReason = finish.GetString();
             if (ttft is null &&
                 root.TryGetProperty("choices", out var choices) && choices.ValueKind == JsonValueKind.Array && choices.GetArrayLength() > 0 &&
                 choices[0].TryGetProperty("delta", out var delta) && delta.ValueKind == JsonValueKind.Object &&
@@ -973,7 +977,7 @@ public sealed class BenchmarkSuite(
         double total = Stopwatch.GetElapsedTime(start).TotalSeconds;
         // shortcut: a server that reports no usage gets one token per stream chunk, which undercounts if it batches tokens; read its usage when it adds it.
         if (output is not null && !ended) throw new InvalidDataException("The response stream ended before completion.");
-        return new RequestSample(ttft ?? total, total, completionTokens > 0 ? completionTokens : chunks, promptTokens, ttft, reportedInput, reportedOutput);
+        return new RequestSample(ttft ?? total, total, completionTokens > 0 ? completionTokens : chunks, promptTokens, ttft, reportedInput, reportedOutput, finishReason);
     }
 
     /// <summary>The average speculative acceptance the server reported during <paramref name="windows"/>; null when it reported none.</summary>
@@ -999,7 +1003,7 @@ public sealed class BenchmarkSuite(
 
     private static string Truncate(string text, int max) => text.Length <= max ? text : string.Concat(text.AsSpan(0, max - 1), "…");
 
-    private sealed record RequestSample(double TtftSeconds, double TotalSeconds, int CompletionTokens, int PromptTokens, double? FirstToken = null, int? ReportedInput = null, int? ReportedOutput = null);
+    private sealed record RequestSample(double TtftSeconds, double TotalSeconds, int CompletionTokens, int PromptTokens, double? FirstToken = null, int? ReportedInput = null, int? ReportedOutput = null, string? FinishReason = null);
 
     // ---------------------------------------------------------------- workload presets (schema v2)
 
