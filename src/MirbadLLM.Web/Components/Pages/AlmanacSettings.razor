@@ -1,0 +1,29 @@
+@page "/almanac-publisher"
+@rendermode InteractiveServer
+@using MirbadLLM.Orchestration.Benchmarking
+@inject AlmanacPublisher Publisher
+<PageTitle>Publisher settings · MirbadLLM</PageTitle>
+<PageHeader Title="Publisher settings" BackHref="benchmark-history" BackLabel="Saved runs" />
+<section class="panel form-section">
+    <p>Portal destination: <strong>@Publisher.Destination</strong></p>
+    @if (_configured) { <p>This installation has a publisher credential. Choose an individual saved result to publish.</p> }
+    else
+    {
+        <label>Single-use invitation <input type="password" autocomplete="off" @bind="_code" /></label>
+        <button disabled="@_busy" @onclick="PairAsync">Pair installation</button>
+    }
+    @if (_message is not null) { <p role="status">@_message</p> }
+</section>
+@code {
+    private bool _configured, _busy;
+    private string _code = "";
+    private string? _message;
+    protected override async Task OnInitializedAsync() => _configured = await Publisher.IsConfiguredAsync();
+    private async Task PairAsync()
+    {
+        _busy = true;
+        try { await Publisher.PairAsync(_code.Trim()); _configured = true; _message = "Paired."; }
+        catch (Exception ex) { _message = ex.Message; }
+        finally { _code = ""; _busy = false; }
+    }
+}

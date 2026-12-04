@@ -365,7 +365,7 @@ public static class ServiceCollectionExtensions
         services.AddHttpClient(AlmanacPublisher.ClientName, client =>
         {
             client.Timeout = TimeSpan.FromSeconds(20);
-            client.MaxResponseContentBufferSize = 16_384;
+            client.MaxResponseContentBufferSize = 300 * 1024;
         }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         services.AddSingleton<AlmanacPublisher>();
         services.AddSingleton(new BenchmarkSuiteOptions());

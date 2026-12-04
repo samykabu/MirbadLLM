@@ -11,6 +11,7 @@
 <PageHeader Title="Saved runs" BackHref="models" BackLabel="Models">
     <Subtitle>Inspect benchmark and tuning results saved on this instance, including history for removed models.</Subtitle>
 </PageHeader>
+<p><a href="almanac-publisher">Publisher settings</a></p>
 
 @if (_error is not null)
 {
@@ -42,6 +43,7 @@ else
     {
         <section class="panel form-section">
             <h2>@ModelId</h2>
+            <label>Catalog family override (optional) <input maxlength="120" placeholder="Gemma 3 12B" @bind="_family" @bind:after="ResetPreview" /></label>
             @if (_benchmarks.Count == 0 && _tuning.Count == 0)
             {
                 <p>No readable runs for this model.</p>
@@ -71,7 +73,7 @@ else
                                 {
                                     <p role="status">Published. <a href="@_publicLink">Open public benchmark</a></p>
                                 }
-                                else if (Publisher.IsConfigured)
+                                else if (_configured)
                                 {
                                     <p>Destination: <strong>@Publisher.Destination</strong></p>
                                     <button class="btn btn-primary" data-testid="publish-almanac" disabled="@_publishing"
@@ -81,6 +83,7 @@ else
                                 {
                                     <p>To publish, configure a Model Almanac publisher token on this instance.</p>
                                 }
+                                @if (_configured) { <AlmanacWithdrawal Source="@($"benchmark\n{run.ModelId}\n{run.Id}")" /> }
                                 @if (_publishError is not null)
                                 {
                                     <p role="alert">@_publishError</p>
@@ -105,6 +108,10 @@ else
                             <li>@candidate.Label · @candidate.Outcome @(run.WinnerIndex == candidate.Index ? "· Winner" : "")</li>
                         }
                     </ul>
+                    @if (run.Status == TuningRunStatus.Completed)
+                    {
+                        <AlmanacSubmit Source="@($"tuning/{run.ModelId}/{run.Id}")" Json="@BenchmarkPublicationPreview.WithFamily(BenchmarkPublicationPreview.CreateJson(run), _family)" />
+                    }
                 </details>
             }
         </section>
@@ -121,15 +128,18 @@ else
     private string? _error;
     private BenchmarkRun? _previewRun;
     private string? _json;
-    private bool _publishing;
+    private bool _publishing, _configured;
     private Uri? _publicLink;
     private string? _publishError;
+
+    private string? _family;
+    private void ResetPreview() { _previewRun = null; _json = null; _publicLink = null; }
 
     private void Preview(BenchmarkRun run)
     {
         _publicLink = null;
         _publishError = null;
-        _json = BenchmarkPublicationPreview.CreateJson(run);
+        _json = BenchmarkPublicationPreview.WithFamily(BenchmarkPublicationPreview.CreateJson(run), _family);
         _previewRun = run;
     }
 
@@ -143,7 +153,7 @@ else
         _publishError = null;
         try
         {
-            var link = await Publisher.PublishAsync(run);
+            var link = await Publisher.PublishSnapshotAsync($"benchmark\n{run.ModelId}\n{run.Id}", _json);
             if (_previewRun == run)
             {
                 _publicLink = link;
@@ -166,12 +176,14 @@ else
     protected override async Task OnParametersSetAsync()
     {
         string? requested = ModelId;
+        _family = null;
         _ids = null;
         _error = null;
         _previewRun = null;
         _json = null;
         try
         {
+            _configured = await Publisher.IsConfiguredAsync();
             var ids = Store.ListHistoryModelIds();
             var registered = await Registry.ListAsync();
             IReadOnlyList<BenchmarkRun> benchmarks = [];
