@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <EmbeddedResource Include="Benchmarking/Fixtures/*" LogicalName="scenario.%(Filename)%(Extension)" />
     <InternalsVisibleTo Include="MirbadLLM.UnitTests" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="..\MirbadLLM.Core\MirbadLLM.Core.csproj" />

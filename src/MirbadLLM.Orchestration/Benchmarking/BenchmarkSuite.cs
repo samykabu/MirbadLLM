@@ -860,7 +860,7 @@ public sealed class BenchmarkSuite(
 
     public Task<ScenarioSample> MeasurePromptAsync(BenchmarkTarget target, string prompt, CancellationToken ct) => MeasureInputsAsync(target,prompt,[],ct);
 
-    public async Task<ScenarioSample> MeasureInputsAsync(BenchmarkTarget target, string prompt, IReadOnlyList<PreparedInput> inputs, CancellationToken ct)
+    public async Task<ScenarioSample> MeasureInputsAsync(BenchmarkTarget target, string prompt, IReadOnlyList<PreparedInput> inputs, CancellationToken ct, int? outputLimit = null)
     {
         var output = new StringBuilder();
         ArgumentNullException.ThrowIfNull(inputs);
@@ -872,7 +872,7 @@ public sealed class BenchmarkSuite(
         }
         bool vision = inputs.Any(i => i.ImageUrl is not null);
         if (!vision && inputs.Count > 0) prompt += "\n\n" + string.Join("\n\n", inputs.Select(i=>i.Text));
-        var response = await StreamOnceAsync(target, prompt, Math.Min(target.MaxModelLen / 2, 2048), ct, output: output, parts: vision ? parts : null).ConfigureAwait(false);
+        var response = await StreamOnceAsync(target, prompt, outputLimit ?? Math.Min(target.MaxModelLen / 2, 2048), ct, output: output, parts: vision ? parts : null).ConfigureAwait(false);
         return new ScenarioSample(response.TotalSeconds, response.FirstToken, response.ReportedInput, response.ReportedOutput, output.ToString());
     }
 
