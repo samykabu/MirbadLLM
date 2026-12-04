@@ -8,14 +8,23 @@ public sealed record ScenarioSample(double ElapsedSeconds, double? FirstTokenSec
     public double? DecodeTokensPerSecond => FirstTokenSeconds is { } first && ElapsedSeconds > first && OutputTokens is > 1
         ? (OutputTokens - 1) / (ElapsedSeconds - first) : null;
 }
-public sealed record ScenarioTrial(int Window, int Repetition, ScenarioSample? Sample, string? Error);
+public sealed record ScenarioTrial(int Window, int Repetition, ScenarioSample? Sample, string? Error, BenchmarkProvenance? Provenance = null);
 public sealed record ScenarioExecution(Guid Id, ScenarioRevision Scenario, ModelDefinition Model, DateTimeOffset StartedAt,
-    IReadOnlyList<ScenarioTrial> Trials, string Status, DateTimeOffset? FinishedAt = null, string? Note = null, BenchmarkProvenance? Provenance = null);
+    IReadOnlyList<ScenarioTrial> Trials, string Status, DateTimeOffset? FinishedAt = null, string? Note = null, BenchmarkProvenance? Provenance = null, bool RestorePending = false);
 
 public sealed partial class BenchmarkStore
 {
-    public Task<IReadOnlyList<ScenarioRevision>> ScenarioRevisionsAsync(CancellationToken ct = default) =>
-        ReadAllAsync<ScenarioRevision>(Path.Combine(_root, "scenario-revisions"), ct);
+    public async Task<IReadOnlyList<ScenarioRevision>> ScenarioRevisionsAsync(CancellationToken ct = default)
+    {
+        var all = await ReadAllAsync<ScenarioRevision>(Path.Combine(_root, "scenario-revisions"), ct).ConfigureAwait(false);
+        return [.. all.Where(s => !File.Exists(Path.Combine(_root, "scenario-archive", s.Id.ToString("N"))))];
+    }
+
+    public void ArchiveScenario(Guid id)
+    {
+        var directory = Directory.CreateDirectory(Path.Combine(_root, "scenario-archive"));
+        using var marker = File.Open(Path.Combine(directory.FullName, id.ToString("N")), FileMode.OpenOrCreate, FileAccess.Write, FileShare.ReadWrite);
+    }
 
     public async Task<ScenarioRevision> SaveRevisionAsync(Guid? id, string title, string description, string prompt, CancellationToken ct = default)
     {
