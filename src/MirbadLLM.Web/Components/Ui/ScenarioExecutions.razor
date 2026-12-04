@@ -19,7 +19,9 @@
                 {
                     <p>@s.ElapsedSeconds.ToString("0.###") s elapsed · @s.FirstTokenSeconds?.ToString("0.###") s to first token · @s.InputTokens input / @s.OutputTokens output tokens · @s.DecodeTokensPerSecond?.ToString("0.##") tok/s</p>
                     @if (trial.QualityScore is { } quality) { <p>Quality · @quality</p> }
-                    @if (trial.TrialPrompt is { } prompt) { <details><summary>Prompt for this trial</summary><pre>@prompt</pre></details> }
+                    <button class="btn btn-outline-secondary" @onclick="() => TogglePrompt(run.Id, trial)">Trial prompt</button>
+                    @if (_shownPrompt == (run.Id,trial.Window,trial.Repetition)) { <pre>@run.Scenario.TrialPrompt(trial.Window,trial.Repetition)</pre> }
+                    @if (s.FinishReason == "length") { <p>Output token limit reached.</p> }
                     @if (trial.Checks is { } checks)
                     {
                         <p>Expected fields matched · @checks.Count(c => c.Passed) / @checks.Count</p>
@@ -39,6 +41,12 @@
 
 
 @code {
+    private (Guid, int, int)? _shownPrompt;
+    private void TogglePrompt(Guid id, ScenarioTrial trial)
+    {
+        var key = (id, trial.Window, trial.Repetition);
+        _shownPrompt = _shownPrompt == key ? null : key;
+    }
     private static string Timing(IEnumerable<double?> values)
     {
         var times = values.OfType<double>().Order().ToArray();

@@ -41,7 +41,7 @@ public sealed partial class ModelJobService
                     using var cancel = ct.Register(() => CancelJob(job.JobId));
                     foreach (var scenario in scenarios)
                     {
-                        var preset = usePresetProtocol ? ScenarioCatalog.Find(scenario.Revision) : null;
+                        var preset = usePresetProtocol ? ScenarioCatalog.Find(scenario.Id) : null;
                         var run = await RunScenarioWindowsAsync(job, model, scenario, preset?.RecommendedWindows ?? windows, preset is null ? repetitions : 3, unload).ConfigureAwait(false);
                         pending.Add(run);
                         job.Cts.Token.ThrowIfCancellationRequested();
@@ -75,7 +75,7 @@ public sealed partial class ModelJobService
     {
         var ct = job.Cts.Token;
         var trials = new List<ScenarioTrial>();
-        var preset = ScenarioCatalog.Find(scenario.Revision);
+        var preset = ScenarioCatalog.Find(scenario.Id);
         var run = new ScenarioExecution(Guid.NewGuid(), scenario, model, _time.GetUtcNow(), trials, "Running", UnloadAfterJob: unload);
         bool touched = false;
         try
@@ -141,12 +141,12 @@ public sealed partial class ModelJobService
                     Update(job, j => j.Phase = $"{scenario.Title} · {window} tokens · {i}/{repetitions}");
                     try
                     {
-                        var prompt = preset?.PromptFor(window, i) ?? scenario.Prompt;
+                        var prompt = scenario.TrialPrompt(window, i);
                         var sample = preset is not null ? await suite.MeasureInputsAsync(target, prompt, inputs, ct, preset.OutputLimit).ConfigureAwait(false)
                             : inputs.Count == 0 ? await suite.MeasurePromptAsync(target, scenario.Prompt, ct).ConfigureAwait(false)
                             : await suite.MeasureInputsAsync(target, scenario.Prompt, inputs, ct).ConfigureAwait(false);
                         trials.Add(new(window, i, sample, null, target.MeasuredProvenance, ScenarioInputs.Check(scenario.Expected,sample.Output),
-                            preset?.Grade(sample.Output), prompt == scenario.Prompt ? null : prompt));
+                            preset?.Grade(sample.Output)));
                     }
                     catch (Exception ex) when (!ct.IsCancellationRequested)
                     {

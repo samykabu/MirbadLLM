@@ -15,7 +15,7 @@ public sealed record ReviewSummary(int Reviewers, IReadOnlyList<CriterionScore> 
 public sealed partial class BenchmarkStore
 {
     public static int MinimumRating(ScenarioRevision scenario, int criterion) =>
-        scenario.Revision == ScenarioCatalog.Game.Revision && criterion == 0 ? 0 : 1;
+        scenario.Id == ScenarioCatalog.Game.Revision && criterion == 0 && scenario.Rubric?[0].Name == "Functional checks" ? 0 : 1;
 
     public static void ValidateRubric(IReadOnlyList<ReviewCriterion>? rubric)
     {
