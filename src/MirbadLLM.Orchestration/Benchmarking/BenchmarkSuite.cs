@@ -856,7 +856,14 @@ public sealed class BenchmarkSuite(
         return JsonDocument.Parse(text);
     }
 
-    private async Task<RequestSample> StreamOnceAsync(BenchmarkTarget target, string prompt, int maxTokens, CancellationToken ct, string? system = null)
+    public async Task<ScenarioSample> MeasurePromptAsync(BenchmarkTarget target, string prompt, CancellationToken ct)
+    {
+        var output = new StringBuilder();
+        var response = await StreamOnceAsync(target, prompt, Math.Min(target.MaxModelLen / 2, 2048), ct, output: output).ConfigureAwait(false);
+        return new ScenarioSample(response.TotalSeconds, response.FirstToken, response.ReportedInput, response.ReportedOutput, output.ToString());
+    }
+
+    private async Task<RequestSample> StreamOnceAsync(BenchmarkTarget target, string prompt, int maxTokens, CancellationToken ct, string? system = null, StringBuilder? output = null)
     {
         var body = new Dictionary<string, object?>
         {
@@ -871,7 +878,11 @@ public sealed class BenchmarkSuite(
             ["stream_options"] = new { include_usage = true },
             ["chat_template_kwargs"] = new { enable_thinking = false },
         };
-        if (target.Runtime == RuntimeKind.LlamaCpp)
+        if (output is not null)
+        {
+            body.Remove("min_tokens");
+        }
+        else if (target.Runtime == RuntimeKind.LlamaCpp)
         {
             // llama-server has no min_tokens: without this a request may stop at an end-of-sequence token early.
             body["ignore_eos"] = true;
@@ -895,6 +906,9 @@ public sealed class BenchmarkSuite(
         double? ttft = null;
         int completionTokens = 0;
         int chunks = 0;
+        int? reportedInput = null;
+        int? reportedOutput = null;
+        bool ended = false;
         int promptTokens = 0;
         await using var stream = await response.Content.ReadAsStreamAsync(cts.Token).ConfigureAwait(false);
         using var reader = new StreamReader(stream);
@@ -906,10 +920,12 @@ public sealed class BenchmarkSuite(
             }
 
             string data = line[5..].Trim();
-            if (data.Length == 0 || data == "[DONE]")
+            if (data == "[DONE]")
             {
-                continue;
+                ended = true;
+                break;
             }
+            if (data.Length == 0) continue;
 
             using var doc = JsonDocument.Parse(data);
             var root = doc.RootElement;
@@ -926,18 +942,24 @@ public sealed class BenchmarkSuite(
                 (HasText(chunk, "content") || HasText(chunk, "reasoning_content") || HasText(chunk, "reasoning")))
             {
                 chunks++;
+                if (output is not null && HasText(chunk, "content"))
+                {
+                    output.Append(chunk.GetProperty("content").GetString());
+                    if (output.Length > 65536) throw new InvalidDataException("Response exceeds the scenario output limit.");
+                }
             }
 
             if (root.TryGetProperty("usage", out var usage) && usage.ValueKind == JsonValueKind.Object)
             {
-                completionTokens = usage.TryGetProperty("completion_tokens", out var ctok) && ctok.TryGetInt32(out int c) ? c : completionTokens;
-                promptTokens = usage.TryGetProperty("prompt_tokens", out var ptok) && ptok.TryGetInt32(out int p) ? p : promptTokens;
+                if (usage.TryGetProperty("completion_tokens", out var ctok) && ctok.TryGetInt32(out int c)) reportedOutput = completionTokens = c;
+                if (usage.TryGetProperty("prompt_tokens", out var ptok) && ptok.TryGetInt32(out int p)) reportedInput = promptTokens = p;
             }
         }
 
         double total = Stopwatch.GetElapsedTime(start).TotalSeconds;
         // shortcut: a server that reports no usage gets one token per stream chunk, which undercounts if it batches tokens; read its usage when it adds it.
-        return new RequestSample(ttft ?? total, total, completionTokens > 0 ? completionTokens : chunks, promptTokens);
+        if (output is not null && !ended) throw new InvalidDataException("The response stream ended before completion.");
+        return new RequestSample(ttft ?? total, total, completionTokens > 0 ? completionTokens : chunks, promptTokens, ttft, reportedInput, reportedOutput);
     }
 
     /// <summary>The average speculative acceptance the server reported during <paramref name="windows"/>; null when it reported none.</summary>
@@ -963,7 +985,7 @@ public sealed class BenchmarkSuite(
 
     private static string Truncate(string text, int max) => text.Length <= max ? text : string.Concat(text.AsSpan(0, max - 1), "…");
 
-    private sealed record RequestSample(double TtftSeconds, double TotalSeconds, int CompletionTokens, int PromptTokens);
+    private sealed record RequestSample(double TtftSeconds, double TotalSeconds, int CompletionTokens, int PromptTokens, double? FirstToken = null, int? ReportedInput = null, int? ReportedOutput = null);
 
     // ---------------------------------------------------------------- workload presets (schema v2)
 

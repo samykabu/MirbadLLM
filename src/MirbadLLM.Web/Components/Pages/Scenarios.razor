@@ -1,0 +1,130 @@
+@page "/scenarios"
+@rendermode InteractiveServer
+@using MirbadLLM.Orchestration.Benchmarking
+@inject BenchmarkStore Store
+@inject ModelJobService Jobs
+@inject IModelRegistry Registry
+
+<PageTitle>Scenario Studio · MirbadLLM</PageTitle>
+<PageHeader Title="Scenario Studio" BackHref="models" BackLabel="Models">
+    <Subtitle>Save a prompt, measure it across deployments and inspect each private execution.</Subtitle>
+</PageHeader>
+@if (_message is not null) { <p role="status">@_message</p> }
+<section class="panel form-section">
+    <h2>My scenarios</h2>
+    <label>Revision <select value="@_selected?.Revision" @onchange="Select">
+        <option value="">New scenario</option>
+        @foreach (var item in _revisions.OrderByDescending(s => s.SavedAt))
+        {
+            <option value="@item.Revision">@item.Title · @UiFormat.RunTime(item.SavedAt)</option>
+        }
+    </select></label>
+    <button class="btn btn-outline-secondary" @onclick="Example">Use invoice extraction preset</button>
+    <label>Title <input maxlength="90" @bind="_title" /></label>
+    <label>Description <textarea maxlength="400" @bind="_description"></textarea></label>
+    <label>Test prompt <textarea maxlength="7000" rows="6" @bind="_prompt"></textarea></label>
+    <button class="btn btn-outline-secondary" @onclick="SaveAsync">Save private revision</button>
+</section>
+@if (_selected is { } revision)
+{
+    <section class="panel form-section">
+        <h2>Run saved revision · @revision.Title</h2>
+        <fieldset disabled="@_busy"><legend>Deployed chat models</legend>
+            @foreach (var model in _models)
+            {
+                <label><input type="checkbox" checked="@_ids.Contains(model.Id)" @onchange="e => Toggle(model.Id, e.Value is true)" /> @model.ServedName · @model.Id</label>
+            }
+        </fieldset>
+        <label>Context windows in tokens, separated by commas <input @bind="_windows" /></label>
+        <label>Repetitions per window <input type="number" min="1" max="10" @bind="_repetitions" /></label>
+        <p>A context change temporarily restarts the model. MirbadLLM restores the saved configuration after the sweep. Repetitions reuse the same loaded context configuration.</p>
+        <button class="btn btn-primary" disabled="@(_busy || _ids.Count == 0 || revision.Prompt != _prompt || revision.Title != _title || revision.Description != _description)" @onclick="RunAsync">Run private benchmark</button>
+        @if (_busy) { <button @onclick="Cancel">Cancel remaining trials</button> }
+    </section>
+}
+<section class="panel form-section">
+    <h2>Private executions</h2>
+    <button @onclick="RefreshAsync">Refresh results</button>
+    @foreach (var job in Jobs.Running.Where(j => j.Kind == JobKind.Benchmark))
+    {
+        <p>@job.ModelId · @job.Phase <button @onclick="() => Jobs.CancelJob(job.JobId)">Cancel job</button></p>
+    }
+    @foreach (var run in _runs.OrderByDescending(r => r.StartedAt))
+    {
+        <details @key="run.Id">
+            <summary>@run.Scenario.Title · @run.Model.ServedName · @(run.FinishedAt is null && !Jobs.Running.Any(j => j.ModelId == run.Model.Id) ? "Interrupted" : run.Status) · @UiFormat.RunTime(run.StartedAt)</summary>
+            <p>@run.Note</p><pre>@run.Scenario.Prompt</pre>
+            @foreach (var trial in run.Trials)
+            {
+                <p>@trial.Window tokens · trial @trial.Repetition · @trial.Error</p>
+                @if (trial.Sample is { } s)
+                {
+                    <p>@s.ElapsedSeconds.ToString("0.###") s elapsed · @s.FirstTokenSeconds?.ToString("0.###") s to first token · @s.InputTokens input / @s.OutputTokens output tokens · @s.DecodeTokensPerSecond?.ToString("0.##") tok/s</p>
+                    <details><summary>Response</summary><pre>@s.Output</pre></details>
+                }
+            }
+        </details>
+    }
+</section>
+
+@code {
+    private IReadOnlyList<ScenarioRevision> _revisions = [];
+    private IReadOnlyList<ScenarioExecution> _runs = [];
+    private IReadOnlyList<ModelDefinition> _models = [];
+    private readonly HashSet<string> _ids = new(StringComparer.Ordinal);
+    private ScenarioRevision? _selected;
+    private string _title = "", _description = "", _prompt = "", _windows = "4096,8192";
+    private int _repetitions = 1;
+    private string? _message;
+    private bool _busy;
+    private CancellationTokenSource? _cancel;
+    protected override async Task OnInitializedAsync()
+    {
+        _models = (await Registry.ListAsync()).Where(m => m.Runtime is RuntimeKind.Vllm or RuntimeKind.LlamaCpp && PoolingDetection.Detect(m) == PoolingMode.None).ToList();
+        _revisions = await Store.ScenarioRevisionsAsync();
+        await RefreshAsync();
+    }
+    private async Task RefreshAsync() => _runs = await Store.ScenarioExecutionsAsync();
+    private void Toggle(string id, bool include) { if (include) _ids.Add(id); else _ids.Remove(id); }
+    private void Select(ChangeEventArgs e)
+    {
+        _selected = _revisions.FirstOrDefault(s => s.Revision.ToString() == e.Value?.ToString());
+        _title = _selected?.Title ?? ""; _description = _selected?.Description ?? ""; _prompt = _selected?.Prompt ?? "";
+    }
+    private async Task SaveAsync()
+    {
+        try
+        {
+            _selected = await Store.SaveRevisionAsync(_selected?.Id, _title, _description, _prompt);
+            _title = _selected.Title; _description = _selected.Description;
+            _revisions = await Store.ScenarioRevisionsAsync();
+            _message = "Private revision saved.";
+        }
+        catch (Exception ex) when (ex is ArgumentException or IOException) { _message = ex.Message; }
+    }
+    private void Example()
+    {
+        _selected = null;
+        _title = "Extract invoice totals";
+        _description = "Convert two invoice totals into a sorted CSV.";
+        _prompt = "Invoice B04 totals SAR 89.00. Invoice A17 totals SAR 120.50. Return CSV with header invoice_id,total_sar, sorted by invoice_id. Preserve two decimal places.";
+    }
+    private void Cancel() => _cancel?.Cancel();
+    private async Task RunAsync()
+    {
+        if (_selected is null || _busy) return;
+        _busy = true;
+        using var cancellation = new CancellationTokenSource();
+        _cancel = cancellation;
+        try
+        {
+            var windows = _windows.Split(',').Select(s => int.Parse(s.Trim(), System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+            _message = "Running private benchmark.";
+            await Jobs.ExecuteScenariosAsync(_selected, _ids.ToArray(), windows, _repetitions, cancellation.Token);
+            _message = "Sweep finished. Inspect the trial results below.";
+        }
+        catch (OperationCanceledException) { _message = "Sweep cancelled."; }
+        catch (Exception ex) { _message = ex.Message; }
+        finally { _cancel = null; _busy = false; await RefreshAsync(); }
+    }
+}

@@ -67,6 +67,21 @@ public sealed class BenchmarkSuiteTests
     private static HttpResponseMessage Json(string json) => new(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
 
     [Fact]
+    public async Task ScenarioStreamsExactPromptAndReportsServerUsage()
+    {
+        var handler = FakeVllm();
+        using var http = new HttpClient(handler);
+        var suite = new BenchmarkSuite(http, history: null, SmallOptions());
+        var response = await suite.MeasurePromptAsync(Target, "invoice B", TestContext.Current.CancellationToken);
+        Assert.Equal(2048, response.OutputTokens);
+        Assert.Equal(2, response.InputTokens);
+        Assert.Equal(new string('t', 2048), response.Output);
+        using var doc = JsonDocument.Parse(Assert.Single(handler.RequestBodies));
+        Assert.Equal("invoice B", doc.RootElement.GetProperty("messages")[0].GetProperty("content").GetString());
+        Assert.False(doc.RootElement.TryGetProperty("min_tokens", out _));
+    }
+
+    [Fact]
     public async Task Runs_EveryLevel_ThreeTimes_WithDeterministicRequests()
     {
         var handler = FakeVllm();

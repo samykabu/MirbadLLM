@@ -12,6 +12,7 @@
 <PageHeader Title="Models">
     <Subtitle>Every model on the fleet, where it runs and how it is doing. Start, stop and open each one from here. <LiveStamp At="_loadedAt" TestId="models-updated" /></Subtitle>
     <Actions>
+        <a class="btn btn-outline-secondary" href="scenarios">Scenario Studio</a>
         <a class="btn btn-outline-secondary" href="benchmark-history">Saved runs</a>
         <a @onclick:stopPropagation="true" @onkeydown:stopPropagation="true" class="btn btn-primary" href="models/new" data-testid="add-model" data-tour="add-model"><Icon Name="plus" /> Add model</a>
     </Actions>

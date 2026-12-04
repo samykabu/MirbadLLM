@@ -11,7 +11,7 @@ namespace MirbadLLM.Orchestration.Benchmarking;
 /// Persists benchmark and tuning results as one JSON file per run:
 /// <c>{DataPath}/benchmarks/{modelId}/{timestamp}.json</c> and <c>{DataPath}/tuning/{modelId}/{timestamp}.json</c>.
 /// </summary>
-public sealed class BenchmarkStore(IOptions<MirbadLLMOptions> options)
+public sealed partial class BenchmarkStore(IOptions<MirbadLLMOptions> options)
 {
     public static readonly JsonSerializerOptions JsonOptions = CreateJsonOptions();
 
