@@ -23,6 +23,7 @@
     <label>Title <input maxlength="90" @bind="_title" /></label>
     <label>Description <textarea maxlength="400" @bind="_description"></textarea></label>
     <label>Test prompt <textarea maxlength="7000" rows="6" @bind="_prompt"></textarea></label>
+    <p>To collect text files, ask for a JSON response in this format: <code>{"files":[{"name":"invoices.csv","content":"CSV text"}]}</code>.</p>
     <button class="btn btn-outline-secondary" @onclick="SaveAsync">Save private revision</button>
 </section>
 @if (_selected is { } revision)
@@ -61,6 +62,7 @@
                 {
                     <p>@s.ElapsedSeconds.ToString("0.###") s elapsed · @s.FirstTokenSeconds?.ToString("0.###") s to first token · @s.InputTokens input / @s.OutputTokens output tokens · @s.DecodeTokensPerSecond?.ToString("0.##") tok/s</p>
                     <details><summary>Response</summary><pre>@s.Output</pre></details>
+                    @if (run.FinishedAt.HasValue) { <ScenarioShare @key="(run.Id,trial.Window,trial.Repetition)" Run="run" Trial="trial" /> }
                 }
             }
         </details>

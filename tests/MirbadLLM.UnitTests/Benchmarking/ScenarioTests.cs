@@ -7,6 +7,16 @@ namespace MirbadLLM.UnitTests.Benchmarking;
 public sealed class ScenarioTests
 {
     [Fact]
+    public void OnlySafeStructuredFilesBecomeZipEntries()
+    {
+        Assert.Empty(ScenarioPublication.Files("""{"files":[{"name":"../outside","content":"x"}]}"""));
+        var files = ScenarioPublication.Files("""{"files":[{"name":"out.csv","content":"invoice,42"}]}""");
+        using var stream = new MemoryStream(ScenarioPublication.Zip(files));
+        using var zip = new System.IO.Compression.ZipArchive(stream);
+        Assert.Equal("out.csv", Assert.Single(zip.Entries).FullName);
+    }
+
+    [Fact]
     public async Task SavedRevisionsRetainExactPrompts()
     {
         var root = Directory.CreateTempSubdirectory();

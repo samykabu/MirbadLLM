@@ -1,0 +1,20 @@
+@using MirbadLLM.Orchestration.Benchmarking
+@if (Trial.Sample is { } sample)
+{
+    var files = ScenarioPublication.Files(sample.Output);
+    @if (files.Count > 0)
+    {
+        <a download="scenario-files.zip" href="@("data:application/zip;base64," + Convert.ToBase64String(ScenarioPublication.Zip(files)))">Download private files (.zip)</a>
+    }
+    <details><summary>Share this trial</summary>
+        <p>The public record includes the scenario title, description, exact prompt and timing measurements.</p>
+        <label><input type="checkbox" @bind="_output" /> Include full response</label>
+        @if (files.Count > 0) { <label><input type="checkbox" @bind="_files" /> Include downloadable files (@string.Join(", ",files.Select(f => f.Name)))</label> }
+        <AlmanacSubmit @key="(_output,_files)" Source="@($"scenario/{Run.Id}/{Trial.Window}/{Trial.Repetition}/{_output}/{_files}")" Json="@ScenarioPublication.Preview(Run, Trial, _output, _files)" />
+    </details>
+}
+@code {
+    [Parameter, EditorRequired] public ScenarioExecution Run { get; set; } = default!;
+    [Parameter, EditorRequired] public ScenarioTrial Trial { get; set; } = default!;
+    private bool _output, _files;
+}

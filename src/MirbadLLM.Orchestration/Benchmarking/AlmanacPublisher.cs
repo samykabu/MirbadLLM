@@ -27,19 +27,24 @@ public sealed class AlmanacPublisher(IHttpClientFactory clients, IConfiguration 
     public bool IsConfigured => Origin is not null && !string.IsNullOrWhiteSpace(Token);
     public string? Destination => Origin?.Authority;
 
-    public async Task<Uri> PublishAsync(BenchmarkRun run, CancellationToken ct = default)
+    public Task<Uri> PublishAsync(BenchmarkRun run, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(run);
+        return PublishSnapshotAsync($"benchmark\n{run.ModelId}\n{run.Id}", BenchmarkPublicationPreview.CreateJson(run), ct);
+    }
+
+    public async Task<Uri> PublishSnapshotAsync(string source, string json, CancellationToken ct = default)
+    {
         var origin = Origin;
         if (origin is null || string.IsNullOrWhiteSpace(Token))
         {
             throw new InvalidOperationException("Configure the Model Almanac publisher on this instance.");
         }
 
-        var json = BenchmarkPublicationPreview.CreateJson(run);
+        if (Encoding.UTF8.GetByteCount(json) > 256 * 1024) throw new InvalidOperationException("Snapshot exceeds 256 KiB. Share fewer outputs.");
         using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(origin, "/api/benchmarks"));
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Token);
-        var key = SHA256.HashData(Encoding.UTF8.GetBytes($"benchmark\n{run.ModelId}\n{run.Id}"));
+        var key = SHA256.HashData(Encoding.UTF8.GetBytes(source));
         request.Headers.Add("Idempotency-Key", Convert.ToHexStringLower(key));
         request.Content = new StringContent(json, Encoding.UTF8, "application/json");
 
