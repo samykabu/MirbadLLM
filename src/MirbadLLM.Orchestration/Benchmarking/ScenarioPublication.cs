@@ -56,7 +56,7 @@ public static partial class ScenarioPublication
         var s = trial.Sample ?? throw new ArgumentException("Select a completed trial.", nameof(trial));
         var model = run.Model;
         var source = model.Sources.FirstOrDefault(item => item.Folder == model.ModelPath);
-        return JsonSerializer.Serialize(new { SchemaVersion = 1, Kind = "scenario", ModelName = model.ServedName,
+        return JsonSerializer.Serialize(new { SchemaVersion = 1, Kind = "scenario", Recipe = DeploymentRecipe.From(model, run.Provenance, trial.Window), ModelName = model.ServedName,
             Family = model.AlmanacFamily, MaximumContext = model.AdvertisedContext,
             ConfiguredContext = trial.Window, Artifact = Path.GetFileName(model.LlamaCpp?.ModelFile),
             Repository = source?.RepoId, RequestedRevision = source?.Revision, OnlineQuantization = model.Quantization,

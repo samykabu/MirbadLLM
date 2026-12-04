@@ -71,5 +71,16 @@ public sealed class AlmanacPublisher(IHttpClientFactory clients, IConfiguration 
         return new Uri(origin, $"/benchmarks/?result={id:D}");
     }
 
+    public async Task<DeploymentRecipe> ReadRecipeAsync(Guid id, CancellationToken ct = default)
+    {
+        using var client = clients.CreateClient(ClientName);
+        using var response = await client.GetAsync(new Uri(Origin ?? throw new InvalidOperationException("Invalid portal origin."), $"/api/benchmarks/{id:D}"), ct).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+        using var doc = System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false));
+        if (!doc.RootElement.GetProperty("snapshot").TryGetProperty("recipe", out var recipe) || recipe.ValueKind != System.Text.Json.JsonValueKind.Object)
+            throw new InvalidDataException("This publication has no reproducible recipe.");
+        return DeploymentRecipe.Parse(recipe.GetRawText());
+    }
+
     private sealed record PublicationReceipt(string Id);
 }

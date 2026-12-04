@@ -17,6 +17,7 @@ public static class BenchmarkPublicationPreview
             ConfiguredContext = ModelCapabilities.MaxModelLen(m), Artifact = Path.GetFileName(m.LlamaCpp?.ModelFile),
             Repository = source?.RepoId, RequestedRevision = source?.Revision, OnlineQuantization = m.Quantization,
             m.Runtime, Hardware = run.Provenance?.Gpus.Select(g => g.Name), run.StartedAt, run.FinishedAt, Workload = run.Goal,
+            Recipe = run.Candidates.FirstOrDefault(c => c.Index == run.WinnerIndex) is { } winner ? DeploymentRecipe.From(winner.Settings, run.Provenance) : null,
             run.WinnerIndex, Profiles = run.Candidates.Select(c => new { c.Index, c.Label, c.Outcome, c.Score, Context = ModelCapabilities.MaxModelLen(c.Settings) }) },
             BenchmarkStore.JsonOptions);
     }
@@ -36,6 +37,7 @@ public static class BenchmarkPublicationPreview
         {
             SchemaVersion = 1,
             Kind = "benchmark",
+            Recipe = DeploymentRecipe.From(settings, run.Provenance),
             ModelName = settings.ServedName,
             Family = settings.AlmanacFamily, MaximumContext = settings.AdvertisedContext,
             ConfiguredContext = ModelCapabilities.MaxModelLen(settings), Artifact = Path.GetFileName(settings.LlamaCpp?.ModelFile),

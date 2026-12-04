@@ -7,6 +7,21 @@ namespace MirbadLLM.UnitTests.Benchmarking;
 public sealed class ScenarioTests
 {
     [Fact]
+    public void RecipeRoundTripRequiresPinnedModelAndBuild()
+    {
+        var model = new ModelDefinition {Id = "private", ServedName = "Gemma", ModelPath = "private-folder",
+            Sources = [new ModelSource("org/gemma", "private-folder", new string('a', 40))]};
+        var provenance = new BenchmarkProvenance {NodeId = "private-node", ImageDigest = "sha256:" + new string('b', 64)};
+        var recipe = Assert.IsType<DeploymentRecipe>(DeploymentRecipe.From(model, provenance));
+        var json = System.Text.Json.JsonSerializer.Serialize(recipe, BenchmarkStore.JsonOptions);
+        Assert.Equal(recipe, DeploymentRecipe.Parse(json));
+        Assert.DoesNotContain("private", json);
+        Assert.Null(DeploymentRecipe.From(model with {Sources = [new ModelSource("org/gemma", "private-folder", "main")]}, provenance));
+        Assert.Null(DeploymentRecipe.From(model with {ExtraArgs = ["--custom"]}, provenance));
+        Assert.Throws<System.Text.Json.JsonException>(() => DeploymentRecipe.Parse(json.Insert(1, "\"extraArgs\": [],")));
+    }
+
+    [Fact]
     public void OnlySafeStructuredFilesBecomeZipEntries()
     {
         Assert.Empty(ScenarioPublication.Files("""{"files":[{"name":"../outside","content":"x"}]}"""));

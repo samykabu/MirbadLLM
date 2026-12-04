@@ -1,4 +1,5 @@
 @page "/models/new"
+@using MirbadLLM.Orchestration.Benchmarking
 @page "/models/{Id}"
 @page "/models/{Id}/settings"
 @rendermode InteractiveServer
@@ -88,6 +89,17 @@ else
 
     @if (IsNew)
     {
+        <details open="@(RecipeQuery is not null)">
+            <summary>Import a Model Almanac recipe</summary>
+            <label>Recipe JSON <InputFile OnChange="ReadRecipeFileAsync" accept=".json,application/json" /></label>
+            @if (_recipe is { } recipe)
+            {
+                <p>@recipe.ModelName · @recipe.Repository @recipe.Revision · @recipe.Runtime · @recipe.Context tokens · @recipe.Parallel slots</p>
+                <p>Required local runtime image: <code>@recipe.RuntimeDigest</code></p>
+                <button type="button" class="btn btn-outline-secondary" @onclick="ApplyRecipeAsync">Apply to new model draft</button>
+            }
+            @if (_recipeNotice is not null) { <p role="status">@_recipeNotice</p> }
+        </details>
         @* Add model is a wizard: every step's sections stay rendered (state, validation and the live fit keep working),
            and only the current step is shown. The stepper lets an expert jump to any step. *@
         <nav class="wizard-nav" aria-label="Add model steps" data-testid="wizard-steps">
@@ -1316,6 +1328,51 @@ else
     [SupplyParameterFromQuery(Name = "node")]
     public string? NodeQuery { get; set; }
 
+    [SupplyParameterFromQuery(Name = "recipe")] public string? RecipeQuery { get; set; }
+    private DeploymentRecipe? _recipe, _appliedRecipe;
+    private string? _recipeNotice;
+
+    private async Task ReadRecipeFileAsync(InputFileChangeEventArgs input)
+    {
+        _recipe = null;
+        try
+        {
+            await using var stream = input.File.OpenReadStream(8192);
+            using var reader = new StreamReader(stream);
+            _recipe = DeploymentRecipe.Parse(await reader.ReadToEndAsync());
+            _recipeNotice = "Review the recipe and select a compatible node.";
+        }
+        catch (Exception ex) when (ex is IOException or System.Text.Json.JsonException or InvalidDataException) { _recipeNotice = ex.Message; }
+    }
+
+    private bool RecipeFits(DeploymentRecipe recipe)
+    {
+        var node = SelectedNode ?? _singleNode;
+        var digest = recipe.Runtime == RuntimeKind.Vllm ? node?.Record.DefaultVllmImageDigest : node?.Record.DefaultLlamaCppImageDigest;
+        return node is not null && node.RuntimeKinds.Contains(recipe.Runtime) && string.Equals(digest, recipe.RuntimeDigest, StringComparison.Ordinal);
+    }
+
+    private async Task ApplyRecipeAsync()
+    {
+        if (_recipe is not { } r) return;
+        if (!RecipeFits(r)) { _recipeNotice = "Select a node offering the recipe's runtime and pinned default image digest."; return; }
+        await OnRuntimeChangedAsync(r.Runtime);
+        _appliedRecipe = r;
+        _model.Id = "recipe-" + Guid.NewGuid().ToString("N");
+        _model.ServedName = r.ModelName;
+        _source = SourceMode.Download;
+        _download.RepoId = _model.SourceRepoId = r.Repository;
+        _download.Revision = _model.SourceRevision = r.Revision;
+        _download.Folder = _model.ModelPath = _model.Id;
+        _download.AllowPatternsText = _model.SourcePatternsText = r.Artifact ?? string.Join(", ", HuggingFaceDownloader.DefaultAllowPatterns);
+        _model.Quantization = r.Quantization; _model.KvCacheDtype = r.KvCache;
+        _model.ToolCallParser = r.ToolParser; _model.ReasoningParser = r.ReasoningParser;
+        _model.PrefixCaching = r.PrefixCaching is true ? "on" : r.PrefixCaching is false ? "off" : "";
+        _model.AsyncScheduling = r.AsyncScheduling is true ? "on" : r.AsyncScheduling is false ? "off" : "";
+        _model.MaxModelLen = r.Context; _model.MaxNumSeqs = r.Parallel; _model.MaxNumBatchedTokens = r.BatchedTokens;
+        if (r.Artifact is { } file) { _llama.File = file; _llama.ContextSize = r.Context; _llama.Parallel = r.Parallel; }
+        _recipeNotice = "Recipe loaded. Review placement, download the pinned checkpoint, then save and start the new model.";
+    }
     private bool IsNew => string.IsNullOrEmpty(Id);
 
     // ---------- Add model wizard ----------
@@ -1894,6 +1951,13 @@ else
         if (IsNew)
         {
             await LoadFoldersAsync();
+            if (RecipeQuery is not null)
+            {
+                if (!Guid.TryParseExact(RecipeQuery, "D", out var receipt)) _recipeNotice = "Invalid publication identifier.";
+                else try { _recipe = await Services.GetRequiredService<AlmanacPublisher>().ReadRecipeAsync(receipt); }
+                catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException or InvalidOperationException or System.Text.Json.JsonException or OperationCanceledException)
+                { _recipeNotice = "The portal recipe could not be loaded."; }
+            }
             if (string.Equals(SourceQuery, "download", StringComparison.OrdinalIgnoreCase))
             {
                 _source = SourceMode.Download;
@@ -2916,6 +2980,8 @@ else
 
     private async Task SaveAsync()
     {
+        if (_appliedRecipe is { } recipe && (_runtime != recipe.Runtime || !RecipeFits(recipe)))
+        { _saveError = "Select a target compatible with the imported recipe."; return; }
         _saveError = null;
         _saveErrorDetails = [];
         _saveNotice = null;
