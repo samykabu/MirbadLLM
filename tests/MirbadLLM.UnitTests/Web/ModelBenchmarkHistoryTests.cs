@@ -1,4 +1,5 @@
 using Bunit;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -38,6 +39,61 @@ public sealed class ModelBenchmarkHistoryTests : IDisposable
         id, "qwen", BenchmarkOrigin.OnDemand, DateTimeOffset.UtcNow.AddMinutes(-10), DateTimeOffset.UtcNow,
         settings, FakeCluster.Hash(settings), result ?? Results.Make(15.7, 159), Error: null, Cancelled: false);
 
+    [Fact]
+    public void Publication_requires_explicit_click_and_sends_exactly_the_preview()
+    {
+        const string id = "00000000-0000-4000-8000-000000000001";
+        var (ctx, _) = MakeContext(MakeRun("publish-test", Model));
+        using var context = ctx;
+        using var handler = new MirbadLLM.UnitTests.Orchestration.Fakes.FakeHttpMessageHandler
+        {
+            Handler = _ => new HttpResponseMessage(System.Net.HttpStatusCode.Created)
+            {
+                Content = System.Net.Http.Json.JsonContent.Create(new { id }),
+            },
+        };
+        ctx.Services.AddSingleton<IConfiguration>(new ConfigurationBuilder().AddInMemoryCollection(
+            new Dictionary<string, string?> { ["MirbadLLM:Almanac:PublisherToken"] = "test-only" }).Build());
+        ctx.Services.AddHttpClient(AlmanacPublisher.ClientName).ConfigurePrimaryHttpMessageHandler(() => handler);
+        var page = ctx.Render<SavedRuns>(p => p.Add(c => c.ModelId, "qwen"));
+        page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll("[data-testid=preview-publish-test]")));
+        page.ClickAt("[data-testid=preview-publish-test]");
+        var preview = page.Find("pre code").TextContent;
+        Assert.Empty(handler.Requests);
+        page.ClickAt("[data-testid=publish-almanac]");
+        page.WaitForAssertion(() => Assert.Contains($"/benchmarks/?result={id}", page.Markup));
+        Assert.Equal(preview, Assert.Single(handler.RequestBodies).ReplaceLineEndings("\n"));
+        Assert.Equal("Bearer", Assert.Single(handler.Requests).Headers.Authorization?.Scheme);
+        Assert.DoesNotContain("test-only", page.Markup);
+    }
+
+    [Fact]
+    public async Task Saved_runs_discovers_archived_history_and_exports_only_measurements()
+    {
+        var snapshot = Model with { ModelPath = "private-folder", Sources = [new("org/checkpoint", "private-folder", "v2")] };
+        var run = MakeRun("archived-run", snapshot);
+        var (ctx, store) = MakeContext(run, Model with { Id = "different-model" });
+        using var context = ctx;
+        var now = DateTimeOffset.UtcNow;
+        var tuning = new TuningRun("tune-only", "other-history", TuningGoal.Balanced, now, now,
+            TuningRunStatus.Completed, Model, [], null, null, null, []);
+        await store.SaveTuningAsync(tuning, Xunit.TestContext.Current.CancellationToken);
+
+        var page = ctx.Render<SavedRuns>(p => p.Add(c => c.ModelId, "qwen"));
+        page.WaitForAssertion(() => Assert.Contains("Archived", page.Markup));
+        Assert.Contains("other-history", page.Markup);
+        Assert.Empty(page.FindAll("a[download]"));
+        page.ClickAt("[data-testid=preview-archived-run]");
+        var json = page.Find("pre code").TextContent;
+        using var document = System.Text.Json.JsonDocument.Parse(json);
+        Assert.Equal("org/checkpoint", document.RootElement.GetProperty("repository").GetString());
+        Assert.Equal(1, document.RootElement.GetProperty("schemaVersion").GetInt32());
+        Assert.NotEmpty(document.RootElement.GetProperty("generation").EnumerateArray());
+        Assert.DoesNotContain("private-folder", json);
+        Assert.DoesNotContain("configHash", json);
+        Assert.Single(page.FindAll("a[download]"));
+    }
+
     private (Bunit.BunitContext Ctx, BenchmarkStore Store) MakeContext(BenchmarkRun run, ModelDefinition? model = null)
     {
         var registry = new FakeModelRegistry().Add(model ?? Model);
@@ -58,6 +114,10 @@ public sealed class ModelBenchmarkHistoryTests : IDisposable
         ctx.Services.AddSingleton<IModelLauncher>(cluster);
         ctx.Services.AddSingleton(jobs);
         ctx.Services.AddSingleton(store);
+        ctx.Services.AddSingleton<Microsoft.Extensions.Configuration.IConfiguration>(
+            new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build());
+        ctx.Services.AddHttpClient();
+        ctx.Services.AddSingleton<AlmanacPublisher>();
         return (ctx, store);
     }
 

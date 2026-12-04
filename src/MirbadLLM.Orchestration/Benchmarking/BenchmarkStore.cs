@@ -41,6 +41,30 @@ public sealed class BenchmarkStore(IOptions<MirbadLLMOptions> options)
     public Task<IReadOnlyList<TuningRun>> ListTuningAsync(string modelId, CancellationToken ct = default) =>
         ReadAllAsync<TuningRun>(Path.Combine(_root, "tuning", Safe(modelId)), ct);
 
+    /// <summary>Discover saved histories independently of the live model registry.</summary>
+    public IReadOnlyList<string> ListHistoryModelIds()
+    {
+        var ids = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (string kind in new[] { "benchmarks", "tuning" })
+        {
+            string root = Path.Combine(_root, kind);
+            if (!Directory.Exists(root))
+            {
+                continue;
+            }
+
+            foreach (string directory in Directory.EnumerateDirectories(root))
+            {
+                if (Directory.EnumerateFiles(directory, "*.json").Any())
+                {
+                    ids.Add(Path.GetFileName(directory));
+                }
+            }
+        }
+
+        return [.. ids];
+    }
+
     /// <summary>
     /// Newest first, only the runs measured on the same hardware and runtime as <paramref name="reference"/>
     /// (<see cref="BenchmarkComparisons.Comparable"/>; runs stored before MN-112 count as the bootstrap node's). Every run

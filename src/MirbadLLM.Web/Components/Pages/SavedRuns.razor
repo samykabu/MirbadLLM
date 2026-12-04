@@ -1,0 +1,200 @@
+@page "/benchmark-history"
+@page "/benchmark-history/{ModelId}"
+@rendermode InteractiveServer
+@using MirbadLLM.Orchestration.Benchmarking
+@inject BenchmarkStore Store
+@inject IModelRegistry Registry
+@inject AlmanacPublisher Publisher
+
+<PageTitle>Saved runs · MirbadLLM</PageTitle>
+
+<PageHeader Title="Saved runs" BackHref="models" BackLabel="Models">
+    <Subtitle>Inspect benchmark and tuning results saved on this instance, including history for removed models.</Subtitle>
+</PageHeader>
+
+@if (_error is not null)
+{
+    <p role="alert">@_error</p>
+}
+else if (_ids is null)
+{
+    <p role="status">Loading saved runs…</p>
+}
+else if (_ids.Count == 0)
+{
+    <EmptyState Title="No saved runs yet">
+        <ChildContent><p>Run a benchmark or tune a model to start its history.</p></ChildContent>
+    </EmptyState>
+}
+else
+{
+    <section class="panel form-section">
+        <h2>Models with saved runs</h2>
+        <ul>
+            @foreach (string id in _ids)
+            {
+                <li><a href="@($"benchmark-history/{Uri.EscapeDataString(id)}")" aria-current="@(id == ModelId ? "page" : null)">@id</a> · @(_registered.Contains(id) ? "Registered" : "Archived")</li>
+            }
+        </ul>
+    </section>
+
+    @if (ModelId is not null)
+    {
+        <section class="panel form-section">
+            <h2>@ModelId</h2>
+            @if (_benchmarks.Count == 0 && _tuning.Count == 0)
+            {
+                <p>No readable runs for this model.</p>
+            }
+            @foreach (var run in _benchmarks)
+            {
+                <details @key="run">
+                    <summary>Benchmark · @UiFormat.RunTime(run.StartedAt) · @run.Settings.ServedName · @(run.Cancelled ? "Cancelled" : run.Result is null ? "Failed" : "Completed")</summary>
+                    <p>@SettingChanges.Summary(run.Settings)</p>
+                    @if (run.Error is not null)
+                    {
+                        <p>@run.Error</p>
+                    }
+                    @if (run.Result is { } result)
+                    {
+                        <BenchmarkResultView Result="result" TestId="@($"history-benchmark-{run.Id}")" />
+                        @if (!run.Cancelled && run.Error is null)
+                        {
+                            <button class="btn btn-outline-secondary" data-testid="@($"preview-{run.Id}")" @onclick="() => Preview(run)">Preview export</button>
+                            @if (_previewRun == run && _json is not null)
+                            {
+                                <p>Review the snapshot below. Publishing makes these fields visible to anyone on Model Almanac.</p>
+                                <pre><code>@_json</code></pre>
+                                <a class="btn btn-outline-secondary" download="benchmark-snapshot.json"
+                                   href="@($"data:application/json;charset=utf-8,{Uri.EscapeDataString(_json)}")">Download JSON</a>
+                                @if (_publicLink is not null)
+                                {
+                                    <p role="status">Published. <a href="@_publicLink">Open public benchmark</a></p>
+                                }
+                                else if (Publisher.IsConfigured)
+                                {
+                                    <p>Destination: <strong>@Publisher.Destination</strong></p>
+                                    <button class="btn btn-primary" data-testid="publish-almanac" disabled="@_publishing"
+                                            @onclick="() => PublishAsync(run)">@(_publishing ? "Publishing…" : "Publish to Model Almanac")</button>
+                                }
+                                else
+                                {
+                                    <p>To publish, configure a Model Almanac publisher token on this instance.</p>
+                                }
+                                @if (_publishError is not null)
+                                {
+                                    <p role="alert">@_publishError</p>
+                                }
+                            }
+                        }
+                    }
+                </details>
+            }
+            @foreach (var run in _tuning)
+            {
+                <details @key="run">
+                    <summary>Tuning · @UiFormat.RunTime(run.StartedAt) · @run.Baseline.ServedName · @run.Status</summary>
+                    <p>@run.Goal · @SettingChanges.Summary(run.Baseline)</p>
+                    @if (run.Error is not null)
+                    {
+                        <p>@run.Error</p>
+                    }
+                    <ul>
+                        @foreach (var candidate in run.Candidates)
+                        {
+                            <li>@candidate.Label · @candidate.Outcome @(run.WinnerIndex == candidate.Index ? "· Winner" : "")</li>
+                        }
+                    </ul>
+                </details>
+            }
+        </section>
+    }
+}
+
+@code {
+    [Parameter] public string? ModelId { get; set; }
+
+    private IReadOnlyList<string>? _ids;
+    private HashSet<string> _registered = new(StringComparer.Ordinal);
+    private IReadOnlyList<BenchmarkRun> _benchmarks = [];
+    private IReadOnlyList<TuningRun> _tuning = [];
+    private string? _error;
+    private BenchmarkRun? _previewRun;
+    private string? _json;
+    private bool _publishing;
+    private Uri? _publicLink;
+    private string? _publishError;
+
+    private void Preview(BenchmarkRun run)
+    {
+        _publicLink = null;
+        _publishError = null;
+        _json = BenchmarkPublicationPreview.CreateJson(run);
+        _previewRun = run;
+    }
+
+    private async Task PublishAsync(BenchmarkRun run)
+    {
+        if (_publishing || _previewRun != run || _json is null)
+        {
+            return;
+        }
+        _publishing = true;
+        _publishError = null;
+        try
+        {
+            var link = await Publisher.PublishAsync(run);
+            if (_previewRun == run)
+            {
+                _publicLink = link;
+            }
+        }
+        catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException or OperationCanceledException or InvalidOperationException)
+        {
+            if (_previewRun == run)
+            {
+                _publishError = ex is HttpRequestException { StatusCode: not null } ? ex.Message :
+                    "Publication was not confirmed. Check the portal connection and retry.";
+            }
+        }
+        finally
+        {
+            _publishing = false;
+        }
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        string? requested = ModelId;
+        _ids = null;
+        _error = null;
+        _previewRun = null;
+        _json = null;
+        try
+        {
+            var ids = Store.ListHistoryModelIds();
+            var registered = await Registry.ListAsync();
+            IReadOnlyList<BenchmarkRun> benchmarks = [];
+            IReadOnlyList<TuningRun> tuning = [];
+            if (requested is not null && ids.Contains(requested, StringComparer.Ordinal))
+            {
+                benchmarks = await Store.ListBenchmarksAsync(requested);
+                tuning = await Store.ListTuningAsync(requested);
+            }
+            if (requested == ModelId)
+            {
+                _registered = registered.Select(m => m.Id).ToHashSet(StringComparer.Ordinal);
+                _benchmarks = benchmarks;
+                _tuning = tuning;
+                _ids = ids;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            if (requested == ModelId)
+            {
+                _error = "Saved history could not be read. Check access to the data folder and reload this page.";
+            }
+        }
+    }
+}

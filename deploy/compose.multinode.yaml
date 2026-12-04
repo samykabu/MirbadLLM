@@ -63,6 +63,8 @@ services:
       MirbadLLM__ApiKey: ${MIRBADLLM_API_KEY:-}
       # Empty = admin login disabled (a red banner says so).
       MirbadLLM__AdminPassword: ${MIRBADLLM_ADMIN_PASSWORD:-}
+      MirbadLLM__Almanac__PublisherToken: ${MIRBADLLM_ALMANAC_PUBLISHER_TOKEN:-}
+      MirbadLLM__Almanac__Origin: ${MIRBADLLM_ALMANAC_ORIGIN:-https://mirbadllm.vektragrid.com}
       MirbadLLM__RequireApiKey: ${MIRBADLLM_REQUIRE_API_KEY:-false}
       # Seeds the bootstrap node record's memory reserve on first boot (today's global reserve).
       MirbadLLM__MemoryReserveGiB: ${MIRBADLLM_MEMORY_RESERVE_GIB:-8}
