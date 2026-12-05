@@ -119,6 +119,11 @@ public sealed class LegacyApiAuditFilter : IEndpointFilter
             _ => AuditResults.Succeeded,
         };
         string? detail = status is >= 200 and < 300 ? null : $"HTTP {status}";
+        if (result is IValueHttpResult { Value: DeploymentProbeEvidence probe })
+        {
+            outcome = AuditResults.ForProbe(probe.State);
+            detail = probe.Reason;
+        }
         await WriteAsync(http, log, Build(route, context, actor, scope, time, outcome, code, detail)).ConfigureAwait(false);
         return result;
     }

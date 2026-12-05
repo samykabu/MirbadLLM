@@ -43,8 +43,12 @@ public static class AdminApiEndpoints
             return Results.Ok(new { configured = ModelCapabilities.Task(model), evidence = await qualification.ReadAsync(id, ct) });
         });
 
-        api.MapPost("/models/{id}/qualification/{task}", async (string id, DeploymentProbeTask task, IServiceProvider services, CancellationToken ct) =>
+        api.MapPost("/models/{id}/qualification/{task}", async (string id, DeploymentProbeTask task, HttpContext http, IServiceProvider services, CancellationToken ct) =>
         {
+            if (FencingConfirmation.Reauthenticate(services.GetService<IAdminReauthenticator>(), http.User) is { } refusal)
+                return Results.Problem(detail: refusal.Outcome == AdminReauthOutcome.LoginDisabled
+                    ? "Enable admin login to run a capability check." : refusal.Message, statusCode: refusal.Status,
+                    extensions: new Dictionary<string, object?> { ["code"] = refusal.Code });
             if (services.GetService<DeploymentQualificationService>() is not { } qualification) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
             if (!Enum.IsDefined(task)) return Results.BadRequest();
             try { return Results.Ok(await qualification.ProbeAsync(id, task, ct)); }

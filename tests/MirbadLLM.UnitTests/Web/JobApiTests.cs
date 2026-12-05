@@ -1,8 +1,12 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Security.Claims;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -10,11 +14,13 @@ using Microsoft.Extensions.Options;
 using MirbadLLM.Agent.Contracts;
 using MirbadLLM.Core;
 using MirbadLLM.Orchestration;
+using MirbadLLM.Orchestration.Audit;
 using MirbadLLM.Orchestration.Benchmarking;
 using MirbadLLM.UnitTests.Benchmarking.Fakes;
 using MirbadLLM.UnitTests.Downloads.Fakes;
 using MirbadLLM.UnitTests.Web.Fakes;
 using MirbadLLM.Web.Api;
+using MirbadLLM.Web;
 using FakeModelRegistry = MirbadLLM.UnitTests.Orchestration.Fakes.FakeModelRegistry;
 using FakeHttpMessageHandler = MirbadLLM.UnitTests.Orchestration.Fakes.FakeHttpMessageHandler;
 
@@ -50,7 +56,7 @@ public sealed class JobApiTests : IAsyncDisposable
     }
 
     private async Task<(HttpClient Client, FakeCluster Cluster, FakeSuite Suite, ModelJobService Jobs, MaintenanceModeService Maintenance)> StartAsync(
-        double availableGiB = 64, HttpClient? probeClient = null, ModelDefinition? probeModel = null)
+        double availableGiB = 64, HttpClient? probeClient = null, ModelDefinition? probeModel = null, string? adminPassword = "probe-test-admin")
     {
         var registry = new FakeModelRegistry().Add(probeModel ?? Model);
         var cluster = new FakeCluster().Running(probeModel ?? Model);
@@ -85,6 +91,12 @@ public sealed class JobApiTests : IAsyncDisposable
         builder.Services.AddSingleton<IMaintenanceMode>(maintenance);
         if (probeClient is not null)
         {
+            builder.Services.Configure<AuthOptions>(auth => auth.AdminPassword = adminPassword);
+            builder.Services.AddSingleton(options);
+            builder.Services.AddSingleton<AdminCredential>();
+            builder.Services.AddMirbadLLMAdminReauth();
+            builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie();
+            builder.Services.AddSingleton<IAuditLog, PerNodeApiTests.RecordingAuditLog>();
             var qualification = new DeploymentQualificationService(registry, cluster, cluster, new ProbeTargets(probeClient), store, maintenance, TimeProvider.System);
             builder.Services.AddSingleton(qualification);
             builder.Services.AddSingleton<IDeploymentQualification>(qualification);
@@ -92,10 +104,25 @@ public sealed class JobApiTests : IAsyncDisposable
 
         _app = builder.Build();
         _app.MapGet("/healthz", () => Microsoft.AspNetCore.Http.Results.Ok(new { status = "ok" }));
-        _app.MapAdminApi();
+        if (probeClient is not null)
+        {
+            _app.UseAuthentication();
+            _app.MapGroup("").AddEndpointFilter(new LegacyApiAuditFilter()).MapAdminApi();
+        }
+        else _app.MapAdminApi();
         _app.MapJobApi();
         await _app.StartAsync(TestContext.Current.CancellationToken);
-        return (_app.GetTestClient(), cluster, suite, jobs, maintenance);
+        var client = _app.GetTestClient();
+        if (probeClient is not null && adminPassword is not null)
+        {
+            var scheme = CookieAuthenticationDefaults.AuthenticationScheme;
+            var cookie = _app.Services.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>().Get(scheme);
+            var stamp = _app.Services.GetRequiredService<AdminCredential>().Authenticate(adminPassword)!;
+            var identity = new ClaimsIdentity([new("admin-credential", stamp), new(ClaimTypes.Name, "admin"), new(ClaimTypes.Sid, Guid.NewGuid().ToString("N"))], scheme);
+            string encoded = cookie.TicketDataFormat.Protect(new AuthenticationTicket(new ClaimsPrincipal(identity), scheme));
+            client.DefaultRequestHeaders.Add("Cookie", $"{cookie.Cookie.Name}={encoded}");
+        }
+        return (client, cluster, suite, jobs, maintenance);
     }
 
     private sealed class ProbeTargets(HttpClient client) : IBenchmarkTargetResolver
@@ -104,6 +131,35 @@ public sealed class JobApiTests : IAsyncDisposable
             Task.FromResult(new BenchmarkEndpoint(new Uri("http://fake-runtime/"), BenchmarkDataPaths.Direct));
 
         public HttpClient GetClient(Uri baseUri) => client;
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("probe-test-admin")]
+    public async Task QualificationPostRequiresVerifiedAdminCookie(string? adminPassword)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var handler = new FakeHttpMessageHandler();
+        handler.Handler = _ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent("""{"choices":[{"message":{"content":"OK"}}]}"""),
+        };
+        using var upstream = new HttpClient(handler, disposeHandler: false);
+        var (signedIn, _, _, _, _) = await StartAsync(probeClient: upstream, adminPassword: adminPassword);
+        using var anonymous = _app!.GetTestClient();
+        var path = new Uri("/api/models/qwen/qualification/Chat", UriKind.Relative);
+        using var refused = await anonymous.PostAsync(path, null, ct);
+        Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+        Assert.Empty(handler.Requests);
+        var audit = _app!.Services.GetRequiredService<IAuditLog>();
+        var refusal = Assert.Single(await audit.ReadAsync(new AuditQuery(), ct));
+        Assert.Equal(AuditResults.Refused, refusal.Result);
+        Assert.Equal(ErrorCodes.ReauthenticationFailed, refusal.ErrorCode);
+
+        if (adminPassword is null) return;
+        using var accepted = await signedIn.PostAsync(path, null, ct);
+        Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
+        Assert.Single(handler.Requests);
     }
 
     [Fact]
@@ -186,11 +242,32 @@ public sealed class JobApiTests : IAsyncDisposable
         var state = await client.GetFromJsonAsync<JsonElement>(new Uri("/api/models/qwen/qualification", UriKind.Relative), ct);
         var stored = state.GetProperty("evidence").Deserialize<DeploymentProbeEvidence[]>(JsonOptions)!.Single(e => e.Task == task);
         Assert.Null(stored.CheckedAt);
+        var audit = await _app!.Services.GetRequiredService<IAuditLog>().ReadAsync(new AuditQuery(), ct);
+        var entry = Assert.Single(audit);
+        Assert.Equal(AuditResults.Unknown, entry.Result);
+        Assert.Contains("did not establish this capability", entry.Detail, StringComparison.Ordinal);
         if (task == DeploymentProbeTask.ToolCalling)
         {
             using var request = JsonDocument.Parse(Assert.Single(handler.RequestBodies));
             Assert.Equal("auto", request.RootElement.GetProperty("tool_choice").GetString());
         }
+    }
+
+    [Fact]
+    public async Task ProbeTransportTimeoutIsUnavailableAndLeavesTheTaskUnverified()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var handler = new FakeHttpMessageHandler();
+        handler.Handler = _ => throw new TaskCanceledException("simulated data path timeout");
+        using var upstream = new HttpClient(handler, disposeHandler: false);
+        var (client, _, _, _, _) = await StartAsync(probeClient: upstream);
+        using var result = await client.PostAsync(new Uri("/api/models/qwen/qualification/Chat", UriKind.Relative), null, ct);
+        var outcome = await result.Content.ReadFromJsonAsync<DeploymentProbeEvidence>(JsonOptions, ct);
+        Assert.Equal(DeploymentProbeState.Unavailable, outcome!.State);
+
+        var cached = await _app!.Services.GetRequiredService<IDeploymentQualification>().ReadAsync(Model.Id, ct);
+        Assert.Equal(DeploymentProbeState.Unverified, cached.Single(e => e.Task == DeploymentProbeTask.Chat).State);
+        Assert.Single(handler.Requests);
     }
 
     /// <summary>A runtime whose restart follows the documented admission rule: own budget counts as released.</summary>

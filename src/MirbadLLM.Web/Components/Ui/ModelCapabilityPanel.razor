@@ -76,7 +76,7 @@
             var outcome = await _probe.ProbeAsync(Model.Id, task);
             _evidence = [.. (await _probe.ReadAsync(Model.Id)).Select(e => e.Task == outcome.Task &&
                 (outcome.State == DeploymentProbeState.Unavailable || outcome.State == DeploymentProbeState.Unverified) ? outcome : e)];
-            result = outcome.State == DeploymentProbeState.Supported ? AuditResults.Succeeded : AuditResults.Failed;
+            result = AuditResults.ForProbe(outcome.State);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or KeyNotFoundException)
         {

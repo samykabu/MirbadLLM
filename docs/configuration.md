@@ -164,7 +164,9 @@ options (the context length is the model's own setting in MirbadLLM), `repeat_pe
 
 ### Qualifying a staged deployment
 
-On the staging console, start a Qwen SGLang deployment and confirm that it is Ready. The admin endpoint
+On the staging console, start a Qwen SGLang deployment and confirm that it is Ready. Open the model’s **Overview**
+and select **Check chat support** in **Capabilities**. The same panel offers checks for the deployment’s other tasks.
+The admin endpoint
 `GET /api/models/{id}/qualification` shows the configured task and cached evidence. Inference clients can request
 task states and probe summaries with `GET /v1/models?include=mirbad`. Run one bounded request with
 `POST /api/models/{id}/qualification/Chat` using the same authenticated admin session. The endpoint uses the deployed

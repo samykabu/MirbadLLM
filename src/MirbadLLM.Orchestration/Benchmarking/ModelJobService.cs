@@ -1162,6 +1162,7 @@ public sealed partial class ModelJobService(
 
             settings = await launcher.GetLaunchedDefinitionAsync(job.ModelId, ct).ConfigureAwait(false) ?? saved;
             ThrowIfUnsupported(settings, allowRerank: true);
+            await ThrowIfProbeFailedAsync(settings, ct, useLaunched: true).ConfigureAwait(false);
             hash = await launcher.GetLaunchedConfigHashAsync(job.ModelId, ct).ConfigureAwait(false)
                 ?? await launcher.ComputeConfigHashAsync(settings, ct).ConfigureAwait(false);
 

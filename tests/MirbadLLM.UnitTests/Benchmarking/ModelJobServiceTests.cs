@@ -129,11 +129,10 @@ public sealed class ModelJobServiceTests : IDisposable
         var page = ctx.Render<BenchmarkLibrary>();
         page.WaitForAssertion(() => Assert.Equal(2, page.FindAll("tbody tr").Count));
         Assert.Single(page.FindAll("section.bench-panel"));
-        var beta = page.FindAll("button").Single(b => b.TextContent.Trim() == "GPU Beta");
-        beta.Click();
+        await page.InvokeAsync(() => page.FindAll("button").Single(b => b.TextContent.Trim() == "GPU Beta").Click());
         Assert.Equal("true", page.FindAll("button").Single(b => b.TextContent.Trim() == "GPU Beta").GetAttribute("aria-pressed"));
         Assert.Contains("Qwen B", Assert.Single(page.FindAll("tbody tr")).TextContent, StringComparison.Ordinal);
-        page.FindAll("button").Single(b => b.TextContent.Trim() == "All hardware").Click();
+        await page.InvokeAsync(() => page.FindAll("button").Single(b => b.TextContent.Trim() == "All hardware").Click());
         Assert.Equal(2, page.FindAll("tbody tr").Count);
     }
 
