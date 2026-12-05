@@ -652,7 +652,7 @@ public sealed class OllamaApiTests
         .Add(new ModelDefinition
         {
             Id = "chat-1", ServedName = "chat-model", ModelPath = "q", MaxModelLen = 131_072, ToolCallParser = "qwen3_coder",
-            Quantization = "fp8", Tags = [ModelTags.Chat, ModelTags.Vision, ModelTags.Reasoning],
+            Quantization = "fp8", Tags = [ModelTags.Chat, ModelTags.Vision, ModelTags.Reasoning], DefaultReasoningEffort = "medium",
         })
         .Add(new ModelDefinition
         {
@@ -763,6 +763,9 @@ public sealed class OllamaApiTests
             Assert.Equal("fp8", body.GetProperty("details").GetProperty("quantization_level").GetString());
             Assert.Equal(JsonValueKind.Object, body.GetProperty("model_info").ValueKind);
             Assert.Equal("num_ctx 131072", body.GetProperty("parameters").GetString());
+            var thinking = body.GetProperty("thinking");
+            Assert.Equal("medium", thinking.GetProperty("default").GetString());
+            Assert.Equal(["low", "medium", "high"], thinking.GetProperty("values").EnumerateArray().Select(v => v.GetString()));
             Assert.False(body.TryGetProperty("modelfile", out _));
         }
 
@@ -770,6 +773,7 @@ public sealed class OllamaApiTests
         {
             var body = await JsonAsync(response);
             Assert.Equal(["completion", "tools", "vision"], body.GetProperty("capabilities").EnumerateArray().Select(c => c.GetString()));
+            Assert.False(body.GetProperty("thinking").GetProperty("default").GetBoolean());
             Assert.Equal("num_ctx 131072", body.GetProperty("parameters").GetString());
         }
 

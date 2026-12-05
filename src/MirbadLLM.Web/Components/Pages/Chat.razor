@@ -47,7 +47,7 @@
                 <input class="form-check-input" type="checkbox" role="switch" id="thinking-switch" data-testid="chat-thinking" @bind="_thinkingEnabled" />
                 <label class="form-check-label" for="thinking-switch">Thinking</label>
             </div>
-            @if (_thinkingEnabled)
+            @if (_thinkingEnabled && SelectedPlace?.DefaultReasoningEffort is not null)
             {
                 <label for="chat-effort">Reasoning effort</label>
                 <select id="chat-effort" class="form-select" @bind="_effort"><option value="">Model default @(SelectedPlace?.DefaultReasoningEffort)</option>
@@ -399,7 +399,7 @@
     private async Task RefreshModelsAsync()
     {
         var places = await ModelPlaces.LoadAsync(ServiceProvider, EndpointResolver);
-        _ready = places.Where(p => p.IsReady).ToList();
+        _ready = places.Where(p => p.IsReady && p.SupportsChat).ToList();
         _notReady = places.Where(p => !p.IsReady).ToList();
         _models = _ready.Select(p => p.ServedName).ToList();
 
@@ -449,7 +449,10 @@
         await InvokeAsync(StateHasChanged);
         await ScrollToBottomAsync();
 
-        var request = new ChatRequest(_selectedModel, history, _temperature, _maxTokens, _thinkingEnabled, _thinkingEnabled ? (string.IsNullOrEmpty(_effort) ? SelectedPlace?.DefaultReasoningEffort : _effort) : null, SelectedPlace?.Runtime ?? RuntimeKind.Vllm);
+        string? effort = _thinkingEnabled && SelectedPlace?.DefaultReasoningEffort is { } configuredEffort
+            ? string.IsNullOrEmpty(_effort) ? configuredEffort : _effort
+            : null;
+        var request = new ChatRequest(_selectedModel, history, _temperature, _maxTokens, _thinkingEnabled, effort, SelectedPlace?.Runtime ?? RuntimeKind.Vllm);
         var stopwatch = Stopwatch.StartNew();
         var lastRender = Stopwatch.StartNew();
         TimeSpan? firstTokenAt = null;
