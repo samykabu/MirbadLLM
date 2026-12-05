@@ -26,17 +26,53 @@
                 }
             </fieldset>
         }
-        <label><input type="checkbox" @bind="_presetProtocol" /> Use suite protocol for built-in scenarios (three trials, 4K context, 8K for game, 4K/16K/64K for policy)</label>
-        <label>Custom context windows (tokens, comma-separated)<input class="form-control" @bind="_windows" /></label>
-        <label>Repetitions per window<input class="form-control" type="number" min="1" max="10" @bind="_repeat" /></label>
-        <p>Each selected model runs all scenarios and is unloaded before the next model starts. This also unloads selected models that were already serving.</p>
-        <button class="btn btn-primary" disabled="@(_targets.Count == 0 || _selected.Count == 0)" @onclick="Run">Run benchmark job</button>
+        <label><input type="checkbox" @bind="_presetProtocol" @bind:after="ClearPreview" /> Use suite protocol for built-in scenarios (three trials, 4K context, 8K for game, 4K/16K/64K for policy)</label>
+        <label>Custom context windows (tokens, comma-separated)<input class="form-control" @bind="_windows" @bind:after="ClearPreview" /></label>
+        <label>Repetitions per window<input class="form-control" type="number" min="1" max="10" @bind="_repeat" @bind:after="ClearPreview" /></label>
+        <button class="btn btn-outline-secondary" disabled="@(_targets.Count == 0 || _selected.Count == 0)" @onclick="Preview">Check serving impact</button>
     </fieldset>
-    @if (_busy) { <button class="btn btn-outline-secondary" @onclick="() => _stop?.Cancel()">Cancel remaining trials</button> }
-    <p role="status">@_message</p>
-    @foreach (var job in Jobs.Running.Where(j => j.Kind == JobKind.Benchmark))
+    @if (_plan is not null)
     {
-        <div class="panel bench-panel">@job.ModelId · @job.Phase <button class="btn btn-outline-secondary" @onclick="() => Jobs.CancelJob(job.JobId)">Cancel active job</button></div>
+        <section class="panel bench-panel" aria-label="Serving impact">
+            <h2>Serving impact</h2>
+            @foreach (var node in _preview)
+            {
+                <h3>@node.NodeId</h3>
+                <p>Currently serving: @(node.Serving.Count == 0 ? "None" : string.Join(", ", node.Serving))</p>
+                <p>Continue serving: @string.Join(", ", node.Serving.Except(node.Pauses.Select(p => p.Name)))</p>
+                @foreach (var reading in node.Capacity) { <p>@reading</p> }
+                @if (node.Pauses.Count > 0)
+                {
+                    <p>Proposed pauses: @string.Join(", ", node.Pauses.Select(p => p.Name))</p>
+                }
+                @if (node.Blocker is { } blocker) { <p role="alert">@blocker</p> }
+            }
+            @if (_preview.Any(n => n.Pauses.Count > 0))
+            {
+                <label><input type="checkbox" @bind="_allowPauses" /> Allow only the listed deployments to pause for this run</label>
+            }
+            <button class="btn btn-primary" disabled="@(_busy || _preview.Any(n => n.Blocker is not null) ||
+                (!_allowPauses && _preview.Any(n => n.Pauses.Count > 0)))" @onclick="Run">Queue benchmark job</button>
+        </section>
+    }
+    <p role="status">@_message</p>
+    @foreach (var batch in _jobs)
+    {
+        <section class="panel bench-panel" aria-label="Benchmark job">
+            <h2>Benchmark plan · @UiFormat.RunTime(batch.StartedAt)</h2>
+            <p>Evaluation: @batch.Evaluation · Serving restoration: @batch.Restoration</p>
+            @if (batch.NodeId is { } node) { <p>@node @batch.ActiveModel</p> }
+            @if (batch.Note is { } note) { <p>@note</p> }
+            @if (batch.RecoveryNote is { } recovery) { <p role="alert">@recovery</p> }
+            @if (batch.Evaluation is "Queued" or "Running")
+            {
+                <button class="btn btn-outline-secondary" @onclick="() => Cancel(batch.Id)">Cancel remaining trials</button>
+            }
+            @if (batch.Restoration == "Recovery required")
+            {
+                <button class="btn btn-outline-secondary" disabled="@_busy" @onclick="() => Recover(batch.Id)">Retry serving restoration</button>
+            }
+        </section>
     }
     <div class="bench-actions"><a class="btn btn-outline-secondary" href="benchmarks">View model benchmarks</a><button class="btn btn-outline-secondary" @onclick="Refresh">Refresh results</button></div>
     <ScenarioExecutions Runs="_runs" />
@@ -50,7 +86,10 @@
     private string _windows = "4096", _message = "";
     private int _repeat = 1;
     private bool _busy, _presetProtocol = true;
-    private CancellationTokenSource? _stop;
+    private ScenarioPlan? _plan;
+    private IReadOnlyList<ScenarioPreflight> _preview = [];
+    private IReadOnlyList<ScenarioJob> _jobs = [];
+    private bool _allowPauses;
 
     protected override async Task OnInitializedAsync()
     {
@@ -72,7 +111,7 @@
         {
             while (await timer.WaitForNextTickAsync(_pollStop.Token))
             {
-                bool running = Jobs.Running.Any(j => j.Kind == JobKind.Benchmark);
+                bool running = _jobs.Any(j => j.Evaluation is "Queued" or "Running" || j.Restoration is "Pending" or "Restoring" or "Recovery required") || Jobs.Running.Any(j => j.Kind == JobKind.Benchmark);
                 if (running || wasRunning) await InvokeAsync(async () => { await Refresh(); StateHasChanged(); });
                 wasRunning = running;
             }
@@ -85,27 +124,66 @@
         if (_poll is not null) await _poll;
         _pollStop.Dispose();
     }
-    private async Task Refresh() => _runs = await Store.ScenarioExecutionsAsync();
-    private static void Toggle<T>(HashSet<T> set, T value, ChangeEventArgs e)
+    private async Task Refresh()
+    {
+        _runs = await Store.ScenarioExecutionsAsync();
+        _jobs = await Store.ScenarioJobsAsync();
+    }
+
+    private void ClearPreview()
+    {
+        _plan = null;
+        _preview = [];
+        _allowPauses = false;
+    }
+
+    private void Toggle<T>(HashSet<T> set, T value, ChangeEventArgs e)
     {
         if (e.Value is true) set.Add(value);
         else set.Remove(value);
+        ClearPreview();
     }
-    private async Task Run()
+
+    private async Task Preview()
     {
-        if (_busy) return;
+        ClearPreview();
+        _message = "";
         _busy = true;
-        using var stop = new CancellationTokenSource();
-        _stop = stop;
         try
         {
             var windows = _windows.Split(',').Select(s => int.Parse(s.Trim(), System.Globalization.CultureInfo.InvariantCulture)).ToArray();
-            _message = $"Running {_selected.Count} scenario(s) on {_targets.Count} deployment(s).";
-            await Jobs.ExecuteScenarioPlanAsync(_scenarios.Where(s => _selected.Contains(s.Revision)).ToArray(), _targets.ToArray(), windows, _repeat, true, _presetProtocol, stop.Token);
-            _message = "Finished. Open an execution to inspect each trial.";
+            var plan = new ScenarioPlan(_selected.ToArray(), _targets.ToArray(), windows, _repeat, _presetProtocol);
+            _preview = await Jobs.PreviewScenarioPlanAsync(plan);
+            _plan = plan;
         }
-        catch (OperationCanceledException) { _message = "Job cancelled."; }
         catch (Exception ex) { _message = ex.Message; }
-        finally { _busy = false; _stop = null; await Refresh(); }
+        finally { _busy = false; }
+    }
+
+    private async Task Run()
+    {
+        if (_busy || _plan is null) return;
+        _busy = true;
+        try
+        {
+            await Jobs.QueueScenarioPlanAsync(_plan, _allowPauses ? _preview.SelectMany(n => n.Pauses).ToArray() : []);
+            ClearPreview();
+            _message = "Benchmark queued. You can close this page while it runs.";
+        }
+        catch (Exception ex) { _message = ex.Message; }
+        finally { _busy = false; await Refresh(); }
+    }
+
+    private async Task Cancel(Guid id)
+    {
+        if (Jobs.CancelScenarioPlan(id)) _message = "Cancelling remaining trials and restoring the serving set.";
+        await Refresh();
+    }
+
+    private async Task Recover(Guid id)
+    {
+        _busy = true;
+        try { await Jobs.RetryScenarioRecoveryAsync(id); }
+        finally { _busy = false; await Refresh(); }
     }
 }

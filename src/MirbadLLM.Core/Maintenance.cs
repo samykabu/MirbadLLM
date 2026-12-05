@@ -21,7 +21,8 @@ public sealed record MaintenanceState(
     string ModelId,
     DateTimeOffset StartedAt,
     DateTimeOffset EstimatedEnd,
-    string? NodeId = null)
+    string? NodeId = null,
+    IReadOnlyList<string>? PausedModelIds = null)
 {
     /// <summary>Seconds a client should wait before retrying: the estimated time left, at least 30.</summary>
     public int RetryAfterSeconds(DateTimeOffset now) =>
@@ -100,6 +101,8 @@ public static class MaintenanceScope
     {
         ArgumentNullException.ThrowIfNull(window);
         ArgumentNullException.ThrowIfNull(modelId);
+        if (window.PausedModelIds is { } ids) return ids.Contains(modelId, StringComparer.Ordinal);
+
         if (window.IsGlobal || string.Equals(window.ModelId, modelId, StringComparison.Ordinal))
         {
             return true;
@@ -147,7 +150,7 @@ public static class MaintenanceScope
         return window.IsGlobal
             ? []
             : [.. models
-                .Where(m => m.KeepServingDuringJobs && string.Equals(m.Placement?.NodeId, window.NodeId, StringComparison.Ordinal) && !string.Equals(m.Id, window.ModelId, StringComparison.Ordinal))
+                .Where(m => string.Equals(m.Placement?.NodeId, window.NodeId, StringComparison.Ordinal) && !Pauses(window, m.Id, m.Placement?.NodeId, m.KeepServingDuringJobs))
                 .Select(m => m.Id)
                 .Order(StringComparer.Ordinal)];
     }
