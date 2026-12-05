@@ -126,7 +126,9 @@ public sealed partial class ModelJobService
         try
         {
             await store.SaveExecutionAsync(run).ConfigureAwait(false);
-            if (scenario.Inputs?.Any(ScenarioInputs.RequiresVision) == true && !ModelCapabilities.Vision(model))
+            var evidence = await ThrowIfProbeFailedAsync(model, ct).ConfigureAwait(false);
+            if (scenario.Inputs?.Any(ScenarioInputs.RequiresVision) == true &&
+                !DeploymentProbeEvidence.Offers(evidence, DeploymentProbeTask.Vision, ModelCapabilities.Vision(model)))
             {
                 run = run with { Status = "Skipped", Note = "This scenario requires a vision model." };
                 return run with { FinishedAt = _time.GetUtcNow() };
@@ -249,15 +251,20 @@ public sealed partial class ModelJobService
         if (saved is null || NodeOf(saved) != NodeOf(run.Model) ||
             await launcher.ComputeConfigHashAsync(saved, ct).ConfigureAwait(false) != await launcher.ComputeConfigHashAsync(run.Model, ct).ConfigureAwait(false))
         {
-            await store.SaveExecutionAsync(run with { Status = "Restore required", FinishedAt = _time.GetUtcNow(),
+            await store.SaveExecutionAsync(run with { Status = "Restore required", FinishedAt = _time.GetUtcNow(), RestorePending = false,
                 Note = "Deployment changed since the interrupted sweep. Review its current configuration." }).ConfigureAwait(false);
             return;
         }
         if (run.UnloadAfterJob)
         {
-            await runtime.StopAsync(saved.Id, ct).ConfigureAwait(false);
+            if ((await launcher.ListTuningContainersAsync(ct).ConfigureAwait(false)).Contains(saved.Id, StringComparer.Ordinal))
+            {
+                await runtime.StopAsync(saved.Id, ct).ConfigureAwait(false);
+                if ((await runtime.GetStatusAsync(saved.Id, ct).ConfigureAwait(false)).State != ModelState.Stopped)
+                    throw new InvalidOperationException("The interrupted scenario candidate is still loaded.");
+            }
             await store.SaveExecutionAsync(run with { RestorePending = false, FinishedAt = run.FinishedAt ?? _time.GetUtcNow(),
-                Status = run.FinishedAt.HasValue ? run.Status : "Interrupted" }).ConfigureAwait(false);
+                Status = run.FinishedAt.HasValue && run.Status != "Restore required" ? run.Status : "Interrupted" }).ConfigureAwait(false);
             return;
         }
         if (!await BaselineIsRunningAsync(saved, ct).ConfigureAwait(false))

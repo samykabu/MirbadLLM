@@ -159,6 +159,8 @@ public sealed partial class MirbadMcpTools(
             model,
             status = await runtime.GetStatusAsync(modelId, ct).ConfigureAwait(false),
             task = ModelCapabilities.Task(model),
+            qualification = services.GetService<IDeploymentQualification>() is { } qualification
+                ? await qualification.ReadAsync(modelId, ct).ConfigureAwait(false) : [],
             vision = ModelCapabilities.VisionQualification(model),
             defaultReasoningEffort = ModelCapabilities.ConfiguredEffort(model),
             scenarioEligible = ModelCapabilities.ScenarioChat(model),

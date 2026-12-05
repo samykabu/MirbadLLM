@@ -48,10 +48,11 @@ public sealed class JobApiTests : IAsyncDisposable
         }
     }
 
-    private async Task<(HttpClient Client, FakeCluster Cluster, FakeSuite Suite, ModelJobService Jobs, MaintenanceModeService Maintenance)> StartAsync(double availableGiB = 64)
+    private async Task<(HttpClient Client, FakeCluster Cluster, FakeSuite Suite, ModelJobService Jobs, MaintenanceModeService Maintenance)> StartAsync(
+        double availableGiB = 64, HttpClient? probeClient = null, ModelDefinition? probeModel = null)
     {
-        var registry = new FakeModelRegistry().Add(Model);
-        var cluster = new FakeCluster().Running(Model);
+        var registry = new FakeModelRegistry().Add(probeModel ?? Model);
+        var cluster = new FakeCluster().Running(probeModel ?? Model);
         var suite = new FakeSuite(cluster);
         var options = Options.Create(new MirbadLLMOptions { DataPath = _dataPath, VllmImage = "default-image" });
         var maintenance = new MaintenanceModeService(options);
@@ -81,6 +82,12 @@ public sealed class JobApiTests : IAsyncDisposable
         builder.Services.AddSingleton(jobs);
         builder.Services.AddSingleton(store);
         builder.Services.AddSingleton<IMaintenanceMode>(maintenance);
+        if (probeClient is not null)
+        {
+            var qualification = new DeploymentQualificationService(registry, cluster, cluster, new ProbeTargets(probeClient), store, maintenance, TimeProvider.System);
+            builder.Services.AddSingleton(qualification);
+            builder.Services.AddSingleton<IDeploymentQualification>(qualification);
+        }
 
         _app = builder.Build();
         _app.MapGet("/healthz", () => Microsoft.AspNetCore.Http.Results.Ok(new { status = "ok" }));
@@ -88,6 +95,75 @@ public sealed class JobApiTests : IAsyncDisposable
         _app.MapJobApi();
         await _app.StartAsync(TestContext.Current.CancellationToken);
         return (_app.GetTestClient(), cluster, suite, jobs, maintenance);
+    }
+
+    private sealed class ProbeTargets(HttpClient client) : IBenchmarkTargetResolver
+    {
+        public Task<BenchmarkEndpoint> ResolveAsync(string modelId, ModelStatus status, CancellationToken ct = default) =>
+            Task.FromResult(new BenchmarkEndpoint(new Uri("http://fake-runtime/"), BenchmarkDataPaths.Direct));
+
+        public HttpClient GetClient(Uri baseUri) => client;
+    }
+
+    [Fact]
+    public async Task CapabilityProbeCachesFailureForTheTestedDigestAndSupportsRetry()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var handler = new FakeHttpMessageHandler();
+        int requests = 0;
+        bool pass = false;
+        handler.Handler = request =>
+        {
+            requests++;
+            Assert.Equal("/v1/chat/completions", request.RequestUri!.AbsolutePath);
+            return pass
+                ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""{"choices":[{"message":{"content":"OK"}}]}""") }
+                : new HttpResponseMessage(HttpStatusCode.BadRequest);
+        };
+        using var upstream = new HttpClient(handler);
+        var qwen = Model with
+        {
+            Runtime = RuntimeKind.Sglang, Tags = [ModelTags.Chat, ModelTags.Reranker],
+            Container = new() { Image = "sglang-test", ExtraArgs = ["--context-length", "8192"] },
+        };
+        var (client, cluster, _, _, _) = await StartAsync(probeClient: upstream, probeModel: qwen);
+        var status = new Uri("/api/models/qwen/qualification", UriKind.Relative);
+        var trigger = new Uri("/api/models/qwen/qualification/Chat", UriKind.Relative);
+
+        using var failed = await client.PostAsync(trigger, null, ct);
+        Assert.Equal(HttpStatusCode.OK, failed.StatusCode);
+        var failure = await failed.Content.ReadFromJsonAsync<DeploymentProbeEvidence>(JsonOptions, ct);
+        Assert.Equal(DeploymentProbeState.Failed, failure!.State);
+        Assert.Equal(FakeCluster.Hash(qwen), failure.ConfigurationDigest);
+        Assert.Equal(RuntimeKind.Sglang, failure.Runtime);
+
+        var cached = await client.GetFromJsonAsync<JsonElement>(status, ct);
+        var evidence = cached.GetProperty("evidence").Deserialize<DeploymentProbeEvidence[]>(JsonOptions);
+        Assert.False(DeploymentProbeEvidence.Offers(evidence!, DeploymentProbeTask.Chat, configured: true));
+        Assert.Equal(1, requests);
+
+        var changed = qwen with { MaxModelLen = 4096, Container = qwen.Container with { ExtraArgs = ["--context-length", "4096"] } };
+        cluster.Running(changed);
+        var changedRead = await client.GetFromJsonAsync<JsonElement>(status, ct);
+        var changedEvidence = changedRead.GetProperty("evidence").Deserialize<DeploymentProbeEvidence[]>(JsonOptions);
+        Assert.True(DeploymentProbeEvidence.Offers(changedEvidence!, DeploymentProbeTask.Chat, configured: true));
+        Assert.Equal(1, requests);
+
+        pass = true;
+        using var success = await client.PostAsync(trigger, null, ct);
+        var proven = await success.Content.ReadFromJsonAsync<DeploymentProbeEvidence>(JsonOptions, ct);
+        Assert.Equal(DeploymentProbeState.Supported, proven!.State);
+        Assert.Equal(FakeCluster.Hash(changed), proven.ConfigurationDigest);
+        Assert.Equal(2, requests);
+        Assert.Empty(cluster.Launches);
+
+        await cluster.StopAsync(qwen.Id, ct);
+        var offline = await client.GetFromJsonAsync<JsonElement>(status, ct);
+        var offlineEvidence = offline.GetProperty("evidence").Deserialize<DeploymentProbeEvidence[]>(JsonOptions)!.Single(e => e.Task == DeploymentProbeTask.Chat);
+        Assert.Equal(DeploymentProbeState.Unavailable, offlineEvidence.State);
+        Assert.Equal(DeploymentProbeState.Supported, offlineEvidence.LastKnownState);
+        Assert.Equal(proven.CheckedAt, offlineEvidence.CheckedAt);
+        Assert.Equal(2, requests);
     }
 
     /// <summary>A runtime whose restart follows the documented admission rule: own budget counts as released.</summary>

@@ -20,31 +20,40 @@ internal static class ModelsEndpoint
 {
     public static async Task<IResult> HandleAsync(HttpContext context, IModelEndpointResolver resolver, CancellationToken ct)
     {
-        var data = (await ListServedAsync(context.RequestServices, resolver, ct))
-            .Select(m => new ModelListEntry(
-                m.Name,
-                "model",
-                0,
-                "mirbadllm",
-                m.Definition is null ? null : ModelCapabilities.MaxModelLen(m.Definition),
-                m.Definition is null ? null : new ModelListCapabilities(
-                    ModelCapabilities.IsChat(m.Definition),
-                    PoolingDetection.Detect(m.Definition) == PoolingMode.Embedding,
-                    ModelCapabilities.ToolCalling(m.Definition),
-                    ModelCapabilities.Vision(m.Definition),
-                    PoolingDetection.Detect(m.Definition) == PoolingMode.Reranker),
-                m.Definition is null || m.IsNoThinking ? null : ModelCapabilities.ConfiguredEffort(m.Definition),
-                m.Definition is null ? null : QualificationOf(m.Definition, m.State)))
-            .ToArray();
+        bool includeMirbad = string.Equals(context.Request.Query["include"], "mirbad", StringComparison.OrdinalIgnoreCase);
+        var served = await ListServedAsync(context.RequestServices, resolver, ct);
+        var qualification = context.RequestServices.GetService<IDeploymentQualification>();
+        var readings = qualification is null ? [] : await Task.WhenAll(served.Where(m => m.State == ModelState.Ready)
+            .Select(m => m.Definition?.Id).OfType<string>().Distinct(StringComparer.Ordinal)
+            .Select(async id => (Id: id, Evidence: await qualification.ReadAsync(id, ct))));
+        var evidenceById = readings.ToDictionary(r => r.Id, r => r.Evidence, StringComparer.Ordinal);
+
+        var data = served.Select(m =>
+        {
+            if (m.Definition is not { } definition) return new ModelListEntry(m.Name, "model", 0, "mirbadllm", null, null, null, null);
+            var evidence = evidenceById.GetValueOrDefault(definition.Id) ?? [];
+            bool Offers(DeploymentProbeTask task, bool configured) => DeploymentProbeEvidence.Offers(evidence, task, configured);
+            bool chat = Offers(DeploymentProbeTask.Chat, ModelCapabilities.IsChat(definition));
+            var capabilities = new ModelListCapabilities(chat,
+                Offers(DeploymentProbeTask.Embedding, PoolingDetection.Detect(definition) == PoolingMode.Embedding),
+                chat && Offers(DeploymentProbeTask.ToolCalling, ModelCapabilities.ToolCalling(definition)),
+                chat && Offers(DeploymentProbeTask.Vision, ModelCapabilities.Vision(definition)),
+                includeMirbad && Offers(DeploymentProbeTask.Reranking, PoolingDetection.Detect(definition) == PoolingMode.Reranker));
+            return new ModelListEntry(m.Name, "model", 0, "mirbadllm", ModelCapabilities.MaxModelLen(definition), capabilities,
+                includeMirbad && chat && !m.IsNoThinking ? ModelCapabilities.ConfiguredEffort(definition) : null,
+                includeMirbad ? QualificationOf(definition, m.State, evidence) : null);
+        }).ToArray();
 
         return Results.Json(new ModelListResponse("list", data));
     }
 
-    private static ModelListQualification QualificationOf(ModelDefinition definition, ModelState state)
+    private static ModelListQualification QualificationOf(ModelDefinition definition, ModelState state, IReadOnlyList<DeploymentProbeEvidence> evidence)
     {
         var task = ModelCapabilities.Task(definition);
         return new(state == ModelState.Ready ? "loaded" : "hotloadable", task.Task.ToString().ToLowerInvariant(),
-            task.State.ToString().ToLowerInvariant(), task.Reason, ModelCapabilities.VisionQualification(definition).ToString().ToLowerInvariant());
+            task.State.ToString().ToLowerInvariant(), task.Reason, ModelCapabilities.VisionQualification(definition).ToString().ToLowerInvariant(),
+            [.. evidence.Where(e => e.CheckedAt is not null).Select(e => new ModelListProbe(e.Task.ToString().ToLowerInvariant(),
+                e.State.ToString().ToLowerInvariant(), e.Reason, e.CheckedAt!.Value))]);
     }
 
     /// <summary>
@@ -103,7 +112,14 @@ internal static class ModelsEndpoint
         [property: JsonPropertyName("task")] string Task,
         [property: JsonPropertyName("task_state")] string TaskState,
         [property: JsonPropertyName("task_reason")] string TaskReason,
-        [property: JsonPropertyName("vision_state")] string VisionState);
+        [property: JsonPropertyName("vision_state")] string VisionState,
+        [property: JsonPropertyName("probes")] IReadOnlyList<ModelListProbe> Probes);
+
+    private sealed record ModelListProbe(
+        [property: JsonPropertyName("task")] string Task,
+        [property: JsonPropertyName("state")] string State,
+        [property: JsonPropertyName("reason")] string Reason,
+        [property: JsonPropertyName("checked_at")] DateTimeOffset CheckedAt);
 
     private sealed record ModelListCapabilities(
         [property: JsonPropertyName("chat")] bool Chat,

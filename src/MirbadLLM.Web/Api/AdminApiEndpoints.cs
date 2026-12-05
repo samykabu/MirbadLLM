@@ -8,6 +8,7 @@ using Microsoft.Extensions.Options;
 using MirbadLLM.Agent.Contracts;
 using MirbadLLM.Core;
 using MirbadLLM.Orchestration;
+using MirbadLLM.Orchestration.Benchmarking;
 using MirbadLLM.Orchestration.Multinode;
 using MirbadLLM.Orchestration.Nodes;
 
@@ -32,6 +33,22 @@ public static class AdminApiEndpoints
         {
             var model = await registry.GetAsync(id, ct);
             return model is null ? Results.NotFound() : Results.Ok(model);
+        });
+
+        api.MapGet("/models/{id}/qualification", async (string id, IModelRegistry registry, IServiceProvider services, CancellationToken ct) =>
+        {
+            var model = await registry.GetAsync(id, ct);
+            if (model is null) return Results.NotFound();
+            if (services.GetService<IDeploymentQualification>() is not { } qualification) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+            return Results.Ok(new { configured = ModelCapabilities.Task(model), evidence = await qualification.ReadAsync(id, ct) });
+        });
+
+        api.MapPost("/models/{id}/qualification/{task}", async (string id, DeploymentProbeTask task, IServiceProvider services, CancellationToken ct) =>
+        {
+            if (services.GetService<DeploymentQualificationService>() is not { } qualification) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+            if (!Enum.IsDefined(task)) return Results.BadRequest();
+            try { return Results.Ok(await qualification.ProbeAsync(id, task, ct)); }
+            catch (KeyNotFoundException) { return Results.NotFound(); }
         });
 
         // Design §5.6: without a placement the model goes to the only node; with several nodes the caller must choose.

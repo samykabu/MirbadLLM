@@ -184,7 +184,7 @@ public sealed partial class BenchmarkStore(IOptions<MirbadLLMOptions> options)
         {
             try
             {
-                await using var stream = File.OpenRead(file);
+                await using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
                 var item = await JsonSerializer.DeserializeAsync<T>(stream, JsonOptions, ct).ConfigureAwait(false);
                 if (item is not null)
                 {

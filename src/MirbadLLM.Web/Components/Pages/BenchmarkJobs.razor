@@ -184,6 +184,7 @@
     {
         _busy = true;
         try { await Jobs.RetryScenarioRecoveryAsync(id); }
+        catch (Exception ex) { _message = ex.Message; }
         finally { _busy = false; await Refresh(); }
     }
 }

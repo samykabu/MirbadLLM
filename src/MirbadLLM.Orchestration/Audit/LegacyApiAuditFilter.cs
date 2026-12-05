@@ -45,6 +45,7 @@ public sealed class LegacyApiAuditFilter : IEndpointFilter
         new("POST", "/api/downloads", AuditActions.Download, Detail: "start"),
         new("DELETE", "/api/downloads/{folder}", AuditActions.Download, TargetRouteValue: "folder", Detail: "cancel"),
         new("POST", "/api/models/{id}/benchmark", AuditActions.Job, ModelRouteValue: "id", Detail: "benchmark start"),
+        new("POST", "/api/models/{id}/qualification/{task}", AuditActions.Job, ModelRouteValue: "id", TargetRouteValue: "task", Detail: "capability probe"),
         new("DELETE", "/api/benchmark", AuditActions.Job, Detail: "benchmark cancel"),
         new("POST", "/api/models/{id}/tune", AuditActions.Job, ModelRouteValue: "id", Detail: "tuning start"),
         new("DELETE", "/api/tuning", AuditActions.Job, Detail: "tuning cancel"),

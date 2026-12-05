@@ -574,6 +574,10 @@ internal static partial class ProxyHandler
 
                 madeRoom = true;
             }
+            catch (ModelBusyException)
+            {
+                return false;
+            }
             catch (ModelStartConflictException) when (DateTimeOffset.UtcNow < deadline)
             {
                 // Another model is loading; starts run one at a time. Queue behind it.

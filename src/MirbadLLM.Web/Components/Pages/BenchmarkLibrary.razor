@@ -23,6 +23,9 @@
         var filter = devices.Contains(chosen) ? chosen : null;
         var runs = group.Where(r => filter is null || r.Hardware == filter).ToList();
         var latest = runs[0];
+        var measured = runs.Where(r => r.Profile is not null).ToList();
+        var selectedProfile = measured.FirstOrDefault(r => r.Profile!.RunKey == _profileChoice.GetValueOrDefault(group.Key));
+        if (measured.Count == 1) selectedProfile = measured[0];
         <section class="panel bench-panel" @key="group.Key">
             <h2>@group.Key</h2>
             <div class="bench-actions" role="group" aria-label="@($"Hardware for {group.Key}")">
@@ -34,6 +37,21 @@
             </div>
             <p>@runs.Count saved · Latest @latest.Title · @UiFormat.RunTime(latest.At) · @latest.Visibility</p>
             <p>Configured contexts · @string.Join(", ", runs.Select(r => ModelCapabilities.MaxModelLen(r.Model)).Distinct().Order().Select(n => n.ToString("N0"))) tokens</p>
+            @if (measured.Count > 1)
+            {
+                <label>Measured tuning run<select class="form-control" value="@selectedProfile?.Profile?.RunKey" @onchange="e => _profileChoice[group.Key] = e.Value?.ToString() ?? string.Empty">
+                    <option value="">Select goal, hardware and context</option>
+                    @foreach (var item in measured)
+                    {
+                        <option value="@item.Profile!.RunKey">@item.Profile.Goal · @item.Hardware · @item.Profile.Context.ToString("N0") tokens · @item.Model.ServedName · @UiFormat.RunTime(item.At)</option>
+                    }
+                </select></label>
+            }
+            @if (selectedProfile?.Profile is { } winner)
+            {
+                <p><strong>@winner.Label</strong> won the @winner.Goal run on @selectedProfile.Hardware at @winner.Context.ToString("N0") tokens.
+                    <a href="@selectedProfile.Link">See measured profiles</a></p>
+            }
             <details><summary>Explore deployments and runs (@runs.Count)</summary>
                 <div class="panel--scroll-x"><table class="data-table"><thead><tr><th>Run</th><th>Deployment</th><th>Node / runtime</th><th>Started</th><th>Result</th><th>Publication</th></tr></thead><tbody>
                 @foreach (var row in runs)
@@ -49,7 +67,9 @@
     <a href="almanac-publisher">Publisher settings</a>
 </div>
 @code {
-    private sealed record Row(ModelDefinition Model, string Title, DateTimeOffset At, string Status, string Link, IEnumerable<string> Sources, BenchmarkProvenance? Provenance)
+    private sealed record WinningProfile(string RunKey, TuningGoal Goal, int Context, string Label);
+    private readonly Dictionary<string,string> _profileChoice = new(StringComparer.OrdinalIgnoreCase);
+    private sealed record Row(ModelDefinition Model, string Title, DateTimeOffset At, string Status, string Link, IEnumerable<string> Sources, BenchmarkProvenance? Provenance, WinningProfile? Profile = null)
     {
         public string Hardware
         {
@@ -78,7 +98,11 @@
             foreach (var b in await Store.ListBenchmarksAsync(id))
                 _rows.Add(new(b.Settings,"Benchmark",b.StartedAt,b.Cancelled ? "Cancelled" : b.Result is null ? "Failed" : "Completed",link,[$"benchmark\n{id}\n{b.Id}"],b.Provenance));
             foreach (var t in await Store.ListTuningAsync(id))
-                _rows.Add(new(t.Baseline,"Tuning",t.StartedAt,t.Status.ToString(),link,[$"tuning/{id}/{t.Id}"],t.Provenance));
+            {
+                var candidate = t.Status == TuningRunStatus.Completed ? t.Candidates.FirstOrDefault(c => c.Index == t.WinnerIndex && c.Outcome == CandidateOutcome.Accepted && c.Result is not null) : null;
+                var profile = candidate is null ? null : new WinningProfile($"{id}/{t.Id}", t.Goal, ModelCapabilities.MaxModelLen(candidate.Settings), candidate.Label);
+                _rows.Add(new(t.Baseline,"Tuning",t.StartedAt,t.Status.ToString(),link,[$"tuning/{id}/{t.Id}"],t.Provenance,profile));
+            }
         }
         foreach (var run in await Store.ScenarioExecutionsAsync())
             _rows.Add(new(run.Model,run.Scenario.Title,run.StartedAt,run.Status,$"benchmark-jobs#run-{run.Id}",Sources(run),run.Provenance ?? run.Trials.FirstOrDefault(t => t.Provenance is not null)?.Provenance));

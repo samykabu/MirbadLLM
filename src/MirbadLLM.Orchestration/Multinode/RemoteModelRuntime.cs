@@ -9,6 +9,7 @@ using MirbadLLM.Agent.Contracts;
 using MirbadLLM.Core;
 using MirbadLLM.Orchestration.Agents;
 using MirbadLLM.Orchestration.Audit;
+using MirbadLLM.Orchestration.Benchmarking;
 
 namespace MirbadLLM.Orchestration.Multinode;
 
@@ -82,6 +83,7 @@ public sealed class RemoteModelRuntime : IModelRuntime, IModelLauncher
 
     /// <summary>Creates the runtime.</summary>
     private readonly ITokenStore? _tokens;
+    private readonly ScenarioAdmissions? _scenarioAdmissions;
 
     public RemoteModelRuntime(
         IModelRegistry registry,
@@ -95,9 +97,11 @@ public sealed class RemoteModelRuntime : IModelRuntime, IModelLauncher
         RemoteModelRuntimeOptions? runtimeOptions = null,
         PlacementFit? placementFit = null,
         ModelRecoveryState? recovery = null,
-        ITokenStore? tokens = null)
+        ITokenStore? tokens = null,
+        ScenarioAdmissions? scenarioAdmissions = null)
     {
         _tokens = tokens;
+        _scenarioAdmissions = scenarioAdmissions;
         ArgumentNullException.ThrowIfNull(registry);
         ArgumentNullException.ThrowIfNull(nodes);
         ArgumentNullException.ThrowIfNull(cache);
@@ -171,7 +175,7 @@ public sealed class RemoteModelRuntime : IModelRuntime, IModelLauncher
     {
         ArgumentNullException.ThrowIfNull(definition);
         ArgumentNullException.ThrowIfNull(options);
-        return LaunchLockedAsync(definition, LaunchMode.Replace, options.Force, options.Tuning, ct);
+        return LaunchLockedAsync(definition, LaunchMode.Replace, options.Force, options.Tuning, ct, options.ScenarioAdmissionId);
     }
 
     /// <inheritdoc />
@@ -378,7 +382,8 @@ public sealed class RemoteModelRuntime : IModelRuntime, IModelLauncher
 
     // ---------------------------------------------------------------- launch internals
 
-    private async Task<ModelStatus> LaunchLockedAsync(ModelDefinition model, LaunchMode mode, bool force, bool tuning, CancellationToken ct)
+    private async Task<ModelStatus> LaunchLockedAsync(ModelDefinition model, LaunchMode mode, bool force, bool tuning, CancellationToken ct,
+        Guid? scenarioAdmissionId = null)
     {
         var gate = ModelLock(model.Id);
         await gate.WaitAsync(ct).ConfigureAwait(false);
@@ -386,6 +391,8 @@ public sealed class RemoteModelRuntime : IModelRuntime, IModelLauncher
         try
         {
             var node = await RequireNodeAsync(model, ct).ConfigureAwait(false);
+            if (_scenarioAdmissions is not null) await _scenarioAdmissions.PrimeAsync(ct).ConfigureAwait(false);
+            using var admission = _scenarioAdmissions?.BeginStart(node.Id, scenarioAdmissionId);
             RequireServing(node.Id, model.Id, forStart: true);
             var live = _cache.GetNode(node.Id);
             status = await LaunchOnNodeAsync(model, node, mode, force, tuning, handleSelfConflict: true, ct).ConfigureAwait(false);

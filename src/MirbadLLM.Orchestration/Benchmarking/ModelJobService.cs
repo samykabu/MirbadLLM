@@ -136,7 +136,9 @@ public sealed partial class ModelJobService(
     Func<string, ModelDefinition, GgufSummary?>? inspectGguf = null,
     Func<string, NodeFitRequest, CancellationToken, Task<NodeFitResult?>>? scenarioFit = null,
     IRouterStats? scenarioRouterStats = null,
-    IJobRecoveryGate? scenarioRecoveryGate = null)
+    IJobRecoveryGate? scenarioRecoveryGate = null,
+    IDeploymentQualification? qualification = null,
+    ScenarioAdmissions? scenarioAdmissions = null)
 {
     /// <summary>
     /// The configuration key of the node-scoped maintenance switch (default off), the same key the router binds
@@ -448,6 +450,7 @@ public sealed partial class ModelJobService(
         string nodeId = NodeOf(saved);
         ThrowIfBusy(nodeId, JobKind.Benchmark, modelId);
         ThrowIfUnsupported(saved, allowRerank: true);
+        await ThrowIfProbeFailedAsync(saved, ct).ConfigureAwait(false);
         var status = await runtime.GetStatusAsync(modelId, ct).ConfigureAwait(false);
         if (status.State != ModelState.Ready)
         {
@@ -498,6 +501,8 @@ public sealed partial class ModelJobService(
         {
             throw new InvalidOperationException(refusal);
         }
+
+        await ThrowIfProbeFailedAsync(model, ct).ConfigureAwait(false);
 
         string nodeId = NodeOf(model);
         ThrowIfBusy(nodeId, JobKind.Tuning, modelId);
@@ -640,20 +645,21 @@ public sealed partial class ModelJobService(
 
     private async Task RecoverOnceAsync(string? nodeId, CancellationToken ct)
     {
-        await RecoverScenarioBatchesAsync(nodeId, ct).ConfigureAwait(false);
-        var scenarioHeld = (await store.ScenarioJobsAsync(ct).ConfigureAwait(false))
-            .Where(b => b.Roster is not null).SelectMany(b => b.Roster!.Controlled).Select(m => m.Id)
-            .Concat((await store.ScenarioExecutionsAsync(ct).ConfigureAwait(false)).Where(r => r.RestorePending).Select(r => r.Model.Id))
-            .ToHashSet(StringComparer.Ordinal);
-        IReadOnlyList<string> ids;
+        try { await RecoverScenarioBatchesAsync(nodeId, ct).ConfigureAwait(false); }
+        catch (Exception ex) when (!ct.IsCancellationRequested) { JobLog.RecoveryFailed(logger, ex); }
+        IReadOnlyList<string> ids = [];
+        var scenarioHeld = new HashSet<string>(StringComparer.Ordinal);
         try
         {
+            scenarioHeld = (await store.ScenarioJobsAsync(ct).ConfigureAwait(false))
+                .Where(b => b.Roster is not null).SelectMany(b => b.Roster!.Controlled).Select(m => m.Id)
+                .Concat((await store.ScenarioExecutionsAsync(ct).ConfigureAwait(false)).Where(r => r.RestorePending).Select(r => r.Model.Id))
+                .ToHashSet(StringComparer.Ordinal);
             ids = await launcher.ListTuningContainersAsync(ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             JobLog.RecoveryFailed(logger, ex);
-            return;
         }
 
         foreach (string id in ids)
@@ -888,6 +894,21 @@ public sealed partial class ModelJobService(
         {
             throw new InvalidOperationException(BenchmarkSuite.RerankerUnsupported);
         }
+    }
+
+    private async Task<IReadOnlyList<DeploymentProbeEvidence>> ThrowIfProbeFailedAsync(ModelDefinition model, CancellationToken ct)
+    {
+        if (qualification is null) return [];
+        var task = ModelCapabilities.Task(model).Task switch
+        {
+            ModelTask.Embedding => DeploymentProbeTask.Embedding,
+            ModelTask.Reranking => DeploymentProbeTask.Reranking,
+            _ => DeploymentProbeTask.Chat,
+        };
+        var evidence = await qualification.ReadAsync(model.Id, ct).ConfigureAwait(false);
+        if (evidence.FirstOrDefault(e => e.Task == task) is { State: DeploymentProbeState.Failed } failure)
+            throw new InvalidOperationException($"The latest {task} probe failed for this configuration. {failure.Reason}");
+        return evidence;
     }
 
     private static string KindName(JobKind kind) => kind == JobKind.Tuning ? MaintenanceJobKinds.Tuning : MaintenanceJobKinds.Benchmark;
@@ -1623,7 +1644,7 @@ public sealed partial class ModelJobService(
         {
             try
             {
-                await launcher.LaunchAsync(settings, new LaunchOptions(Force: false, Tuning: true), ct).ConfigureAwait(false);
+                await launcher.LaunchAsync(settings, new LaunchOptions(Force: false, Tuning: true, ScenarioAdmissionId: job.ScenarioAdmissionId), ct).ConfigureAwait(false);
                 return (null, false);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -2129,6 +2150,8 @@ public sealed partial class ModelJobService(
         public string ModelId { get; } = modelId;
 
         public bool ScenarioReservation { get; init; }
+
+        public Guid? ScenarioAdmissionId { get; set; }
 
         /// <summary>The node the job holds.</summary>
         public string NodeId { get; } = nodeId;

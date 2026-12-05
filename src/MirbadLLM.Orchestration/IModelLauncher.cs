@@ -5,7 +5,8 @@ namespace MirbadLLM.Orchestration;
 /// <summary>How <see cref="IModelLauncher.LaunchAsync"/> recreates a container.</summary>
 /// <param name="Force">Skip the memory admission check.</param>
 /// <param name="Tuning">Label the container <c>mirbadllm.tuning=1</c>: it runs a candidate definition that is not the saved one.</param>
-public sealed record LaunchOptions(bool Force = false, bool Tuning = false);
+/// <param name="ScenarioAdmissionId">The scenario plan holding this launch's node, when applicable.</param>
+public sealed record LaunchOptions(bool Force = false, bool Tuning = false, Guid? ScenarioAdmissionId = null);
 
 /// <summary>
 /// Lower-level container control used by restarts, benchmarks and tuning: launch a model with a given

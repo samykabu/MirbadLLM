@@ -193,15 +193,18 @@ internal static class OllamaApi
         }
 
         var definition = context.RequestServices.GetService<IModelRegistry>() is { } registry ? await registry.GetAsync(endpoint.ModelId, ct) : null;
+        var evidence = endpoint.State == ModelState.Ready && context.RequestServices.GetService<IDeploymentQualification>() is { } qualification
+            ? await qualification.ReadAsync(endpoint.ModelId, ct) : [];
         int contextLength = definition is null ? 0 : ModelCapabilities.MaxModelLen(definition);
         string? parameters = contextLength > 0 ? FormattableString.Invariant($"num_ctx {contextLength}") : null;
-        string? effort = definition is null || noThinking ? null : ModelCapabilities.ConfiguredEffort(definition);
+        bool chat = definition is not null && DeploymentProbeEvidence.Offers(evidence, DeploymentProbeTask.Chat, ModelCapabilities.IsChat(definition));
+        string? effort = !chat || definition is null || noThinking ? null : ModelCapabilities.ConfiguredEffort(definition);
         JsonObject? thinking = noThinking
             ? new() { ["values"] = new JsonArray(false), ["default"] = false }
             : effort is not null
                 ? new() { ["values"] = JsonSerializer.SerializeToNode(ReasoningEffort.Levels), ["default"] = effort }
-                : definition is not null && NoThinking.Offered(definition) ? new() { ["values"] = new JsonArray(false, true) } : null;
-        return Results.Json(new ShowResponse(DetailsOf(definition), new JsonObject(), CapabilitiesOf(definition, !noThinking && thinking is not null), parameters, thinking), Json);
+                : chat && definition is not null && NoThinking.Offered(definition) ? new() { ["values"] = new JsonArray(false, true) } : null;
+        return Results.Json(new ShowResponse(DetailsOf(definition), new JsonObject(), CapabilitiesOf(definition, chat, !noThinking && thinking is not null, evidence), parameters, thinking), Json);
     }
 
     /// <summary>
@@ -216,7 +219,7 @@ internal static class OllamaApi
         "",
         definition?.Quantization ?? "");
 
-    private static string[]? CapabilitiesOf(ModelDefinition? definition, bool supportsThinking)
+    private static string[]? CapabilitiesOf(ModelDefinition? definition, bool chat, bool supportsThinking, IReadOnlyList<DeploymentProbeEvidence> evidence)
     {
         if (definition is null)
         {
@@ -224,22 +227,22 @@ internal static class OllamaApi
         }
 
         var capabilities = new List<string>();
-        if (ModelCapabilities.IsChat(definition))
+        if (chat)
         {
             capabilities.Add("completion");
         }
 
-        if (PoolingDetection.Detect(definition) == PoolingMode.Embedding)
+        if (DeploymentProbeEvidence.Offers(evidence, DeploymentProbeTask.Embedding, PoolingDetection.Detect(definition) == PoolingMode.Embedding))
         {
             capabilities.Add("embedding");
         }
 
-        if (ModelCapabilities.ToolCalling(definition))
+        if (chat && DeploymentProbeEvidence.Offers(evidence, DeploymentProbeTask.ToolCalling, ModelCapabilities.ToolCalling(definition)))
         {
             capabilities.Add("tools");
         }
 
-        if (ModelCapabilities.Vision(definition))
+        if (chat && DeploymentProbeEvidence.Offers(evidence, DeploymentProbeTask.Vision, ModelCapabilities.Vision(definition)))
         {
             capabilities.Add("vision");
         }
