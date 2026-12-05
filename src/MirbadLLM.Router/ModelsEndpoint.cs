@@ -33,10 +33,18 @@ internal static class ModelsEndpoint
                     ModelCapabilities.ToolCalling(m.Definition),
                     ModelCapabilities.Vision(m.Definition),
                     PoolingDetection.Detect(m.Definition) == PoolingMode.Reranker),
-                m.Definition is null || m.IsNoThinking ? null : ModelCapabilities.ConfiguredEffort(m.Definition)))
+                m.Definition is null || m.IsNoThinking ? null : ModelCapabilities.ConfiguredEffort(m.Definition),
+                m.Definition is null ? null : QualificationOf(m.Definition, m.State)))
             .ToArray();
 
         return Results.Json(new ModelListResponse("list", data));
+    }
+
+    private static ModelListQualification QualificationOf(ModelDefinition definition, ModelState state)
+    {
+        var task = ModelCapabilities.Task(definition);
+        return new(state == ModelState.Ready ? "loaded" : "hotloadable", task.Task.ToString().ToLowerInvariant(),
+            task.State.ToString().ToLowerInvariant(), task.Reason, ModelCapabilities.VisionQualification(definition).ToString().ToLowerInvariant());
     }
 
     /// <summary>
@@ -64,17 +72,17 @@ internal static class ModelsEndpoint
             .SelectMany(e =>
             {
                 var definition = definitions.GetValueOrDefault(e.ModelId);
-                var entry = new ServedModel(e.ServedName, definition, IsNoThinking: false);
+                var entry = new ServedModel(e.ServedName, definition, e.State, IsNoThinking: false);
                 string alias = NoThinking.NameFor(e.ServedName);
                 return definition is not null && NoThinking.Offered(definition) && !served.Contains(alias)
-                    ? [entry, new ServedModel(alias, definition, IsNoThinking: true)]
+                    ? [entry, new ServedModel(alias, definition, e.State, IsNoThinking: true)]
                     : new[] { entry };
             })
             .ToArray();
     }
 
     /// <summary>One callable name: a served name, or its "-nothink" name (<paramref name="IsNoThinking"/>); the definition is null when the registry has none.</summary>
-    internal sealed record ServedModel(string Name, ModelDefinition? Definition, bool IsNoThinking);
+    internal sealed record ServedModel(string Name, ModelDefinition? Definition, ModelState State, bool IsNoThinking);
 
     private sealed record ModelListResponse(
         [property: JsonPropertyName("object")] string Object,
@@ -87,7 +95,15 @@ internal static class ModelsEndpoint
         [property: JsonPropertyName("owned_by")] string OwnedBy,
         [property: JsonPropertyName("max_model_len"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? MaxModelLen,
         [property: JsonPropertyName("capabilities"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ModelListCapabilities? Capabilities,
-        [property: JsonPropertyName("default_reasoning_effort"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? DefaultReasoningEffort);
+        [property: JsonPropertyName("default_reasoning_effort"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? DefaultReasoningEffort,
+        [property: JsonPropertyName("mirbad"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ModelListQualification? Qualification);
+
+    private sealed record ModelListQualification(
+        [property: JsonPropertyName("availability")] string Availability,
+        [property: JsonPropertyName("task")] string Task,
+        [property: JsonPropertyName("task_state")] string TaskState,
+        [property: JsonPropertyName("task_reason")] string TaskReason,
+        [property: JsonPropertyName("vision_state")] string VisionState);
 
     private sealed record ModelListCapabilities(
         [property: JsonPropertyName("chat")] bool Chat,

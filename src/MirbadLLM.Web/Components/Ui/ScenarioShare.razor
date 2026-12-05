@@ -26,7 +26,7 @@
     @if (_loading.Count > 0) { <p role="status">Preparing selected inputs…</p> }
     else
     {
-        <AlmanacSubmit @key="(_output,_files,_family,_checks,InputKey,_shareRatings,_shareComments,_conclusion)" Source="@PublicationSource" Json="@BenchmarkPublicationPreview.WithFamily(ScenarioPublication.Preview(Run, Trial, _output, _files, _shared.Values.ToArray(), _checks, PublicReview, _conclusion), _family)" />
+        <AlmanacSubmit AllowRevisions="true" @key="(_output,_files,_family,_checks,InputKey,_shareRatings,_shareComments,_conclusion)" Source="@PublicationSource" Json="@BenchmarkPublicationPreview.WithFamily(ScenarioPublication.Preview(Run, Trial, _output, _files, _shared.Values.ToArray(), _checks, PublicReview, _conclusion), _family)" />
     }
 }
 @code {

@@ -111,6 +111,8 @@ public sealed record BackupDocument
     /// <summary>Benchmark and tuning results and start-time measurements; null when not recorded.</summary>
     public BackupHistory? History { get; init; }
 
+    public string? ScenarioHistoryNotice { get; init; }
+
     /// <summary>
     /// Each node's managed systemd/Windows services (the Services page's unit whitelist, kept by hostd or the agent on the
     /// node), by node id; only nodes whose list could be read. Null when not recorded.
@@ -179,6 +181,7 @@ public sealed record EncryptedSection(
 /// <summary>The decrypted secrets section: API key records, saved tokens and (version 2) the master CA.</summary>
 public sealed record BackupSecrets(IReadOnlyList<ApiKeyRecord> ApiKeys)
 {
+    public IReadOnlyList<ScenarioHistoryFile>? ScenarioHistory { get; init; }
     /// <summary>
     /// The saved tokens (Access > Tokens) with their values; null in backups made before saved tokens existed. Their
     /// values are only ever written inside this passphrase-encrypted section.

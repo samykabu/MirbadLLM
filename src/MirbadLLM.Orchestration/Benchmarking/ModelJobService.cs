@@ -447,7 +447,7 @@ public sealed partial class ModelJobService(
             ?? throw new KeyNotFoundException($"Unknown model '{modelId}'.");
         string nodeId = NodeOf(saved);
         ThrowIfBusy(nodeId, JobKind.Benchmark, modelId);
-        if (!ModelCapabilities.RerankEndpoint(saved)) ThrowIfUnsupported(saved);
+        ThrowIfUnsupported(saved, allowRerank: true);
         var status = await runtime.GetStatusAsync(modelId, ct).ConfigureAwait(false);
         if (status.State != ModelState.Ready)
         {
@@ -867,7 +867,6 @@ public sealed partial class ModelJobService(
             $"{count} (the limit, {JobOptions.SectionName}:{nameof(JobOptions.MaxConcurrent)}, is {limit}): {jobs}. {wanted} on {modelId} on node {nodeId} can't start until one finishes or is cancelled.");
     }
 
-    /// <summary>Rerankers have no benchmark yet (embedding models get the pooling benchmark).</summary>
     /// <summary>
     /// The goal a run is actually scored on. An embedding model is always tuned on the embeddings preset and a
     /// generation model never (<see cref="WorkloadProfiles.PresetFor"/>). A llama.cpp model is always tuned on a
@@ -881,9 +880,11 @@ public sealed partial class ModelJobService(
             ? WorkloadProfiles.PresetFor(goal, PoolingDetection.Detect(model) != PoolingMode.None)
             : goal;
 
-    private static void ThrowIfUnsupported(ModelDefinition model)
+    private static void ThrowIfUnsupported(ModelDefinition model, bool allowRerank = false)
     {
-        if (PoolingDetection.Detect(model) == PoolingMode.Reranker)
+        var task = ModelCapabilities.Task(model);
+        if (!task.Callable) throw new InvalidOperationException(task.Reason);
+        if (task.Task == ModelTask.Reranking && !(allowRerank && ModelCapabilities.RerankEndpoint(model)))
         {
             throw new InvalidOperationException(BenchmarkSuite.RerankerUnsupported);
         }
@@ -1142,6 +1143,7 @@ public sealed partial class ModelJobService(
             }
 
             settings = await launcher.GetLaunchedDefinitionAsync(job.ModelId, ct).ConfigureAwait(false) ?? saved;
+            ThrowIfUnsupported(settings, allowRerank: true);
             hash = await launcher.GetLaunchedConfigHashAsync(job.ModelId, ct).ConfigureAwait(false)
                 ?? await launcher.ComputeConfigHashAsync(settings, ct).ConfigureAwait(false);
 

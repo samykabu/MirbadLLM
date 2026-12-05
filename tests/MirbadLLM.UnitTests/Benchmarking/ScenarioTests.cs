@@ -68,6 +68,9 @@ public sealed class ScenarioTests
         Assert.Equal(1, comparison.GetProperty("trials").GetInt32());
         Assert.Equal(System.Text.Json.JsonValueKind.Null, comparison.GetProperty("noisy").ValueKind);
         Assert.Equal("Check the last field", shared.RootElement.GetProperty("conclusion").GetString());
+        var privateFixture = run.Scenario with { Inputs = [new(Guid.NewGuid(), "invoice.csv", "text", "")] };
+        using var redacted = System.Text.Json.JsonDocument.Parse(ScenarioPublication.Preview(run with { Scenario = privateFixture }, measured, false, false));
+        Assert.False(redacted.RootElement.TryGetProperty("comparison", out _));
     }
 
     [Fact]

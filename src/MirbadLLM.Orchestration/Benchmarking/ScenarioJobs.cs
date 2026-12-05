@@ -6,7 +6,7 @@ public sealed partial class ModelJobService
 {
     internal static ModelDefinition ScenarioSettings(ModelDefinition model, int window)
     {
-        if (ModelCapabilities.MaxModelLen(model) == window) return model;
+        if (model.Runtime != RuntimeKind.Sglang && ModelCapabilities.MaxModelLen(model) == window) return model;
         if (model.Runtime == RuntimeKind.LlamaCpp)
             return model with { LlamaCpp = model.LlamaCpp! with { ContextSize = window } };
         if (model.Runtime != RuntimeKind.Sglang)
@@ -14,12 +14,31 @@ public sealed partial class ModelJobService
 
         var container = model.Container ?? throw new InvalidOperationException("Configure an SGLang container before running a context sweep.");
         var args = new List<string>();
+        int occurrences = 0;
+        bool hasLegacyLine = false;
         for (int i = 0; i < container.ExtraArgs.Count; i++)
         {
             var arg = container.ExtraArgs[i];
-            if (arg == "--context-length") i++;
-            else if (!arg.StartsWith("--context-length=", StringComparison.Ordinal)) args.Add(arg);
+            var parts = arg.AsSpan().Trim();
+            if (parts.SequenceEqual("--context-length"))
+            {
+                occurrences++;
+                hasLegacyLine |= arg != "--context-length";
+                if (i + 1 < container.ExtraArgs.Count && !container.ExtraArgs[i + 1].TrimStart().StartsWith('-')) i++;
+            }
+            else if (parts.StartsWith("--context-length=", StringComparison.Ordinal))
+            {
+                occurrences++;
+                hasLegacyLine |= arg != arg.TrimStart();
+            }
+            else if (parts.StartsWith("--context-length", StringComparison.Ordinal) && parts.Length > 16 && char.IsWhiteSpace(parts[16]))
+            {
+                occurrences++;
+                hasLegacyLine = true;
+            }
+            else args.Add(arg);
         }
+        if (occurrences == 1 && !hasLegacyLine && ModelCapabilities.SglangContextLength(model) == window) return model;
         args.Add("--context-length");
         args.Add(window.ToString(System.Globalization.CultureInfo.InvariantCulture));
         return model with { MaxModelLen = window, Container = container with { ExtraArgs = args } };

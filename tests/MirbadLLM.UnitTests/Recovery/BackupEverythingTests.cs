@@ -6,6 +6,7 @@ using Microsoft.Extensions.Options;
 using MirbadLLM.Core;
 using MirbadLLM.Orchestration;
 using MirbadLLM.Orchestration.Agents;
+using MirbadLLM.Orchestration.Benchmarking;
 using MirbadLLM.Orchestration.Recovery;
 using MirbadLLM.UnitTests.HostServices;
 using MirbadLLM.UnitTests.Orchestration;
@@ -66,6 +67,106 @@ public sealed class BackupEverythingTests : IDisposable
         string folder = Path.Combine(dataPath, kind, modelId);
         Directory.CreateDirectory(folder);
         File.WriteAllText(Path.Combine(folder, id + ".json"), $$"""{"id":"{{id}}","modelId":"{{modelId}}","marker":"{{marker}}"}""");
+    }
+
+    private static void WriteScenarioFile(string path, object value)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, JsonSerializer.Serialize(value, BenchmarkStore.JsonOptions));
+    }
+
+    [Fact]
+    public async Task PrivateScenarios_ExportEncrypted_ImportWithoutRecoveryOrOverwrite()
+    {
+        string source = Dir("private-source");
+        string target = Dir("private-target");
+        Guid fixture = Guid.NewGuid();
+        Guid revisionId = Guid.NewGuid();
+        Guid runId = Guid.NewGuid();
+        Guid ballotId = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        var input = new ScenarioInput(fixture, "private.txt", "text", "");
+        var revision = new ScenarioRevision(Guid.NewGuid(), revisionId, now, "Private case", "User comparison", "private prompt", [input],
+            Rubric: [new ReviewCriterion("Accuracy", "Incorrect", "Partial", "Complete")]);
+        var trial = new ScenarioTrial(4096, 1, new ScenarioSample(1, .1, 4, 12, "private output"), null);
+        var run = new ScenarioExecution(runId, revision, Model("a"), now, [trial], "Completed", now);
+        var ballot = new ReviewBallot(ballotId, now, runId, null, "private reviewer", [4], "private comment", false, null, false);
+        string fixturePath = Path.Combine("scenario-inputs", $"{fixture:N}.json");
+        WriteScenarioFile(Path.Combine(source, fixturePath), new ScenarioInputData([23, 42], new PreparedInput("private fixture", null)));
+        WriteScenarioFile(Path.Combine(source, "scenario-revisions", $"{revisionId:N}.json"), revision);
+        WriteScenarioFile(Path.Combine(source, "scenario-executions", $"{runId:N}.json"), run);
+        Guid pendingId = Guid.NewGuid();
+        WriteScenarioFile(Path.Combine(source, "scenario-executions", $"{pendingId:N}.json"),
+            run with { Id = pendingId, Status = "Restore required", RestorePending = true, UnloadAfterJob = true });
+        WriteScenarioFile(Path.Combine(source, "scenario-reviews", revisionId.ToString("N"), "4096", "1", $"{ballotId:N}.json"), ballot);
+
+        var service = new BackupService(new FakeModelRegistry([]), new FakeApiKeyStore(), Options.Create(new BackupOptions()), TimeProvider.System, dataPath: source);
+        Assert.Null((await service.CreateAsync(null)).Secrets);
+        byte[] bytes = BackupService.Serialize(await service.CreateAsync(Passphrase));
+        Assert.DoesNotContain("private prompt", Encoding.UTF8.GetString(bytes), StringComparison.Ordinal);
+        Assert.DoesNotContain("private reviewer", Encoding.UTF8.GetString(bytes), StringComparison.Ordinal);
+        Assert.DoesNotContain(revisionId.ToString("N"), Encoding.UTF8.GetString(bytes), StringComparison.Ordinal);
+        var backup = BackupService.Parse(bytes);
+        Assert.Contains("1 active or recovery-pending", backup.ScenarioHistoryNotice, StringComparison.Ordinal);
+        var secrets = BackupService.DecryptSecrets(backup, Passphrase)!;
+        Assert.Equal(4, secrets.ScenarioHistory!.Count);
+        Assert.DoesNotContain(secrets.ScenarioHistory, file => file.Path.Contains(pendingId.ToString("N"), StringComparison.Ordinal));
+
+        var job = CreateJob(dataPath: target);
+        await RunAsync(job.Service, new RestoreRequest(backup, secrets, [], true, false, false, ImportHistory: false));
+        Assert.False(File.Exists(Path.Combine(target, fixturePath)));
+        job = CreateJob(dataPath: target);
+        await RunAsync(job.Service, new RestoreRequest(backup, secrets, [], true, false, false));
+        Assert.Empty(job.Events);
+
+        var restored = new BenchmarkStore(Options.Create(new MirbadLLMOptions { DataPath = target }));
+        Assert.Equal("private fixture", (await restored.ReadInputAsync(input)).Prepared.Text);
+        var restoredRun = Assert.Single(await restored.ScenarioExecutionsAsync());
+        Assert.Equal("private output", Assert.Single(restoredRun.Trials).Sample!.Output);
+        Assert.Equal(4, Assert.Single((await restored.SummarizeReviewsAsync(restoredRun, restoredRun.Trials[0])).Criteria).Mean);
+        Assert.False(restoredRun.RestorePending);
+
+        WriteScenarioFile(Path.Combine(target, fixturePath), new ScenarioInputData([23, 42], new PreparedInput("local fixture", null)));
+        job = CreateJob(dataPath: target);
+        await RunAsync(job.Service, new RestoreRequest(backup, secrets, [], true, false, false));
+        Assert.Equal("local fixture", (await restored.ReadInputAsync(input)).Prepared.Text);
+    }
+
+    [Fact]
+    public async Task OversizedPrivateScenarios_LeaveARestorableBackup()
+    {
+        string source = Dir("oversized");
+        string path = Path.Combine(source, "scenario-inputs", $"{Guid.NewGuid():N}.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        using (var stream = File.Create(path)) stream.SetLength(BackupService.MaxFileBytes + 1);
+        var service = new BackupService(new FakeModelRegistry([Model("a")]), new FakeApiKeyStore(), Options.Create(new BackupOptions()), TimeProvider.System, dataPath: source);
+        var document = BackupService.Parse(BackupService.Serialize(await service.CreateAsync(Passphrase)));
+        Assert.Single(document.Models);
+        Assert.Contains("scenario history was omitted", document.ScenarioHistoryNotice, StringComparison.OrdinalIgnoreCase);
+        Assert.Null(BackupService.DecryptSecrets(document, Passphrase)!.ScenarioHistory);
+    }
+
+    [Fact]
+    public async Task CombinedSizeLimit_KeepsTheCoreBackupReadable()
+    {
+        string source = Dir("combined");
+        string file = Path.Combine(source, "scenario-inputs", $"{Guid.NewGuid():N}.json");
+        WriteScenarioFile(file, new ScenarioInputData(new byte[4 * 1024 * 1024], new PreparedInput(new string('a', 4 * 1024 * 1024), null)));
+        WriteRun(source, "benchmarks", "a", "20261001T030000Z", new string('x', 5 * 1024 * 1024));
+        var service = new BackupService(new FakeModelRegistry([Model("a")]), new FakeApiKeyStore(), Options.Create(new BackupOptions()), TimeProvider.System, dataPath: source);
+        var backup = BackupService.Parse(BackupService.Serialize(await service.CreateAsync(Passphrase)));
+        Assert.Single(backup.History!.Benchmarks);
+        Assert.Equal("Private scenario history exceeded the backup size limit and was omitted.", backup.ScenarioHistoryNotice);
+        Assert.Null(BackupService.DecryptSecrets(backup, Passphrase)!.ScenarioHistory);
+    }
+
+    [Fact]
+    public void DecryptRejectsScenarioPathOutsideTheStore()
+    {
+        var payload = JsonSerializer.SerializeToUtf8Bytes(new BackupSecrets([]) { ScenarioHistory = [new("../outside.json", null)] }, BackupDocument.JsonOptions);
+        var backup = new BackupDocument { SchemaVersion = BackupDocument.MultiNodeSchemaVersion, Models = [],
+            Secrets = BackupCrypto.Encrypt(payload, Passphrase, BackupDocument.MultiNodeSchemaVersion) };
+        Assert.Throws<BackupFormatException>(() => BackupService.DecryptSecrets(backup, Passphrase));
     }
 
     private (BackupDestinationManager Manager, FakeBackupMountClient Client, FakeReauth Reauth) Destination(string dataPath, FakeBackupMountClient? client = null)

@@ -16,10 +16,10 @@ public enum PoolingMode
 /// <summary>Compatibility projection for existing benchmark and telemetry readers.</summary>
 public static class PoolingDetection
 {
-    public static PoolingMode Detect(ModelDefinition model) => ModelCapabilities.Task(model).Task switch
+    public static PoolingMode Detect(ModelDefinition model) => ModelCapabilities.Task(model) switch
     {
-        ModelTask.Embedding => PoolingMode.Embedding,
-        ModelTask.Reranking => PoolingMode.Reranker,
+        { Task: ModelTask.Embedding, Callable: true } => PoolingMode.Embedding,
+        { Task: ModelTask.Reranking, Callable: true } => PoolingMode.Reranker,
         _ => PoolingMode.None,
     };
 }

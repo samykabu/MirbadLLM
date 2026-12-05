@@ -66,7 +66,8 @@ public static partial class ScenarioPublication
         var s = trial.Sample ?? throw new ArgumentException("Select a completed trial.", nameof(trial));
         conclusion = string.IsNullOrWhiteSpace(conclusion) ? null : conclusion.Trim();
         if (conclusion?.Length > 512) throw new ArgumentException("Use up to 512 characters for the public conclusion.", nameof(conclusion));
-        var comparison = s.FixtureHash is null ? null : new
+        bool inputsShared = run.Scenario.Inputs?.All(input => sharedInputs?.Any(file => file.Name == input.Name) == true) != false;
+        var comparison = !inputsShared || s.FixtureHash is null ? null : new
         {
             s.FixtureHash, Effort = "off-requested", Load = 1, s.Noisy,
             Truncated = s.FinishReason switch { "length" => (bool?)true, "stop" => false, _ => null },

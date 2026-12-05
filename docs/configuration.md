@@ -152,8 +152,10 @@ so `<served-name>:latest` is accepted when no model is served under that exact n
 **Streaming.** Answers stream as newline-delimited JSON unless the request says `"stream": false`, as with Ollama.
 
 **Options.** `temperature`, `top_p`, `top_k`, `min_p`, `seed`, `stop`, `presence_penalty`, `frequency_penalty` and
-`num_predict` (as `max_tokens`) are passed on. `think` switches thinking on or off
-(`chat_template_kwargs.enable_thinking`), and `format` becomes `response_format`: JSON mode for `"json"`, a JSON
+`num_predict` (as `max_tokens`) are passed on. Boolean `think` controls `chat_template_kwargs.enable_thinking`.
+Deployments with a configured reasoning effort advertise `low`, `medium`, and `high` and their default in `/api/show`.
+Use these level names with `/api/chat` or templated `/api/generate`. The request returns 400 with the accepted values when the level is unsupported.
+`format` becomes `response_format`: JSON mode for `"json"`, a JSON
 schema for a schema. Fields with no OpenAI equivalent are ignored without an error: `num_ctx` and the other load-time
 options (the context length is the model's own setting in MirbadLLM), `repeat_penalty`, `keep_alive`, `truncate`,
 `template` and `context`.

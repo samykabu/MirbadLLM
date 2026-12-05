@@ -365,9 +365,10 @@ internal sealed class OllamaExchange(TimeProvider time) : IProxyRequestTranslati
         if (Route is OllamaRoute.Chat or OllamaRoute.Generate && OllamaRequestTranslator.Text(request["think"]) is { } level)
         {
             var endpoint = await resolver.ResolveAsync(name, ct);
+            bool alias = endpoint is null && NoThinking.BaseName(name) is { } baseName && await resolver.ResolveAsync(baseName, ct) is not null;
             var registry = context.RequestServices.GetService<IModelRegistry>();
             var definition = endpoint is not null && registry is not null ? await registry.GetAsync(endpoint.ModelId, ct) : null;
-            if (endpoint is not null || NoThinking.BaseName(name) is not null)
+            if (endpoint is not null || alias)
             {
                 bool supportsLevels = definition is not null && ModelCapabilities.ConfiguredEffort(definition) is not null &&
                     translated.Path == OllamaRequestTranslator.ChatPath;

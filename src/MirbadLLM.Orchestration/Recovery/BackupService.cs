@@ -98,28 +98,33 @@ public sealed partial class BackupService(
             ? null
             : [.. records.OrderBy(n => n.Id, StringComparer.Ordinal).Select(ToBackupNode)];
 
-        EncryptedSection? secrets = null;
+        BackupSecrets? content = null;
+        string? historyNotice = null;
         if (!string.IsNullOrEmpty(passphrase))
         {
             var keys = await apiKeys.ListAsync(ct).ConfigureAwait(false);
-            var content = new BackupSecrets(keys)
+            content = new BackupSecrets(keys)
             {
                 Pki = options.Value.IncludeCa ? ExportCa() : null,
                 Tokens = tokens is null ? null : await tokens.ExportAsync(ct).ConfigureAwait(false),
                 BackupDestination = destination is null ? null : await ExportDestinationAsync(ct).ConfigureAwait(false),
             };
-            byte[] plaintext = JsonSerializer.SerializeToUtf8Bytes(content, BackupDocument.JsonOptions);
-            try
+            if (!string.IsNullOrEmpty(dataPath))
             {
-                secrets = BackupCrypto.Encrypt(plaintext, passphrase, BackupDocument.MultiNodeSchemaVersion);
-            }
-            finally
-            {
-                CryptographicOperations.ZeroMemory(plaintext);
+                try
+                {
+                    var (files, active) = await ScenarioHistoryFiles.ExportAsync(dataPath, ct).ConfigureAwait(false);
+                    content = content with { ScenarioHistory = files };
+                    if (active > 0) historyNotice = $"{active} active or recovery-pending scenario run(s) were omitted.";
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or BackupFormatException or JsonException)
+                {
+                    historyNotice = "Private scenario history was omitted because it was unreadable or exceeded the backup limit.";
+                }
             }
         }
 
-        return new BackupDocument
+        var document = new BackupDocument
         {
             SchemaVersion = BackupDocument.MultiNodeSchemaVersion,
             CreatedAt = timeProvider.GetUtcNow(),
@@ -127,7 +132,7 @@ public sealed partial class BackupService(
             HostName = HostName,
             Models = models.OrderBy(m => m.Id, StringComparer.Ordinal).ToList(),
             HostServices = services,
-            Secrets = secrets,
+            Secrets = content is null ? null : EncryptSecrets(content, passphrase!),
             BackupDestination = destination,
             Master = master is null ? null : new BackupMasterInfo(master.InstanceId, master.Epoch),
             Nodes = backupNodes,
@@ -137,7 +142,24 @@ public sealed partial class BackupService(
                 ? null
                 : BackupHistoryFiles.Export(dataPath, startupTimes?.Export() ?? new Dictionary<string, double>()),
             HostUnits = await ExportHostUnitsAsync(records, ct).ConfigureAwait(false),
+            ScenarioHistoryNotice = historyNotice,
         };
+        if (content?.ScenarioHistory is not null && JsonSerializer.SerializeToUtf8Bytes(document, BackupDocument.JsonOptions).LongLength > MaxFileBytes)
+        {
+            document = document with
+            {
+                Secrets = EncryptSecrets(content with { ScenarioHistory = null }, passphrase!),
+                ScenarioHistoryNotice = "Private scenario history exceeded the backup size limit and was omitted.",
+            };
+        }
+        return document;
+    }
+
+    private static EncryptedSection EncryptSecrets(BackupSecrets secrets, string passphrase)
+    {
+        byte[] plaintext = JsonSerializer.SerializeToUtf8Bytes(secrets, BackupDocument.JsonOptions);
+        try { return BackupCrypto.Encrypt(plaintext, passphrase, BackupDocument.MultiNodeSchemaVersion); }
+        finally { CryptographicOperations.ZeroMemory(plaintext); }
     }
 
     private async Task<BackupDestinationRequest?> ExportDestinationAsync(CancellationToken ct)
@@ -244,8 +266,13 @@ public sealed partial class BackupService(
         return perNode.Count == 0 ? null : new HostServicesBackup(null, null) { Nodes = perNode };
     }
 
-    public static byte[] Serialize(BackupDocument document) =>
-        JsonSerializer.SerializeToUtf8Bytes(document, BackupDocument.JsonOptions);
+    public static byte[] Serialize(BackupDocument document)
+    {
+        byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(document, BackupDocument.JsonOptions);
+        if (bytes.LongLength > MaxFileBytes)
+            throw new BackupFormatException($"The backup exceeds the {MaxFileBytes / (1024 * 1024)} MiB restore limit.");
+        return bytes;
+    }
 
     /// <summary><c>mirbadllm-backup-&lt;host&gt;-&lt;yyyyMMdd-HHmmss&gt;.json</c>, the timestamp in UTC.</summary>
     public static string FileName(BackupDocument document)
@@ -397,13 +424,14 @@ public sealed partial class BackupService(
 
             if (document.SchemaVersion == BackupDocument.CurrentSchemaVersion)
             {
-                secrets = secrets with { Pki = null };
+                secrets = secrets with { Pki = null, ScenarioHistory = null };
             }
             else if (secrets.Pki is { } pki)
             {
                 ValidateCa(pki);
             }
 
+            if (secrets.ScenarioHistory is { } scenarioHistory) ScenarioHistoryFiles.Validate(scenarioHistory);
             return secrets with { ApiKeys = secrets.ApiKeys ?? [] };
         }
         catch (JsonException ex)

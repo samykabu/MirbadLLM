@@ -633,6 +633,19 @@ public sealed partial class RestoreJobService(
             AddNote(job, $"History: {runs} benchmark or tuning result(s) and {times} start time(s) added; results already here were kept.");
         }
 
+        if (request.ImportHistory && request.Secrets?.ScenarioHistory is { } scenarios && !string.IsNullOrEmpty(dataPath))
+        {
+            try
+            {
+                int files = await ScenarioHistoryFiles.ImportAsync(dataPath, scenarios, ct).ConfigureAwait(false);
+                AddNote(job, $"Private scenario history: {files} files added; local records were kept.");
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or BackupFormatException or System.Text.Json.JsonException)
+            {
+                AddNote(job, "Private scenario history could not be fully restored. Existing records were kept.");
+            }
+        }
+
         if (request.ApplyDestination is { } destination && destinations is not null)
         {
             try

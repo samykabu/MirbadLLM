@@ -153,6 +153,33 @@ public sealed class ModelJobServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task CandidateStartupFailureStillRestoresTheOriginalServingSet()
+    {
+        var h = Create(free: 5);
+        var ct = TestContext.Current.CancellationToken;
+        var victim = Saved with { Placement = new ModelPlacement("node-a"), StopToMakeRoom = true };
+        var target = victim with { Id = "target", ServedName = "Target" };
+        await h.Registry.UpsertAsync(victim, ct);
+        h.Registry.Add(target);
+        h.Cluster.Running(victim);
+        h.Cluster.FailWith = model => model.Id == target.Id ? "out of memory" : null;
+        var revision = await h.Store.SaveRevisionAsync(null, "First", "First task", "One", ct);
+        var plan = new ScenarioPlan([revision.Revision], [target.Id], [4096], 1, false);
+
+        var preview = Assert.Single(await h.Jobs.PreviewScenarioPlanAsync(plan, ct));
+        await h.Jobs.QueueScenarioPlanAsync(plan, preview.Pauses, ct);
+        await h.Jobs.WhenIdleAsync().WaitAsync(ct);
+
+        var job = Assert.Single(await h.Store.ScenarioJobsAsync(ct));
+        Assert.Equal("Partial", job.Evaluation);
+        Assert.Equal("Verified", job.Restoration);
+        var execution = Assert.Single(await h.Store.ScenarioExecutionsAsync(ct));
+        Assert.Contains("out of memory", Assert.Single(execution.Trials).Error, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(ModelState.Ready, (await h.Cluster.GetStatusAsync(victim.Id, ct)).State);
+        Assert.Equal(ModelState.Stopped, (await h.Cluster.GetStatusAsync(target.Id, ct)).State);
+    }
+
+    [Fact]
     public async Task ASelectedWarmTargetCanMakeRoomForTheNextTargetAfterItsTrials()
     {
         var h = Create(free: 5);

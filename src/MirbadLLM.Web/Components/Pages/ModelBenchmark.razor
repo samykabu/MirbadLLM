@@ -304,6 +304,8 @@ else if (_model is not null)
     private string? RunBlockedReason =>
         _job is not null
             ? ModelJobService.ConflictMessage(_job, JobKind.Benchmark)
+            : _model is not null && ModelCapabilities.Task(_model) is { Callable: false } unsupported
+                ? unsupported.Reason
             : Pooling == PoolingMode.Reranker && _model is not null && !ModelCapabilities.RerankEndpoint(_model)
                 ? BenchmarkSuite.RerankerUnsupported
             : _status?.State != ModelState.Ready

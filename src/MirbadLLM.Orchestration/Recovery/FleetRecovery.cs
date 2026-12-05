@@ -680,6 +680,12 @@ public sealed partial class FleetRecovery : IDisposable
             notes.Add($"Benchmark and tuning results restored: {runs}.");
         }
 
+        if (secrets.ScenarioHistory is { } scenarios)
+        {
+            int files = await ScenarioHistoryFiles.ImportAsync(staging, scenarios, ct).ConfigureAwait(false);
+            notes.Add($"Private scenario history restored: {files} files.");
+        }
+
         // backup-destination.json: the share's settings and password, encrypted with this master's Data Protection keys (kept
         // by recovery), so later backups carry them again. The share stays mounted by the bootstrap node's host agent.
         if (secrets.BackupDestination is { } destination && _protection is not null)
@@ -758,6 +764,11 @@ public sealed partial class FleetRecovery : IDisposable
     private static void Commit(string dataPath)
     {
         string staging = Path.Combine(dataPath, StagingDirectoryName);
+        var scenarioFiles = Directory.EnumerateFiles(staging, "*", SearchOption.AllDirectories)
+            .Select(path => (Source: path, Relative: Path.GetRelativePath(staging, path)))
+            .Where(file => ScenarioHistoryFiles.IsScenarioFile(file.Relative))
+            .Select(file => (file.Source, Target: ScenarioHistoryFiles.CheckedTarget(dataPath, file.Relative)))
+            .ToArray();
         string stagedPki = MasterPkiOptions.DirectoryOf(staging);
         string pki = MasterPkiOptions.DirectoryOf(dataPath);
         if (Directory.Exists(stagedPki))
@@ -790,6 +801,12 @@ public sealed partial class FleetRecovery : IDisposable
                 Directory.CreateDirectory(Path.GetDirectoryName(target)!);
                 File.Move(file, target, overwrite: true);
             }
+        }
+
+        foreach (var (source, target) in scenarioFiles)
+        {
+            ScenarioHistoryFiles.CreatePrivateFolder(Path.GetDirectoryName(target)!);
+            ScenarioHistoryFiles.MoveMissing(source, target);
         }
 
         DirectorySync.TryFlushParent(Path.Combine(dataPath, MasterStateDocument.FileName));
