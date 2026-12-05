@@ -99,7 +99,6 @@ public sealed partial class BackupService(
             : [.. records.OrderBy(n => n.Id, StringComparer.Ordinal).Select(ToBackupNode)];
 
         BackupSecrets? content = null;
-        string? historyNotice = null;
         if (!string.IsNullOrEmpty(passphrase))
         {
             var keys = await apiKeys.ListAsync(ct).ConfigureAwait(false);
@@ -109,19 +108,6 @@ public sealed partial class BackupService(
                 Tokens = tokens is null ? null : await tokens.ExportAsync(ct).ConfigureAwait(false),
                 BackupDestination = destination is null ? null : await ExportDestinationAsync(ct).ConfigureAwait(false),
             };
-            if (!string.IsNullOrEmpty(dataPath))
-            {
-                try
-                {
-                    var (files, active) = await ScenarioHistoryFiles.ExportAsync(dataPath, ct).ConfigureAwait(false);
-                    content = content with { ScenarioHistory = files };
-                    if (active > 0) historyNotice = $"{active} active or recovery-pending scenario run(s) were omitted.";
-                }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or BackupFormatException or JsonException)
-                {
-                    historyNotice = "Private scenario history was omitted because it was unreadable or exceeded the backup limit.";
-                }
-            }
         }
 
         var document = new BackupDocument
@@ -142,15 +128,31 @@ public sealed partial class BackupService(
                 ? null
                 : BackupHistoryFiles.Export(dataPath, startupTimes?.Export() ?? new Dictionary<string, double>()),
             HostUnits = await ExportHostUnitsAsync(records, ct).ConfigureAwait(false),
-            ScenarioHistoryNotice = historyNotice,
         };
-        if (content?.ScenarioHistory is not null && JsonSerializer.SerializeToUtf8Bytes(document, BackupDocument.JsonOptions).LongLength > MaxFileBytes)
+        if (content is not null && !string.IsNullOrEmpty(dataPath))
         {
-            document = document with
+            long coreBytes = JsonSerializer.SerializeToUtf8Bytes(document, BackupDocument.JsonOptions).LongLength;
+            long budget = Math.Clamp((MaxFileBytes - coreBytes - 512) * 3 / 4, 0, ScenarioHistoryFiles.MaxBytes);
+            while (true)
             {
-                Secrets = EncryptSecrets(content with { ScenarioHistory = null }, passphrase!),
-                ScenarioHistoryNotice = "Private scenario history exceeded the backup size limit and was omitted.",
-            };
+                var (files, omitted, active) = await ScenarioHistoryFiles.ExportAsync(dataPath, budget, ct).ConfigureAwait(false);
+                string? notice = (omitted, active) switch
+                {
+                    (0, 0) => null,
+                    (0, _) => $"{active} active or recovery-pending scenario run(s) were omitted.",
+                    (_, 0) => $"{omitted} private scenario history item(s) were omitted because of the backup limit, unreadable files or missing dependencies.",
+                    _ => $"{omitted} private scenario history item(s) and {active} active or recovery-pending run(s) were omitted.",
+                };
+                if (files.Count == 0) return document with { ScenarioHistoryNotice = notice };
+                var withScenarios = document with
+                {
+                    Secrets = EncryptSecrets(content with { ScenarioHistory = files }, passphrase!),
+                    ScenarioHistoryNotice = notice,
+                };
+                long excess = JsonSerializer.SerializeToUtf8Bytes(withScenarios, BackupDocument.JsonOptions).LongLength - MaxFileBytes;
+                if (excess <= 0) return withScenarios;
+                budget = Math.Min(budget / 2, Math.Max(0, budget - excess));
+            }
         }
         return document;
     }

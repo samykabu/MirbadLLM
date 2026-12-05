@@ -9,71 +9,150 @@ public sealed record ScenarioHistoryFile(string Path, JsonElement? Content);
 
 internal static partial class ScenarioHistoryFiles
 {
-    private const long MaxBytes = BackupService.MaxFileBytes * 3 / 4;
+    public const long MaxBytes = (BackupService.MaxFileBytes - 1024 * 1024) * 3 / 4;
     private const int MaxFiles = 20_000;
-    private static readonly string[] Directories = ["scenario-archive", "scenario-reviews", "scenario-executions", "scenario-revisions", "scenario-inputs"];
+    private static readonly string[] Directories = ["scenario-inputs", "scenario-revisions", "scenario-executions", "scenario-reviews", "scenario-archive"];
 
     [GeneratedRegex(@"\A(?:scenario-(?:inputs|revisions|executions)/[a-f0-9]{32}\.json|scenario-archive/[a-f0-9]{32}|scenario-reviews/[a-f0-9]{32}/[0-9]{1,10}/[0-9]{1,10}/[a-f0-9]{32}\.json)\z", RegexOptions.CultureInvariant)]
     private static partial Regex ValidPath();
 
     public static bool IsScenarioFile(string relative) => ValidPath().IsMatch(relative.Replace(Path.DirectorySeparatorChar, '/'));
 
-    public static async Task<(IReadOnlyList<ScenarioHistoryFile>? Files, int Active)> ExportAsync(string root, CancellationToken ct)
+    public static int RestoreOrder(string relative) =>
+        Array.IndexOf(Directories, relative.Split('/', Path.DirectorySeparatorChar)[0]);
+
+    public static async Task<(IReadOnlyList<ScenarioHistoryFile> Files, int Omitted, int Active)> ExportAsync(
+        string root, long budget, CancellationToken ct)
     {
-        var files = new List<ScenarioHistoryFile>();
-        long remaining = MaxBytes;
-        int active = 0;
+        var candidates = new Dictionary<string, FileInfo>(StringComparer.Ordinal);
+        int inaccessibleDirectories = 0;
         foreach (var directory in Directories)
         {
             string path = Path.Combine(root, directory);
-            RequireOrdinary(path);
-            if (!Directory.Exists(path)) continue;
-            foreach (string file in Enumerate(path, directory == "scenario-reviews" ? 3 : 0))
+            try
             {
-                ct.ThrowIfCancellationRequested();
-                string relative = Path.GetRelativePath(root, file).Replace(Path.DirectorySeparatorChar, '/');
-                if (!IsScenarioFile(relative)) continue;
-                if (files.Count + active >= MaxFiles)
-                    throw new BackupFormatException("There are too many scenario history files.");
-                bool marker = relative.StartsWith("scenario-archive/", StringComparison.Ordinal);
-                JsonElement? content = null;
-                if (!marker)
+                RequireOrdinary(path);
+                if (!Directory.Exists(path)) continue;
+                foreach (var file in Enumerate(path, directory == "scenario-reviews" ? 3 : 0))
                 {
-                    await using var stream = File.OpenRead(file);
-                    if (stream.Length > remaining)
-                        throw new BackupFormatException("Private scenario history exceeds the backup size limit.");
-                    var bytes = new byte[stream.Length];
-                    await stream.ReadExactlyAsync(bytes, ct).ConfigureAwait(false);
-                    if (stream.ReadByte() != -1) throw new IOException("A scenario file changed during backup.");
-                    remaining -= bytes.Length;
-                    using var doc = JsonDocument.Parse(bytes);
-                    content = doc.RootElement.Clone();
-                    if (Execution(relative) && IsActive(content.Value))
-                    {
-                        active++;
-                        continue;
-                    }
+                    ct.ThrowIfCancellationRequested();
+                    string relative = Path.GetRelativePath(root, file.FullName).Replace(Path.DirectorySeparatorChar, '/');
+                    if (IsScenarioFile(relative)) candidates.Add(relative, file);
                 }
-
-                var entry = new ScenarioHistoryFile(relative, content);
-                ValidateRecord(entry);
-                files.Add(entry);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or BackupFormatException)
+            {
+                inaccessibleDirectories++;
             }
         }
-        return (files.Count == 0 ? null : files, active);
+
+        var selected = new Dictionary<string, ScenarioHistoryFile>(StringComparer.Ordinal);
+        var active = new HashSet<string>(StringComparer.Ordinal);
+        var scenarioIds = new HashSet<Guid>();
+        long remaining = Math.Min(budget, MaxBytes);
+        foreach (var (path, _) in candidates.Where(pair => Execution(pair.Key)).OrderByDescending(pair => pair.Value.LastWriteTimeUtc))
+        {
+            if (await ReadAsync(path, remaining).ConfigureAwait(false) is not { } entry) continue;
+            var run = entry.File.Content!.Value.Deserialize<ScenarioExecution>(BenchmarkStore.JsonOptions)!;
+            await AddScenarioAsync(run.Scenario.Revision, entry, run.Scenario.Inputs).ConfigureAwait(false);
+        }
+        foreach (string path in candidates.Keys)
+        {
+            if (path.StartsWith("scenario-revisions/", StringComparison.Ordinal))
+                await AddScenarioAsync(Guid.ParseExact(Path.GetFileNameWithoutExtension(path), "N")).ConfigureAwait(false);
+        }
+        foreach (string path in candidates.Keys)
+        {
+            if (!path.StartsWith("scenario-reviews/", StringComparison.Ordinal) &&
+                !path.StartsWith("scenario-archive/", StringComparison.Ordinal)) continue;
+            if (await ReadAsync(path, remaining).ConfigureAwait(false) is not { } entry) continue;
+            if (entry.File.Content is { } content)
+            {
+                var ballot = content.Deserialize<ReviewBallot>(BenchmarkStore.JsonOptions)!;
+                if (!selected.ContainsKey($"scenario-executions/{ballot.Run:N}.json") ||
+                    ballot.Opponent is { } opponent && !selected.ContainsKey($"scenario-executions/{opponent:N}.json")) continue;
+            }
+            else if (!scenarioIds.Contains(Guid.ParseExact(Path.GetFileName(path), "N"))) continue;
+            Add([entry]);
+        }
+        return (selected.Values.ToArray(), candidates.Count - selected.Count - active.Count + inaccessibleDirectories, active.Count);
+
+        async Task AddScenarioAsync(Guid id, (ScenarioHistoryFile File, long Bytes)? run = null, IReadOnlyList<ScenarioInput>? runInputs = null)
+        {
+            string path = $"scenario-revisions/{id:N}.json";
+            if (selected.ContainsKey(path))
+            {
+                if (run is { } savedRun && (runInputs ?? []).All(input => selected.ContainsKey($"scenario-inputs/{input.Id:N}.json"))) Add([savedRun]);
+                return;
+            }
+            long available = remaining - (run?.Bytes ?? 0);
+            if (await ReadAsync(path, available).ConfigureAwait(false) is not { } revision) return;
+            available -= revision.Bytes;
+            var scenario = revision.File.Content!.Value.Deserialize<ScenarioRevision>(BenchmarkStore.JsonOptions)!;
+            var group = new List<(ScenarioHistoryFile File, long Bytes)>();
+            foreach (var input in (scenario.Inputs ?? []).Concat(runInputs ?? []).DistinctBy(input => input.Id))
+            {
+                string inputPath = $"scenario-inputs/{input.Id:N}.json";
+                if (selected.ContainsKey(inputPath)) continue;
+                if (await ReadAsync(inputPath, available).ConfigureAwait(false) is not { } file) return;
+                available -= file.Bytes;
+                group.Add(file);
+            }
+            group.Add(revision);
+            if (run is { } execution) group.Add(execution);
+            if (Add(group)) scenarioIds.Add(scenario.Id);
+        }
+
+        bool Add(IReadOnlyList<(ScenarioHistoryFile File, long Bytes)> group)
+        {
+            long bytes = group.Sum(entry => entry.Bytes);
+            if (bytes > remaining || selected.Count + group.Count > MaxFiles) return false;
+            foreach (var entry in group) selected.Add(entry.File.Path, entry.File);
+            remaining -= bytes;
+            return true;
+        }
+
+        async Task<(ScenarioHistoryFile File, long Bytes)?> ReadAsync(string relative, long available)
+        {
+            ct.ThrowIfCancellationRequested();
+            const int overhead = 256;
+            if (available < overhead || !candidates.TryGetValue(relative, out var file)) return null;
+            try
+            {
+                RequireOrdinary(file.FullName);
+                if (relative.StartsWith("scenario-archive/", StringComparison.Ordinal))
+                    return (new ScenarioHistoryFile(relative, null), overhead);
+                await using var stream = new FileStream(file.FullName, FileMode.Open, FileAccess.Read,
+                    FileShare.ReadWrite | FileShare.Delete, bufferSize: 4096, useAsync: true);
+                if (stream.Length > available - overhead) return null;
+                var bytes = new byte[stream.Length];
+                await stream.ReadExactlyAsync(bytes, ct).ConfigureAwait(false);
+                if (stream.ReadByte() != -1) return null;
+                using var doc = JsonDocument.Parse(bytes);
+                if (Execution(relative) && IsActive(doc.RootElement))
+                {
+                    active.Add(relative);
+                    return null;
+                }
+                var entry = new ScenarioHistoryFile(relative, doc.RootElement.Clone());
+                ValidateRecord(entry);
+                return (entry, overhead + bytes.LongLength);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or BackupFormatException or JsonException)
+            {
+                return null;
+            }
+        }
     }
 
-    private static IEnumerable<string> Enumerate(string directory, int depth)
+    private static IEnumerable<FileInfo> Enumerate(string directory, int depth)
     {
         RequireOrdinary(directory);
-        foreach (string file in Directory.EnumerateFiles(directory))
-        {
-            RequireOrdinary(file);
+        foreach (var file in new DirectoryInfo(directory).EnumerateFiles())
             yield return file;
-        }
         if (depth == 0) yield break;
         foreach (string child in Directory.EnumerateDirectories(directory))
-            foreach (string file in Enumerate(child, depth - 1))
+            foreach (var file in Enumerate(child, depth - 1))
                 yield return file;
     }
 
@@ -127,9 +206,10 @@ internal static partial class ScenarioHistoryFiles
     public static async Task<int> ImportAsync(string root, IReadOnlyList<ScenarioHistoryFile> files, CancellationToken ct)
     {
         Validate(files);
-        var paths = files.Select(entry => CheckedTarget(root, entry.Path)).ToArray();
+        var targets = files.OrderBy(entry => RestoreOrder(entry.Path))
+            .Select(entry => (Entry: entry, Path: CheckedTarget(root, entry.Path))).ToArray();
         int written = 0;
-        foreach (var (entry, path) in files.Zip(paths))
+        foreach (var (entry, path) in targets)
         {
             ct.ThrowIfCancellationRequested();
             if (File.Exists(path)) continue;

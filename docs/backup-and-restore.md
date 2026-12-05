@@ -10,7 +10,7 @@ source, so the file stays small.
 | Which models were running, so a restore can start them again | `deploy/.env` (admin password, passphrases, paths): keep your own copy |
 | Node settings, managed host services and their restart policies | The host agent's systemd whitelist (`/var/lib/mirbadllm-hostd/whitelist.json`, root-owned on the host) |
 | Benchmark, tuning and start-time history, and the agent-update setting | Login cookies' signing keys (everyone signs in again) |
-| With a passphrase, encrypted: API key records (SHA-256 hashes and metadata), saved access tokens and the backup share's password | |
+| With a passphrase, encrypted: API key records (SHA-256 hashes and metadata), saved access tokens, the backup share's password, and recoverable private scenario history | Active scenario jobs and recovery instructions |
 | Where scheduled backups go (the share's server, share, user and version) | |
 
 - **Format:** `mirbadllm-backup-<host>-<yyyyMMdd-HHmmss>.json` (UTC), with the creation time, app version and
@@ -21,6 +21,13 @@ source, so the file stays small.
   passphrase by PBKDF2-SHA256 (600,000 iterations, random 16-byte salt, 12-byte nonce; all stored in the file).
   A backup made without a passphrase has no `secrets` section at all. A wrong passphrase, or a changed file, is
   refused before anything is imported.
+- **Private scenarios:** a passphrase protects scenario revisions, their input fixtures, completed runs and outputs,
+  review ballots, and archive markers. The complete backup has a 16 MiB restore limit. Scenario history uses up to
+  11.25 MiB of the raw history budget and at most 20,000 files. It can use less when configuration or other
+  results take up space. Recent
+  completed runs get priority. A run or revision is included only with its required fixtures, and a ballot is
+  included only when its runs are present. The backup reports omitted items and active runs. A restore keeps
+  existing local files and does not resume scenario jobs.
 - **Download now:** the *Back up* tab builds the file and hands it to the browser through a one-time link that
   expires after two minutes (`GET /api/backup/download/{token}`); nothing is written to disk.
 - **Scheduled:** once a day at `MirbadLLM:Backup:DailyAt` (default `03:00`, the controller container's local

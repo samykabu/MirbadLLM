@@ -767,6 +767,7 @@ public sealed partial class FleetRecovery : IDisposable
         var scenarioFiles = Directory.EnumerateFiles(staging, "*", SearchOption.AllDirectories)
             .Select(path => (Source: path, Relative: Path.GetRelativePath(staging, path)))
             .Where(file => ScenarioHistoryFiles.IsScenarioFile(file.Relative))
+            .OrderBy(file => ScenarioHistoryFiles.RestoreOrder(file.Relative))
             .Select(file => (file.Source, Target: ScenarioHistoryFiles.CheckedTarget(dataPath, file.Relative)))
             .ToArray();
         string stagedPki = MasterPkiOptions.DirectoryOf(staging);

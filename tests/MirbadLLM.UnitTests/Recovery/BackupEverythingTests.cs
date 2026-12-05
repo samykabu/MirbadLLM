@@ -142,22 +142,52 @@ public sealed class BackupEverythingTests : IDisposable
         var service = new BackupService(new FakeModelRegistry([Model("a")]), new FakeApiKeyStore(), Options.Create(new BackupOptions()), TimeProvider.System, dataPath: source);
         var document = BackupService.Parse(BackupService.Serialize(await service.CreateAsync(Passphrase)));
         Assert.Single(document.Models);
-        Assert.Contains("scenario history was omitted", document.ScenarioHistoryNotice, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("1 private scenario history item(s) were omitted", document.ScenarioHistoryNotice, StringComparison.Ordinal);
         Assert.Null(BackupService.DecryptSecrets(document, Passphrase)!.ScenarioHistory);
     }
 
     [Fact]
-    public async Task CombinedSizeLimit_KeepsTheCoreBackupReadable()
+    public async Task CombinedSizeLimit_KeepsOnlyCompleteScenarioEvidence()
     {
         string source = Dir("combined");
-        string file = Path.Combine(source, "scenario-inputs", $"{Guid.NewGuid():N}.json");
-        WriteScenarioFile(file, new ScenarioInputData(new byte[4 * 1024 * 1024], new PreparedInput(new string('a', 4 * 1024 * 1024), null)));
+        Guid largeInput = Guid.NewGuid(), smallInput = Guid.NewGuid();
+        var large = new ScenarioRevision(Guid.NewGuid(), Guid.NewGuid(), DateTimeOffset.UtcNow, "Large", "With image", "Prompt",
+            [new ScenarioInput(largeInput, "large.png", "image", "")]);
+        var small = new ScenarioRevision(Guid.NewGuid(), Guid.NewGuid(), DateTimeOffset.UtcNow, "Small", "With text", "Prompt",
+            [new ScenarioInput(smallInput, "small.txt", "text", "")]);
+        string largePath = Path.Combine(source, "scenario-inputs", $"{largeInput:N}.json");
+        string smallPath = Path.Combine(source, "scenario-inputs", $"{smallInput:N}.json");
+        WriteScenarioFile(largePath, new ScenarioInputData(new byte[4 * 1024 * 1024], new PreparedInput(new string('a', 4 * 1024 * 1024), null)));
+        WriteScenarioFile(smallPath, new ScenarioInputData([23, 42], new PreparedInput("small fixture", null)));
+        Guid missingRun = Guid.NewGuid(), keptRun = Guid.NewGuid();
+        foreach (var (scenario, id) in new[] { (large, missingRun), (small, keptRun) })
+        {
+            WriteScenarioFile(Path.Combine(source, "scenario-revisions", $"{scenario.Revision:N}.json"), scenario);
+            WriteScenarioFile(Path.Combine(source, "scenario-executions", $"{id:N}.json"),
+                new ScenarioExecution(id, scenario, Model("a"), DateTimeOffset.UtcNow, [], "Completed", DateTimeOffset.UtcNow));
+        }
+        Guid reviewId = Guid.NewGuid();
+        WriteScenarioFile(Path.Combine(source, "scenario-reviews", $"{small.Revision:N}", "4096", "1", $"{reviewId:N}.json"),
+            new ReviewBallot(reviewId, DateTimeOffset.UtcNow, keptRun, missingRun, "Reviewer", [], "", false, keptRun, false));
+        Directory.CreateDirectory(Path.Combine(source, "scenario-archive"));
+        File.Create(Path.Combine(source, "scenario-archive", $"{large.Id:N}")).Dispose();
+        File.Create(Path.Combine(source, "scenario-archive", $"{small.Id:N}")).Dispose();
+        File.WriteAllText(Path.Combine(source, "scenario-revisions", $"{Guid.NewGuid():N}.json"), "{ truncated");
         WriteRun(source, "benchmarks", "a", "20261001T030000Z", new string('x', 5 * 1024 * 1024));
+
+        // A backup reader must allow a writer and the store's atomic rename on Windows.
+        using var concurrentWriter = new FileStream(smallPath, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
         var service = new BackupService(new FakeModelRegistry([Model("a")]), new FakeApiKeyStore(), Options.Create(new BackupOptions()), TimeProvider.System, dataPath: source);
-        var backup = BackupService.Parse(BackupService.Serialize(await service.CreateAsync(Passphrase)));
+        byte[] bytes = BackupService.Serialize(await service.CreateAsync(Passphrase));
+        Assert.InRange(bytes.LongLength, 1, BackupService.MaxFileBytes);
+        var backup = BackupService.Parse(bytes);
         Assert.Single(backup.History!.Benchmarks);
-        Assert.Equal("Private scenario history exceeded the backup size limit and was omitted.", backup.ScenarioHistoryNotice);
-        Assert.Null(BackupService.DecryptSecrets(backup, Passphrase)!.ScenarioHistory);
+        Assert.Contains("6 private scenario history item(s) were omitted", backup.ScenarioHistoryNotice, StringComparison.Ordinal);
+        var files = BackupService.DecryptSecrets(backup, Passphrase)!.ScenarioHistory!;
+        Assert.Equal(
+            [$"scenario-archive/{small.Id:N}", $"scenario-executions/{keptRun:N}.json",
+             $"scenario-inputs/{smallInput:N}.json", $"scenario-revisions/{small.Revision:N}.json"],
+            files.Select(file => file.Path).Order(StringComparer.Ordinal).ToArray());
     }
 
     [Fact]
