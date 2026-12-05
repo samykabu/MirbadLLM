@@ -79,6 +79,10 @@ public sealed class BenchmarkSuiteTests
         using var doc = JsonDocument.Parse(Assert.Single(handler.RequestBodies));
         Assert.Equal("invoice B", doc.RootElement.GetProperty("messages")[0].GetProperty("content").GetString());
         Assert.False(doc.RootElement.TryGetProperty("min_tokens", out _));
+        Assert.Matches("^[a-f0-9]{64}$", response.FixtureHash!);
+        Assert.Null(response.Noisy);
+        var different = await suite.MeasurePromptAsync(Target, "invoice C", TestContext.Current.CancellationToken);
+        Assert.NotEqual(response.FixtureHash, different.FixtureHash);
     }
 
     [Fact]

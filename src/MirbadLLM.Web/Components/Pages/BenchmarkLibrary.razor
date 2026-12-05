@@ -10,42 +10,78 @@
     <Actions><a class="btn btn-outline-secondary" href="scenario-reviews">Review outputs</a><a class="btn btn-primary" href="benchmark-jobs">Run a job</a></Actions>
 </PageHeader>
 <div class="bench-work">
-    <label>Find a model or scenario<input class="form-control" type="search" @bind="_query" @bind:event="oninput" /></label>
-    @foreach (var group in _rows.Where(r => (r.Family+" "+r.Model.Id+" "+r.Title+" "+r.Model.ServedName).Contains(_query,StringComparison.OrdinalIgnoreCase)).GroupBy(r => r.Family,StringComparer.OrdinalIgnoreCase))
+    <div class="bench-actions">
+        <label>Search families and runs<input class="form-control" type="search" @bind="_query" @bind:event="oninput" /></label>
+        <label>Publication<select class="form-control" @bind="_visibility"><option value="">All records</option>
+            @foreach (var visibility in _rows.Select(r => r.Visibility).Distinct().Order()) { <option>@visibility</option> }
+        </select></label>
+    </div>
+    @foreach (var group in Families)
     {
-        <section class="panel bench-panel"><h2>@group.Key</h2>
-            <div class="panel--scroll-x"><table class="data-table"><thead><tr><th>Run</th><th>Deployment</th><th>Node / runtime</th><th>Started</th><th>Result</th><th>Publication</th></tr></thead><tbody>
-            @foreach (var row in group)
-            {
-                <tr><td><a href="@row.Link">@row.Title</a></td><td>@row.Model.ServedName</td><td>@row.Model.Placement?.NodeId · @row.Model.Runtime</td><td>@UiFormat.RunTime(row.At)</td><td>@row.Status</td><td>@row.Visibility</td></tr>
-            }
-            </tbody></table></div>
+        var devices = group.Select(r => r.Hardware).Distinct().Order().ToArray();
+        var chosen = _hardware.GetValueOrDefault(group.Key);
+        var filter = devices.Contains(chosen) ? chosen : null;
+        var runs = group.Where(r => filter is null || r.Hardware == filter).ToList();
+        var latest = runs[0];
+        <section class="panel bench-panel" @key="group.Key">
+            <h2>@group.Key</h2>
+            <div class="bench-actions" role="group" aria-label="@($"Hardware for {group.Key}")">
+                <button type="button" class="btn @(filter is null ? "btn-primary" : "btn-outline-secondary")" aria-pressed="@(filter is null ? "true" : "false")" @onclick="() => _hardware.Remove(group.Key)">All hardware</button>
+                @foreach (var device in devices)
+                {
+                    <button type="button" class="btn @(filter == device ? "btn-primary" : "btn-outline-secondary")" aria-pressed="@(filter == device ? "true" : "false")" @onclick="() => _hardware[group.Key] = device">@device</button>
+                }
+            </div>
+            <p>@runs.Count saved · Latest @latest.Title · @UiFormat.RunTime(latest.At) · @latest.Visibility</p>
+            <p>Configured contexts · @string.Join(", ", runs.Select(r => ModelCapabilities.MaxModelLen(r.Model)).Distinct().Order().Select(n => n.ToString("N0"))) tokens</p>
+            <details><summary>Explore deployments and runs (@runs.Count)</summary>
+                <div class="panel--scroll-x"><table class="data-table"><thead><tr><th>Run</th><th>Deployment</th><th>Node / runtime</th><th>Started</th><th>Result</th><th>Publication</th></tr></thead><tbody>
+                @foreach (var row in runs)
+                {
+                    <tr><td><a href="@row.Link">@row.Title</a></td><td>@row.Model.ServedName</td><td>@row.Model.Placement?.NodeId · @row.Model.Runtime</td><td>@UiFormat.RunTime(row.At)</td><td>@row.Status</td><td>@row.Visibility</td></tr>
+                }
+                </tbody></table></div>
+            </details>
         </section>
     }
     @if (!_rows.Any()) { <p>No saved benchmarks yet.</p> }
+    else if (!Families.Any()) { <p>No runs match these filters.</p> }
     <a href="almanac-publisher">Publisher settings</a>
 </div>
 @code {
-    private sealed record Row(ModelDefinition Model, string Title, DateTimeOffset At, string Status, string Link, IEnumerable<string> Sources)
+    private sealed record Row(ModelDefinition Model, string Title, DateTimeOffset At, string Status, string Link, IEnumerable<string> Sources, BenchmarkProvenance? Provenance)
     {
+        public string Hardware
+        {
+            get
+            {
+                var names = Provenance?.Gpus.Select(g => g.Name).Where(n => !string.IsNullOrWhiteSpace(n)).ToArray();
+                return names is { Length: > 0 } ? string.Join(" + ", names) : "Hardware unrecorded";
+            }
+        }
         public string Family => string.IsNullOrWhiteSpace(Model.AlmanacFamily) ? Model.ServedName : Model.AlmanacFamily;
         public string Visibility { get; set; } = "Checking…";
     }
     private readonly List<Row> _rows = [];
     private bool _loaded, _checking;
-    private string _query = "";
+    private string _query = "", _visibility = "";
+    private readonly Dictionary<string,string> _hardware = new(StringComparer.OrdinalIgnoreCase);
+    private IEnumerable<IGrouping<string,Row>> Families => _rows.Where(r =>
+        (_visibility.Length == 0 || r.Visibility == _visibility) &&
+        string.Join(" ",r.Family,r.Model.Id,r.Title,r.Model.ServedName,r.Model.Runtime,r.Hardware).Contains(_query,StringComparison.OrdinalIgnoreCase))
+        .GroupBy(r => r.Family,StringComparer.OrdinalIgnoreCase);
     protected override async Task OnInitializedAsync()
     {
         foreach (var id in Store.ListHistoryModelIds())
         {
             var link = $"benchmark-history/{Uri.EscapeDataString(id)}";
             foreach (var b in await Store.ListBenchmarksAsync(id))
-                _rows.Add(new(b.Settings,"Benchmark",b.StartedAt,b.Cancelled ? "Cancelled" : b.Result is null ? "Failed" : "Completed",link,[$"benchmark\n{id}\n{b.Id}"]));
+                _rows.Add(new(b.Settings,"Benchmark",b.StartedAt,b.Cancelled ? "Cancelled" : b.Result is null ? "Failed" : "Completed",link,[$"benchmark\n{id}\n{b.Id}"],b.Provenance));
             foreach (var t in await Store.ListTuningAsync(id))
-                _rows.Add(new(t.Baseline,"Tuning",t.StartedAt,t.Status.ToString(),link,[$"tuning/{id}/{t.Id}"]));
+                _rows.Add(new(t.Baseline,"Tuning",t.StartedAt,t.Status.ToString(),link,[$"tuning/{id}/{t.Id}"],t.Provenance));
         }
         foreach (var run in await Store.ScenarioExecutionsAsync())
-            _rows.Add(new(run.Model,run.Scenario.Title,run.StartedAt,run.Status,$"benchmark-jobs#run-{run.Id}",Sources(run)));
+            _rows.Add(new(run.Model,run.Scenario.Title,run.StartedAt,run.Status,$"benchmark-jobs#run-{run.Id}",Sources(run),run.Provenance ?? run.Trials.FirstOrDefault(t => t.Provenance is not null)?.Provenance));
         _rows.Sort((a,b) => b.At.CompareTo(a.At));
         _loaded = true;
     }

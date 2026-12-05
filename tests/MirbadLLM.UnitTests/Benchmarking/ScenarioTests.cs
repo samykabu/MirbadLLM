@@ -59,6 +59,15 @@ public sealed class ScenarioTests
         Assert.Equal("Gemma 3 12B",doc.RootElement.GetProperty("family").GetString());
         Assert.DoesNotContain("hidden",json);
         Assert.DoesNotContain("private response",json);
+        Assert.False(doc.RootElement.TryGetProperty("comparison", out _));
+        var measured = trial with { Sample = trial.Sample! with { FixtureHash = new string('a',64), FinishReason = "length" } };
+        using var shared = System.Text.Json.JsonDocument.Parse(ScenarioPublication.Preview(
+            run with { Trials = [measured] }, measured, false, false, conclusion: "  Check the last field  "));
+        var comparison = shared.RootElement.GetProperty("comparison");
+        Assert.True(comparison.GetProperty("truncated").GetBoolean());
+        Assert.Equal(1, comparison.GetProperty("trials").GetInt32());
+        Assert.Equal(System.Text.Json.JsonValueKind.Null, comparison.GetProperty("noisy").ValueKind);
+        Assert.Equal("Check the last field", shared.RootElement.GetProperty("conclusion").GetString());
     }
 
     [Fact]

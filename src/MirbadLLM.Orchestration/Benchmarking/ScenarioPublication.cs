@@ -59,15 +59,23 @@ public static partial class ScenarioPublication
         return bytes.ToArray();
     }
 
-    public static string Preview(ScenarioExecution run, ScenarioTrial trial, bool shareOutput, bool shareFiles, IReadOnlyList<ScenarioFile>? sharedInputs = null, bool shareChecks = false, ReviewSummary? humanReview = null)
+    public static string Preview(ScenarioExecution run, ScenarioTrial trial, bool shareOutput, bool shareFiles, IReadOnlyList<ScenarioFile>? sharedInputs = null, bool shareChecks = false, ReviewSummary? humanReview = null, string? conclusion = null)
     {
         ArgumentNullException.ThrowIfNull(run);
         ArgumentNullException.ThrowIfNull(trial);
         var s = trial.Sample ?? throw new ArgumentException("Select a completed trial.", nameof(trial));
+        conclusion = string.IsNullOrWhiteSpace(conclusion) ? null : conclusion.Trim();
+        if (conclusion?.Length > 512) throw new ArgumentException("Use up to 512 characters for the public conclusion.", nameof(conclusion));
+        var comparison = s.FixtureHash is null ? null : new
+        {
+            s.FixtureHash, Effort = "off-requested", Load = 1, s.Noisy,
+            Truncated = s.FinishReason switch { "length" => (bool?)true, "stop" => false, _ => null },
+            Trials = run.Trials.Count(t => t.Window == trial.Window && t.Sample is not null),
+        };
         var model = run.Model;
         var provenance = trial.Provenance ?? run.Provenance;
         var source = model.Sources.FirstOrDefault(item => item.Folder == model.ModelPath);
-        return JsonSerializer.Serialize(new { SchemaVersion = 1, Kind = "scenario", Recipe = DeploymentRecipe.From(model, provenance, trial.Window), ModelName = model.ServedName,
+        var snapshot = JsonSerializer.SerializeToNode(new { SchemaVersion = 1, Kind = "scenario", Recipe = DeploymentRecipe.From(model, provenance, trial.Window), ModelName = model.ServedName,
             Family = model.AlmanacFamily, MaximumContext = model.AdvertisedContext,
             ConfiguredContext = trial.Window, Artifact = Path.GetFileName(model.LlamaCpp?.ModelFile),
             Repository = source?.RepoId, RequestedRevision = source?.Revision, OnlineQuantization = model.Quantization,
@@ -76,6 +84,9 @@ public static partial class ScenarioPublication
             trial.Window, trial.Repetition, s.ElapsedSeconds, s.FirstTokenSeconds, s.InputTokens, s.OutputTokens,
             DecodeTokS = s.DecodeTokensPerSecond, Output = shareOutput ? s.Output : null,
             HumanReview = humanReview, FieldResults = shareChecks ? trial.Checks : null, Inputs = sharedInputs, CorrectFields = trial.Checks?.Count(c => c.Passed), CheckedFields = trial.Checks?.Count,
-            Files = shareFiles ? Files(s.Output) : [] }, BenchmarkStore.JsonOptions);
+            Files = shareFiles ? Files(s.Output) : [] }, BenchmarkStore.JsonOptions)!.AsObject();
+        if (comparison is not null) snapshot["comparison"] = JsonSerializer.SerializeToNode(comparison, BenchmarkStore.JsonOptions);
+        if (conclusion is not null) snapshot["conclusion"] = conclusion;
+        return snapshot.ToJsonString(BenchmarkStore.JsonOptions);
     }
 }

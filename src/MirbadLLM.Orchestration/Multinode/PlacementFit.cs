@@ -315,9 +315,10 @@ public sealed class PlacementFit
         double need = context.Definition.MemoryBudgetGiB;
         double reserve = node.MemoryReserveGiB;
         double others = context.OthersStarting.Sum(m => m.MemoryBudgetGiB);
+        double? capacity = memory?.HostTotalGiB - reserve - others;
         double? free = memory is null
             ? null
-            : Capped(memory.HostAvailableGiB - reserve - others + (context.RunsHere ? need : 0), memory.HostTotalGiB - reserve - others);
+            : Capped(memory.HostAvailableGiB - reserve - others + (context.RunsHere ? need : 0), capacity);
 
         // Apple Silicon (docs/macos/implementation-plan.md M7): the GPU may keep only part of the unified memory resident
         // (Metal's working set, 2/3 of RAM on an 8 GiB M2), and a model larger than that fails at load whatever RAM says.
@@ -325,6 +326,7 @@ public sealed class PlacementFit
         if (gpuWorkingSet is { } ws && free is { } before)
         {
             free = Math.Min(before, ws - others);
+            if (capacity is { } total) capacity = Math.Min(total, ws - others);
         }
 
         bool? fits = free is { } f ? need <= f : null;
@@ -340,6 +342,7 @@ public sealed class PlacementFit
                 ReserveGiB = reserve,
                 Message = $"Does not fit on {node.Id}: needs {GiB(need)}, but its GPU can keep at most {GiB(limit)} resident (Metal's working set).",
                 MeasuredAt = memory is null ? null : measuredAt,
+                FitsPhysicalCapacity = false,
             };
         }
 
@@ -357,6 +360,7 @@ public sealed class PlacementFit
             ReserveGiB = reserve,
             Message = message,
             MeasuredAt = memory is null ? null : measuredAt,
+            FitsPhysicalCapacity = capacity is { } maximum ? need <= maximum : null,
         };
     }
 
@@ -384,6 +388,7 @@ public sealed class PlacementFit
         double NeedOn(int i) => perGpuBudgets is { } budgets && i < budgets.Count ? budgets[i] : perGpuNeed;
 
         var gpus = new List<GpuFit>(uuids.Count);
+        var gpuCaps = new List<bool?>(uuids.Count);
         var unknownGpus = new List<string>();
         for (int i = 0; i < uuids.Count; i++)
         {
@@ -395,14 +400,16 @@ public sealed class PlacementFit
             {
                 unknownGpus.Add(uuid);
                 gpus.Add(new GpuFit(uuid, null, need, null, gpuReserve, false));
+                gpuCaps.Add(null);
                 continue;
             }
 
             double? gpuFree = memory?.Gpus.FirstOrDefault(g => string.Equals(g.Uuid, uuid, StringComparison.Ordinal))?.FreeGiB;
             double othersOnGpu = context.OthersStarting.Sum(m => PerGpuBudgetOn(m, uuid, node));
+            double? gpuCap = capability.MemoryTotalGiB - gpuReserve - othersOnGpu;
+            gpuCaps.Add(gpuCap is { } maximum ? need <= maximum : null);
             double? free = gpuFree is { } raw
-                ? Capped(raw - gpuReserve - othersOnGpu + (context.RunsHere ? PerGpuBudgetOn(definition, uuid, node) : 0),
-                    capability.MemoryTotalGiB is { } total ? total - gpuReserve - othersOnGpu : null)
+                ? Capped(raw - gpuReserve - othersOnGpu + (context.RunsHere ? PerGpuBudgetOn(definition, uuid, node) : 0), gpuCap)
                 : null;
             gpus.Add(new GpuFit(uuid, capability.Index, need, free, gpuReserve, free is { } f ? need <= f : null));
         }
@@ -412,10 +419,11 @@ public sealed class PlacementFit
         double hostNeed = definition.HostMemoryBudgetGiB
             ?? (definition.Runtime == RuntimeKind.LlamaCpp ? LlamaCppHostGiB(estimate) : EstimateHostGiB(definition, n));
         double hostReserve = node.MemoryReserveGiB;
-        double? hostFree = memory is null
+        double hostReserved = hostReserve + context.OthersStarting.Sum(m => m.HostMemoryBudgetGiB ?? EstimateHostGiB(m, GpuCount(m)));
+        double? hostFree = memory?.HostAvailableGiB - hostReserved + (context.RunsHere ? hostNeed : 0);
+        bool? physicalFit = memory is null || candidates || gpuCaps.Count == 0 || gpuCaps.Contains(null)
             ? null
-            : memory.HostAvailableGiB - hostReserve - context.OthersStarting.Sum(m => m.HostMemoryBudgetGiB ?? EstimateHostGiB(m, GpuCount(m)))
-                + (context.RunsHere ? hostNeed : 0);
+            : hostNeed <= memory.HostTotalGiB - hostReserved && gpuCaps.All(fits => fits == true);
         var host = new HostFit(hostNeed, hostFree, estimated, hostFree is { } hf ? hostNeed <= hf : null);
 
         bool? fits;
@@ -451,6 +459,7 @@ public sealed class PlacementFit
             Gpus = gpus,
             Host = host,
             Message = message,
+            FitsPhysicalCapacity = physicalFit,
             MeasuredAt = memory is null ? null : measuredAt,
         }, estimate);
     }

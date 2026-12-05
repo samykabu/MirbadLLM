@@ -51,7 +51,8 @@ public sealed class ModelJobServiceTests : IDisposable
         }
     }
 
-    private Harness Create(double? gpu = 2, ModelFolderInspection? inspection = null, TimeSpan? drainTimeout = null, double? free = null)
+    private Harness Create(double? gpu = 2, ModelFolderInspection? inspection = null, TimeSpan? drainTimeout = null, double? free = null,
+        Func<string, NodeFitRequest, CancellationToken, Task<NodeFitResult?>>? fit = null)
     {
         var registry = new FakeModelRegistry().Add(Saved);
         var cluster = new FakeCluster().Running(Saved);
@@ -73,11 +74,11 @@ public sealed class ModelJobServiceTests : IDisposable
             NullLogger<ModelJobService>.Instance,
             new ContainerNetworkTargets(),
             _ => inspection ?? WithMtp,
-            scenarioFit: (node, request, _) => Task.FromResult<NodeFitResult?>(free is { } available ? new()
+            scenarioFit: fit ?? ((node, request, _) => Task.FromResult<NodeFitResult?>(free is { } available ? new()
             {
                 NodeId = node, Model = MemoryModel.Unified, FreeGiB = available, NeedGiB = request.Definition!.MemoryBudgetGiB,
-                Fits = available >= request.Definition.MemoryBudgetGiB, Message = $"{available} GiB free"
-            } : null),
+                Fits = available >= request.Definition.MemoryBudgetGiB, FitsPhysicalCapacity = true, Message = $"{available} GiB free"
+            } : null)),
             scenarioRouterStats: new IdleRouter());
         return new Harness(jobs, cluster, suite, registry, maintenance, store, history);
     }
@@ -109,7 +110,7 @@ public sealed class ModelJobServiceTests : IDisposable
         Assert.Equal(id, job.Id);
         Assert.Equal("Completed", job.Evaluation);
         Assert.Equal("Verified", job.Restoration);
-        Assert.Equal([cold.Id, cold.Id, warm.Id, warm.Id, other.Id, other.Id], h.Suite.ScenarioTargets);
+        Assert.Equal([warm.Id, warm.Id, cold.Id, cold.Id, other.Id, other.Id], h.Suite.ScenarioTargets);
         Assert.Equal([cold.Id, other.Id], h.Cluster.Launches.Select(l => l.Definition.Id));
         Assert.DoesNotContain(warm.Id, h.Cluster.Stops);
         Assert.Equal(6, (await h.Store.ScenarioExecutionsAsync(ct)).Count(r => r.JobId == id));
@@ -152,6 +153,78 @@ public sealed class ModelJobServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ASelectedWarmTargetCanMakeRoomForTheNextTargetAfterItsTrials()
+    {
+        var h = Create(free: 5);
+        var ct = TestContext.Current.CancellationToken;
+        var warm = Saved with { Placement = new ModelPlacement("node-a"), MaxModelLen = 4096, StopToMakeRoom = true };
+        var cold = warm with { Id = "cold", ServedName = "Cold", StopToMakeRoom = false };
+        await h.Registry.UpsertAsync(warm, ct);
+        h.Registry.Add(cold);
+        h.Cluster.Running(warm);
+        var revision = await h.Store.SaveRevisionAsync(null, "First", "First task", "One", ct);
+        var plan = new ScenarioPlan([revision.Revision], [cold.Id, warm.Id], [4096], 1, false);
+
+        var preview = Assert.Single(await h.Jobs.PreviewScenarioPlanAsync(plan, ct));
+        Assert.Null(preview.Blocker);
+        Assert.Equal(warm.Id, Assert.Single(preview.Pauses).Id);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => h.Jobs.QueueScenarioPlanAsync(plan, [], ct));
+        await h.Jobs.QueueScenarioPlanAsync(plan, preview.Pauses, ct);
+        await h.Jobs.WhenIdleAsync().WaitAsync(ct);
+
+        var job = Assert.Single(await h.Store.ScenarioJobsAsync(ct));
+        Assert.Equal("Completed", job.Evaluation);
+        Assert.Equal("Verified", job.Restoration);
+        Assert.Equal([warm.Id, cold.Id], h.Suite.ScenarioTargets);
+        Assert.Equal([warm.Id, cold.Id], h.Cluster.Stops);
+        Assert.Equal([cold.Id, warm.Id], h.Cluster.Launches.Select(l => l.Definition.Id));
+    }
+
+    [Fact]
+    public async Task PreflightChecksDiscreteGpuAndHostDeficitsSeparately()
+    {
+        bool knownPhysicalLimit = true;
+        var h = Create(fit: (node, request, _) =>
+        {
+            var model = request.Definition!;
+            var gpus = model.Placement!.GpuUuids!.Select(uuid => new GpuFit(uuid, uuid == "gpu-a" ? 0 : 1,
+                model.MemoryBudgetGiB, uuid == "gpu-a" ? 50 : 10, 2, uuid == "gpu-a")).ToArray();
+            return Task.FromResult<NodeFitResult?>(new()
+            {
+                NodeId = node, Model = MemoryModel.Discrete, NeedGiB = model.MemoryBudgetGiB, Fits = false,
+                FitsPhysicalCapacity = knownPhysicalLimit ? true : null, Message = "Physical pool readings",
+                Host = new(model.HostMemoryBudgetGiB ?? 8, 12, model.HostMemoryBudgetGiB is null, true), Gpus = gpus
+            });
+        });
+        var ct = TestContext.Current.CancellationToken;
+        var wrong = Saved with { Placement = new ModelPlacement("node-a", ["gpu-a"]), StopToMakeRoom = true };
+        var right = wrong with { Id = "right", ServedName = "Right", Placement = new ModelPlacement("node-a", ["gpu-b"]) };
+        var target = right with { Id = "target", ServedName = "Target", HostMemoryBudgetGiB = 16, StopToMakeRoom = false };
+        await h.Registry.UpsertAsync(wrong, ct);
+        h.Registry.Add(right).Add(target);
+        h.Cluster.Running(wrong).Running(right);
+        var revision = await h.Store.SaveRevisionAsync(null, "First", "First task", "One", ct);
+        var plan = new ScenarioPlan([revision.Revision], [target.Id], [4096], 1, false);
+
+        var blocked = Assert.Single(await h.Jobs.PreviewScenarioPlanAsync(plan, ct));
+        Assert.NotNull(blocked.Blocker);
+        Assert.Equal(right.Id, Assert.Single(blocked.Pauses).Id);
+        Assert.Empty(h.Cluster.Stops);
+
+        right = right with { HostMemoryBudgetGiB = 6 };
+        await h.Registry.UpsertAsync(right, ct);
+        h.Cluster.Running(right);
+        var allowed = Assert.Single(await h.Jobs.PreviewScenarioPlanAsync(plan, ct));
+        Assert.Null(allowed.Blocker);
+        Assert.Equal(right.Id, Assert.Single(allowed.Pauses).Id);
+
+        knownPhysicalLimit = false;
+        var unknown = Assert.Single(await h.Jobs.PreviewScenarioPlanAsync(plan, ct));
+        Assert.NotNull(unknown.Blocker);
+        Assert.Empty(unknown.Pauses);
+    }
+
+    [Fact]
     public async Task InterruptedRosterIsRetriedWithoutForceAndKeepsUnrecoveredNodeReserved()
     {
         var h = Create(free: 80);
@@ -182,6 +255,35 @@ public sealed class ModelJobServiceTests : IDisposable
         Assert.Equal("Verified", restored.Restoration);
         Assert.False(Assert.Single(h.Cluster.Launches).Options.Force);
         Assert.Null(h.Maintenance.ForModel(victim.Id));
+    }
+
+    [Fact]
+    public async Task RecoveryReleasesVerifiedRoutesEvenIfAnotherDeploymentNeedsRetry()
+    {
+        var h = Create();
+        var ct = TestContext.Current.CancellationToken;
+        var failing = Saved with { Placement = new ModelPlacement("node-a") };
+        var healthy = failing with { Id = "healthy", ServedName = "Healthy" };
+        await h.Registry.UpsertAsync(failing, ct);
+        await h.Cluster.StopAsync(failing.Id, ct);
+        h.Registry.Add(healthy);
+        h.Cluster.LaunchThrows = model => model.Id == failing.Id ? new IOException("Capacity unavailable") : null;
+        var id = Guid.NewGuid();
+        await h.Store.SaveScenarioJobAsync(new(id, new([], [], [], 1, false), [], DateTimeOffset.UtcNow,
+            "Failed", "Pending", "node-a", Roster: new([failing, healthy], [failing, healthy], [failing.Id, healthy.Id])));
+
+        await h.Jobs.RetryScenarioRecoveryAsync(id);
+        var pending = Assert.Single(await h.Store.ScenarioJobsAsync(ct));
+        Assert.Equal("Recovery required", pending.Restoration);
+        Assert.Equal(failing.Id, Assert.Single(pending.Roster!.Unverified!));
+        Assert.Equal(ModelState.Ready, (await h.Cluster.GetStatusAsync(healthy.Id, ct)).State);
+        Assert.Null(h.Maintenance.ForModel(healthy.Id));
+        Assert.NotNull(h.Maintenance.ForModel(failing.Id));
+
+        h.Cluster.LaunchThrows = _ => null;
+        await h.Jobs.RetryScenarioRecoveryAsync(id);
+        Assert.Equal("Verified", Assert.Single(await h.Store.ScenarioJobsAsync(ct)).Restoration);
+        Assert.Equal([healthy.Id, failing.Id], h.Cluster.Launches.Select(l => l.Definition.Id));
     }
 
     [Fact]
