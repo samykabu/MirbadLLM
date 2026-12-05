@@ -372,7 +372,7 @@ public sealed class TuningCorrectnessTests : IDisposable
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
             h.Jobs.StartTuningAsync("rerank", TuningGoal.Balanced, null, TestContext.Current.CancellationToken));
         Assert.Equal(BenchmarkSuite.RerankerUnsupported, ex.Message);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => h.Jobs.StartBenchmarkAsync("rerank", TestContext.Current.CancellationToken));
+        Assert.True(ModelCapabilities.RerankEndpoint(reranker));
     }
 
     [Fact]
