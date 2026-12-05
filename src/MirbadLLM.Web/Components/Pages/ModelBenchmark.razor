@@ -310,7 +310,9 @@ else if (_model is not null)
                 ? BenchmarkSuite.RerankerUnsupported
             : _status?.State != ModelState.Ready
                 ? $"The model is {UiFormat.StateName(_status?.State ?? ModelState.Stopped)}. Start it first: a benchmark measures a running model."
-                : null;
+                : _probeRefusal;
+
+    private string? _probeRefusal;
 
     private (BenchmarkRun A, BenchmarkRun B)? CompareRuns
     {
@@ -329,10 +331,12 @@ else if (_model is not null)
     // Resolved once (MN-132): the poll loop reloads until DisposeAsync awaits it, and a lookup from a scope that is being
     // disposed throws ObjectDisposedException.
     private IModelLauncher? _launcher;
+    private IDeploymentQualification? _qualification;
 
     protected override async Task OnInitializedAsync()
     {
         _launcher = Services.GetService<IModelLauncher>();
+        _qualification = Services.GetService<IDeploymentQualification>();
         _model = await Registry.GetAsync(Id);
         if (_model is null)
         {
@@ -373,6 +377,8 @@ else if (_model is not null)
                 _current = null;
             }
         }
+        _probeRefusal = (_current ?? _model) is { } model && _status.State == ModelState.Ready && _qualification is { } qualification
+            ? DeploymentProbeEvidence.BlockingReason(model, await qualification.ReadAsync(Id)) : null;
     }
 
     private async Task PollAsync(CancellationToken ct)

@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using MirbadLLM.Agent.Contracts;
 using MirbadLLM.Core;
 using MirbadLLM.Orchestration;
 using MirbadLLM.Orchestration.Benchmarking;
@@ -147,6 +148,8 @@ public sealed class JobApiTests : IAsyncDisposable
         var changedRead = await client.GetFromJsonAsync<JsonElement>(status, ct);
         var changedEvidence = changedRead.GetProperty("evidence").Deserialize<DeploymentProbeEvidence[]>(JsonOptions);
         Assert.True(DeploymentProbeEvidence.Offers(changedEvidence!, DeploymentProbeTask.Chat, configured: true));
+        var baseline = await _app!.Services.GetRequiredService<IDeploymentQualification>().ReadForConfigurationAsync(qwen, ct);
+        Assert.NotNull(DeploymentProbeEvidence.BlockingReason(qwen, baseline));
         Assert.Equal(1, requests);
 
         pass = true;
@@ -157,13 +160,37 @@ public sealed class JobApiTests : IAsyncDisposable
         Assert.Equal(2, requests);
         Assert.Empty(cluster.Launches);
 
-        await cluster.StopAsync(qwen.Id, ct);
+        cluster.LaunchedHashThrows = new AgentUnreachableException("simulated transport loss");
         var offline = await client.GetFromJsonAsync<JsonElement>(status, ct);
         var offlineEvidence = offline.GetProperty("evidence").Deserialize<DeploymentProbeEvidence[]>(JsonOptions)!.Single(e => e.Task == DeploymentProbeTask.Chat);
         Assert.Equal(DeploymentProbeState.Unavailable, offlineEvidence.State);
         Assert.Equal(DeploymentProbeState.Supported, offlineEvidence.LastKnownState);
         Assert.Equal(proven.CheckedAt, offlineEvidence.CheckedAt);
         Assert.Equal(2, requests);
+    }
+
+    [Theory]
+    [InlineData(DeploymentProbeTask.Chat, """{"choices":[{"finish_reason":"length","message":{"reasoning_content":"thinking"}}]}""")]
+    [InlineData(DeploymentProbeTask.Vision, """{"choices":[{"message":{"content":"green"}}]}""")]
+    [InlineData(DeploymentProbeTask.ToolCalling, """{"choices":[{"message":{"content":"I can help."}}]}""")]
+    public async Task CapabilityProbeDoesNotDisableOnInconclusiveResponse(DeploymentProbeTask task, string payload)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var handler = new FakeHttpMessageHandler();
+        handler.Handler = _ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(payload) };
+        using var upstream = new HttpClient(handler, disposeHandler: false);
+        var (client, _, _, _, _) = await StartAsync(probeClient: upstream);
+        using var result = await client.PostAsync(new Uri($"/api/models/qwen/qualification/{task}", UriKind.Relative), null, ct);
+        var outcome = await result.Content.ReadFromJsonAsync<DeploymentProbeEvidence>(JsonOptions, ct);
+        Assert.Equal(DeploymentProbeState.Unverified, outcome!.State);
+        var state = await client.GetFromJsonAsync<JsonElement>(new Uri("/api/models/qwen/qualification", UriKind.Relative), ct);
+        var stored = state.GetProperty("evidence").Deserialize<DeploymentProbeEvidence[]>(JsonOptions)!.Single(e => e.Task == task);
+        Assert.Null(stored.CheckedAt);
+        if (task == DeploymentProbeTask.ToolCalling)
+        {
+            using var request = JsonDocument.Parse(Assert.Single(handler.RequestBodies));
+            Assert.Equal("auto", request.RootElement.GetProperty("tool_choice").GetString());
+        }
     }
 
     /// <summary>A runtime whose restart follows the documented admission rule: own budget counts as released.</summary>

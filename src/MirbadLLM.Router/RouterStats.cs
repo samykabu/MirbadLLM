@@ -93,8 +93,8 @@ public sealed class RouterStats(TimeProvider? time = null) : IRouterStats
     }
 
     /// <summary>
-    /// Marks a request that waits for its model to start on request. Until the returned scope is disposed the model
-    /// counts as in use (<see cref="InUse"/>), so it is not stopped between becoming Ready and the request reaching it.
+    /// Marks a request between model resolution and upstream dispatch. The model counts as in use
+    /// (<see cref="InUse"/>) while the request checks maintenance and waits for its upstream.
     /// Not part of total or in-flight.
     /// </summary>
     public IDisposable BeginWaiting(string servedName) => new WaitScope(_counters.GetOrAdd(servedName, static _ => new Counters()));
@@ -112,7 +112,7 @@ public sealed class RouterStats(TimeProvider? time = null) : IRouterStats
     /// <inheritdoc />
     public bool InUse(string servedName) =>
         _counters.TryGetValue(servedName, out var counters) &&
-        (Volatile.Read(ref counters.InFlight) > 0 || Volatile.Read(ref counters.Waiting) > 0);
+        (Volatile.Read(ref counters.Waiting) > 0 || Volatile.Read(ref counters.InFlight) > 0);
 
     /// <inheritdoc />
     public DateTimeOffset? LastRequestAt(string servedName) =>

@@ -1,0 +1,100 @@
+@using Microsoft.AspNetCore.Components.Authorization
+@using MirbadLLM.Orchestration.Benchmarking
+@inject IServiceProvider Services
+
+@if (_probe is not null)
+{
+    <section class="panel overview-panel" aria-labelledby="ov-capabilities" data-testid="overview-capabilities">
+        <h2 class="panel-label" id="ov-capabilities">Capabilities</h2>
+        <p class="muted">@ModelCapabilities.Task(Model).Reason</p>
+        <dl class="overview-facts" aria-live="polite">
+            @foreach (var evidence in _evidence.Where(e => DeploymentQualificationService.SupportsProbe(Model, e.Task)))
+            {
+                <dt>@TaskLabel(evidence.Task)</dt>
+                <dd data-testid="@($"capability-{evidence.Task.ToString().ToLowerInvariant()}")">
+                    <strong>@evidence.State</strong>
+                    @if (evidence.CheckedAt is { } checkedAt)
+                    {
+                        <time datetime="@checkedAt.ToString("O", System.Globalization.CultureInfo.InvariantCulture)">@UiFormat.RunTime(checkedAt)</time>
+                    }
+                    <div class="muted">@evidence.Reason</div>
+                    @if (evidence.LastKnownState is { } previous)
+                    {
+                        <div class="muted">Last recorded result was @previous.ToString().ToLowerInvariant().</div>
+                    }
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-testid="@($"check-{TestName(evidence.Task)}-support")"
+                            disabled="@(_activeTask is not null || State != ModelState.Ready)" @onclick="() => CheckAsync(evidence.Task)">
+                        @(_activeTask == evidence.Task ? "Checking…" : $"Check {TaskLabel(evidence.Task).ToLowerInvariant()} support")
+                    </button>
+                </dd>
+            }
+        </dl>
+        @if (State != ModelState.Ready)
+        {
+            <p class="muted">Start the deployment to check support.</p>
+        }
+        @if (_error is not null)
+        {
+            <p role="alert" class="muted" data-testid="capability-error">@_error</p>
+        }
+    </section>
+}
+
+@code {
+    [Parameter, EditorRequired] public ModelDefinition Model { get; set; } = default!;
+    [Parameter] public ModelState State { get; set; }
+    [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
+
+    private DeploymentQualificationService? _probe;
+    private IReadOnlyList<DeploymentProbeEvidence> _evidence = [];
+    private DeploymentProbeTask? _activeTask;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _probe = Services.GetService<DeploymentQualificationService>();
+        if (_probe is not null) _evidence = await _probe.ReadAsync(Model.Id);
+    }
+
+    private async Task CheckAsync(DeploymentProbeTask task)
+    {
+        if (_activeTask is not null || State != ModelState.Ready || _probe is null) return;
+        _activeTask = task;
+        _error = null;
+        AdminCaller? caller = null;
+        string result = AuditResults.Failed;
+        try
+        {
+            caller = await AdminCallers.ResolveAsync(Services, AuthenticationState);
+            if (FencingConfirmation.Reauthenticate(Services.GetService<IAdminReauthenticator>(), caller.User) is { } refusal)
+            {
+                _error = refusal.Outcome == AdminReauthOutcome.LoginDisabled ? "Enable admin login to run a capability check." : refusal.Message;
+                result = AuditResults.Refused;
+                return;
+            }
+
+            var outcome = await _probe.ProbeAsync(Model.Id, task);
+            _evidence = [.. (await _probe.ReadAsync(Model.Id)).Select(e => e.Task == outcome.Task &&
+                (outcome.State == DeploymentProbeState.Unavailable || outcome.State == DeploymentProbeState.Unverified) ? outcome : e)];
+            result = outcome.State == DeploymentProbeState.Supported ? AuditResults.Succeeded : AuditResults.Failed;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or KeyNotFoundException)
+        {
+            _error = "The check could not be saved. Reopen the model and try again.";
+        }
+        finally
+        {
+            _activeTask = null;
+            if (caller is not null && Services.GetService<IAuditLog>() is { } audit)
+                await audit.WriteAsync(new AuditRecord
+                {
+                    Time = (Services.GetService<TimeProvider>() ?? TimeProvider.System).GetUtcNow(),
+                    Actor = caller.Actor, Action = AuditActions.Job, ModelId = Model.Id, Target = task.ToString(),
+                    Result = result, Detail = "capability probe",
+                });
+        }
+    }
+
+    private static string TaskLabel(DeploymentProbeTask task) => task == DeploymentProbeTask.ToolCalling ? "Tool calling" : task.ToString();
+    private static string TestName(DeploymentProbeTask task) => task == DeploymentProbeTask.ToolCalling ? "tool-calling" : task.ToString().ToLowerInvariant();
+}

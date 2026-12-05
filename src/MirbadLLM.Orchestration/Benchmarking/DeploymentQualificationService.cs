@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using MirbadLLM.Agent.Contracts;
 using MirbadLLM.Core;
 
 namespace MirbadLLM.Orchestration.Benchmarking;
@@ -17,6 +18,27 @@ public sealed class DeploymentQualificationService(
     {
         var prior = await store.ReadDeploymentEvidenceAsync(modelId, ct).ConfigureAwait(false);
         string? digest = prior.Count == 0 ? null : await ReadyDigestAsync(modelId, ct).ConfigureAwait(false);
+        return EvidenceForDigest(prior, digest);
+    }
+
+    public async Task<IReadOnlyList<DeploymentProbeEvidence>> ReadForConfigurationAsync(ModelDefinition model, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        var prior = await store.ReadDeploymentEvidenceAsync(model.Id, ct).ConfigureAwait(false);
+        if (prior.Count == 0) return EvidenceForDigest(prior, null);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(3));
+        string? digest;
+        try { digest = await launcher.ComputeConfigHashAsync(model, timeout.Token).ConfigureAwait(false); }
+        catch (Exception ex) when (!ct.IsCancellationRequested && ex is HttpRequestException or AgentException or AgentUnreachableException or InvalidOperationException or KeyNotFoundException or OperationCanceledException)
+        {
+            digest = null;
+        }
+        return EvidenceForDigest(prior, digest);
+    }
+
+    private static IReadOnlyList<DeploymentProbeEvidence> EvidenceForDigest(IReadOnlyList<DeploymentProbeEvidence> prior, string? digest)
+    {
         return [.. Tasks.Select(task =>
         {
             var evidence = prior.FirstOrDefault(e => e.Task == task);
@@ -43,33 +65,35 @@ public sealed class DeploymentQualificationService(
             if (!_probing.Add(modelId)) return new(task, DeploymentProbeState.Unavailable, "A task probe is already running for this model.");
         }
 
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        deadline.CancelAfter(TimeSpan.FromSeconds(20));
         try
         {
-            var status = await runtime.GetStatusAsync(modelId, ct).ConfigureAwait(false);
-            var digest = status.State == ModelState.Ready ? await ReadyDigestAsync(modelId, ct).ConfigureAwait(false) : null;
+            var status = await runtime.GetStatusAsync(modelId, deadline.Token).ConfigureAwait(false);
+            var digest = status.State == ModelState.Ready ? await ReadyDigestAsync(modelId, deadline.Token).ConfigureAwait(false) : null;
             if (digest is null) return new(task, DeploymentProbeState.Unavailable, "Start the deployment and wait for its configuration digest.");
-            var launched = await launcher.GetLaunchedDefinitionAsync(modelId, ct).ConfigureAwait(false) ?? model;
+            var launched = await launcher.GetLaunchedDefinitionAsync(modelId, deadline.Token).ConfigureAwait(false) ?? model;
             if (!SupportsProbe(launched, task)) return new(task, DeploymentProbeState.Unavailable, "The running configuration does not support this probe.");
             if (maintenance.ForModel(modelId) is not null) return new(task, DeploymentProbeState.Unavailable, "The deployment is paused for maintenance.");
-            var (state, reason) = await RequestAsync(launched, status, task, ct).ConfigureAwait(false);
-            if (maintenance.ForModel(modelId) is not null || !string.Equals(digest, await ReadyDigestAsync(modelId, ct).ConfigureAwait(false), StringComparison.Ordinal))
+            var (state, reason) = await RequestAsync(launched, status, task, deadline.Token).ConfigureAwait(false);
+            if (maintenance.ForModel(modelId) is not null || !string.Equals(digest, await ReadyDigestAsync(modelId, deadline.Token).ConfigureAwait(false), StringComparison.Ordinal))
                 return new(task, DeploymentProbeState.Unavailable, "The deployment changed during the probe. No result was recorded.");
 
             var build = launched.Container?.ImageDigest ?? launched.Container?.Image ?? launched.LlamaCpp?.ImageDigest ??
                 launched.LlamaCpp?.Image ?? launched.LlamaCpp?.ExecutableVersion ?? launched.ImageDigest ?? launched.Image;
             var evidence = new DeploymentProbeEvidence(task, state, reason, time.GetUtcNow(), digest, launched.Runtime, build);
-            if (state != DeploymentProbeState.Unavailable)
+            if (state is DeploymentProbeState.Supported or DeploymentProbeState.Failed)
                 await store.SaveDeploymentEvidenceAsync(modelId, evidence, ct).ConfigureAwait(false);
             return evidence;
         }
-        catch (Exception ex) when (!ct.IsCancellationRequested && ex is HttpRequestException or NodeUnavailableException or OperationCanceledException)
+        catch (Exception ex) when (!ct.IsCancellationRequested && ex is HttpRequestException or AgentException or AgentUnreachableException or NodeUnavailableException or OperationCanceledException)
         {
             return new(task, DeploymentProbeState.Unavailable, "The deployment was unreachable or timed out.");
         }
         finally { lock (_gate) _probing.Remove(modelId); }
     }
 
-    private static bool SupportsProbe(ModelDefinition model, DeploymentProbeTask task) => task switch
+    public static bool SupportsProbe(ModelDefinition model, DeploymentProbeTask task) => task switch
     {
         DeploymentProbeTask.Chat or DeploymentProbeTask.Vision or DeploymentProbeTask.ToolCalling => ModelCapabilities.IsChat(model),
         DeploymentProbeTask.Embedding => PoolingDetection.Detect(model) == PoolingMode.Embedding,
@@ -79,12 +103,14 @@ public sealed class DeploymentQualificationService(
 
     private async Task<string?> ReadyDigestAsync(string modelId, CancellationToken ct)
     {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(3));
         try
         {
-            return (await runtime.GetStatusAsync(modelId, ct).ConfigureAwait(false)).State == ModelState.Ready
-                ? await launcher.GetLaunchedConfigHashAsync(modelId, ct).ConfigureAwait(false) : null;
+            return (await runtime.GetStatusAsync(modelId, timeout.Token).ConfigureAwait(false)).State == ModelState.Ready
+                ? await launcher.GetLaunchedConfigHashAsync(modelId, timeout.Token).ConfigureAwait(false) : null;
         }
-        catch (Exception ex) when (!ct.IsCancellationRequested && ex is HttpRequestException or InvalidOperationException or KeyNotFoundException or OperationCanceledException)
+        catch (Exception ex) when (!ct.IsCancellationRequested && ex is HttpRequestException or AgentException or AgentUnreachableException or InvalidOperationException or KeyNotFoundException or OperationCanceledException)
         {
             return null;
         }
@@ -108,12 +134,15 @@ public sealed class DeploymentQualificationService(
                 return (DeploymentProbeState.Unavailable, $"The deployment could not serve the probe (HTTP {(int)response.StatusCode}).");
             await response.Content.LoadIntoBufferAsync(256 * 1024, timeout.Token).ConfigureAwait(false);
             var answer = await response.Content.ReadFromJsonAsync<JsonElement>(timeout.Token).ConfigureAwait(false);
-            return ValidAnswer(answer, task, model.Runtime)
-                ? (DeploymentProbeState.Supported, "The runtime returned a valid response to the task probe.")
-                : (DeploymentProbeState.Failed, "The runtime response did not satisfy the task probe.");
+            return AnswerState(answer, task, model.Runtime) switch
+            {
+                DeploymentProbeState.Supported => (DeploymentProbeState.Supported, "The runtime returned a valid response to the task probe."),
+                DeploymentProbeState.Unverified => (DeploymentProbeState.Unverified, "The runtime answered, but the response did not establish this capability. Check the deployment and retry."),
+                _ => (DeploymentProbeState.Failed, "The runtime returned an invalid response for this endpoint."),
+            };
         }
         catch (JsonException) { return (DeploymentProbeState.Failed, "The runtime returned invalid JSON for the task probe."); }
-        catch (Exception ex) when (!ct.IsCancellationRequested && ex is HttpRequestException or InvalidOperationException or KeyNotFoundException or OperationCanceledException)
+        catch (Exception ex) when (!ct.IsCancellationRequested && ex is HttpRequestException or AgentException or AgentUnreachableException or InvalidOperationException or KeyNotFoundException or OperationCanceledException)
         {
             return (DeploymentProbeState.Unavailable, "The deployment data path was unavailable or timed out.");
         }
@@ -135,40 +164,43 @@ public sealed class DeploymentQualificationService(
             } } }),
             DeploymentProbeTask.ToolCalling => (chat, new { model, max_tokens = 64, temperature = 0, chat_template_kwargs = template, messages = new[] { new { role = "user", content = "Call the test tool." } },
                 tools = new[] { new { type = "function", function = new { name = "probe", parameters = new { type = "object", properties = new Dictionary<string, object>() } } } },
-                tool_choice = new { type = "function", function = new { name = "probe" } } }),
+                tool_choice = "auto" }),
             _ => (chat, new { model, max_tokens = 64, temperature = 0, chat_template_kwargs = template, messages = new[] { message } }),
         };
     }
 
-    private static bool ValidAnswer(JsonElement answer, DeploymentProbeTask task, RuntimeKind runtimeKind)
+    private static DeploymentProbeState AnswerState(JsonElement answer, DeploymentProbeTask task, RuntimeKind runtimeKind)
     {
         static JsonElement Property(JsonElement e, string property) => e.ValueKind == JsonValueKind.Object && e.TryGetProperty(property, out var value) ? value : default;
         static JsonElement First(JsonElement e) => e.ValueKind == JsonValueKind.Array && e.GetArrayLength() > 0 ? e[0] : default;
         static bool Finite(JsonElement e) => e.ValueKind == JsonValueKind.Number && e.TryGetDouble(out double n) && double.IsFinite(n);
         static bool Text(JsonElement e) => e.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(e.GetString());
+        static DeploymentProbeState Shape(bool valid) => valid ? DeploymentProbeState.Supported : DeploymentProbeState.Failed;
         if (task == DeploymentProbeTask.Embedding)
         {
             var vector = Property(First(Property(answer, "data")), "embedding");
-            return vector.ValueKind == JsonValueKind.Array && vector.GetArrayLength() > 0 && vector.EnumerateArray().All(Finite);
+            return Shape(vector.ValueKind == JsonValueKind.Array && vector.GetArrayLength() > 0 && vector.EnumerateArray().All(Finite));
         }
         if (task == DeploymentProbeTask.Reranking)
         {
             var ranking = answer.ValueKind == JsonValueKind.Array ? answer : Property(answer, "results");
-            return ranking.ValueKind == JsonValueKind.Array && ranking.GetArrayLength() == 2 &&
+            return Shape(ranking.ValueKind == JsonValueKind.Array && ranking.GetArrayLength() == 2 &&
                 ranking.EnumerateArray().Select(e => Property(e, "index")).All(e => e.ValueKind == JsonValueKind.Number && e.TryGetInt32(out int i) && i is 0 or 1) &&
                 ranking[0].GetProperty("index").GetInt32() != ranking[1].GetProperty("index").GetInt32() &&
-                ranking.EnumerateArray().All(e => Finite(Property(e, runtimeKind == RuntimeKind.Sglang ? "score" : "relevance_score")));
+                ranking.EnumerateArray().All(e => Finite(Property(e, runtimeKind == RuntimeKind.Sglang ? "score" : "relevance_score"))));
         }
         var message = Property(First(Property(answer, "choices")), "message");
+        if (message.ValueKind != JsonValueKind.Object) return DeploymentProbeState.Failed;
         if (task == DeploymentProbeTask.ToolCalling)
         {
             var function = Property(First(Property(message, "tool_calls")), "function");
             var name = Property(function, "name");
-            return Text(name) && name.GetString() == "probe";
+            return Text(name) && name.GetString() == "probe" ? DeploymentProbeState.Supported : DeploymentProbeState.Unverified;
         }
         var content = Property(message, "content");
         return Text(content) && (task != DeploymentProbeTask.Vision ||
-            string.Equals(content.GetString()?.Trim(' ', '.', '!', '"', '\'', '\r', '\n'), "red", StringComparison.OrdinalIgnoreCase));
+            string.Equals(content.GetString()?.Trim(' ', '.', '!', '"', '\'', '\r', '\n'), "red", StringComparison.OrdinalIgnoreCase))
+            ? DeploymentProbeState.Supported : DeploymentProbeState.Unverified;
     }
 }
 

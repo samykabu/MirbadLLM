@@ -450,7 +450,7 @@ public sealed partial class ModelJobService(
         string nodeId = NodeOf(saved);
         ThrowIfBusy(nodeId, JobKind.Benchmark, modelId);
         ThrowIfUnsupported(saved, allowRerank: true);
-        await ThrowIfProbeFailedAsync(saved, ct).ConfigureAwait(false);
+        await ThrowIfProbeFailedAsync(saved, ct, useLaunched: true).ConfigureAwait(false);
         var status = await runtime.GetStatusAsync(modelId, ct).ConfigureAwait(false);
         if (status.State != ModelState.Ready)
         {
@@ -645,21 +645,24 @@ public sealed partial class ModelJobService(
 
     private async Task RecoverOnceAsync(string? nodeId, CancellationToken ct)
     {
-        try { await RecoverScenarioBatchesAsync(nodeId, ct).ConfigureAwait(false); }
-        catch (Exception ex) when (!ct.IsCancellationRequested) { JobLog.RecoveryFailed(logger, ex); }
-        IReadOnlyList<string> ids = [];
-        var scenarioHeld = new HashSet<string>(StringComparer.Ordinal);
+        HashSet<string>? scenarioHeld = null;
         try
         {
             scenarioHeld = (await store.ScenarioJobsAsync(ct).ConfigureAwait(false))
                 .Where(b => b.Roster is not null).SelectMany(b => b.Roster!.Controlled).Select(m => m.Id)
                 .Concat((await store.ScenarioExecutionsAsync(ct).ConfigureAwait(false)).Where(r => r.RestorePending).Select(r => r.Model.Id))
                 .ToHashSet(StringComparer.Ordinal);
-            ids = await launcher.ListTuningContainersAsync(ct).ConfigureAwait(false);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (!ct.IsCancellationRequested) { JobLog.RecoveryFailed(logger, ex); }
+
+        try { await RecoverScenarioBatchesAsync(nodeId, ct).ConfigureAwait(false); }
+        catch (Exception ex) when (!ct.IsCancellationRequested) { JobLog.RecoveryFailed(logger, ex); }
+
+        IReadOnlyList<string> ids = [];
+        if (scenarioHeld is not null)
         {
-            JobLog.RecoveryFailed(logger, ex);
+            try { ids = await launcher.ListTuningContainersAsync(ct).ConfigureAwait(false); }
+            catch (Exception ex) when (!ct.IsCancellationRequested) { JobLog.RecoveryFailed(logger, ex); }
         }
 
         foreach (string id in ids)
@@ -668,7 +671,7 @@ public sealed partial class ModelJobService(
             {
                 if (await registry.GetAsync(id, ct).ConfigureAwait(false) is { } saved &&
                     (nodeId is null || string.Equals(NodeOf(saved), nodeId, StringComparison.Ordinal)) &&
-                    !IsUnderTest(id, NodeOf(saved)) && !scenarioHeld.Contains(id))
+                    !IsUnderTest(id, NodeOf(saved)) && scenarioHeld?.Contains(id) == false)
                 {
                     await launcher.LaunchAsync(saved, new LaunchOptions(Force: true), ct).ConfigureAwait(false);
                     JobLog.RecoveredTuningContainer(logger, id);
@@ -896,18 +899,12 @@ public sealed partial class ModelJobService(
         }
     }
 
-    private async Task<IReadOnlyList<DeploymentProbeEvidence>> ThrowIfProbeFailedAsync(ModelDefinition model, CancellationToken ct)
+    private async Task<IReadOnlyList<DeploymentProbeEvidence>> ThrowIfProbeFailedAsync(ModelDefinition model, CancellationToken ct, bool useLaunched = false)
     {
         if (qualification is null) return [];
-        var task = ModelCapabilities.Task(model).Task switch
-        {
-            ModelTask.Embedding => DeploymentProbeTask.Embedding,
-            ModelTask.Reranking => DeploymentProbeTask.Reranking,
-            _ => DeploymentProbeTask.Chat,
-        };
-        var evidence = await qualification.ReadAsync(model.Id, ct).ConfigureAwait(false);
-        if (evidence.FirstOrDefault(e => e.Task == task) is { State: DeploymentProbeState.Failed } failure)
-            throw new InvalidOperationException($"The latest {task} probe failed for this configuration. {failure.Reason}");
+        var evidence = useLaunched ? await qualification.ReadAsync(model.Id, ct).ConfigureAwait(false)
+            : await qualification.ReadForConfigurationAsync(model, ct).ConfigureAwait(false);
+        if (DeploymentProbeEvidence.BlockingReason(model, evidence) is { } reason) throw new InvalidOperationException(reason);
         return evidence;
     }
 

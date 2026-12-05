@@ -15,9 +15,23 @@ public sealed record DeploymentProbeEvidence(
             DeploymentProbeState.Failed => false,
             _ => configured,
         };
+
+    public static string? BlockingReason(ModelDefinition model, IReadOnlyList<DeploymentProbeEvidence> evidence)
+    {
+        var task = ModelCapabilities.Task(model).Task switch
+        {
+            ModelTask.Embedding => DeploymentProbeTask.Embedding,
+            ModelTask.Reranking => DeploymentProbeTask.Reranking,
+            _ => DeploymentProbeTask.Chat,
+        };
+        return evidence.FirstOrDefault(e => e.Task == task) is { State: DeploymentProbeState.Failed } failure
+            ? $"The latest {task} probe failed for this configuration. {failure.Reason} Check the deployment and retry from Overview."
+            : null;
+    }
 }
 
 public interface IDeploymentQualification
 {
     Task<IReadOnlyList<DeploymentProbeEvidence>> ReadAsync(string modelId, CancellationToken ct = default);
+    Task<IReadOnlyList<DeploymentProbeEvidence>> ReadForConfigurationAsync(ModelDefinition model, CancellationToken ct = default) => ReadAsync(model.Id, ct);
 }

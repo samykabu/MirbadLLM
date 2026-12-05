@@ -8,6 +8,7 @@ using Microsoft.Extensions.Options;
 using MirbadLLM.Core;
 using MirbadLLM.Orchestration;
 using MirbadLLM.Orchestration.Benchmarking;
+using MirbadLLM.Orchestration.Multinode;
 using MirbadLLM.UnitTests.Benchmarking.Fakes;
 using MirbadLLM.UnitTests.Web.Fakes;
 using MirbadLLM.Web.Components.Pages;
@@ -55,7 +56,7 @@ public sealed class ModelJobServiceTests : IDisposable
     }
 
     private Harness Create(double? gpu = 2, ModelFolderInspection? inspection = null, TimeSpan? drainTimeout = null, double? free = null,
-        Func<string, NodeFitRequest, CancellationToken, Task<NodeFitResult?>>? fit = null, IRouterStats? routerStats = null)
+        Func<string, NodeFitRequest, CancellationToken, Task<NodeFitResult?>>? fit = null, IRouterStats? routerStats = null, IOwnershipStore? ownership = null)
     {
         var registry = new FakeModelRegistry().Add(Saved);
         var cluster = new FakeCluster().Running(Saved);
@@ -82,7 +83,8 @@ public sealed class ModelJobServiceTests : IDisposable
                 NodeId = node, Model = MemoryModel.Unified, FreeGiB = available, NeedGiB = request.Definition!.MemoryBudgetGiB,
                 Fits = available >= request.Definition.MemoryBudgetGiB, FitsPhysicalCapacity = true, Message = $"{available} GiB free"
             } : null)),
-            scenarioRouterStats: routerStats ?? new IdleRouter());
+            scenarioRouterStats: routerStats ?? new IdleRouter(),
+            ownership: ownership);
         return new Harness(jobs, cluster, suite, registry, maintenance, store, history);
     }
 
@@ -591,6 +593,61 @@ public sealed class ModelJobServiceTests : IDisposable
             h.Suite.ScenarioGate.TrySetResult();
             await h.Jobs.WhenIdleAsync().WaitAsync(TimeSpan.FromSeconds(5), ct);
         }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RecoveryReleasesATakenOverDeploymentAndStopsOnlyItsBenchmarkCandidate(bool tuning)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var ownership = new OwnershipStore(Options.Create(new MirbadLLMOptions { DataPath = _dataPath }));
+        var h = Create(ownership: ownership);
+        var original = Saved with { Placement = new ModelPlacement("node-a") };
+        var changed = original with { MaxModelLen = 8192 };
+        await h.Registry.UpsertAsync(changed, ct);
+        h.Cluster.Running(changed, tuning: tuning);
+        var id = Guid.NewGuid();
+        await h.Store.SaveScenarioJobAsync(new(id, new([], [], [], 1, false), [], DateTimeOffset.UtcNow,
+            "Interrupted", "Pending", "node-a", Roster: new([original], [original], [original.Id])));
+        var acquired = await ownership.TryAcquireAsync(new OwnershipRecord
+        {
+            Id = $"scenario-{id:N}-{original.Id}", ModelId = original.Id, Kind = OwnershipKind.Job,
+            Stage = "benchmark", StartedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow
+        }, ct);
+        Assert.True(acquired.Acquired);
+
+        await h.Jobs.RecoverNodeAsync("node-a", ct);
+
+        var job = Assert.Single(await h.Store.ScenarioJobsAsync(ct));
+        Assert.Equal("Operator takeover", job.Restoration);
+        Assert.Contains("changed since the reservation", job.RecoveryNote, StringComparison.Ordinal);
+        Assert.Null(await ownership.GetForModelAsync(original.Id, ct));
+        Assert.Empty(h.Cluster.Launches);
+        Assert.Equal(tuning ? ModelState.Stopped : ModelState.Ready, (await h.Cluster.GetStatusAsync(original.Id, ct)).State);
+        Assert.Equal(tuning, h.Cluster.Stops.Contains(original.Id));
+    }
+
+    [Fact]
+    public async Task WindowsTrialJournalRetriesWhenAnExternalReaderTemporarilyBlocksReplacement()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var h = Create();
+        var ct = TestContext.Current.CancellationToken;
+        var scenario = await h.Store.SaveRevisionAsync(null, "First", "First task", "One", ct);
+        var run = new ScenarioExecution(Guid.NewGuid(), scenario, Saved, DateTimeOffset.UtcNow, [], "Running");
+        await h.Store.SaveExecutionAsync(run);
+
+        Task write;
+        using (File.OpenRead(Path.Combine(_dataPath, "scenario-executions", run.Id.ToString("N") + ".json")))
+        {
+            write = h.Store.SaveExecutionAsync(run with { Status = "Completed" });
+            await Task.Delay(TimeSpan.FromMilliseconds(50), ct);
+            Assert.False(write.IsCompleted);
+        }
+
+        await write.WaitAsync(TimeSpan.FromSeconds(5), ct);
+        Assert.Equal("Completed", Assert.Single(await h.Store.ScenarioExecutionsAsync(ct)).Status);
     }
 
     [Fact]

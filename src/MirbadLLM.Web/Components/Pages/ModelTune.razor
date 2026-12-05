@@ -522,9 +522,13 @@ else if (_model is not null)
 
     private string? StartBlockedReason =>
         _job is not null ? ModelJobService.ConflictMessage(_job, JobKind.Tuning)
+        : _probeRefusal is not null ? _probeRefusal
         : _steps.Count == 0 ? "Choose at least one step."
         : _status?.State is ModelState.Starting or ModelState.Stopping ? $"Wait until the model is {(_status.State == ModelState.Starting ? "Ready" : "Stopped")}."
         : null;
+
+    private string? _probeRefusal;
+    private IDeploymentQualification? _qualification;
 
     public static string GoalName(TuningGoal goal) => goal switch
     {
@@ -762,6 +766,7 @@ else if (_model is not null)
     protected override async Task OnInitializedAsync()
     {
         _launcher = Services.GetService<IModelLauncher>();
+        _qualification = Services.GetService<IDeploymentQualification>();
         _model = await Registry.GetAsync(Id);
         if (_model is null)
         {
@@ -790,6 +795,8 @@ else if (_model is not null)
     private async Task LoadAsync()
     {
         _model = await Registry.GetAsync(Id) ?? _model;
+        _probeRefusal = _model is { } model && _qualification is { } qualification
+            ? DeploymentProbeEvidence.BlockingReason(model, await qualification.ReadForConfigurationAsync(model)) : null;
         _status = await Runtime.GetStatusAsync(Id);
         _job = Jobs.JobAffecting(_model);
         _history = await Store.ListTuningAsync(Id);
