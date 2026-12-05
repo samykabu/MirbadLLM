@@ -195,7 +195,15 @@ internal static class OllamaApi
         var definition = context.RequestServices.GetService<IModelRegistry>() is { } registry ? await registry.GetAsync(endpoint.ModelId, ct) : null;
         int contextLength = definition is null ? 0 : ModelCapabilities.MaxModelLen(definition);
         string? parameters = contextLength > 0 ? FormattableString.Invariant($"num_ctx {contextLength}") : null;
-        return Results.Json(new ShowResponse(DetailsOf(definition), new JsonObject(), CapabilitiesOf(definition, noThinking), parameters), Json);
+        var effort = definition?.DefaultReasoningEffort;
+        bool hasLevels = definition is not null && ModelCapabilities.IsChat(definition) && !noThinking && ReasoningEffort.Levels.Contains(effort);
+        JsonObject? thinking = noThinking ? new JsonObject { ["values"] = new JsonArray(false), ["default"] = false } : null;
+        if (hasLevels)
+        {
+            thinking = new JsonObject { ["values"] = JsonSerializer.SerializeToNode(ReasoningEffort.Levels), ["default"] = effort };
+        }
+
+        return Results.Json(new ShowResponse(DetailsOf(definition), new JsonObject(), CapabilitiesOf(definition, noThinking, hasLevels), parameters, thinking), Json);
     }
 
     /// <summary>
@@ -210,7 +218,7 @@ internal static class OllamaApi
         "",
         definition?.Quantization ?? "");
 
-    private static string[]? CapabilitiesOf(ModelDefinition? definition, bool noThinking)
+    private static string[]? CapabilitiesOf(ModelDefinition? definition, bool noThinking, bool hasLevels)
     {
         if (definition is null)
         {
@@ -238,7 +246,7 @@ internal static class OllamaApi
             capabilities.Add("vision");
         }
 
-        if (NoThinking.Offered(definition) && !noThinking)
+        if (hasLevels || (NoThinking.Offered(definition) && !noThinking))
         {
             capabilities.Add("thinking");
         }
@@ -292,7 +300,8 @@ internal static class OllamaApi
         [property: JsonPropertyName("details")] ModelDetails Details,
         [property: JsonPropertyName("model_info")] JsonObject ModelInfo,
         [property: JsonPropertyName("capabilities"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? Capabilities,
-        [property: JsonPropertyName("parameters"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Parameters);
+        [property: JsonPropertyName("parameters"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Parameters,
+        [property: JsonPropertyName("thinking"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] JsonObject? Thinking);
 }
 
 /// <summary>
