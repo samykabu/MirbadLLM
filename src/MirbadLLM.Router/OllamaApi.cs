@@ -195,7 +195,13 @@ internal static class OllamaApi
         var definition = context.RequestServices.GetService<IModelRegistry>() is { } registry ? await registry.GetAsync(endpoint.ModelId, ct) : null;
         int contextLength = definition is null ? 0 : ModelCapabilities.MaxModelLen(definition);
         string? parameters = contextLength > 0 ? FormattableString.Invariant($"num_ctx {contextLength}") : null;
-        return Results.Json(new ShowResponse(DetailsOf(definition), new JsonObject(), CapabilitiesOf(definition, noThinking), parameters), Json);
+        string? effort = definition is null || noThinking ? null : ModelCapabilities.ConfiguredEffort(definition);
+        JsonObject? thinking = noThinking
+            ? new() { ["values"] = new JsonArray(false), ["default"] = false }
+            : effort is not null
+                ? new() { ["values"] = JsonSerializer.SerializeToNode(ReasoningEffort.Levels), ["default"] = effort }
+                : definition is not null && NoThinking.Offered(definition) ? new() { ["values"] = new JsonArray(false, true) } : null;
+        return Results.Json(new ShowResponse(DetailsOf(definition), new JsonObject(), CapabilitiesOf(definition, !noThinking && thinking is not null), parameters, thinking), Json);
     }
 
     /// <summary>
@@ -210,7 +216,7 @@ internal static class OllamaApi
         "",
         definition?.Quantization ?? "");
 
-    private static string[]? CapabilitiesOf(ModelDefinition? definition, bool noThinking)
+    private static string[]? CapabilitiesOf(ModelDefinition? definition, bool supportsThinking)
     {
         if (definition is null)
         {
@@ -238,7 +244,7 @@ internal static class OllamaApi
             capabilities.Add("vision");
         }
 
-        if (NoThinking.Offered(definition) && !noThinking)
+        if (supportsThinking)
         {
             capabilities.Add("thinking");
         }
@@ -292,7 +298,8 @@ internal static class OllamaApi
         [property: JsonPropertyName("details")] ModelDetails Details,
         [property: JsonPropertyName("model_info")] JsonObject ModelInfo,
         [property: JsonPropertyName("capabilities"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? Capabilities,
-        [property: JsonPropertyName("parameters"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Parameters);
+        [property: JsonPropertyName("parameters"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Parameters,
+        [property: JsonPropertyName("thinking"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] JsonObject? Thinking);
 }
 
 /// <summary>
@@ -355,6 +362,30 @@ internal sealed class OllamaExchange(TimeProvider time) : IProxyRequestTranslati
         // shortcut: the parsed request and the translated body exist next to the buffered one for a moment, outside the
         // upload budget (which counts the bytes received); count them if large image requests ever press on memory.
         var translated = OllamaRequestTranslator.Translate(Route, request, name);
+        if (Route is OllamaRoute.Chat or OllamaRoute.Generate && OllamaRequestTranslator.Text(request["think"]) is { } level)
+        {
+            var endpoint = await resolver.ResolveAsync(name, ct);
+            var registry = context.RequestServices.GetService<IModelRegistry>();
+            var definition = endpoint is not null && registry is not null ? await registry.GetAsync(endpoint.ModelId, ct) : null;
+            if (endpoint is not null || NoThinking.BaseName(name) is not null)
+            {
+                bool supportsLevels = definition is not null && ModelCapabilities.ConfiguredEffort(definition) is not null &&
+                    translated.Path == OllamaRequestTranslator.ChatPath;
+                if (!supportsLevels || !ReasoningEffort.Levels.Contains(level))
+                {
+                    string valid = supportsLevels ? "low, medium, high" : "boolean true or false";
+                    await OpenAiError.WriteAsync(context, StatusCodes.Status400BadRequest,
+                        $"Thinking level '{level}' is unsupported for this request. Valid values: {valid}.", "invalid_request_error", "unsupported_parameter");
+                    return null;
+                }
+
+                if (definition!.Runtime == RuntimeKind.Mlx && translated.Body["chat_template_kwargs"] is JsonObject kwargs)
+                {
+                    translated.Body.Remove("reasoning_effort");
+                    kwargs["reasoning_effort"] = level;
+                }
+            }
+        }
         _completions = translated.Path == OllamaRequestTranslator.CompletionsPath;
         Translator = NewTranslator();
         return (translated.Path, JsonSerializer.SerializeToUtf8Bytes(translated.Body, OllamaRequestTranslator.Json));

@@ -31,7 +31,9 @@ internal static class ModelsEndpoint
                     ModelCapabilities.IsChat(m.Definition),
                     PoolingDetection.Detect(m.Definition) == PoolingMode.Embedding,
                     ModelCapabilities.ToolCalling(m.Definition),
-                    ModelCapabilities.Vision(m.Definition))))
+                    ModelCapabilities.Vision(m.Definition),
+                    PoolingDetection.Detect(m.Definition) == PoolingMode.Reranker),
+                m.Definition is null || m.IsNoThinking ? null : ModelCapabilities.ConfiguredEffort(m.Definition)))
             .ToArray();
 
         return Results.Json(new ModelListResponse("list", data));
@@ -84,11 +86,13 @@ internal static class ModelsEndpoint
         [property: JsonPropertyName("created")] long Created,
         [property: JsonPropertyName("owned_by")] string OwnedBy,
         [property: JsonPropertyName("max_model_len"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? MaxModelLen,
-        [property: JsonPropertyName("capabilities"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ModelListCapabilities? Capabilities);
+        [property: JsonPropertyName("capabilities"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ModelListCapabilities? Capabilities,
+        [property: JsonPropertyName("default_reasoning_effort"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? DefaultReasoningEffort);
 
     private sealed record ModelListCapabilities(
         [property: JsonPropertyName("chat")] bool Chat,
         [property: JsonPropertyName("embeddings")] bool Embeddings,
         [property: JsonPropertyName("tool_calling")] bool ToolCalling,
-        [property: JsonPropertyName("vision")] bool Vision);
+        [property: JsonPropertyName("vision")] bool Vision,
+        [property: JsonPropertyName("reranking"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Reranking);
 }

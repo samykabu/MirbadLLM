@@ -4,6 +4,27 @@ namespace MirbadLLM.Orchestration.Benchmarking;
 
 public sealed partial class ModelJobService
 {
+    internal static ModelDefinition ScenarioSettings(ModelDefinition model, int window)
+    {
+        if (ModelCapabilities.MaxModelLen(model) == window) return model;
+        if (model.Runtime == RuntimeKind.LlamaCpp)
+            return model with { LlamaCpp = model.LlamaCpp! with { ContextSize = window } };
+        if (model.Runtime != RuntimeKind.Sglang)
+            return model with { MaxModelLen = window };
+
+        var container = model.Container ?? throw new InvalidOperationException("Configure an SGLang container before running a context sweep.");
+        var args = new List<string>();
+        for (int i = 0; i < container.ExtraArgs.Count; i++)
+        {
+            var arg = container.ExtraArgs[i];
+            if (arg == "--context-length") i++;
+            else if (!arg.StartsWith("--context-length=", StringComparison.Ordinal)) args.Add(arg);
+        }
+        args.Add("--context-length");
+        args.Add(window.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        return model with { MaxModelLen = window, Container = container with { ExtraArgs = args } };
+    }
+
     public Task ExecuteScenariosAsync(ScenarioRevision scenario, IReadOnlyList<string> models, IReadOnlyList<int> windows,
         int repetitions, CancellationToken ct = default) =>
         ExecuteScenarioPlanAsync([scenario], models, windows, repetitions, unload: false, ct);
@@ -110,9 +131,7 @@ public sealed partial class ModelJobService
                     trials.Add(new(window, 0, null, "Skipped: unsupported context or insufficient room for output."));
                     continue;
                 }
-                var settings = model.Runtime == RuntimeKind.LlamaCpp
-                    ? model with { LlamaCpp = model.LlamaCpp! with { ContextSize = window } }
-                    : model with { MaxModelLen = window };
+                var settings = ScenarioSettings(model, window);
                 var ready = initial;
                 if (settings != model || touched || initial.State != ModelState.Ready || (unload && runningHash != await launcher.ComputeConfigHashAsync(settings, ct).ConfigureAwait(false)))
                 {
