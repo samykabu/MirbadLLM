@@ -60,12 +60,15 @@ public sealed class AlmanacPublisher(IHttpClientFactory clients, IConfiguration 
         if (response.StatusCode == HttpStatusCode.NotFound) return null;
         response.EnsureSuccessStatusCode();
         var receipt = await response.Content.ReadFromJsonAsync<PublicationReceipt>(ct).ConfigureAwait(false);
-        return receipt is {Withdrawn: 0} && Guid.TryParseExact(receipt.Id, "D", out var id) ? id : null;
+        return receipt is {Withdrawn: 0} && Guid.TryParseExact(receipt.CurrentId ?? receipt.Id, "D", out var id) ? id : null;
     }
 
-    public async Task WithdrawAsync(Guid id, CancellationToken ct = default)
+    public Task WithdrawAsync(Guid id, CancellationToken ct = default) => WithdrawAsync(id, false, ct);
+
+    public async Task WithdrawAsync(Guid id, bool allRevisions, CancellationToken ct = default)
     {
-        using var response = await SendOwnerRequestAsync(HttpMethod.Delete, id.ToString("D"), ct).ConfigureAwait(false);
+        string path = allRevisions ? $"{id:D}/revisions" : id.ToString("D");
+        using var response = await SendOwnerRequestAsync(HttpMethod.Delete, path, ct).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
     }
 
@@ -84,7 +87,9 @@ public sealed class AlmanacPublisher(IHttpClientFactory clients, IConfiguration 
         return PublishSnapshotAsync($"benchmark\n{run.ModelId}\n{run.Id}", BenchmarkPublicationPreview.CreateJson(run), ct);
     }
 
-    public async Task<Uri> PublishSnapshotAsync(string source, string json, CancellationToken ct = default)
+    public Task<Uri> PublishSnapshotAsync(string source, string json, CancellationToken ct = default) => PublishSnapshotAsync(source, json, null, ct);
+
+    public async Task<Uri> PublishSnapshotAsync(string source, string json, Guid? previous, CancellationToken ct = default)
     {
         var origin = Origin;
         string? credential = await CredentialAsync(ct).ConfigureAwait(false);
@@ -94,9 +99,11 @@ public sealed class AlmanacPublisher(IHttpClientFactory clients, IConfiguration 
         }
 
         if (Encoding.UTF8.GetByteCount(json) > 256 * 1024) throw new InvalidOperationException("Snapshot exceeds 256 KiB. Share fewer outputs.");
-        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(origin, "/api/benchmarks"));
+        string path = previous is { } prior ? $"/api/benchmarks/{prior:D}/revisions" : "/api/benchmarks";
+        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(origin, path));
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", credential);
-        var key = SHA256.HashData(Encoding.UTF8.GetBytes(source));
+        string keyMaterial = previous is { } predecessor ? $"revision\n{predecessor:D}\n{json}" : source;
+        var key = SHA256.HashData(Encoding.UTF8.GetBytes(keyMaterial));
         request.Headers.Add("Idempotency-Key", Convert.ToHexStringLower(key));
         request.Content = new StringContent(json, Encoding.UTF8, "application/json");
 
@@ -134,5 +141,5 @@ public sealed class AlmanacPublisher(IHttpClientFactory clients, IConfiguration 
         return DeploymentRecipe.Parse(recipe.GetRawText());
     }
 
-    private sealed record PublicationReceipt(string Id, int Withdrawn = 0);
+    private sealed record PublicationReceipt(string Id, int Withdrawn = 0, string? CurrentId = null);
 }

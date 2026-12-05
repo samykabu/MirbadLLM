@@ -45,6 +45,7 @@ public sealed class LegacyApiAuditFilter : IEndpointFilter
         new("POST", "/api/downloads", AuditActions.Download, Detail: "start"),
         new("DELETE", "/api/downloads/{folder}", AuditActions.Download, TargetRouteValue: "folder", Detail: "cancel"),
         new("POST", "/api/models/{id}/benchmark", AuditActions.Job, ModelRouteValue: "id", Detail: "benchmark start"),
+        new("POST", "/api/models/{id}/qualification/{task}", AuditActions.Job, ModelRouteValue: "id", TargetRouteValue: "task", Detail: "capability probe"),
         new("DELETE", "/api/benchmark", AuditActions.Job, Detail: "benchmark cancel"),
         new("POST", "/api/models/{id}/tune", AuditActions.Job, ModelRouteValue: "id", Detail: "tuning start"),
         new("DELETE", "/api/tuning", AuditActions.Job, Detail: "tuning cancel"),
@@ -118,6 +119,11 @@ public sealed class LegacyApiAuditFilter : IEndpointFilter
             _ => AuditResults.Succeeded,
         };
         string? detail = status is >= 200 and < 300 ? null : $"HTTP {status}";
+        if (result is IValueHttpResult { Value: DeploymentProbeEvidence probe })
+        {
+            outcome = AuditResults.ForProbe(probe.State);
+            detail = probe.Reason;
+        }
         await WriteAsync(http, log, Build(route, context, actor, scope, time, outcome, code, detail)).ConfigureAwait(false);
         return result;
     }

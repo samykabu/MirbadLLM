@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Net.Http.Json;
 using System.Text.Json;
+using MirbadLLM.Core;
 
 namespace MirbadLLM.Orchestration.Benchmarking;
 
@@ -57,24 +58,25 @@ public sealed partial class BenchmarkSuite
             new { model = target.ServedName, query, documents = RerankDocuments }, JsonOptions, timeout.Token).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
         var body = await response.Content.ReadFromJsonAsync<JsonElement>(JsonOptions, timeout.Token).ConfigureAwait(false);
-        if (body.ValueKind != JsonValueKind.Object || !body.TryGetProperty("results", out var results) ||
-            results.ValueKind != JsonValueKind.Array || results.GetArrayLength() != RerankDocuments.Length)
+        var results = body;
+        if (body.ValueKind == JsonValueKind.Object) body.TryGetProperty("results", out results);
+        if (results.ValueKind != JsonValueKind.Array || results.GetArrayLength() != RerankDocuments.Length)
             throw new InvalidDataException("Expected one rerank result per document.");
 
         var seen = new HashSet<int>();
-        int relevantRank = 0;
-        double previousScore = double.PositiveInfinity;
+        var scores = new List<(int Index, double Score)>();
+        string scoreField = target.Runtime == RuntimeKind.Sglang ? "score" : "relevance_score";
         foreach (var result in results.EnumerateArray())
         {
             if (result.ValueKind != JsonValueKind.Object || !result.TryGetProperty("index", out var id) || id.ValueKind != JsonValueKind.Number ||
                 !id.TryGetInt32(out int index) || index < 0 || index >= RerankDocuments.Length || !seen.Add(index) ||
-                !result.TryGetProperty("relevance_score", out var score) || score.ValueKind != JsonValueKind.Number ||
-                !score.TryGetDouble(out double value) || !double.IsFinite(value) || value > previousScore)
-                throw new InvalidDataException("Rerank results must contain distinct document indices and finite scores in descending order.");
-            if (index == relevant) relevantRank = seen.Count;
-            previousScore = value;
+                !result.TryGetProperty(scoreField, out var score) || score.ValueKind != JsonValueKind.Number ||
+                !score.TryGetDouble(out double value) || !double.IsFinite(value))
+                throw new InvalidDataException("Rerank results must contain distinct document indices and finite scores.");
+            scores.Add((index, value));
         }
 
+        int relevantRank = 1 + scores.OrderByDescending(x => x.Score).TakeWhile(x => x.Index != relevant).Count();
         return new(query, Stopwatch.GetElapsedTime(started).TotalSeconds, relevantRank);
     }
 }

@@ -178,8 +178,15 @@ public static class AuditResults
     /// <summary>Accepted; the outcome follows asynchronously (an agent operation).</summary>
     public const string Accepted = "accepted";
 
-    /// <summary>Outcome could not be verified (host-service <c>outcome_unknown</c>).</summary>
+    /// <summary>Outcome could not be verified (including inconclusive capability probes).</summary>
     public const string Unknown = "unknown";
+
+    public static string ForProbe(DeploymentProbeState state) => state switch
+    {
+        DeploymentProbeState.Supported => Succeeded,
+        DeploymentProbeState.Failed => Failed,
+        _ => Unknown,
+    };
 }
 
 /// <summary>A read of recent audit lines (node detail "Recent commands", design §12.1).</summary>

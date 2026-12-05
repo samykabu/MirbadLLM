@@ -49,6 +49,7 @@ public sealed class RouterChatClient(
         }
 
         var endpoint = await resolver.ResolveAsync(request.ServedName, ct);
+        using var waiting = endpoint is null ? null : stats.BeginWaiting(endpoint.ServedName);
         if (endpoint is not null)
         {
             await ThrowIfPausedAsync(endpoint.ModelId, ct);
@@ -69,6 +70,7 @@ public sealed class RouterChatClient(
         };
 
         stats.RequestStarted(endpoint.ServedName);
+        waiting?.Dispose();
         var failed = true;
         HttpResponseMessage? response = null;
         try
@@ -99,6 +101,7 @@ public sealed class RouterChatClient(
         ChatRequest request, AgentEndpointResolver agent, [EnumeratorCancellation] CancellationToken ct)
     {
         var route = await agent.ResolveRouteAsync(request.ServedName, ct);
+        using var waiting = route.ModelId is null ? null : stats.BeginWaiting(route.ServedName);
         if (route.ModelId is { } pausedCandidate)
         {
             await ThrowIfPausedAsync(pausedCandidate, ct);
@@ -129,6 +132,7 @@ public sealed class RouterChatClient(
         };
 
         stats.RequestStarted(route.ServedName);
+        waiting?.Dispose();
         var failed = true;
         HttpResponseMessage? response = null;
         try

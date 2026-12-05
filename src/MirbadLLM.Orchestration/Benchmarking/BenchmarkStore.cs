@@ -169,7 +169,20 @@ public sealed partial class BenchmarkStore(IOptions<MirbadLLMOptions> options)
             await JsonSerializer.SerializeAsync(stream, value, JsonOptions, ct).ConfigureAwait(false);
         }
 
-        File.Move(temp, path, overwrite: true);
+        for (int attempt = 0; ; attempt++)
+        {
+            try
+            {
+                File.Move(temp, path, overwrite: true);
+                return;
+            }
+            catch (Exception ex) when (OperatingSystem.IsWindows() && attempt < 4 &&
+                (ex is UnauthorizedAccessException || ex is IOException && (ex.HResult & 0xffff) is 5 or 32 or 33))
+            {
+                // Windows scanners and older readers may briefly hold the destination open without delete sharing.
+                await Task.Delay(TimeSpan.FromMilliseconds(25 * (1 << attempt)), ct).ConfigureAwait(false);
+            }
+        }
     }
 
     private static async Task<IReadOnlyList<T>> ReadAllAsync<T>(string directory, CancellationToken ct)
@@ -184,7 +197,7 @@ public sealed partial class BenchmarkStore(IOptions<MirbadLLMOptions> options)
         {
             try
             {
-                await using var stream = File.OpenRead(file);
+                await using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
                 var item = await JsonSerializer.DeserializeAsync<T>(stream, JsonOptions, ct).ConfigureAwait(false);
                 if (item is not null)
                 {

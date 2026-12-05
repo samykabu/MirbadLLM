@@ -7,9 +7,10 @@
     <pre tabindex="0" aria-label="Public snapshot JSON">@Json</pre>
     <div class="snapshot-actions">
     @if (_link is not null) { <a href="@_link">Open publication</a> }
+    else if (AllowRevisions && _currentId.HasValue) { <button class="btn btn-primary" disabled="@_busy" @onclick="PublishAsync">Publish as a new revision</button><p>Earlier versions remain available at their own links.</p> }
     else if (_configured) { <button class="btn btn-primary" disabled="@_busy" @onclick="PublishAsync">Publish to Model Almanac</button> }
     else { <p>Configure the publisher credential on this instance to publish.</p> }
-    @if (_configured) { <AlmanacWithdrawal Source="@Source" /> }
+    @if (_configured) { <AlmanacWithdrawal Source="@Source" AllRevisions="@AllowRevisions" PublicationChecked="Checked" /> }
     </div>
     @if (_message is not null) { <p role="alert">@_message</p> }
     </div>
@@ -17,6 +18,9 @@
 @code {
     [Parameter, EditorRequired] public string Source { get; set; } = "";
     [Parameter, EditorRequired] public string Json { get; set; } = "";
+    [Parameter] public bool AllowRevisions { get; set; }
+    private Guid? _currentId;
+    private void Checked(Guid? id) { _currentId = id; _link = null; }
     private Uri? _link;
     private bool _busy, _configured;
     protected override async Task OnInitializedAsync() => _configured = await Publisher.IsConfiguredAsync();
@@ -25,7 +29,7 @@
     {
         if (_busy) return;
         _busy = true; _message = null;
-        try { _link = await Publisher.PublishSnapshotAsync(Source, Json); }
+        try { _link = await Publisher.PublishSnapshotAsync(Source, Json, AllowRevisions ? _currentId : null); }
         catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or OperationCanceledException or System.Text.Json.JsonException)
         { _message = ex.Message; }
         finally { _busy = false; }

@@ -6,7 +6,7 @@ public sealed partial class ModelJobService
 {
     internal static ModelDefinition ScenarioSettings(ModelDefinition model, int window)
     {
-        if (ModelCapabilities.MaxModelLen(model) == window) return model;
+        if (model.Runtime != RuntimeKind.Sglang && ModelCapabilities.MaxModelLen(model) == window) return model;
         if (model.Runtime == RuntimeKind.LlamaCpp)
             return model with { LlamaCpp = model.LlamaCpp! with { ContextSize = window } };
         if (model.Runtime != RuntimeKind.Sglang)
@@ -14,12 +14,31 @@ public sealed partial class ModelJobService
 
         var container = model.Container ?? throw new InvalidOperationException("Configure an SGLang container before running a context sweep.");
         var args = new List<string>();
+        int occurrences = 0;
+        bool hasLegacyLine = false;
         for (int i = 0; i < container.ExtraArgs.Count; i++)
         {
             var arg = container.ExtraArgs[i];
-            if (arg == "--context-length") i++;
-            else if (!arg.StartsWith("--context-length=", StringComparison.Ordinal)) args.Add(arg);
+            var parts = arg.AsSpan().Trim();
+            if (parts.SequenceEqual("--context-length"))
+            {
+                occurrences++;
+                hasLegacyLine |= arg != "--context-length";
+                if (i + 1 < container.ExtraArgs.Count && !container.ExtraArgs[i + 1].TrimStart().StartsWith('-')) i++;
+            }
+            else if (parts.StartsWith("--context-length=", StringComparison.Ordinal))
+            {
+                occurrences++;
+                hasLegacyLine |= arg != arg.TrimStart();
+            }
+            else if (parts.StartsWith("--context-length", StringComparison.Ordinal) && parts.Length > 16 && char.IsWhiteSpace(parts[16]))
+            {
+                occurrences++;
+                hasLegacyLine = true;
+            }
+            else args.Add(arg);
         }
+        if (occurrences == 1 && !hasLegacyLine && ModelCapabilities.SglangContextLength(model) == window) return model;
         args.Add("--context-length");
         args.Add(window.ToString(System.Globalization.CultureInfo.InvariantCulture));
         return model with { MaxModelLen = window, Container = container with { ExtraArgs = args } };
@@ -52,6 +71,7 @@ public sealed partial class ModelJobService
             ct.ThrowIfCancellationRequested();
             var node = NodeOf(model);
             ThrowIfBusy(node, JobKind.Benchmark, model.Id);
+            var qualifiedEvidence = await ThrowIfProbeFailedAsync(model, ct).ConfigureAwait(false);
             var job = await BeginAsync(JobKind.Benchmark, model, node, jobOptions.DefaultBenchmarkDuration, null, ct).ConfigureAwait(false);
             var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             async Task RunModelAsync()
@@ -65,7 +85,8 @@ public sealed partial class ModelJobService
                     foreach (var scenario in scenarios)
                     {
                         var preset = usePresetProtocol ? ScenarioCatalog.Find(scenario.Id) : null;
-                        var run = await RunScenarioWindowsAsync(job, model, scenario, preset?.RecommendedWindows ?? windows, preset is null ? repetitions : 3, unload && !wasReady).ConfigureAwait(false);
+                        var run = await RunScenarioWindowsAsync(job, model, scenario, preset?.RecommendedWindows ?? windows,
+                            preset is null ? repetitions : 3, unload && !wasReady, qualifiedEvidence: qualifiedEvidence).ConfigureAwait(false);
                         pending.Add(run);
                         job.Cts.Token.ThrowIfCancellationRequested();
                         if (run.Status is "Restore required" or "Failed") throw new InvalidOperationException(run.Note ?? run.Status);
@@ -97,7 +118,8 @@ public sealed partial class ModelJobService
         (preset is null || window > preset.OutputLimit) && (model.AdvertisedContext is not > 0 || window <= model.AdvertisedContext);
 
     private async Task<ScenarioExecution> RunScenarioWindowsAsync(JobState job, ModelDefinition model, ScenarioRevision scenario,
-        IReadOnlyList<int> windows, int repetitions, bool unload, Func<Task>? beforeLaunch = null, Guid? batchId = null)
+        IReadOnlyList<int> windows, int repetitions, bool unload, Func<Task>? beforeLaunch = null, Guid? batchId = null,
+        IReadOnlyList<DeploymentProbeEvidence>? qualifiedEvidence = null)
     {
         var ct = job.Cts.Token;
         var trials = new List<ScenarioTrial>();
@@ -107,9 +129,13 @@ public sealed partial class ModelJobService
         try
         {
             await store.SaveExecutionAsync(run).ConfigureAwait(false);
-            if (scenario.Inputs?.Any(ScenarioInputs.RequiresVision) == true && !ModelCapabilities.Vision(model))
+            if (scenario.Inputs?.Any(ScenarioInputs.RequiresVision) == true && !DeploymentProbeEvidence.Offers(
+                qualifiedEvidence ?? [], DeploymentProbeTask.Vision, ModelCapabilities.Vision(model)))
             {
-                run = run with { Status = "Skipped", Note = "This scenario requires a vision model." };
+                var vision = qualifiedEvidence?.FirstOrDefault(e => e.Task == DeploymentProbeTask.Vision);
+                var note = vision?.State == DeploymentProbeState.Failed
+                    ? $"The latest vision probe failed. {vision.Reason}" : "This scenario requires a vision model.";
+                run = run with { Status = "Skipped", Note = note };
                 return run with { FinishedAt = _time.GetUtcNow() };
             }
             var initial = await runtime.GetStatusAsync(model.Id, ct).ConfigureAwait(false);
@@ -230,15 +256,20 @@ public sealed partial class ModelJobService
         if (saved is null || NodeOf(saved) != NodeOf(run.Model) ||
             await launcher.ComputeConfigHashAsync(saved, ct).ConfigureAwait(false) != await launcher.ComputeConfigHashAsync(run.Model, ct).ConfigureAwait(false))
         {
-            await store.SaveExecutionAsync(run with { Status = "Restore required", FinishedAt = _time.GetUtcNow(),
+            await store.SaveExecutionAsync(run with { Status = "Restore required", FinishedAt = _time.GetUtcNow(), RestorePending = false,
                 Note = "Deployment changed since the interrupted sweep. Review its current configuration." }).ConfigureAwait(false);
             return;
         }
         if (run.UnloadAfterJob)
         {
-            await runtime.StopAsync(saved.Id, ct).ConfigureAwait(false);
+            if ((await launcher.ListTuningContainersAsync(ct).ConfigureAwait(false)).Contains(saved.Id, StringComparer.Ordinal))
+            {
+                await runtime.StopAsync(saved.Id, ct).ConfigureAwait(false);
+                if ((await runtime.GetStatusAsync(saved.Id, ct).ConfigureAwait(false)).State != ModelState.Stopped)
+                    throw new InvalidOperationException("The interrupted scenario candidate is still loaded.");
+            }
             await store.SaveExecutionAsync(run with { RestorePending = false, FinishedAt = run.FinishedAt ?? _time.GetUtcNow(),
-                Status = run.FinishedAt.HasValue ? run.Status : "Interrupted" }).ConfigureAwait(false);
+                Status = run.FinishedAt.HasValue && run.Status != "Restore required" ? run.Status : "Interrupted" }).ConfigureAwait(false);
             return;
         }
         if (!await BaselineIsRunningAsync(saved, ct).ConfigureAwait(false))

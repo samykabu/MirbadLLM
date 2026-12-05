@@ -1,6 +1,10 @@
 using Bunit;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using MirbadLLM.Core;
+using MirbadLLM.Orchestration.Benchmarking;
+using MirbadLLM.UnitTests.Benchmarking.Fakes;
 using MirbadLLM.UnitTests.Web.Fakes;
 using MirbadLLM.Web.Components.Pages;
 using MirbadLLM.Web.Components.Ui;
@@ -29,6 +33,80 @@ public sealed class ModelWorkspaceTests
         ctx.Services.AddSingleton<IModelRegistry>(new FakeModelRegistry(models));
         ctx.Services.AddSingleton<IModelRuntime>(runtime);
         return ctx;
+    }
+
+    [Fact]
+    public async Task OverviewChecksChatOnlyOnClickAndShowsCheckedResult()
+    {
+        var ct = Xunit.TestContext.Current.CancellationToken;
+        var path = Directory.CreateTempSubdirectory("mirbad-qualification-ui-");
+        try
+        {
+            var runtime = new FakeModelRuntime();
+            runtime.SetStatus(new ModelStatus(Alpha.Id, ModelState.Ready));
+            using var ctx = MakeContext(runtime, Alpha);
+            var registry = new FakeModelRegistry([Alpha]);
+            var cluster = new FakeCluster().Running(Alpha);
+            using var handler = new ChatProbeHandler();
+            using var http = new HttpClient(handler, disposeHandler: false);
+            var store = new BenchmarkStore(Options.Create(new MirbadLLMOptions { DataPath = path.FullName }));
+            ctx.Services.AddSingleton(new DeploymentQualificationService(registry, cluster, cluster, new ProbeTargets(http), store, new MaintenanceModeService(), TimeProvider.System));
+            var admin = new ProbeAdmin();
+            ctx.Services.AddSingleton<IAdminReauthenticator>(admin);
+            var cut = ctx.Render<ModelOverview>(p => p.Add(x => x.Id, Alpha.Id));
+
+            Assert.Contains("Unverified", cut.Find("[data-testid=capability-chat]").TextContent, StringComparison.Ordinal);
+            Assert.Equal(0, handler.Requests);
+            await cut.Find("[data-testid=check-chat-support]").ClickAsync(new MouseEventArgs());
+            Assert.Contains("Sign in", cut.Find("[data-testid=capability-error]").TextContent, StringComparison.Ordinal);
+            Assert.Equal(0, handler.Requests);
+            admin.Outcome = AdminReauthOutcome.Verified;
+            Task? click = null;
+            await cut.InvokeAsync(() => { click = cut.Find("[data-testid=check-chat-support]").ClickAsync(new MouseEventArgs()); });
+            await handler.Entered.Task.WaitAsync(Wait, ct);
+            cut.WaitForAssertion(() => Assert.True(cut.Find("[data-testid=check-chat-support]").HasAttribute("disabled")), Wait);
+
+            handler.Continue.TrySetResult();
+            await click!;
+            var evidence = cut.Find("[data-testid=capability-chat]");
+            Assert.Contains("Supported", evidence.TextContent, StringComparison.Ordinal);
+            Assert.NotNull(evidence.QuerySelector("time[datetime]"));
+            Assert.Equal(1, handler.Requests);
+        }
+        finally { path.Delete(recursive: true); }
+    }
+
+    private sealed class ProbeAdmin : IAdminReauthenticator
+    {
+        public bool LoginEnabled => true;
+        public AdminReauthOutcome Outcome { get; set; } = AdminReauthOutcome.LoginRequired;
+        public AdminReauthOutcome Verify(System.Security.Claims.ClaimsPrincipal? user) => Outcome;
+    }
+
+    private sealed class ProbeTargets(HttpClient client) : IBenchmarkTargetResolver
+    {
+        public Task<BenchmarkEndpoint> ResolveAsync(string modelId, ModelStatus status, CancellationToken ct = default) =>
+            Task.FromResult(new BenchmarkEndpoint(new Uri("http://fake-runtime/"), BenchmarkDataPaths.Direct));
+
+        public HttpClient GetClient(Uri baseUri) => client;
+    }
+
+    private sealed class ChatProbeHandler : HttpMessageHandler
+    {
+        public TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Continue { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public int Requests { get; private set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Requests++;
+            Entered.TrySetResult();
+            await Continue.Task.WaitAsync(cancellationToken);
+            return new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+            {
+                Content = new StringContent("""{"choices":[{"message":{"content":"OK"}}]}"""),
+            };
+        }
     }
 
     [Fact]

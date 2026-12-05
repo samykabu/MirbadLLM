@@ -298,6 +298,7 @@ public static class ServiceCollectionExtensions
             interval: null,
             sp.GetRequiredService<ILogger<NodeRegistrySync>>()));
 
+        services.TryAddSingleton<ScenarioAdmissions>();
         services.AddSingleton(sp => new RemoteModelRuntime(
             sp.GetRequiredService<IModelRegistry>(),
             sp.GetRequiredService<INodeRegistry>(),
@@ -312,7 +313,7 @@ public static class ServiceCollectionExtensions
             // the number the operator was shown and the GGUF read is usually already cached (MN-239-17, item 12).
             sp.GetRequiredService<PlacementFit>(),
             sp.GetRequiredService<ModelRecoveryState>(),
-            sp.GetService<ITokenStore>()));
+            sp.GetService<ITokenStore>(), scenarioAdmissions: sp.GetRequiredService<ScenarioAdmissions>()));
         services.AddSingleton<IModelRuntime>(sp => sp.GetRequiredService<RemoteModelRuntime>());
         services.AddSingleton<IModelLauncher>(sp => sp.GetRequiredService<RemoteModelRuntime>());
 
@@ -380,6 +381,8 @@ public static class ServiceCollectionExtensions
             sp.GetRequiredService<TimeProvider>(),
             new AgentJobTargetsOptions { CoLocatedNodeIds = coLocatedBootstrapNode ? [BootstrapNodeId(sp)] : [] }));
         services.AddSingleton<IBenchmarkTargetResolver>(sp => sp.GetRequiredService<AgentJobTargets>());
+        services.AddSingleton<DeploymentQualificationService>();
+        services.AddSingleton<IDeploymentQualification>(sp => sp.GetRequiredService<DeploymentQualificationService>());
         services.AddSingleton<IGpuIdleSampler>(sp => sp.GetRequiredService<AgentJobTargets>());
         services.AddSingleton<IJobRecoveryGate>(sp => sp.GetRequiredService<AgentJobTargets>());
         services.AddSingleton<IBenchmarkProvenanceSource>(sp => new NodeBenchmarkProvenanceSource(
@@ -426,10 +429,11 @@ public static class ServiceCollectionExtensions
                     sp.GetRequiredService<IAgentClientFactory>(), sp.GetRequiredService<ILogger<ModelJobService>>(), node, model),
                 scenarioFit: sp.GetRequiredService<PlacementFit>().CheckAsync,
                 scenarioRouterStats: sp.GetService<IRouterStats>(),
-                scenarioRecoveryGate: sp.GetRequiredService<IJobRecoveryGate>());
+                scenarioRecoveryGate: sp.GetRequiredService<IJobRecoveryGate>(),
+                qualification: sp.GetRequiredService<IDeploymentQualification>(), scenarioAdmissions: sp.GetRequiredService<ScenarioAdmissions>());
         });
         services.AddSingleton<IHostedService>(sp => new ModelJobRecoveryService(
-            sp.GetRequiredService<ModelJobService>(), sp.GetRequiredService<IJobRecoveryGate>()));
+            sp.GetRequiredService<ModelJobService>(), sp.GetRequiredService<IJobRecoveryGate>(), logger: sp.GetRequiredService<ILogger<ModelJobRecoveryService>>()));
     }
 
     /// <summary>

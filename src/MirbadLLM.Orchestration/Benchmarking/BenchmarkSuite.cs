@@ -874,8 +874,20 @@ public sealed partial class BenchmarkSuite(
         }
         bool vision = inputs.Any(i => i.ImageUrl is not null);
         if (!vision && inputs.Count > 0) prompt += "\n\n" + string.Join("\n\n", inputs.Select(i=>i.Text));
-        var response = await StreamOnceAsync(target, prompt, outputLimit ?? Math.Min(target.MaxModelLen / 2, 2048), ct, output: output, parts: vision ? parts : null).ConfigureAwait(false);
-        return new ScenarioSample(response.TotalSeconds, response.FirstToken, response.ReportedInput, response.ReportedOutput, output.ToString(), response.FinishReason);
+        int maxTokens = outputLimit ?? Math.Min(target.MaxModelLen / 2, 2048);
+        // Fingerprint the actual fixture before timing. Include selected text and raster inputs.
+        var fixture = JsonSerializer.SerializeToUtf8Bytes(new { prompt, parts = vision ? parts : null, maxTokens, temperature = 0, thinking = false });
+        string hash = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(fixture));
+        var start = _time.GetUtcNow();
+        var response = await StreamOnceAsync(target, prompt, maxTokens, ct, output: output, parts: vision ? parts : null).ConfigureAwait(false);
+        var noise = await EvaluateNoiseAsync(target, [new RunWindow(start, _time.GetUtcNow())], ct).ConfigureAwait(false);
+        var window = noise.Windows.Single();
+        bool observedContention = window.OtherMax > 0 || window.OtherServed || window.SameMax > 1;
+        return new ScenarioSample(response.TotalSeconds, response.FirstToken, response.ReportedInput, response.ReportedOutput, output.ToString(), response.FinishReason)
+        {
+            FixtureHash = hash,
+            Noisy = observedContention ? true : noise.Unknown.Count == 0 && target.Scope is not null ? false : null,
+        };
     }
 
     private async Task<RequestSample> StreamOnceAsync(BenchmarkTarget target, string prompt, int maxTokens, CancellationToken ct, string? system = null, StringBuilder? output = null, List<object>? parts = null)

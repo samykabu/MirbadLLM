@@ -501,12 +501,19 @@ else
                         <FieldHelp Label="Served name" For="field-served-name" Help="@ModelFieldHelp.ServedName" />
                         <InputText class="form-control" id="field-served-name" @bind-Value="_model.ServedName" data-testid="field-served-name" autocomplete="off" spellcheck="false"
                                    aria-describedby="field-served-name-error" />
+                        @if (ModelCapabilities.CanConfigureEffort(_runtime))
+                        {
                         <label>Default reasoning effort for chat requests
                             <InputSelect class="form-select" @bind-Value="_model.DefaultReasoningEffort"><option value="">Runtime default</option>
                                 @foreach (var level in ReasoningEffort.Levels) { <option value="@level">@level</option> }
                             </InputSelect>
                         </label>
                         <small>Requires a checkpoint or chat template that supports effort levels.</small>
+                        }
+                        @if (_original is not null && ModelCapabilities.Task(_original) is { State: QualificationState.Conflicting } qualification)
+                        {
+                            <small class="muted">@qualification.Reason</small>
+                        }
                         <label>Almanac model family (optional)<InputText class="form-control" maxlength="120" @bind-Value="_model.AlmanacFamily" placeholder="Gemma 3 12B" /></label>
                         <label>Advertised maximum context in tokens (if known)<InputNumber class="form-control" @bind-Value="_model.AdvertisedContext" /></label>
                         <div id="field-served-name-error"><ValidationMessage For="() => _model.ServedName" /></div>

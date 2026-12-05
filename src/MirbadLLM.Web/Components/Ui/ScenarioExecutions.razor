@@ -6,7 +6,7 @@
     @foreach (var run in Runs.OrderByDescending(r => r.StartedAt))
     {
         <details @key="run.Id" id="@($"run-{run.Id}")">
-            <summary>@run.Scenario.Title · @run.Model.ServedName · @(run.FinishedAt is null && !Jobs.Running.Any(j => j.ModelId == run.Model.Id) ? "Interrupted" : run.Status) · @UiFormat.RunTime(run.StartedAt)</summary>
+            <summary>@run.Scenario.Title · @run.Model.ServedName · @Status(run) · @UiFormat.RunTime(run.StartedAt)</summary>
             <p>@run.Note</p><pre>@run.Scenario.Prompt</pre>
             @foreach (var group in run.Trials.Where(t => t.Sample != null).GroupBy(t => t.Window))
             {
@@ -47,6 +47,10 @@
         var key = (id, trial.Window, trial.Repetition);
         _shownPrompt = _shownPrompt == key ? null : key;
     }
+    private string Status(ScenarioExecution run) => run.FinishedAt is null &&
+        !(run.JobId is { } plan ? Jobs.IsScenarioPlanRunning(plan) : Jobs.Running.Any(j => j.ModelId == run.Model.Id))
+        ? "Interrupted" : run.Status;
+
     private static string Timing(IEnumerable<double?> values)
     {
         var times = values.OfType<double>().Order().ToArray();
