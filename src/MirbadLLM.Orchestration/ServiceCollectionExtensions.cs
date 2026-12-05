@@ -423,7 +423,10 @@ public static class ServiceCollectionExtensions
                 nodeScopedPolicy: sp.GetRequiredService<NodeScopedMaintenancePolicy>(),
                 // A llama.cpp model's GGUF header for its tuning candidates' memory checks (MN-225); never called for vLLM.
                 inspectGguf: (node, model) => InspectRemoteGguf(
-                    sp.GetRequiredService<IAgentClientFactory>(), sp.GetRequiredService<ILogger<ModelJobService>>(), node, model));
+                    sp.GetRequiredService<IAgentClientFactory>(), sp.GetRequiredService<ILogger<ModelJobService>>(), node, model),
+                scenarioFit: sp.GetRequiredService<PlacementFit>().CheckAsync,
+                scenarioRouterStats: sp.GetService<IRouterStats>(),
+                scenarioRecoveryGate: sp.GetRequiredService<IJobRecoveryGate>());
         });
         services.AddSingleton<IHostedService>(sp => new ModelJobRecoveryService(
             sp.GetRequiredService<ModelJobService>(), sp.GetRequiredService<IJobRecoveryGate>()));

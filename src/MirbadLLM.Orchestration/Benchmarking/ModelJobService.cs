@@ -133,7 +133,10 @@ public sealed partial class ModelJobService(
     Func<string, string, ModelFolderInspection?>? inspectOnNode = null,
     IBenchmarkProvenanceSource? provenance = null,
     NodeScopedMaintenancePolicy? nodeScopedPolicy = null,
-    Func<string, ModelDefinition, GgufSummary?>? inspectGguf = null)
+    Func<string, ModelDefinition, GgufSummary?>? inspectGguf = null,
+    Func<string, NodeFitRequest, CancellationToken, Task<NodeFitResult?>>? scenarioFit = null,
+    IRouterStats? scenarioRouterStats = null,
+    IJobRecoveryGate? scenarioRecoveryGate = null)
 {
     /// <summary>
     /// The configuration key of the node-scoped maintenance switch (default off), the same key the router binds
@@ -144,6 +147,7 @@ public sealed partial class ModelJobService(
     private readonly MirbadLLMOptions _options = options.Value;
     private readonly IBenchmarkTargetResolver _targets = targets ?? throw new ArgumentNullException(nameof(targets));
     private readonly TimeProvider _time = timeProvider ?? TimeProvider.System;
+    private readonly bool _allowScenarioPauses = limits?.AllowScenarioPauses ?? true;
     private readonly int _maxConcurrent = Math.Max(1, (limits ?? new JobOptions()).MaxConcurrent);
     private readonly string _bootstrapNodeId = string.IsNullOrEmpty(bootstrapNodeId) ? RegistryMigrationOptions.DefaultBootstrapNodeId : bootstrapNodeId;
     private readonly Lock _gate = new();
@@ -532,6 +536,11 @@ public sealed partial class ModelJobService(
         lock (_gate)
         {
             bool any = false;
+            if (kind is null or JobKind.Benchmark)
+            {
+                foreach (var stop in _scenarioJobs.Values) stop.Cancel();
+                any = _scenarioJobs.Count > 0;
+            }
             foreach (var job in _jobs.Values.Where(j => kind is null || j.Kind == kind))
             {
                 CancelLocked(job);
@@ -631,6 +640,11 @@ public sealed partial class ModelJobService(
 
     private async Task RecoverOnceAsync(string? nodeId, CancellationToken ct)
     {
+        await RecoverScenarioBatchesAsync(nodeId, ct).ConfigureAwait(false);
+        var scenarioHeld = (await store.ScenarioJobsAsync(ct).ConfigureAwait(false))
+            .Where(b => b.Roster is not null).SelectMany(b => b.Roster!.Controlled).Select(m => m.Id)
+            .Concat((await store.ScenarioExecutionsAsync(ct).ConfigureAwait(false)).Where(r => r.RestorePending).Select(r => r.Model.Id))
+            .ToHashSet(StringComparer.Ordinal);
         IReadOnlyList<string> ids;
         try
         {
@@ -648,7 +662,7 @@ public sealed partial class ModelJobService(
             {
                 if (await registry.GetAsync(id, ct).ConfigureAwait(false) is { } saved &&
                     (nodeId is null || string.Equals(NodeOf(saved), nodeId, StringComparison.Ordinal)) &&
-                    !IsUnderTest(id))
+                    !IsUnderTest(id, NodeOf(saved)) && !scenarioHeld.Contains(id))
                 {
                     await launcher.LaunchAsync(saved, new LaunchOptions(Force: true), ct).ConfigureAwait(false);
                     JobLog.RecoveredTuningContainer(logger, id);
@@ -672,11 +686,11 @@ public sealed partial class ModelJobService(
     }
 
     /// <summary>True when a job of this process runs on <paramref name="modelId"/> (its candidate is not stale).</summary>
-    private bool IsUnderTest(string modelId)
+    private bool IsUnderTest(string modelId, string? nodeId = null)
     {
         lock (_gate)
         {
-            return _jobs.Values.Any(j => string.Equals(j.ModelId, modelId, StringComparison.Ordinal));
+            return _jobs.Values.Any(j => j.ModelId == modelId || (j.ScenarioReservation && j.NodeId == nodeId));
         }
     }
 
@@ -692,7 +706,7 @@ public sealed partial class ModelJobService(
         {
             foreach (var record in await ownership.ListAsync(ct).ConfigureAwait(false))
             {
-                if (record.Kind != OwnershipKind.Job || HoldsRecord(record.Id))
+                if (record.Kind != OwnershipKind.Job || record.Id.StartsWith("scenario-", StringComparison.Ordinal) || HoldsRecord(record.Id))
                 {
                     continue;
                 }
@@ -916,7 +930,7 @@ public sealed partial class ModelJobService(
     /// Reserves the node (one job per node, the global limit), takes the model's ownership record when a store is
     /// composed, then opens the node's maintenance window. A refusal leaves nothing behind.
     /// </summary>
-    private async Task<JobState> BeginAsync(JobKind kind, ModelDefinition saved, string nodeId, TimeSpan estimate, TuningGoal? goal, CancellationToken ct)
+    private async Task<JobState> BeginAsync(JobKind kind, ModelDefinition saved, string nodeId, TimeSpan estimate, TuningGoal? goal, CancellationToken ct, bool scenarioReservation = false)
     {
         // Decided before anything is reserved, so a refusal or a cancellation here leaves nothing behind (D101).
         bool scoped = nodeScopedMaintenance;
@@ -938,13 +952,15 @@ public sealed partial class ModelJobService(
         lock (_gate)
         {
             ThrowIfBusyLocked(nodeId, kind, saved.Id);
-            job = new JobState(Guid.NewGuid().ToString("N"), kind, saved.Id, nodeId, now, now + estimate, goal);
+            job = new JobState(Guid.NewGuid().ToString("N"), kind, saved.Id, nodeId, now, now + estimate, goal) { ScenarioReservation = scenarioReservation };
             _jobs[nodeId] = job;
         }
 
         try
         {
-            await AcquireOwnershipAsync(job, saved, now, ct).ConfigureAwait(false);
+            if ((await store.ScenarioJobsAsync(ct).ConfigureAwait(false)).Any(b => b.NodeId == nodeId && b.Roster is not null))
+                throw new InvalidOperationException($"A benchmark on {nodeId} is awaiting serving-set recovery.");
+            if (!scenarioReservation) await AcquireOwnershipAsync(job, saved, now, ct).ConfigureAwait(false);
         }
         catch
         {
@@ -960,7 +976,8 @@ public sealed partial class ModelJobService(
             throw;
         }
 
-        maintenance.Enter(new MaintenanceState(job.JobId, KindName(kind), saved.Id, now, now + estimate, scoped ? nodeId : null));
+        if (!scenarioReservation)
+            maintenance.Enter(new MaintenanceState(job.JobId, KindName(kind), saved.Id, now, now + estimate, scoped ? nodeId : null));
         return job;
     }
 
@@ -1625,7 +1642,7 @@ public sealed partial class ModelJobService(
 
                 var wait = jobOptions.OtherModelStartWait ?? _options.StartupTimeout;
                 Update(job, j => j.Phase = $"Waiting for {other} to finish starting");
-                if (!await WaitForOtherModelsAsync(job.ModelId, job.NodeId, wait, ct).ConfigureAwait(false))
+                if (!await WaitForOtherModelsAsync(settings.Id, job.NodeId, wait, ct).ConfigureAwait(false))
                 {
                     return (string.Create(CultureInfo.InvariantCulture,
                         $"Not started: {other} was still starting after {wait.TotalMinutes:0.#} min, so this candidate was skipped."), false);
@@ -1775,7 +1792,7 @@ public sealed partial class ModelJobService(
     /// the candidate start timeout) until it is Ready and report when it isn't; stop it if it was not running before.
     /// Not cancellable.
     /// </summary>
-    private async Task<string?> RestoreAsync(string modelId, ModelDefinition saved, bool wasRunning)
+    private async Task<string?> RestoreAsync(string modelId, ModelDefinition saved, bool wasRunning, bool force = true)
     {
         try
         {
@@ -1796,14 +1813,14 @@ public sealed partial class ModelJobService(
             var launchedAt = _time.GetUtcNow();
             try
             {
-                await launcher.LaunchAsync(saved, new LaunchOptions(Force: true)).ConfigureAwait(false);
+                await launcher.LaunchAsync(saved, new LaunchOptions(Force: force)).ConfigureAwait(false);
             }
             catch (ModelStartConflictException)
             {
                 // Another model is starting: wait for it (bounded), then try once more.
                 await WaitForOtherModelsAsync(modelId, NodeOf(saved), jobOptions.OtherModelStartWait ?? _options.StartupTimeout, CancellationToken.None).ConfigureAwait(false);
                 launchedAt = _time.GetUtcNow();
-                await launcher.LaunchAsync(saved, new LaunchOptions(Force: true)).ConfigureAwait(false);
+                await launcher.LaunchAsync(saved, new LaunchOptions(Force: force)).ConfigureAwait(false);
             }
 
             var (ready, failure) = await WaitForReadyAsync(modelId, launchedAt, CancellationToken.None).ConfigureAwait(false);
@@ -1988,7 +2005,7 @@ public sealed partial class ModelJobService(
     /// <summary>The suite's target: the address <see cref="IBenchmarkTargetResolver"/> chose, whose data path the job records.</summary>
     private async Task<BenchmarkTarget> TargetAsync(JobState job, ModelDefinition settings, ModelStatus status, CancellationToken ct)
     {
-        string modelId = job.ModelId;
+        string modelId = settings.Id;
         var endpoint = await _targets.ResolveAsync(modelId, status, ct).ConfigureAwait(false);
         var measured = await provenance.TryDescribeAsync(modelId, endpoint, ct).ConfigureAwait(false);
         int? repetitions;
@@ -2108,6 +2125,8 @@ public sealed partial class ModelJobService(
         public JobKind Kind { get; } = kind;
 
         public string ModelId { get; } = modelId;
+
+        public bool ScenarioReservation { get; init; }
 
         /// <summary>The node the job holds.</summary>
         public string NodeId { get; } = nodeId;
