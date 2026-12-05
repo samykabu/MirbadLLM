@@ -91,6 +91,7 @@ public sealed class JobApiTests : IAsyncDisposable
         builder.Services.AddSingleton<IMaintenanceMode>(maintenance);
         if (probeClient is not null)
         {
+            Directory.CreateDirectory(_dataPath);
             builder.Services.Configure<AuthOptions>(auth => auth.AdminPassword = adminPassword);
             builder.Services.AddSingleton(options);
             builder.Services.AddSingleton<AdminCredential>();
