@@ -347,7 +347,21 @@ public sealed partial class ModelRecoveryState
             stream.Flush(flushToDisk: true);
         }
 
-        File.Move(temp, path, overwrite: true);
+        for (int attempt = 0; ; attempt++)
+        {
+            try
+            {
+                File.Move(temp, path, overwrite: true);
+                break;
+            }
+            catch (Exception ex) when (OperatingSystem.IsWindows() && attempt < 4 &&
+                (ex is UnauthorizedAccessException || ex is IOException && (ex.HResult & 0xffff) is 5 or 32 or 33))
+            {
+                // A Windows scanner or external reader can briefly prevent the atomic replacement.
+                Thread.Sleep(25 * (1 << attempt));
+            }
+        }
+
         DirectorySync.FlushParent(path);
     }
 
