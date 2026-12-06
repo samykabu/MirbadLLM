@@ -15,7 +15,8 @@ public sealed class RecipeTests
     {
         var recipe = InstallRecipe.Find("qwen4-35b-fp8-tensorfold-v1");
         var command = TensorFoldArgs.Build(recipe.Model with { InstallRecipeId = recipe.Id }, 8000);
-        Assert.Equal(new[] { "serve", "/models/Qwen4-35B-A3B-FP8" }, command.Take(2));
+        Assert.Equal("serve", command[0]);
+        Assert.Equal("/models/Qwen4-35B-A3B-FP8", command[1]);
         Assert.DoesNotContain(TensorFoldArgs.Binary, command);
         Assert.Equal("dflash2", recipe.Model.Speculative!.Method);
         Assert.Equal(2, recipe.Model.Sources.Count);
