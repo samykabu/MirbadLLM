@@ -46,7 +46,7 @@ public interface IContainerImageEngine
 /// <see cref="DockerEngineClient"/>, base address <c>http://docker/v1.47/</c>). The pull reads Docker's newline-delimited
 /// JSON progress stream as it arrives instead of buffering it, so progress is reported while layers download.
 /// </summary>
-public sealed class DockerImageClient(HttpClient docker) : IContainerImageEngine
+public sealed partial class DockerImageClient(HttpClient docker) : IContainerImageEngine, IRecipeImageBuilder
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 

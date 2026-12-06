@@ -18,6 +18,10 @@ public sealed record ModelDefinition
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? AlmanacFamily { get; init; }
 
+    /// <summary>Immutable catalog version used for install and target preflight on later moves.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? InstallRecipeId { get; init; }
+
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? DefaultReasoningEffort { get; init; }
 

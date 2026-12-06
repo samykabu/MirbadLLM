@@ -20,6 +20,7 @@ public sealed record AuthorizedPull(string Repository, string TagOrDigest, strin
 {
     /// <summary>The login for a private registry; null for a public image.</summary>
     public RegistryCredentials? Registry { get; init; }
+    public string? RecipeBuildId { get; init; }
 }
 
 /// <summary>
@@ -40,6 +41,17 @@ public sealed class AgentImageService(
     private readonly ConcurrentDictionary<string, RunningPull> _running = new(StringComparer.Ordinal);
     private readonly CancellationTokenSource _shutdown = new();
     private int _disposed;
+
+    private AuthorizedPull AuthorizeRequest(ImagePullRequest request)
+    {
+        var pull = Authorize(request.Image, request.Digest);
+        if (request.RecipeBuildId is null) return pull with { Registry = request.Registry };
+        if (!_options.AllowTagPulls || engine is not IRecipeImageBuilder || request.RecipeBuildId != MiaQwen4Engine.RecipeId ||
+            request.Image != MiaQwen4Engine.Image || request.Digest is not null || request.Registry is not null ||
+            !OperatingSystem.IsLinux() || System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture != System.Runtime.InteropServices.Architecture.Arm64)
+            throw StorageErrors.SpecRejected("The requested upstream build is not supported by this node.");
+        return pull with { RecipeBuildId = request.RecipeBuildId };
+    }
 
     /// <summary>Local images.</summary>
     public async Task<IReadOnlyList<ImageInfo>> ListAsync(CancellationToken ct = default)
@@ -108,7 +120,7 @@ public sealed class AgentImageService(
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(accepted);
-        var pull = Authorize(request.Image, request.Digest) with { Registry = request.Registry };
+        var pull = AuthorizeRequest(request);
         var status = await operations.StageAsync(accepted.Id, new OperationStageUpdate
         {
             Stage = OperationStages.Pulling,
@@ -157,7 +169,7 @@ public sealed class AgentImageService(
         AuthorizedPull pull;
         try
         {
-            pull = Authorize(request.Image, request.Digest);
+            pull = AuthorizeRequest(request);
         }
         catch (AgentException ex)
         {
@@ -244,7 +256,7 @@ public sealed class AgentImageService(
         DateTimeOffset lastRecorded = time.GetUtcNow();
         try
         {
-            await engine.PullAsync(pull.Repository, pull.TagOrDigest, pull.Registry, progress =>
+            void Report(ImagePullProgress progress)
             {
                 var update = new OperationProgress
                 {
@@ -264,7 +276,15 @@ public sealed class AgentImageService(
                 {
                     operations.Publish(current with { Progress = update });
                 }
-            }, ct).ConfigureAwait(false);
+            }
+
+            if (pull.RecipeBuildId is not null)
+            {
+                await ((IRecipeImageBuilder)engine).PrepareMiaQwen4Async(Report, ct).ConfigureAwait(false);
+                MiaQwen4Engine.PrepareTokenizer(new ModelRootPaths(_options.ModelsRoot));
+            }
+            else
+                await engine.PullAsync(pull.Repository, pull.TagOrDigest, pull.Registry, Report, ct).ConfigureAwait(false);
 
             if (running.PendingRecord is { } pending)
             {
@@ -298,9 +318,9 @@ public sealed class AgentImageService(
         {
             // Agent shutdown: left non-terminal and resumed by the recovery handler at the next start.
         }
-        catch (ImagePullFailedException ex)
+        catch (Exception ex) when (ex is ImagePullFailedException || pull.RecipeBuildId is not null && ex is IOException or UnauthorizedAccessException or JsonException or AgentException)
         {
-            await FailAsync(operationId, StorageErrors.Error(ErrorCodes.InternalError, $"Docker could not pull {pull.Reference}: {ex.Message}")).ConfigureAwait(false);
+            await FailAsync(operationId, StorageErrors.Error(ErrorCodes.InternalError, $"Could not prepare {pull.Reference}: {ex.Message}")).ConfigureAwait(false);
         }
         catch (Exception ex) when (IsDockerFailure(ex))
         {

@@ -10,6 +10,10 @@ namespace MirbadLLM.Agent.Contracts;
 /// </summary>
 public sealed record ImagePullRequest : AgentMutation
 {
+    /// <summary>Optional bundled upstream build. The agent accepts only a known recipe ID.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? RecipeBuildId { get; init; }
+
     /// <summary>Image reference.</summary>
     public required string Image { get; init; }
 

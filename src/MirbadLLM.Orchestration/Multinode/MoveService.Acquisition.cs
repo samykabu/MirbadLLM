@@ -124,7 +124,8 @@ public sealed partial class MoveService
                 }
             }
 
-            if (folder.Route is not ("hub" or "mirror") && move.SourceNodeId.Length != 0 &&
+            // A recipe promises exact upstream bytes. A locally edited peer snapshot can be valid for ordinary moves.
+            if (model.InstallRecipeId is null && folder.Route is not ("hub" or "mirror") && move.SourceNodeId.Length != 0 &&
                 await SupportsTransferAsync(move.TargetNodeId, ct).ConfigureAwait(false))
             {
                 for (int attempt = 0; attempt < 3; attempt++)

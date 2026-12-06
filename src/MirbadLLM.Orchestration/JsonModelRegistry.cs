@@ -103,6 +103,8 @@ public sealed partial class JsonModelRegistry : IModelRegistry, IDisposable
             }
 
             var stored = models.FirstOrDefault(m => m.Id == model.Id);
+            if (stored is not null && Multinode.ModelWriteScope.CreateOnly)
+                throw new PlacementConflictException($"Model '{model.Id}' already exists.");
             foreach (var validator in _validators)
             {
                 var validated = await validator.ValidateAsync(new ModelDefinitionChange(stored, model), ct).ConfigureAwait(false) ?? model;

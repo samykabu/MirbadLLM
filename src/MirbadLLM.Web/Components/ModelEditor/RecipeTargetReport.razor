@@ -1,0 +1,19 @@
+@namespace MirbadLLM.Web.Components.ModelEditor
+@using MirbadLLM.Orchestration.Multinode
+
+@if (Preview is { } result)
+{
+    <div class="field" data-testid="recipe-target-report" aria-live="polite">
+        <strong>Requirements on @result.NodeId</strong>
+        <ul>
+            @foreach (var item in result.Requirements)
+            {
+                <li><strong>@item.Item · @item.State</strong> — @item.Detail</li>
+            }
+        </ul>
+    </div>
+}
+
+@code {
+    [Parameter] public RecipePreview? Preview { get; set; }
+}

@@ -20,6 +20,17 @@ namespace MirbadLLM.Orchestration.Multinode;
 /// </summary>
 public static class ModelWriteScope
 {
+    private static readonly AsyncLocal<bool> Creating = new();
+
+    internal static bool CreateOnly => Creating.Value;
+
+    internal static IDisposable ExpectNewModel()
+    {
+        bool previous = Creating.Value;
+        Creating.Value = true;
+        return new Restore(() => Creating.Value = previous);
+    }
+
     private static readonly AsyncLocal<string?> OwnerRecordId = new();
     private static readonly AsyncLocal<ExpectedPlacement?> Expected = new();
 

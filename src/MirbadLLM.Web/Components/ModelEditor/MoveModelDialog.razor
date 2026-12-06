@@ -100,6 +100,8 @@
     private bool _busy;
     private EditorMessage? _error;
 
+    private RecipePreview? _recipePreview;
+    private long _previewRequest;
     private string? _targetId;
     private IReadOnlyList<string> _targetGpus = [];
     private NodeFitResult? _targetFit;
@@ -174,7 +176,7 @@
 
     private bool CanSubmit =>
         Target is { } target && PlacementEditing.PlacementRefusal(target, needsServing: true, Model.Runtime) is null &&
-        (!target.Discrete || _targetGpus.Count > 0);
+        (!target.Discrete || _targetGpus.Count > 0) && (Model.InstallRecipeId is null || _recipePreview?.CanPrepare == true);
 
     private string Title
     {
@@ -233,6 +235,8 @@
         {
             _phase = Phase.Setup;
             _targetId = null;
+            _recipePreview = null;
+            _previewRequest++;
             _targetGpus = [];
             _targetFit = null;
             await RefreshTargetFitsAsync();
@@ -280,7 +284,7 @@
                 @foreach (var node in Targets)
                 {
                     string? refusal = PlacementEditing.PlacementRefusal(node, needsServing: true, Model.Runtime);
-                    <option value="@node.Id" disabled="@(refusal is not null)" data-testid="@($"move-target-{node.Id}")">
+                    <option value="@node.Id" disabled="@(refusal is not null && Model.InstallRecipeId is null)" data-testid="@($"move-target-{node.Id}")">
                         @node.Label — @PlacementEditing.StateText(node.State, node.Draining)@(refusal is null ? " · " + PlacementEditing.FitWord(TargetFit(node.Id)) : " · " + PlacementEditing.ShortRefusal(node, needsServing: true, Model.Runtime))
                     </option>
                 }
@@ -314,6 +318,7 @@
                 }
             </div>
         </div>
+        <RecipeTargetReport Preview="_recipePreview" />
         if (Target is { Discrete: true } discrete)
         {
             <GpuPicker Gpus="discrete.Gpus" Selected="_targetGpus" SelectedChanged="OnTargetGpusChangedAsync" Candidates="TargetFit(discrete.Id)"
@@ -339,9 +344,17 @@
     private async Task OnTargetChangedAsync(ChangeEventArgs e)
     {
         _targetId = e.Value is string { Length: > 0 } id ? id : null;
+        long request = ++_previewRequest;
+        _recipePreview = null;
         _targetGpus = [];
         _targetFit = null;
         _error = null;
+        if (_targetId is { } nodeId && Model.InstallRecipeId is not null && Moves is { } moves)
+        {
+            var result = await moves.PreviewMoveRecipeAsync(Model, nodeId);
+            if (request != _previewRequest) return;
+            _recipePreview = result;
+        }
         await RefreshSelectionFitAsync();
     }
 
