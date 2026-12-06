@@ -40,13 +40,14 @@ public static class ContainerRuntimeArgsParser
 
     private static ModelDefinition ParseTensorFold(IReadOnlyList<string> argv, ModelDefinition model)
     {
-        if (argv.Count < 3 || argv[0] != TensorFoldArgs.Binary || argv[1] != "serve")
+        int serve = argv.Count > 0 && argv[0] == TensorFoldArgs.Binary ? 1 : 0;
+        if (argv.Count < serve + 2 || argv[serve] != "serve")
         {
             return model;
         }
 
         var extra = new List<string>();
-        for (int i = 3; i < argv.Count; i++)
+        for (int i = serve + 2; i < argv.Count; i++)
         {
             if (argv[i] == "--no-drafts")
             {
@@ -63,7 +64,7 @@ public static class ContainerRuntimeArgsParser
             }
         }
 
-        string modelPath = argv[2];
+        string modelPath = argv[serve + 1];
         string prefix = LogicalVolumes.ModelsTarget + "/";
         string? kv = ValueOf(argv, "--kv-cache");
         string? draft = ValueOf(argv, "--drafter");

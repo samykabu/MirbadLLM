@@ -318,7 +318,7 @@ public sealed class AgentImageService(
         {
             // Agent shutdown: left non-terminal and resumed by the recovery handler at the next start.
         }
-        catch (Exception ex) when (ex is ImagePullFailedException || pull.RecipeBuildId is not null && ex is IOException or UnauthorizedAccessException or JsonException or AgentException)
+        catch (Exception ex) when (ex is ImagePullFailedException || pull.RecipeBuildId is not null && ex is IOException or UnauthorizedAccessException or JsonException or AgentException or TimeoutException)
         {
             await FailAsync(operationId, StorageErrors.Error(ErrorCodes.InternalError, $"Could not prepare {pull.Reference}: {ex.Message}")).ConfigureAwait(false);
         }

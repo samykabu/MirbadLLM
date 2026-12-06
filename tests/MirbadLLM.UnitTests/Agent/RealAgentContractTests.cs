@@ -451,6 +451,7 @@ public sealed class RealAgentCompositionTests
         Assert.Equal(HttpStatusCode.OK, pull.StatusCode);
         Assert.Equal(HttpStatusCode.OK, logs.StatusCode);
         Assert.True(DockerCallTimeoutHandler.IsStreaming(new Uri("http://docker/v1.47/images/create?fromImage=x")));
+        Assert.True(DockerCallTimeoutHandler.IsStreaming(new Uri("http://docker/v1.47/build?version=2")));
         Assert.False(DockerCallTimeoutHandler.IsStreaming(new Uri("http://docker/v1.47/containers/a/logs?follow=false")));
     }
 
