@@ -187,9 +187,10 @@ What happens on its own:
   stops them, copies their volumes into `mirbadllm-agent-state` and `mirbadllm-bootstrap`, starts `mirbadllm` and
   `mirbadllm-agent` on the same ports, data folders and env file (`~/spark-serve/repo/deploy/.env` is still found),
   connects the running model containers to the `mirbadllm` network, and removes the old containers only once both new
-  ones are healthy. If either fails, the new ones go and the old ones start again. `/srv/spark-serve/*` and
-  `/run/spark-serve-hostd` are used for as long as the `mirbadllm` folders do not exist. `DRY_RUN=1
-  MIRBADLLM_RENAME_CUTOVER=1` prints the steps.
+  ones are healthy. If either fails, the new ones go and the old ones start again. `/srv/spark-serve/*` are used for
+  as long as the `mirbadllm` folders do not exist, and `/run/spark-serve-hostd` for as long as the host agent is
+  installed as `spark-serve-hostd.service` (not `mirbadllm-hostd.service`). `MIRBADLLM_HOSTD_RUN` in the env file
+  overrides that choice. `DRY_RUN=1 MIRBADLLM_RENAME_CUTOVER=1` prints the steps.
 - **Agents on PCs and Macs.** **Update now** works on an agent installed before the rename: the master still signs
   orders in the form its update helper accepts, and every bundle carries the folder name that helper looks for. The
   upgrade keeps the install's old names (systemd unit `spark-serve-agent`, Windows service `spark-serve-agent`,

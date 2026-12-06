@@ -147,6 +147,38 @@ public sealed class LegacyScriptTests : IDisposable
         Assert.DoesNotContain("10.1.2.3", run.Output + run.Error, StringComparison.Ordinal); // container logs are masked
     }
 
+    [Theory]
+    // A host agent installed before the rename: its socket folder, even when Docker already created an empty
+    // /run/mirbadllm-hostd as the bind source of an earlier deploy (which the old existence check fell for).
+    [InlineData(new[] { "spark-serve-hostd.service" }, true)]
+    // Reinstalled under the new name, or installed fresh: the default folder.
+    [InlineData(new[] { "spark-serve-hostd.service", "mirbadllm-hostd.service" }, false)]
+    [InlineData(new[] { "mirbadllm-hostd.service" }, false)]
+    [InlineData(new string[0], false)]
+    public async Task Deploy_MountsTheSocketFolderOfTheInstalledHostAgent(string[] units, bool preRename)
+    {
+        SkipUnlessBash();
+        string systemd = Dir("systemd-d");
+        foreach (string unit in units)
+        {
+            File.WriteAllText(Path.Combine(systemd, unit), "");
+        }
+
+        string bin = Dir("bin-d");
+        File.WriteAllText(Path.Combine(bin, "docker"), "#!/usr/bin/env bash\nexit 0\n");
+        string env = Path.Combine(_root, ".env");
+        File.WriteAllText(env, "DOCKER_GID=1\n");
+        var run = await BashAsync(["-c", $"chmod +x '{Unix(bin)}'/* && cd '{Unix(RepoRoot())}' && PATH='{Unix(bin)}':\"$PATH\" bash deploy/ci-deploy-multinode.sh"],
+            new()
+            {
+                ["DRY_RUN"] = "1", ["MIRBADLLM_SYSTEMD_DIR"] = Unix(systemd), ["MIRBADLLM_ENV_FILE"] = Unix(env),
+                ["GITHUB_SHA"] = "0123456789abcdef", ["HOME"] = Unix(_root),
+            });
+
+        Assert.True(run.Exit == 0, run.Output + run.Error);
+        Assert.Equal(preRename, run.Output.Contains("socket folder /run/spark-serve-hostd", StringComparison.Ordinal));
+    }
+
     /// <summary>The deploy script with fake docker and curl: spark-serve and spark-serve-agent run, mirbadllm* do not exist yet.</summary>
     private async Task<(int Exit, string Output, string Error)> DeployAsync(string agentHealth)
     {
