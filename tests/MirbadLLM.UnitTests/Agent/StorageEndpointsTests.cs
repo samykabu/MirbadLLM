@@ -1164,13 +1164,14 @@ public sealed class StorageEndpointsTests : IAsyncDisposable
     private const string UpstreamId = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     private const string OverlayId = "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
 
-    // "missing": first install. "vanilla": a cached install that tagged Mia's unmodified build. "current": already upgraded.
-    // "earlier": an earlier overlay of this recipe. "custom": the operator's own image under the tag, which must stay.
+    // "missing": first install. "vanilla": a cached install that tagged exactly Mia's unmodified build. "current": already
+    // upgraded. "labelled": the operator's own image derived from an overlay, so it inherits our provenance labels; labels
+    // never authorise a retag, so it stays. "custom": the operator's own image under the tag, which must stay.
     [Theory]
     [InlineData("missing", true, false)]
     [InlineData("vanilla", true, false)]
     [InlineData("current", false, false)]
-    [InlineData("earlier", true, false)]
+    [InlineData("labelled", false, true)]
     [InlineData("custom", false, true)]
     public async Task RecipeBuildOverlaysPinnedLibjpegTurboAndOnlyRetagsOwnImages(string existing, bool retags, bool conflict)
     {
@@ -1192,8 +1193,13 @@ public sealed class StorageEndpointsTests : IAsyncDisposable
                     {
                         "vanilla" => Json(new { Id = UpstreamId, Config = new { Labels = (object?)null } }),
                         "current" => Json(new { Id = OverlayId, Config = new { Labels = (object?)null } }),
-                        "earlier" => Json(new { Id = Digest, Config = new { Labels = new Dictionary<string, string>
-                            { [MiaQwen4Engine.RecipeLabel] = MiaQwen4Engine.RecipeId, [MiaQwen4Engine.RevisionLabel] = MiaQwen4Engine.Revision } } }),
+                        "labelled" => Json(new { Id = Digest, Config = new { Labels = new Dictionary<string, string>
+                        {
+                            [MiaQwen4Engine.RecipeLabel] = MiaQwen4Engine.RecipeId,
+                            [MiaQwen4Engine.RevisionLabel] = MiaQwen4Engine.Revision,
+                            [MiaQwen4Engine.OverlayLabel] = MiaQwen4Engine.Overlay,
+                            ["maintainer"] = "me",
+                        } } }),
                         "custom" => Json(new { Id = Digest, Config = new { Labels = new Dictionary<string, string> { ["maintainer"] = "me" } } }),
                         _ => new HttpResponseMessage(HttpStatusCode.NotFound),
                     };

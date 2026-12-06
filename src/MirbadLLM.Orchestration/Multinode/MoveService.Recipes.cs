@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using MirbadLLM.Agent.Contracts;
 using MirbadLLM.Core;
 using MirbadLLM.Orchestration.Agents;
@@ -17,7 +18,10 @@ public sealed record RecipeImageRefresh(
     AgentOperationReferenceStatus Reference,
     AgentOperationOutcome? Outcome,
     string? Error,
-    OperationStatus? Status);
+    OperationStatus? Status)
+{
+    public bool Submitted { get; init; }
+}
 
 public sealed partial class MoveService
 {
@@ -154,7 +158,26 @@ public sealed partial class MoveService
     /// tokenizer compatibility files) and no model is started or stopped: a running model keeps its image until the
     /// operator restarts it. An open refresh of the same model is returned instead of sending another.
     /// </summary>
-    public async Task<RecipeImageRefresh> RefreshRecipeImageAsync(string modelId, CancellationToken ct = default)
+    public async Task<RecipeImageRefresh> RefreshRecipeImageAsync(string modelId, string actor, CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(actor);
+        // One submission per model at a time on this controller: the open-reference check and the submit below must not
+        // interleave with a second request for the same model. Only one controller is active at a time (fencing).
+        if (!_refreshSubmitting.TryAdd(modelId, 0))
+            throw new MoveRefusedException($"An image refresh of model '{modelId}' is already being submitted. Read its status, then retry if needed.");
+        try
+        {
+            return await SubmitRecipeRefreshAsync(modelId, actor, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            _refreshSubmitting.TryRemove(modelId, out _);
+        }
+    }
+
+    private readonly ConcurrentDictionary<string, byte> _refreshSubmitting = new(StringComparer.Ordinal);
+
+    private async Task<RecipeImageRefresh> SubmitRecipeRefreshAsync(string modelId, string actor, CancellationToken ct)
     {
         var model = await _models.GetAsync(modelId, ct).ConfigureAwait(false)
             ?? throw new MoveRefusedException(ErrorCodes.ModelNotFound, $"Model '{modelId}' was not found.");
@@ -167,9 +190,8 @@ public sealed partial class MoveService
         if (await _ownership.GetForModelAsync(modelId, ct).ConfigureAwait(false) is { } holder)
             throw new ModelBusyException(modelId, holder);
 
-        string owner = AuditOwners.RecipeRefresh(modelId);
         var open = (await _runner.ListOpenReferencesAsync(ct).ConfigureAwait(false))
-            .LastOrDefault(r => r.Owner == owner && r.Action == OperationKinds.ImagePull);
+            .LastOrDefault(r => AuditOwners.IsRecipeRefreshOf(r.Owner, modelId) && r.Action == OperationKinds.ImagePull);
         if (open is not null)
             return await ObserveRefreshAsync(modelId, open, ct).ConfigureAwait(false);
 
@@ -192,8 +214,11 @@ public sealed partial class MoveService
         OperationStatus status;
         try
         {
+            // The operator, not a system actor: kept by the reference observer while this controller runs, and in the
+            // durable owner for a close observed after a restart.
+            using var scope = AuditScope.Begin(actor);
             status = await _runner.SubmitAsync(nodeId, AgentRoutes.ImagePull, image, pull,
-                (c, r, t) => c.PullImageAsync(r, t), owner, ct).ConfigureAwait(false);
+                (c, r, t) => c.PullImageAsync(r, t), AuditOwners.RecipeRefresh(modelId, actor), ct).ConfigureAwait(false);
         }
         catch (AgentException ex) when (ex.StatusCode is >= 400 and < 500)
         {
@@ -202,7 +227,7 @@ public sealed partial class MoveService
 
         var reference = await _runner.GetReferenceAsync(envelope.OperationId, ct).ConfigureAwait(false);
         return new(modelId, envelope.OperationId, nodeId, image, reference?.Status ?? AgentOperationReferenceStatus.Open,
-            reference?.Outcome, reference?.Error, status);
+            reference?.Outcome, reference?.Error, status) { Submitted = true };
     }
 
     /// <summary>
@@ -212,7 +237,7 @@ public sealed partial class MoveService
     public async Task<RecipeImageRefresh> GetRecipeImageRefreshAsync(string modelId, string operationId, CancellationToken ct = default)
     {
         var reference = await _runner.GetReferenceAsync(operationId, ct).ConfigureAwait(false);
-        if (reference is null || reference.Owner != AuditOwners.RecipeRefresh(modelId) || reference.Action != OperationKinds.ImagePull)
+        if (reference is null || !AuditOwners.IsRecipeRefreshOf(reference.Owner, modelId) || reference.Action != OperationKinds.ImagePull)
             throw new MoveRefusedException(ErrorCodes.NotFound, $"Operation '{operationId}' is not a recipe image refresh of model '{modelId}'.");
         return await ObserveRefreshAsync(modelId, reference, ct).ConfigureAwait(false);
     }

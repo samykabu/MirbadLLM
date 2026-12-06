@@ -792,12 +792,15 @@ public sealed partial class MirbadMcpTools(
         return (DownloadApiEndpoints.DownloaderFor(services, downloader, scope), scope.NodeId);
     }
 
+    /// <summary>The audit actor of the MCP caller: <c>mcp:{key id}</c>, the same value <see cref="Audit"/> writes.</summary>
+    private string CallerActor() =>
+        "mcp:" + (http.HttpContext?.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "mcp");
+
     private async Task Audit(string action, string? modelId, string? nodeId, string result, string? detail = null)
     {
-        string actor = http.HttpContext?.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "mcp";
         await audit.WriteAsync(new AuditRecord
         {
-            Time = time.GetUtcNow(), Actor = "mcp:" + actor, Action = action, ModelId = modelId, NodeId = nodeId,
+            Time = time.GetUtcNow(), Actor = CallerActor(), Action = action, ModelId = modelId, NodeId = nodeId,
             Result = result, Detail = detail,
         }, CancellationToken.None).ConfigureAwait(false);
     }

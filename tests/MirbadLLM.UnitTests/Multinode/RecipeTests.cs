@@ -2,6 +2,7 @@ using System.Text.Json;
 using MirbadLLM.Agent.Contracts;
 using MirbadLLM.Core;
 using MirbadLLM.Orchestration.Agents;
+using MirbadLLM.Orchestration.Audit;
 using MirbadLLM.Orchestration.Multinode;
 using MirbadLLM.UnitTests.Multinode.Fakes;
 
@@ -11,6 +12,7 @@ public sealed class RecipeTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
     private static readonly MoveCaller Caller = new("api:test", "test");
+    private const string Operator = "mcp:test-key";
 
     [Fact]
     public async Task RecipeInstallAndMoveUseTargetInventoryAndKeepOtherModelsRunning()
@@ -84,8 +86,13 @@ public sealed class RecipeTests
         await master.StartModelAsync("live");
         string before = JsonSerializer.Serialize(await master.Models.GetAsync(placed.Id, Ct));
 
-        var refresh = await master.Moves.RefreshRecipeImageAsync(placed.Id, Ct);
+        var refresh = await master.Moves.RefreshRecipeImageAsync(placed.Id, Operator, Ct);
+        Assert.True(refresh.Submitted);
         Assert.Equal((placed.Id, MoveCluster.Target, "tensorfold:source"), (refresh.ModelId, refresh.NodeId, refresh.Image));
+        // The durable reference names the operator, so its close line is attributed to them, not to the system.
+        var reference = await master.Get<AgentOperationRunner>().GetReferenceAsync(refresh.OperationId, Ct);
+        Assert.Equal(AuditOwners.RecipeRefresh(placed.Id, Operator), reference?.Owner);
+        Assert.Equal(Operator, AuditOwners.ActorOf(reference?.Owner));
         var status = refresh;
         for (int i = 0; i < 300 && status.Reference == AgentOperationReferenceStatus.Open; i++)
         {
@@ -93,6 +100,7 @@ public sealed class RecipeTests
             status = await master.Moves.GetRecipeImageRefreshAsync(placed.Id, refresh.OperationId, Ct);
         }
         Assert.Equal(AgentOperationOutcome.Succeeded, status.Outcome);
+        Assert.False((await master.Moves.GetRecipeImageRefreshAsync(placed.Id, refresh.OperationId, Ct)).Submitted);
         var operation = await master.Client(MoveCluster.Target).GetOperationAsync(refresh.OperationId, Ct);
         Assert.Equal(OperationKinds.ImagePull, operation?.Kind);
 
@@ -107,14 +115,14 @@ public sealed class RecipeTests
         await Assert.ThrowsAsync<MoveRefusedException>(() => master.Moves.GetRecipeImageRefreshAsync(onOldAgent.Id, refresh.OperationId, Ct));
         await Assert.ThrowsAsync<MoveRefusedException>(() => master.Moves.GetRecipeImageRefreshAsync(placed.Id, "op-unknown", Ct));
 
-        var outdated = await Assert.ThrowsAsync<MoveRefusedException>(() => master.Moves.RefreshRecipeImageAsync(onOldAgent.Id, Ct));
+        var outdated = await Assert.ThrowsAsync<MoveRefusedException>(() => master.Moves.RefreshRecipeImageAsync(onOldAgent.Id, Operator, Ct));
         Assert.Contains("Update the target's agent", outdated.Message, StringComparison.Ordinal);
-        await Assert.ThrowsAsync<MoveRefusedException>(() => master.Moves.RefreshRecipeImageAsync(unplaced.Id, Ct));
-        await Assert.ThrowsAsync<MoveRefusedException>(() => master.Moves.RefreshRecipeImageAsync("live", Ct));
-        await Assert.ThrowsAsync<MoveRefusedException>(() => master.Moves.RefreshRecipeImageAsync("missing-model", Ct));
+        await Assert.ThrowsAsync<MoveRefusedException>(() => master.Moves.RefreshRecipeImageAsync(unplaced.Id, Operator, Ct));
+        await Assert.ThrowsAsync<MoveRefusedException>(() => master.Moves.RefreshRecipeImageAsync("live", Operator, Ct));
+        await Assert.ThrowsAsync<MoveRefusedException>(() => master.Moves.RefreshRecipeImageAsync("missing-model", Operator, Ct));
 
         // A repeated refresh after the first one finished sends a new operation on the same placement.
-        var again = await master.Moves.RefreshRecipeImageAsync(placed.Id, Ct);
+        var again = await master.Moves.RefreshRecipeImageAsync(placed.Id, Operator, Ct);
         Assert.NotEqual(refresh.OperationId, again.OperationId);
         Assert.Equal(MoveCluster.Target, again.NodeId);
     }

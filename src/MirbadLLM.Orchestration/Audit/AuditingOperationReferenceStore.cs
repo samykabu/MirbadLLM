@@ -24,18 +24,44 @@ public static class AuditOwners
     /// <summary>Owner of boot or on-request auto-start operations.</summary>
     public static string AutoStart(string modelId) => "autostart:" + modelId;
 
-    /// <summary>
-    /// Owner of an operator's in-place recipe image refresh for a placed model. An operator action, so
-    /// <see cref="ActorOf"/> names no system actor for it.
-    /// </summary>
-    public static string RecipeRefresh(string modelId) => "recipe-refresh:" + modelId;
+    private const string RecipeRefreshKind = "recipe-refresh";
 
-    /// <summary>The system actor an owner names, or null for a plain (operator) action.</summary>
+    /// <summary>
+    /// Owner of an operator's in-place recipe image refresh: <c>recipe-refresh:{modelId}/{actor}</c>. The operator
+    /// <paramref name="actor"/> is stored with the durable reference, so the close line keeps it even after a master
+    /// restart. A model id never contains <c>/</c>.
+    /// </summary>
+    public static string RecipeRefresh(string modelId, string actor)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(modelId);
+        ArgumentException.ThrowIfNullOrEmpty(actor);
+        if (modelId.Contains('/', StringComparison.Ordinal))
+        {
+            throw new ArgumentException("A model id never contains '/'.", nameof(modelId));
+        }
+
+        return RecipeRefreshKind + ":" + modelId + "/" + actor;
+    }
+
+    /// <summary>True when <paramref name="owner"/> is a recipe image refresh of <paramref name="modelId"/>, by any actor.</summary>
+    public static bool IsRecipeRefreshOf(string? owner, string modelId)
+    {
+        string prefix = RecipeRefreshKind + ":" + modelId + "/";
+        return owner is not null && owner.Length > prefix.Length && owner.StartsWith(prefix, StringComparison.Ordinal);
+    }
+
+    /// <summary>The actor an owner names: a system actor, the operator of a recipe refresh, or null for a plain action.</summary>
     public static string? ActorOf(string? owner)
     {
         if (string.IsNullOrEmpty(owner))
         {
             return null;
+        }
+
+        if (owner.StartsWith(RecipeRefreshKind + ":", StringComparison.Ordinal))
+        {
+            int slash = owner.IndexOf('/', RecipeRefreshKind.Length + 1);
+            return slash > 0 && slash < owner.Length - 1 ? owner[(slash + 1)..] : null;
         }
 
         int colon = owner.IndexOf(':', StringComparison.Ordinal);

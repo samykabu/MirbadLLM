@@ -124,18 +124,19 @@ public sealed partial class DockerImageClient
         using var context = new ByteArrayContent(OverlayContext(MiaQwen4Engine.OverlayDockerfile(upstream.Config?.User)));
         string imageId = await BuildAsync("build?version=2&" + platform + "&dockerfile=Dockerfile", context, progress, ct).ConfigureAwait(false);
 
-        // 3. Assign tensorfold:source only to the overlay, upgrading the unchanged upstream image or an earlier overlay of
-        //    this recipe. Any other image under the tag is someone's own build and stays. Retagging never touches a
-        //    running container, which keeps the image it started with until the next start.
+        // 3. Assign tensorfold:source to the overlay only when the tag is absent, already names this exact overlay, or
+        //    names the exact upstream image this build just produced (an install from before the overlay). Labels are
+        //    provenance only and never authorise a retag: anyone can build an image that inherits them. Any other image,
+        //    including Mia's build from a different or cache-pruned base, stays tagged and the build fails. Retagging
+        //    never touches a running container, which keeps the image it started with until the next start.
         var current = await InspectConfigAsync(MiaQwen4Engine.Image, ct).ConfigureAwait(false);
         if (current is not null)
         {
             if (current.Id == imageId) return;
-            var labels = current.Config?.Labels;
-            bool ours = current.Id == upstreamId ||
-                (labels is not null && labels.GetValueOrDefault(MiaQwen4Engine.RecipeLabel) == MiaQwen4Engine.RecipeId &&
-                labels.GetValueOrDefault(MiaQwen4Engine.RevisionLabel) == MiaQwen4Engine.Revision);
-            if (!ours) throw new ImagePullFailedException("tensorfold:source already refers to a different image on this node.");
+            if (current.Id != upstreamId)
+                throw new ImagePullFailedException(
+                    $"tensorfold:source already refers to image {current.Id}, which is neither the upstream build {upstreamId} " +
+                    $"nor its {MiaQwen4Engine.Overlay} overlay {imageId}. The tag was left unchanged.");
             progress(new(0, 0, 0, 0, $"Upgrading tensorfold:source with {MiaQwen4Engine.Overlay}"));
         }
         await TagAsync(imageId, "tensorfold", "source", ct).ConfigureAwait(false);
@@ -210,8 +211,5 @@ public sealed partial class DockerImageClient
     {
         [JsonPropertyName("User")]
         public string? User { get; set; }
-
-        [JsonPropertyName("Labels")]
-        public Dictionary<string, string>? Labels { get; set; }
     }
 }
