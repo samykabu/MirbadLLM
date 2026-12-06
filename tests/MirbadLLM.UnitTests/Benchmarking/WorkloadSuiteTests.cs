@@ -372,8 +372,10 @@ public sealed class WorkloadSuiteTests
         Assert.Null(Point(new PrefillPair(4_000, 0.4, 0.3, 100), new PrefillPair(4_000, 0.4, 0.1, null)).CacheVerified);
 
         // The cold cached count is private: absent from the record when not reported, present when it was.
-        Assert.DoesNotContain("coldCachedTokens", JsonSerializer.Serialize(new PrefillPair(4_000, 0.4, 0.1, 4_000), BenchmarkStore.JsonOptions), StringComparison.Ordinal);
-        Assert.Contains("\"coldCachedTokens\":40", JsonSerializer.Serialize(new PrefillPair(4_000, 0.4, 0.1, 4_000, ColdCachedTokens: 40), BenchmarkStore.JsonOptions), StringComparison.Ordinal);
+        var withoutColdCount = JsonSerializer.SerializeToElement(new PrefillPair(4_000, 0.4, 0.1, 4_000), BenchmarkStore.JsonOptions);
+        var withColdCount = JsonSerializer.SerializeToElement(new PrefillPair(4_000, 0.4, 0.1, 4_000, ColdCachedTokens: 40), BenchmarkStore.JsonOptions);
+        Assert.False(withoutColdCount.TryGetProperty("coldCachedTokens", out _));
+        Assert.Equal(40, withColdCount.GetProperty("coldCachedTokens").GetInt32());
     }
 
     [Fact]
