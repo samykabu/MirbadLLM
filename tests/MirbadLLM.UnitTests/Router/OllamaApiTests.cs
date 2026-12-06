@@ -684,6 +684,20 @@ public sealed class OllamaApiTests
         });
 
     [Fact]
+    public async Task Show_AdvertisesConfiguredEffortAndChatForwardsTheSelectedLevel()
+    {
+        await using var env = await ListEnvAsync();
+        using var show = await env.PostAsync("/api/show", """{"model":"chat-model:latest"}""");
+        var thinking = (await JsonAsync(show)).GetProperty("thinking");
+        Assert.Equal(["low", "medium", "high"], thinking.GetProperty("values").EnumerateArray().Select(x => x.GetString()));
+        Assert.Equal("medium", thinking.GetProperty("default").GetString());
+
+        using var chat = await env.PostAsync("/api/chat", """{"model":"chat-model","think":"high","messages":[{"role":"user","content":"hi"}],"stream":false}""");
+        Assert.Equal(HttpStatusCode.OK, chat.StatusCode);
+        Assert.Equal("high", Assert.Single(env.Requests).Json.GetProperty("reasoning_effort").GetString());
+    }
+
+    [Fact]
     public async Task Tags_ListsTheNamesV1ModelsLists_WithOnlyTheDetailsTheRegistryHas()
     {
         await using var env = await ListEnvAsync();
