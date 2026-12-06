@@ -104,9 +104,14 @@ for pair in DATA:data BACKUPS:backups MODELS:models CACHE:cache; do
     step "Using the pre-rename folder /srv/spark-serve/${pair#*:} ($var)"
   fi
 done
-if ! is_set MIRBADLLM_HOSTD_RUN && [ ! -e /run/mirbadllm-hostd ] && [ -e /run/spark-serve-hostd ]; then
+# The host agent's socket folder follows its installed unit, as in deploy/hostd/install-hostd.sh: a host agent installed
+# before the rename keeps spark-serve-hostd.service and /run/spark-serve-hostd. Not whether /run/mirbadllm-hostd exists:
+# Docker creates a missing bind source as an empty folder, so after one deploy it always would, and every later deploy
+# would mount that empty folder instead of the running agent's socket.
+SYSTEMD_DIR="${MIRBADLLM_SYSTEMD_DIR:-/etc/systemd/system}" # tests point it elsewhere
+if ! is_set MIRBADLLM_HOSTD_RUN && [ ! -e "$SYSTEMD_DIR/mirbadllm-hostd.service" ] && [ -e "$SYSTEMD_DIR/spark-serve-hostd.service" ]; then
   export MIRBADLLM_HOSTD_RUN=/run/spark-serve-hostd
-  step "Using the pre-rename host agent's socket folder /run/spark-serve-hostd"
+  step "Using the pre-rename host agent's socket folder /run/spark-serve-hostd (spark-serve-hostd.service)"
 fi
 HOSTD_RUN="${MIRBADLLM_HOSTD_RUN:-$(env_value MIRBADLLM_HOSTD_RUN)}"
 HOSTD_RUN="${HOSTD_RUN:-/run/mirbadllm-hostd}"
