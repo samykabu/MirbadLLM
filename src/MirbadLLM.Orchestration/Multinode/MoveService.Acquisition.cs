@@ -234,7 +234,7 @@ public sealed partial class MoveService
 
             folder = folder with { PinnedRevision = revision, State = DownloadState.Queued };
             await SaveFolderAsync(record, folder, ct).ConfigureAwait(false);
-            if (!await EnsureDownloadedAsync(record, move.TargetNodeId, source with { Revision = revision }, ct).ConfigureAwait(false))
+            if (!await EnsureDownloadedAsync(record, move.TargetNodeId, source with { Revision = revision }, model.InstallRecipeId, ct).ConfigureAwait(false))
             {
                 return false;
             }

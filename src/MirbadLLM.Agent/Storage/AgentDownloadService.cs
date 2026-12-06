@@ -117,7 +117,7 @@ public sealed class AgentDownloadService(
 
             var download = new DownloadRequest(request.RepoId, request.Revision, request.Token, folder, patterns)
             {
-                Hub = origin, RequireVerified = request.RequireVerified,
+                Hub = origin, RequireVerified = request.RequireVerified, InstallRecipeId = request.InstallRecipeId,
             };
             HubAcquisition? acquisition = null;
             if (hubClients is not null && (request.RequireVerified || downloader is HuggingFaceDownloader || !origin.IsOfficial))

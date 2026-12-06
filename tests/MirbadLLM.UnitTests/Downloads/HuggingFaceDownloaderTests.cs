@@ -98,6 +98,50 @@ public sealed class HuggingFaceDownloaderTests : IDisposable
             root.GetProperty("Env").EnumerateArray().Select(e => e.GetString()).ToList());
     }
 
+    [Fact]
+    public async Task MiaRecipe_UsesConfiguredHelperBoundOnlyToItsPinnedCheckpoint()
+    {
+        const string folder = "Qwen4-35B-A3B-FP8";
+        const string repo = "Qwen/" + folder;
+        const string sha = "4d35041fcd017a5608bd83bb65388757919d029c";
+        var docker = CreatingDockerHandler();
+        var downloader = CreateDownloader(docker, HfHandlerReturning(RepoInfoJson), "1654:1654");
+        var data = NativeDownloaderTests.FakeFile.Small("tokenizer-compat/tokenizer.json", "tokenizer");
+        var snapshot = new HubSnapshot(repo, sha, [new(data.Path, data.Content.Length, null, data.BlobSha1)]);
+        var request = new DownloadRequest(repo, sha, Folder: folder, AllowPatterns: ["*"])
+        {
+            RequireVerified = true, InstallRecipeId = "qwen4-35b-fp8-tensorfold-v1",
+        };
+        var origin = new HubAcquisition(snapshot, HubOrigin.Official, null);
+        await Assert.ThrowsAsync<DownloadRefusedException>(() => downloader.StartAsync(request with { Folder = "other" }, origin, CancellationToken.None));
+        var status = await downloader.StartAsync(request, origin, CancellationToken.None);
+        Assert.Equal(DownloadState.Queued, status.State);
+        var job = CreateBody(docker);
+        Assert.Equal("1654:1654", job.GetProperty("User").GetString());
+        Assert.EndsWith("/" + folder + ":/snapshot", Assert.Single(job.GetProperty("HostConfig").GetProperty("Binds").EnumerateArray()).GetString(), StringComparison.Ordinal);
+        var argv = job.GetProperty("Cmd");
+        Assert.Equal(sha, argv[3].GetString());
+        Assert.Contains(data.BlobSha1!, argv[4].GetString(), StringComparison.Ordinal);
+        Assert.Equal("tokenizer", argv[5].GetString());
+    }
+
+    [Fact]
+    public async Task CompleteVerifiedSnapshot_RequiresNoStagingWrite()
+    {
+        const string folder = "existing";
+        var docker = CreatingDockerHandler();
+        var downloader = CreateDownloader(docker, HfHandlerReturning(RepoInfoJson));
+        var data = NativeDownloaderTests.FakeFile.Small("config.json", "verified");
+        var snapshot = new HubSnapshot("org/repo", new string('a', 40), [new(data.Path, data.Content.Length, null, data.BlobSha1)]);
+        Directory.CreateDirectory(Path.Combine(_modelsRoot, folder));
+        await File.WriteAllBytesAsync(Path.Combine(_modelsRoot, folder, data.Path), data.Content);
+        var status = await downloader.StartAsync(new DownloadRequest(snapshot.RepoId, snapshot.CommitSha, Folder: folder) { RequireVerified = true },
+            new HubAcquisition(snapshot, HubOrigin.Official, null), CancellationToken.None);
+        Assert.Equal(DownloadState.Completed, status.State);
+        Assert.False(Directory.Exists(Path.Combine(_modelsRoot, folder + ".partial")));
+        Assert.DoesNotContain(docker.Requests, r => r.RequestUri!.AbsolutePath.EndsWith("/create", StringComparison.Ordinal));
+    }
+
     [Theory]
     [InlineData(false, false)]
     [InlineData(true, false)]

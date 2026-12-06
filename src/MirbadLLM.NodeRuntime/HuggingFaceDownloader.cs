@@ -173,7 +173,7 @@ public sealed partial class HuggingFaceDownloader(
 
         if (acquisition is { } verified && (request.RequireVerified || !verified.Origin.IsOfficial))
         {
-            return await StartVerifiedAsync(folder, request.Revision, patterns, verified, request.Token, ct).ConfigureAwait(false);
+            return await StartVerifiedAsync(folder, request.Revision, patterns, verified, request.Token, request.InstallRecipeId, ct).ConfigureAwait(false);
         }
 
         var files = acquisition?.Snapshot.Files.Select(f => new RepoFile(f.Path, f.Size)).ToList()
@@ -395,7 +395,7 @@ public sealed partial class HuggingFaceDownloader(
     }
 
     private async Task<DownloadStatus> StartVerifiedAsync(string folder, string? revision, IReadOnlyList<string> patterns,
-        HubAcquisition acquisition, string? token, CancellationToken ct)
+        HubAcquisition acquisition, string? token, string? recipeId, CancellationToken ct)
     {
         if (folder.EndsWith(PartialSuffix, StringComparison.OrdinalIgnoreCase))
         {
@@ -428,6 +428,11 @@ public sealed partial class HuggingFaceDownloader(
             throw new ArgumentException("No files match the allowed patterns.");
         }
 
+        if (recipeId == "qwen4-35b-fp8-tensorfold-v1" && acquisition.Mirror is null && previous is null)
+        {
+            return await StartRecipeCheckpointAsync(folder, manifest, token, ct).ConfigureAwait(false);
+        }
+
         if (manifest.MergeIntoExisting)
         {
             var verified = new List<DownloadManifestFile>(manifest.Files.Count);
@@ -437,11 +442,26 @@ public sealed partial class HuggingFaceDownloader(
                     ? file with { State = DownloadFileState.Verified } : file);
             }
 
+            if (verified.All(file => file.State == DownloadFileState.Verified))
+            {
+                var complete = new DownloadStatus(folder, manifest.RepoId, manifest.CommitSha, DownloadState.Completed,
+                    manifest.TotalBytes, manifest.TotalBytes, null, null);
+                _finished[folder] = complete;
+                return complete;
+            }
             manifest = manifest with { Files = verified };
         }
 
-        Directory.CreateDirectory(stage);
-        manifest.Write(stage);
+        try
+        {
+            Directory.CreateDirectory(stage);
+            manifest.Write(stage);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            string missing = string.Join(", ", manifest.Files.Where(f => f.State != DownloadFileState.Verified).Take(12).Select(f => f.Path));
+            throw new DownloadPathException($"Cannot write the verification staging directory for '{folder}'. Files requiring download: {missing}.");
+        }
         await LaunchVerifiedHelperAsync(folder, manifest, acquisition.Mirror, ct, token).ConfigureAwait(false);
         return new DownloadStatus(folder, manifest.RepoId, manifest.CommitSha, DownloadState.Queued,
             manifest.PresentBytes(stage, includeReusedFiles: manifest.MergeIntoExisting), manifest.TotalBytes, null, null);
