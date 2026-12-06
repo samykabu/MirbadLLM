@@ -1,0 +1,81 @@
+@page "/models/install"
+@rendermode InteractiveServer
+@using MirbadLLM.Orchestration.Multinode
+@using MirbadLLM.Web.Components.ModelEditor
+@inject MoveService Moves
+@inject INodeRegistry Nodes
+@inject IServiceProvider Services
+@inject NavigationManager Nav
+
+<PageTitle>Install from recipe · MirbadLLM</PageTitle>
+<PageHeader Title="Install from recipe" BackHref="models" BackLabel="Models" />
+<section class="panel form-section">
+    <label for="install-recipe">Recipe</label>
+    <select id="install-recipe" class="form-select" @bind="_recipeId" @bind:after="RefreshAsync" disabled="@_installing">
+        @foreach (var recipe in InstallRecipe.Catalog)
+        {
+            <option value="@recipe.Id">@recipe.Title</option>
+        }
+    </select>
+    <a href="@Recipe.Source">Recipe source</a>
+    <label for="install-target">Target node</label>
+    <select id="install-target" class="form-select" @bind="_target" @bind:after="RefreshAsync" disabled="@_installing">
+        <option value="">Choose a node</option>
+        @foreach (var node in _nodes)
+        {
+            <option value="@node.Id">@node.DisplayName (@node.Id)</option>
+        }
+    </select>
+    <RecipeTargetReport Preview="_preview" />
+    @if (_target.Length > 0 && _preview is null && _error is null)
+    {
+        <p role="status">Checking target…</p>
+    }
+    @if (_error is not null) { <p role="alert">@_error</p> }
+    <button type="button" class="btn btn-outline-secondary" disabled="@(_target.Length == 0 || _installing)" @onclick="RefreshAsync">Refresh inventory</button>
+    <button type="button" class="btn btn-primary" disabled="@(_preview?.CanPrepare != true || _installing)" @onclick="InstallAsync">Install and leave stopped</button>
+</section>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
+    private IReadOnlyList<NodeRecord> _nodes = [];
+    private string _recipeId = InstallRecipe.Catalog[0].Id;
+    private string _target = "";
+    private RecipePreview? _preview;
+    private string? _error;
+    private bool _installing;
+    private long _request;
+    private InstallRecipe Recipe => InstallRecipe.Find(_recipeId);
+
+    protected override async Task OnInitializedAsync()
+    {
+        _nodes = (await Nodes.ListAsync()).Where(n => n.Approved && !n.Revoked).OrderBy(n => n.Id).ToList();
+    }
+
+    private async Task RefreshAsync()
+    {
+        long request = ++_request;
+        _error = null;
+        _preview = null;
+        if (_target.Length == 0) return;
+        var result = await Moves.PreviewInstallAsync(Recipe, _target);
+        if (request == _request) _preview = result;
+    }
+
+    private async Task InstallAsync()
+    {
+        if (_installing || _preview?.CanPrepare != true) return;
+        _installing = true;
+        try
+        {
+            var caller = await AdminCallers.ResolveAsync(Services, AuthenticationState);
+            await Moves.InstallRecipeAsync(_recipeId, _target, new MoveCaller(caller.Actor, caller.ClientKey) { User = caller.User });
+            Nav.NavigateTo($"models/{Recipe.Model.Id}/settings");
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or KeyNotFoundException)
+        {
+            _error = ex.Message;
+        }
+        finally { _installing = false; }
+    }
+}

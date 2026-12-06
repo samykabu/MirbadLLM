@@ -1161,6 +1161,39 @@ public sealed class StorageEndpointsTests : IAsyncDisposable
         Assert.Contains($"tag={Uri.EscapeDataString(Digest)}", handler.Requests.Last().RequestUri!.Query, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RecipeBuildUsesPinnedUpstreamContextAndPreservesConflictingTags(bool conflict)
+    {
+        var calls = new List<string>();
+        using var handler = new FakeHttpMessageHandler
+        {
+            Handler = request =>
+            {
+                string path = Uri.UnescapeDataString(request.RequestUri!.PathAndQuery);
+                calls.Add(path);
+                if (path.Contains("/build?", StringComparison.Ordinal))
+                    return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(
+                        JsonSerializer.Serialize(new { aux = new { ID = Digest } }) + "\n") };
+                if (path.EndsWith("/json", StringComparison.Ordinal))
+                    return conflict ? new HttpResponseMessage(HttpStatusCode.OK)
+                        { Content = new StringContent("""{"Id":"different","Architecture":"arm64"}""") } :
+                        new HttpResponseMessage(HttpStatusCode.NotFound);
+                return new HttpResponseMessage(HttpStatusCode.Created);
+            },
+        };
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("http://docker/v1.47/") };
+        var client = new DockerImageClient(http);
+        if (conflict)
+            await Assert.ThrowsAsync<ImagePullFailedException>(() => client.PrepareMiaQwen4Async(_ => { }, TestContext.Current.CancellationToken));
+        else
+            await client.PrepareMiaQwen4Async(_ => { }, TestContext.Current.CancellationToken);
+        Assert.Contains("dockerfile=Dockerfile.source", calls[0], StringComparison.Ordinal);
+        Assert.Contains(MiaQwen4Engine.Context, calls[0], StringComparison.Ordinal);
+        Assert.Equal(!conflict, calls.Any(c => c.EndsWith("tag?repo=tensorfold&tag=source", StringComparison.Ordinal)));
+    }
+
     [Fact]
     public async Task DockerImageClient_PullErrorLine_Throws()
     {

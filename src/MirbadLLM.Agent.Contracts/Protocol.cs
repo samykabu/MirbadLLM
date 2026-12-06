@@ -354,6 +354,10 @@ public static class AgentFeatures
     /// </summary>
     public const string LaunchEnv = "launch.env";
 
+    /// <summary>Can build the pinned Qwen4 TensorFold recipe on this node.</summary>
+    public const string MiaQwen4Build = "recipes.mia-qwen4-tensorfold.v1";
+
+
     /// <summary>
     /// Discrete admission (design §4.8, §6.1, MN-105): one start reservation per GPU, the host-memory part serialized
     /// node-wide, per-GPU reserves from <see cref="AdmissionRequest.GpuReservesGiB"/>, refusals naming the GPU. Reported
@@ -431,6 +435,9 @@ public static class AgentFeatures
     public const string MoveTransfer = "storage.move-transfer-v1";
 
     public static IReadOnlyList<string> CheckpointTransfers { get; } = [MoveTransfer];
+
+    /// <summary>Node-managed builds of pinned upstream model recipes.</summary>
+    public static IReadOnlyList<string> RecipeBuilds { get; } = [MiaQwen4Build];
 }
 
 /// <summary>Logical volumes and fixed mount targets a launch spec may use (design §10.3).</summary>

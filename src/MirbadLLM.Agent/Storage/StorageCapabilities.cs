@@ -67,6 +67,10 @@ public sealed class StorageCapabilities(
             features.Add(AgentFeatures.DownloadsHfContainer);
         }
 
+        if (_docker && images is IRecipeImageBuilder && _options.AllowTagPulls &&
+            OperatingSystem.IsLinux() && System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture == System.Runtime.InteropServices.Architecture.Arm64)
+            features.Add(AgentFeatures.MiaQwen4Build);
+
         var mergedImages = current.Images.Concat(found)
             .DistinctBy(i => (i.Ref, i.Digest))
             .ToList();

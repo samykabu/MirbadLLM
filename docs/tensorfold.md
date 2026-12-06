@@ -1,5 +1,13 @@
 # TensorFold on DGX Spark
 
+## Install or move the Qwen4 FP8 recipe
+
+Open **Models → Install from recipe**, select **Qwen4 35B FP8 · TensorFold + DFlash2**, then choose the target. The preview checks the target’s platform, TensorFold support, engine image, both checkpoint folders, available disk and serving memory. Install stages the target and drafter using their pinned revisions and leaves the new model stopped. A model installed this way keeps its recipe ID and resolved settings. Its Move dialog runs the same preview. A running model follows the existing Move confirmation and cutover flow.
+
+Install and Move ask the selected node to build or verify Mia’s unmodified `TensorFold/Dockerfile.source` from the pinned upstream commit. Docker reuses cached layers and the agent assigns Mia’s `tensorfold:source` tag only to the verified build. A conflicting local tag stops installation. The agent prepares the compatibility tokenizer before the first start. The DGX needs space for the CUDA build layers and network access to GitHub, the CUDA base images, Ubuntu package repositories, and Zig.
+
+The MCP equivalents are `mirbad_list_recipes`, `mirbad_preview_recipe` and `mirbad_install_recipe`. Poll `mirbad_get_recipe_install` for completion. Pass the saved model ID to preview its Move.
+
 MirbadLLM runs a TensorFold CUDA container on a node that reports the TensorFold runtime. The image supplies `tensorfold-native`. MirbadLLM supplies the read-only models mount, a writable CUDA cache, GPU access, host IPC, the serving command, and the routed API.
 
 ## Prepare Mia’s Inkling 2 Mini image

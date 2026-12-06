@@ -104,6 +104,11 @@ internal sealed partial class FakeAgent
         }
     }
 
+    public void AddImage(string reference)
+    {
+        lock (_gate) AddImageLocked(reference, null);
+    }
+
     private void AddImageLocked(string reference, string? digest) =>
         _images[reference] = new ImageInfo
         {

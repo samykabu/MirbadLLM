@@ -588,6 +588,9 @@ public sealed partial class MoveService : IHostedService, IDisposable
                 $"Model '{modelId}' is already on node '{targetId}'; changing its GPUs there is an edit, not a move.");
         }
 
+        if (model.InstallRecipeId is not null)
+            RequireRecipeTarget(await PreviewMoveRecipeAsync(model, targetId, ct).ConfigureAwait(false));
+
         var work = BuildFolderWork(model);
 
         var target = await _nodes.GetAsync(targetId, ct).ConfigureAwait(false);
@@ -913,6 +916,14 @@ public sealed partial class MoveService : IHostedService, IDisposable
         }
     }
 
+    internal static bool HasImage(IReadOnlyList<ImageInfo> images, string reference, string? digest)
+    {
+        // Docker lists tagged images under their tag even after a pull by repository digest.
+        int at = reference.IndexOf('@');
+        return images.Any(i => (digest is null || i.Digest == digest) && (i.Ref == reference ||
+            at > 0 && i.Digest == reference[(at + 1)..] && i.Ref.StartsWith(reference[..at] + ":", StringComparison.Ordinal)));
+    }
+
     /// <summary>Pulls the image the model will run on the target when the node does not have it; false when the record left <c>downloading</c>.</summary>
     private async Task<bool> EnsureImageAsync(OwnershipRecord record, string nodeId, ModelDefinition model, CancellationToken ct)
     {
@@ -933,7 +944,7 @@ public sealed partial class MoveService : IHostedService, IDisposable
             }
 
             var images = await client.ListImagesAsync(ct).ConfigureAwait(false);
-            if (images.Any(i => string.Equals(i.Ref, image, StringComparison.Ordinal) && (digest is null || string.Equals(i.Digest, digest, StringComparison.Ordinal))))
+            if (model.InstallRecipeId is null && HasImage(images, image, digest))
             {
                 return true;
             }
@@ -986,6 +997,7 @@ public sealed partial class MoveService : IHostedService, IDisposable
                 Image = image,
                 Digest = digest,
                 Registry = registry,
+                RecipeBuildId = model.InstallRecipeId,
             };
             try
             {

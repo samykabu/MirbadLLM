@@ -43,7 +43,7 @@ public sealed partial class MirbadMcpTools(
 
     /// <summary>Sent to every client when it connects, so a calling model can plan around these limits before it deploys.</summary>
     public const string PlanningGuide =
-        "Planning a model deployment. " +
+        "Planning a model deployment. Check mirbad_list_recipes first. For a matching recipe, preview its target with mirbad_preview_recipe, then use mirbad_install_recipe. " +
         "(1) Call mirbad_list_node_runtimes first: a node only runs the runtimes it reports, and a node with discrete GPUs needs gpuIndices. " +
         "(2) Settings depend on the runtime, and mirbad_deploy_model refuses one the runtime would ignore. contextSize (tokens per request) and parallelSlots work on llamacpp and tensorfold. kvCacheDtype works on vllm, llamacpp, mlx and tensorfold. enablePrefixCaching works on vllm. " +
         "Speculative decoding is available on vllm, sglang, mlx, llamacpp and tensorfold. " +

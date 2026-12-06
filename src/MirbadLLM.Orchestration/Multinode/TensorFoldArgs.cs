@@ -29,6 +29,7 @@ public static class TensorFoldArgs
             "--context", model.MaxModelLen.ToString(CultureInfo.InvariantCulture),
             "--parallel", model.MaxNumSeqs.ToString(CultureInfo.InvariantCulture),
             "--kv-cache", model.KvCacheDtype == "auto" ? "fp8" : model.KvCacheDtype,
+            .. model.InstallRecipeId is null ? Array.Empty<string>() : new[] { "--backend", "cuda" },
             .. draftArgs, .. model.Container!.ExtraArgs];
     }
 
