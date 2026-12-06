@@ -56,7 +56,7 @@ internal static class RouterMaintenance
             return global;
         }
 
-        return nodeScoped ? null : maintenance.Current ?? active[0];
+        return nodeScoped ? null : active.FirstOrDefault(w => w.PausedModelIds is null);
     }
 
     /// <summary>
@@ -67,12 +67,12 @@ internal static class RouterMaintenance
     public static async Task<MaintenanceState?> ForModelAsync(
         IMaintenanceMode? maintenance, bool nodeScoped, IModelRegistry? registry, string modelId, CancellationToken ct)
     {
-        if (maintenance is null || !nodeScoped)
+        if (maintenance is null)
         {
             return null;
         }
 
-        var active = maintenance.Active;
+        var active = nodeScoped ? maintenance.Active : maintenance.Active.Where(w => w.PausedModelIds is not null).ToArray();
         if (active.Count == 0)
         {
             return null;
@@ -101,12 +101,12 @@ internal static class RouterMaintenance
     public static async Task<Func<string, bool>?> PausedModelsAsync(
         IMaintenanceMode? maintenance, bool nodeScoped, IModelRegistry? registry, CancellationToken ct)
     {
-        if (maintenance is null || !nodeScoped)
+        if (maintenance is null)
         {
             return null;
         }
 
-        var active = maintenance.Active;
+        var active = nodeScoped ? maintenance.Active : maintenance.Active.Where(w => w.PausedModelIds is not null).ToArray();
         if (active.Count == 0)
         {
             return null;

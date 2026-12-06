@@ -53,7 +53,11 @@
                                 @if (last.Succeeded)
                                 {
                                     <span class="state state--ready"><Icon Name="state-ready" /> Succeeded</span>
-                                    <span class="muted">@last.FileName@(last.HasSecrets ? "" : ", no API keys")</span>
+                                    <span class="muted">@last.FileName@(last.HasSecrets ? "" : ", no API keys or private scenario history")</span>
+                                    @if (last.ScenarioHistoryNotice is { } scheduledNotice)
+                                    {
+                                        <span class="field-hint">@scheduledNotice</span>
+                                    }
                                 }
                                 else
                                 {
@@ -366,7 +370,11 @@
                             <div class="callout-body">
                                 @if (done.Url is null)
                                 {
-                                    <span>Downloaded <code>@done.FileName</code> (<span class="num">@UiFormat.Bytes(done.Bytes)</span>, @(done.HasSecrets ? "API keys encrypted" : "no API keys")).</span>
+                                    <span>Downloaded <code>@done.FileName</code> (<span class="num">@UiFormat.Bytes(done.Bytes)</span>, @(done.HasSecrets ? "encrypted section included" : "no API keys or private scenario history")).</span>
+                                    @if (done.ScenarioHistoryNotice is { } downloadNotice)
+                                    {
+                                        <span class="field-hint">@downloadNotice</span>
+                                    }
                                 }
                                 else
                                 {
@@ -461,6 +469,13 @@
                         </tbody>
                     </table>
                 </div>
+                <p data-testid="fleet-scenario-history">
+                    @if (_secrets?.ScenarioHistory is { } fleetScenarios)
+                    {
+                        <span>@fleetScenarios.Count private scenario files will be restored.</span>
+                    }
+                    @fleetBackup.ScenarioHistoryNotice
+                </p>
                 @if (!fleetPreview.IsEmpty)
                 {
                     <div class="callout callout--failed page-alert" role="alert" data-testid="fleet-not-empty">
@@ -637,7 +652,7 @@
                     <label class="field-label" for="restore-passphrase">Passphrase</label>
                     <input type="password" class="form-control" id="restore-passphrase" data-testid="restore-passphrase" autocomplete="off"
                            aria-describedby="restore-passphrase-hint" @bind="_restorePassphrase" />
-                    <span class="field-hint" id="restore-passphrase-hint">@(_mode == RestoreMode.FleetRecovery ? "Required: the CA and the API keys are in the encrypted section." : "Needed to restore the API keys. Leave it empty for a backup made without one.")</span>
+                    <span class="field-hint" id="restore-passphrase-hint">@(_mode == RestoreMode.FleetRecovery ? "Required: the CA and the API keys are in the encrypted section." : "Needed to restore API keys and private scenario history. Leave it empty for a backup made without a passphrase.")</span>
                 </div>
                 <div class="field">
                     <label class="field-label" for="restore-hf-token">Hugging Face token (optional)</label>
@@ -714,6 +729,18 @@
                             {
                                 <span>Not in this backup.</span>
                             }
+                        </dd>
+                        <dt>Private scenario history</dt>
+                        <dd data-testid="preview-scenario-history">
+                            @if (_secrets?.ScenarioHistory is { } scenarios)
+                            {
+                                <span>@scenarios.Count encrypted files, including available fixtures, runs and reviews.</span>
+                            }
+                            else
+                            {
+                                <span>No private scenario history available to restore.</span>
+                            }
+                            @_backup?.ScenarioHistoryNotice
                         </dd>
                         @if (_backup?.AgentUpdatesAutomatic is bool automaticUpdates)
                         {
@@ -993,13 +1020,13 @@
                         </label>
                     </div>
                 }
-                @if (_backup?.History is not null)
+                @if (_backup?.History is not null || _secrets?.ScenarioHistory is not null)
                 {
                     <div class="form-check">
                         <input type="checkbox" class="form-check-input" id="import-history" data-testid="import-history"
                                checked="@_importHistory" @onchange="e => _importHistory = e.Value is true" />
                         <label class="form-check-label" for="import-history">
-                            Restore benchmark, tuning and start-time history (results already here are kept)
+                            Restore benchmark and tuning measurements, start times and available private scenarios (existing records are kept)
                         </label>
                     </div>
                 }
@@ -1139,7 +1166,7 @@
             : _preview.Models.Where(m => m.Placement is { NeedsTarget: true, BackupNodeId: not null })
                 .Select(m => m.Placement!.BackupNodeId!).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal);
 
-    private sealed record DownloadDone(string FileName, long Bytes, bool HasSecrets, string? Url);
+    private sealed record DownloadDone(string FileName, long Bytes, bool HasSecrets, string? Url, string? ScenarioHistoryNotice);
 
     private RestoreJobSnapshot? Job => Restores.Current;
 
@@ -1230,7 +1257,7 @@
                 clicked = false;
             }
 
-            _downloaded = new DownloadDone(fileName, content.Length, document.Secrets is not null, clicked ? null : url);
+            _downloaded = new DownloadDone(fileName, content.Length, document.Secrets is not null, clicked ? null : url, document.ScenarioHistoryNotice);
             _passphrase = "";
             _passphraseConfirm = "";
         }

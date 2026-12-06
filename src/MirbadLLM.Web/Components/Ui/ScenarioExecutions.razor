@@ -6,14 +6,22 @@
     @foreach (var run in Runs.OrderByDescending(r => r.StartedAt))
     {
         <details @key="run.Id" id="@($"run-{run.Id}")">
-            <summary>@run.Scenario.Title · @run.Model.ServedName · @(run.FinishedAt is null && !Jobs.Running.Any(j => j.ModelId == run.Model.Id) ? "Interrupted" : run.Status) · @UiFormat.RunTime(run.StartedAt)</summary>
+            <summary>@run.Scenario.Title · @run.Model.ServedName · @Status(run) · @UiFormat.RunTime(run.StartedAt)</summary>
             <p>@run.Note</p><pre>@run.Scenario.Prompt</pre>
+            @foreach (var group in run.Trials.Where(t => t.Sample != null).GroupBy(t => t.Window))
+            {
+                <p>@group.Key context · @group.Count() completed · median elapsed (range) @Timing(group.Select(t => (double?)t.Sample!.ElapsedSeconds)) · median first token (range) @Timing(group.Select(t => t.Sample!.FirstTokenSeconds))</p>
+            }
             @foreach (var trial in run.Trials)
             {
                 <p>@trial.Window tokens · trial @trial.Repetition · @trial.Error</p>
                 @if (trial.Sample is { } s)
                 {
                     <p>@s.ElapsedSeconds.ToString("0.###") s elapsed · @s.FirstTokenSeconds?.ToString("0.###") s to first token · @s.InputTokens input / @s.OutputTokens output tokens · @s.DecodeTokensPerSecond?.ToString("0.##") tok/s</p>
+                    @if (trial.QualityScore is { } quality) { <p>Quality · @quality</p> }
+                    <button class="btn btn-outline-secondary" @onclick="() => TogglePrompt(run.Id, trial)">Trial prompt</button>
+                    @if (_shownPrompt == (run.Id,trial.Window,trial.Repetition)) { <pre>@run.Scenario.TrialPrompt(trial.Window,trial.Repetition)</pre> }
+                    @if (s.FinishReason == "length") { <p>Output token limit reached.</p> }
                     @if (trial.Checks is { } checks)
                     {
                         <p>Expected fields matched · @checks.Count(c => c.Passed) / @checks.Count</p>
@@ -32,4 +40,22 @@
 </section>
 
 
-@code { [Parameter] public IReadOnlyList<ScenarioExecution> Runs {get;set;} = []; }
+@code {
+    private (Guid, int, int)? _shownPrompt;
+    private void TogglePrompt(Guid id, ScenarioTrial trial)
+    {
+        var key = (id, trial.Window, trial.Repetition);
+        _shownPrompt = _shownPrompt == key ? null : key;
+    }
+    private string Status(ScenarioExecution run) => run.FinishedAt is null &&
+        !(run.JobId is { } plan ? Jobs.IsScenarioPlanRunning(plan) : Jobs.Running.Any(j => j.ModelId == run.Model.Id))
+        ? "Interrupted" : run.Status;
+
+    private static string Timing(IEnumerable<double?> values)
+    {
+        var times = values.OfType<double>().Order().ToArray();
+        if (times.Length == 0) return "unavailable";
+        var median = (times[(times.Length - 1) / 2] + times[times.Length / 2]) / 2;
+        return $"{median:0.###} s ({times[0]:0.###}–{times[^1]:0.###} s)";
+    }
+ [Parameter] public IReadOnlyList<ScenarioExecution> Runs {get;set;} = []; }

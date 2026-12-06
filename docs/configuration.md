@@ -18,7 +18,13 @@ Set `MIRBADLLM_ALMANAC_PUBLISHER_TOKEN` in the master's private Compose environm
 
 Alternatively, open **Models → Saved runs → Publisher settings** and enter the portal operator's ten-minute pairing invitation. Paired credentials are saved in the master's encrypted token store. A new installation has its own publication history.
 
-Under **Models → Scenario Studio**, save a prompt revision, select running vLLM, llama.cpp, or TensorFold chat deployments, and choose context windows and repetitions. A sweep temporarily changes the model's context configuration and restores the saved settings at the end. Each response stays private. To collect files, request a JSON object with a `files` array containing a `name` and either UTF-8 `content` or canonical `base64` for binary files. Review a completed trial to publish its prompt and metrics, and choose whether to include its response or files. The portal accepts up to 256 KiB per snapshot.
+Under **Benchmarks → Scenario designer**, save a prompt revision. Open **Benchmark job runner**, choose the scenarios, targets, context windows and repetitions, then select **Check serving impact**. A target can already be serving or can start for the test. The preview names the deployments that can stay online, any capacity blocker and each proposed pause. To accept a pause, select **Allow only the listed deployments to pause for this run** and then **Queue benchmark job**.
+
+For example, if Qwen is serving your editor and Inkling needs the same GPU, inspect the proposed pause before starting. The job runs the selected scenarios on each target, finishes one node before moving to the next and continues when the browser closes. Cancel stops the remaining trials and starts restoration. Check the evaluation and restoration outcomes separately. **Retry serving restoration** retries an unfinished recovery when the node is available. An administrator can disable new scheduling pauses with `MirbadLLM:Jobs:AllowScenarioPauses=false`. Each response stays private. To collect files, request a JSON object with a `files` array containing a `name` and either UTF-8 `content` or canonical `base64` for binary files. Review a completed trial to publish its prompt and metrics, and choose whether to include its response or files. The portal accepts up to 256 KiB per snapshot.
+
+Choose **Add five benchmark scenarios** in the designer to install the private suite. Reinstalling keeps existing revisions and archives. In **Benchmark job runner**, select the scenarios and target deployments. **Use suite protocol** runs three trials per window. The invoice PNG, two sheet ranges from the same XLSX, and dispatch-rule task use 4096 tokens. The policy packet uses 4096, 16384 and 65536 with different evidence positions. The HTML game uses 8192 with a 4096-token output budget. The same trial prompt goes to each deployment. Input token counts depend on the model tokenizer. Requests use temperature zero with thinking disabled and no explicit seed.
+
+Open a completed execution for trial scores, response text, elapsed time and time to first token. For the game, open **Review this output**, try the keyboard and pointer in the isolated preview, and count the five functional checks named in the brief. Record this count separately from clarity and playability. Use blind comparison for preferences. Edits create a private revision with the same suite fixtures, trial protocol and grading key. Create a new scenario for a different answer key.
 
 **Test a document or image.** Choose a file under **Input attachments** and select **Add input**. A revision accepts four files of up to 4 MiB each. PNG, JPEG and WebP use vision input. For a PDF, select a page and either extract its text or render the page for vision. For Word, upload a DOCX. For Excel, upload an XLSX and select a worksheet range such as `Sales!A1:D20` (up to 4096 cells). The runner sends cell addresses and stored values, including cached formula results where available. To test a chart visually, attach its image. The console container includes Poppler. A native console installation needs `pdftotext` and `pdftoppm` on its service PATH to use PDFs.
 
@@ -148,11 +154,31 @@ so `<served-name>:latest` is accepted when no model is served under that exact n
 **Streaming.** Answers stream as newline-delimited JSON unless the request says `"stream": false`, as with Ollama.
 
 **Options.** `temperature`, `top_p`, `top_k`, `min_p`, `seed`, `stop`, `presence_penalty`, `frequency_penalty` and
-`num_predict` (as `max_tokens`) are passed on. `think` switches thinking on or off
-(`chat_template_kwargs.enable_thinking`), and `format` becomes `response_format`: JSON mode for `"json"`, a JSON
+`num_predict` (as `max_tokens`) are passed on. Boolean `think` controls `chat_template_kwargs.enable_thinking`.
+Deployments with a configured reasoning effort advertise `low`, `medium`, and `high` and their default in `/api/show`.
+Use these level names with `/api/chat` or templated `/api/generate`. The request returns 400 with the accepted values when the level is unsupported.
+`format` becomes `response_format`: JSON mode for `"json"`, a JSON
 schema for a schema. Fields with no OpenAI equivalent are ignored without an error: `num_ctx` and the other load-time
 options (the context length is the model's own setting in MirbadLLM), `repeat_penalty`, `keep_alive`, `truncate`,
 `template` and `context`.
+
+### Qualifying a staged deployment
+
+On the staging console, start a Qwen SGLang deployment and confirm that it is Ready. Open the model’s **Overview**
+and select **Check chat support** in **Capabilities**. The same panel offers checks for the deployment’s other tasks.
+The admin endpoint
+`GET /api/models/{id}/qualification` shows the configured task and cached evidence. Inference clients can request
+task states and probe summaries with `GET /v1/models?include=mirbad`. Run one bounded request with
+`POST /api/models/{id}/qualification/Chat` using the same authenticated admin session. The endpoint uses the deployed
+model's agent data path. It records the runtime, launched configuration digest, time and outcome. A changed digest
+requires a new probe. Offline or unreachable deployments report evidence as unavailable. A rejection or malformed
+response suppresses the tested capability for that digest until a later explicit probe succeeds.
+
+After chat succeeds, run one short text scenario with a 4,096-token window. Verify that its trial records the SGLang
+context and that the original deployment recovers. Then use the tuning preview to select a single reversible SGLang
+candidate. Compare the effective setting and verify the baseline recovery before considering **Apply**. Probe
+`Vision`, `ToolCalling`, `Embedding` and `Reranking` separately on suitable staging deployments. Run the vision probe
+against a text-only staging model to verify that an unsupported image request does not qualify vision.
 
 **Numbers.** `prompt_eval_count` and `eval_count` are the token counts the runtime reports. `total_duration` is
 measured on the master, from the request's arrival to the end of the answer. `prompt_eval_duration` and

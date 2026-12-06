@@ -154,7 +154,21 @@ public sealed partial class MirbadMcpTools(
     public async Task<object> GetModel([Description("Stable model id.")] string modelId, CancellationToken ct = default)
     {
         ModelDefinition model = await RequireModel(modelId, ct).ConfigureAwait(false);
-        return new { model, status = await runtime.GetStatusAsync(modelId, ct).ConfigureAwait(false) };
+        var qualification = services.GetService<IDeploymentQualification>();
+        var baseline = qualification is not null ? await qualification.ReadForConfigurationAsync(model, ct).ConfigureAwait(false) : [];
+        var current = qualification is not null ? await qualification.ReadAsync(modelId, ct).ConfigureAwait(false) : [];
+        var probeRefusal = DeploymentProbeEvidence.BlockingReason(model, baseline);
+        return new
+        {
+            model,
+            status = await runtime.GetStatusAsync(modelId, ct).ConfigureAwait(false),
+            task = ModelCapabilities.Task(model),
+            qualification = current,
+            vision = DeploymentProbeEvidence.Offers(current, DeploymentProbeTask.Vision, ModelCapabilities.Vision(model)),
+            defaultReasoningEffort = ModelCapabilities.ConfiguredEffort(model),
+            scenarioEligible = ModelCapabilities.ScenarioChat(model) && probeRefusal is null,
+            tuningRefusal = TuningSupport.RefusalFor(model) ?? probeRefusal,
+        };
     }
 
     [McpServerTool(Name = "mirbad_list_downloads", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false, UseStructuredContent = true, OutputSchemaType = typeof(JsonObject))]

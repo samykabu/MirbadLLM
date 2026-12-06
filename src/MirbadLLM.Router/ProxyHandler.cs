@@ -107,13 +107,11 @@ internal static partial class ProxyHandler
             return;
         }
 
+        using var waiting = stats.BeginWaiting(endpoint.ServedName);
         if (await PausedByMaintenanceAsync(context, endpoint.ModelId, ct))
         {
             return;
         }
-
-        // A request waiting for its model counts as use until it ends, so the model is not stopped to make room meanwhile.
-        using var waiting = endpoint.State != ModelState.Ready ? stats.BeginWaiting(endpoint.ServedName) : null;
         if (endpoint.State != ModelState.Ready)
         {
             if (await StartsOnRequestAsync(context, endpoint.ModelId, options.Value, ct) &&
@@ -131,6 +129,7 @@ internal static partial class ProxyHandler
 
         body = await ApplyDefaultEffortAsync(context,path,endpoint.ModelId,body,ct);
         stats.RequestStarted(endpoint.ServedName);
+        waiting.Dispose();
         var failed = true;
         try
         {
@@ -151,7 +150,7 @@ internal static partial class ProxyHandler
     {
         if (!path.Equals("chat/completions",StringComparison.OrdinalIgnoreCase) || context.RequestServices.GetService<IModelRegistry>() is not { } registry) return body;
         var model=await registry.GetAsync(modelId,ct);
-        return model?.DefaultReasoningEffort is { } effort ? ReasoningEffort.Apply(body,model.Runtime,effort) : body;
+        return model is not null && ModelCapabilities.ConfiguredEffort(model) is { } effort ? ReasoningEffort.Apply(body,model.Runtime,effort) : body;
     }
 
     // ---- Agent path (design §7.1, §7.2, §7.4) ----
@@ -175,14 +174,12 @@ internal static partial class ProxyHandler
             return;
         }
 
-        // P2 order (design §6.5 item 2): maintenance after 404, before the node states, not-ready and any auto-start.
+        // Register before testing maintenance so a request already accepted by the router counts toward the drain.
+        using var waiting = stats.BeginWaiting(route.ServedName);
         if (await PausedByMaintenanceAsync(context, route.ModelId!, ct))
         {
             return;
         }
-
-        // A request waiting for its model counts as use until it ends, so the model is not stopped to make room meanwhile.
-        using var waiting = route.Outcome == AgentRouteOutcome.NotReady ? stats.BeginWaiting(route.ServedName) : null;
         if (route.Outcome == AgentRouteOutcome.NotReady && await StartsOnRequestAsync(context, route.ModelId!, options, ct) &&
             await StartAndWaitAsync(context, route.ModelId!, route.ModelState, runtime, options, ct))
         {
@@ -244,6 +241,7 @@ internal static partial class ProxyHandler
         CopyRequestHeaders(context.Request.Headers, upstreamRequest, dropProtocolHeaders: true);
 
         stats.RequestStarted(route.ServedName);
+        waiting.Dispose();
         var failed = true;
         try
         {
@@ -573,6 +571,10 @@ internal static partial class ProxyHandler
                 }
 
                 madeRoom = true;
+            }
+            catch (ModelBusyException)
+            {
+                return false;
             }
             catch (ModelStartConflictException) when (DateTimeOffset.UtcNow < deadline)
             {

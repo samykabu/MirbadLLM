@@ -4,6 +4,7 @@ using MirbadLLM.Agent.Contracts;
 using MirbadLLM.Core;
 using MirbadLLM.Orchestration;
 using MirbadLLM.Orchestration.Agents;
+using MirbadLLM.Orchestration.Benchmarking;
 using MirbadLLM.Orchestration.Multinode;
 using MirbadLLM.Orchestration.Nodes;
 using MirbadLLM.Pki;
@@ -512,6 +513,34 @@ public sealed class RemoteModelRuntimeTests
     // ------------------------------------------------------------ MN-028: waiting for "created", self-conflicts
 
     [Fact]
+    public async Task InFlightStartsBlockReservationAndReservedNodesOnlyAcceptTheOwningPlan()
+    {
+        var competing = Saved with { Id = "competitor", ServedName = "Competitor" };
+        await using var env = await RemoteRuntimeEnv.StartAsync(new FakeModelRegistry().Add(Saved).Add(competing));
+        var admissions = new ScenarioAdmissions();
+        var runtime = env.CreateRuntime(scenarioAdmissions: admissions);
+        var plan = Guid.NewGuid();
+
+        await env.Agent.SetPullsHeldAsync(true);
+        var alreadyStarting = runtime.StartAsync(competing.Id, ct: Ct);
+        await env.WaitForActiveLaunchAsync(competing.Id);
+        Assert.False(admissions.TryReserve(RemoteRuntimeEnv.NodeId, plan));
+        await env.Agent.SetPullsHeldAsync(false);
+        await alreadyStarting.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+        await env.WaitForStateAsync(competing.Id, ModelState.Ready);
+
+        Assert.True(admissions.TryReserve(RemoteRuntimeEnv.NodeId, plan));
+        await Assert.ThrowsAsync<ModelBusyException>(() => runtime.StartAsync(Saved.Id, ct: Ct));
+        await Assert.ThrowsAsync<ModelBusyException>(() => runtime.RestartAsync(competing.Id, ct: Ct));
+        await Assert.ThrowsAsync<ModelBusyException>(() => runtime.LaunchAsync(Saved, new(ScenarioAdmissionId: Guid.NewGuid()), Ct));
+        AssertCreated(await runtime.LaunchAsync(Saved, new(ScenarioAdmissionId: plan), Ct));
+        await env.WaitForStateAsync(Saved.Id, ModelState.Ready);
+
+        admissions.Release(RemoteRuntimeEnv.NodeId, plan);
+        AssertCreated(await runtime.RestartAsync(competing.Id, ct: Ct));
+    }
+
+    [Fact]
     public async Task Start_WaitsForTheContainer_WhileThePullRuns_BeyondTheCreateBound()
     {
         var options = new RemoteModelRuntimeOptions { PollInterval = TimeSpan.FromMilliseconds(20), CreateTimeout = TimeSpan.FromMilliseconds(200) };
@@ -761,8 +790,8 @@ internal sealed class RemoteRuntimeEnv : IAsyncDisposable
     }
 
     /// <summary>Another runtime over the same node (the master after a restart: no shared locks or caches).</summary>
-    public RemoteModelRuntime CreateRuntime(ModelRecoveryState? recovery = null) =>
-        new(_models, Nodes, Cache, Factory, Runner, _options, TimeProvider.System, runtimeOptions: _runtimeOptions, recovery: recovery);
+    public RemoteModelRuntime CreateRuntime(ModelRecoveryState? recovery = null, ScenarioAdmissions? scenarioAdmissions = null) =>
+        new(_models, Nodes, Cache, Factory, Runner, _options, TimeProvider.System, runtimeOptions: _runtimeOptions, recovery: recovery, scenarioAdmissions: scenarioAdmissions);
 
     /// <summary>Launches an instance directly through the agent, as a container from before P1 would be adopted, and waits for Ready.</summary>
     public async Task AdoptAsync(string modelId, string image, IReadOnlyList<string> argv, IReadOnlyDictionary<string, string> labels, double budgetGiB)

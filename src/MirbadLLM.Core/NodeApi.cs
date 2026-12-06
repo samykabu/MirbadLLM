@@ -249,6 +249,10 @@ public sealed record NodeFitResult
     /// <summary>When the telemetry used was sampled; null when none.</summary>
     public DateTimeOffset? MeasuredAt { get; init; }
 
+    /// <summary>Whether the demand stays below each pool's physical capacity after reserves and starting allocations.</summary>
+    [JsonIgnore]
+    public bool? FitsPhysicalCapacity { get; init; }
+
     /// <summary>
     /// The GGUF estimate behind <see cref="NeedGiB"/> for a llama.cpp model whose GGUF summary was readable (design-p3p4
     /// §A.1.10, MN-224; MN-202, D116); null otherwise and omitted, so vLLM answers are unchanged.

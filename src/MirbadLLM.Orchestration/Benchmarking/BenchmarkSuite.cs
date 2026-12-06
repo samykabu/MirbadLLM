@@ -29,7 +29,7 @@ namespace MirbadLLM.Orchestration.Benchmarking;
 /// Requests go to <see cref="BenchmarkTarget.BaseUri"/> through <paramref name="http"/>, or through the client
 /// <paramref name="targets"/> returns for that address (the node's data client to the agent proxy, MN-033).
 /// </summary>
-public sealed class BenchmarkSuite(
+public sealed partial class BenchmarkSuite(
     HttpClient http,
     IMetricsHistory? history,
     BenchmarkSuiteOptions options,
@@ -90,6 +90,7 @@ public sealed class BenchmarkSuite(
         {
             Runtime = settings.Runtime,
             Thinks = NoThinking.Offered(settings),
+            HasRerankEndpoint = ModelCapabilities.RerankEndpoint(settings),
         };
     }
 
@@ -99,6 +100,7 @@ public sealed class BenchmarkSuite(
         switch (target.Pooling)
         {
             case PoolingMode.Reranker:
+                if (target.HasRerankEndpoint) return await RunRerankingAsync(target, progress, ct).ConfigureAwait(false);
                 throw new NotSupportedException(RerankerUnsupported);
             case PoolingMode.Embedding:
                 return await RunEmbeddingsAsync(target, progress, ct).ConfigureAwait(false);
@@ -860,7 +862,7 @@ public sealed class BenchmarkSuite(
 
     public Task<ScenarioSample> MeasurePromptAsync(BenchmarkTarget target, string prompt, CancellationToken ct) => MeasureInputsAsync(target,prompt,[],ct);
 
-    public async Task<ScenarioSample> MeasureInputsAsync(BenchmarkTarget target, string prompt, IReadOnlyList<PreparedInput> inputs, CancellationToken ct)
+    public async Task<ScenarioSample> MeasureInputsAsync(BenchmarkTarget target, string prompt, IReadOnlyList<PreparedInput> inputs, CancellationToken ct, int? outputLimit = null)
     {
         var output = new StringBuilder();
         ArgumentNullException.ThrowIfNull(inputs);
@@ -872,8 +874,20 @@ public sealed class BenchmarkSuite(
         }
         bool vision = inputs.Any(i => i.ImageUrl is not null);
         if (!vision && inputs.Count > 0) prompt += "\n\n" + string.Join("\n\n", inputs.Select(i=>i.Text));
-        var response = await StreamOnceAsync(target, prompt, Math.Min(target.MaxModelLen / 2, 2048), ct, output: output, parts: vision ? parts : null).ConfigureAwait(false);
-        return new ScenarioSample(response.TotalSeconds, response.FirstToken, response.ReportedInput, response.ReportedOutput, output.ToString());
+        int maxTokens = outputLimit ?? Math.Min(target.MaxModelLen / 2, 2048);
+        // Fingerprint the actual fixture before timing. Include selected text and raster inputs.
+        var fixture = JsonSerializer.SerializeToUtf8Bytes(new { prompt, parts = vision ? parts : null, maxTokens, temperature = 0, thinking = false });
+        string hash = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(fixture));
+        var start = _time.GetUtcNow();
+        var response = await StreamOnceAsync(target, prompt, maxTokens, ct, output: output, parts: vision ? parts : null).ConfigureAwait(false);
+        var noise = await EvaluateNoiseAsync(target, [new RunWindow(start, _time.GetUtcNow())], ct).ConfigureAwait(false);
+        var window = noise.Windows.Single();
+        bool observedContention = window.OtherMax > 0 || window.OtherServed || window.SameMax > 1;
+        return new ScenarioSample(response.TotalSeconds, response.FirstToken, response.ReportedInput, response.ReportedOutput, output.ToString(), response.FinishReason)
+        {
+            FixtureHash = hash,
+            Noisy = observedContention ? true : noise.Unknown.Count == 0 && target.Scope is not null ? false : null,
+        };
     }
 
     private async Task<RequestSample> StreamOnceAsync(BenchmarkTarget target, string prompt, int maxTokens, CancellationToken ct, string? system = null, StringBuilder? output = null, List<object>? parts = null)
@@ -922,6 +936,7 @@ public sealed class BenchmarkSuite(
         int chunks = 0;
         int? reportedInput = null;
         int? reportedOutput = null;
+        string? finishReason = null;
         bool ended = false;
         int promptTokens = 0;
         await using var stream = await response.Content.ReadAsStreamAsync(cts.Token).ConfigureAwait(false);
@@ -943,6 +958,9 @@ public sealed class BenchmarkSuite(
 
             using var doc = JsonDocument.Parse(data);
             var root = doc.RootElement;
+            if (output is not null && root.TryGetProperty("choices", out var items) && items.ValueKind == JsonValueKind.Array && items.GetArrayLength() > 0 &&
+                items[0].TryGetProperty("finish_reason", out var finish) && finish.ValueKind == JsonValueKind.String)
+                finishReason = finish.GetString();
             if (ttft is null &&
                 root.TryGetProperty("choices", out var choices) && choices.ValueKind == JsonValueKind.Array && choices.GetArrayLength() > 0 &&
                 choices[0].TryGetProperty("delta", out var delta) && delta.ValueKind == JsonValueKind.Object &&
@@ -973,7 +991,7 @@ public sealed class BenchmarkSuite(
         double total = Stopwatch.GetElapsedTime(start).TotalSeconds;
         // shortcut: a server that reports no usage gets one token per stream chunk, which undercounts if it batches tokens; read its usage when it adds it.
         if (output is not null && !ended) throw new InvalidDataException("The response stream ended before completion.");
-        return new RequestSample(ttft ?? total, total, completionTokens > 0 ? completionTokens : chunks, promptTokens, ttft, reportedInput, reportedOutput);
+        return new RequestSample(ttft ?? total, total, completionTokens > 0 ? completionTokens : chunks, promptTokens, ttft, reportedInput, reportedOutput, finishReason);
     }
 
     /// <summary>The average speculative acceptance the server reported during <paramref name="windows"/>; null when it reported none.</summary>
@@ -999,7 +1017,7 @@ public sealed class BenchmarkSuite(
 
     private static string Truncate(string text, int max) => text.Length <= max ? text : string.Concat(text.AsSpan(0, max - 1), "…");
 
-    private sealed record RequestSample(double TtftSeconds, double TotalSeconds, int CompletionTokens, int PromptTokens, double? FirstToken = null, int? ReportedInput = null, int? ReportedOutput = null);
+    private sealed record RequestSample(double TtftSeconds, double TotalSeconds, int CompletionTokens, int PromptTokens, double? FirstToken = null, int? ReportedInput = null, int? ReportedOutput = null, string? FinishReason = null);
 
     // ---------------------------------------------------------------- workload presets (schema v2)
 
@@ -1471,7 +1489,7 @@ public sealed class BenchmarkSuite(
     // ---------------------------------------------------------------- embeddings (pooling models)
 
     public const string RerankerUnsupported =
-        "Rerankers (score/classify pooling models) can't be benchmarked or tuned yet; only embedding models get the pooling benchmark.";
+        "This deployment needs a configured rerank endpoint for benchmarking. Tuning does not support reranking.";
 
     /// <summary>Words the embedding inputs are built from (deterministic, so every run sends comparable text).</summary>
     private static readonly string[] FillerWords =

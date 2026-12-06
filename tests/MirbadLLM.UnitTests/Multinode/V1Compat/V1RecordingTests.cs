@@ -165,6 +165,15 @@ public sealed class V1RecordingTests
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Contains("ready-model", recording.Body);
+
+        using var detailed = await client.GetAsync("/v1/models?include=mirbad", ct);
+        using var metadata = JsonDocument.Parse(await detailed.Content.ReadAsStringAsync(ct));
+        var data = metadata.RootElement.GetProperty("data");
+        Assert.Equal(1, data.GetArrayLength());
+        var qualification = data[0].GetProperty("mirbad");
+        Assert.Equal("loaded", qualification.GetProperty("availability").GetString());
+        Assert.Equal("chat", qualification.GetProperty("task").GetString());
+        Assert.Equal("unverified", qualification.GetProperty("task_state").GetString());
     }
 
     [Fact]

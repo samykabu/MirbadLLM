@@ -13,38 +13,13 @@ public enum PoolingMode
     Reranker,
 }
 
-/// <summary>Detects pooling models from their launch arguments and tags. Pure function, no I/O.</summary>
+/// <summary>Compatibility projection for existing benchmark and telemetry readers.</summary>
 public static class PoolingDetection
 {
-    /// <summary>
-    /// Reranker: <c>--convert classify</c>, <c>--task score|classify</c> or the <c>reranker</c> tag. Embedding:
-    /// <c>--runner pooling</c>, <c>--convert embed</c>, <c>--task embed|embedding</c> or the <c>embedding</c> tag.
-    /// Both <c>--flag value</c>, <c>--flag=value</c> and one-line <c>--flag value</c> entries count.
-    /// </summary>
-    public static PoolingMode Detect(ModelDefinition model)
+    public static PoolingMode Detect(ModelDefinition model) => ModelCapabilities.Task(model) switch
     {
-        ArgumentNullException.ThrowIfNull(model);
-
-        // llama.cpp (MN-202, design-p3p4 §A.1.7): embedding mode is a typed setting, not an argument. vLLM models never
-        // reach this branch, so their detection is unchanged.
-        if (model.Runtime == RuntimeKind.LlamaCpp && model.LlamaCpp is { Embedding: true })
-        {
-            return PoolingMode.Embedding;
-        }
-
-        var args = model.ExtraArgs ?? [];
-        var tags = model.Tags ?? [];
-
-        if (ModelTags.HasArg(args, "--convert", "classify") || ModelTags.HasArg(args, "--task", "score") ||
-            ModelTags.HasArg(args, "--task", "classify") || tags.Contains(ModelTags.Reranker, StringComparer.Ordinal))
-        {
-            return PoolingMode.Reranker;
-        }
-
-        return ModelTags.HasArg(args, "--runner", "pooling") || ModelTags.HasArg(args, "--convert", "embed") ||
-            ModelTags.HasArg(args, "--task", "embed") || ModelTags.HasArg(args, "--task", "embedding") ||
-            tags.Contains(ModelTags.Embedding, StringComparer.Ordinal)
-            ? PoolingMode.Embedding
-            : PoolingMode.None;
-    }
+        { Task: ModelTask.Embedding, Callable: true } => PoolingMode.Embedding,
+        { Task: ModelTask.Reranking, Callable: true } => PoolingMode.Reranker,
+        _ => PoolingMode.None,
+    };
 }

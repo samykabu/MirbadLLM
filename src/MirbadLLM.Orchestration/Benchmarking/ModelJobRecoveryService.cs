@@ -1,11 +1,12 @@
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Hosting;
 
 namespace MirbadLLM.Orchestration.Benchmarking;
 
 /// <summary>
-/// On controller boot: the maintenance flag is already cleared by <see cref="MaintenanceModeService"/> (no job
-/// survives a restart); this puts back the saved settings of any model an interrupted tuning run left running a
-/// candidate. On shutdown, cancels every running job so a tuning run restores the saved settings before exit.
+/// Reopens interrupted scenario recovery windows and restores scenario rosters and tuning candidates on boot.
+/// On shutdown, cancels running jobs so they can restore the saved settings before exit.
 /// With a <see cref="IJobRecoveryGate"/> (over agents) the clean-up waits until the nodes' open operations are
 /// reconciled (design §6.5 item 7), never acting blindly on reconnect.
 /// <para>Per node (P2, MN-111; W3 review MN-094): when the gate lists its nodes, each node is recovered as soon as
@@ -15,13 +16,18 @@ namespace MirbadLLM.Orchestration.Benchmarking;
 /// once when it shows up, so a boot that races the first sync never skips a node. A gate that is not per node keeps the
 /// single global wait (with a node list read at boot, as before).</para>
 /// </summary>
-public sealed class ModelJobRecoveryService(ModelJobService jobs, IJobRecoveryGate? gate = null, TimeSpan? nodeListPollInterval = null) : BackgroundService
+public sealed class ModelJobRecoveryService(ModelJobService jobs, IJobRecoveryGate? gate = null, TimeSpan? nodeListPollInterval = null, ILogger<ModelJobRecoveryService>? logger = null) : BackgroundService
 {
     /// <summary>How often a per-node gate's node list is re-read for nodes that appeared since boot.</summary>
     public TimeSpan NodeListPollInterval { get; } = nodeListPollInterval ?? TimeSpan.FromSeconds(2);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        try { await jobs.HoldInterruptedScenarioWindowsAsync(stoppingToken).ConfigureAwait(false); }
+        catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
+        {
+            JobLog.RecoveryFailed(logger ?? NullLogger<ModelJobRecoveryService>.Instance, ex);
+        }
         if (gate is null)
         {
             await jobs.RecoverAsync(stoppingToken).ConfigureAwait(false);
@@ -45,24 +51,26 @@ public sealed class ModelJobRecoveryService(ModelJobService jobs, IJobRecoveryGa
         await WatchNodesAsync(gate, stoppingToken).ConfigureAwait(false);
     }
 
-    /// <summary>Recovers each node of a per-node gate once, as soon as it is listed and reconciled, until shutdown.</summary>
+    /// <summary>Recovers each reconciled node once and revisits pending scenario rosters until shutdown.</summary>
     private async Task WatchNodesAsync(IJobRecoveryGate recoveryGate, CancellationToken ct)
     {
-        var started = new HashSet<string>(StringComparer.Ordinal);
-        var running = new List<Task>();
+        var running = new Dictionary<string, Task>(StringComparer.Ordinal);
+        var retryAfter = new Dictionary<string, DateTimeOffset>(StringComparer.Ordinal);
         try
         {
             while (!ct.IsCancellationRequested)
             {
                 foreach (string node in recoveryGate.NodeIds)
                 {
-                    if (started.Add(node))
+                    if (!running.TryGetValue(node, out var task))
+                        running[node] = RecoverNodeAsync(recoveryGate, node, ct);
+                    else if (task.IsCompleted && jobs.HasRecovered(node) && retryAfter.GetValueOrDefault(node) <= DateTimeOffset.UtcNow)
                     {
-                        running.Add(RecoverNodeAsync(recoveryGate, node, ct));
+                        retryAfter[node] = DateTimeOffset.UtcNow.AddSeconds(30);
+                        running[node] = jobs.RecoverScenarioBatchesAsync(node, ct);
                     }
                 }
 
-                running.RemoveAll(t => t.IsCompleted);
                 await Task.Delay(NodeListPollInterval, ct).ConfigureAwait(false);
             }
         }
@@ -73,7 +81,7 @@ public sealed class ModelJobRecoveryService(ModelJobService jobs, IJobRecoveryGa
 
         try
         {
-            await Task.WhenAll(running).ConfigureAwait(false);
+            await Task.WhenAll(running.Values).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {

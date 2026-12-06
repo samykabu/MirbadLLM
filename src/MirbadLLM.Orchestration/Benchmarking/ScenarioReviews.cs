@@ -14,6 +14,9 @@ public sealed record ReviewSummary(int Reviewers, IReadOnlyList<CriterionScore> 
 
 public sealed partial class BenchmarkStore
 {
+    public static int MinimumRating(ScenarioRevision scenario, int criterion) =>
+        scenario.Id == ScenarioCatalog.Game.Revision && criterion == 0 && scenario.Rubric?[0].Name == "Functional checks" ? 0 : 1;
+
     public static void ValidateRubric(IReadOnlyList<ReviewCriterion>? rubric)
     {
         if (rubric is null) return;
@@ -39,8 +42,8 @@ public sealed partial class BenchmarkStore
             throw new ArgumentException("Choose a completed trial, enter a reviewer name (80 characters) and keep comments under 800 characters.");
         if (opponent is null)
         {
-            if (preference is not null || scores.Length != rubric.Count || scores.Any(s=>s is < 1 or > 5))
-                throw new ArgumentException("Rate every criterion from 1 to 5.");
+            if (preference is not null || scores.Length != rubric.Count || scores.Where((s,i)=>s < MinimumRating(run.Scenario,i) || s > 5).Any())
+                throw new ArgumentException("Rate every criterion within its displayed range.");
         }
         else if (scores.Length != 0 || preference is not ("A" or "B" or "Tie" or "Cannot judge") ||
             opponent.Id == run.Id || opponent.Model.Id == run.Model.Id || opponent.Scenario.Revision != run.Scenario.Revision ||
@@ -59,7 +62,8 @@ public sealed partial class BenchmarkStore
         var latest = all.Where(b=>b.Run == run.Id || b.Opponent == run.Id)
             .OrderByDescending(b=>b.At).ThenByDescending(b=>b.Id)
             .DistinctBy(b=>(b.Reviewer.ToUpperInvariant(),Other:b.Run == run.Id ? b.Opponent : b.Run)).ToArray();
-        var ratings = latest.Where(b=>b.Opponent is null).ToArray();
+        int rubricLength = run.Scenario.Rubric?.Count ?? 0;
+        var ratings = latest.Where(b=>b.Opponent is null && b.Scores?.Length == rubricLength).ToArray();
         var comparisons = latest.Where(b=>b.Opponent is not null).ToArray();
         var means = ratings.Length == 0 ? [] : (run.Scenario.Rubric ?? []).Select((c,i)=>new CriterionScore(c,ratings.Average(b=>b.Scores[i]))).ToArray();
         return new(ratings.Length,means,comparisons.Count(b=>b.Winner==run.Id),comparisons.Count(b=>b.Winner.HasValue && b.Winner!=run.Id),

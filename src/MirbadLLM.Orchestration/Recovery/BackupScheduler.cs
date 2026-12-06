@@ -5,7 +5,10 @@ using Microsoft.Extensions.Options;
 namespace MirbadLLM.Orchestration.Recovery;
 
 /// <summary>Outcome of the last scheduled (or "back up now") run since the controller started.</summary>
-public sealed record BackupRunResult(DateTimeOffset At, bool Succeeded, string? FileName, long Bytes, bool HasSecrets, int Pruned, string? Error);
+public sealed record BackupRunResult(DateTimeOffset At, bool Succeeded, string? FileName, long Bytes, bool HasSecrets, int Pruned, string? Error)
+{
+    public string? ScenarioHistoryNotice { get; init; }
+}
 
 /// <summary>What the Backup page shows about scheduled backups.</summary>
 public sealed record BackupScheduleStatus(
@@ -85,7 +88,10 @@ public sealed partial class BackupScheduler(
                     var document = await backups.CreateAsync(options.Value.Passphrase, ct).ConfigureAwait(false);
                     var file = await directory.WriteAsync(BackupService.FileName(document), BackupService.Serialize(document), ct).ConfigureAwait(false);
                     int pruned = directory.Prune(options.Value.Keep);
-                    result = new BackupRunResult(timeProvider.GetUtcNow(), true, file.Name, file.Bytes, document.Secrets is not null, pruned, null);
+                    result = new BackupRunResult(timeProvider.GetUtcNow(), true, file.Name, file.Bytes, document.Secrets is not null, pruned, null)
+                    {
+                        ScenarioHistoryNotice = document.ScenarioHistoryNotice,
+                    };
                     Log.BackupWritten(logger, file.Name, file.Bytes, pruned);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)

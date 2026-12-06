@@ -327,6 +327,21 @@ public sealed class OllamaApiTests
         Assert.False(sent.GetProperty("chat_template_kwargs").GetProperty("enable_thinking").GetBoolean());
     }
 
+    [Fact]
+    public async Task ConfiguredThinkingLevelIsSentAndUnsupportedLevelIsRejected()
+    {
+        await using var env = await ListEnvAsync();
+        using var supported = await env.PostAsync("/api/chat", """{"model":"chat-model","messages":[{"role":"user","content":"hi"}],"think":"high","stream":false}""");
+        Assert.Equal(HttpStatusCode.OK, supported.StatusCode);
+        var sent = Assert.Single(env.Requests).Json;
+        Assert.Equal("high", sent.GetProperty("reasoning_effort").GetString());
+        Assert.True(sent.GetProperty("chat_template_kwargs").GetProperty("enable_thinking").GetBoolean());
+
+        using var unsupported = await env.PostAsync("/api/chat", """{"model":"chat-model","messages":[{"role":"user","content":"hi"}],"think":"max","stream":false}""");
+        await AssertErrorAsync(unsupported, HttpStatusCode.BadRequest, "Thinking level 'max' is unsupported for this request. Valid values: low, medium, high.");
+        Assert.Single(env.Requests);
+    }
+
     // ---- The /v1 rules ----
 
     [Fact]
@@ -648,11 +663,11 @@ public sealed class OllamaApiTests
 
     // ---- The model list ----
 
-    private static FakeModelRegistry Registry(string? effort = null) => new FakeModelRegistry()
+    private static FakeModelRegistry Registry() => new FakeModelRegistry()
         .Add(new ModelDefinition
         {
             Id = "chat-1", ServedName = "chat-model", ModelPath = "q", MaxModelLen = 131_072, ToolCallParser = "qwen3_coder",
-            DefaultReasoningEffort = effort, Quantization = "fp8", Tags = [ModelTags.Chat, ModelTags.Vision, ModelTags.Reasoning],
+            Quantization = "fp8", Tags = [ModelTags.Chat, ModelTags.Vision, ModelTags.Reasoning], DefaultReasoningEffort = "medium",
         })
         .Add(new ModelDefinition
         {
@@ -660,13 +675,27 @@ public sealed class OllamaApiTests
             LlamaCpp = new LlamaCppSettings { ModelFile = "e.gguf", ContextSize = 8192, Embedding = true },
         });
 
-    private static Task<Env> ListEnvAsync(string? effort = null) => Env.StartAsync(
-        services: s => s.AddSingleton<IModelRegistry>(Registry(effort)),
+    private static Task<Env> ListEnvAsync() => Env.StartAsync(
+        services: s => s.AddSingleton<IModelRegistry>(Registry()),
         setup: e =>
         {
             e.Resolver.Set(new ModelEndpoint("embed-1", "embed-model", new Uri("http://upstream-embed/"), ModelState.Ready));
             e.Resolver.Set(new ModelEndpoint("stopped-1", "stopped-model", new Uri("http://upstream-stopped/"), ModelState.Stopped));
         });
+
+    [Fact]
+    public async Task Show_AdvertisesConfiguredEffortAndChatForwardsTheSelectedLevel()
+    {
+        await using var env = await ListEnvAsync();
+        using var show = await env.PostAsync("/api/show", """{"model":"chat-model:latest"}""");
+        var thinking = (await JsonAsync(show)).GetProperty("thinking");
+        Assert.Equal(["low", "medium", "high"], thinking.GetProperty("values").EnumerateArray().Select(x => x.GetString()));
+        Assert.Equal("medium", thinking.GetProperty("default").GetString());
+
+        using var chat = await env.PostAsync("/api/chat", """{"model":"chat-model","think":"high","messages":[{"role":"user","content":"hi"}],"stream":false}""");
+        Assert.Equal(HttpStatusCode.OK, chat.StatusCode);
+        Assert.Equal("high", Assert.Single(env.Requests).Json.GetProperty("reasoning_effort").GetString());
+    }
 
     [Fact]
     public async Task Tags_ListsTheNamesV1ModelsLists_WithOnlyTheDetailsTheRegistryHas()
@@ -751,20 +780,6 @@ public sealed class OllamaApiTests
     }
 
     [Fact]
-    public async Task Show_AdvertisesConfiguredEffortAndChatForwardsTheSelectedLevel()
-    {
-        await using var env = await ListEnvAsync("medium");
-        using var show = await env.PostAsync("/api/show", """{"model":"chat-model:latest"}""");
-        var thinking = (await JsonAsync(show)).GetProperty("thinking");
-        Assert.Equal(["low", "medium", "high"], thinking.GetProperty("values").EnumerateArray().Select(x => x.GetString()));
-        Assert.Equal("medium", thinking.GetProperty("default").GetString());
-
-        using var chat = await env.PostAsync("/api/chat", """{"model":"chat-model","think":"high","messages":[{"role":"user","content":"hi"}],"stream":false}""");
-        Assert.Equal(HttpStatusCode.OK, chat.StatusCode);
-        Assert.Equal("high", Assert.Single(env.Requests).Json.GetProperty("reasoning_effort").GetString());
-    }
-
-    [Fact]
     public async Task Show_DescribesAModel_FromItsDefinition()
     {
         await using var env = await ListEnvAsync();
@@ -777,16 +792,17 @@ public sealed class OllamaApiTests
             Assert.Equal("fp8", body.GetProperty("details").GetProperty("quantization_level").GetString());
             Assert.Equal(JsonValueKind.Object, body.GetProperty("model_info").ValueKind);
             Assert.Equal("num_ctx 131072", body.GetProperty("parameters").GetString());
+            var thinking = body.GetProperty("thinking");
+            Assert.Equal("medium", thinking.GetProperty("default").GetString());
+            Assert.Equal(["low", "medium", "high"], thinking.GetProperty("values").EnumerateArray().Select(v => v.GetString()));
             Assert.False(body.TryGetProperty("modelfile", out _));
-            Assert.False(body.TryGetProperty("thinking", out _));
         }
 
         using (var response = await env.PostAsync("/api/show", """{"name":"chat-model-nothink"}"""))
         {
             var body = await JsonAsync(response);
-            Assert.False(body.GetProperty("thinking").GetProperty("default").GetBoolean());
-            Assert.False(Assert.Single(body.GetProperty("thinking").GetProperty("values").EnumerateArray()).GetBoolean());
             Assert.Equal(["completion", "tools", "vision"], body.GetProperty("capabilities").EnumerateArray().Select(c => c.GetString()));
+            Assert.False(body.GetProperty("thinking").GetProperty("default").GetBoolean());
             Assert.Equal("num_ctx 131072", body.GetProperty("parameters").GetString());
         }
 

@@ -12,6 +12,9 @@ public static class TuningSupport
     public static string? RefusalFor(ModelDefinition model)
     {
         ArgumentNullException.ThrowIfNull(model);
+        var task = ModelCapabilities.Task(model);
+        if (!task.Callable) return task.Reason;
+        if (task.Task == ModelTask.Reranking) return BenchmarkSuite.RerankerUnsupported;
         if (model.Runtime == RuntimeKind.Vllm || LlamaCppTuning.Applies(model) || SmallRuntimeTuning.Applies(model))
         {
             return null;

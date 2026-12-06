@@ -4,12 +4,56 @@ namespace MirbadLLM.Orchestration.Benchmarking;
 
 public sealed partial class ModelJobService
 {
+    internal static ModelDefinition ScenarioSettings(ModelDefinition model, int window)
+    {
+        if (model.Runtime != RuntimeKind.Sglang && ModelCapabilities.MaxModelLen(model) == window) return model;
+        if (model.Runtime == RuntimeKind.LlamaCpp)
+            return model with { LlamaCpp = model.LlamaCpp! with { ContextSize = window } };
+        if (model.Runtime != RuntimeKind.Sglang)
+            return model with { MaxModelLen = window };
+
+        var container = model.Container ?? throw new InvalidOperationException("Configure an SGLang container before running a context sweep.");
+        var args = new List<string>();
+        int occurrences = 0;
+        bool hasLegacyLine = false;
+        for (int i = 0; i < container.ExtraArgs.Count; i++)
+        {
+            var arg = container.ExtraArgs[i];
+            var parts = arg.AsSpan().Trim();
+            if (parts.SequenceEqual("--context-length"))
+            {
+                occurrences++;
+                hasLegacyLine |= arg != "--context-length";
+                if (i + 1 < container.ExtraArgs.Count && !container.ExtraArgs[i + 1].TrimStart().StartsWith('-')) i++;
+            }
+            else if (parts.StartsWith("--context-length=", StringComparison.Ordinal))
+            {
+                occurrences++;
+                hasLegacyLine |= arg != arg.TrimStart();
+            }
+            else if (parts.StartsWith("--context-length", StringComparison.Ordinal) && parts.Length > 16 && char.IsWhiteSpace(parts[16]))
+            {
+                occurrences++;
+                hasLegacyLine = true;
+            }
+            else args.Add(arg);
+        }
+        if (occurrences == 1 && !hasLegacyLine && ModelCapabilities.SglangContextLength(model) == window) return model;
+        args.Add("--context-length");
+        args.Add(window.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        return model with { MaxModelLen = window, Container = container with { ExtraArgs = args } };
+    }
+
     public Task ExecuteScenariosAsync(ScenarioRevision scenario, IReadOnlyList<string> models, IReadOnlyList<int> windows,
         int repetitions, CancellationToken ct = default) =>
         ExecuteScenarioPlanAsync([scenario], models, windows, repetitions, unload: false, ct);
 
+    public Task ExecuteScenarioPlanAsync(IReadOnlyList<ScenarioRevision> scenarios, IReadOnlyList<string> models,
+        IReadOnlyList<int> windows, int repetitions, bool unload, CancellationToken ct = default) =>
+        ExecuteScenarioPlanAsync(scenarios, models, windows, repetitions, unload, false, ct);
+
     public async Task ExecuteScenarioPlanAsync(IReadOnlyList<ScenarioRevision> scenarios, IReadOnlyList<string> models,
-        IReadOnlyList<int> windows, int repetitions, bool unload, CancellationToken ct = default)
+        IReadOnlyList<int> windows, int repetitions, bool unload, bool usePresetProtocol, CancellationToken ct = default)
     {
         if (scenarios.Count is < 1 or > 32 || models.Count is < 1 or > 8 || windows.Count is < 1 or > 8 ||
             windows.Any(n => n is < 256 or > 2097152) || repetitions is < 1 or > 10)
@@ -18,8 +62,7 @@ public sealed partial class ModelJobService
         foreach (string id in models.Distinct(StringComparer.Ordinal))
         {
             var model = await registry.GetAsync(id, ct).ConfigureAwait(false) ?? throw new InvalidOperationException("Model no longer registered.");
-            if ((unload && model.Placement is null) || !ScenarioInputs.Supports(model) ||
-                (scenarios.Any(s => s.Inputs?.Any(ScenarioInputs.RequiresVision) == true) && !ModelCapabilities.Vision(model)))
+            if ((unload && model.Placement is null) || !ScenarioInputs.Supports(model))
                 throw new InvalidOperationException($"{model.ServedName} requires a compatible placement for the selected scenarios.");
             targets.Add(model);
         }
@@ -28,17 +71,22 @@ public sealed partial class ModelJobService
             ct.ThrowIfCancellationRequested();
             var node = NodeOf(model);
             ThrowIfBusy(node, JobKind.Benchmark, model.Id);
+            var qualifiedEvidence = await ThrowIfProbeFailedAsync(model, ct).ConfigureAwait(false);
             var job = await BeginAsync(JobKind.Benchmark, model, node, jobOptions.DefaultBenchmarkDuration, null, ct).ConfigureAwait(false);
             var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             async Task RunModelAsync()
             {
                 var pending = new List<ScenarioExecution>();
+                bool wasReady = false;
                 try
                 {
                     using var cancel = ct.Register(() => CancelJob(job.JobId));
+                    wasReady = (await runtime.GetStatusAsync(model.Id, job.Cts.Token).ConfigureAwait(false)).State == ModelState.Ready;
                     foreach (var scenario in scenarios)
                     {
-                        var run = await RunScenarioWindowsAsync(job, model, scenario, windows, repetitions, unload).ConfigureAwait(false);
+                        var preset = usePresetProtocol ? ScenarioCatalog.Find(scenario.Id) : null;
+                        var run = await RunScenarioWindowsAsync(job, model, scenario, preset?.RecommendedWindows ?? windows,
+                            preset is null ? repetitions : 3, unload && !wasReady, qualifiedEvidence: qualifiedEvidence).ConfigureAwait(false);
                         pending.Add(run);
                         job.Cts.Token.ThrowIfCancellationRequested();
                         if (run.Status is "Restore required" or "Failed") throw new InvalidOperationException(run.Note ?? run.Status);
@@ -46,7 +94,7 @@ public sealed partial class ModelJobService
                 }
                 finally
                 {
-                    if (unload && pending.Any(r => r.RestorePending))
+                    if (unload && !wasReady && pending.Any(r => r.RestorePending))
                     {
                         await runtime.StopAsync(model.Id, CancellationToken.None).ConfigureAwait(false);
                         foreach (var run in pending.Where(r => r.RestorePending))
@@ -66,16 +114,30 @@ public sealed partial class ModelJobService
         }
     }
 
+    private static bool ScenarioWindowSupported(ModelDefinition model, ScenarioCatalog? preset, int window) =>
+        (preset is null || window > preset.OutputLimit) && (model.AdvertisedContext is not > 0 || window <= model.AdvertisedContext);
+
     private async Task<ScenarioExecution> RunScenarioWindowsAsync(JobState job, ModelDefinition model, ScenarioRevision scenario,
-        IReadOnlyList<int> windows, int repetitions, bool unload)
+        IReadOnlyList<int> windows, int repetitions, bool unload, Func<Task>? beforeLaunch = null, Guid? batchId = null,
+        IReadOnlyList<DeploymentProbeEvidence>? qualifiedEvidence = null)
     {
         var ct = job.Cts.Token;
         var trials = new List<ScenarioTrial>();
-        var run = new ScenarioExecution(Guid.NewGuid(), scenario, model, _time.GetUtcNow(), trials, "Running", UnloadAfterJob: unload);
+        var preset = ScenarioCatalog.Find(scenario.Id);
+        var run = new ScenarioExecution(Guid.NewGuid(), scenario, model, _time.GetUtcNow(), trials, "Running", UnloadAfterJob: unload && batchId is null, JobId: batchId);
         bool touched = false;
         try
         {
             await store.SaveExecutionAsync(run).ConfigureAwait(false);
+            if (scenario.Inputs?.Any(ScenarioInputs.RequiresVision) == true && !DeploymentProbeEvidence.Offers(
+                qualifiedEvidence ?? [], DeploymentProbeTask.Vision, ModelCapabilities.Vision(model)))
+            {
+                var vision = qualifiedEvidence?.FirstOrDefault(e => e.Task == DeploymentProbeTask.Vision);
+                var note = vision?.State == DeploymentProbeState.Failed
+                    ? $"The latest vision probe failed. {vision.Reason}" : "This scenario requires a vision model.";
+                run = run with { Status = "Skipped", Note = note };
+                return run with { FinishedAt = _time.GetUtcNow() };
+            }
             var initial = await runtime.GetStatusAsync(model.Id, ct).ConfigureAwait(false);
             if (initial.State != ModelState.Ready && !(unload && initial.State == ModelState.Stopped)) throw new InvalidOperationException("Start the model before running a scenario.");
             var runningHash = await launcher.GetLaunchedConfigHashAsync(model.Id, ct).ConfigureAwait(false);
@@ -87,21 +149,33 @@ public sealed partial class ModelJobService
                 var data = await store.ReadInputAsync(input, ct).ConfigureAwait(false);
                 inputs.Add(new PreparedInput($"{input.Name} ({input.Mode} {input.Selection})\n{data.Prepared.Text}",data.Prepared.ImageUrl));
             }
-            if (unload)
+            if (unload && batchId is null)
             {
                 run = run with { RestorePending = true };
                 await store.SaveExecutionAsync(run).ConfigureAwait(false);
             }
-            await QuietTheBoxAsync(job, ct).ConfigureAwait(false);
+            if (batchId is null) await QuietTheBoxAsync(job, ct).ConfigureAwait(false);
             foreach (int window in windows.Distinct())
             {
-                var settings = model.Runtime == RuntimeKind.LlamaCpp
-                    ? model with { LlamaCpp = model.LlamaCpp! with { ContextSize = window } }
-                    : model with { MaxModelLen = window };
-                var ready = initial;
-                if (settings != model || touched || initial.State != ModelState.Ready || (unload && runningHash != await launcher.ComputeConfigHashAsync(settings, ct).ConfigureAwait(false)))
+                if (!ScenarioWindowSupported(model, preset, window))
                 {
-                    if (!touched)
+                    trials.Add(new(window, 0, null, "Skipped: unsupported context or insufficient room for output."));
+                    continue;
+                }
+                var settings = ScenarioSettings(model, window);
+                var ready = initial;
+                bool launch = settings != model || touched || initial.State != ModelState.Ready ||
+                    (unload && runningHash != await launcher.ComputeConfigHashAsync(settings, ct).ConfigureAwait(false));
+                if (batchId is not null)
+                {
+                    ready = await runtime.GetStatusAsync(model.Id, ct).ConfigureAwait(false);
+                    launch = ready.State != ModelState.Ready || await launcher.GetLaunchedConfigHashAsync(model.Id, ct).ConfigureAwait(false)
+                        != await launcher.ComputeConfigHashAsync(settings, ct).ConfigureAwait(false);
+                }
+                if (launch)
+                {
+                    if (beforeLaunch is not null) await beforeLaunch().ConfigureAwait(false);
+                    else if (!touched)
                     {
                         run = run with { RestorePending = true };
                         await store.SaveExecutionAsync(run).ConfigureAwait(false);
@@ -115,7 +189,7 @@ public sealed partial class ModelJobService
                     {
                         trials.Add(new ScenarioTrial(window, 0, null, failure ?? "Context unavailable"));
                         await store.SaveExecutionAsync(run).ConfigureAwait(false);
-                        if (cleanup || ready is null) await CleanupCandidateAsync(job, ct).ConfigureAwait(false);
+                        if (batchId is null && (cleanup || ready is null)) await CleanupCandidateAsync(job, ct).ConfigureAwait(false);
                         continue;
                     }
                 }
@@ -126,9 +200,12 @@ public sealed partial class ModelJobService
                     Update(job, j => j.Phase = $"{scenario.Title} · {window} tokens · {i}/{repetitions}");
                     try
                     {
-                        var sample = inputs.Count == 0 ? await suite.MeasurePromptAsync(target, scenario.Prompt, ct).ConfigureAwait(false)
+                        var prompt = scenario.TrialPrompt(window, i);
+                        var sample = preset is not null ? await suite.MeasureInputsAsync(target, prompt, inputs, ct, preset.OutputLimit).ConfigureAwait(false)
+                            : inputs.Count == 0 ? await suite.MeasurePromptAsync(target, scenario.Prompt, ct).ConfigureAwait(false)
                             : await suite.MeasureInputsAsync(target, scenario.Prompt, inputs, ct).ConfigureAwait(false);
-                        trials.Add(new(window, i, sample, null, target.MeasuredProvenance, ScenarioInputs.Check(scenario.Expected,sample.Output)));
+                        trials.Add(new(window, i, sample, null, target.MeasuredProvenance, ScenarioInputs.Check(scenario.Expected,sample.Output),
+                            preset?.Grade(sample.Output)));
                     }
                     catch (Exception ex) when (!ct.IsCancellationRequested)
                     {
@@ -147,7 +224,7 @@ public sealed partial class ModelJobService
             {
                 try
                 {
-                    var note = await RestoreAsync(model.Id, model, wasRunning: true).ConfigureAwait(false);
+                    var note = await RestoreAsync(model.Id, model, wasRunning: true, force: false).ConfigureAwait(false);
                     bool restored = await BaselineIsRunningAsync(model, CancellationToken.None).ConfigureAwait(false);
                     run = run with { Status = restored ? run.Status : "Restore required", RestorePending = !restored,
                         Note = string.Join(" ", new[] { run.Note, note }.Where(n => n is not null)) };
@@ -167,7 +244,7 @@ public sealed partial class ModelJobService
     {
         foreach (var run in await store.ScenarioExecutionsAsync(ct).ConfigureAwait(false))
         {
-            if (!run.RestorePending || (node is not null && node != NodeOf(run.Model)) || IsUnderTest(run.Model.Id)) continue;
+            if (run.JobId is not null || !run.RestorePending || (node is not null && node != NodeOf(run.Model)) || IsUnderTest(run.Model.Id, NodeOf(run.Model))) continue;
             try { await RecoverScenarioAsync(run, ct).ConfigureAwait(false); }
             catch (Exception ex) when (!ct.IsCancellationRequested) { JobLog.RecoveryFailed(logger, ex); }
         }
@@ -179,21 +256,26 @@ public sealed partial class ModelJobService
         if (saved is null || NodeOf(saved) != NodeOf(run.Model) ||
             await launcher.ComputeConfigHashAsync(saved, ct).ConfigureAwait(false) != await launcher.ComputeConfigHashAsync(run.Model, ct).ConfigureAwait(false))
         {
-            await store.SaveExecutionAsync(run with { Status = "Interrupted", FinishedAt = _time.GetUtcNow(), RestorePending = false,
+            await store.SaveExecutionAsync(run with { Status = "Restore required", FinishedAt = _time.GetUtcNow(), RestorePending = false,
                 Note = "Deployment changed since the interrupted sweep. Review its current configuration." }).ConfigureAwait(false);
             return;
         }
         if (run.UnloadAfterJob)
         {
-            await runtime.StopAsync(saved.Id, ct).ConfigureAwait(false);
+            if ((await launcher.ListTuningContainersAsync(ct).ConfigureAwait(false)).Contains(saved.Id, StringComparer.Ordinal))
+            {
+                await runtime.StopAsync(saved.Id, ct).ConfigureAwait(false);
+                if ((await runtime.GetStatusAsync(saved.Id, ct).ConfigureAwait(false)).State != ModelState.Stopped)
+                    throw new InvalidOperationException("The interrupted scenario candidate is still loaded.");
+            }
             await store.SaveExecutionAsync(run with { RestorePending = false, FinishedAt = run.FinishedAt ?? _time.GetUtcNow(),
-                Status = run.FinishedAt.HasValue ? run.Status : "Interrupted" }).ConfigureAwait(false);
+                Status = run.FinishedAt.HasValue && run.Status != "Restore required" ? run.Status : "Interrupted" }).ConfigureAwait(false);
             return;
         }
         if (!await BaselineIsRunningAsync(saved, ct).ConfigureAwait(false))
         {
             var start = _time.GetUtcNow();
-            await launcher.LaunchAsync(saved, new LaunchOptions(Force: true), ct).ConfigureAwait(false);
+            await launcher.LaunchAsync(saved, new LaunchOptions(), ct).ConfigureAwait(false);
             await WaitForReadyAsync(saved.Id, start, ct).ConfigureAwait(false);
         }
         bool restored = await BaselineIsRunningAsync(saved, ct).ConfigureAwait(false);

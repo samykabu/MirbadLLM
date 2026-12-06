@@ -22,8 +22,7 @@ public static class ScenarioInputs
         !name.EndsWith('.') && !name.EndsWith(' ') && !name.Contains("..", StringComparison.Ordinal) &&
         name.All(c => char.IsLetterOrDigit(c) || c is '.' or '_' or '-' or ' ') && ScenarioPublication.ValidName(string.Concat(name.Select(c => c > 127 || c == ' ' ? 'x' : c)));
     public static bool RequiresVision(ScenarioInput input) => input.Mode is "image" or "pdf-image";
-    public static bool Supports(ModelDefinition model) =>
-        model.Runtime is RuntimeKind.Vllm or RuntimeKind.LlamaCpp or RuntimeKind.TensorFold && PoolingDetection.Detect(model) == PoolingMode.None;
+    public static bool Supports(ModelDefinition model) => ModelCapabilities.ScenarioChat(model);
 
     public static void ValidateExpected(string? expected)
     {

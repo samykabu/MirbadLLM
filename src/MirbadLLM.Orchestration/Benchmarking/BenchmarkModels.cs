@@ -155,6 +155,9 @@ public sealed record BenchmarkResult(
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public ThinkingResult? Thinking { get; init; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<RerankTrial>? Reranking { get; init; }
+
     public const int CurrentSchemaVersion = 3;
 
     /// <summary>The level at <paramref name="concurrency"/> (the shortest output length when there are several).</summary>
@@ -174,6 +177,8 @@ public sealed record BenchmarkResult(
         (SharedPrefix is { } sp ? sp.Questions * Math.Max(1, sp.TtftRuns.Count) : 0) +
         (Mixed is { } m ? (m.Concurrency + 1) * Math.Max(1, m.LongTtftRuns.Count) : 0);
 }
+
+public sealed record RerankTrial(string Query, double? Seconds, int? RelevantRank, string? Error = null);
 
 /// <summary>
 /// The objective questions asked one at a time with thinking on. Every other measurement runs with thinking off, so this is
@@ -372,6 +377,7 @@ public sealed record BenchmarkTarget(
 
     /// <summary>Tagged Reasoning: the run ends with the objective questions asked again with thinking on (<see cref="ThinkingResult"/>).</summary>
     public bool Thinks { get; init; }
+    public bool HasRerankEndpoint { get; init; }
 }
 
 /// <summary>
@@ -397,7 +403,7 @@ public sealed record BenchmarkProgress(string Phase, int Step, int TotalSteps);
 /// <summary>The deterministic benchmark suite (one implementation, shared by on-demand benchmarks and tuning).</summary>
 public interface IBenchmarkSuite
 {
-    Task<ScenarioSample> MeasureInputsAsync(BenchmarkTarget target, string prompt, IReadOnlyList<PreparedInput> inputs, CancellationToken ct) => throw new NotSupportedException();
+    Task<ScenarioSample> MeasureInputsAsync(BenchmarkTarget target, string prompt, IReadOnlyList<PreparedInput> inputs, CancellationToken ct, int? outputLimit = null) => throw new NotSupportedException();
     Task<ScenarioSample> MeasurePromptAsync(BenchmarkTarget target, string prompt, CancellationToken ct) => throw new NotSupportedException();
 
     /// <summary>Number of progress steps one run reports.</summary>
