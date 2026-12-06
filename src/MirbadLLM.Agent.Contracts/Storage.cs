@@ -144,6 +144,10 @@ public sealed record DownloadStartRequest : AgentMutation
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public HubTrust? FleetHubTrust { get; init; }
 
+    /// <summary>Installed recipe selecting node-side checkpoint preparation.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? InstallRecipeId { get; init; }
+
     /// <summary>Use pinned file digests to verify completion, including any reused files.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool RequireVerified { get; init; }

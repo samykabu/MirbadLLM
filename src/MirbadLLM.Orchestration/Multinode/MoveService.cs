@@ -829,7 +829,7 @@ public sealed partial class MoveService : IHostedService, IDisposable
     /// Downloads one source on the target (or waits for the one running into that folder); true once it completed, false
     /// when the record left <c>downloading</c> meanwhile.
     /// </summary>
-    private async Task<bool> EnsureDownloadedAsync(OwnershipRecord record, string nodeId, ModelSource source, CancellationToken ct)
+    private async Task<bool> EnsureDownloadedAsync(OwnershipRecord record, string nodeId, ModelSource source, string? recipeId, CancellationToken ct)
     {
         string folder = source.Folder;
         var client = _clients.GetClient(nodeId);
@@ -845,6 +845,22 @@ public sealed partial class MoveService : IHostedService, IDisposable
             var folderWork = current.Move?.Folders?.FirstOrDefault(item => item.Folder == folder);
             bool ours = status?.OperationId is { } op && current.OutstandingOperationIds.Contains(op, StringComparer.Ordinal) &&
                 (_hub is null || folderWork?.DownloadOperationId == op);
+            // The agent can be hashing installed shards before a folder-level download is visible.
+            if (!ours && folderWork?.DownloadOperationId is { } ownId && current.OutstandingOperationIds.Contains(ownId) &&
+                await client.GetOperationAsync(ownId, ct).ConfigureAwait(false) is { Kind: OperationKinds.Download } operation)
+            {
+                if (!operation.State.IsTerminal())
+                {
+                    await DelayAsync(record.Id, _moveOptions.PollInterval, ct).ConfigureAwait(false);
+                    continue;
+                }
+                if (operation.State == OperationState.Succeeded &&
+                    operation.ReadResult<NodeDownloadStatus>() is { State: DownloadState.Completed } done &&
+                    done.RepoId == source.RepoId && done.Folder == folder && (source.Revision is null || done.Revision == source.Revision))
+                    return true;
+                if (operation.State != OperationState.Succeeded && operation.Error?.Code != ErrorCodes.AlreadyRunning)
+                    throw new MoveFailedException($"Checkpoint '{folder}' on '{nodeId}': {operation.Error?.Message ?? operation.State.ToString()}");
+            }
             switch (status?.State)
             {
                 case DownloadState.Queued or DownloadState.Downloading:
@@ -876,6 +892,7 @@ public sealed partial class MoveService : IHostedService, IDisposable
                 Token = _tokens.TryGetValue(record.Id, out string? token) ? token : null,
                 Existing = DownloadExistingMode.Complete,
                 RequireVerified = _hub is not null,
+                InstallRecipeId = recipeId,
             };
             try
             {
