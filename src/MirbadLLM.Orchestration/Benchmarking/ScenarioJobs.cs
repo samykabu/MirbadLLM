@@ -57,13 +57,15 @@ public sealed partial class ModelJobService
             async Task RunModelAsync()
             {
                 var pending = new List<ScenarioExecution>();
+                bool wasReady = false;
                 try
                 {
                     using var cancel = ct.Register(() => CancelJob(job.JobId));
+                    wasReady = (await runtime.GetStatusAsync(model.Id, job.Cts.Token).ConfigureAwait(false)).State == ModelState.Ready;
                     foreach (var scenario in scenarios)
                     {
                         var preset = usePresetProtocol ? ScenarioCatalog.Find(scenario.Id) : null;
-                        var run = await RunScenarioWindowsAsync(job, model, scenario, preset?.RecommendedWindows ?? windows, preset is null ? repetitions : 3, unload).ConfigureAwait(false);
+                        var run = await RunScenarioWindowsAsync(job, model, scenario, preset?.RecommendedWindows ?? windows, preset is null ? repetitions : 3, unload && !wasReady).ConfigureAwait(false);
                         pending.Add(run);
                         job.Cts.Token.ThrowIfCancellationRequested();
                         if (run.Status is "Restore required" or "Failed") throw new InvalidOperationException(run.Note ?? run.Status);
@@ -71,7 +73,7 @@ public sealed partial class ModelJobService
                 }
                 finally
                 {
-                    if (unload && pending.Any(r => r.RestorePending))
+                    if (unload && !wasReady && pending.Any(r => r.RestorePending))
                     {
                         await runtime.StopAsync(model.Id, CancellationToken.None).ConfigureAwait(false);
                         foreach (var run in pending.Where(r => r.RestorePending))
@@ -91,13 +93,16 @@ public sealed partial class ModelJobService
         }
     }
 
+    private static bool ScenarioWindowSupported(ModelDefinition model, ScenarioCatalog? preset, int window) =>
+        (preset is null || window > preset.OutputLimit) && (model.AdvertisedContext is not > 0 || window <= model.AdvertisedContext);
+
     private async Task<ScenarioExecution> RunScenarioWindowsAsync(JobState job, ModelDefinition model, ScenarioRevision scenario,
-        IReadOnlyList<int> windows, int repetitions, bool unload)
+        IReadOnlyList<int> windows, int repetitions, bool unload, Func<Task>? beforeLaunch = null, Guid? batchId = null)
     {
         var ct = job.Cts.Token;
         var trials = new List<ScenarioTrial>();
         var preset = ScenarioCatalog.Find(scenario.Id);
-        var run = new ScenarioExecution(Guid.NewGuid(), scenario, model, _time.GetUtcNow(), trials, "Running", UnloadAfterJob: unload);
+        var run = new ScenarioExecution(Guid.NewGuid(), scenario, model, _time.GetUtcNow(), trials, "Running", UnloadAfterJob: unload && batchId is null, JobId: batchId);
         bool touched = false;
         try
         {
@@ -118,24 +123,33 @@ public sealed partial class ModelJobService
                 var data = await store.ReadInputAsync(input, ct).ConfigureAwait(false);
                 inputs.Add(new PreparedInput($"{input.Name} ({input.Mode} {input.Selection})\n{data.Prepared.Text}",data.Prepared.ImageUrl));
             }
-            if (unload)
+            if (unload && batchId is null)
             {
                 run = run with { RestorePending = true };
                 await store.SaveExecutionAsync(run).ConfigureAwait(false);
             }
-            await QuietTheBoxAsync(job, ct).ConfigureAwait(false);
+            if (batchId is null) await QuietTheBoxAsync(job, ct).ConfigureAwait(false);
             foreach (int window in windows.Distinct())
             {
-                if (preset is not null && (window <= preset.OutputLimit || (model.AdvertisedContext is > 0 && window > model.AdvertisedContext)))
+                if (!ScenarioWindowSupported(model, preset, window))
                 {
                     trials.Add(new(window, 0, null, "Skipped: unsupported context or insufficient room for output."));
                     continue;
                 }
                 var settings = ScenarioSettings(model, window);
                 var ready = initial;
-                if (settings != model || touched || initial.State != ModelState.Ready || (unload && runningHash != await launcher.ComputeConfigHashAsync(settings, ct).ConfigureAwait(false)))
+                bool launch = settings != model || touched || initial.State != ModelState.Ready ||
+                    (unload && runningHash != await launcher.ComputeConfigHashAsync(settings, ct).ConfigureAwait(false));
+                if (batchId is not null)
                 {
-                    if (!touched)
+                    ready = await runtime.GetStatusAsync(model.Id, ct).ConfigureAwait(false);
+                    launch = ready.State != ModelState.Ready || await launcher.GetLaunchedConfigHashAsync(model.Id, ct).ConfigureAwait(false)
+                        != await launcher.ComputeConfigHashAsync(settings, ct).ConfigureAwait(false);
+                }
+                if (launch)
+                {
+                    if (beforeLaunch is not null) await beforeLaunch().ConfigureAwait(false);
+                    else if (!touched)
                     {
                         run = run with { RestorePending = true };
                         await store.SaveExecutionAsync(run).ConfigureAwait(false);
@@ -149,7 +163,7 @@ public sealed partial class ModelJobService
                     {
                         trials.Add(new ScenarioTrial(window, 0, null, failure ?? "Context unavailable"));
                         await store.SaveExecutionAsync(run).ConfigureAwait(false);
-                        if (cleanup || ready is null) await CleanupCandidateAsync(job, ct).ConfigureAwait(false);
+                        if (batchId is null && (cleanup || ready is null)) await CleanupCandidateAsync(job, ct).ConfigureAwait(false);
                         continue;
                     }
                 }
@@ -184,7 +198,7 @@ public sealed partial class ModelJobService
             {
                 try
                 {
-                    var note = await RestoreAsync(model.Id, model, wasRunning: true).ConfigureAwait(false);
+                    var note = await RestoreAsync(model.Id, model, wasRunning: true, force: false).ConfigureAwait(false);
                     bool restored = await BaselineIsRunningAsync(model, CancellationToken.None).ConfigureAwait(false);
                     run = run with { Status = restored ? run.Status : "Restore required", RestorePending = !restored,
                         Note = string.Join(" ", new[] { run.Note, note }.Where(n => n is not null)) };
@@ -204,7 +218,7 @@ public sealed partial class ModelJobService
     {
         foreach (var run in await store.ScenarioExecutionsAsync(ct).ConfigureAwait(false))
         {
-            if (!run.RestorePending || (node is not null && node != NodeOf(run.Model)) || IsUnderTest(run.Model.Id)) continue;
+            if (run.JobId is not null || !run.RestorePending || (node is not null && node != NodeOf(run.Model)) || IsUnderTest(run.Model.Id, NodeOf(run.Model))) continue;
             try { await RecoverScenarioAsync(run, ct).ConfigureAwait(false); }
             catch (Exception ex) when (!ct.IsCancellationRequested) { JobLog.RecoveryFailed(logger, ex); }
         }
@@ -216,7 +230,7 @@ public sealed partial class ModelJobService
         if (saved is null || NodeOf(saved) != NodeOf(run.Model) ||
             await launcher.ComputeConfigHashAsync(saved, ct).ConfigureAwait(false) != await launcher.ComputeConfigHashAsync(run.Model, ct).ConfigureAwait(false))
         {
-            await store.SaveExecutionAsync(run with { Status = "Interrupted", FinishedAt = _time.GetUtcNow(), RestorePending = false,
+            await store.SaveExecutionAsync(run with { Status = "Restore required", FinishedAt = _time.GetUtcNow(),
                 Note = "Deployment changed since the interrupted sweep. Review its current configuration." }).ConfigureAwait(false);
             return;
         }
@@ -230,7 +244,7 @@ public sealed partial class ModelJobService
         if (!await BaselineIsRunningAsync(saved, ct).ConfigureAwait(false))
         {
             var start = _time.GetUtcNow();
-            await launcher.LaunchAsync(saved, new LaunchOptions(Force: true), ct).ConfigureAwait(false);
+            await launcher.LaunchAsync(saved, new LaunchOptions(), ct).ConfigureAwait(false);
             await WaitForReadyAsync(saved.Id, start, ct).ConfigureAwait(false);
         }
         bool restored = await BaselineIsRunningAsync(saved, ct).ConfigureAwait(false);

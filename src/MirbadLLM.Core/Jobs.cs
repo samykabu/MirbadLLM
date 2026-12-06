@@ -9,6 +9,9 @@ public sealed class JobOptions
     /// <summary>Configuration section.</summary>
     public const string SectionName = "MirbadLLM:Jobs";
 
+    /// <summary>Allows confirmed scenario jobs to pause eligible serving deployments.</summary>
+    public bool AllowScenarioPauses { get; set; } = true;
+
     /// <summary>Default of <see cref="MaxConcurrent"/> (owner decision D15).</summary>
     public const int DefaultMaxConcurrent = 2;
 
