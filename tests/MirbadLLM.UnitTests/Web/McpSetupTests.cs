@@ -24,8 +24,13 @@ public sealed class McpSetupTests
     public void Catalog_SplitsReadAndOperatorTools_AndMarksDestructiveOnes()
     {
         Assert.Equal(14, McpToolCatalog.All.Count(t => !t.NeedsOperator));
-        Assert.Equal(11, McpToolCatalog.All.Count(t => t.NeedsOperator));
+        Assert.Equal(12, McpToolCatalog.All.Count(t => t.NeedsOperator));
         Assert.True(McpToolCatalog.All.Single(t => t.Name == "mirbad_install_recipe").NeedsOperator);
+        McpToolInfo refresh = McpToolCatalog.All.Single(t => t.Name == "mirbad_refresh_recipe_image");
+        Assert.True(refresh.NeedsOperator);
+        Assert.False(refresh.Destructive);
+        Assert.Equal(["modelId"], refresh.Arguments);
+        Assert.Equal(["modelId", "operationId?"], McpToolCatalog.All.Single(t => t.Name == "mirbad_get_recipe_install").Arguments);
         Assert.True(McpToolCatalog.All.Single(t => t.Name == "mirbad_preview_recipe").ReadOnly);
         Assert.True(McpToolCatalog.All.Single(t => t.Name == "mirbad_get_model_logs").ReadOnly);
         Assert.Equal(

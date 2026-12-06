@@ -357,6 +357,13 @@ public static class AgentFeatures
     /// <summary>Can build the pinned Qwen4 TensorFold recipe on this node.</summary>
     public const string MiaQwen4Build = "recipes.mia-qwen4-tensorfold.v1";
 
+    /// <summary>
+    /// The Qwen4 TensorFold recipe build adds the pinned libjpeg-turbo layer that vision JPEG loading needs. Agents that
+    /// report it also report <see cref="MiaQwen4Build"/>; the controller only builds the recipe image on agents that
+    /// report this one.
+    /// </summary>
+    public const string MiaQwen4BuildJpeg = "recipes.mia-qwen4-tensorfold.libjpeg-turbo.v1";
+
 
     /// <summary>
     /// Discrete admission (design §4.8, §6.1, MN-105): one start reservation per GPU, the host-memory part serialized
@@ -437,7 +444,7 @@ public static class AgentFeatures
     public static IReadOnlyList<string> CheckpointTransfers { get; } = [MoveTransfer];
 
     /// <summary>Node-managed builds of pinned upstream model recipes.</summary>
-    public static IReadOnlyList<string> RecipeBuilds { get; } = [MiaQwen4Build];
+    public static IReadOnlyList<string> RecipeBuilds { get; } = [MiaQwen4Build, MiaQwen4BuildJpeg];
 }
 
 /// <summary>Logical volumes and fixed mount targets a launch spec may use (design §10.3).</summary>

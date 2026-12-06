@@ -1161,10 +1161,19 @@ public sealed class StorageEndpointsTests : IAsyncDisposable
         Assert.Contains($"tag={Uri.EscapeDataString(Digest)}", handler.Requests.Last().RequestUri!.Query, StringComparison.Ordinal);
     }
 
+    private const string UpstreamId = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    private const string OverlayId = "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+
+    // "missing": first install. "vanilla": a cached install that tagged exactly Mia's unmodified build. "current": already
+    // upgraded. "labelled": the operator's own image derived from an overlay, so it inherits our provenance labels; labels
+    // never authorise a retag, so it stays. "custom": the operator's own image under the tag, which must stay.
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task RecipeBuildUsesPinnedUpstreamContextAndPreservesConflictingTags(bool conflict)
+    [InlineData("missing", true, false)]
+    [InlineData("vanilla", true, false)]
+    [InlineData("current", false, false)]
+    [InlineData("labelled", false, true)]
+    [InlineData("custom", false, true)]
+    public async Task RecipeBuildOverlaysPinnedLibjpegTurboAndOnlyRetagsOwnImages(string existing, bool retags, bool conflict)
     {
         var calls = new List<string>();
         using var handler = new FakeHttpMessageHandler
@@ -1175,11 +1184,25 @@ public sealed class StorageEndpointsTests : IAsyncDisposable
                 calls.Add(path);
                 if (path.Contains("/build?", StringComparison.Ordinal))
                     return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(
-                        JsonSerializer.Serialize(new { aux = new { ID = Digest } }) + "\n") };
-                if (path.EndsWith("/json", StringComparison.Ordinal))
-                    return conflict ? new HttpResponseMessage(HttpStatusCode.OK)
-                        { Content = new StringContent("""{"Id":"different","Architecture":"arm64"}""") } :
-                        new HttpResponseMessage(HttpStatusCode.NotFound);
+                        """{"stream":"Step 1"}""" + "\n" +
+                        JsonSerializer.Serialize(new { aux = new { ID = path.Contains("remote=", StringComparison.Ordinal) ? UpstreamId : OverlayId } }) + "\n") };
+                if (path.EndsWith($"images/{UpstreamId}/json", StringComparison.Ordinal))
+                    return Json(new { Id = UpstreamId, Config = new { User = "tensorfold" } });
+                if (path.EndsWith("images/tensorfold:source/json", StringComparison.Ordinal))
+                    return existing switch
+                    {
+                        "vanilla" => Json(new { Id = UpstreamId, Config = new { Labels = (object?)null } }),
+                        "current" => Json(new { Id = OverlayId, Config = new { Labels = (object?)null } }),
+                        "labelled" => Json(new { Id = Digest, Config = new { Labels = new Dictionary<string, string>
+                        {
+                            [MiaQwen4Engine.RecipeLabel] = MiaQwen4Engine.RecipeId,
+                            [MiaQwen4Engine.RevisionLabel] = MiaQwen4Engine.Revision,
+                            [MiaQwen4Engine.OverlayLabel] = MiaQwen4Engine.Overlay,
+                            ["maintainer"] = "me",
+                        } } }),
+                        "custom" => Json(new { Id = Digest, Config = new { Labels = new Dictionary<string, string> { ["maintainer"] = "me" } } }),
+                        _ => new HttpResponseMessage(HttpStatusCode.NotFound),
+                    };
                 return new HttpResponseMessage(HttpStatusCode.Created);
             },
         };
@@ -1189,9 +1212,55 @@ public sealed class StorageEndpointsTests : IAsyncDisposable
             await Assert.ThrowsAsync<ImagePullFailedException>(() => client.PrepareMiaQwen4Async(_ => { }, TestContext.Current.CancellationToken));
         else
             await client.PrepareMiaQwen4Async(_ => { }, TestContext.Current.CancellationToken);
+
+        // Mia's Dockerfile.source still builds unmodified from the pinned commit, for arm64 only.
         Assert.Contains("dockerfile=Dockerfile.source", calls[0], StringComparison.Ordinal);
         Assert.Contains(MiaQwen4Engine.Context, calls[0], StringComparison.Ordinal);
-        Assert.Equal(!conflict, calls.Any(c => c.EndsWith("tag?repo=tensorfold&tag=source", StringComparison.Ordinal)));
+        Assert.All(calls.Where(c => c.Contains("/build?", StringComparison.Ordinal)),
+            c => Assert.Contains("platform=linux/arm64", c, StringComparison.Ordinal));
+        Assert.Contains(calls, c => c.EndsWith($"images/{UpstreamId}/tag?repo=tensorfold&tag={MiaQwen4Engine.UpstreamTag}", StringComparison.Ordinal));
+
+        int overlay = calls.FindIndex(c => c.Contains("/build?", StringComparison.Ordinal) && !c.Contains("remote=", StringComparison.Ordinal));
+        Assert.True(overlay > 0);
+        string context = handler.RequestBodies[overlay];
+        Assert.Contains("FROM " + MiaQwen4Engine.UpstreamImage + "\n", context, StringComparison.Ordinal);
+        Assert.Contains("ADD https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/3.1.4.1/libjpeg-turbo-official_3.1.4.1_arm64.deb ", context, StringComparison.Ordinal);
+        Assert.Contains("d3f9d7ddd998758e1850b37153a7904bdcdeb8cf54a782c772780b0bc50dd553  /tmp/mirbad-libjpeg-turbo.deb' | sha256sum -c -", context, StringComparison.Ordinal);
+        Assert.Contains("USER 0:0\n", context, StringComparison.Ordinal);
+        Assert.Contains("USER tensorfold\n", context, StringComparison.Ordinal);
+
+        Assert.Equal(retags, calls.Any(c => c.EndsWith($"images/{OverlayId}/tag?repo=tensorfold&tag=source", StringComparison.Ordinal)));
+        Assert.DoesNotContain(calls, c => c.EndsWith($"images/{UpstreamId}/tag?repo=tensorfold&tag=source", StringComparison.Ordinal));
+        Assert.DoesNotContain(calls, c => c.Contains("/containers/", StringComparison.Ordinal));
+
+        static HttpResponseMessage Json(object body) => new(HttpStatusCode.OK) { Content = new StringContent(JsonSerializer.Serialize(body)) };
+    }
+
+    [Fact]
+    public void RecipeOverlayRegistersLibturbojpegWithTheLoaderAndKeepsMiaLaunchSettings()
+    {
+        string dockerfile = MiaQwen4Engine.OverlayDockerfile(baseUser: "");
+        string[] lines = dockerfile.TrimEnd('\n').Split('\n');
+
+        // Only FROM, LABEL, ADD and RUN: Mia's ENTRYPOINT, CMD, ENV (including CUDA's LD_LIBRARY_PATH), WORKDIR and a
+        // root USER are inherited unchanged.
+        Assert.Equal(["FROM", "LABEL", "ADD", "RUN"], lines.Select(l => l[..l.IndexOf(' ', StringComparison.Ordinal)]).ToArray());
+        Assert.DoesNotContain("LD_LIBRARY_PATH", dockerfile, StringComparison.Ordinal);
+        Assert.Contains($"{MiaQwen4Engine.OverlayLabel}=\"libjpeg-turbo-3.1.4.1\"", lines[1], StringComparison.Ordinal);
+        Assert.Contains($"{MiaQwen4Engine.RevisionLabel}=\"{MiaQwen4Engine.Revision}\"", lines[1], StringComparison.Ordinal);
+
+        string[] run = JsonSerializer.Deserialize<string[]>(lines[3]["RUN ".Length..])!;
+        Assert.Equal("/bin/sh", run[0]);
+        Assert.Equal("-c", run[1]);
+        Assert.Contains("dpkg -i /tmp/mirbad-libjpeg-turbo.deb", run[2], StringComparison.Ordinal);
+        Assert.Contains("/etc/ld.so.conf.d/zz-mirbad-libjpeg-turbo.conf", run[2], StringComparison.Ordinal);
+        Assert.Contains("/opt/libjpeg-turbo/lib64", run[2], StringComparison.Ordinal);
+        Assert.EndsWith("ldconfig; ldconfig -p | grep -F 'libturbojpeg.so.0 '", run[2], StringComparison.Ordinal);
+        Assert.True(run[2].IndexOf("sha256sum -c", StringComparison.Ordinal) < run[2].IndexOf("dpkg -i", StringComparison.Ordinal));
+
+        Assert.Equal("c0b8cf74ba68a083008800804c2146a2eb7740d3e7506d6a3fd93a169248ce21", MiaQwen4Engine.LibjpegTurbo["amd64"].Sha256);
+        Assert.DoesNotContain("USER", MiaQwen4Engine.OverlayDockerfile("root"), StringComparison.Ordinal);
+        Assert.Throws<ImagePullFailedException>(() => MiaQwen4Engine.OverlayDockerfile("app\nRUN id"));
     }
 
     [Fact]

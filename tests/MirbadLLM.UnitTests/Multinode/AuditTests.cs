@@ -411,6 +411,36 @@ public sealed class AuditTests
     }
 
     [Fact]
+    public async Task ARecipeImageRefresh_IsAttributedToItsOperator_BeforeAndAfterAMasterRestart()
+    {
+        using var dir = new TempDir();
+        var clock = new ManualClock(Start);
+        using var log = new JsonlAuditLog(dir.Path, clock);
+        using var inner = new JsonAgentOperationReferenceStore(Microsoft.Extensions.Options.Options.Create(new MirbadLLMOptions { DataPath = dir.Path }), clock);
+        var observer = new AuditingOperationReferenceStore(inner, log, clock);
+        const string Operator = "mcp:key-1";
+
+        using (AuditScope.Begin(Operator))
+        {
+            await observer.AddAsync(Reference("op-refresh", OperationKinds.ImagePull, "tensorfold:source", AuditOwners.RecipeRefresh("qwen4", Operator)), Ct);
+            await observer.AddAsync(Reference("op-later", OperationKinds.ImagePull, "tensorfold:source", AuditOwners.RecipeRefresh("qwen4", Operator)), Ct);
+        }
+
+        await observer.CloseAsync("op-refresh", AgentOperationOutcome.Succeeded, null, Ct);
+        // The second closes after a restart: only the durable owner is left to name the operator.
+        await new AuditingOperationReferenceStore(inner, log, clock).CloseAsync("op-later", AgentOperationOutcome.Failed, "build failed", Ct);
+
+        List<AuditRecord> lines = [.. (await log.ReadAsync(new AuditQuery(), Ct)).Reverse()];
+        Assert.Equal(
+            [(Operator, "agent." + OperationKinds.ImagePull, "op-refresh"), (Operator, "agent." + OperationKinds.ImagePull, "op-later")],
+            lines.Select(l => (l.Actor, l.Action, l.OperationId!)));
+        Assert.True(AuditOwners.IsRecipeRefreshOf(AuditOwners.RecipeRefresh("qwen4", Operator), "qwen4"));
+        Assert.False(AuditOwners.IsRecipeRefreshOf(AuditOwners.RecipeRefresh("qwen4-b", Operator), "qwen4"));
+        Assert.False(AuditOwners.IsRecipeRefreshOf(AuditOwners.Move("qwen4"), "qwen4"));
+        Assert.Throws<ArgumentException>(() => AuditOwners.RecipeRefresh("a/b", Operator));
+    }
+
+    [Fact]
     public async Task TheQueryEndpoint_AnswersNewestFirstWithFilters()
     {
         await using var app = await FilterApp.StartAsync();
