@@ -87,6 +87,14 @@ public sealed class AgentOperationRunner
         return (request with { FleetHubEndpoint = origin.Endpoint.AbsoluteUri, FleetHubTrust = origin.Trust }, null);
     }
 
+    /// <summary>The stored reference with this id, or null (read-only; nothing is sent).</summary>
+    public Task<AgentOperationReference?> GetReferenceAsync(string operationId, CancellationToken ct = default) =>
+        _store.GetAsync(operationId, ct);
+
+    /// <summary>Open references, oldest first (read-only; nothing is sent).</summary>
+    public Task<IReadOnlyList<AgentOperationReference>> ListOpenReferencesAsync(CancellationToken ct = default) =>
+        _store.ListOpenAsync(ct);
+
     /// <summary>A new envelope (id, <c>issuedAt</c> now, <c>expiresAt</c> = +24 h).</summary>
     public AgentEnvelope CreateEnvelope() => AgentEnvelope.Create(_time);
 

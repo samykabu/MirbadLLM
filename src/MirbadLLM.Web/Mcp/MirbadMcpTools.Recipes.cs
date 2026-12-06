@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Security.Claims;
 using System.Text.Json.Nodes;
+using MirbadLLM.Core;
 using MirbadLLM.Orchestration.Multinode;
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
@@ -27,13 +28,43 @@ public sealed partial class MirbadMcpTools
     }
 
     [McpServerTool(Name = "mirbad_get_recipe_install", ReadOnly = true, Destructive = false, OpenWorld = false, UseStructuredContent = true, OutputSchemaType = typeof(JsonObject))]
-    [Description("Read the durable install or move status for a recipe model, including checkpoint progress and failure details.")]
-    public async Task<object> GetRecipeInstall(string modelId, CancellationToken ct = default)
+    [Description("Read the durable install or move status for a recipe model, including checkpoint progress and failure details. Supply the operationId from mirbad_refresh_recipe_image to read that image refresh instead.")]
+    public async Task<object> GetRecipeInstall(string modelId, string? operationId = null, CancellationToken ct = default)
     {
         var model = await RequireModel(modelId, ct).ConfigureAwait(false);
         if (model.InstallRecipeId is null) throw new McpException("The model has no install recipe.");
-        var status = await services.GetRequiredService<MoveService>().GetAsync(modelId, ct).ConfigureAwait(false);
+        var moves = services.GetRequiredService<MoveService>();
+        if (operationId is not null)
+        {
+            try
+            {
+                var refresh = await moves.GetRecipeImageRefreshAsync(modelId, operationId, ct).ConfigureAwait(false);
+                return new { modelId, model.InstallRecipeId, model.Placement, refresh };
+            }
+            catch (MoveRefusedException ex)
+            {
+                throw new McpException(ex.Message, ex);
+            }
+        }
+        var status = await moves.GetAsync(modelId, ct).ConfigureAwait(false);
         return new { modelId, model.InstallRecipeId, model.Placement, status };
+    }
+
+    [McpServerTool(Name = "mirbad_refresh_recipe_image", ReadOnly = false, Destructive = false, OpenWorld = true, UseStructuredContent = true, OutputSchemaType = typeof(JsonObject))]
+    [Description("Rebuild a placed recipe model's engine image on its current node. Placement, settings and checkpoints stay unchanged, and no model is started or stopped. Poll mirbad_get_recipe_install with the returned operationId, then restart the model to use the new image.")]
+    public async Task<object> RefreshRecipeImage(string modelId, CancellationToken ct = default)
+    {
+        RequireOperator();
+        ValidateModelId(modelId);
+        try
+        {
+            var refresh = await services.GetRequiredService<MoveService>().RefreshRecipeImageAsync(modelId, ct).ConfigureAwait(false);
+            return new { modelId, operationId = refresh.OperationId, refresh };
+        }
+        catch (Exception ex) when (ex is MoveRefusedException or ModelBusyException)
+        {
+            throw new McpException(ex.Message + " No state was changed.", ex);
+        }
     }
 
     [McpServerTool(Name = "mirbad_install_recipe", ReadOnly = false, Destructive = false, OpenWorld = true, UseStructuredContent = true, OutputSchemaType = typeof(JsonObject))]

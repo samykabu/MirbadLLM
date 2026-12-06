@@ -24,6 +24,12 @@ public static class AuditOwners
     /// <summary>Owner of boot or on-request auto-start operations.</summary>
     public static string AutoStart(string modelId) => "autostart:" + modelId;
 
+    /// <summary>
+    /// Owner of an operator's in-place recipe image refresh for a placed model. An operator action, so
+    /// <see cref="ActorOf"/> names no system actor for it.
+    /// </summary>
+    public static string RecipeRefresh(string modelId) => "recipe-refresh:" + modelId;
+
     /// <summary>The system actor an owner names, or null for a plain (operator) action.</summary>
     public static string? ActorOf(string? owner)
     {

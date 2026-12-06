@@ -1,7 +1,23 @@
 using MirbadLLM.Agent.Contracts;
 using MirbadLLM.Core;
+using MirbadLLM.Orchestration.Agents;
+using MirbadLLM.Orchestration.Audit;
 
 namespace MirbadLLM.Orchestration.Multinode;
+
+/// <summary>
+/// One in-place recipe image refresh: the agent image-pull operation the controller sent for it, read from that
+/// operation's existing reference. <paramref name="Status"/> is the agent's answer when it was reachable.
+/// </summary>
+public sealed record RecipeImageRefresh(
+    string ModelId,
+    string OperationId,
+    string NodeId,
+    string Image,
+    AgentOperationReferenceStatus Reference,
+    AgentOperationOutcome? Outcome,
+    string? Error,
+    OperationStatus? Status);
 
 public sealed partial class MoveService
 {
@@ -70,10 +86,13 @@ public sealed partial class MoveService
         if (model.Container is { } container)
         {
             bool present = HasImage(caps.Images, container.Image, container.ImageDigest);
-            bool supported = caps.Features.Contains(AgentFeatures.MiaQwen4Build) &&
-                container.Image == recipe.LocalImage && !caps.Features.Contains(AgentFeatures.ImagesDigestPinned);
-            items.Add(new("Engine image", !supported ? "Unsupported" : present ? "Verify upstream image" : "Build on target",
-                supported ? $"{container.Image} from {recipe.Source}, using {recipe.BuildScript}." :
+            // An agent that reports only MiaQwen4Build builds the image without the libjpeg-turbo layer that vision needs.
+            bool builder = caps.Features.Contains(AgentFeatures.MiaQwen4BuildJpeg);
+            bool outdated = !builder && caps.Features.Contains(AgentFeatures.MiaQwen4Build);
+            bool supported = builder && container.Image == recipe.LocalImage && !caps.Features.Contains(AgentFeatures.ImagesDigestPinned);
+            items.Add(new("Engine image", outdated ? "Agent upgrade required" : !supported ? "Unsupported" : present ? "Verify upstream image" : "Build on target",
+                supported ? $"{container.Image} from {recipe.Source}, using {recipe.BuildScript} with the pinned libjpeg-turbo layer." :
+                outdated ? "Update the target's agent. Its recipe builder omits the libjpeg-turbo layer that vision needs." :
                 $"The target needs the upstream recipe builder and must permit {recipe.LocalImage}.", !supported));
         }
 
@@ -127,5 +146,82 @@ public sealed partial class MoveService
             throw new MoveRefusedException($"Model '{model.Id}' already exists. Open its settings to manage its placement.");
         }
         return await StartMoveAsync(model.Id, new ModelMoveRequest { TargetNodeId = nodeId }, caller, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Rebuilds a placed recipe model's known engine image on its current node, through the same durable recipe image
+    /// operation Install and Move use. Placement, settings and checkpoints stay as they are (the agent only adds missing
+    /// tokenizer compatibility files) and no model is started or stopped: a running model keeps its image until the
+    /// operator restarts it. An open refresh of the same model is returned instead of sending another.
+    /// </summary>
+    public async Task<RecipeImageRefresh> RefreshRecipeImageAsync(string modelId, CancellationToken ct = default)
+    {
+        var model = await _models.GetAsync(modelId, ct).ConfigureAwait(false)
+            ?? throw new MoveRefusedException(ErrorCodes.ModelNotFound, $"Model '{modelId}' was not found.");
+        if (model.InstallRecipeId is not { } recipeId)
+            throw new MoveRefusedException($"Model '{modelId}' was not installed from a recipe.");
+        var recipe = InstallRecipe.Catalog.FirstOrDefault(r => r.Id == recipeId)
+            ?? throw new MoveRefusedException($"Restore recipe '{recipeId}' on the controller before refreshing its image.");
+        if (model.Placement is not { NodeId: var nodeId })
+            throw new MoveRefusedException($"Model '{modelId}' is not placed. Install or move it to a node instead.");
+        if (await _ownership.GetForModelAsync(modelId, ct).ConfigureAwait(false) is { } holder)
+            throw new ModelBusyException(modelId, holder);
+
+        string owner = AuditOwners.RecipeRefresh(modelId);
+        var open = (await _runner.ListOpenReferencesAsync(ct).ConfigureAwait(false))
+            .LastOrDefault(r => r.Owner == owner && r.Action == OperationKinds.ImagePull);
+        if (open is not null)
+            return await ObserveRefreshAsync(modelId, open, ct).ConfigureAwait(false);
+
+        RequireRecipeTarget(await PreviewRecipeAsync(recipe, model, nodeId, ct).ConfigureAwait(false));
+        var node = await _nodes.GetAsync(nodeId, ct).ConfigureAwait(false)
+            ?? throw new MoveRefusedException($"Node '{nodeId}' is no longer registered.");
+        if (recipe.LocalImage is not { Length: > 0 } image || model.Container?.Image != image ||
+            LaunchSpecBuilder.ImageToPull(model, node, _options) is not (var pulled, null) || pulled != image)
+            throw new MoveRefusedException($"Model '{modelId}' does not use the recipe engine image {recipe.LocalImage}.");
+
+        var envelope = _runner.CreateEnvelope();
+        var pull = new ImagePullRequest
+        {
+            OperationId = envelope.OperationId,
+            IssuedAt = envelope.IssuedAt,
+            ExpiresAt = envelope.ExpiresAt,
+            Image = image,
+            RecipeBuildId = recipe.Id,
+        };
+        OperationStatus status;
+        try
+        {
+            status = await _runner.SubmitAsync(nodeId, AgentRoutes.ImagePull, image, pull,
+                (c, r, t) => c.PullImageAsync(r, t), owner, ct).ConfigureAwait(false);
+        }
+        catch (AgentException ex) when (ex.StatusCode is >= 400 and < 500)
+        {
+            throw new MoveRefusedException($"Node '{nodeId}' refused the recipe image {image}: {ex.Message}");
+        }
+
+        var reference = await _runner.GetReferenceAsync(envelope.OperationId, ct).ConfigureAwait(false);
+        return new(modelId, envelope.OperationId, nodeId, image, reference?.Status ?? AgentOperationReferenceStatus.Open,
+            reference?.Outcome, reference?.Error, status);
+    }
+
+    /// <summary>
+    /// Reads a refresh started by <see cref="RefreshRecipeImageAsync"/> for this model. Refuses an id that is not this
+    /// model's refresh (another model's, a move's, or any other operation).
+    /// </summary>
+    public async Task<RecipeImageRefresh> GetRecipeImageRefreshAsync(string modelId, string operationId, CancellationToken ct = default)
+    {
+        var reference = await _runner.GetReferenceAsync(operationId, ct).ConfigureAwait(false);
+        if (reference is null || reference.Owner != AuditOwners.RecipeRefresh(modelId) || reference.Action != OperationKinds.ImagePull)
+            throw new MoveRefusedException(ErrorCodes.NotFound, $"Operation '{operationId}' is not a recipe image refresh of model '{modelId}'.");
+        return await ObserveRefreshAsync(modelId, reference, ct).ConfigureAwait(false);
+    }
+
+    private async Task<RecipeImageRefresh> ObserveRefreshAsync(string modelId, AgentOperationReference reference, CancellationToken ct)
+    {
+        var observed = await _runner.ObserveAsync(reference, ct).ConfigureAwait(false);
+        var current = observed.Reference;
+        return new(modelId, current.OperationId, current.NodeId, current.Target, current.Status, current.Outcome,
+            current.Error ?? observed.Failure?.Message, observed.Status);
     }
 }
