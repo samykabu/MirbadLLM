@@ -130,6 +130,8 @@ else if (_model is not null)
             <a class="overview-link" href="@($"models/{Id}")">Change settings</a>
         </section>
 
+        <ModelCapabilityPanel @key="(_model.Id, State, _status?.Since)" Model="_model" State="State" />
+
         <section class="panel overview-panel" aria-labelledby="ov-bench" data-testid="overview-benchmark">
             <h2 class="panel-label" id="ov-bench">Last benchmark</h2>
             @if (_lastRun is { Result: { } result } run)

@@ -12,7 +12,7 @@ public sealed record ScenarioJob(Guid Id, ScenarioPlan Plan, IReadOnlyList<Scena
     string Evaluation = "Queued", string Restoration = "No changes", string? NodeId = null, string? Note = null,
     ScenarioRoster? Roster = null, string? RecoveryNote = null, bool AllowPauses = false, string? ActiveModel = null);
 public sealed record ScenarioRoster(IReadOnlyList<ModelDefinition> Serving, IReadOnlyList<ModelDefinition> Controlled,
-    IReadOnlyList<string> Touched);
+    IReadOnlyList<string> Touched, IReadOnlyList<string>? Unverified = null);
 
 public sealed partial class BenchmarkStore
 {
@@ -42,6 +42,15 @@ public sealed partial class ModelJobService
         foreach (var group in targets.GroupBy(NodeOf))
         {
             var (preview, _) = await InspectScenarioNodeAsync(group.Key, group.ToArray(), scenarios, plan, ct).ConfigureAwait(false);
+            lock (_gate)
+            {
+                if (_jobs.ContainsKey(group.Key))
+                    preview = preview with { Blocker = $"A job is already running on {group.Key}." };
+            }
+            if (scenarioAdmissions?.StartInProgress(group.Key) == true)
+                preview = preview with { Blocker = $"A model start is in progress on {group.Key}. Check serving impact again after it settles." };
+            if ((await store.ScenarioJobsAsync(ct).ConfigureAwait(false)).Any(b => b.NodeId == group.Key && b.Roster is not null))
+                preview = preview with { Blocker = $"A job on {group.Key} is awaiting serving restoration." };
             result.Add(preview);
         }
         return result;
@@ -109,16 +118,24 @@ public sealed partial class ModelJobService
     }
 
     private async Task<(ScenarioPreflight Preview, ScenarioRoster Roster)> InspectScenarioNodeAsync(string node,
-        IReadOnlyList<ModelDefinition> targets, IReadOnlyList<ScenarioRevision> scenarios, ScenarioPlan plan, CancellationToken ct, Guid? reservation = null)
+        IReadOnlyList<ModelDefinition> targets, IReadOnlyList<ScenarioRevision> scenarios, ScenarioPlan plan, CancellationToken ct, Guid? reservation = null, IReadOnlySet<string>? futureTargets = null,
+        IReadOnlyList<DeploymentProbeEvidence>? evidenceSnapshot = null)
     {
         var definitions = (await registry.ListAsync(ct).ConfigureAwait(false)).Where(m => NodeOf(m) == node).ToArray();
         var statuses = (await runtime.ListStatusAsync(ct).ConfigureAwait(false)).ToDictionary(s => s.Id, StringComparer.Ordinal);
         var serving = definitions.Where(m => statuses.GetValueOrDefault(m.Id)?.State == ModelState.Ready).ToArray();
+        var servingNames = serving.Select(m => m.ServedName).ToArray();
+        if (definitions.Any(m => statuses.GetValueOrDefault(m.Id)?.State is ModelState.Starting or ModelState.Stopping))
+            return (new(node, servingNames, [], [], "A deployment is starting or stopping. Check serving impact again after it settles."),
+                new(serving, [], []));
+
         var fit = new List<string>();
         var pauses = new Dictionary<string, ScenarioPause>(StringComparer.Ordinal);
         string? blocked = null;
-        foreach (var model in targets)
+        var ordered = targets.OrderByDescending(m => serving.Any(s => s.Id == m.Id)).ThenBy(m => m.Id, StringComparer.Ordinal).ToArray();
+        for (int index = 0; index < ordered.Length; index++)
         {
+            var model = ordered[index];
             if (definitions.FirstOrDefault(m => m.Id == model.Id) is not { } saved || saved.Placement?.Generation != model.Placement?.Generation ||
                 await launcher.ComputeConfigHashAsync(saved, ct).ConfigureAwait(false) != await launcher.ComputeConfigHashAsync(model, ct).ConfigureAwait(false))
             {
@@ -127,7 +144,9 @@ public sealed partial class ModelJobService
             }
 
             bool count = serving.Any(m => m.Id == model.Id);
-            var windows = scenarios.Where(s => ModelCapabilities.Vision(model) || s.Inputs?.Any(ScenarioInputs.RequiresVision) != true)
+            var evidence = evidenceSnapshot ?? await ThrowIfProbeFailedAsync(model, ct).ConfigureAwait(false);
+            bool vision = DeploymentProbeEvidence.Offers(evidence, DeploymentProbeTask.Vision, ModelCapabilities.Vision(model));
+            var windows = scenarios.Where(s => vision || s.Inputs?.Any(ScenarioInputs.RequiresVision) != true)
                 .SelectMany(s => ScenarioWindows(plan, s).Where(w => ScenarioWindowSupported(model, ScenarioCatalog.Find(s.Id), w)))
                 .Distinct().ToArray();
             if (windows.Length == 0)
@@ -174,31 +193,35 @@ public sealed partial class ModelJobService
                 new NodeFitRequest { Definition = ScenarioSettings(model, windows.Max()) }, ct).ConfigureAwait(false);
             fit.Add($"{model.ServedName}: {capacity?.Message ?? "available capacity unknown."}");
             if (capacity?.Fits == true) continue;
-            if (capacity is not { Fits: false, Model: MemoryModel.Unified, FreeGiB: { } free })
+            if (capacity is null || Deficits(capacity) is not { } missing)
             {
-                blocked = capacity?.Fits == false
-                    ? $"{model.ServedName} requires more memory on this placement."
+                blocked = capacity?.FitsPhysicalCapacity == false
+                    ? $"{model.ServedName} exceeds the physical capacity of this placement."
                     : $"Available capacity for {model.ServedName} is unknown.";
                 break;
             }
 
-            // shortcut: budget-based lending is limited to one unified pool; use explicit per-pool release estimates for discrete GPUs.
-            double missing = capacity.NeedGiB - free;
-            foreach (var victim in serving.Where(m => !targets.Any(t => t.Id == m.Id) && m.StopToMakeRoom && !m.KeepServingDuringJobs)
+            var pending = futureTargets ?? ordered.Skip(index + 1).Select(m => m.Id).ToHashSet(StringComparer.Ordinal);
+            foreach (var victim in serving.Where(m => m.Id != model.Id && !pending.Contains(m.Id) && m.StopToMakeRoom && !m.KeepServingDuringJobs)
                 .OrderBy(m => scenarioRouterStats?.LastRequestAt(m.ServedName) ?? DateTimeOffset.MinValue).ThenBy(m => m.Id, StringComparer.Ordinal))
             {
-                if (missing <= 0) break;
+                if (missing.Values.All(n => n <= 0)) break;
                 if (scenarioRouterStats is null || scenarioRouterStats.InUse(victim.ServedName)) continue;
                 var holder = ownership is null ? null : await ownership.GetForModelAsync(victim.Id, ct).ConfigureAwait(false);
                 if (holder is not null && (reservation is null || holder.Id != ScenarioOwnershipId(reservation.Value, victim.Id))) continue;
+
+                var reclaimed = await ReclaimableScenarioMemoryAsync(node, capacity.Model, victim, ct).ConfigureAwait(false);
+                if (!missing.Any(pool => pool.Value > 0 && reclaimed.GetValueOrDefault(pool.Key) > 0)) continue;
+
                 string victimHash = await launcher.ComputeConfigHashAsync(victim, ct).ConfigureAwait(false);
                 if (await launcher.GetLaunchedConfigHashAsync(victim.Id, ct).ConfigureAwait(false) != victimHash) continue;
                 pauses[victim.Id] = new(victim.Id, victim.ServedName, victimHash, victim.Placement?.Generation ?? 0);
-                missing -= victim.MemoryBudgetGiB;
+                foreach (var pool in reclaimed)
+                    if (missing.ContainsKey(pool.Key)) missing[pool.Key] -= pool.Value;
             }
-            if (missing > 0)
+            if (missing.Values.Any(n => n > 0))
             {
-                blocked = $"Eligible idle deployments cannot free enough memory for {model.ServedName}.";
+                blocked = $"Eligible idle deployments cannot free enough memory for {model.ServedName} in the required pools.";
                 break;
             }
         }
@@ -206,8 +229,36 @@ public sealed partial class ModelJobService
         if (!_allowScenarioPauses && pauses.Count > 0)
             blocked = "Pauses of serving deployments are disabled by the node-job policy.";
 
-        return (new(node, serving.Select(m => m.ServedName).ToArray(), pauses.Values.ToArray(), fit, blocked),
+        return (new(node, servingNames, pauses.Values.ToArray(), fit, blocked),
             new(serving, targets.Concat(definitions.Where(m => pauses.ContainsKey(m.Id))).DistinctBy(m => m.Id).ToArray(), []));
+    }
+
+    private static Dictionary<string, double>? Deficits(NodeFitResult capacity)
+    {
+        if (capacity.Fits != false || capacity.FitsPhysicalCapacity != true) return null;
+        if (capacity.Model == MemoryModel.Unified)
+            return capacity.FreeGiB is { } free ? new(StringComparer.Ordinal) { ["host"] = capacity.NeedGiB - free } : null;
+
+        if (capacity.Host is not { FreeGiB: { } hostFree } host || capacity.Gpus.Count == 0 ||
+            capacity.Gpus.Any(g => g.FreeGiB is null || g.Index is null)) return null;
+        var missing = capacity.Gpus.ToDictionary(g => g.Uuid, g => g.NeedGiB - g.FreeGiB!.Value, StringComparer.Ordinal);
+        missing.Add("host", host.NeedGiB - hostFree);
+        return missing;
+    }
+
+    private async Task<Dictionary<string, double>> ReclaimableScenarioMemoryAsync(string node, MemoryModel memory,
+        ModelDefinition victim, CancellationToken ct)
+    {
+        if (memory == MemoryModel.Unified)
+            return new(StringComparer.Ordinal) { ["host"] = victim.MemoryBudgetGiB };
+
+        if (victim.Placement?.GpuUuids is not { Count: > 0 } || scenarioFit is null) return [];
+        var fit = await scenarioFit(node, new NodeFitRequest { Definition = victim }, ct).ConfigureAwait(false);
+        if (fit is null) return [];
+        var reclaimable = fit.Gpus.Where(g => g.Index is not null && victim.Placement.GpuUuids.Contains(g.Uuid, StringComparer.Ordinal))
+            .ToDictionary(g => g.Uuid, g => g.NeedGiB, StringComparer.Ordinal);
+        if (fit.Host is { Estimated: false } host) reclaimable["host"] = host.NeedGiB;
+        return reclaimable;
     }
 
     private static IReadOnlyList<int> ScenarioWindows(ScenarioPlan plan, ScenarioRevision scenario) =>
@@ -224,11 +275,13 @@ public sealed partial class ModelJobService
         IReadOnlyList<ModelDefinition> targets, CancellationToken ct)
     {
         bool partial = false;
+        var groups = targets.GroupBy(NodeOf).ToArray();
         try
         {
-            foreach (var group in targets.GroupBy(NodeOf))
+            for (int groupIndex = 0; groupIndex < groups.Length; groupIndex++)
             {
                 ct.ThrowIfCancellationRequested();
+                var group = groups[groupIndex];
                 string node = group.Key;
                 var (preview, roster) = await InspectScenarioNodeAsync(node, group.ToArray(), scenarios, batch.Plan, ct).ConfigureAwait(false);
                 var approved = batch.AllowPauses ? batch.Preview.Single(p => p.NodeId == node).Pauses : [];
@@ -236,8 +289,14 @@ public sealed partial class ModelJobService
                 var job = await BeginAsync(JobKind.Benchmark, group.First(), node, jobOptions.DefaultBenchmarkDuration,
                     null, ct, scenarioReservation: true).ConfigureAwait(false);
                 bool reserved = false;
+                bool admissionReserved = false;
                 try
                 {
+                    if (scenarioAdmissions is not null) await scenarioAdmissions.PrimeAsync(ct).ConfigureAwait(false);
+                    if (scenarioAdmissions?.TryReserve(node, batch.Id) == false)
+                        throw new InvalidOperationException($"A model start on {node} is in progress. Check serving impact again after it settles.");
+                    admissionReserved = true;
+                    job.ScenarioAdmissionId = batch.Id;
                     using var cancel = ct.Register(() => CancelJob(job.JobId));
                     var trialToken = job.Cts.Token;
                     batch = batch with { NodeId = node, Roster = roster, Evaluation = "Running", Restoration = "Pending" };
@@ -259,31 +318,49 @@ public sealed partial class ModelJobService
                             throw new InvalidOperationException($"{model.ServedName} changed state since preflight.");
                     }
 
-                    var pauseIds = preview.Pauses.Select(p => p.Id).ToHashSet(StringComparer.Ordinal);
-                    var routePauses = pauseIds.Concat(group.Where(m => !roster.Serving.Any(s => s.Id == m.Id)).Select(m => m.Id))
-                        .Distinct(StringComparer.Ordinal).ToArray();
-                    maintenance.Enter(new(job.JobId, MaintenanceJobKinds.Benchmark, job.ModelId, job.StartedAt, job.EstimatedEnd, node, routePauses));
-                    await DrainScenarioModelsAsync(roster.Serving.Where(m => pauseIds.Contains(m.Id)), trialToken).ConfigureAwait(false);
-                    var (current, _) = await InspectScenarioNodeAsync(node, group.ToArray(), scenarios, batch.Plan, trialToken, batch.Id).ConfigureAwait(false);
-                    CheckScenarioConsent(current, preview.Pauses);
-                    pauseIds.IntersectWith(current.Pauses.Select(p => p.Id));
-                    foreach (var pause in roster.Serving.Where(m => pauseIds.Contains(m.Id) && !group.Any(t => t.Id == m.Id)))
-                    {
-                        if (scenarioRouterStats!.InUse(pause.ServedName))
-                            throw new InvalidOperationException($"{pause.ServedName} still has active requests.");
-                        batch = await TouchScenarioModelAsync(batch, pause.Id).ConfigureAwait(false);
-                        await runtime.StopAsync(pause.Id, trialToken).ConfigureAwait(false);
-                    }
+                    var baselineEvidence = new Dictionary<string, IReadOnlyList<DeploymentProbeEvidence>>(StringComparer.Ordinal);
+                    foreach (var target in group)
+                        baselineEvidence[target.Id] = await ThrowIfProbeFailedAsync(target, trialToken).ConfigureAwait(false);
 
-                    foreach (var model in group)
+                    var ordered = group.OrderByDescending(m => roster.Serving.Any(s => s.Id == m.Id))
+                        .ThenBy(m => m.Id, StringComparer.Ordinal).ToArray();
+                    var pausedRoutes = new HashSet<string>(StringComparer.Ordinal);
+                    for (int index = 0; index < ordered.Length; index++)
                     {
+                        var model = ordered[index];
                         trialToken.ThrowIfCancellationRequested();
+                        var future = ordered.Skip(index + 1).Select(m => m.Id).ToHashSet(StringComparer.Ordinal);
+                        var (planned, _) = await InspectScenarioNodeAsync(node, [model], scenarios, batch.Plan, trialToken, batch.Id, future,
+                            baselineEvidence[model.Id]).ConfigureAwait(false);
+                        CheckScenarioConsent(planned, approved);
+                        if (!roster.Serving.Any(s => s.Id == model.Id)) pausedRoutes.Add(model.Id);
+                        void UpdateRoutes(IEnumerable<string> pauses) => maintenance.Enter(new(job.JobId, MaintenanceJobKinds.Benchmark,
+                            model.Id, job.StartedAt, job.EstimatedEnd, node, pausedRoutes.Concat(pauses).Distinct(StringComparer.Ordinal).ToArray()));
+                        UpdateRoutes(planned.Pauses.Select(p => p.Id));
+
+                        var selectedPauses = planned.Pauses.Select(p => p.Id).ToHashSet(StringComparer.Ordinal);
+                        await DrainScenarioModelsAsync(roster.Serving.Where(m => selectedPauses.Contains(m.Id)), trialToken).ConfigureAwait(false);
+                        var (current, _) = await InspectScenarioNodeAsync(node, [model], scenarios, batch.Plan, trialToken, batch.Id, future,
+                            baselineEvidence[model.Id]).ConfigureAwait(false);
+                        CheckScenarioConsent(current, planned.Pauses);
+                        var pauseIds = current.Pauses.Select(p => p.Id).ToHashSet(StringComparer.Ordinal);
+                        UpdateRoutes(pauseIds);
+                        foreach (var pause in roster.Serving.Where(m => pauseIds.Contains(m.Id) && m.Id != model.Id))
+                        {
+                            if (!roster.Controlled.Any(m => m.Id == pause.Id) || scenarioRouterStats!.InUse(pause.ServedName))
+                                throw new InvalidOperationException($"{pause.ServedName} is no longer eligible to pause.");
+                            batch = await TouchScenarioModelAsync(batch, pause.Id).ConfigureAwait(false);
+                            await runtime.StopAsync(pause.Id, trialToken).ConfigureAwait(false);
+                            pausedRoutes.Add(pause.Id);
+                        }
+
                         batch = batch with { ActiveModel = model.ServedName };
                         await store.SaveScenarioJobAsync(batch).ConfigureAwait(false);
                         async Task BeforeLaunch()
                         {
-                            if (roster.Serving.Any(m => m.Id == model.Id) && !pauseIds.Contains(model.Id))
-                                throw new InvalidOperationException($"The ready deployment {model.ServedName} changed since preflight.");
+                            if (roster.Serving.Any(m => m.Id == model.Id) &&
+                                (!pauseIds.Contains(model.Id) || scenarioRouterStats?.InUse(model.ServedName) != false))
+                                throw new InvalidOperationException($"The ready deployment {model.ServedName} cannot safely pause.");
                             batch = await TouchScenarioModelAsync(batch, model.Id).ConfigureAwait(false);
                         }
 
@@ -291,16 +368,23 @@ public sealed partial class ModelJobService
                         {
                             var result = await RunScenarioWindowsAsync(job, model, scenario, ScenarioWindows(batch.Plan, scenario),
                                 batch.Plan.PresetProtocol && ScenarioCatalog.Find(scenario.Id) is not null ? 3 : batch.Plan.Repetitions,
-                                unload: true, BeforeLaunch, batch.Id).ConfigureAwait(false);
+                                unload: true, BeforeLaunch, batch.Id, qualifiedEvidence: baselineEvidence[model.Id]).ConfigureAwait(false);
                             trialToken.ThrowIfCancellationRequested();
                             if (result.Status == "Failed") throw new InvalidOperationException(result.Note);
                             partial |= result.Status is "Partial" or "Skipped";
                         }
 
                         if (batch.Roster!.Touched.Contains(model.Id))
+                        {
                             await StopScenarioCandidateAsync(model, roster, trialToken).ConfigureAwait(false);
+                            pausedRoutes.Add(model.Id);
+                        }
                     }
-                    batch = batch with { Evaluation = partial ? "Partial" : "Completed", ActiveModel = null };
+                    batch = batch with
+                    {
+                        Evaluation = groupIndex < groups.Length - 1 ? "Running" : partial ? "Partial" : "Completed",
+                        ActiveModel = null
+                    };
                 }
                 catch (OperationCanceledException) { batch = batch with { Evaluation = "Cancelled", ActiveModel = null }; }
                 catch (Exception ex) { batch = batch with { Evaluation = "Failed", Note = ex.Message, ActiveModel = null }; }
@@ -309,12 +393,23 @@ public sealed partial class ModelJobService
                     try
                     {
                         if (reserved) batch = await RestoreScenarioRosterAsync(batch).ConfigureAwait(false);
+                        else
+                        {
+                            batch = batch with { Roster = null, Restoration = "No changes" };
+                            await store.SaveScenarioJobAsync(batch).ConfigureAwait(false);
+                        }
                     }
                     finally
                     {
+                        if (admissionReserved && (!reserved || batch.Roster is null)) scenarioAdmissions?.Release(node, batch.Id);
                         await FinishAsync(job, new(job.JobId, job.Kind, job.ModelId, batch.Id.ToString("N"),
                             batch.Evaluation, _time.GetUtcNow(), batch.Note)).ConfigureAwait(false);
                     }
+                }
+                if (batch.Roster is not null && batch.Evaluation == "Running")
+                {
+                    batch = batch with { Evaluation = "Interrupted", Note = "Serving restoration paused the remaining nodes." };
+                    await store.SaveScenarioJobAsync(batch).ConfigureAwait(false);
                 }
                 if (batch.Roster is not null || batch.Evaluation is "Failed" or "Cancelled") return;
             }
@@ -374,13 +469,19 @@ public sealed partial class ModelJobService
         batch = batch with { Restoration = "Restoring" };
         HoldScenarioRecoveryWindow(batch);
         await store.SaveScenarioJobAsync(batch).ConfigureAwait(false);
-        using var timeout = new CancellationTokenSource((jobOptions.CandidateStartTimeout ?? _options.StartupTimeout) *
-            Math.Max(1, roster.Touched.Count) + TimeSpan.FromSeconds(30));
+        using var timeout = new CancellationTokenSource((jobOptions.CandidateStartTimeout ?? _options.StartupTimeout * 1.5) *
+            Math.Max(1, roster.Controlled.Count) + TimeSpan.FromSeconds(30));
         var ct = timeout.Token;
         try
         {
-            var touched = roster.Controlled.Where(m => roster.Touched.Contains(m.Id)).ToArray();
-            if (touched.Length > 0 && scenarioRecoveryGate is not null)
+            var controlled = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var model in roster.Controlled)
+            {
+                var record = ownership is null ? null : await ownership.GetForModelAsync(model.Id, ct).ConfigureAwait(false);
+                if (ownership is null || record?.Id == ScenarioOwnershipId(batch.Id, model.Id)) controlled.Add(model.Id);
+            }
+            var touched = roster.Controlled.Where(m => controlled.Contains(m.Id) && roster.Touched.Contains(m.Id)).ToArray();
+            if (controlled.Count > 0 && scenarioRecoveryGate is not null)
             {
                 using var reconcile = CancellationTokenSource.CreateLinkedTokenSource(ct);
                 reconcile.CancelAfter(TimeSpan.FromSeconds(15));
@@ -391,39 +492,103 @@ public sealed partial class ModelJobService
                 }
             }
 
-            foreach (var model in touched)
+            var failures = new Dictionary<string, string>(StringComparer.Ordinal);
+            var observations = new List<string>();
+            var takenOver = new HashSet<string>(StringComparer.Ordinal);
+            async Task<bool> DefinitionMatchesAsync(ModelDefinition model, bool removeOwnedCandidate)
             {
                 var saved = await registry.GetAsync(model.Id, ct).ConfigureAwait(false);
-                if (saved is null || NodeOf(saved) != batch.NodeId || saved.Placement?.Generation != model.Placement?.Generation ||
-                    await launcher.ComputeConfigHashAsync(saved, ct).ConfigureAwait(false) != await launcher.ComputeConfigHashAsync(model, ct).ConfigureAwait(false))
-                    throw new InvalidOperationException($"{model.ServedName} changed since the reservation.");
-                await StopScenarioCandidateAsync(model, roster, ct).ConfigureAwait(false);
+                if (saved is not null && NodeOf(saved) == batch.NodeId && saved.Placement?.Generation == model.Placement?.Generation &&
+                    await launcher.ComputeConfigHashAsync(saved, ct).ConfigureAwait(false) ==
+                    await launcher.ComputeConfigHashAsync(model, ct).ConfigureAwait(false))
+                    return true;
+
+                if (removeOwnedCandidate && saved is not null && NodeOf(saved) == batch.NodeId &&
+                    (await launcher.ListTuningContainersAsync(ct).ConfigureAwait(false)).Contains(model.Id, StringComparer.Ordinal))
+                {
+                    await runtime.StopAsync(model.Id, ct).ConfigureAwait(false);
+                    if ((await launcher.ListTuningContainersAsync(ct).ConfigureAwait(false)).Contains(model.Id, StringComparer.Ordinal))
+                        throw new InvalidOperationException("The benchmark candidate is still loaded.");
+                }
+
+                takenOver.Add(model.Id);
+                observations.Add($"{model.ServedName} changed since the reservation. Its current deployment was left with the operator.");
+                return false;
             }
 
-            foreach (var original in roster.Serving.Where(m => roster.Touched.Contains(m.Id)))
+            foreach (var model in touched)
             {
-                if (await BaselineIsRunningAsync(original, ct).ConfigureAwait(false)) continue;
-                var started = _time.GetUtcNow();
-                await launcher.LaunchAsync(original, new LaunchOptions(), ct).ConfigureAwait(false);
-                var (ready, error) = await WaitForReadyAsync(original.Id, started, ct).ConfigureAwait(false);
-                if (ready is null || !await BaselineIsRunningAsync(original, ct).ConfigureAwait(false))
-                    throw new InvalidOperationException($"{original.ServedName} did not return ready with its saved settings. {error}");
+                try
+                {
+                    if (!await DefinitionMatchesAsync(model, removeOwnedCandidate: true).ConfigureAwait(false)) continue;
+                    if (roster.Serving.Any(m => m.Id == model.Id) &&
+                        (await runtime.GetStatusAsync(model.Id, ct).ConfigureAwait(false)).State == ModelState.Starting &&
+                        await launcher.GetLaunchedConfigHashAsync(model.Id, ct).ConfigureAwait(false) ==
+                        await launcher.ComputeConfigHashAsync(model, ct).ConfigureAwait(false))
+                        continue;
+                    await StopScenarioCandidateAsync(model, roster, ct).ConfigureAwait(false);
+                    if (!roster.Serving.Any(m => m.Id == model.Id) &&
+                        ((await runtime.GetStatusAsync(model.Id, ct).ConfigureAwait(false)).State != ModelState.Stopped ||
+                            await launcher.GetLaunchedConfigHashAsync(model.Id, ct).ConfigureAwait(false) is not null))
+                        throw new InvalidOperationException("The benchmark candidate is still loaded.");
+                }
+                catch (Exception ex) when (!ct.IsCancellationRequested)
+                {
+                    failures[model.Id] = $"{model.ServedName}: {ex.Message}";
+                }
             }
 
-            foreach (var original in roster.Serving.Where(m => !roster.Touched.Contains(m.Id)))
-                if ((await runtime.GetStatusAsync(original.Id, ct).ConfigureAwait(false)).State != ModelState.Ready)
-                    throw new InvalidOperationException($"{original.ServedName} is no longer serving.");
+            foreach (var original in roster.Serving.Where(m => !failures.ContainsKey(m.Id) && !takenOver.Contains(m.Id)))
+            {
+                try
+                {
+                    var status = await runtime.GetStatusAsync(original.Id, ct).ConfigureAwait(false);
+                    if (!controlled.Contains(original.Id))
+                    {
+                        if (status.State != ModelState.Ready) observations.Add($"{original.ServedName} is no longer serving.");
+                        continue;
+                    }
 
-            foreach (var original in touched.Where(m => !roster.Serving.Any(s => s.Id == m.Id)))
-                if ((await runtime.GetStatusAsync(original.Id, ct).ConfigureAwait(false)).State != ModelState.Stopped ||
-                    await launcher.GetLaunchedConfigHashAsync(original.Id, ct).ConfigureAwait(false) is not null)
-                    throw new InvalidOperationException($"{original.ServedName} is still loaded.");
+                    if (!await DefinitionMatchesAsync(original, removeOwnedCandidate: false).ConfigureAwait(false)) continue;
+                    if (await BaselineIsRunningAsync(original, ct).ConfigureAwait(false)) continue;
+                    bool baselineStarting = status.State == ModelState.Starting &&
+                        await launcher.GetLaunchedConfigHashAsync(original.Id, ct).ConfigureAwait(false) ==
+                        await launcher.ComputeConfigHashAsync(original, ct).ConfigureAwait(false);
+                    var started = status.Since ?? _time.GetUtcNow();
+                    if (!baselineStarting)
+                    {
+                        started = _time.GetUtcNow();
+                        await launcher.LaunchAsync(original, new LaunchOptions(ScenarioAdmissionId: batch.Id), ct).ConfigureAwait(false);
+                    }
+                    var (ready, error) = await WaitForReadyAsync(original.Id, started, ct).ConfigureAwait(false);
+                    if (ready is null || !await BaselineIsRunningAsync(original, ct).ConfigureAwait(false))
+                        throw new InvalidOperationException($"The deployment did not return ready with its saved settings. {error}");
+                }
+                catch (Exception ex) when (!ct.IsCancellationRequested)
+                {
+                    if (controlled.Contains(original.Id))
+                        failures[original.Id] = $"{original.ServedName}: {ex.Message}";
+                    else
+                        observations.Add($"{original.ServedName}: {ex.Message}");
+                }
+            }
 
             if (ownership is not null)
-                foreach (var model in roster.Controlled)
+                foreach (var model in roster.Controlled.Where(m => controlled.Contains(m.Id) && !failures.ContainsKey(m.Id)))
                     await ownership.ReleaseAsync(ScenarioOwnershipId(batch.Id, model.Id), ct).ConfigureAwait(false);
 
-            batch = batch with { Roster = null, Restoration = "Verified", RecoveryNote = null };
+            if (failures.Count > 0)
+            {
+                batch = batch with { Roster = roster with { Unverified = failures.Keys.ToArray() } };
+                throw new InvalidOperationException(string.Join(" ", failures.Values.Concat(observations)));
+            }
+
+            batch = batch with
+            {
+                Roster = null,
+                Restoration = takenOver.Count > 0 ? "Operator takeover" : "Verified",
+                RecoveryNote = observations.Count > 0 ? string.Join(" ", observations) : null
+            };
         }
         catch (Exception ex)
         {
@@ -431,23 +596,37 @@ public sealed partial class ModelJobService
         }
 
         await store.SaveScenarioJobAsync(batch).ConfigureAwait(false);
-        if (batch.Roster is null) maintenance.Exit("recover-" + batch.Id.ToString("N"));
+        HoldScenarioRecoveryWindow(batch);
         return batch;
     }
 
     private void HoldScenarioRecoveryWindow(ScenarioJob batch)
     {
-        if (batch.Roster is not { Touched.Count: > 0 } roster) return;
+        string window = "recover-" + batch.Id.ToString("N");
+        var unresolved = batch.Roster?.Unverified ?? batch.Roster?.Touched;
+        if (unresolved is not { Count: > 0 })
+        {
+            maintenance.Exit(window);
+            return;
+        }
+
         var now = _time.GetUtcNow();
-        maintenance.Enter(new("recover-" + batch.Id.ToString("N"), MaintenanceJobKinds.Benchmark, "serving restoration",
-            now, now + jobOptions.DefaultBenchmarkDuration, batch.NodeId, roster.Touched));
+        maintenance.Enter(new(window, MaintenanceJobKinds.Benchmark, "serving restoration",
+            now, now + jobOptions.DefaultBenchmarkDuration, batch.NodeId, unresolved));
     }
 
     internal async Task HoldInterruptedScenarioWindowsAsync(CancellationToken ct)
     {
-        foreach (var batch in await store.ScenarioJobsAsync(ct).ConfigureAwait(false))
+        if (scenarioAdmissions is not null) await scenarioAdmissions.PrimeAsync(ct).ConfigureAwait(false);
+        var candidates = (await store.ScenarioJobsAsync(ct).ConfigureAwait(false))
+            .Where(b => b.Roster is not null || b.Evaluation is "Queued" or "Running");
+        foreach (var candidate in candidates)
         {
-            if (ScenarioJobIsActive(batch.Id)) continue;
+            if (IsScenarioPlanRunning(candidate.Id)) continue;
+            var batch = (await store.ScenarioJobsAsync(ct).ConfigureAwait(false)).FirstOrDefault(b => b.Id == candidate.Id);
+            if (batch is null) continue;
+            if (batch.Roster is not null && batch.NodeId is { } heldNode)
+                scenarioAdmissions?.TryReserve(heldNode, batch.Id);
             HoldScenarioRecoveryWindow(batch);
             var interrupted = batch.Evaluation is "Queued" or "Running" ? batch with { Evaluation = "Interrupted", ActiveModel = null } : batch;
             if (interrupted.Roster is not null)
@@ -458,24 +637,36 @@ public sealed partial class ModelJobService
 
     public async Task RetryScenarioRecoveryAsync(Guid id)
     {
-        lock (_gate) if (!_scenarioRecovering.Add(id)) return;
+        lock (_gate)
+        {
+            if (_scenarioJobs.ContainsKey(id) || !_scenarioRecovering.Add(id)) return;
+        }
         try
         {
             var batch = (await store.ScenarioJobsAsync().ConfigureAwait(false)).FirstOrDefault(j => j.Id == id);
-            if (batch?.Roster is null || ScenarioJobIsActive(id)) return;
+            if (batch is null) return;
+            if (batch.Roster is null)
+            {
+                if (batch.Evaluation is "Queued" or "Running")
+                    await store.SaveScenarioJobAsync(batch with { Evaluation = "Interrupted", ActiveModel = null }).ConfigureAwait(false);
+                return;
+            }
+            if (scenarioAdmissions is not null) await scenarioAdmissions.PrimeAsync(CancellationToken.None).ConfigureAwait(false);
+            if (batch.NodeId is null || scenarioAdmissions?.TryReserve(batch.NodeId, id) == false) return;
             foreach (var run in await store.ScenarioExecutionsAsync().ConfigureAwait(false))
                 if (run.JobId == id && run.Status == "Running")
                     await store.SaveExecutionAsync(run with { Status = "Interrupted", FinishedAt = _time.GetUtcNow() }).ConfigureAwait(false);
             using var audit = AuditScope.Begin(AuditActors.SystemJob);
-            await RestoreScenarioRosterAsync(batch with
+            var restored = await RestoreScenarioRosterAsync(batch with
             {
                 Evaluation = batch.Evaluation is "Queued" or "Running" ? "Interrupted" : batch.Evaluation
             }).ConfigureAwait(false);
+            if (restored.Roster is null) scenarioAdmissions?.Release(batch.NodeId, id);
         }
         finally { lock (_gate) _scenarioRecovering.Remove(id); }
     }
 
-    private bool ScenarioJobIsActive(Guid id)
+    public bool IsScenarioPlanRunning(Guid id)
     {
         lock (_gate) return _scenarioJobs.ContainsKey(id);
     }
@@ -484,11 +675,19 @@ public sealed partial class ModelJobService
     {
         foreach (var batch in await store.ScenarioJobsAsync(ct).ConfigureAwait(false))
         {
-            if (ScenarioJobIsActive(batch.Id)) continue;
-            if (batch.Roster is not null && (node is null || node == batch.NodeId))
-                await RetryScenarioRecoveryAsync(batch.Id).ConfigureAwait(false);
-            else if (batch.Roster is null && batch.Evaluation is "Queued" or "Running")
-                await store.SaveScenarioJobAsync(batch with { Evaluation = "Interrupted" }).ConfigureAwait(false);
+            if (IsScenarioPlanRunning(batch.Id)) continue;
+            try
+            {
+                if (batch.Roster is not null && (node is null || node == batch.NodeId))
+                {
+                    await RetryScenarioRecoveryAsync(batch.Id).ConfigureAwait(false);
+                }
+                else if (batch.Roster is null && batch.Evaluation is "Queued" or "Running")
+                {
+                    await RetryScenarioRecoveryAsync(batch.Id).ConfigureAwait(false);
+                }
+            }
+            catch (Exception ex) when (!ct.IsCancellationRequested) { JobLog.RecoveryFailed(logger, ex); }
         }
     }
 }

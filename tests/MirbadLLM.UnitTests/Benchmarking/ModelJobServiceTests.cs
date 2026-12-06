@@ -1,13 +1,17 @@
 using Bunit;
 using TestContext = Xunit.TestContext;
+using Microsoft.AspNetCore.Components.Web;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using MirbadLLM.Core;
 using MirbadLLM.Orchestration;
 using MirbadLLM.Orchestration.Benchmarking;
+using MirbadLLM.Orchestration.Multinode;
 using MirbadLLM.UnitTests.Benchmarking.Fakes;
 using MirbadLLM.UnitTests.Web.Fakes;
+using MirbadLLM.Web.Components.Pages;
 using FakeModelRegistry = MirbadLLM.UnitTests.Orchestration.Fakes.FakeModelRegistry;
 
 #pragma warning disable CA1707 // underscore test names
@@ -51,7 +55,8 @@ public sealed class ModelJobServiceTests : IDisposable
         }
     }
 
-    private Harness Create(double? gpu = 2, ModelFolderInspection? inspection = null, TimeSpan? drainTimeout = null, double? free = null)
+    private Harness Create(double? gpu = 2, ModelFolderInspection? inspection = null, TimeSpan? drainTimeout = null, double? free = null,
+        Func<string, NodeFitRequest, CancellationToken, Task<NodeFitResult?>>? fit = null, IRouterStats? routerStats = null, IOwnershipStore? ownership = null)
     {
         var registry = new FakeModelRegistry().Add(Saved);
         var cluster = new FakeCluster().Running(Saved);
@@ -73,18 +78,116 @@ public sealed class ModelJobServiceTests : IDisposable
             NullLogger<ModelJobService>.Instance,
             new ContainerNetworkTargets(),
             _ => inspection ?? WithMtp,
-            scenarioFit: (node, request, _) => Task.FromResult<NodeFitResult?>(free is { } available ? new()
+            scenarioFit: fit ?? ((node, request, _) => Task.FromResult<NodeFitResult?>(free is { } available ? new()
             {
                 NodeId = node, Model = MemoryModel.Unified, FreeGiB = available, NeedGiB = request.Definition!.MemoryBudgetGiB,
-                Fits = available >= request.Definition.MemoryBudgetGiB, Message = $"{available} GiB free"
-            } : null),
-            scenarioRouterStats: new IdleRouter());
+                Fits = available >= request.Definition.MemoryBudgetGiB, FitsPhysicalCapacity = true, Message = $"{available} GiB free"
+            } : null)),
+            scenarioRouterStats: routerStats ?? new IdleRouter(),
+            ownership: ownership);
         return new Harness(jobs, cluster, suite, registry, maintenance, store, history);
     }
 
     private sealed class IdleRouter : IRouterStats
     {
         public IReadOnlyList<RouterModelStats> Snapshot() => [];
+    }
+
+    private sealed class ContendedRouter : IRouterStats
+    {
+        public bool InFlight { get; set; }
+        public IReadOnlyList<RouterModelStats> Snapshot() => [new("Serving chat", 0, 0, InFlight ? 1 : 0)];
+    }
+
+    private static BunitContext RenderConsole(Harness h)
+    {
+        var ctx = new BunitContext();
+        ctx.JSInterop.Mode = JSRuntimeMode.Loose;
+        ctx.Services.AddSingleton(h.Store);
+        ctx.Services.AddSingleton(h.Jobs);
+        ctx.Services.AddSingleton<IModelRegistry>(h.Registry);
+        ctx.Services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
+        ctx.Services.AddHttpClient();
+        ctx.Services.AddSingleton<AlmanacPublisher>();
+        return ctx;
+    }
+
+    [Fact]
+    public async Task BenchmarkLibraryFiltersTheSameFamilyByMeasuredHardware()
+    {
+        var h = Create();
+        var ct = TestContext.Current.CancellationToken;
+        var revision = await h.Store.SaveRevisionAsync(null, "Literacy", "Read the sample", "One", ct);
+        var a = Saved with { AlmanacFamily = "Qwen family", ServedName = "Qwen A", Placement = new ModelPlacement("a") };
+        var b = a with { Id = "qwen-b", ServedName = "Qwen B", Placement = new ModelPlacement("b") };
+        await h.Store.SaveExecutionAsync(new(Guid.NewGuid(), revision, a, DateTimeOffset.UtcNow, [], "Completed",
+            Provenance: new() { NodeId = "a", Gpus = [new("a0", "GPU Alpha")] }));
+        await h.Store.SaveExecutionAsync(new(Guid.NewGuid(), revision, b, DateTimeOffset.UtcNow, [], "Completed",
+            Provenance: new() { NodeId = "b", Gpus = [new("b0", "GPU Beta")] }));
+
+        using var ctx = RenderConsole(h);
+        var page = ctx.Render<BenchmarkLibrary>();
+        page.WaitForAssertion(() => Assert.Equal(2, page.FindAll("tbody tr").Count));
+        Assert.Single(page.FindAll("section.bench-panel"));
+        await page.InvokeAsync(() => page.FindAll("button").Single(b => b.TextContent.Trim() == "GPU Beta").Click());
+        Assert.Equal("true", page.FindAll("button").Single(b => b.TextContent.Trim() == "GPU Beta").GetAttribute("aria-pressed"));
+        Assert.Contains("Qwen B", Assert.Single(page.FindAll("tbody tr")).TextContent, StringComparison.Ordinal);
+        await page.InvokeAsync(() => page.FindAll("button").Single(b => b.TextContent.Trim() == "All hardware").Click());
+        Assert.Equal(2, page.FindAll("tbody tr").Count);
+    }
+
+    [Fact]
+    public async Task BenchmarkJobsRequiresPerRunConsentAndCancelsAfterThePageReconnects()
+    {
+        var router = new ContendedRouter { InFlight = true };
+        var h = Create(free: 5, routerStats: router);
+        var ct = TestContext.Current.CancellationToken;
+        var serving = Saved with { ServedName = "Serving chat", Placement = new ModelPlacement("node-a"), StopToMakeRoom = true };
+        var target = serving with { Id = "target", ServedName = "Benchmark target", StopToMakeRoom = false };
+        await h.Registry.UpsertAsync(serving, ct);
+        h.Registry.Add(target);
+        h.Cluster.Running(serving);
+        await h.Store.SaveRevisionAsync(null, "First", "First task", "One", ct);
+        h.Suite.ScenarioEntered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        h.Suite.ScenarioGate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        static AngleSharp.Dom.IElement Button(IRenderedComponent<BenchmarkJobs> page, string text) =>
+            page.FindAll("button").Single(b => b.TextContent.Trim() == text);
+
+        await using (var firstView = RenderConsole(h))
+        {
+            var page = firstView.Render<BenchmarkJobs>();
+            page.WaitForAssertion(() => Assert.Contains("First", page.Markup, StringComparison.Ordinal));
+            page.FindAll("label").Single(label => label.TextContent.Trim().StartsWith("First", StringComparison.Ordinal)).QuerySelector("input")!.Change(true);
+            page.FindAll("label").Single(label => label.TextContent.Trim().StartsWith("Benchmark target", StringComparison.Ordinal)).QuerySelector("input")!.Change(true);
+
+            Button(page, "Check serving impact").Click();
+            page.WaitForAssertion(() => Assert.Contains("Eligible idle deployments cannot free enough memory", page.Find("[role=alert]").TextContent, StringComparison.Ordinal));
+            Assert.True(Button(page, "Queue benchmark job").HasAttribute("disabled"));
+            Assert.Empty(h.Cluster.Stops);
+
+            router.InFlight = false;
+            Button(page, "Check serving impact").Click();
+            page.WaitForAssertion(() => Assert.Contains("Proposed pauses: Serving chat", page.Markup, StringComparison.Ordinal));
+            Assert.True(Button(page, "Queue benchmark job").HasAttribute("disabled"));
+            page.Find("section[aria-label='Serving impact'] input[type=checkbox]").Change(true);
+            Assert.False(Button(page, "Queue benchmark job").HasAttribute("disabled"));
+            await Button(page, "Queue benchmark job").ClickAsync(new MouseEventArgs());
+            await Task.WhenAny(h.Suite.ScenarioEntered.Task, h.Jobs.WhenIdleAsync()).WaitAsync(TimeSpan.FromSeconds(15), ct);
+            var job = Assert.Single(await h.Store.ScenarioJobsAsync(ct));
+            Assert.True(h.Suite.ScenarioEntered.Task.IsCompleted, job.Note ?? job.Evaluation);
+        }
+
+        Assert.Equal(ModelState.Stopped, (await h.Cluster.GetStatusAsync(serving.Id, ct)).State);
+        await using var secondView = RenderConsole(h);
+        var reconnected = secondView.Render<BenchmarkJobs>();
+        reconnected.WaitForAssertion(() => Assert.False(Button(reconnected, "Cancel remaining trials").HasAttribute("disabled")));
+        await Button(reconnected, "Cancel remaining trials").ClickAsync(new MouseEventArgs());
+        await h.Jobs.WhenIdleAsync().WaitAsync(TimeSpan.FromSeconds(5), ct);
+        Button(reconnected, "Refresh results").Click();
+        reconnected.WaitForAssertion(() => Assert.Contains("Evaluation: Cancelled · Serving restoration: Verified", reconnected.Markup, StringComparison.Ordinal));
+        Assert.Equal(ModelState.Ready, (await h.Cluster.GetStatusAsync(serving.Id, ct)).State);
+        Assert.Equal(ModelState.Stopped, (await h.Cluster.GetStatusAsync(target.Id, ct)).State);
     }
 
     [Fact]
@@ -109,7 +212,7 @@ public sealed class ModelJobServiceTests : IDisposable
         Assert.Equal(id, job.Id);
         Assert.Equal("Completed", job.Evaluation);
         Assert.Equal("Verified", job.Restoration);
-        Assert.Equal([cold.Id, cold.Id, warm.Id, warm.Id, other.Id, other.Id], h.Suite.ScenarioTargets);
+        Assert.Equal([warm.Id, warm.Id, cold.Id, cold.Id, other.Id, other.Id], h.Suite.ScenarioTargets);
         Assert.Equal([cold.Id, other.Id], h.Cluster.Launches.Select(l => l.Definition.Id));
         Assert.DoesNotContain(warm.Id, h.Cluster.Stops);
         Assert.Equal(6, (await h.Store.ScenarioExecutionsAsync(ct)).Count(r => r.JobId == id));
@@ -152,6 +255,105 @@ public sealed class ModelJobServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task CandidateStartupFailureStillRestoresTheOriginalServingSet()
+    {
+        var h = Create(free: 5);
+        var ct = TestContext.Current.CancellationToken;
+        var victim = Saved with { Placement = new ModelPlacement("node-a"), StopToMakeRoom = true };
+        var target = victim with { Id = "target", ServedName = "Target" };
+        await h.Registry.UpsertAsync(victim, ct);
+        h.Registry.Add(target);
+        h.Cluster.Running(victim);
+        h.Cluster.FailWith = model => model.Id == target.Id ? "out of memory" : null;
+        var revision = await h.Store.SaveRevisionAsync(null, "First", "First task", "One", ct);
+        var plan = new ScenarioPlan([revision.Revision], [target.Id], [4096], 1, false);
+
+        var preview = Assert.Single(await h.Jobs.PreviewScenarioPlanAsync(plan, ct));
+        await h.Jobs.QueueScenarioPlanAsync(plan, preview.Pauses, ct);
+        await h.Jobs.WhenIdleAsync().WaitAsync(ct);
+
+        var job = Assert.Single(await h.Store.ScenarioJobsAsync(ct));
+        Assert.Equal("Partial", job.Evaluation);
+        Assert.Equal("Verified", job.Restoration);
+        var execution = Assert.Single(await h.Store.ScenarioExecutionsAsync(ct));
+        Assert.Contains("out of memory", Assert.Single(execution.Trials).Error, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(ModelState.Ready, (await h.Cluster.GetStatusAsync(victim.Id, ct)).State);
+        Assert.Equal(ModelState.Stopped, (await h.Cluster.GetStatusAsync(target.Id, ct)).State);
+    }
+
+    [Fact]
+    public async Task ASelectedWarmTargetCanMakeRoomForTheNextTargetAfterItsTrials()
+    {
+        var h = Create(free: 5);
+        var ct = TestContext.Current.CancellationToken;
+        var warm = Saved with { Placement = new ModelPlacement("node-a"), MaxModelLen = 4096, StopToMakeRoom = true };
+        var cold = warm with { Id = "cold", ServedName = "Cold", StopToMakeRoom = false };
+        await h.Registry.UpsertAsync(warm, ct);
+        h.Registry.Add(cold);
+        h.Cluster.Running(warm);
+        var revision = await h.Store.SaveRevisionAsync(null, "First", "First task", "One", ct);
+        var plan = new ScenarioPlan([revision.Revision], [cold.Id, warm.Id], [4096], 1, false);
+
+        var preview = Assert.Single(await h.Jobs.PreviewScenarioPlanAsync(plan, ct));
+        Assert.Null(preview.Blocker);
+        Assert.Equal(warm.Id, Assert.Single(preview.Pauses).Id);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => h.Jobs.QueueScenarioPlanAsync(plan, [], ct));
+        await h.Jobs.QueueScenarioPlanAsync(plan, preview.Pauses, ct);
+        await h.Jobs.WhenIdleAsync().WaitAsync(ct);
+
+        var job = Assert.Single(await h.Store.ScenarioJobsAsync(ct));
+        Assert.Equal("Completed", job.Evaluation);
+        Assert.Equal("Verified", job.Restoration);
+        Assert.Equal([warm.Id, cold.Id], h.Suite.ScenarioTargets);
+        Assert.Equal([warm.Id, cold.Id], h.Cluster.Stops);
+        Assert.Equal([cold.Id, warm.Id], h.Cluster.Launches.Select(l => l.Definition.Id));
+    }
+
+    [Fact]
+    public async Task PreflightChecksDiscreteGpuAndHostDeficitsSeparately()
+    {
+        bool knownPhysicalLimit = true;
+        var h = Create(fit: (node, request, _) =>
+        {
+            var model = request.Definition!;
+            var gpus = model.Placement!.GpuUuids!.Select(uuid => new GpuFit(uuid, uuid == "gpu-a" ? 0 : 1,
+                model.MemoryBudgetGiB, uuid == "gpu-a" ? 50 : 10, 2, uuid == "gpu-a")).ToArray();
+            return Task.FromResult<NodeFitResult?>(new()
+            {
+                NodeId = node, Model = MemoryModel.Discrete, NeedGiB = model.MemoryBudgetGiB, Fits = false,
+                FitsPhysicalCapacity = knownPhysicalLimit ? true : null, Message = "Physical pool readings",
+                Host = new(model.HostMemoryBudgetGiB ?? 8, 12, model.HostMemoryBudgetGiB is null, true), Gpus = gpus
+            });
+        });
+        var ct = TestContext.Current.CancellationToken;
+        var wrong = Saved with { Placement = new ModelPlacement("node-a", ["gpu-a"]), StopToMakeRoom = true };
+        var right = wrong with { Id = "right", ServedName = "Right", Placement = new ModelPlacement("node-a", ["gpu-b"]) };
+        var target = right with { Id = "target", ServedName = "Target", HostMemoryBudgetGiB = 16, StopToMakeRoom = false };
+        await h.Registry.UpsertAsync(wrong, ct);
+        h.Registry.Add(right).Add(target);
+        h.Cluster.Running(wrong).Running(right);
+        var revision = await h.Store.SaveRevisionAsync(null, "First", "First task", "One", ct);
+        var plan = new ScenarioPlan([revision.Revision], [target.Id], [4096], 1, false);
+
+        var blocked = Assert.Single(await h.Jobs.PreviewScenarioPlanAsync(plan, ct));
+        Assert.NotNull(blocked.Blocker);
+        Assert.Equal(right.Id, Assert.Single(blocked.Pauses).Id);
+        Assert.Empty(h.Cluster.Stops);
+
+        right = right with { HostMemoryBudgetGiB = 6 };
+        await h.Registry.UpsertAsync(right, ct);
+        h.Cluster.Running(right);
+        var allowed = Assert.Single(await h.Jobs.PreviewScenarioPlanAsync(plan, ct));
+        Assert.Null(allowed.Blocker);
+        Assert.Equal(right.Id, Assert.Single(allowed.Pauses).Id);
+
+        knownPhysicalLimit = false;
+        var unknown = Assert.Single(await h.Jobs.PreviewScenarioPlanAsync(plan, ct));
+        Assert.NotNull(unknown.Blocker);
+        Assert.Empty(unknown.Pauses);
+    }
+
+    [Fact]
     public async Task InterruptedRosterIsRetriedWithoutForceAndKeepsUnrecoveredNodeReserved()
     {
         var h = Create(free: 80);
@@ -182,6 +384,269 @@ public sealed class ModelJobServiceTests : IDisposable
         Assert.Equal("Verified", restored.Restoration);
         Assert.False(Assert.Single(h.Cluster.Launches).Options.Force);
         Assert.Null(h.Maintenance.ForModel(victim.Id));
+    }
+
+    [Fact]
+    public async Task RecoveryReleasesVerifiedRoutesEvenIfAnotherDeploymentNeedsRetry()
+    {
+        var h = Create();
+        var ct = TestContext.Current.CancellationToken;
+        var failing = Saved with { Placement = new ModelPlacement("node-a") };
+        var healthy = failing with { Id = "healthy", ServedName = "Healthy" };
+        await h.Registry.UpsertAsync(failing, ct);
+        await h.Cluster.StopAsync(failing.Id, ct);
+        h.Registry.Add(healthy);
+        h.Cluster.LaunchThrows = model => model.Id == failing.Id ? new IOException("Capacity unavailable") : null;
+        var id = Guid.NewGuid();
+        await h.Store.SaveScenarioJobAsync(new(id, new([], [], [], 1, false), [], DateTimeOffset.UtcNow,
+            "Failed", "Pending", "node-a", Roster: new([failing, healthy], [failing, healthy], [failing.Id, healthy.Id])));
+
+        await h.Jobs.RetryScenarioRecoveryAsync(id);
+        var pending = Assert.Single(await h.Store.ScenarioJobsAsync(ct));
+        Assert.Equal("Recovery required", pending.Restoration);
+        Assert.Equal(failing.Id, Assert.Single(pending.Roster!.Unverified!));
+        Assert.Equal(ModelState.Ready, (await h.Cluster.GetStatusAsync(healthy.Id, ct)).State);
+        Assert.Null(h.Maintenance.ForModel(healthy.Id));
+        Assert.NotNull(h.Maintenance.ForModel(failing.Id));
+
+        h.Cluster.LaunchThrows = _ => null;
+        await h.Jobs.RetryScenarioRecoveryAsync(id);
+        Assert.Equal("Verified", Assert.Single(await h.Store.ScenarioJobsAsync(ct)).Restoration);
+        Assert.Equal([healthy.Id, failing.Id], h.Cluster.Launches.Select(l => l.Definition.Id));
+    }
+
+    [Fact]
+    public async Task RecoveryRestartsAnUntouchedOwnedWarmTargetAndKeepsUnrelatedDriftInformational()
+    {
+        var h = Create();
+        var ct = TestContext.Current.CancellationToken;
+        var warm = Saved with { Placement = new ModelPlacement("node-a") };
+        var unrelated = warm with { Id = "unrelated", ServedName = "Unrelated" };
+        await h.Registry.UpsertAsync(warm, ct);
+        h.Registry.Add(unrelated);
+        await h.Cluster.StopAsync(warm.Id, ct);
+        var id = Guid.NewGuid();
+        await h.Store.SaveScenarioJobAsync(new(id, new([], [], [], 1, false), [], DateTimeOffset.UtcNow,
+            "Running", "Pending", "node-a", Roster: new([warm, unrelated], [warm], [])));
+
+        await h.Jobs.RetryScenarioRecoveryAsync(id);
+
+        var job = Assert.Single(await h.Store.ScenarioJobsAsync(ct));
+        Assert.Equal("Interrupted", job.Evaluation);
+        Assert.Equal("Verified", job.Restoration);
+        Assert.Contains("Unrelated", job.RecoveryNote, StringComparison.Ordinal);
+        Assert.Equal(warm.Id, Assert.Single(h.Cluster.Launches).Definition.Id);
+    }
+
+    [Fact]
+    public async Task RecoveryWaitsForABaselineAlreadyStartingWithoutRestartingIt()
+    {
+        var h = Create();
+        var ct = TestContext.Current.CancellationToken;
+        var warm = Saved with { Placement = new ModelPlacement("node-a") };
+        await h.Registry.UpsertAsync(warm, ct);
+        h.Cluster.StartingForever(warm);
+        var id = Guid.NewGuid();
+        await h.Store.SaveScenarioJobAsync(new(id, new([], [], [], 1, false), [], DateTimeOffset.UtcNow,
+            "Interrupted", "Pending", "node-a", Roster: new([warm], [warm], [warm.Id])));
+
+        var recovery = h.Jobs.RetryScenarioRecoveryAsync(id);
+        await Task.Delay(TimeSpan.FromMilliseconds(80), ct);
+        Assert.False(recovery.IsCompleted);
+        Assert.Empty(h.Cluster.Launches);
+        Assert.Empty(h.Cluster.Stops);
+        h.Cluster.MarkReady(warm.Id);
+        await recovery.WaitAsync(TimeSpan.FromSeconds(5), ct);
+        Assert.Equal("Verified", Assert.Single(await h.Store.ScenarioJobsAsync(ct)).Restoration);
+    }
+
+    [Fact]
+    public async Task ChangedLegacyPlacementIsNeverRetriedOrStopped()
+    {
+        var h = Create();
+        var ct = TestContext.Current.CancellationToken;
+        var revision = await h.Store.SaveRevisionAsync(null, "First", "First task", "One", ct);
+        var incompatible = Saved with { MaxModelLen = 4096 };
+        await h.Store.SaveExecutionAsync(new(Guid.NewGuid(), revision, incompatible, DateTimeOffset.UtcNow, [], "Running",
+            RestorePending: true, UnloadAfterJob: true));
+
+        await h.Jobs.RecoverAsync(ct);
+        var ticket = Assert.Single(await h.Store.ScenarioExecutionsAsync(ct));
+        Assert.Equal("Restore required", ticket.Status);
+        Assert.False(ticket.RestorePending);
+
+        await h.Registry.UpsertAsync(incompatible, ct);
+        h.Cluster.Running(incompatible);
+        await h.Jobs.RecoverAsync(ct);
+        Assert.Equal(ticket.FinishedAt, Assert.Single(await h.Store.ScenarioExecutionsAsync(ct)).FinishedAt);
+        Assert.Empty(h.Cluster.Stops);
+    }
+
+    [Fact]
+    public async Task ScenarioJournalWriteFailureDoesNotSkipIndependentTuningRecovery()
+    {
+        var h = Create();
+        var ct = TestContext.Current.CancellationToken;
+        var tuning = Saved with { Id = "tuning", ServedName = "Tuning" };
+        h.Registry.Add(tuning);
+        h.Cluster.Running(tuning with { MaxModelLen = 4096 }, tuning: true);
+        var id = Guid.NewGuid();
+        await h.Store.SaveScenarioJobAsync(new(id, new([], [], [], 1, false), [], DateTimeOffset.UtcNow,
+            "Running", "Pending", h.Jobs.NodeOf(Saved), Roster: new([Saved], [Saved], [])));
+
+        using var invalidTemp = File.Open(Path.Combine(_dataPath, "scenario-jobs", id.ToString("N") + ".json.tmp"),
+            FileMode.Create, FileAccess.Write, FileShare.None);
+        using var hosted = new ModelJobRecoveryService(h.Jobs);
+        await hosted.StartAsync(ct);
+        await hosted.ExecuteTask!.WaitAsync(TimeSpan.FromSeconds(5), ct);
+
+        Assert.Equal(tuning.Id, Assert.Single(h.Cluster.Launches).Definition.Id);
+        Assert.Equal(FakeCluster.Hash(tuning), await h.Cluster.GetLaunchedConfigHashAsync(tuning.Id, ct));
+        Assert.True(h.Jobs.HasRecovered(h.Jobs.NodeOf(tuning)));
+    }
+
+    [Fact]
+    public async Task AJobBetweenNodesRemainsRunningAndTheNextNodeCanPreflightReadOnly()
+    {
+        var reachedSecond = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finishSecond = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        bool firstEvaluated = false;
+        var h = Create(fit: async (node, request, token) =>
+        {
+            if (node == "node-b" && firstEvaluated)
+            {
+                reachedSecond.TrySetResult();
+                await finishSecond.Task.WaitAsync(token);
+            }
+
+            return new NodeFitResult
+            {
+                NodeId = node, Model = MemoryModel.Unified, FreeGiB = 100, NeedGiB = request.Definition!.MemoryBudgetGiB,
+                Fits = true, FitsPhysicalCapacity = true, Message = "Known capacity"
+            };
+        });
+        var ct = TestContext.Current.CancellationToken;
+        var first = Saved with { Id = "first", Placement = new ModelPlacement("node-a") };
+        var second = first with { Id = "second", Placement = new ModelPlacement("node-b") };
+        h.Registry.Add(first).Add(second);
+        var revision = await h.Store.SaveRevisionAsync(null, "First", "First task", "One", ct);
+        h.Suite.ScenarioEntered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        h.Suite.ScenarioGate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var id = await h.Jobs.QueueScenarioPlanAsync(new([revision.Revision], [first.Id, second.Id], [4096], 1, false), [], ct);
+        try
+        {
+            await h.Suite.ScenarioEntered.Task.WaitAsync(TimeSpan.FromSeconds(5), ct);
+            firstEvaluated = true;
+            h.Suite.ScenarioGate.TrySetResult();
+            await reachedSecond.Task.WaitAsync(TimeSpan.FromSeconds(5), ct);
+            var betweenNodes = Assert.Single(await h.Store.ScenarioJobsAsync(ct));
+            Assert.Equal(id, betweenNodes.Id);
+            Assert.Equal("Running", betweenNodes.Evaluation);
+            Assert.Equal("Verified", betweenNodes.Restoration);
+        }
+        finally
+        {
+            finishSecond.TrySetResult();
+            h.Suite.ScenarioGate.TrySetResult();
+            await h.Jobs.WhenIdleAsync().WaitAsync(TimeSpan.FromSeconds(5), ct);
+        }
+
+        Assert.Equal("Completed", Assert.Single(await h.Store.ScenarioJobsAsync(ct)).Evaluation);
+    }
+
+    [Fact]
+    public async Task VictimDroppedByTheFinalCapacityCheckKeepsItsRouteOpen()
+    {
+        int inspections = 0;
+        var h = Create(fit: (node, request, _) =>
+        {
+            double available = Interlocked.Increment(ref inspections) >= 5 ? 80 : 5;
+            return Task.FromResult<NodeFitResult?>(new()
+            {
+                NodeId = node, Model = MemoryModel.Unified, FreeGiB = available, NeedGiB = request.Definition!.MemoryBudgetGiB,
+                Fits = available >= request.Definition.MemoryBudgetGiB, FitsPhysicalCapacity = true, Message = "Known capacity"
+            });
+        });
+        var ct = TestContext.Current.CancellationToken;
+        var serving = Saved with { Placement = new ModelPlacement("node-a"), StopToMakeRoom = true };
+        var target = serving with { Id = "target", ServedName = "Target" };
+        await h.Registry.UpsertAsync(serving, ct);
+        h.Registry.Add(target);
+        h.Cluster.Running(serving);
+        var revision = await h.Store.SaveRevisionAsync(null, "First", "First task", "One", ct);
+        var plan = new ScenarioPlan([revision.Revision], [target.Id], [4096], 1, false);
+        var preview = Assert.Single(await h.Jobs.PreviewScenarioPlanAsync(plan, ct));
+        Assert.Single(preview.Pauses);
+
+        h.Suite.ScenarioEntered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        h.Suite.ScenarioGate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        await h.Jobs.QueueScenarioPlanAsync(plan, preview.Pauses, ct);
+        try
+        {
+            await h.Suite.ScenarioEntered.Task.WaitAsync(TimeSpan.FromSeconds(5), ct);
+            Assert.Null(h.Maintenance.ForModel(serving.Id));
+            Assert.DoesNotContain(serving.Id, h.Cluster.Stops);
+        }
+        finally
+        {
+            h.Suite.ScenarioGate.TrySetResult();
+            await h.Jobs.WhenIdleAsync().WaitAsync(TimeSpan.FromSeconds(5), ct);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RecoveryReleasesATakenOverDeploymentAndStopsOnlyItsBenchmarkCandidate(bool tuning)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var ownership = new OwnershipStore(Options.Create(new MirbadLLMOptions { DataPath = _dataPath }));
+        var h = Create(ownership: ownership);
+        var original = Saved with { Placement = new ModelPlacement("node-a") };
+        var changed = original with { MaxModelLen = 8192 };
+        await h.Registry.UpsertAsync(changed, ct);
+        h.Cluster.Running(changed, tuning: tuning);
+        var id = Guid.NewGuid();
+        await h.Store.SaveScenarioJobAsync(new(id, new([], [], [], 1, false), [], DateTimeOffset.UtcNow,
+            "Interrupted", "Pending", "node-a", Roster: new([original], [original], [original.Id])));
+        var acquired = await ownership.TryAcquireAsync(new OwnershipRecord
+        {
+            Id = $"scenario-{id:N}-{original.Id}", ModelId = original.Id, Kind = OwnershipKind.Job,
+            Stage = "benchmark", StartedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow
+        }, ct);
+        Assert.True(acquired.Acquired);
+
+        await h.Jobs.RecoverNodeAsync("node-a", ct);
+
+        var job = Assert.Single(await h.Store.ScenarioJobsAsync(ct));
+        Assert.Equal("Operator takeover", job.Restoration);
+        Assert.Contains("changed since the reservation", job.RecoveryNote, StringComparison.Ordinal);
+        Assert.Null(await ownership.GetForModelAsync(original.Id, ct));
+        Assert.Empty(h.Cluster.Launches);
+        Assert.Equal(tuning ? ModelState.Stopped : ModelState.Ready, (await h.Cluster.GetStatusAsync(original.Id, ct)).State);
+        Assert.Equal(tuning, h.Cluster.Stops.Contains(original.Id));
+    }
+
+    [Fact]
+    public async Task WindowsTrialJournalRetriesWhenAnExternalReaderTemporarilyBlocksReplacement()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var h = Create();
+        var ct = TestContext.Current.CancellationToken;
+        var scenario = await h.Store.SaveRevisionAsync(null, "First", "First task", "One", ct);
+        var run = new ScenarioExecution(Guid.NewGuid(), scenario, Saved, DateTimeOffset.UtcNow, [], "Running");
+        await h.Store.SaveExecutionAsync(run);
+
+        Task write;
+        using (File.OpenRead(Path.Combine(_dataPath, "scenario-executions", run.Id.ToString("N") + ".json")))
+        {
+            write = h.Store.SaveExecutionAsync(run with { Status = "Completed" });
+            await Task.Delay(TimeSpan.FromMilliseconds(50), ct);
+            Assert.False(write.IsCompleted);
+        }
+
+        await write.WaitAsync(TimeSpan.FromSeconds(5), ct);
+        Assert.Equal("Completed", Assert.Single(await h.Store.ScenarioExecutionsAsync(ct)).Status);
     }
 
     [Fact]

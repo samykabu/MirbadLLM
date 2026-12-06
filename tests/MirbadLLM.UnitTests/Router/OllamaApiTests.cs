@@ -327,6 +327,21 @@ public sealed class OllamaApiTests
         Assert.False(sent.GetProperty("chat_template_kwargs").GetProperty("enable_thinking").GetBoolean());
     }
 
+    [Fact]
+    public async Task ConfiguredThinkingLevelIsSentAndUnsupportedLevelIsRejected()
+    {
+        await using var env = await ListEnvAsync();
+        using var supported = await env.PostAsync("/api/chat", """{"model":"chat-model","messages":[{"role":"user","content":"hi"}],"think":"high","stream":false}""");
+        Assert.Equal(HttpStatusCode.OK, supported.StatusCode);
+        var sent = Assert.Single(env.Requests).Json;
+        Assert.Equal("high", sent.GetProperty("reasoning_effort").GetString());
+        Assert.True(sent.GetProperty("chat_template_kwargs").GetProperty("enable_thinking").GetBoolean());
+
+        using var unsupported = await env.PostAsync("/api/chat", """{"model":"chat-model","messages":[{"role":"user","content":"hi"}],"think":"max","stream":false}""");
+        await AssertErrorAsync(unsupported, HttpStatusCode.BadRequest, "Thinking level 'max' is unsupported for this request. Valid values: low, medium, high.");
+        Assert.Single(env.Requests);
+    }
+
     // ---- The /v1 rules ----
 
     [Fact]

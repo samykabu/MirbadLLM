@@ -121,6 +121,32 @@ public sealed class ModelRecoveryStateTests : IDisposable
     }
 
     [Fact]
+    public async Task ATemporaryWindowsReaderDoesNotDisableRunningIntentUpdates()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var ct = TestContext.Current.CancellationToken;
+        var state = Open();
+        var before = Node("before", "a");
+        state.Observe(before);
+
+        string path = Path.Combine(_directory, "running-models.json");
+        Task acknowledgement;
+        using (File.OpenRead(path))
+        {
+            acknowledgement = Task.Run(() => state.Observe(before, "a", ModelState.Stopped), ct);
+            while (!File.Exists(path + ".tmp") && !acknowledgement.IsCompleted)
+                await Task.Delay(TimeSpan.FromMilliseconds(10), ct);
+            Assert.False(acknowledgement.IsCompleted);
+        }
+
+        await acknowledgement.WaitAsync(TimeSpan.FromSeconds(5), ct);
+        Assert.Empty(Open().RunningModels());
+        state.Observe(before, "a", ModelState.Starting);
+        state.Observe(Node("after"));
+        Assert.Equal(["a"], Open().Pending(Node("after")));
+    }
+
+    [Fact]
     public void AReenrolledNode_DoesNotInheritTheOldMachinesRunningModels()
     {
         var state = Open();

@@ -79,19 +79,22 @@ public static class ModelPlaces
         }
 
         bool startsAny = services.GetService<IOptions<MirbadLLMOptions>>()?.Value.AutoStartOnRequest == true;
-        return [.. endpoints
-            .Select(e =>
+        var qualification = services.GetService<IDeploymentQualification>();
+        var places = await Task.WhenAll(endpoints
+            .Select(async e =>
             {
                 var definition = byId.GetValueOrDefault(e.ModelId);
                 string nodeId = definition?.Placement?.NodeId ?? defaultNode;
                 int context = definition is null ? DefaultContext : ModelCapabilities.MaxModelLen(definition);
-                bool images = definition is not null && ModelCapabilities.Vision(definition);
+                var evidence = definition is not null && e.State == ModelState.Ready && qualification is not null ? await qualification.ReadAsync(e.ModelId, ct) : [];
+                bool chat = definition is null || DeploymentProbeEvidence.Offers(evidence, DeploymentProbeTask.Chat, ModelCapabilities.IsChat(definition));
+                bool images = definition is not null && chat && DeploymentProbeEvidence.Offers(evidence, DeploymentProbeTask.Vision, ModelCapabilities.Vision(definition));
                 bool thinks = definition is not null && NoThinking.Offered(definition);
                 bool starts = startsAny || definition?.StartOnRequest == true;
                 return new ModelPlace(e.ModelId, e.ServedName, e.State, nodeId, names.GetValueOrDefault(nodeId, nodeId), definition?.Runtime, context,
-                    images, thinks, starts, definition is null ? null : ModelCapabilities.ConfiguredEffort(definition), definition is null || ModelCapabilities.IsChat(definition));
-            })
-            .OrderBy(p => p.ServedName, StringComparer.OrdinalIgnoreCase)];
+                    images, thinks, starts, definition is null || !chat ? null : ModelCapabilities.ConfiguredEffort(definition), chat);
+            }));
+        return [.. places.OrderBy(p => p.ServedName, StringComparer.OrdinalIgnoreCase)];
     }
 
     /// <summary>"Ready", "Starting", "Stopped"… as a short phrase for a model that cannot take a request now.</summary>

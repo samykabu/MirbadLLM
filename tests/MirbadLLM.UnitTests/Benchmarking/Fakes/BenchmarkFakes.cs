@@ -24,6 +24,7 @@ internal sealed class FakeCluster : IModelRuntime, IModelLauncher
 
     /// <summary>Thrown by every stop (Docker unreachable).</summary>
     public Exception? StopThrows { get; set; }
+    public Exception? LaunchedHashThrows { get; set; }
 
     /// <summary>A stop that "succeeds" but leaves the container in place (stuck container).</summary>
     public bool StopKeepsContainer { get; set; }
@@ -144,8 +145,8 @@ internal sealed class FakeCluster : IModelRuntime, IModelLauncher
     public Task<ModelDefinition?> GetLaunchedDefinitionAsync(string id, CancellationToken ct = default) =>
         Task.FromResult(CurrentDefinition(id));
 
-    public Task<string?> GetLaunchedConfigHashAsync(string id, CancellationToken ct = default) =>
-        Task.FromResult(_containers.TryGetValue(id, out var c) ? c.Hash : null);
+    public Task<string?> GetLaunchedConfigHashAsync(string id, CancellationToken ct = default) => LaunchedHashThrows is { } failure
+        ? Task.FromException<string?>(failure) : Task.FromResult(_containers.TryGetValue(id, out var c) ? c.Hash : null);
 
     public Task<string> ComputeConfigHashAsync(ModelDefinition definition, CancellationToken ct = default) =>
         Task.FromResult(Hash(definition));

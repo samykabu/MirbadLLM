@@ -97,8 +97,10 @@ public sealed partial class RestoreModesTests
                 [],
                 new Dictionary<string, double> { ["alpha"] = 140 }),
         };
+        Guid archived = Guid.NewGuid();
         secrets = secrets! with
         {
+            ScenarioHistory = [new($"scenario-archive/{archived:N}", null)],
             BackupDestination = new BackupDestinationRequest { Server = "nas", Share = "backups", Username = "u", Password = "share-secret" },
         };
         string data = Dir("fleet-everything");
@@ -120,6 +122,8 @@ public sealed partial class RestoreModesTests
         Assert.True(new AgentUpdateSettingsStore(Path.Combine(data, AgentUpdateSettingsStore.FileName)).Automatic);
         Assert.Contains("bench", File.ReadAllText(Path.Combine(data, "benchmarks", "alpha", "20261001T030000Z.json")), StringComparison.Ordinal);
         Assert.Equal(TimeSpan.FromSeconds(140), new StartupTimeTracker(Data(data)).GetLast("alpha"));
+        Assert.True(File.Exists(Path.Combine(data, "scenario-archive", archived.ToString("N"))));
+        Assert.Contains("Private scenario history restored: 1 files.", result.Notes);
         Assert.Equal("share-secret", new BackupDestinationSecretStore(data, protection).Load()!.Password);
         Assert.DoesNotContain("share-secret", File.ReadAllText(Path.Combine(data, BackupDestinationSecretStore.FileName)), StringComparison.Ordinal);
         Assert.DoesNotContain(result.Notes, n => n.Contains("share-secret", StringComparison.Ordinal));

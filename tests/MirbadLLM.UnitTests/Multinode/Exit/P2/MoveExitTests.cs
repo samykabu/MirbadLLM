@@ -789,6 +789,41 @@ public sealed partial class MoveExitTests
             l => l.Action == AuditActions.ModelMove && l.Result == AuditResults.Succeeded && l.Actor == AuditActors.SystemMove);
     }
 
+    [Fact]
+    public async Task AScenarioReservationOnTheDestinationDelaysTheMoveStartUntilRelease()
+    {
+        await using var fleet = await P2Fleet.StartAsync(new P2FleetOptions
+        {
+            LegacyMoves = true,
+            Models = [Movable("m1", Folder)],
+        });
+        SeedCheckpoint(fleet.Dgx, Folder);
+        var pc = await JoinPcAsync(fleet);
+        var master = fleet.Master;
+        await master.StartModelAsync("m1");
+        var admissions = master.Get<ScenarioAdmissions>();
+        var benchmark = Guid.NewGuid();
+        Assert.True(admissions.TryReserve("pc", benchmark));
+        try
+        {
+            await MoveAsync(master, "m1", new { targetNodeId = "pc", gpuUuids = new[] { PcGpus[1] }, password = Password });
+            await ExitEnv.UntilAsync(async () =>
+                await master.Get<IOwnershipStore>().GetForModelAsync("m1", Ct) is { Stage: MoveStages.StartingTarget, Error: { } note } &&
+                note.Contains("reserved", StringComparison.Ordinal) && note.Contains("tries again", StringComparison.Ordinal),
+                "the move waiting for the scenario reservation");
+            Assert.Empty(pc.CreateBodiesOf("m1"));
+        }
+        finally
+        {
+            admissions.Release("pc", benchmark);
+        }
+
+        var view = await WaitForMoveEndAsync(master, "m1");
+        Assert.Equal(MoveStages.Done, view.GetProperty("record").GetProperty("stage").GetString());
+        Assert.Null(ErrorOf(view));
+        Assert.Single(pc.CreateBodiesOf("m1"));
+    }
+
     /// <summary>
     /// D94, the bound: a start conflict that outlasts <c>MirbadLLM:Moves:StartTargetTimeout</c> (3 s here) ends the move
     /// <c>done</c> with "could not be started there within", the placement committed, the model released.

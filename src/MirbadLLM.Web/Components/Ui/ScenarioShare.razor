@@ -8,6 +8,7 @@
         <a download="scenario-files.zip" href="@_zip">Download private files (.zip)</a>
     }
     <p>The public record includes the model, repository, hardware, context, exact prompt, scenario description and trial timings.</p>
+    <label>Public conclusion (optional)<textarea class="form-control" maxlength="512" rows="2" @bind="_conclusion"></textarea></label>
     <label>Catalog family override (optional) <input class="form-control" maxlength="120" placeholder="Gemma 3 12B" @bind="_family" /></label>
     <label><input type="checkbox" @bind="_output" /> Include full response</label>
     @if (_entries.Count > 0) { <label><input type="checkbox" @bind="_files" /> Include downloadable files (@string.Join(", ",_entries.Select(f => f.Name)))</label> }
@@ -25,14 +26,14 @@
     @if (_loading.Count > 0) { <p role="status">Preparing selected inputs…</p> }
     else
     {
-        <AlmanacSubmit @key="(_output,_files,_family,_checks,InputKey,_shareRatings,_shareComments)" Source="@PublicationSource" Json="@BenchmarkPublicationPreview.WithFamily(ScenarioPublication.Preview(Run, Trial, _output, _files, _shared.Values.ToArray(), _checks, PublicReview), _family)" />
+        <AlmanacSubmit AllowRevisions="true" @key="(_output,_files,_family,_checks,InputKey,_shareRatings,_shareComments,_conclusion)" Source="@PublicationSource" Json="@BenchmarkPublicationPreview.WithFamily(ScenarioPublication.Preview(Run, Trial, _output, _files, _shared.Values.ToArray(), _checks, PublicReview, _conclusion), _family)" />
     }
 }
 @code {
     [Parameter, EditorRequired] public ScenarioExecution Run { get; set; } = default!;
     [Parameter, EditorRequired] public ScenarioTrial Trial { get; set; } = default!;
     private bool _checks, _open, _output, _files;
-    private string? _zip, _family;
+    private string? _zip, _family, _conclusion;
     private IReadOnlyList<ScenarioFile> _entries = [];
     private Dictionary<Guid,ScenarioFile> _shared = [];
     private string InputKey => string.Join("-",_shared.Keys.Order());
@@ -78,7 +79,7 @@
     private async Task Toggle()
     {
         _shareRatings = _shareComments = false; _summary = null; _loading.Clear(); _open = !_open; _checks = false; _shared.Clear(); _error = null;
-        _output = _files = false;
+        _output = _files = false; _conclusion = null;
         _entries = _open && Trial.Sample is { } s ? ScenarioPublication.Files(s.Output) : [];
         if (_open && Run.Scenario.Rubric is {Count:>0}) _summary = await Store.SummarizeReviewsAsync(Run,Trial);
         _zip = _entries.Count > 0 ? "data:application/zip;base64," + Convert.ToBase64String(ScenarioPublication.Zip(_entries)) : null;

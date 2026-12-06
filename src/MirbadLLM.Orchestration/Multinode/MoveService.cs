@@ -1197,7 +1197,7 @@ public sealed partial class MoveService : IHostedService, IDisposable
 
             MoveServiceLog.StartedOnTarget(_logger, record.ModelId, record.Id, targetId);
         }
-        catch (Exception ex) when (IsTransient(ex) || ex is NodeUnavailableException { IsTransient: true } || ex is ModelStartConflictException)
+        catch (Exception ex) when (IsTransient(ex) || ex is NodeUnavailableException { IsTransient: true } || ex is ModelStartConflictException or ModelBusyException)
         {
             // Not through, or another start holds the node's (or GPU's) start slot right now: try again, for at most
             // StartTargetTimeout (W8 review MN-128: a start conflict is momentary, it must not end the move).

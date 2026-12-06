@@ -62,7 +62,8 @@ public sealed partial class BenchmarkStore
         var latest = all.Where(b=>b.Run == run.Id || b.Opponent == run.Id)
             .OrderByDescending(b=>b.At).ThenByDescending(b=>b.Id)
             .DistinctBy(b=>(b.Reviewer.ToUpperInvariant(),Other:b.Run == run.Id ? b.Opponent : b.Run)).ToArray();
-        var ratings = latest.Where(b=>b.Opponent is null).ToArray();
+        int rubricLength = run.Scenario.Rubric?.Count ?? 0;
+        var ratings = latest.Where(b=>b.Opponent is null && b.Scores?.Length == rubricLength).ToArray();
         var comparisons = latest.Where(b=>b.Opponent is not null).ToArray();
         var means = ratings.Length == 0 ? [] : (run.Scenario.Rubric ?? []).Select((c,i)=>new CriterionScore(c,ratings.Average(b=>b.Scores[i]))).ToArray();
         return new(ratings.Length,means,comparisons.Count(b=>b.Winner==run.Id),comparisons.Count(b=>b.Winner.HasValue && b.Winner!=run.Id),
