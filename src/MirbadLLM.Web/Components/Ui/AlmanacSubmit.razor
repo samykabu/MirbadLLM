@@ -1,5 +1,6 @@
 @using MirbadLLM.Orchestration.Benchmarking
 @inject AlmanacPublisher Publisher
+@inject IServiceProvider Services
 <details>
     <summary>Review public snapshot</summary>
     <div class="snapshot-export">
@@ -29,7 +30,12 @@
     {
         if (_busy) return;
         _busy = true; _message = null;
-        try { _link = await Publisher.PublishSnapshotAsync(Source, Json, AllowRevisions ? _currentId : null); }
+        try
+        {
+            var receipt = await Publisher.PublishWithReceiptAsync(Source, Json, AllowRevisions ? _currentId : null);
+            _link = receipt.Link;
+            await PublicationLedgerUi.RecordAsync(Services, Source, receipt.Id);
+        }
         catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or OperationCanceledException or System.Text.Json.JsonException)
         { _message = ex.Message; }
         finally { _busy = false; }

@@ -443,7 +443,14 @@ public sealed partial class ModelJobService(
     /// </summary>
     /// <exception cref="JobConflictException">Another job holds the model's node, or the job limit is reached.</exception>
     /// <exception cref="ModelBusyException">Another ownership record (a move, a restore) holds the model.</exception>
-    public async Task<JobSnapshot> StartBenchmarkAsync(string modelId, TuningGoal? preset, CancellationToken ct = default)
+    public Task<JobSnapshot> StartBenchmarkAsync(string modelId, TuningGoal? preset, CancellationToken ct = default) =>
+        StartBenchmarkAsync(modelId, preset, prefillSweep: false, ct);
+
+    /// <summary>
+    /// As <see cref="StartBenchmarkAsync(string, TuningGoal?, CancellationToken)"/>, optionally adding the repeated cold/warm
+    /// prefill sweep (<see cref="BenchmarkResult.PrefillSweep"/>) at every size the configured context holds.
+    /// </summary>
+    public async Task<JobSnapshot> StartBenchmarkAsync(string modelId, TuningGoal? preset, bool prefillSweep, CancellationToken ct = default)
     {
         var saved = await registry.GetAsync(modelId, ct).ConfigureAwait(false)
             ?? throw new KeyNotFoundException($"Unknown model '{modelId}'.");
@@ -467,6 +474,7 @@ public sealed partial class ModelJobService(
                 job.Preset = WorkloadProfiles.PresetFor(p, PoolingDetection.Detect(saved) != PoolingMode.None);
             }
 
+            job.PrefillSweep = prefillSweep;
             StartRunner(job, () => RunBenchmarkAsync(job, saved));
         }
         catch (Exception ex)
@@ -2031,10 +2039,12 @@ public sealed partial class ModelJobService(
         var measured = await provenance.TryDescribeAsync(modelId, endpoint, ct).ConfigureAwait(false);
         int? repetitions;
         TuningGoal? preset;
+        bool sweep;
         lock (_gate)
         {
             repetitions = job.Repetitions;
             preset = job.Preset;
+            sweep = job.PrefillSweep;
             job.DataPath = endpoint.DataPath;
             job.Provenance ??= measured?.Provenance;
         }
@@ -2044,6 +2054,7 @@ public sealed partial class ModelJobService(
         {
             Scope = measured?.Scope,
             MeasuredProvenance = measured?.Provenance,
+            PrefillSweep = sweep,
         };
     }
 
@@ -2200,6 +2211,9 @@ public sealed partial class ModelJobService(
 
         /// <summary>Repetitions per timed case (null = the suite's default).</summary>
         public int? Repetitions { get; set; }
+
+        /// <summary>Run the opt-in prefill sweep (on-demand benchmarks only).</summary>
+        public bool PrefillSweep { get; set; }
 
         /// <summary>Data path of the load (<see cref="BenchmarkDataPaths"/>), once a target was resolved.</summary>
         public string? DataPath { get; set; }

@@ -89,7 +89,11 @@ public sealed class AlmanacPublisher(IHttpClientFactory clients, IConfiguration 
 
     public Task<Uri> PublishSnapshotAsync(string source, string json, CancellationToken ct = default) => PublishSnapshotAsync(source, json, null, ct);
 
-    public async Task<Uri> PublishSnapshotAsync(string source, string json, Guid? previous, CancellationToken ct = default)
+    public async Task<Uri> PublishSnapshotAsync(string source, string json, Guid? previous, CancellationToken ct = default) =>
+        (await PublishWithReceiptAsync(source, json, previous, ct).ConfigureAwait(false)).Link;
+
+    /// <summary>As <see cref="PublishSnapshotAsync(string, string, Guid?, CancellationToken)"/>, also returning the publication id the portal assigned.</summary>
+    public async Task<AlmanacReceipt> PublishWithReceiptAsync(string source, string json, Guid? previous, CancellationToken ct = default)
     {
         var origin = Origin;
         string? credential = await CredentialAsync(ct).ConfigureAwait(false);
@@ -127,7 +131,7 @@ public sealed class AlmanacPublisher(IHttpClientFactory clients, IConfiguration 
         {
             throw new HttpRequestException("The portal returned an invalid publication receipt. You can retry.");
         }
-        return new Uri(origin, $"/benchmarks/?result={id:D}");
+        return new AlmanacReceipt(id, new Uri(origin, $"/benchmarks/?result={id:D}"));
     }
 
     public async Task<DeploymentRecipe> ReadRecipeAsync(Guid id, CancellationToken ct = default)
@@ -143,3 +147,6 @@ public sealed class AlmanacPublisher(IHttpClientFactory clients, IConfiguration 
 
     private sealed record PublicationReceipt(string Id, int Withdrawn = 0, string? CurrentId = null);
 }
+
+/// <summary>A confirmed publication: the portal's opaque id and its public link.</summary>
+public sealed record AlmanacReceipt(Guid Id, Uri Link);

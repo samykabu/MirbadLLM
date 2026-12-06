@@ -124,7 +124,11 @@ public sealed partial class ModelJobService
         var ct = job.Cts.Token;
         var trials = new List<ScenarioTrial>();
         var preset = ScenarioCatalog.Find(scenario.Id);
-        var run = new ScenarioExecution(Guid.NewGuid(), scenario, model, _time.GetUtcNow(), trials, "Running", UnloadAfterJob: unload && batchId is null, JobId: batchId);
+        var run = new ScenarioExecution(Guid.NewGuid(), scenario, model, _time.GetUtcNow(), trials, "Running", UnloadAfterJob: unload && batchId is null, JobId: batchId)
+        {
+            Protocol = new ScenarioProtocol([.. windows.Distinct()], repetitions, preset?.OutputLimit,
+                preset is not null && windows.SequenceEqual(preset.RecommendedWindows) && repetitions == 3),
+        };
         bool touched = false;
         try
         {

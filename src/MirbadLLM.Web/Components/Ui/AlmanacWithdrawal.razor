@@ -1,5 +1,6 @@
 @using MirbadLLM.Orchestration.Benchmarking
 @inject AlmanacPublisher Publisher
+@inject IServiceProvider Services
 <button class="btn btn-outline-secondary" disabled="@_busy" @onclick="CheckAsync">Check publication status</button>
 @if (_id is { } id)
 {
@@ -17,14 +18,27 @@
     private async Task CheckAsync()
     {
         _busy = true;
-        try { _id = await Publisher.FindPublicationAsync(Source); await PublicationChecked.InvokeAsync(_id); _message = _id is null ? "No active publication." : "Published."; }
+        try
+        {
+            _id = await Publisher.FindPublicationAsync(Source);
+            await PublicationLedgerUi.ReconcileAsync(Services, Source, _id);
+            await PublicationChecked.InvokeAsync(_id);
+            _message = _id is null ? "No active publication." : "Published.";
+        }
         catch (Exception ex) { _message = ex.Message; }
         finally { _busy = false; }
     }
     private async Task WithdrawAsync(Guid id)
     {
         _busy = true;
-        try { await Publisher.WithdrawAsync(id, AllRevisions); _id = null; await PublicationChecked.InvokeAsync(null); _message = "Publication withdrawn."; }
+        try
+        {
+            await Publisher.WithdrawAsync(id, AllRevisions);
+            _id = null;
+            await PublicationLedgerUi.ReconcileAsync(Services, Source, null);
+            await PublicationChecked.InvokeAsync(null);
+            _message = "Publication withdrawn.";
+        }
         catch (Exception ex) { _message = ex.Message; }
         finally { _busy = false; }
     }

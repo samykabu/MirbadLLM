@@ -66,6 +66,11 @@ public sealed class WorkloadSuiteTests
 
         public Func<string, bool> Fail { get; set; } = _ => false;
 
+        /// <summary>Report <c>prompt_tokens_details.cached_tokens</c>: the whole prompt when it was seen before, else 0.</summary>
+        public bool ReportCachedTokens { get; set; }
+
+        private readonly HashSet<string> _seen = new(StringComparer.Ordinal);
+
         public List<string> Bodies(Func<JsonElement, bool> where)
         {
             lock (_gate)
@@ -142,7 +147,19 @@ public sealed class WorkloadSuiteTests
                     sse.Append("data: {\"choices\":[{\"delta\":{\"content\":\"t\"}}]}\n\n");
                 }
 
-                sse.Append(CultureInfo.InvariantCulture, $"data: {{\"choices\":[],\"usage\":{{\"prompt_tokens\":{promptChars / 4},\"completion_tokens\":{tokens}}}}}\n\n");
+                string cached = "";
+                if (ReportCachedTokens)
+                {
+                    bool repeat;
+                    lock (_gate)
+                    {
+                        repeat = !_seen.Add(body);
+                    }
+
+                    cached = string.Create(CultureInfo.InvariantCulture, $",\"prompt_tokens_details\":{{\"cached_tokens\":{(repeat ? promptChars / 4 : 0)}}}");
+                }
+
+                sse.Append(CultureInfo.InvariantCulture, $"data: {{\"choices\":[],\"usage\":{{\"prompt_tokens\":{promptChars / 4},\"completion_tokens\":{tokens}{cached}}}}}\n\n");
                 sse.Append("data: [DONE]\n\n");
                 return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(sse.ToString(), Encoding.UTF8, "text/event-stream") };
             }
@@ -161,6 +178,76 @@ public sealed class WorkloadSuiteTests
 
     private static string UserContent(JsonElement r) =>
         r.GetProperty("messages").EnumerateArray().Last().GetProperty("content").GetString()!;
+
+    [Fact]
+    public async Task PrefillSweep_RunsRepeatedColdWarmPairsAtEverySizeTheContextHolds_AndRecordsTheProtocol()
+    {
+        var vllm = new FakeVllm();
+        var progress = new List<BenchmarkProgress>();
+        var target = Target(TuningGoal.InteractiveChat) with { PrefillSweep = true };
+
+        var result = await Suite(vllm).RunAsync(target, new Sync(progress.Add), TestContext.Current.CancellationToken);
+
+        var sweep = result.PrefillSweep!;
+        Assert.Equal(2, sweep.PairsPerSize);
+        Assert.Equal([4_096, 16_384], sweep.Points.Select(p => p.TargetTokens));
+        Assert.Equal([32_768, 65_536, 131_072, 262_144], sweep.SkippedTargets); // no room for the template and one token in a 32K window
+        Assert.All(sweep.Points, p =>
+        {
+            Assert.Equal(2, p.Pairs.Count);
+            Assert.Equal(0, p.Errors);
+            Assert.All(p.Pairs, pair => Assert.True(pair.PromptTokens > p.TargetTokens * 0.8, $"{pair.PromptTokens} for {p.TargetTokens}"));
+            Assert.Null(p.CacheVerified); // the fake reports no cache counter: the warm arm stays a repeat
+            Assert.Equal("Repeat, cache unverified", p.WarmLabel);
+        });
+
+        // Each pair: a cold prompt never sent before, then exactly the same prompt; pairs never share a prompt.
+        var oneToken = vllm.Bodies(r => IsStream(r) && r.GetProperty("max_tokens").GetInt32() == 1)
+            .Select(b => UserContent(JsonDocument.Parse(b).RootElement)).ToList();
+        var pairs = oneToken.Skip(oneToken.Count - 8).Chunk(2).ToList();
+        Assert.All(pairs, pair => Assert.Equal(pair[0], pair[1]));
+        Assert.Equal(4, pairs.Select(p => p[0]).Distinct(StringComparer.Ordinal).Count());
+
+        var protocol = result.Protocol!;
+        Assert.Equal("workload", protocol.Suite);
+        Assert.Equal(2, protocol.Repetitions);
+        Assert.Equal([1, 2, 3], protocol.ConcurrencyLevels);
+        Assert.Equal([4, 8], protocol.OutputTokens);
+        Assert.Equal([4_096, 16_384], protocol.PrefillSweepTokens);
+        Assert.Equal([16_384], protocol.LongPromptTokens);
+        Assert.Equal(0, protocol.UnreportedUsageRequests);
+        Assert.Equal("off-requested", protocol.Thinking);
+        Assert.Equal(progress.Count, progress[^1].Step);
+        Assert.All(progress, p => Assert.Equal(progress.Count, p.TotalSteps));
+    }
+
+    [Fact]
+    public async Task PrefillSweep_VerifiesTheWarmArmOnlyFromTheServersCachedTokenCounter()
+    {
+        var vllm = new FakeVllm { ReportCachedTokens = true };
+        var target = Target(TuningGoal.InteractiveChat) with { PrefillSweep = true };
+
+        var result = await Suite(vllm).RunAsync(target, null, TestContext.Current.CancellationToken);
+
+        Assert.All(result.PrefillSweep!.Points, p =>
+        {
+            Assert.True(p.CacheVerified);
+            Assert.All(p.Pairs, pair => Assert.True(pair.WarmCachedTokens > 0));
+        });
+    }
+
+    [Fact]
+    public async Task WithoutTheOptIn_NoSweepRuns_AndTheResultSerializesWithoutIt()
+    {
+        var vllm = new FakeVllm();
+        var result = await Suite(vllm).RunAsync(Target(TuningGoal.InteractiveChat), null, TestContext.Current.CancellationToken);
+
+        Assert.Null(result.PrefillSweep);
+        Assert.Null(result.Protocol!.PrefillSweepTokens);
+        string json = JsonSerializer.Serialize(result, BenchmarkStore.JsonOptions);
+        Assert.DoesNotContain("prefillSweep", json, StringComparison.Ordinal);
+        Assert.Contains("\"protocol\"", json, StringComparison.Ordinal);
+    }
 
     [Fact]
     public async Task InteractiveChat_RunsEveryLengthAndLevel_ColdLongPrompt_AndQa_AsSchemaV2()
