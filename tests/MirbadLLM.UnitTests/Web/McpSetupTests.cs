@@ -23,8 +23,10 @@ public sealed class McpSetupTests
     [Fact]
     public void Catalog_SplitsReadAndOperatorTools_AndMarksDestructiveOnes()
     {
-        Assert.Equal(11, McpToolCatalog.All.Count(t => !t.NeedsOperator));
-        Assert.Equal(10, McpToolCatalog.All.Count(t => t.NeedsOperator));
+        Assert.Equal(14, McpToolCatalog.All.Count(t => !t.NeedsOperator));
+        Assert.Equal(11, McpToolCatalog.All.Count(t => t.NeedsOperator));
+        Assert.True(McpToolCatalog.All.Single(t => t.Name == "mirbad_install_recipe").NeedsOperator);
+        Assert.True(McpToolCatalog.All.Single(t => t.Name == "mirbad_preview_recipe").ReadOnly);
         Assert.True(McpToolCatalog.All.Single(t => t.Name == "mirbad_get_model_logs").ReadOnly);
         Assert.Equal(
             ["mirbad_stop_model", "mirbad_delete_model", "mirbad_cancel_job"],

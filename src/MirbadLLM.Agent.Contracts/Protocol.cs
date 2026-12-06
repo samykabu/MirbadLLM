@@ -435,6 +435,9 @@ public static class AgentFeatures
     public const string MoveTransfer = "storage.move-transfer-v1";
 
     public static IReadOnlyList<string> CheckpointTransfers { get; } = [MoveTransfer];
+
+    /// <summary>Node-managed builds of pinned upstream model recipes.</summary>
+    public static IReadOnlyList<string> RecipeBuilds { get; } = [MiaQwen4Build];
 }
 
 /// <summary>Logical volumes and fixed mount targets a launch spec may use (design §10.3).</summary>

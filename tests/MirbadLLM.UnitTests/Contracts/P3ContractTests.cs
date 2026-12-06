@@ -295,7 +295,7 @@ public sealed class P3ContractTests
         Assert.Equal(["runtime.mlx.process", "services.launchd"], AgentFeatures.MacOS);
         Assert.Equal(all.Order(StringComparer.Ordinal), AgentFeatures.P1.Concat(AgentFeatures.P2).Concat(AgentFeatures.P3)
             .Concat(AgentFeatures.RuntimeExpansion).Concat(AgentFeatures.MacOS).Concat(AgentFeatures.Updates)
-            .Concat(AgentFeatures.HubDownloads).Concat(AgentFeatures.CheckpointTransfers).Order(StringComparer.Ordinal));
+            .Concat(AgentFeatures.HubDownloads).Concat(AgentFeatures.CheckpointTransfers).Concat(AgentFeatures.RecipeBuilds).Order(StringComparer.Ordinal));
         Assert.Equal(
             ["admission.gpu-budgets", "downloads.hf-native", "downloads.ollama", "gguf.inspect", "runtime.llamacpp.process", "services.scm"],
             AgentFeatures.P3Reported.Order(StringComparer.Ordinal));

@@ -155,7 +155,7 @@ public sealed class P2ContractTests
         // P3 adds its own list (MN-202, D116; P3ContractTests), macOS Phase 3 another: together they cover every constant.
         Assert.Equal(all.Order(StringComparer.Ordinal), AgentFeatures.P1.Concat(AgentFeatures.P2).Concat(AgentFeatures.P3)
             .Concat(AgentFeatures.RuntimeExpansion).Concat(AgentFeatures.MacOS).Concat(AgentFeatures.Updates)
-            .Concat(AgentFeatures.HubDownloads).Concat(AgentFeatures.CheckpointTransfers).Order(StringComparer.Ordinal));
+            .Concat(AgentFeatures.HubDownloads).Concat(AgentFeatures.CheckpointTransfers).Concat(AgentFeatures.RecipeBuilds).Order(StringComparer.Ordinal));
     }
 
     [Fact]
