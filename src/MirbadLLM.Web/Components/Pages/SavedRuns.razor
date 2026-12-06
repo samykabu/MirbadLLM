@@ -5,6 +5,7 @@
 @inject BenchmarkStore Store
 @inject IModelRegistry Registry
 @inject AlmanacPublisher Publisher
+@inject IServiceProvider Services
 
 <PageTitle>Saved runs · MirbadLLM</PageTitle>
 
@@ -62,6 +63,25 @@ else
                         <BenchmarkResultView Result="result" TestId="@($"history-benchmark-{run.Id}")" />
                         @if (!run.Cancelled && run.Error is null)
                         {
+                            var offered = BenchmarkEvidenceOptions.Available(run);
+                            if (offered.Any)
+                            {
+                                <fieldset class="evidence-optin" data-testid="@($"evidence-{run.Id}")">
+                                    <legend>Optional public evidence (off unless you tick it)</legend>
+                                    @if (offered.Protocol)
+                                    {
+                                        <label><input type="checkbox" checked="@EvidenceFor(run).Protocol" @onchange="e => SetEvidence(run, EvidenceFor(run) with { Protocol = e.Value is true })" /> Measurement protocol: levels, repetitions, output control, sampler and clock</label>
+                                    }
+                                    @if (offered.PrefillSweep)
+                                    {
+                                        <label><input type="checkbox" checked="@EvidenceFor(run).PrefillSweep" @onchange="e => SetEvidence(run, EvidenceFor(run) with { PrefillSweep = e.Value is true })" /> Cold/warm prefill sweep timings and prompt sizes</label>
+                                    }
+                                    @if (offered.Coverage)
+                                    {
+                                        <label><input type="checkbox" checked="@EvidenceFor(run).Coverage" @onchange="e => SetEvidence(run, EvidenceFor(run) with { Coverage = e.Value is true })" /> Coverage counts: planned and completed batches, failed requests, finish reasons</label>
+                                    }
+                                </fieldset>
+                            }
                             <button class="btn btn-outline-secondary" data-testid="@($"preview-{run.Id}")" @onclick="() => Preview(run)">Preview export</button>
                             @if (_previewRun == run && _json is not null)
                             {
@@ -140,8 +160,24 @@ else
     {
         _publicLink = null;
         _publishError = null;
-        _json = BenchmarkPublicationPreview.WithFamily(BenchmarkPublicationPreview.CreateJson(run), _family);
+        var offered = BenchmarkEvidenceOptions.Available(run);
+        var picked = EvidenceFor(run);
+        var chosen = new BenchmarkEvidenceOptions(picked.Protocol && offered.Protocol, picked.PrefillSweep && offered.PrefillSweep, picked.Coverage && offered.Coverage);
+        _json = BenchmarkPublicationPreview.WithFamily(BenchmarkPublicationPreview.CreateJson(run, chosen), _family);
         _previewRun = run;
+    }
+
+    /// <summary>Opt-ins per run: a choice made for one run never carries over to another.</summary>
+    private readonly Dictionary<string, BenchmarkEvidenceOptions> _evidence = new(StringComparer.Ordinal);
+
+    private BenchmarkEvidenceOptions EvidenceFor(BenchmarkRun run) => _evidence.GetValueOrDefault($"{run.ModelId}/{run.Id}", BenchmarkEvidenceOptions.None);
+
+    /// <summary>A changed choice rebuilds an open preview, so what is published is always what was last shown.</summary>
+    private void SetEvidence(BenchmarkRun run, BenchmarkEvidenceOptions evidence)
+    {
+        _evidence[$"{run.ModelId}/{run.Id}"] = evidence;
+        if (_previewRun == run) Preview(run);
+        else ResetPreview();
     }
 
     private async Task PublishAsync(BenchmarkRun run)
@@ -154,10 +190,12 @@ else
         _publishError = null;
         try
         {
-            var link = await Publisher.PublishSnapshotAsync($"benchmark\n{run.ModelId}\n{run.Id}", _json);
+            string source = $"benchmark\n{run.ModelId}\n{run.Id}";
+            var receipt = await Publisher.PublishWithReceiptAsync(source, _json, null);
+            await PublicationLedgerUi.RecordAsync(Services, source, receipt.Id);
             if (_previewRun == run)
             {
-                _publicLink = link;
+                _publicLink = receipt.Link;
             }
         }
         catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException or OperationCanceledException or InvalidOperationException)

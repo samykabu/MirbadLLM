@@ -149,6 +149,35 @@
     </div>
 
     <dl class="kv kv--wide bench-facts">
+        @if (Result.PrefillSweep is { } sweep)
+        {
+            <dt>Prefill sweep</dt>
+            <dd data-testid="@($"{TestId}-prefill-sweep")">
+                @foreach (var point in sweep.Points)
+                {
+                    <div>
+                        <span class="num">@point.TargetTokens.ToString("N0", CultureInfo.InvariantCulture)</span> target
+                        (@(point.PromptTokens is { } actual ? $"{actual:N0} actual" : "actual size not reported")):
+                        cold TTFT <span class="num">@(point.ColdTtftMedian is { } cold ? UiFormat.Seconds(cold) : "—")</span> median,
+                        @point.WarmLabel.ToLowerInvariant() <span class="num">@(point.WarmTtftMedian is { } warm ? UiFormat.Seconds(warm) : "—")</span> median
+                        · <span class="num">@(point.Pairs.Count - point.Errors)/@point.Pairs.Count</span> pairs@(point.Errors > 0 ? $", {point.Errors} incomplete" : "")
+                    </div>
+                }
+                @if (sweep.SkippedTargets.Count > 0)
+                {
+                    <div class="muted">Not run (beyond the configured context): @string.Join(", ", sweep.SkippedTargets.Select(t => t.ToString("N0", CultureInfo.InvariantCulture)))</div>
+                }
+            </dd>
+        }
+        @if (Result.Protocol is { } protocol)
+        {
+            <dt>Protocol</dt>
+            <dd data-testid="@($"{TestId}-protocol")">
+                @protocol.Suite suite · @protocol.WarmupRequests untimed warm-up · @protocol.Repetitions batches per level at N = @string.Join(", ", protocol.ConcurrencyLevels)
+                · @protocol.OutputControl · temperature @protocol.Temperature.ToString(CultureInfo.InvariantCulture), thinking @protocol.Thinking · @protocol.Clock
+                · output counted @(protocol.UnreportedUsageRequests == 0 ? "from server-reported usage" : $"from stream chunks for {protocol.UnreportedUsageRequests} requests")
+            </dd>
+        }
         @if (V2)
         {
             <dt>Workload</dt>

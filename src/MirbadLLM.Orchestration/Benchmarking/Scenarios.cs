@@ -16,7 +16,30 @@ public sealed record ScenarioSample(double ElapsedSeconds, double? FirstTokenSec
 }
 public sealed record ScenarioTrial(int Window, int Repetition, ScenarioSample? Sample, string? Error, BenchmarkProvenance? Provenance = null, IReadOnlyList<AnswerCheck>? Checks = null, string? QualityScore = null);
 public sealed record ScenarioExecution(Guid Id, ScenarioRevision Scenario, ModelDefinition Model, DateTimeOffset StartedAt,
-    IReadOnlyList<ScenarioTrial> Trials, string Status, DateTimeOffset? FinishedAt = null, string? Note = null, BenchmarkProvenance? Provenance = null, bool RestorePending = false, bool UnloadAfterJob = false, Guid? JobId = null);
+    IReadOnlyList<ScenarioTrial> Trials, string Status, DateTimeOffset? FinishedAt = null, string? Note = null, BenchmarkProvenance? Provenance = null, bool RestorePending = false, bool UnloadAfterJob = false, Guid? JobId = null)
+{
+    /// <summary>The sweep this execution planned; null on executions recorded before it was stored.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public ScenarioProtocol? Protocol { get; init; }
+}
+
+/// <summary>
+/// How a scenario execution was measured: the planned context windows and repetitions (so missing trials read as
+/// queued or not run rather than vanishing), one request at a time, temperature 0 with thinking off requested.
+/// </summary>
+/// <param name="Windows">Planned context windows, in run order.</param>
+/// <param name="Repetitions">Planned trials per window.</param>
+/// <param name="OutputLimit">The built-in scenario's output cap; null = min(window ÷ 2, 2048) tokens.</param>
+/// <param name="PresetProtocol">The built-in scenario's recommended windows and three trials replaced the custom plan.</param>
+public sealed record ScenarioProtocol(IReadOnlyList<int> Windows, int Repetitions, int? OutputLimit, bool PresetProtocol)
+{
+    public const int CurrentVersion = 1;
+    public int Version { get; init; } = CurrentVersion;
+    public int Concurrency { get; init; } = 1;
+    public double Temperature { get; init; }
+    public string Thinking { get; init; } = "off-requested";
+    public string Clock { get; init; } = BenchmarkProtocol.ClientClock;
+}
 
 public sealed partial class BenchmarkStore
 {

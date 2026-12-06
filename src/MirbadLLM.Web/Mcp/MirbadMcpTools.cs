@@ -710,11 +710,11 @@ public sealed partial class MirbadMcpTools(
     }
 
     [McpServerTool(Name = "mirbad_start_benchmark", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false, UseStructuredContent = true, OutputSchemaType = typeof(JsonObject))]
-    [Description("Start a benchmark job and return immediately; the model must be Ready.")]
-    public async Task<object> StartBenchmark(string modelId, TuningGoal? preset = null, CancellationToken ct = default)
+    [Description("Start a benchmark job and return immediately; the model must be Ready. prefillSweep adds repeated cold/warm prefill pairs from 4K to 256K tokens within the configured context.")]
+    public async Task<object> StartBenchmark(string modelId, TuningGoal? preset = null, bool prefillSweep = false, CancellationToken ct = default)
     {
         RequireOperator();
-        var job = await jobs.StartBenchmarkAsync(modelId, preset, ct).ConfigureAwait(false);
+        var job = await jobs.StartBenchmarkAsync(modelId, preset, prefillSweep, ct).ConfigureAwait(false);
         await Audit(AuditActions.Job, modelId, job.NodeId, AuditResults.Accepted, "MCP benchmark started").ConfigureAwait(false);
         return new { job, nextAction = "Poll mirbad_get_job or mirbad_list_jobs." };
     }

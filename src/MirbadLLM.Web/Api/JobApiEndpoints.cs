@@ -38,7 +38,8 @@ public static class JobApiEndpoints
         var api = endpoints.MapGroup("/api");
 
         // ?preset=InteractiveChat|AgentsTools|Throughput|LongDocuments|Embeddings runs that workload preset; without it the classic suite.
-        api.MapPost("/models/{id}/benchmark", async (string id, TuningGoal? preset, [FromServices] ModelJobService jobs, [FromServices] IModelRegistry registry, CancellationToken ct) =>
+        // ?prefillSweep=true adds the repeated cold/warm prefill sweep (opt-in; absent = the previous behaviour).
+        api.MapPost("/models/{id}/benchmark", async (string id, TuningGoal? preset, bool? prefillSweep, [FromServices] ModelJobService jobs, [FromServices] IModelRegistry registry, CancellationToken ct) =>
         {
             if (await registry.GetAsync(id, ct) is null)
             {
@@ -47,7 +48,7 @@ public static class JobApiEndpoints
 
             try
             {
-                var job = await jobs.StartBenchmarkAsync(id, preset, ct);
+                var job = await jobs.StartBenchmarkAsync(id, preset, prefillSweep == true, ct);
                 return Results.Accepted("/api/benchmark", job);
             }
             catch (JobConflictException ex)

@@ -44,6 +44,172 @@ public sealed record RunMeasurement(
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool OtherModelsServed { get; init; }
+
+    /// <summary>
+    /// Requests of this run whose output tokens were counted from stream chunks because the server reported no usage.
+    /// Omitted when zero, which is also the reading of runs stored before it existed.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int UnreportedUsage { get; init; }
+
+    /// <summary>The finish reason each successful request reported, counted (<c>length</c>, <c>stop</c>, …). Null on older runs.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyDictionary<string, int>? FinishReasons { get; init; }
+}
+
+/// <summary>
+/// One cold/warm pair of the prefill sweep: a prompt that starts with a unique random prefix (cold), then the identical
+/// prompt again (warm). Both ask for one output token, so the time to first token is the prefill.
+/// </summary>
+/// <param name="PromptTokens">Prompt tokens the server reported for the cold request, template included; null when it reported none.</param>
+/// <param name="ColdTtftSeconds">Client time to first token of the cold request; null when it failed.</param>
+/// <param name="WarmTtftSeconds">Client time to first token of the repeat; null when it failed or was not sent.</param>
+/// <param name="WarmCachedTokens">Cached prompt tokens the server reported for the repeat (<c>prompt_tokens_details.cached_tokens</c>
+/// or llama.cpp <c>timings.cache_n</c>); null when the server reports no cache counter.</param>
+/// <param name="Error">Why the pair is incomplete: a short status, never a raw server response.</param>
+/// <param name="ColdCachedTokens">Cached prompt tokens the server reported for the cold request (typically a shared chat-template
+/// prefix); null when it reported none. Kept in the private record only; omitted when null.</param>
+public sealed record PrefillPair(int? PromptTokens, double? ColdTtftSeconds, double? WarmTtftSeconds, int? WarmCachedTokens, string? Error = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? ColdCachedTokens = null)
+{
+    /// <summary>
+    /// Whether this pair proves a warm prefix-cache hit: true when the repeat reported at least
+    /// <see cref="PrefillSweepPoint.CacheHitCoverage"/> of the prompt cached and the cold request did not (a cold arm that was
+    /// already mostly cached is no cold baseline); false when the counters prove less; null when a counter or the prompt
+    /// size is missing, or the repeat did not complete. A small cached count, such as a static chat-template prefix shared
+    /// by every request, never counts as a hit.
+    /// </summary>
+    [JsonIgnore]
+    public bool? WarmHit
+    {
+        get
+        {
+            if (WarmTtftSeconds is null || WarmCachedTokens is not { } warm || PromptTokens is not { } prompt || prompt <= 0) return null;
+            double needed = PrefillSweepPoint.CacheHitCoverage * prompt;
+            if (ColdCachedTokens is { } cold && cold >= needed) return null;
+            return warm >= needed;
+        }
+    }
+}
+
+/// <summary>Every pair measured at one prompt size of the prefill sweep.</summary>
+public sealed record PrefillSweepPoint(int TargetTokens, IReadOnlyList<PrefillPair> Pairs)
+{
+    [JsonIgnore] public int Errors => Pairs.Count(p => p.ColdTtftSeconds is null || p.Error is not null);
+
+    [JsonIgnore] public double? ColdTtftMedian => MedianOf(Pairs.Select(p => p.ColdTtftSeconds));
+
+    [JsonIgnore] public double? WarmTtftMedian => MedianOf(Pairs.Select(p => p.WarmTtftSeconds));
+
+    /// <summary>Median prompt tokens the server reported; null when none was reported.</summary>
+    [JsonIgnore] public int? PromptTokens => MedianOf(Pairs.Select(p => (double?)p.PromptTokens)) is { } n ? (int)Math.Round(n) : null;
+
+    /// <summary>Completed cold arms (a first token arrived) whose server reported no prompt token count.</summary>
+    [JsonIgnore] public int UnreportedUsagePairs => Pairs.Count(p => p.ColdTtftSeconds is not null && p.PromptTokens is null);
+
+    /// <summary>Completed cold arms; the denominator for <see cref="UnreportedUsagePairs"/>.</summary>
+    [JsonIgnore] public int CompletedColdPairs => Pairs.Count(p => p.ColdTtftSeconds is not null);
+
+    /// <summary>Share of the reported prompt tokens a repeat must report cached to count as a verified warm hit.</summary>
+    public const double CacheHitCoverage = 0.9;
+
+    /// <summary>
+    /// True when every completed repeat proves a hit (<see cref="PrefillPair.WarmHit"/>: at least
+    /// <see cref="CacheHitCoverage"/> of the prompt cached); false when every completed repeat has complete counters and at
+    /// least one shows less; null when no repeat completed or any completed repeat lacks the evidence (no counter, no
+    /// prompt size, or a cold arm that was already mostly cached). The warm arm is then a repeat with reuse unverified.
+    /// </summary>
+    [JsonIgnore]
+    public bool? CacheVerified
+    {
+        get
+        {
+            var hits = Pairs.Where(p => p.WarmTtftSeconds is not null).Select(p => p.WarmHit).ToList();
+            if (hits.Count == 0 || hits.Any(h => h is null)) return null;
+            return hits.All(h => h == true);
+        }
+    }
+
+    /// <summary>How the warm arm may be labelled (measurement plan: "Repeat, cache unverified" without a counter).</summary>
+    [JsonIgnore]
+    public string WarmLabel => CacheVerified switch
+    {
+        true => "Warm, cache hit verified",
+        false => "Repeat, cache hit not observed",
+        null => "Repeat, cache unverified",
+    };
+
+    internal static double? MedianOf(IEnumerable<double?> values)
+    {
+        var sorted = values.OfType<double>().Order().ToArray();
+        return sorted.Length == 0 ? null : (sorted[(sorted.Length - 1) / 2] + sorted[sorted.Length / 2]) / 2;
+    }
+}
+
+/// <summary>
+/// The repeated cold/warm prefill sweep (measurement plan, P0 "Cold &amp; warm prefill"): one output token, concurrency one,
+/// <see cref="PairsPerSize"/> pairs at every size the configured context admits. Sizes that do not fit are listed in
+/// <see cref="SkippedTargets"/> so a missing row is explained rather than silent.
+/// </summary>
+public sealed record PrefillSweepResult(int PairsPerSize, IReadOnlyList<PrefillSweepPoint> Points, IReadOnlyList<int> SkippedTargets);
+
+/// <summary>
+/// How a benchmark was measured, recorded from what the suite actually ran (measurement plan: "store reported timing
+/// semantics"). Additive: runs stored before it read null and display the protocol as unknown.
+/// </summary>
+/// <param name="Version">1 = the fields below.</param>
+/// <param name="Suite"><c>classic</c> or <c>workload</c>.</param>
+/// <param name="WarmupRequests">Untimed requests before the timed generation levels.</param>
+/// <param name="Repetitions">Synchronized batches per concurrency level and output length.</param>
+/// <param name="ConcurrencyLevels">Streams fired together, per level, in run order.</param>
+/// <param name="OutputTokens">Output caps of the generation levels.</param>
+/// <param name="OutputControl">How each request was held to its cap.</param>
+/// <param name="PromptSet">The fixed prompt set the levels used.</param>
+/// <param name="Temperature">Sampler temperature of every timed request.</param>
+/// <param name="Thinking">Thinking mode requested for the timed requests.</param>
+/// <param name="Clock">The clock every timing comes from.</param>
+/// <param name="PerStreamRate">How the per-stream decode rate is computed.</param>
+/// <param name="AggregateRate">How the batch aggregate rate is computed.</param>
+public sealed record BenchmarkProtocol(
+    int Version,
+    string Suite,
+    int WarmupRequests,
+    int Repetitions,
+    IReadOnlyList<int> ConcurrencyLevels,
+    IReadOnlyList<int> OutputTokens,
+    string OutputControl,
+    string PromptSet,
+    double Temperature,
+    string Thinking,
+    string Clock,
+    string PerStreamRate,
+    string AggregateRate)
+{
+    public const int CurrentVersion = 1;
+    public const string ClientClock = "client monotonic clock, from request send";
+    public const string PerStreamRule = "output tokens ÷ (request time − time to first token), averaged over the batch's streams";
+    public const string AggregateRule = "all output tokens of the batch ÷ the batch's common wall time";
+
+    /// <summary>Cold long-prompt sizes (workload suite); null when not run.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<int>? LongPromptTokens { get; init; }
+
+    /// <summary>The single classic cold/cached prefill size target; null when not run.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? PrefillTokens { get; init; }
+
+    /// <summary>Sizes the prefill sweep measured (see <see cref="BenchmarkResult.PrefillSweep"/>); null when not requested.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<int>? PrefillSweepTokens { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? SharedPrefixTokens { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? MixedLongTokens { get; init; }
+
+    /// <summary>Timed generation requests whose output was counted from stream chunks (no server usage). Zero = server-reported counts throughout.</summary>
+    public int UnreportedUsageRequests { get; init; }
 }
 
 /// <summary>One concurrency level: every repetition plus the per-metric median across them (the reported number).</summary>
@@ -157,6 +323,14 @@ public sealed record BenchmarkResult(
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<RerankTrial>? Reranking { get; init; }
+
+    /// <summary>The repeated cold/warm prefill sweep, when the operator asked for it; null otherwise and on older runs.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public PrefillSweepResult? PrefillSweep { get; init; }
+
+    /// <summary>How the run was measured; null on runs stored before it was recorded.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public BenchmarkProtocol? Protocol { get; init; }
 
     public const int CurrentSchemaVersion = 3;
 
@@ -378,6 +552,9 @@ public sealed record BenchmarkTarget(
     /// <summary>Tagged Reasoning: the run ends with the objective questions asked again with thinking on (<see cref="ThinkingResult"/>).</summary>
     public bool Thinks { get; init; }
     public bool HasRerankEndpoint { get; init; }
+
+    /// <summary>Also run the repeated cold/warm prefill sweep (<see cref="BenchmarkSuiteOptions.PrefillSweepTokens"/>). Opt-in: it adds minutes.</summary>
+    public bool PrefillSweep { get; init; }
 }
 
 /// <summary>
@@ -426,6 +603,9 @@ public sealed class BenchmarkSuiteOptions
     public int PrefillTokens { get; set; } = 65_536;
 
     public bool IncludePrefill { get; set; } = true;
+
+    /// <summary>Target prompt sizes of the opt-in prefill sweep; sizes the configured context cannot hold are skipped and listed.</summary>
+    public IReadOnlyList<int> PrefillSweepTokens { get; set; } = [4_096, 16_384, 32_768, 65_536, 131_072, 262_144];
 
     public TimeSpan RequestTimeout { get; set; } = TimeSpan.FromMinutes(15);
 

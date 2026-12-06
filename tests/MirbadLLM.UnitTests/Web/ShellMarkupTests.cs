@@ -67,10 +67,10 @@ public sealed partial class ShellMarkupTests
         using var doc = new HtmlParser().ParseDocument(html);
         var rail = doc.QuerySelector("#sidenav")!;
         Assert.Equal(["Run", "Benchmarks", "Fleet", "Admin"], rail.QuerySelectorAll(".nav-group-title").Select(x => x.TextContent));
-        // Monitoring merged into the Overview: one Watch item.
-        Assert.Equal(["", "models", "chat", "access", "benchmarks", "scenarios", "benchmark-jobs", "nodes", "backup", "releases"],
+        // Monitoring merged into the Overview: one Watch item. Jobs (saved results) follows the Job runner.
+        Assert.Equal(["", "models", "chat", "access", "benchmarks", "scenarios", "benchmark-jobs", "jobs", "nodes", "backup", "releases"],
             rail.QuerySelectorAll(".nav-group > .nav-list .nav-link-ss").Select(x => x.GetAttribute("href")));
-        Assert.Equal(10, rail.QuerySelectorAll(".nav-group .nav-tile").Length);
+        Assert.Equal(11, rail.QuerySelectorAll(".nav-group .nav-tile").Length);
         Assert.NotNull(rail.QuerySelector("[data-tour=nav] .active"));
         Assert.NotNull(rail.QuerySelector("[data-testid=controller-version-link] [data-testid=controller-version]"));
         Assert.NotNull(rail.QuerySelector(".sidenav-foot-card [data-shortcuts-open]"));

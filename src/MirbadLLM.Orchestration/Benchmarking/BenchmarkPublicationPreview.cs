@@ -35,6 +35,16 @@ public static class BenchmarkPublicationPreview
             BenchmarkStore.JsonOptions);
     }
 
+    /// <summary>
+    /// The v1 snapshot plus the sections the operator opted into (<see cref="PublicationEvidence"/>). With
+    /// <see cref="BenchmarkEvidenceOptions.None"/> it is exactly <see cref="CreateJson(BenchmarkRun)"/>.
+    /// </summary>
+    public static string CreateJson(BenchmarkRun run, BenchmarkEvidenceOptions evidence)
+    {
+        ArgumentNullException.ThrowIfNull(evidence);
+        return PublicationEvidence.Attach(CreateJson(run), PublicationEvidence.For(run, evidence));
+    }
+
     public static string CreateJson(BenchmarkRun run)
     {
         ArgumentNullException.ThrowIfNull(run);

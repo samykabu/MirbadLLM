@@ -102,6 +102,15 @@ else if (_model is not null)
                         <li>Correctness: one tool call and 8 questions with known answers.</li>
                     </ul>
                 }
+                @if (Pooling == PoolingMode.None)
+                {
+                    <div class="form-check">
+                        <input type="checkbox" class="form-check-input" id="benchmark-prefill-sweep" data-testid="benchmark-prefill-sweep" @bind="_prefillSweep" />
+                        <label class="form-check-label" for="benchmark-prefill-sweep">
+                            Add a cold/warm prefill sweep: 4K to 256K-token prompts that fit the configured context, one output token, a fresh random prefix for each cold request and the identical prompt again for warm. Each size runs as many pairs as the levels run repetitions. Adds several minutes.
+                        </label>
+                    </div>
+                }
                 <dl class="kv kv--wide">
                     <dt>Settings measured</dt>
                     <dd class="num" data-testid="benchmark-settings">@SettingChanges.Summary(_current ?? _model)</dd>
@@ -282,6 +291,7 @@ else if (_model is not null)
         .Append((Classic, "Classic suite (v1: N = 1/4/8/16 × 256 tokens)"))
         .ToList();
 
+    private bool _prefillSweep;
     private TuningGoal? SelectedPreset => Enum.TryParse<TuningGoal>(_preset, out var goal) && WorkloadProfiles.IsPreset(goal) ? goal : null;
 
     private string PresetLabel => Pooling == PoolingMode.Reranker ? "Reranking" : PresetOptions.FirstOrDefault(o => o.Value == _preset).Label ?? "classic";
@@ -427,7 +437,7 @@ else if (_model is not null)
     {
         try
         {
-            _job = await Jobs.StartBenchmarkAsync(Id, SelectedPreset);
+            _job = await Jobs.StartBenchmarkAsync(Id, SelectedPreset, _prefillSweep && Pooling == PoolingMode.None);
         }
         catch (InvalidOperationException ex)
         {

@@ -117,7 +117,9 @@ public sealed partial class BenchmarkSuite(
         }
 
         var chatLevels = ChatLevels(target);
-        int totalSteps = 3 + (chatLevels.Count * options.Runs) + (options.IncludePrefill ? 2 : 0) + (target.Thinks ? 1 : 0);
+        var sweepSizes = PrefillSweepSizes(target);
+        int totalSteps = 3 + (chatLevels.Count * options.Runs) + (options.IncludePrefill ? 2 : 0) + (target.Thinks ? 1 : 0) +
+            (sweepSizes.Count * options.Runs);
         int step = 0;
         void Report(string phase) => progress?.Report(new BenchmarkProgress(phase, ++step, totalSteps));
 
@@ -148,6 +150,8 @@ public sealed partial class BenchmarkSuite(
                 .ConfigureAwait(false);
         }
 
+        var sweep = target.PrefillSweep ? await PrefillSweepAsync(target, sweepSizes, options.Runs, Report, ct).ConfigureAwait(false) : null;
+
         Report("Objective questions");
         var answers = await QaAsync(target, ct).ConfigureAwait(false);
         var thinking = await ThinkingIfReasoningAsync(target, Report, ct).ConfigureAwait(false);
@@ -155,9 +159,23 @@ public sealed partial class BenchmarkSuite(
         var guardrails = new GuardrailResult(toolValid, toolDetail, answers.Count(a => a.Correct), answers.Count, answers);
         var noise = await EvaluateNoiseAsync(target, windows, ct).ConfigureAwait(false);
         var measured = ApplyNoise(levels, noise);
+        var protocol = new BenchmarkProtocol(BenchmarkProtocol.CurrentVersion, "classic", 1, options.Runs, chatLevels, [options.MaxTokens],
+            OutputControl(target), "classic short stories (BenchmarkPrompts.Stories), one per stream", 0, "off-requested",
+            BenchmarkProtocol.ClientClock, BenchmarkProtocol.PerStreamRule, BenchmarkProtocol.AggregateRule)
+        {
+            PrefillTokens = options.IncludePrefill && prefill is not null ? Math.Min(options.PrefillTokens, target.MaxModelLen - 64) : null,
+            PrefillSweepTokens = sweep?.Points.Select(p => p.TargetTokens).ToArray(),
+            UnreportedUsageRequests = UnreportedUsage(measured),
+        };
         return new BenchmarkResult(measured, prefill, guardrails, BuildNoise(target, measured.SelectMany(l => l.Runs).Select(r => r.SameModelRunningMax - r.Concurrency), noise,
-            measured.SelectMany(l => l.Runs).Select(r => r.Server))) { SpecAcceptanceRate = AcceptanceDuring(target, windows), Thinking = thinking };
+            measured.SelectMany(l => l.Runs).Select(r => r.Server)))
+        { SpecAcceptanceRate = AcceptanceDuring(target, windows), Thinking = thinking, PrefillSweep = sweep, Protocol = protocol };
     }
+
+    /// <summary>How each timed generation request is held to its output cap.</summary>
+    private static string OutputControl(BenchmarkTarget target) => target.Runtime == RuntimeKind.LlamaCpp
+        ? "max_tokens = min_tokens with ignore_eos"
+        : "max_tokens = min_tokens";
 
     /// <summary>Per-metric median across repetitions; the level is noisy when any repetition was.</summary>
     public static LevelResult Summarize(int concurrency, IReadOnlyList<RunMeasurement> runs)
@@ -278,6 +296,7 @@ public sealed partial class BenchmarkSuite(
             Reported(samples.Sum(s => s.PromptTokens)), Reported(tokens), concurrency);
 
         // Contention is filled in by ApplyNoise once the telemetry of every run is in.
+        var (unreported, reasons) = Accounting(samples);
         return new RunMeasurement(
             concurrency,
             tokens,
@@ -290,6 +309,8 @@ public sealed partial class BenchmarkSuite(
             0)
         {
             Server = server,
+            UnreportedUsage = unreported,
+            FinishReasons = reasons,
         };
     }
 
@@ -939,6 +960,7 @@ public sealed partial class BenchmarkSuite(
         string? finishReason = null;
         bool ended = false;
         int promptTokens = 0;
+        int? cachedTokens = null;
         await using var stream = await response.Content.ReadAsStreamAsync(cts.Token).ConfigureAwait(false);
         using var reader = new StreamReader(stream);
         while (await reader.ReadLineAsync(cts.Token).ConfigureAwait(false) is { } line)
@@ -958,9 +980,13 @@ public sealed partial class BenchmarkSuite(
 
             using var doc = JsonDocument.Parse(data);
             var root = doc.RootElement;
-            if (output is not null && root.TryGetProperty("choices", out var items) && items.ValueKind == JsonValueKind.Array && items.GetArrayLength() > 0 &&
+            if (root.TryGetProperty("choices", out var items) && items.ValueKind == JsonValueKind.Array && items.GetArrayLength() > 0 &&
                 items[0].TryGetProperty("finish_reason", out var finish) && finish.ValueKind == JsonValueKind.String)
                 finishReason = finish.GetString();
+            // llama-server reports its prompt-cache reuse in the final chunk's timings.
+            if (root.TryGetProperty("timings", out var timings) && timings.ValueKind == JsonValueKind.Object &&
+                timings.TryGetProperty("cache_n", out var cacheN) && cacheN.TryGetInt32(out int cachedByLlama))
+                cachedTokens = cachedByLlama;
             if (ttft is null &&
                 root.TryGetProperty("choices", out var choices) && choices.ValueKind == JsonValueKind.Array && choices.GetArrayLength() > 0 &&
                 choices[0].TryGetProperty("delta", out var delta) && delta.ValueKind == JsonValueKind.Object &&
@@ -985,13 +1011,18 @@ public sealed partial class BenchmarkSuite(
             {
                 if (usage.TryGetProperty("completion_tokens", out var ctok) && ctok.TryGetInt32(out int c)) reportedOutput = completionTokens = c;
                 if (usage.TryGetProperty("prompt_tokens", out var ptok) && ptok.TryGetInt32(out int p)) reportedInput = promptTokens = p;
+                if (usage.TryGetProperty("prompt_tokens_details", out var details) && details.ValueKind == JsonValueKind.Object &&
+                    details.TryGetProperty("cached_tokens", out var cached) && cached.TryGetInt32(out int hit)) cachedTokens = hit;
             }
         }
 
         double total = Stopwatch.GetElapsedTime(start).TotalSeconds;
         // shortcut: a server that reports no usage gets one token per stream chunk, which undercounts if it batches tokens; read its usage when it adds it.
         if (output is not null && !ended) throw new InvalidDataException("The response stream ended before completion.");
-        return new RequestSample(ttft ?? total, total, completionTokens > 0 ? completionTokens : chunks, promptTokens, ttft, reportedInput, reportedOutput, finishReason);
+        return new RequestSample(ttft ?? total, total, completionTokens > 0 ? completionTokens : chunks, promptTokens, ttft, reportedInput, reportedOutput, finishReason)
+        {
+            CachedTokens = cachedTokens,
+        };
     }
 
     /// <summary>The average speculative acceptance the server reported during <paramref name="windows"/>; null when it reported none.</summary>
@@ -1017,7 +1048,94 @@ public sealed partial class BenchmarkSuite(
 
     private static string Truncate(string text, int max) => text.Length <= max ? text : string.Concat(text.AsSpan(0, max - 1), "…");
 
-    private sealed record RequestSample(double TtftSeconds, double TotalSeconds, int CompletionTokens, int PromptTokens, double? FirstToken = null, int? ReportedInput = null, int? ReportedOutput = null, string? FinishReason = null);
+    private sealed record RequestSample(double TtftSeconds, double TotalSeconds, int CompletionTokens, int PromptTokens, double? FirstToken = null, int? ReportedInput = null, int? ReportedOutput = null, string? FinishReason = null)
+    {
+        /// <summary>Cached prompt tokens the server reported for this request; null when it reports no cache counter.</summary>
+        public int? CachedTokens { get; init; }
+    }
+
+    /// <summary>Output accounting and finish reasons of a batch, for <see cref="RunMeasurement"/>.</summary>
+    private static (int Unreported, IReadOnlyDictionary<string, int>? Reasons) Accounting(IReadOnlyCollection<RequestSample> samples)
+    {
+        var reasons = samples.Where(s => s.FinishReason is not null).GroupBy(s => s.FinishReason!, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
+        return (samples.Count(s => s.ReportedOutput is null), reasons.Count == 0 ? null : reasons);
+    }
+
+    /// <summary>A short, public-safe status for a failed prefill request (never the server's response body).</summary>
+    private static string FailureStatus(Exception ex) => ex switch
+    {
+        BenchmarkRequestException http => string.Create(CultureInfo.InvariantCulture, $"HTTP {http.StatusCode}"),
+        OperationCanceledException or TimeoutException => "timeout",
+        _ => "request failed",
+    };
+
+    /// <summary>
+    /// The opt-in prefill sweep (measurement plan, P0): at every <see cref="BenchmarkSuiteOptions.PrefillSweepTokens"/> size
+    /// the configured context holds (with room for the template and one token), <paramref name="pairs"/> cold/warm pairs at
+    /// concurrency one. Cold starts with a fresh random prefix, so nothing can be cached; warm repeats the identical prompt
+    /// immediately and records the server's cached-token counter when it has one. A failure is recorded on its pair, not thrown.
+    /// </summary>
+    private async Task<PrefillSweepResult> PrefillSweepAsync(BenchmarkTarget target, IReadOnlyList<int> sizes, int pairs, Action<string> report, CancellationToken ct)
+    {
+        var skipped = options.PrefillSweepTokens.Except(sizes).Distinct().Order().ToList();
+        var lines = sizes.Count == 0 ? [] : await SizeLongPromptsAsync(target, sizes, ct).ConfigureAwait(false);
+        var points = new List<PrefillSweepPoint>(sizes.Count);
+        foreach (int size in sizes)
+        {
+            var measured = new List<PrefillPair>(pairs);
+            for (int pair = 1; pair <= pairs; pair++)
+            {
+                report(string.Create(CultureInfo.InvariantCulture, $"Prefill sweep {size / 1024}K tokens, cold/warm pair {pair} of {pairs}"));
+                string prompt = WorkloadPrompts.ColdLongPrompt(_random, lines[size]);
+                RequestSample cold;
+                try
+                {
+                    cold = await StreamOnceAsync(target, prompt, 1, ct).ConfigureAwait(false);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+                {
+                    measured.Add(new PrefillPair(null, null, null, null, "cold " + FailureStatus(ex)));
+                    continue;
+                }
+
+                // Only a streamed first token times prefill. A stream that ends without one (finish-only, or no content
+                // delta) has no time to first token: record the arm as incomplete rather than its total elapsed time.
+                if (cold.FirstToken is not { } coldTtft)
+                {
+                    measured.Add(new PrefillPair(cold.ReportedInput, null, null, null, IncompleteArm("cold")));
+                    continue;
+                }
+
+                try
+                {
+                    var warm = await StreamOnceAsync(target, prompt, 1, ct).ConfigureAwait(false);
+                    // The cold arm's own cached count (a shared template prefix) is kept so a warm hit is judged against it.
+                    measured.Add(warm.FirstToken is { } warmTtft
+                        ? new PrefillPair(cold.ReportedInput, coldTtft, warmTtft, warm.CachedTokens, ColdCachedTokens: cold.CachedTokens)
+                        : new PrefillPair(cold.ReportedInput, coldTtft, null, null, IncompleteArm("warm"), cold.CachedTokens));
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+                {
+                    measured.Add(new PrefillPair(cold.ReportedInput, coldTtft, null, null, "warm " + FailureStatus(ex), cold.CachedTokens));
+                }
+            }
+
+            points.Add(new PrefillSweepPoint(size, measured));
+        }
+
+        return new PrefillSweepResult(pairs, points, skipped);
+    }
+
+    /// <summary>A short, public-safe status for an arm whose stream ended without a first token.</summary>
+    private static string IncompleteArm(string arm) => arm + " incomplete: no first token";
+
+    /// <summary>The sweep sizes <paramref name="target"/> admits: none unless it asked for the sweep.</summary>
+    private IReadOnlyList<int> PrefillSweepSizes(BenchmarkTarget target) => target.PrefillSweep
+        ? [.. options.PrefillSweepTokens.Where(t => t > 0 && t + 64 <= target.MaxModelLen).Distinct().Order()]
+        : [];
+
+    private static int UnreportedUsage(IEnumerable<LevelResult> levels) => levels.Sum(l => l.Runs.Sum(r => r.UnreportedUsage));
 
     // ---------------------------------------------------------------- workload presets (schema v2)
 
@@ -1078,9 +1196,11 @@ public sealed partial class BenchmarkSuite(
             ? new[] { WorkloadProfiles.Long64K, WorkloadProfiles.Long16K }.FirstOrDefault(t => t + 256 <= target.MaxModelLen)
             : 0;
         int mixedConcurrency = Math.Min(16, Math.Min(target.MaxNumSeqs, options.MaxConcurrency));
+        var sweepSizes = PrefillSweepSizes(target);
 
         int total = 1 + (profile.Tools ? reps : 0) + (lengths.Count * levels.Count * reps) +
-            (longTargets.Count > 0 ? 1 + (longTargets.Count * reps) : 0) + (shared ? 1 + reps : 0) + (mixedTarget > 0 ? reps : 0) + 1 + (target.Thinks ? 1 : 0);
+            (longTargets.Count > 0 ? 1 + (longTargets.Count * reps) : 0) + (shared ? 1 + reps : 0) + (mixedTarget > 0 ? reps : 0) + 1 + (target.Thinks ? 1 : 0) +
+            (sweepSizes.Count * reps);
         int step = 0;
         void Report(string phase) => progress?.Report(new BenchmarkProgress(phase, ++step, total));
         string tag = WorkloadPrompts.RandomWords(_random, 1);
@@ -1144,7 +1264,8 @@ public sealed partial class BenchmarkSuite(
         var mixed = mixedTarget == 0 ? null
             : await MixedAsync(target, mixedTarget, sizes[mixedTarget], mixedConcurrency, lengths.Min(), reps, tag, Report, SamplePoolAsync, ct).ConfigureAwait(false);
         await SamplePoolAsync().ConfigureAwait(false);
-        if (longPrompts is not null || sharedPrefix is not null || mixed is not null)
+        var sweep = target.PrefillSweep ? await PrefillSweepAsync(target, sweepSizes, reps, Report, ct).ConfigureAwait(false) : null;
+        if (longPrompts is not null || sharedPrefix is not null || mixed is not null || sweep is { Points.Count: > 0 })
         {
             windows.Add(new RunWindow(longStart, _time.GetUtcNow(), PerRun: false));
         }
@@ -1162,11 +1283,22 @@ public sealed partial class BenchmarkSuite(
         var noise = await EvaluateNoiseAsync(target, windows, ct).ConfigureAwait(false);
         var measured = ApplyNoise(results, noise);
         int? preemptions = pool.Count > 1 && pool[0].Preemptions is { } first && pool[^1].Preemptions is { } last ? (int)Math.Max(0, last - first) : null;
+        var protocol = new BenchmarkProtocol(BenchmarkProtocol.CurrentVersion, "workload", 1, reps, levels, lengths,
+            OutputControl(target), "workload chat set (code, tool-style planning and prose), rotated per stream with a per-run tag", 0, "off-requested",
+            BenchmarkProtocol.ClientClock, BenchmarkProtocol.PerStreamRule, BenchmarkProtocol.AggregateRule)
+        {
+            LongPromptTokens = longPrompts?.Select(l => l.TargetTokens).ToArray(),
+            SharedPrefixTokens = sharedPrefix is null ? null : sharedTokens,
+            MixedLongTokens = mixed is null ? null : mixedTarget,
+            PrefillSweepTokens = sweep?.Points.Select(p => p.TargetTokens).ToArray(),
+            UnreportedUsageRequests = UnreportedUsage(measured),
+        };
         return new BenchmarkResult(measured, null, guardrails,
             BuildNoise(target, measured.SelectMany(l => l.Runs).Select(r => r.SameModelRunningMax - r.Concurrency), noise,
                 measured.SelectMany(l => l.Runs).Select(r => r.Server)), null,
             BenchmarkResult.CurrentSchemaVersion, profile.Goal, reps, longPrompts, sharedPrefix, tools,
-            mixed, preemptions, pool.Max(s => s.KvUsage)) { SpecAcceptanceRate = AcceptanceDuring(target, windows), Thinking = thinking };
+            mixed, preemptions, pool.Max(s => s.KvUsage))
+        { SpecAcceptanceRate = AcceptanceDuring(target, windows), Thinking = thinking, PrefillSweep = sweep, Protocol = protocol };
     }
 
     private async Task<RunMeasurement> RunChatLevelAsync(
@@ -1190,6 +1322,7 @@ public sealed partial class BenchmarkSuite(
         // A failed request's tokens are unknown, so the excess is judged only on runs without errors.
         var server = ServerCounters.Between(before, await ReadServerAsync(target, ct).ConfigureAwait(false), wall,
             errors == 0 ? Reported(samples.Sum(s => s.PromptTokens)) : null, errors == 0 ? Reported(tokens) : null, concurrency);
+        var (unreported, reasons) = Accounting(samples);
         return new RunMeasurement(
             concurrency,
             tokens,
@@ -1203,6 +1336,8 @@ public sealed partial class BenchmarkSuite(
             errors)
         {
             Server = server,
+            UnreportedUsage = unreported,
+            FinishReasons = reasons,
         };
     }
 

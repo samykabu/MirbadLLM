@@ -59,8 +59,14 @@ public static partial class ScenarioPublication
         return bytes.ToArray();
     }
 
-    public static string Preview(ScenarioExecution run, ScenarioTrial trial, bool shareOutput, bool shareFiles, IReadOnlyList<ScenarioFile>? sharedInputs = null, bool shareChecks = false, ReviewSummary? humanReview = null, string? conclusion = null)
+    public static string Preview(ScenarioExecution run, ScenarioTrial trial, bool shareOutput, bool shareFiles, IReadOnlyList<ScenarioFile>? sharedInputs = null, bool shareChecks = false, ReviewSummary? humanReview = null, string? conclusion = null) =>
+        Preview(run, trial, shareOutput, shareFiles, ScenarioEvidenceOptions.None, sharedInputs, shareChecks, humanReview, conclusion);
+
+    /// <summary>As the v1 preview, plus the opt-in <c>evidence</c> section; with <see cref="ScenarioEvidenceOptions.None"/> it is unchanged.</summary>
+    public static string Preview(ScenarioExecution run, ScenarioTrial trial, bool shareOutput, bool shareFiles, ScenarioEvidenceOptions evidence,
+        IReadOnlyList<ScenarioFile>? sharedInputs = null, bool shareChecks = false, ReviewSummary? humanReview = null, string? conclusion = null)
     {
+        ArgumentNullException.ThrowIfNull(evidence);
         ArgumentNullException.ThrowIfNull(run);
         ArgumentNullException.ThrowIfNull(trial);
         var s = trial.Sample ?? throw new ArgumentException("Select a completed trial.", nameof(trial));
@@ -88,6 +94,7 @@ public static partial class ScenarioPublication
             Files = shareFiles ? Files(s.Output) : [] }, BenchmarkStore.JsonOptions)!.AsObject();
         if (comparison is not null) snapshot["comparison"] = JsonSerializer.SerializeToNode(comparison, BenchmarkStore.JsonOptions);
         if (conclusion is not null) snapshot["conclusion"] = conclusion;
+        if (PublicationEvidence.For(run, trial.Window, evidence) is { } section) snapshot["evidence"] = section;
         return snapshot.ToJsonString(BenchmarkStore.JsonOptions);
     }
 }
