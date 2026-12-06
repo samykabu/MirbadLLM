@@ -359,10 +359,18 @@ public static class AgentFeatures
 
     /// <summary>
     /// The Qwen4 TensorFold recipe build adds the pinned libjpeg-turbo layer that vision JPEG loading needs. Agents that
-    /// report it also report <see cref="MiaQwen4Build"/>; the controller only builds the recipe image on agents that
-    /// report this one.
+    /// report it also report <see cref="MiaQwen4Build"/>. The layer alone does not reach TensorFold's loader, which reads
+    /// <c>TENSORFOLD_LIBTURBOJPEG</c> first; current controllers require <see cref="MiaQwen4BuildJpegLoader"/>.
     /// </summary>
     public const string MiaQwen4BuildJpeg = "recipes.mia-qwen4-tensorfold.libjpeg-turbo.v1";
+
+    /// <summary>
+    /// The libjpeg-turbo layer also sets <c>TENSORFOLD_LIBTURBOJPEG</c> to the verified library, which TensorFold's loader
+    /// uses ahead of the ldconfig cache, and upgrades an image from the earlier layer only by its exact rebuilt image ID.
+    /// Agents that report it also report <see cref="MiaQwen4Build"/> and <see cref="MiaQwen4BuildJpeg"/>, so older
+    /// controllers keep working; the controller only builds the recipe image on agents that report this one.
+    /// </summary>
+    public const string MiaQwen4BuildJpegLoader = "recipes.mia-qwen4-tensorfold.libjpeg-turbo.v2";
 
 
     /// <summary>
@@ -444,7 +452,7 @@ public static class AgentFeatures
     public static IReadOnlyList<string> CheckpointTransfers { get; } = [MoveTransfer];
 
     /// <summary>Node-managed builds of pinned upstream model recipes.</summary>
-    public static IReadOnlyList<string> RecipeBuilds { get; } = [MiaQwen4Build, MiaQwen4BuildJpeg];
+    public static IReadOnlyList<string> RecipeBuilds { get; } = [MiaQwen4Build, MiaQwen4BuildJpeg, MiaQwen4BuildJpegLoader];
 }
 
 /// <summary>Logical volumes and fixed mount targets a launch spec may use (design §10.3).</summary>

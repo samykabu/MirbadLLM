@@ -1163,17 +1163,21 @@ public sealed class StorageEndpointsTests : IAsyncDisposable
 
     private const string UpstreamId = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     private const string OverlayId = "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+    private const string EarlierOverlayId = "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc";
 
     // "missing": first install. "vanilla": a cached install that tagged exactly Mia's unmodified build. "current": already
-    // upgraded. "labelled": the operator's own image derived from an overlay, so it inherits our provenance labels; labels
-    // never authorise a retag, so it stays. "custom": the operator's own image under the tag, which must stay.
+    // upgraded. "earlier": the first libjpeg-turbo overlay (without TENSORFOLD_LIBTURBOJPEG), recognised only because
+    // rebuilding that exact Dockerfile yields its image ID. "labelled": the operator's own image derived from an overlay,
+    // so it inherits our provenance labels; labels never authorise a retag, so it stays. "custom": the operator's own image
+    // under the tag, which must stay.
     [Theory]
-    [InlineData("missing", true, false)]
-    [InlineData("vanilla", true, false)]
-    [InlineData("current", false, false)]
-    [InlineData("labelled", false, true)]
-    [InlineData("custom", false, true)]
-    public async Task RecipeBuildOverlaysPinnedLibjpegTurboAndOnlyRetagsOwnImages(string existing, bool retags, bool conflict)
+    [InlineData("missing", true, false, false)]
+    [InlineData("vanilla", true, false, false)]
+    [InlineData("current", false, false, false)]
+    [InlineData("earlier", true, false, true)]
+    [InlineData("labelled", false, true, true)]
+    [InlineData("custom", false, true, true)]
+    public async Task RecipeBuildOverlaysPinnedLibjpegTurboAndOnlyRetagsOwnImages(string existing, bool retags, bool conflict, bool rebuildsEarlier)
     {
         var calls = new List<string>();
         using var handler = new FakeHttpMessageHandler
@@ -1183,9 +1187,13 @@ public sealed class StorageEndpointsTests : IAsyncDisposable
                 string path = Uri.UnescapeDataString(request.RequestUri!.PathAndQuery);
                 calls.Add(path);
                 if (path.Contains("/build?", StringComparison.Ordinal))
+                {
+                    string body = request.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
+                    string id = path.Contains("remote=", StringComparison.Ordinal) ? UpstreamId :
+                        body.Contains(MiaQwen4Engine.LoaderVariable, StringComparison.Ordinal) ? OverlayId : EarlierOverlayId;
                     return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(
-                        """{"stream":"Step 1"}""" + "\n" +
-                        JsonSerializer.Serialize(new { aux = new { ID = path.Contains("remote=", StringComparison.Ordinal) ? UpstreamId : OverlayId } }) + "\n") };
+                        """{"stream":"Step 1"}""" + "\n" + JsonSerializer.Serialize(new { aux = new { ID = id } }) + "\n") };
+                }
                 if (path.EndsWith($"images/{UpstreamId}/json", StringComparison.Ordinal))
                     return Json(new { Id = UpstreamId, Config = new { User = "tensorfold" } });
                 if (path.EndsWith("images/tensorfold:source/json", StringComparison.Ordinal))
@@ -1193,11 +1201,13 @@ public sealed class StorageEndpointsTests : IAsyncDisposable
                     {
                         "vanilla" => Json(new { Id = UpstreamId, Config = new { Labels = (object?)null } }),
                         "current" => Json(new { Id = OverlayId, Config = new { Labels = (object?)null } }),
+                        "earlier" => Json(new { Id = EarlierOverlayId, Config = new { Labels = (object?)null } }),
                         "labelled" => Json(new { Id = Digest, Config = new { Labels = new Dictionary<string, string>
                         {
                             [MiaQwen4Engine.RecipeLabel] = MiaQwen4Engine.RecipeId,
                             [MiaQwen4Engine.RevisionLabel] = MiaQwen4Engine.Revision,
                             [MiaQwen4Engine.OverlayLabel] = MiaQwen4Engine.Overlay,
+                            [MiaQwen4Engine.LoaderLabel] = MiaQwen4Engine.LibturbojpegPath,
                             ["maintainer"] = "me",
                         } } }),
                         "custom" => Json(new { Id = Digest, Config = new { Labels = new Dictionary<string, string> { ["maintainer"] = "me" } } }),
@@ -1227,9 +1237,22 @@ public sealed class StorageEndpointsTests : IAsyncDisposable
         Assert.Contains("ADD https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/3.1.4.1/libjpeg-turbo-official_3.1.4.1_arm64.deb ", context, StringComparison.Ordinal);
         Assert.Contains("d3f9d7ddd998758e1850b37153a7904bdcdeb8cf54a782c772780b0bc50dd553  /tmp/mirbad-libjpeg-turbo.deb' | sha256sum -c -", context, StringComparison.Ordinal);
         Assert.Contains("USER 0:0\n", context, StringComparison.Ordinal);
-        Assert.Contains("USER tensorfold\n", context, StringComparison.Ordinal);
+        Assert.Contains("USER tensorfold\nENV TENSORFOLD_LIBTURBOJPEG=/opt/libjpeg-turbo/lib64/libturbojpeg.so.0\n", context, StringComparison.Ordinal);
+
+        // The earlier overlay is rebuilt only when the tag names neither the upstream build nor the current overlay, from
+        // exactly the first libjpeg-turbo Dockerfile for the same upstream user, and is never tagged.
+        var builds = calls.Select((c, i) => (c, i)).Where(x => x.c.Contains("/build?", StringComparison.Ordinal) && !x.c.Contains("remote=", StringComparison.Ordinal)).ToList();
+        Assert.Equal(rebuildsEarlier ? 2 : 1, builds.Count);
+        if (rebuildsEarlier)
+        {
+            string earlier = handler.RequestBodies[builds[1].i];
+            Assert.Contains(MiaQwen4Engine.OverlayDockerfile("tensorfold", pinLoader: false), earlier, StringComparison.Ordinal);
+            Assert.DoesNotContain(MiaQwen4Engine.LoaderVariable, earlier, StringComparison.Ordinal);
+        }
+        Assert.DoesNotContain(calls, c => c.Contains($"images/{EarlierOverlayId}/tag", StringComparison.Ordinal));
 
         Assert.Equal(retags, calls.Any(c => c.EndsWith($"images/{OverlayId}/tag?repo=tensorfold&tag=source", StringComparison.Ordinal)));
+        Assert.Equal(retags ? 1 : 0, calls.Count(c => c.EndsWith("tag=source", StringComparison.Ordinal)));
         Assert.DoesNotContain(calls, c => c.EndsWith($"images/{UpstreamId}/tag?repo=tensorfold&tag=source", StringComparison.Ordinal));
         Assert.DoesNotContain(calls, c => c.Contains("/containers/", StringComparison.Ordinal));
 
@@ -1242,12 +1265,14 @@ public sealed class StorageEndpointsTests : IAsyncDisposable
         string dockerfile = MiaQwen4Engine.OverlayDockerfile(baseUser: "");
         string[] lines = dockerfile.TrimEnd('\n').Split('\n');
 
-        // Only FROM, LABEL, ADD and RUN: Mia's ENTRYPOINT, CMD, ENV (including CUDA's LD_LIBRARY_PATH), WORKDIR and a
-        // root USER are inherited unchanged.
-        Assert.Equal(["FROM", "LABEL", "ADD", "RUN"], lines.Select(l => l[..l.IndexOf(' ', StringComparison.Ordinal)]).ToArray());
+        // Only FROM, LABEL, ADD, RUN and the one loader ENV: Mia's ENTRYPOINT, CMD, other ENV (including CUDA's
+        // LD_LIBRARY_PATH), WORKDIR and a root USER are inherited unchanged.
+        Assert.Equal(["FROM", "LABEL", "ADD", "RUN", "ENV"], lines.Select(l => l[..l.IndexOf(' ', StringComparison.Ordinal)]).ToArray());
+        Assert.Equal("ENV TENSORFOLD_LIBTURBOJPEG=/opt/libjpeg-turbo/lib64/libturbojpeg.so.0", lines[4]);
         Assert.DoesNotContain("LD_LIBRARY_PATH", dockerfile, StringComparison.Ordinal);
         Assert.Contains($"{MiaQwen4Engine.OverlayLabel}=\"libjpeg-turbo-3.1.4.1\"", lines[1], StringComparison.Ordinal);
         Assert.Contains($"{MiaQwen4Engine.RevisionLabel}=\"{MiaQwen4Engine.Revision}\"", lines[1], StringComparison.Ordinal);
+        Assert.EndsWith($"{MiaQwen4Engine.LoaderLabel}=\"/opt/libjpeg-turbo/lib64/libturbojpeg.so.0\"", lines[1], StringComparison.Ordinal);
 
         string[] run = JsonSerializer.Deserialize<string[]>(lines[3]["RUN ".Length..])!;
         Assert.Equal("/bin/sh", run[0]);
@@ -1255,12 +1280,38 @@ public sealed class StorageEndpointsTests : IAsyncDisposable
         Assert.Contains("dpkg -i /tmp/mirbad-libjpeg-turbo.deb", run[2], StringComparison.Ordinal);
         Assert.Contains("/etc/ld.so.conf.d/zz-mirbad-libjpeg-turbo.conf", run[2], StringComparison.Ordinal);
         Assert.Contains("/opt/libjpeg-turbo/lib64", run[2], StringComparison.Ordinal);
-        Assert.EndsWith("ldconfig; ldconfig -p | grep -F 'libturbojpeg.so.0 '", run[2], StringComparison.Ordinal);
+        // The build fails unless the exact library the ENV names exists.
+        Assert.EndsWith("ldconfig; ldconfig -p | grep -F 'libturbojpeg.so.0 '; test -f /opt/libjpeg-turbo/lib64/libturbojpeg.so.0", run[2], StringComparison.Ordinal);
         Assert.True(run[2].IndexOf("sha256sum -c", StringComparison.Ordinal) < run[2].IndexOf("dpkg -i", StringComparison.Ordinal));
 
         Assert.Equal("c0b8cf74ba68a083008800804c2146a2eb7740d3e7506d6a3fd93a169248ce21", MiaQwen4Engine.LibjpegTurbo["amd64"].Sha256);
         Assert.DoesNotContain("USER", MiaQwen4Engine.OverlayDockerfile("root"), StringComparison.Ordinal);
         Assert.Throws<ImagePullFailedException>(() => MiaQwen4Engine.OverlayDockerfile("app\nRUN id"));
+        Assert.Throws<ImagePullFailedException>(() => MiaQwen4Engine.OverlayDockerfile("app\nRUN id", pinLoader: false));
+
+        // A non-root upstream user is restored before the ENV, which only changes the environment.
+        string[] userLines = MiaQwen4Engine.OverlayDockerfile("tensorfold").TrimEnd('\n').Split('\n');
+        Assert.Equal(["USER 0:0", "USER tensorfold", "ENV TENSORFOLD_LIBTURBOJPEG=/opt/libjpeg-turbo/lib64/libturbojpeg.so.0"],
+            userLines.Where(l => l.StartsWith("USER ", StringComparison.Ordinal) || l.StartsWith("ENV ", StringComparison.Ordinal)).ToArray());
+    }
+
+    // The earlier overlay is identified only by rebuilding its exact Dockerfile, so it must stay byte-identical to the one
+    // the first libjpeg-turbo agent built. Any change here makes upgrades from that overlay fail closed.
+    [Fact]
+    public void EarlierRecipeOverlayIsTheExactFirstLibjpegTurboDockerfile()
+    {
+        const string expected = """
+            FROM tensorfold:mia-upstream-0add00a630ae
+            LABEL io.mirbadllm.recipe="qwen4-35b-fp8-tensorfold-v1" io.mirbadllm.upstream-revision="0add00a630aededaac78fe730b6e8f410280d7b9" io.mirbadllm.overlay="libjpeg-turbo-3.1.4.1" io.mirbadllm.libjpeg-turbo.url="https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/3.1.4.1/libjpeg-turbo-official_3.1.4.1_arm64.deb" io.mirbadllm.libjpeg-turbo.sha256="d3f9d7ddd998758e1850b37153a7904bdcdeb8cf54a782c772780b0bc50dd553"
+            ADD https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/3.1.4.1/libjpeg-turbo-official_3.1.4.1_arm64.deb /tmp/mirbad-libjpeg-turbo.deb
+            USER 0:0
+            RUN ["/bin/sh","-c","set -eu; echo 'd3f9d7ddd998758e1850b37153a7904bdcdeb8cf54a782c772780b0bc50dd553  /tmp/mirbad-libjpeg-turbo.deb' | sha256sum -c -; dpkg -i /tmp/mirbad-libjpeg-turbo.deb; rm -f /tmp/mirbad-libjpeg-turbo.deb; : > /etc/ld.so.conf.d/zz-mirbad-libjpeg-turbo.conf; for d in /opt/libjpeg-turbo/lib64 /opt/libjpeg-turbo/lib; do if [ -d \"$d\" ]; then echo \"$d\" >> /etc/ld.so.conf.d/zz-mirbad-libjpeg-turbo.conf; fi; done; ldconfig; ldconfig -p | grep -F 'libturbojpeg.so.0 '"]
+            USER tensorfold
+
+            """;
+        Assert.Equal(expected.ReplaceLineEndings("\n"), MiaQwen4Engine.OverlayDockerfile("tensorfold", pinLoader: false));
+        Assert.Equal(expected.ReplaceLineEndings("\n").Replace("USER 0:0\n", "", StringComparison.Ordinal).Replace("USER tensorfold\n", "", StringComparison.Ordinal),
+            MiaQwen4Engine.OverlayDockerfile("", pinLoader: false));
     }
 
     [Fact]

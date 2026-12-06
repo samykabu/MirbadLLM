@@ -51,6 +51,11 @@ public sealed class RecipeTests
             caps with { Features = [AgentFeatures.MiaQwen4Build] }, [], [], 100);
         Assert.Contains(unfixed.Requirements, item => item.Item == "Engine image" && item.State == "Agent upgrade required" && item.Blocks);
         Assert.False(unfixed.CanPrepare);
+        // An agent with the first libjpeg-turbo layer leaves TensorFold's loader on Mia's distro path, so it is outdated too.
+        var unpinned = MoveService.CompareRecipe(recipe, recipe.Model, MoveCluster.Target,
+            caps with { Features = [AgentFeatures.MiaQwen4Build, AgentFeatures.MiaQwen4BuildJpeg] }, [], [], 100);
+        Assert.Contains(unpinned.Requirements, item => item.Item == "Engine image" && item.State == "Agent upgrade required" && item.Blocks);
+        Assert.False(unpinned.CanPrepare);
         await master.Moves.InstallRecipeAsync(recipe.Id, MoveCluster.Target, Caller, Ct);
         await master.WaitForMoveEndAsync(recipe.Model.Id);
         var saved = Assert.IsType<ModelDefinition>(await master.Models.GetAsync(recipe.Model.Id, Ct));
@@ -78,8 +83,8 @@ public sealed class RecipeTests
         var onOldAgent = placed with { Id = "qwen4-old-agent", ServedName = "qwen4-old-agent", Placement = new ModelPlacement(MoveCluster.Source) };
         var unplaced = placed with { Id = "qwen4-unplaced", ServedName = "qwen4-unplaced", Placement = null };
 
-        // The DGX runs an agent from before the libjpeg-turbo fix: it still reports the original recipe builder.
-        await using var cluster = await MoveCluster.StartAsync(o => WithTensorFold(o, jpeg: false), o => WithTensorFold(o), [],
+        // The DGX runs an agent from before the loader fix: it reports the first libjpeg-turbo builder but not the loader one.
+        await using var cluster = await MoveCluster.StartAsync(o => WithTensorFold(o, loader: false), o => WithTensorFold(o), [],
             MoveCluster.Model("live", "live-weights"), placed, onOldAgent, unplaced);
         cluster.Dgx.AddFolder("live-weights");
         await using var master = await cluster.StartMasterAsync();
@@ -127,9 +132,11 @@ public sealed class RecipeTests
         Assert.Equal(MoveCluster.Target, again.NodeId);
     }
 
-    private static FakeAgentOptions WithTensorFold(FakeAgentOptions o, bool jpeg = true)
+    private static FakeAgentOptions WithTensorFold(FakeAgentOptions o, bool loader = true)
     {
-        string[] recipeBuilds = jpeg ? [AgentFeatures.MiaQwen4Build, AgentFeatures.MiaQwen4BuildJpeg] : [AgentFeatures.MiaQwen4Build];
+        string[] recipeBuilds = loader
+            ? [AgentFeatures.MiaQwen4Build, AgentFeatures.MiaQwen4BuildJpeg, AgentFeatures.MiaQwen4BuildJpegLoader]
+            : [AgentFeatures.MiaQwen4Build, AgentFeatures.MiaQwen4BuildJpeg];
         return o with
         {
             Features = [.. o.Features, AgentFeatures.DownloadsHfNative, .. recipeBuilds],

@@ -72,6 +72,7 @@ public sealed class StorageCapabilities(
         {
             features.Add(AgentFeatures.MiaQwen4Build);
             features.Add(AgentFeatures.MiaQwen4BuildJpeg);
+            features.Add(AgentFeatures.MiaQwen4BuildJpegLoader);
         }
 
         var mergedImages = current.Images.Concat(found)

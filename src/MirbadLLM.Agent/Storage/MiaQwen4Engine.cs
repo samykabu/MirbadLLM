@@ -45,14 +45,28 @@ internal static class MiaQwen4Engine
     public const string OverlayLabel = "io.mirbadllm.overlay";
     public const string Overlay = "libjpeg-turbo-" + LibjpegTurboVersion;
 
+    /// <summary>
+    /// TensorFold's pinned jpeg.zig dlopens the path in this variable as soon as it is set and only falls back to the
+    /// ldconfig cache when it is unset. Mia's Dockerfile.source sets it to a distro path, so the overlay overrides it
+    /// with the verified library the official package installs.
+    /// </summary>
+    public const string LoaderVariable = "TENSORFOLD_LIBTURBOJPEG";
+    public const string LibturbojpegPath = "/opt/libjpeg-turbo/lib64/libturbojpeg.so.0";
+    public const string LoaderLabel = "io.mirbadllm.libjpeg-turbo.loader";
+
     private static readonly JsonSerializerOptions ExecForm = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     /// <summary>
-    /// The overlay Dockerfile. It inherits Mia's entrypoint, command, environment, working directory and user, adds only
-    /// labels and the verified library, and registers the library with ldconfig so LD_LIBRARY_PATH (and CUDA's
-    /// entries in it) stays exactly as Mia set it.
+    /// The overlay Dockerfile. It inherits Mia's entrypoint, command, working directory and user and every environment
+    /// variable except <see cref="LoaderVariable"/>, adds labels and the verified library, registers the library with
+    /// ldconfig so LD_LIBRARY_PATH (and CUDA's entries in it) stays exactly as Mia set it, and points
+    /// <see cref="LoaderVariable"/> at the verified library.
     /// </summary>
-    public static string OverlayDockerfile(string? baseUser, string arch = Architecture)
+    /// <param name="pinLoader">
+    /// False reproduces, byte for byte, the overlay the first libjpeg-turbo agent built (without the loader variable).
+    /// The agent only builds that variant to recognise an earlier overlay under <see cref="Image"/> by its exact image ID.
+    /// </param>
+    public static string OverlayDockerfile(string? baseUser, string arch = Architecture, bool pinLoader = true)
     {
         var (url, sha256) = LibjpegTurbo[arch];
         const string deb = "/tmp/mirbad-libjpeg-turbo.deb";
@@ -62,20 +76,24 @@ internal static class MiaQwen4Engine
             "dpkg -i " + deb + "; rm -f " + deb + "; " +
             ": > " + conf + "; for d in /opt/libjpeg-turbo/lib64 /opt/libjpeg-turbo/lib; do if [ -d \"$d\" ]; then echo \"$d\" >> " + conf + "; fi; done; " +
             "ldconfig; ldconfig -p | grep -F 'libturbojpeg.so.0 '";
+        if (pinLoader) script += "; test -f " + LibturbojpegPath;
         string user = baseUser?.Trim() ?? "";
         if (user.Any(c => char.IsWhiteSpace(c) || char.IsControl(c)))
             throw new ImagePullFailedException("The upstream image declares an unsupported user.");
         bool switchUser = user is not ("" or "root" or "0" or "0:0" or "root:root");
+        string labels = "LABEL " + RecipeLabel + "=\"" + RecipeId + "\" " + RevisionLabel + "=\"" + Revision + "\" " + OverlayLabel + "=\"" + Overlay + "\" " +
+            "io.mirbadllm.libjpeg-turbo.url=\"" + url + "\" io.mirbadllm.libjpeg-turbo.sha256=\"" + sha256 + "\"";
+        if (pinLoader) labels += " " + LoaderLabel + "=\"" + LibturbojpegPath + "\"";
         var lines = new List<string>
         {
             "FROM " + UpstreamImage,
-            "LABEL " + RecipeLabel + "=\"" + RecipeId + "\" " + RevisionLabel + "=\"" + Revision + "\" " + OverlayLabel + "=\"" + Overlay + "\" " +
-                "io.mirbadllm.libjpeg-turbo.url=\"" + url + "\" io.mirbadllm.libjpeg-turbo.sha256=\"" + sha256 + "\"",
+            labels,
             "ADD " + url + " " + deb,
         };
         if (switchUser) lines.Add("USER 0:0");
         lines.Add("RUN " + JsonSerializer.Serialize(new[] { "/bin/sh", "-c", script }, ExecForm));
         if (switchUser) lines.Add("USER " + user);
+        if (pinLoader) lines.Add("ENV " + LoaderVariable + "=" + LibturbojpegPath);
         return string.Join('\n', lines) + "\n";
     }
 
@@ -121,23 +139,31 @@ public sealed partial class DockerImageClient
             throw new ImagePullFailedException("Docker finished the upstream build but its image is not present.");
 
         // 2. The pinned libjpeg-turbo overlay, built from a generated single-file context.
-        using var context = new ByteArrayContent(OverlayContext(MiaQwen4Engine.OverlayDockerfile(upstream.Config?.User)));
+        string? user = upstream.Config?.User;
+        using var context = new ByteArrayContent(OverlayContext(MiaQwen4Engine.OverlayDockerfile(user)));
         string imageId = await BuildAsync("build?version=2&" + platform + "&dockerfile=Dockerfile", context, progress, ct).ConfigureAwait(false);
 
-        // 3. Assign tensorfold:source to the overlay only when the tag is absent, already names this exact overlay, or
-        //    names the exact upstream image this build just produced (an install from before the overlay). Labels are
-        //    provenance only and never authorise a retag: anyone can build an image that inherits them. Any other image,
-        //    including Mia's build from a different or cache-pruned base, stays tagged and the build fails. Retagging
-        //    never touches a running container, which keeps the image it started with until the next start.
+        // 3. Assign tensorfold:source to the overlay only when the tag is absent, already names this exact overlay, names
+        //    the exact upstream image this build just produced (an install from before the overlay), or names the exact
+        //    image the first libjpeg-turbo overlay (without the loader variable) produces from that same upstream build.
+        //    That earlier overlay is rebuilt only in the last case, and only its image ID counts. Labels are provenance
+        //    only and never authorise a retag: anyone can build an image that inherits them. Any other image, including
+        //    Mia's build from a different or cache-pruned base, stays tagged and the build fails. Retagging never touches
+        //    a running container, which keeps the image it started with until the next start.
         var current = await InspectConfigAsync(MiaQwen4Engine.Image, ct).ConfigureAwait(false);
         if (current is not null)
         {
             if (current.Id == imageId) return;
             if (current.Id != upstreamId)
-                throw new ImagePullFailedException(
-                    $"tensorfold:source already refers to image {current.Id}, which is neither the upstream build {upstreamId} " +
-                    $"nor its {MiaQwen4Engine.Overlay} overlay {imageId}. The tag was left unchanged.");
-            progress(new(0, 0, 0, 0, $"Upgrading tensorfold:source with {MiaQwen4Engine.Overlay}"));
+            {
+                using var earlier = new ByteArrayContent(OverlayContext(MiaQwen4Engine.OverlayDockerfile(user, pinLoader: false)));
+                string earlierId = await BuildAsync("build?version=2&" + platform + "&dockerfile=Dockerfile", earlier, progress, ct).ConfigureAwait(false);
+                if (current.Id != earlierId)
+                    throw new ImagePullFailedException(
+                        $"tensorfold:source already refers to image {current.Id}, which is neither the upstream build {upstreamId}, " +
+                        $"its earlier {MiaQwen4Engine.Overlay} overlay {earlierId}, nor its current overlay {imageId}. The tag was left unchanged.");
+            }
+            progress(new(0, 0, 0, 0, $"Upgrading tensorfold:source with {MiaQwen4Engine.Overlay} and {MiaQwen4Engine.LoaderVariable}"));
         }
         await TagAsync(imageId, "tensorfold", "source", ct).ConfigureAwait(false);
     }
