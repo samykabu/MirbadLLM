@@ -643,6 +643,24 @@ public sealed class HuggingFaceDownloaderTests : IDisposable
         Assert.Equal(1000, clamped!.BytesDownloaded);
     }
 
+    [Theory]
+    [InlineData("dead")]
+    [InlineData("removing")]
+    public async Task GetAsync_HelperTeardownPreservesVerifiedExit(string teardown)
+    {
+        const string folder = "finished";
+        Directory.CreateDirectory(Path.Combine(_modelsRoot, folder));
+        await File.WriteAllBytesAsync(Path.Combine(_modelsRoot, folder, "config.json"), [1]);
+        var listing = ContainerListJson(folder, "exited", "Exited (0) a second ago", 1);
+        var docker = DockerHandlerFor(request => request.Method == HttpMethod.Delete
+            ? new HttpResponseMessage(HttpStatusCode.NoContent)
+            : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(listing) });
+        var downloader = CreateDownloader(docker, HfHandlerReturning(RepoInfoJson));
+        Assert.Equal(DownloadState.Completed, (await downloader.GetAsync(folder))!.State);
+        listing = ContainerListJson(folder, teardown, totalBytes: 1);
+        Assert.Equal(DownloadState.Completed, (await downloader.GetAsync(folder))!.State);
+    }
+
     [Fact]
     public async Task GetAsync_Completed_RemovesTheContainer_AndKeepsReportingCompleted()
     {

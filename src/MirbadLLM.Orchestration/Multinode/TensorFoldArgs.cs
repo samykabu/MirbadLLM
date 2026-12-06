@@ -24,7 +24,8 @@ public static class TensorFoldArgs
             _ => ["--drafter", modelPath],
         };
 
-        return [Binary, "serve", modelPath,
+        // Mia's image provides tensorfold-native as ENTRYPOINT; other profiles supply the binary in CMD.
+        return [.. model.InstallRecipeId is null ? new[] { Binary } : Array.Empty<string>(), "serve", modelPath,
             "--name", model.ServedName, "--host", "0.0.0.0", "--port", port.ToString(CultureInfo.InvariantCulture),
             "--context", model.MaxModelLen.ToString(CultureInfo.InvariantCulture),
             "--parallel", model.MaxNumSeqs.ToString(CultureInfo.InvariantCulture),

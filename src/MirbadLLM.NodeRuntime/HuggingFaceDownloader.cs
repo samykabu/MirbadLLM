@@ -142,7 +142,7 @@ public sealed partial class HuggingFaceDownloader(
     // removed as soon as its outcome is known (so ss-dl-* containers don't pile up), and this map keeps
     // reporting that outcome to pollers afterwards. Lost on a controller restart, which only means a
     // download that finished before the restart is no longer listed.
-    private readonly ConcurrentDictionary<string, DownloadStatus> _finished = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, (string? ContainerId, DownloadStatus Status)> _finished = new(StringComparer.Ordinal);
 
     public Task<DownloadStatus> StartAsync(DownloadRequest request, CancellationToken ct = default) =>
         StartAsync(request, null, ct);
@@ -243,7 +243,7 @@ public sealed partial class HuggingFaceDownloader(
             statuses.Add(await MapAsync(container, ct).ConfigureAwait(false));
         }
 
-        foreach (var finished in _finished.Values)
+        foreach (var (_, finished) in _finished.Values)
         {
             if (!statuses.Any(s => string.Equals(s.Folder, finished.Folder, StringComparison.Ordinal)))
             {
@@ -259,7 +259,7 @@ public sealed partial class HuggingFaceDownloader(
         var container = await FindContainerAsync(folder, ct).ConfigureAwait(false);
         if (container is null)
         {
-            return _finished.TryGetValue(folder, out var finished) ? finished : null;
+            return _finished.TryGetValue(folder, out var finished) ? finished.Status : null;
         }
 
         return await MapAsync(container, ct).ConfigureAwait(false);
@@ -313,6 +313,15 @@ public sealed partial class HuggingFaceDownloader(
         if (container.Labels.TryGetValue(LabelVerifiedHelper, out string? mode))
         {
             return await MapVerifiedAsync(container, folder, repoId, revision, totalBytes, mode, ct).ConfigureAwait(false);
+        }
+
+        // A concurrent poll can see Docker tearing down a helper whose exit status was already recorded.
+        if (container.State is "dead" or "removing" && _finished.TryGetValue(folder, out var finished) &&
+            finished.ContainerId == container.Id)
+        {
+            if (container.State == "dead")
+                await RememberAndRemoveAsync(container.Id, finished.Status, ct).ConfigureAwait(false);
+            return finished.Status;
         }
 
         long bytesDownloaded = ComputeBytesOnDisk(folder);
@@ -380,7 +389,7 @@ public sealed partial class HuggingFaceDownloader(
     /// <summary>Records a finished download's outcome, then removes its helper container (best effort).</summary>
     private async Task RememberAndRemoveAsync(string containerId, DownloadStatus final, CancellationToken ct)
     {
-        _finished[final.Folder] = final;
+        _finished[final.Folder] = (containerId, final);
         _lastSample.TryRemove(final.Folder, out _);
         try
         {
@@ -446,7 +455,7 @@ public sealed partial class HuggingFaceDownloader(
             {
                 var complete = new DownloadStatus(folder, manifest.RepoId, manifest.CommitSha, DownloadState.Completed,
                     manifest.TotalBytes, manifest.TotalBytes, null, null);
-                _finished[folder] = complete;
+                _finished[folder] = (null, complete);
                 return complete;
             }
             manifest = manifest with { Files = verified };
@@ -575,7 +584,7 @@ public sealed partial class HuggingFaceDownloader(
         {
             if (_finished.TryGetValue(folder, out var previous))
             {
-                return previous;
+                return previous.Status;
             }
 
             var current = await FindContainerAsync(folder, ct).ConfigureAwait(false);

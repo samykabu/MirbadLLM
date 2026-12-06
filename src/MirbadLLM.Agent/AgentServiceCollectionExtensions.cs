@@ -795,7 +795,7 @@ internal sealed class DockerCallTimeoutHandler(TimeSpan timeout) : DelegatingHan
         }
 
         string path = uri.AbsolutePath;
-        return path.EndsWith("/images/create", StringComparison.Ordinal)
+        return path.EndsWith("/images/create", StringComparison.Ordinal) || path.EndsWith("/build", StringComparison.Ordinal)
             || (path.EndsWith("/logs", StringComparison.Ordinal) && uri.Query.Contains("follow=true", StringComparison.Ordinal));
     }
 }

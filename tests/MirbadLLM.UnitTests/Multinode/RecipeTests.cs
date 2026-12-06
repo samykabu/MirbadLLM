@@ -14,6 +14,10 @@ public sealed class RecipeTests
     public async Task RecipeInstallAndMoveUseTargetInventoryAndKeepOtherModelsRunning()
     {
         var recipe = InstallRecipe.Find("qwen4-35b-fp8-tensorfold-v1");
+        var command = TensorFoldArgs.Build(recipe.Model with { InstallRecipeId = recipe.Id }, 8000);
+        Assert.Equal("serve", command[0]);
+        Assert.Equal("/models/Qwen4-35B-A3B-FP8", command[1]);
+        Assert.DoesNotContain(TensorFoldArgs.Binary, command);
         Assert.Equal("dflash2", recipe.Model.Speculative!.Method);
         Assert.Equal(2, recipe.Model.Sources.Count);
         Assert.All(recipe.Model.Sources, source => Assert.Matches("^[a-f0-9]{40}$", source.Revision!));
