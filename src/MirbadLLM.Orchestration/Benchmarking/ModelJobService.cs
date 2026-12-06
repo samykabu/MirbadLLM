@@ -443,7 +443,7 @@ public sealed partial class ModelJobService(
             ?? throw new KeyNotFoundException($"Unknown model '{modelId}'.");
         string nodeId = NodeOf(saved);
         ThrowIfBusy(nodeId, JobKind.Benchmark, modelId);
-        ThrowIfUnsupported(saved);
+        if (!ModelCapabilities.RerankEndpoint(saved)) ThrowIfUnsupported(saved);
         var status = await runtime.GetStatusAsync(modelId, ct).ConfigureAwait(false);
         if (status.State != ModelState.Ready)
         {

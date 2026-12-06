@@ -29,7 +29,7 @@ namespace MirbadLLM.Orchestration.Benchmarking;
 /// Requests go to <see cref="BenchmarkTarget.BaseUri"/> through <paramref name="http"/>, or through the client
 /// <paramref name="targets"/> returns for that address (the node's data client to the agent proxy, MN-033).
 /// </summary>
-public sealed class BenchmarkSuite(
+public sealed partial class BenchmarkSuite(
     HttpClient http,
     IMetricsHistory? history,
     BenchmarkSuiteOptions options,
@@ -90,6 +90,7 @@ public sealed class BenchmarkSuite(
         {
             Runtime = settings.Runtime,
             Thinks = NoThinking.Offered(settings),
+            HasRerankEndpoint = ModelCapabilities.RerankEndpoint(settings),
         };
     }
 
@@ -99,6 +100,7 @@ public sealed class BenchmarkSuite(
         switch (target.Pooling)
         {
             case PoolingMode.Reranker:
+                if (target.HasRerankEndpoint) return await RunRerankingAsync(target, progress, ct).ConfigureAwait(false);
                 throw new NotSupportedException(RerankerUnsupported);
             case PoolingMode.Embedding:
                 return await RunEmbeddingsAsync(target, progress, ct).ConfigureAwait(false);
@@ -1475,7 +1477,7 @@ public sealed class BenchmarkSuite(
     // ---------------------------------------------------------------- embeddings (pooling models)
 
     public const string RerankerUnsupported =
-        "Rerankers (score/classify pooling models) can't be benchmarked or tuned yet; only embedding models get the pooling benchmark.";
+        "This deployment needs a configured rerank endpoint for benchmarking. Tuning does not support reranking.";
 
     /// <summary>Words the embedding inputs are built from (deterministic, so every run sends comparable text).</summary>
     private static readonly string[] FillerWords =

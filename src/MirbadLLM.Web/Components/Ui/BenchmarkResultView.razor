@@ -37,7 +37,22 @@
         </p>
     }
 
-    @if (Result.Embeddings is { } emb)
+    @if (Result.Reranking is { } reranking)
+    {
+        var ranked = reranking.Where(r => r.RelevantRank is not null).ToArray();
+        <p>@ranked.Length of @reranking.Count measured requests returned a valid ranking.@(ranked.Length == 0 ? "" : $" Mean reciprocal rank: {UiFormat.Number(ranked.Average(r => 1d / r.RelevantRank!.Value))}.")</p>
+        <table class="data-table">
+            <caption>Reranking trials</caption>
+            <thead><tr><th scope="col">Query</th><th scope="col">Latency</th><th scope="col">Relevant document rank</th></tr></thead>
+            <tbody>
+                @foreach (var trial in reranking)
+                {
+                    <tr><td>@trial.Query</td><td>@(trial.Seconds is { } seconds ? UiFormat.Duration(TimeSpan.FromSeconds(seconds)) : "—")</td><td>@(trial.Error ?? trial.RelevantRank?.ToString(CultureInfo.CurrentCulture))</td></tr>
+                }
+            </tbody>
+        </table>
+    }
+    else if (Result.Embeddings is { } emb)
     {
         <div class="panel--scroll-x">
             <table class="data-table data-table--stack" data-testid="@($"{TestId}-embeddings")">

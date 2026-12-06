@@ -12,6 +12,9 @@ public static class TuningSupport
     public static string? RefusalFor(ModelDefinition model)
     {
         ArgumentNullException.ThrowIfNull(model);
+        var task = ModelCapabilities.Task(model).Task;
+        if (task == ModelTask.Reranking) return BenchmarkSuite.RerankerUnsupported;
+        if (task == ModelTask.Planner) return "Planner models do not serve a benchmarkable inference task.";
         if (model.Runtime == RuntimeKind.Vllm || LlamaCppTuning.Applies(model) || SmallRuntimeTuning.Applies(model))
         {
             return null;
