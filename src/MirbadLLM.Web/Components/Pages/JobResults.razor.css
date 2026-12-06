@@ -64,6 +64,13 @@
 .kv-row--button { width: 100%; background: none; border-width: 0 0 1px; color: inherit; text-align: left; cursor: pointer; }
 .kv-row--button.is-on { background: var(--ss-accent-subtle); }
 .trial-detail { display: grid; gap: var(--ss-sp-2); padding: var(--ss-sp-2) 0; border-top: 1px solid var(--ss-border); }
+/* Focus targets for the narrow-layout jump; focusing scrolls instantly, so reduced motion needs nothing more. */
+.jobs-inspector, .trial-detail { scroll-margin-top: var(--ss-sp-4); }
+.jobs-inspector:focus, .trial-detail:focus { outline: none; }
+.jobs-inspector:focus-visible, .trial-detail:focus-visible { outline: 2px solid var(--ss-focus); outline-offset: 2px; }
+.job-jump { display: none; grid-column: 1 / -1; justify-self: start; font: 500 0.75rem var(--ss-font-sans); padding: 2px 8px;
+    border: 1px solid var(--ss-accent); border-radius: var(--ss-radius-sm); background: var(--ss-panel); color: var(--ss-accent-text); cursor: pointer; }
+.job-jump:focus-visible { outline: 2px solid var(--ss-focus); outline-offset: 2px; }
 .small { font-size: 0.75rem; }
 .note { font-size: 0.8125rem; padding: var(--ss-sp-2); border-left: 3px solid var(--ss-accent); background: var(--ss-accent-subtle); }
 .note--plain { border-color: var(--ss-text); background: var(--ss-page); }
@@ -71,9 +78,17 @@
 @media (max-width: 75rem) {
     .jobs-grid { grid-template-columns: 13rem minmax(0, 1fr); }
     .jobs-inspector { grid-column: 1 / -1; position: static; max-height: none; }
+    /* The inspector now sits below every deployment: offer the jump next to the selection. */
+    .job-jump { display: inline-block; }
 }
 @media (max-width: 48rem) {
     .jobs-grid { grid-template-columns: minmax(0, 1fr); }
     .job-scenario { grid-template-columns: minmax(0, 1fr); }
     .job-median { text-align: left; }
+    /* Stack identity above the tracks so the served name gets the full width instead of one letter per line. */
+    .job-model > summary { grid-template-columns: minmax(0, 1fr); }
+    .job-model-id { min-width: 0; }
+    .job-model-id code { display: block; overflow-wrap: anywhere; word-break: normal; }
+    .job-tracks { min-width: 0; gap: var(--ss-sp-2) var(--ss-sp-3); }
+    .job-track ol { flex-wrap: wrap; }
 }

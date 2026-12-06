@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -84,8 +85,9 @@ public static class PublicationEvidence
                     p.CacheVerified,
                     WarmArm = p.CacheVerified switch { true => "cache-verified", false => "cache-not-observed", null => "repeat-cache-unverified" },
                     // End to end: the client's time to first token includes queueing and the network, not only the engine's prefill.
-                    EffectiveColdTokS = p.PromptTokens is { } tokens && p.ColdTtftMedian is > 0 and var cold ? tokens / cold : (double?)null,
-                    EffectiveRateBasis = "prompt tokens ÷ median cold time to first token (end to end)",
+                    // A rate is published only when every completed cold arm reported its prompt tokens; otherwise the basis says why not.
+                    EffectiveColdTokS = p.UnreportedUsagePairs == 0 && p.PromptTokens is { } tokens && p.ColdTtftMedian is > 0 and var cold ? tokens / cold : (double?)null,
+                    EffectiveRateBasis = RateBasis(p),
                 }),
             });
         if (options.Coverage)
@@ -159,12 +161,32 @@ public static class PublicationEvidence
         return trial.Sample is null && trial.Error?.StartsWith("Skipped", StringComparison.Ordinal) == true;
     }
 
-    private static Dictionary<string, int>? Merge(IEnumerable<IReadOnlyDictionary<string, int>?> counts)
+    internal static string RateBasis(PrefillSweepPoint point) =>
+        point.CompletedColdPairs == 0 ? "unavailable: no cold pair produced a first token"
+        : point.UnreportedUsagePairs == point.CompletedColdPairs ? "unavailable: the server reported no prompt token usage"
+        : point.UnreportedUsagePairs > 0
+            ? $"unavailable: prompt token usage missing for {point.UnreportedUsagePairs.ToString(CultureInfo.InvariantCulture)} of {point.CompletedColdPairs.ToString(CultureInfo.InvariantCulture)} completed pairs"
+        : "prompt tokens ÷ median cold time to first token (end to end)";
+
+    /// <summary>
+    /// Finish reasons published as-is: the OpenAI-compatible set. Anything else a server reports (a custom string, a
+    /// stop sequence echoed back, an engine-specific code) is only counted, under <see cref="OtherFinishReason"/>.
+    /// </summary>
+    public static readonly IReadOnlySet<string> PublicFinishReasons =
+        new HashSet<string>(["stop", "length", "tool_calls", "content_filter"], StringComparer.Ordinal);
+
+    public const string OtherFinishReason = "other";
+
+    internal static Dictionary<string, int>? Merge(IEnumerable<IReadOnlyDictionary<string, int>?> counts)
     {
         var merged = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var count in counts.OfType<IReadOnlyDictionary<string, int>>())
-            foreach (var (reason, n) in count.Where(c => c.Key.Length is > 0 and <= 32 && c.Key.All(ch => ch is '_' or (>= 'a' and <= 'z'))))
-                merged[reason] = merged.GetValueOrDefault(reason) + n;
+            foreach (var (reason, n) in count)
+            {
+                if (n <= 0) continue;
+                string key = PublicFinishReasons.Contains(reason) ? reason : OtherFinishReason;
+                merged[key] = merged.GetValueOrDefault(key) + n;
+            }
         return merged.Count == 0 ? null : merged;
     }
 

@@ -71,6 +71,12 @@ public sealed class WorkloadSuiteTests
 
         private readonly HashSet<string> _seen = new(StringComparer.Ordinal);
 
+        /// <summary>Streams matching this end with only a finish chunk and usage: no content delta, so no first token.</summary>
+        public Func<string, bool> FinishOnly { get; set; } = _ => false;
+
+        /// <summary>Streams matching this end without a usage chunk.</summary>
+        public Func<string, bool> OmitUsage { get; set; } = _ => false;
+
         public List<string> Bodies(Func<JsonElement, bool> where)
         {
             lock (_gate)
@@ -142,9 +148,16 @@ public sealed class WorkloadSuiteTests
                 }
 
                 var sse = new StringBuilder();
-                for (int i = 0; i < tokens; i++)
+                if (FinishOnly(body))
                 {
-                    sse.Append("data: {\"choices\":[{\"delta\":{\"content\":\"t\"}}]}\n\n");
+                    sse.Append("data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"length\"}]}\n\n");
+                }
+                else
+                {
+                    for (int i = 0; i < tokens; i++)
+                    {
+                        sse.Append("data: {\"choices\":[{\"delta\":{\"content\":\"t\"}}]}\n\n");
+                    }
                 }
 
                 string cached = "";
@@ -159,7 +172,11 @@ public sealed class WorkloadSuiteTests
                     cached = string.Create(CultureInfo.InvariantCulture, $",\"prompt_tokens_details\":{{\"cached_tokens\":{(repeat ? promptChars / 4 : 0)}}}");
                 }
 
-                sse.Append(CultureInfo.InvariantCulture, $"data: {{\"choices\":[],\"usage\":{{\"prompt_tokens\":{promptChars / 4},\"completion_tokens\":{tokens}{cached}}}}}\n\n");
+                if (!OmitUsage(body))
+                {
+                    sse.Append(CultureInfo.InvariantCulture, $"data: {{\"choices\":[],\"usage\":{{\"prompt_tokens\":{promptChars / 4},\"completion_tokens\":{tokens}{cached}}}}}\n\n");
+                }
+
                 sse.Append("data: [DONE]\n\n");
                 return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(sse.ToString(), Encoding.UTF8, "text/event-stream") };
             }
@@ -234,6 +251,129 @@ public sealed class WorkloadSuiteTests
             Assert.True(p.CacheVerified);
             Assert.All(p.Pairs, pair => Assert.True(pair.WarmCachedTokens > 0));
         });
+    }
+
+    /// <summary>Sweep-sized one-token streams: 4K and 16K targets, told apart from each other by prompt size.</summary>
+    private static int SweepTokens(string body)
+    {
+        var root = JsonDocument.Parse(body).RootElement;
+        if (!IsStream(root) || root.GetProperty("max_tokens").GetInt32() != 1) return 0;
+        int tokens = root.GetProperty("messages").EnumerateArray().Sum(m => m.GetProperty("content").GetString()!.Length) / 4;
+        return tokens is > 1000 and < 8000 ? 4_096 : tokens >= 8000 ? 16_384 : 0;
+    }
+
+    [Fact]
+    public async Task PrefillSweep_AFinishOnlyStreamIsAnIncompleteArm_NeverTimedByItsTotalElapsed()
+    {
+        // 4K: every stream ends with a finish chunk and no content delta. 16K: only the repeat (warm) does.
+        var sent = new HashSet<string>(StringComparer.Ordinal);
+        var vllm = new FakeVllm
+        {
+            FinishOnly = body =>
+            {
+                int size = SweepTokens(body);
+                bool repeat;
+                lock (sent)
+                {
+                    repeat = !sent.Add(body);
+                }
+
+                return size == 4_096 || (size == 16_384 && repeat);
+            },
+        };
+        var target = Target(TuningGoal.InteractiveChat) with { PrefillSweep = true };
+
+        var result = await Suite(vllm).RunAsync(target, null, TestContext.Current.CancellationToken);
+
+        var points = result.PrefillSweep!.Points.ToDictionary(p => p.TargetTokens);
+        var small = points[4_096];
+        Assert.Equal(2, small.Errors);
+        Assert.All(small.Pairs, pair =>
+        {
+            Assert.Null(pair.ColdTtftSeconds);
+            Assert.Null(pair.WarmTtftSeconds);
+            Assert.Equal("cold incomplete: no first token", pair.Error);
+        });
+        Assert.Null(small.ColdTtftMedian);
+        Assert.Equal(0, small.CompletedColdPairs);
+
+        var large = points[16_384];
+        Assert.Equal(2, large.Errors);
+        Assert.All(large.Pairs, pair =>
+        {
+            Assert.NotNull(pair.ColdTtftSeconds);
+            Assert.Null(pair.WarmTtftSeconds);
+            Assert.Null(pair.WarmCachedTokens);
+            Assert.Equal("warm incomplete: no first token", pair.Error);
+        });
+        Assert.Null(large.WarmTtftMedian);
+        Assert.Null(large.CacheVerified); // no completed repeat: nothing verified, nothing disproved
+        Assert.Equal("unavailable: no cold pair produced a first token", PublicationEvidence.RateBasis(small));
+    }
+
+    [Fact]
+    public async Task PrefillSweep_WithUsageMissingOnSomePairs_PublishesNoEffectiveRate_AndKeepsTheCacheReadingPartial()
+    {
+        // The first cold 4K request reports no usage (no prompt tokens and no cache counter); everything else does.
+        int omitted = 0;
+        var vllm = new FakeVllm
+        {
+            ReportCachedTokens = true,
+            OmitUsage = body => SweepTokens(body) == 4_096 && Interlocked.CompareExchange(ref omitted, 1, 0) == 0,
+        };
+        var target = Target(TuningGoal.InteractiveChat) with { PrefillSweep = true };
+
+        var result = await Suite(vllm).RunAsync(target, null, TestContext.Current.CancellationToken);
+
+        var small = result.PrefillSweep!.Points.Single(p => p.TargetTokens == 4_096);
+        Assert.Equal(0, small.Errors);
+        Assert.Equal(1, small.UnreportedUsagePairs);
+        Assert.Equal(2, small.CompletedColdPairs);
+        Assert.Equal("unavailable: prompt token usage missing for 1 of 2 completed pairs", PublicationEvidence.RateBasis(small));
+
+        var large = result.PrefillSweep.Points.Single(p => p.TargetTokens == 16_384);
+        Assert.Equal(0, large.UnreportedUsagePairs);
+        Assert.True(large.CacheVerified);
+        Assert.Equal("prompt tokens ÷ median cold time to first token (end to end)", PublicationEvidence.RateBasis(large));
+
+        // Partially present cache counters: one repeat reported none, so the warm arm is neither verified nor disproved.
+        var partial = new PrefillSweepPoint(4_096,
+        [
+            new PrefillPair(4_000, 0.4, 0.1, 4_000),
+            new PrefillPair(4_000, 0.4, 0.1, null),
+        ]);
+        Assert.Null(partial.CacheVerified);
+        Assert.Equal("Repeat, cache unverified", partial.WarmLabel);
+    }
+
+    [Fact]
+    public void A_warm_hit_needs_ninety_percent_of_the_prompt_cached_and_template_overlap_never_counts()
+    {
+        static PrefillSweepPoint Point(params PrefillPair[] pairs) => new(4_096, pairs);
+
+        // At or above 90 % of the reported prompt: verified.
+        Assert.True(Point(new PrefillPair(4_000, 0.4, 0.1, 3_600, ColdCachedTokens: 0), new PrefillPair(4_000, 0.4, 0.1, 4_000)).CacheVerified);
+
+        // A static chat-template prefix reused by every request (cold and warm both report ~40 cached): no hit.
+        var template = Point(new PrefillPair(4_000, 0.4, 0.39, 40, ColdCachedTokens: 40), new PrefillPair(4_000, 0.4, 0.39, 40, ColdCachedTokens: 40));
+        Assert.False(template.CacheVerified);
+        Assert.Equal("Repeat, cache hit not observed", template.WarmLabel);
+
+        // Just under the threshold is not verified either.
+        Assert.False(Point(new PrefillPair(4_000, 0.4, 0.2, 3_599)).CacheVerified);
+
+        // A cold arm that was already mostly cached is no cold baseline: unknown, not verified.
+        Assert.Null(Point(new PrefillPair(4_000, 0.1, 0.1, 4_000, ColdCachedTokens: 3_900)).CacheVerified);
+
+        // No prompt size reported: the coverage cannot be judged.
+        Assert.Null(Point(new PrefillPair(null, 0.4, 0.1, 4_000)).CacheVerified);
+
+        // One short repeat with complete counters beside an unknown one: still incomplete evidence, so null.
+        Assert.Null(Point(new PrefillPair(4_000, 0.4, 0.3, 100), new PrefillPair(4_000, 0.4, 0.1, null)).CacheVerified);
+
+        // The cold cached count is private: absent from the record when not reported, present when it was.
+        Assert.DoesNotContain("coldCachedTokens", JsonSerializer.Serialize(new PrefillPair(4_000, 0.4, 0.1, 4_000), BenchmarkStore.JsonOptions), StringComparison.Ordinal);
+        Assert.Contains("\"coldCachedTokens\":40", JsonSerializer.Serialize(new PrefillPair(4_000, 0.4, 0.1, 4_000, ColdCachedTokens: 40), BenchmarkStore.JsonOptions), StringComparison.Ordinal);
     }
 
     [Fact]

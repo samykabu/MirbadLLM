@@ -27,12 +27,14 @@
     @if (_loading.Count > 0) { <p role="status">Preparing selected inputs…</p> }
     else
     {
-        <AlmanacSubmit AllowRevisions="true" @key="(_output,_files,_family,_checks,InputKey,_shareRatings,_shareComments,_conclusion,_evidence)" Source="@PublicationSource" Json="@BenchmarkPublicationPreview.WithFamily(ScenarioPublication.Preview(Run, Trial, _output, _files, new ScenarioEvidenceOptions(_evidence, _evidence), _shared.Values.ToArray(), _checks, PublicReview, _conclusion), _family)" />
+        <AlmanacSubmit AllowRevisions="true" PublicationChanged="PublicationChanged" @key="(_output,_files,_family,_checks,InputKey,_shareRatings,_shareComments,_conclusion,_evidence)" Source="@PublicationSource" Json="@BenchmarkPublicationPreview.WithFamily(ScenarioPublication.Preview(Run, Trial, _output, _files, new ScenarioEvidenceOptions(_evidence, _evidence), _shared.Values.ToArray(), _checks, PublicReview, _conclusion), _family)" />
     }
 }
 @code {
     [Parameter, EditorRequired] public ScenarioExecution Run { get; set; } = default!;
     [Parameter, EditorRequired] public ScenarioTrial Trial { get; set; } = default!;
+    /// <summary>Raised after a publish, status check or withdrawal; every sharing option stays off until ticked.</summary>
+    [Parameter] public EventCallback PublicationChanged { get; set; }
     private bool _checks, _open, _output, _files, _evidence;
     private string? _zip, _family, _conclusion;
     private IReadOnlyList<ScenarioFile> _entries = [];

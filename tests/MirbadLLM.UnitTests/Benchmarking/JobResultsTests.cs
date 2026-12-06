@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Bunit;
+using Microsoft.AspNetCore.Components.Web;
 using TestContext = Xunit.TestContext;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -112,6 +113,35 @@ public sealed class JobResultsTests : IDisposable
         Assert.Equal(RestorationState.NotNeeded, group.Models[1].Restoration); // node-b was never touched
         Assert.Equal(0, group.RestoredModels);
         Assert.Equal(1, group.SettledModels);
+        Assert.Equal(1, group.UnchangedModels);
+    }
+
+    [Fact]
+    public void A_partial_recovery_never_reads_restored_for_deployments_it_did_not_verify()
+    {
+        // Another deployment on node-a needs recovery; alpha was touched but is not listed as unverified.
+        var partial = Job("Completed", "Recovery required", roster: new ScenarioRoster([Alpha], [Alpha], ["alpha"], ["gamma"]));
+        var group = Assert.Single(Build([partial], [], running: false));
+
+        var alpha = group.Models[0];
+        Assert.Equal(RestorationState.Settled, alpha.Restoration); // not verified: never shown as restored
+        Assert.Contains("not verified", alpha.RestorationNote, StringComparison.Ordinal);
+        Assert.Equal(0, group.RestoredModels);
+        Assert.Equal(1, group.UnchangedModels); // beta was never reached: unchanged, not restored
+        Assert.Equal(2, group.SettledModels);
+        Assert.Equal(JobOutcomeState.Attention, group.State);
+
+        // Untouched and not unverified: nothing to restore, counted as unchanged.
+        var untouched = Job("Completed", "Recovery required", roster: new ScenarioRoster([Alpha], [Alpha], [], ["gamma"]));
+        var other = Assert.Single(Build([untouched], [], running: false));
+        Assert.Equal(RestorationState.NotNeeded, other.Models[0].Restoration);
+        Assert.Equal(0, other.RestoredModels);
+        Assert.Equal(2, other.UnchangedModels);
+
+        // Only a verified restoration counts as restored.
+        var verified = Assert.Single(Build([Job("Completed", "Verified")], [], running: false));
+        Assert.Equal(1, verified.RestoredModels);
+        Assert.Equal(1, verified.UnchangedModels);
     }
 
     [Fact]
@@ -134,6 +164,12 @@ public sealed class JobResultsTests : IDisposable
         Assert.Equal(9, queued.Cells.Count);
         Assert.Equal([4096, 16384, 65536], queued.Cells.Select(c => c.Window).Distinct());
         Assert.All(queued.Cells, c => Assert.Equal(TrialCellState.Queued, c.State));
+        Assert.All(queued.Windows, w => Assert.Equal(3, w.Planned));
+
+        // The same plan without the suite protocol keeps its custom windows (8192, one trial): the fallback is not the catalog.
+        var custom = preset with { Plan = preset.Plan with { PresetProtocol = false } };
+        var fallback = BenchmarkJobResults.Build([custom], [], [policy], [], _ => true, _ => false)[0].Models.Single().Scenarios.Single();
+        Assert.Equal([(8192, 1)], fallback.Cells.Select(c => (c.Window, c.Repetition)));
     }
 
     [Fact]
@@ -174,6 +210,81 @@ public sealed class JobResultsTests : IDisposable
         Assert.Equal(publication, withdrawn.PublicationId);
         Assert.Equal(0, Build([job], [run], false, [withdrawn])[0].Models[0].PublishedTrials);
         Assert.Null(new PublicationRecord("benchmark\nalpha\n20260101T000000Z", publication, DateTimeOffset.UtcNow).ScenarioTrial);
+    }
+
+    [Fact]
+    public async Task A_withdrawal_or_stale_check_never_marks_a_newer_publication_withdrawn()
+    {
+        var store = new BenchmarkStore(Options.Create(new MirbadLLMOptions { DataPath = _dataPath }));
+        var ct = TestContext.Current.CancellationToken;
+        string source = $"scenario/{Guid.NewGuid()}/4096/1/False/False";
+        var older = Guid.NewGuid();
+        var newer = Guid.NewGuid();
+        var t0 = DateTimeOffset.UtcNow.AddMinutes(-10);
+
+        // The older publication is withdrawn on the portal while a newer revision was recorded locally meanwhile.
+        await store.RecordPublicationAsync(source, older, t0, ct);
+        await store.RecordPublicationAsync(source, newer, t0.AddMinutes(1), ct);
+        Assert.False(await store.RecordWithdrawalAsync(source, older, t0.AddMinutes(2), ct));
+        var kept = await store.PublicationAsync(source, ct);
+        Assert.True(kept!.Active);
+        Assert.Equal(newer, kept.PublicationId);
+
+        // A status check that started before the newer record cannot prove it gone: the local record is kept.
+        Assert.Equal(PublicationReconcile.Superseded, await store.ReconcilePublicationAsync(source, null, t0.AddSeconds(30), t0.AddMinutes(3), ct));
+        Assert.True((await store.PublicationAsync(source, ct))!.Active);
+
+        // A check that started after the last local change applies, and the matching withdrawal marks it.
+        Assert.Equal(PublicationReconcile.Applied, await store.ReconcilePublicationAsync(source, newer, t0.AddMinutes(4), t0.AddMinutes(4), ct));
+        Assert.True(await store.RecordWithdrawalAsync(source, newer, t0.AddMinutes(5), ct));
+        Assert.False((await store.PublicationAsync(source, ct))!.Active);
+
+        // Overlapping writers on one source serialize: the final record is one of them, intact and readable.
+        var ids = Enumerable.Range(0, 16).Select(_ => Guid.NewGuid()).ToList();
+        await Task.WhenAll(ids.Select((id, i) => i % 2 == 0
+            ? store.RecordPublicationAsync(source, id, t0.AddMinutes(10 + i), ct)
+            : store.RecordWithdrawalAsync(source, ids[i - 1], t0.AddMinutes(10 + i), ct)));
+        var last = Assert.Single(await store.PublicationsAsync(ct), p => p.Source == source);
+        Assert.Contains(last.PublicationId, ids);
+    }
+
+    [Fact]
+    public void A_job_saved_running_without_a_live_runner_reads_interrupted_not_running()
+    {
+        var job = Job("Running", "Pending");
+        var run = Execution(job.Id, Alpha, First, [Ok(4096, 1)]); // never finished
+
+        var group = Assert.Single(Build([job], [run], running: false));
+
+        Assert.True(group.Stale);
+        Assert.Equal(JobOutcomeState.Attention, group.State);
+        Assert.Equal("Interrupted", group.Models[0].Scenarios[0].Outcome);
+        Assert.DoesNotContain(group.Models.SelectMany(m => m.Scenarios).SelectMany(s => s.Cells),
+            c => c.State is TrialCellState.Running or TrialCellState.Queued);
+        Assert.Equal(RestorationState.Failed, group.Models[0].Restoration); // restoration was pending: unverified, not "in progress"
+        Assert.Contains("interrupted", group.Models[0].RestorationNote, StringComparison.Ordinal);
+        Assert.Equal(RestorationState.NotNeeded, group.Models[1].Restoration); // node-b was never reached
+        Assert.Equal(0, group.RestoredModels);
+
+        // Queued and never started: interrupted too, nothing touched.
+        var queued = Assert.Single(Build([Job("Queued", "No changes", node: null)], [], running: false));
+        Assert.True(queued.Stale);
+        Assert.All(queued.Models, m => Assert.Equal(RestorationState.NotNeeded, m.Restoration));
+        Assert.All(queued.Models.SelectMany(m => m.Scenarios).SelectMany(s => s.Cells), c => Assert.Equal(TrialCellState.NotRun, c.State));
+
+        // A live runner makes the same record running again.
+        Assert.False(Assert.Single(Build([job], [run], running: true)).Stale);
+    }
+
+    [Fact]
+    public void An_unload_request_alone_is_not_reported_as_a_successful_unload()
+    {
+        var sweep = new ScenarioExecution(Guid.NewGuid(), First, Alpha, DateTimeOffset.UtcNow, [Ok(4096, 1)], "Completed", DateTimeOffset.UtcNow,
+            UnloadAfterJob: true);
+        var model = Assert.Single(Build([], [sweep], running: false)).Models.Single();
+        Assert.Equal(RestorationState.Clear, model.Restoration);
+        Assert.DoesNotContain("was unloaded", model.RestorationNote, StringComparison.Ordinal);
+        Assert.Contains("not recorded", model.RestorationNote, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -327,14 +438,31 @@ public sealed class JobResultsTests : IDisposable
         Assert.Contains("4K·1 117", chip.TextContent, StringComparison.Ordinal);
         Assert.Contains("not run", page.Find($"[data-testid=trial-{run.Id:N}-8192-1]").TextContent, StringComparison.Ordinal);
 
-        chip.Click();
+        // Click the element as rendered now (not a possibly stale reference) and wait for the navigation it triggers.
+        await page.Find($"[data-testid=trial-{run.Id:N}-4096-1]").ClickAsync(new MouseEventArgs());
         var nav = ctx.Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>();
-        Assert.Contains("trial=4096-1", nav.Uri, StringComparison.Ordinal);
+        page.WaitForAssertion(() => Assert.Contains("trial=4096-1", nav.Uri, StringComparison.Ordinal));
         page.WaitForAssertion(() => Assert.Contains("3.5 s", page.Find("[data-testid=trial-detail]").TextContent, StringComparison.Ordinal));
         Assert.Contains("Share this trial", page.Find("[data-testid=trial-detail]").TextContent, StringComparison.Ordinal);
-        Assert.Contains("private", page.Find("[data-testid=trial-detail]").TextContent, StringComparison.Ordinal);
+        // No active ledger row is reported as exactly that, never as proof the trial stayed private.
+        Assert.Contains("No publication recorded here", page.Find("[data-testid=trial-publication]").TextContent, StringComparison.Ordinal);
+        Assert.DoesNotContain("private", page.Find("[data-testid=trial-publication]").TextContent, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("No publication recorded here", page.Find("[data-testid=publication-none-alpha]").TextContent.Trim());
 
-        page.Find("[data-testid=job-standalone]").Click();
+        // Narrow layouts: a keyboard-reachable control next to the selection moves focus to the trial detail.
+        var jump = page.Find("[data-testid=jump-to-selection]");
+        Assert.Contains("Show selected trial details", jump.TextContent, StringComparison.Ordinal);
+        Assert.Equal("trial-detail", page.Find("[data-testid=trial-detail]").GetAttribute("id"));
+        Assert.Equal("-1", page.Find("[data-testid=trial-detail]").GetAttribute("tabindex"));
+        await jump.ClickAsync(new MouseEventArgs());
+        Assert.Contains(ctx.JSInterop.Invocations, i => i.Identifier.Contains("focus", StringComparison.OrdinalIgnoreCase));
+
+        // Every sharing option starts unticked.
+        await page.Find("[data-testid=trial-detail] button[aria-expanded]").ClickAsync(new MouseEventArgs());
+        page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll("[data-testid=trial-detail] input[type=checkbox]")));
+        Assert.All(page.FindAll("[data-testid=trial-detail] input[type=checkbox]"), box => Assert.False(box.HasAttribute("checked")));
+
+        await page.Find("[data-testid=job-standalone]").ClickAsync(new MouseEventArgs());
         page.WaitForAssertion(() => Assert.Contains("Beta 4B", page.Find("[data-testid=jobs-tree]").TextContent, StringComparison.Ordinal));
     }
 }

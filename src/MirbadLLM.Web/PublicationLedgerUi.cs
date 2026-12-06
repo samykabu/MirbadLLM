@@ -18,24 +18,28 @@ public static class PublicationLedgerUi
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Log(services, ex); }
     }
 
-    /// <summary>A status check or a withdrawal: <paramref name="active"/> is the portal's current answer.</summary>
-    public static async Task ReconcileAsync(IServiceProvider services, string source, Guid? active)
+    /// <summary>
+    /// A status check that started at <paramref name="checkedSince"/>: <paramref name="active"/> is the portal's answer
+    /// for this source. Returns null when nothing could be recorded (no store, or the write failed) and
+    /// <see cref="PublicationReconcile.Superseded"/> when a publish or withdrawal recorded meanwhile makes the check stale.
+    /// </summary>
+    public static async Task<PublicationReconcile?> ReconcileAsync(IServiceProvider services, string source, Guid? active, DateTimeOffset checkedSince)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        if (services.GetService<BenchmarkStore>() is not { } store) return null;
+        try { return await store.ReconcilePublicationAsync(source, active, checkedSince, TimeProvider.System.GetUtcNow()).ConfigureAwait(false); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Log(services, ex); return null; }
+    }
+
+    /// <summary>
+    /// A confirmed withdrawal of <paramref name="publicationId"/>: only that publication's record is marked withdrawn, so a
+    /// newer publication recorded for the same source in the meantime stays active.
+    /// </summary>
+    public static async Task WithdrawnAsync(IServiceProvider services, string source, Guid publicationId)
     {
         ArgumentNullException.ThrowIfNull(services);
         if (services.GetService<BenchmarkStore>() is not { } store) return;
-        try
-        {
-            var now = TimeProvider.System.GetUtcNow();
-            if (active is { } id)
-            {
-                var known = (await store.PublicationsAsync().ConfigureAwait(false)).FirstOrDefault(p => p.Source == source && p.Active);
-                if (known?.PublicationId != id) await store.RecordPublicationAsync(source, id, now).ConfigureAwait(false);
-            }
-            else
-            {
-                await store.RecordWithdrawalAsync(source, now).ConfigureAwait(false);
-            }
-        }
+        try { await store.RecordWithdrawalAsync(source, publicationId, TimeProvider.System.GetUtcNow()).ConfigureAwait(false); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Log(services, ex); }
     }
 

@@ -44,6 +44,9 @@ public sealed record JobGroup(string Key, ScenarioJob? Job, DateTimeOffset Start
     JobOutcomeState State, IReadOnlyList<ModelGroup> Models)
 {
     public bool Standalone => Job is null;
+
+    /// <summary>Saved as queued or running, but no runner is live: shown as interrupted until recovery proves otherwise.</summary>
+    public bool Stale { get; init; }
     public int TrialsDone => Models.Sum(m => m.CompletedTrials);
     public int TrialsTotal => Models.Sum(m => m.Scenarios.Sum(s => s.Cells.Count));
     /// <summary>Deployments with nothing pending or failed: restored, settled, handed over, untouched or with nothing to restore.</summary>
@@ -51,6 +54,9 @@ public sealed record JobGroup(string Key, ScenarioJob? Job, DateTimeOffset Start
 
     /// <summary>Deployments whose serving state the records show as restored and verified.</summary>
     public int RestoredModels => Models.Count(m => m.Restoration == RestorationState.Restored);
+
+    /// <summary>Deployments the job never changed (or never reached): nothing to restore, so not counted as restored.</summary>
+    public int UnchangedModels => Models.Count(m => m.Restoration is RestorationState.NotNeeded or RestorationState.Clear);
     public int PublishedModels => Models.Count(m => m.PublishedTrials > 0);
 }
 
@@ -92,7 +98,10 @@ public static class BenchmarkJobResults
     private static JobGroup BuildJob(ScenarioJob job, List<ScenarioExecution> runs, Dictionary<Guid, ScenarioRevision> revisions,
         HashSet<(Guid, int, int)> published, bool running, IReadOnlyDictionary<string, ModelDefinition> models)
     {
-        bool active = running || (job.Evaluation is "Queued" or "Running" && job.Restoration is not "Recovery required");
+        // Only a live runner makes a job active. A record saved as Queued or Running without one (controller restart,
+        // crash) reads as interrupted until recovery resumes it and the runner proves it live.
+        bool active = running;
+        bool stale = !running && job.Evaluation is "Queued" or "Running";
         var modelIds = job.Plan.ModelIds.Concat(runs.Select(r => r.Model.Id)).Distinct(StringComparer.Ordinal).ToList();
         var revisionOrder = job.Plan.Revisions.Concat(runs.Select(r => r.Scenario.Revision)).Distinct().ToList();
 
@@ -115,7 +124,8 @@ public static class BenchmarkJobResults
                 {
                     var state = active ? TrialCellState.Queued : TrialCellState.NotRun;
                     var cells = plannedWindows.SelectMany(w => Enumerable.Range(1, plannedReps).Select(r =>
-                        new TrialCell(w, r, state, null, active ? null : "The job stopped before this trial.", false))).ToList();
+                        new TrialCell(w, r, state, null, active ? null
+                            : stale ? "No live runner: the job was interrupted before this trial." : "The job stopped before this trial.", false))).ToList();
                     scenarios.Add(new ScenarioGroup($"{modelId}|{revision:N}", revision, title, null, active ? "Queued" : "Not run", cells, Summaries(cells, plannedReps, queued: active)));
                     continue;
                 }
@@ -128,17 +138,39 @@ public static class BenchmarkJobResults
                 }
             }
 
-            var (restoration, note) = JobRestoration(job, modelId, node, active);
+            var (restoration, note) = stale ? StaleRestoration(job, modelId, node) : JobRestoration(job, modelId, node, active);
             result.Add(new ModelGroup(modelId, definition?.ServedName ?? modelId, node, definition?.Runtime, restoration, note, scenarios));
         }
 
         var state2 = active ? JobOutcomeState.Running
-            : job.Evaluation is "Failed" or "Cancelled" or "Interrupted" or "Partial" || job.Restoration == "Recovery required" ||
+            : stale || job.Evaluation is "Failed" or "Cancelled" or "Interrupted" or "Partial" || job.Restoration == "Recovery required" ||
               result.Any(m => m.Restoration == RestorationState.Failed || m.Scenarios.Any(s => s.Cells.Any(c => c.State == TrialCellState.Failed)))
                 ? JobOutcomeState.Attention : JobOutcomeState.Complete;
         var scenarioTitles = result.SelectMany(m => m.Scenarios).Select(s => s.Title).Distinct(StringComparer.Ordinal).ToList();
         if (scenarioTitles.Count == 0) scenarioTitles = [.. revisionOrder.Select(r => revisions.GetValueOrDefault(r)?.Title ?? $"Scenario revision {r.ToString("N")[..8]}")];
-        return new JobGroup(job.Id.ToString("N"), job, job.StartedAt, scenarioTitles, state2, result);
+        return new JobGroup(job.Id.ToString("N"), job, job.StartedAt, scenarioTitles, state2, result) { Stale = stale };
+    }
+
+    /// <summary>
+    /// A job saved as queued or running with no live runner: nothing proves the serving set was put back, so a deployment
+    /// the job reached reads as needing recovery, and one it had not reached as unchanged.
+    /// </summary>
+    private static (RestorationState, string) StaleRestoration(ScenarioJob job, string modelId, string? node)
+    {
+        if (job.NodeId is null)
+            return (RestorationState.NotNeeded, "The job was interrupted before touching any deployment.");
+        if (node is not null && node != job.NodeId)
+            return string.CompareOrdinal(node, job.NodeId) < 0
+                ? (RestorationState.Settled, $"Serving on {node} was settled before the job moved on to {job.NodeId}; the job was interrupted later.")
+                : (RestorationState.NotNeeded, $"Not reached: the job was interrupted on {job.NodeId} before {node}.");
+        if (job.Restoration is "No changes")
+            return (RestorationState.NotNeeded, "The job was interrupted; it recorded no paused or relaunched deployment on this node.");
+        if (job.Restoration is "Verified")
+            return (RestorationState.Restored, job.RecoveryNote ?? "The serving set found before the job is back and verified.");
+        if (job.Restoration is "Operator takeover")
+            return (RestorationState.Handover, job.RecoveryNote ?? "A deployment changed during the job and was left with the operator.");
+        return (RestorationState.Failed, job.RecoveryNote ??
+            $"Unverified: the job was interrupted while restoration was {job.Restoration.ToLowerInvariant()}. Recovery runs when the controller and node reconnect.");
     }
 
     private static JobGroup BuildStandalone(List<ScenarioExecution> runs, HashSet<(Guid, int, int)> published, Func<ScenarioExecution, bool> live)
@@ -257,8 +289,8 @@ public static class BenchmarkJobResults
             "Operator takeover" => (RestorationState.Handover, job.RecoveryNote ?? "A deployment changed during the job and was left with the operator."),
             "Recovery required" when job.Roster?.Unverified is { } unverified && !unverified.Contains(modelId, StringComparer.Ordinal) =>
                 job.Roster.Touched.Contains(modelId, StringComparer.Ordinal)
-                    ? (RestorationState.Restored, "This deployment was restored; another one on the node still needs recovery.")
-                    : (RestorationState.NotNeeded, "This deployment was not paused or relaunched; another one on the node still needs recovery."),
+                    ? (RestorationState.Settled, "Not listed as needing recovery, but not verified: another deployment on the node still needs recovery.")
+                    : (RestorationState.NotNeeded, "Not paused or relaunched by the job; another deployment on the node still needs recovery."),
             "Recovery required" => (RestorationState.Failed, job.RecoveryNote ?? "Serving restoration needs a retry."),
             _ => (RestorationState.NotNeeded, "No deployment was paused or relaunched for this job."),
         };
@@ -270,6 +302,9 @@ public static class BenchmarkJobResults
         if (run.RestorePending)
             return live ? (RestorationState.Pending, "The sweep changed the deployment; it is restored when the sweep ends.")
                 : (RestorationState.Failed, "Restoration was pending when the sweep was interrupted. Recovery runs when the node reconnects.");
-        return (RestorationState.Clear, run.UnloadAfterJob ? "The sweep's candidate was unloaded afterwards." : "No restoration is pending for this sweep.");
+        // UnloadAfterJob records the intent only; the unload itself is not recorded, so it is not claimed.
+        return (RestorationState.Clear, run.UnloadAfterJob
+            ? "No restoration is pending. The sweep asked to unload its candidate afterwards; whether the unload succeeded is not recorded."
+            : "No restoration is pending for this sweep.");
     }
 }

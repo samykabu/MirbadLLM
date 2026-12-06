@@ -1099,14 +1099,25 @@ public sealed partial class BenchmarkSuite(
                     continue;
                 }
 
+                // Only a streamed first token times prefill. A stream that ends without one (finish-only, or no content
+                // delta) has no time to first token: record the arm as incomplete rather than its total elapsed time.
+                if (cold.FirstToken is not { } coldTtft)
+                {
+                    measured.Add(new PrefillPair(cold.ReportedInput, null, null, null, IncompleteArm("cold")));
+                    continue;
+                }
+
                 try
                 {
                     var warm = await StreamOnceAsync(target, prompt, 1, ct).ConfigureAwait(false);
-                    measured.Add(new PrefillPair(cold.ReportedInput, cold.TtftSeconds, warm.TtftSeconds, warm.CachedTokens));
+                    // The cold arm's own cached count (a shared template prefix) is kept so a warm hit is judged against it.
+                    measured.Add(warm.FirstToken is { } warmTtft
+                        ? new PrefillPair(cold.ReportedInput, coldTtft, warmTtft, warm.CachedTokens, ColdCachedTokens: cold.CachedTokens)
+                        : new PrefillPair(cold.ReportedInput, coldTtft, null, null, IncompleteArm("warm"), cold.CachedTokens));
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
                 {
-                    measured.Add(new PrefillPair(cold.ReportedInput, cold.TtftSeconds, null, null, "warm " + FailureStatus(ex)));
+                    measured.Add(new PrefillPair(cold.ReportedInput, coldTtft, null, null, "warm " + FailureStatus(ex), cold.CachedTokens));
                 }
             }
 
@@ -1115,6 +1126,9 @@ public sealed partial class BenchmarkSuite(
 
         return new PrefillSweepResult(pairs, points, skipped);
     }
+
+    /// <summary>A short, public-safe status for an arm whose stream ended without a first token.</summary>
+    private static string IncompleteArm(string arm) => arm + " incomplete: no first token";
 
     /// <summary>The sweep sizes <paramref name="target"/> admits: none unless it asked for the sweep.</summary>
     private IReadOnlyList<int> PrefillSweepSizes(BenchmarkTarget target) => target.PrefillSweep

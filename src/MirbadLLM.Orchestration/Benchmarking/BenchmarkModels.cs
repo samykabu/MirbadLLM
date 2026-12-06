@@ -67,7 +67,30 @@ public sealed record RunMeasurement(
 /// <param name="WarmCachedTokens">Cached prompt tokens the server reported for the repeat (<c>prompt_tokens_details.cached_tokens</c>
 /// or llama.cpp <c>timings.cache_n</c>); null when the server reports no cache counter.</param>
 /// <param name="Error">Why the pair is incomplete: a short status, never a raw server response.</param>
-public sealed record PrefillPair(int? PromptTokens, double? ColdTtftSeconds, double? WarmTtftSeconds, int? WarmCachedTokens, string? Error = null);
+/// <param name="ColdCachedTokens">Cached prompt tokens the server reported for the cold request (typically a shared chat-template
+/// prefix); null when it reported none. Kept in the private record only; omitted when null.</param>
+public sealed record PrefillPair(int? PromptTokens, double? ColdTtftSeconds, double? WarmTtftSeconds, int? WarmCachedTokens, string? Error = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? ColdCachedTokens = null)
+{
+    /// <summary>
+    /// Whether this pair proves a warm prefix-cache hit: true when the repeat reported at least
+    /// <see cref="PrefillSweepPoint.CacheHitCoverage"/> of the prompt cached and the cold request did not (a cold arm that was
+    /// already mostly cached is no cold baseline); false when the counters prove less; null when a counter or the prompt
+    /// size is missing, or the repeat did not complete. A small cached count, such as a static chat-template prefix shared
+    /// by every request, never counts as a hit.
+    /// </summary>
+    [JsonIgnore]
+    public bool? WarmHit
+    {
+        get
+        {
+            if (WarmTtftSeconds is null || WarmCachedTokens is not { } warm || PromptTokens is not { } prompt || prompt <= 0) return null;
+            double needed = PrefillSweepPoint.CacheHitCoverage * prompt;
+            if (ColdCachedTokens is { } cold && cold >= needed) return null;
+            return warm >= needed;
+        }
+    }
+}
 
 /// <summary>Every pair measured at one prompt size of the prefill sweep.</summary>
 public sealed record PrefillSweepPoint(int TargetTokens, IReadOnlyList<PrefillPair> Pairs)
@@ -81,18 +104,29 @@ public sealed record PrefillSweepPoint(int TargetTokens, IReadOnlyList<PrefillPa
     /// <summary>Median prompt tokens the server reported; null when none was reported.</summary>
     [JsonIgnore] public int? PromptTokens => MedianOf(Pairs.Select(p => (double?)p.PromptTokens)) is { } n ? (int)Math.Round(n) : null;
 
+    /// <summary>Completed cold arms (a first token arrived) whose server reported no prompt token count.</summary>
+    [JsonIgnore] public int UnreportedUsagePairs => Pairs.Count(p => p.ColdTtftSeconds is not null && p.PromptTokens is null);
+
+    /// <summary>Completed cold arms; the denominator for <see cref="UnreportedUsagePairs"/>.</summary>
+    [JsonIgnore] public int CompletedColdPairs => Pairs.Count(p => p.ColdTtftSeconds is not null);
+
+    /// <summary>Share of the reported prompt tokens a repeat must report cached to count as a verified warm hit.</summary>
+    public const double CacheHitCoverage = 0.9;
+
     /// <summary>
-    /// True when every completed repeat reported cached tokens, false when one reported zero cached, null otherwise (no
-    /// counter, or not on every repeat: the warm arm is then a repeat with cache reuse unverified).
+    /// True when every completed repeat proves a hit (<see cref="PrefillPair.WarmHit"/>: at least
+    /// <see cref="CacheHitCoverage"/> of the prompt cached); false when every completed repeat has complete counters and at
+    /// least one shows less; null when no repeat completed or any completed repeat lacks the evidence (no counter, no
+    /// prompt size, or a cold arm that was already mostly cached). The warm arm is then a repeat with reuse unverified.
     /// </summary>
     [JsonIgnore]
     public bool? CacheVerified
     {
         get
         {
-            var completed = Pairs.Where(p => p.WarmTtftSeconds is not null).ToList();
-            if (completed.Any(p => p.WarmCachedTokens == 0)) return false;
-            return completed.Count > 0 && completed.All(p => p.WarmCachedTokens > 0) ? true : null;
+            var hits = Pairs.Where(p => p.WarmTtftSeconds is not null).Select(p => p.WarmHit).ToList();
+            if (hits.Count == 0 || hits.Any(h => h is null)) return null;
+            return hits.All(h => h == true);
         }
     }
 

@@ -11,7 +11,7 @@
     else if (AllowRevisions && _currentId.HasValue) { <button class="btn btn-primary" disabled="@_busy" @onclick="PublishAsync">Publish as a new revision</button><p>Earlier versions remain available at their own links.</p> }
     else if (_configured) { <button class="btn btn-primary" disabled="@_busy" @onclick="PublishAsync">Publish to Model Almanac</button> }
     else { <p>Configure the publisher credential on this instance to publish.</p> }
-    @if (_configured) { <AlmanacWithdrawal Source="@Source" AllRevisions="@AllowRevisions" PublicationChecked="Checked" /> }
+    @if (_configured) { <AlmanacWithdrawal Source="@Source" AllRevisions="@AllowRevisions" PublicationChecked="Checked" PublicationChanged="PublicationChanged" /> }
     </div>
     @if (_message is not null) { <p role="alert">@_message</p> }
     </div>
@@ -20,6 +20,8 @@
     [Parameter, EditorRequired] public string Source { get; set; } = "";
     [Parameter, EditorRequired] public string Json { get; set; } = "";
     [Parameter] public bool AllowRevisions { get; set; }
+    /// <summary>Raised after a publish, status check or withdrawal so a parent can re-read the publication ledger.</summary>
+    [Parameter] public EventCallback PublicationChanged { get; set; }
     private Guid? _currentId;
     private void Checked(Guid? id) { _currentId = id; _link = null; }
     private Uri? _link;
@@ -30,14 +32,17 @@
     {
         if (_busy) return;
         _busy = true; _message = null;
+        bool published = false;
         try
         {
             var receipt = await Publisher.PublishWithReceiptAsync(Source, Json, AllowRevisions ? _currentId : null);
             _link = receipt.Link;
+            published = true;
             await PublicationLedgerUi.RecordAsync(Services, Source, receipt.Id);
         }
         catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or OperationCanceledException or System.Text.Json.JsonException)
         { _message = ex.Message; }
         finally { _busy = false; }
+        if (published) await PublicationChanged.InvokeAsync();
     }
 }

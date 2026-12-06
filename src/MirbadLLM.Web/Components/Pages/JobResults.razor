@@ -39,9 +39,13 @@ else
                     <small>@JobWhy(group)</small>
                     <span class="job-pair">
                         <span title="Deployments with no restoration pending or failed">settled @group.SettledModels/@group.Models.Count</span>
-                        <span>published @group.PublishedModels/@group.Models.Count</span>
+                        <span title="Deployments with an active publication recorded in this instance's ledger">publication recorded @group.PublishedModels/@group.Models.Count</span>
                     </span>
                     <small>@Plural(group.Models.Count, "deployment") · @group.TrialsDone/@group.TrialsTotal trials done</small>
+                    @if (RestorationSummary(group) is { Length: > 0 } restoredSummary)
+                    {
+                        <small data-testid="@($"job-restoration-{group.Key}")">@restoredSummary</small>
+                    }
                 </button>
             }
         </nav>
@@ -54,7 +58,7 @@ else
                         <h2>@JobTitle(job)</h2>
                         @if (job.Job is { } saved)
                         {
-                            <p data-testid="job-outcome">Outcome: <strong>@saved.Evaluation</strong> · Serving restoration: <strong>@saved.Restoration</strong></p>
+                            <p data-testid="job-outcome">Outcome: <strong>@(job.Stale ? $"Interrupted (saved as {saved.Evaluation.ToLowerInvariant()}, no live runner)" : saved.Evaluation)</strong> · Serving restoration: <strong>@(job.Stale && saved.Restoration is "Pending" or "Restoring" ? "Unverified" : saved.Restoration)</strong></p>
                             @if (saved.Note is { } note) { <p class="muted">@note</p> }
                             @if (saved.RecoveryNote is { } recovery) { <p role="alert">@recovery</p> }
                             <p class="muted">Plan: @string.Join(", ", saved.Plan.Windows.Select(Tokens)) context · @Plural(saved.Plan.Repetitions, "repetition") per window@(saved.Plan.PresetProtocol ? " · suite protocol for built-in scenarios" : "")</p>
@@ -99,7 +103,8 @@ else
                                 <div class="job-track" aria-label="@($"Publication: {model.PublishedTrials} of {model.CompletedTrials} completed trials published")">
                                     <span>Publication</span>
                                     <ol>
-                                        <li class="@(model.PublishedTrials > 0 ? "done" : "cur")">Private</li>
+                                        @* The ledger only proves what it recorded: earlier publications or a failed ledger write can exist, so absence is not "private". *@
+                                        <li class="@(model.PublishedTrials > 0 ? "done" : "cur")" data-testid="@($"publication-none-{model.ModelId}")">@(model.PublishedTrials > 0 ? "Recorded" : NoPublicationRecorded)</li>
                                         <li class="@(model.PublishedTrials > 0 ? "done" : "")">Published @(model.PublishedTrials > 0 ? $"· {model.PublishedTrials}" : "")</li>
                                     </ol>
                                 </div>
@@ -124,6 +129,13 @@ else
                                         </button>
                                     }
                                 </span>
+                                @if (on)
+                                {
+                                    @* Narrow layouts stack the inspector below every deployment; this moves focus (and the view) there. Hidden on wide layouts. *@
+                                    <button type="button" class="job-jump" data-testid="jump-to-selection" @onclick="RevealSelectionAsync">
+                                        @(SelectedCell(scenario) is not null ? "Show selected trial details" : "Show scenario details")
+                                    </button>
+                                }
                                 <span class="job-median">
                                     @if (scenario.Windows.FirstOrDefault(w => w.DecodeMedian is not null) is { } best)
                                     {
@@ -140,7 +152,7 @@ else
                 }
             </section>
 
-            <aside class="panel jobs-inspector" aria-label="Selected scenario" data-testid="jobs-inspector">
+            <aside class="panel jobs-inspector" id="jobs-inspector" tabindex="-1" @ref="_inspectorRef" aria-label="Selected scenario" data-testid="jobs-inspector">
                 @if (SelectedScenario is { } pick)
                 {
                     var (model, scenario) = pick;
@@ -170,9 +182,9 @@ else
 
                     @if (SelectedCell(scenario) is { } detail)
                     {
-                        <section class="trial-detail" aria-label="Selected trial" data-testid="trial-detail">
+                        <section class="trial-detail" id="trial-detail" tabindex="-1" @ref="_detailRef" aria-label="Selected trial" data-testid="trial-detail">
                             <h3>@Tokens(detail.Window) · @(detail.Repetition == 0 ? "whole window" : $"trial {detail.Repetition}")</h3>
-                            <p>@StateText(detail)@(detail.Published ? " · published" : " · private")</p>
+                            <p data-testid="trial-publication">@StateText(detail) · @(detail.Published ? "publication recorded here" : NoPublicationRecorded)</p>
                             @if (detail.Reason is { } reason) { <p class="muted">@reason</p> }
                             @if (detail.Trial?.Sample is { } sample)
                             {
@@ -196,7 +208,7 @@ else
                                     }
                                     @if (run.FinishedAt.HasValue)
                                     {
-                                        <ScenarioShare @key="(run.Id, detail.Window, detail.Repetition)" Run="run" Trial="detail.Trial!" />
+                                        <ScenarioShare @key="(run.Id, detail.Window, detail.Repetition)" Run="run" Trial="detail.Trial!" PublicationChanged="OnPublicationChangedAsync" />
                                     }
                                     else
                                     {
@@ -213,9 +225,9 @@ else
                     <div class="note note--plain">
                         <strong>Publication.</strong>
                         @(model.PublishedTrials == 0
-                            ? "Nothing from this deployment has been published from this instance. Select a completed trial to review its public snapshot."
+                            ? $"{NoPublicationRecorded} for this deployment. Select a completed trial to review its public snapshot."
                             : $"{model.PublishedTrials} of {model.CompletedTrials} completed trials have an active publication recorded here.")
-                        Publications made before this ledger existed show after a status check in the trial's share panel.
+                        Publications made before this ledger existed, or whose local record could not be written, show only after a status check in the trial's share panel. The check answers for the sharing options selected there.
                     </div>
                 }
                 else
@@ -233,6 +245,9 @@ else
     [SupplyParameterFromQuery(Name = "trial")] public string? TrialKey { get; set; }
 
     private static readonly string[] RestorationSteps = ["Snapshot", "Trials", "Restore", "Verified"];
+
+    /// <summary>No active ledger row is not proof nothing left the instance (earlier publications, failed ledger writes).</summary>
+    internal const string NoPublicationRecorded = "No publication recorded here";
     private IReadOnlyList<JobGroup>? _groups;
     private JobGroup? _selected;
     private string? _scenarioKey;
@@ -241,6 +256,28 @@ else
     private string? _message;
     private readonly CancellationTokenSource _pollStop = new();
     private Task? _poll;
+    private ElementReference _inspectorRef;
+    private ElementReference _detailRef;
+
+    /// <summary>
+    /// Narrow layouts only (the button is hidden otherwise): focus the selected trial, or the inspector when no trial is
+    /// selected. Focusing scrolls the target into view at once, with no animation, and leaves keyboard focus there.
+    /// </summary>
+    private async Task RevealSelectionAsync()
+    {
+        bool trial = SelectedScenario is { } pick && SelectedCell(pick.Item2) is not null;
+        try { await (trial ? _detailRef : _inspectorRef).FocusAsync(); }
+        catch (Exception ex) when (ex is JSException or InvalidOperationException or TaskCanceledException) { }
+    }
+
+    /// <summary>A publish, status check or withdrawal changed the ledger: re-read it while keeping the selection.</summary>
+    private async Task OnPublicationChangedAsync()
+    {
+        try { await Refresh(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        { _message = "Saved results could not be re-read. Reload this page to see the publication state."; }
+        StateHasChanged();
+    }
 
     protected override async Task OnInitializedAsync() => await Refresh();
 
@@ -358,7 +395,7 @@ else
     private static string StateLabel(JobGroup group) => group.State switch
     {
         JobOutcomeState.Running => "running",
-        JobOutcomeState.Attention => "needs attention",
+        JobOutcomeState.Attention => group.Stale ? "interrupted" : "needs attention",
         _ => group.Standalone ? "history" : "complete",
     };
 
@@ -391,10 +428,26 @@ else
         RestorationState.Pending => "Pending",
         RestorationState.Restoring => "Restoring",
         RestorationState.Restored => "Restored",
-        RestorationState.Settled => "Settled before the next node",
+        RestorationState.Settled => "Settled, not verified",
         RestorationState.Handover => "Left with the operator",
         _ => "Needs recovery",
     };
+
+    /// <summary>
+    /// Keeps the counts apart: only a verified restoration counts as restored; an untouched deployment is unchanged, and a
+    /// settled one (earlier node, or not listed in a partial recovery) is not claimed as verified.
+    /// </summary>
+    private static string RestorationSummary(JobGroup group)
+    {
+        int settled = group.Models.Count(m => m.Restoration == RestorationState.Settled);
+        int handover = group.Models.Count(m => m.Restoration == RestorationState.Handover);
+        var parts = new List<string>();
+        if (group.RestoredModels > 0) parts.Add($"{group.RestoredModels.ToString(CultureInfo.InvariantCulture)} restored and verified");
+        if (settled > 0) parts.Add($"{settled.ToString(CultureInfo.InvariantCulture)} settled, not verified");
+        if (handover > 0) parts.Add($"{handover.ToString(CultureInfo.InvariantCulture)} with the operator");
+        if (group.UnchangedModels > 0) parts.Add($"{group.UnchangedModels.ToString(CultureInfo.InvariantCulture)} unchanged");
+        return string.Join(" · ", parts);
+    }
 
     private static string CellLabel(TrialCell cell)
     {
