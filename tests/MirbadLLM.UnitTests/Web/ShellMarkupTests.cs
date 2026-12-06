@@ -78,6 +78,25 @@ public sealed partial class ShellMarkupTests
         Assert.Equal("https://mirbadllm.vektragrid.com/docs/", rail.QuerySelector("[data-testid=rail-website]")?.GetAttribute("href"));
     }
 
+    [Fact]
+    public async Task BenchmarkPagesShowTheBuiltInScenariosOnFirstVisit()
+    {
+        using var factory = new AuthWebFactory { AdminPassword = null };
+        using var client = factory.CreateClient();
+        var ct = TestContext.Current.CancellationToken;
+        string jobs = await client.GetStringAsync("/benchmark-jobs", ct);
+        string designer = await client.GetStringAsync("/scenarios", ct);
+        string[] titles = ["Read a bilingual invoice", "Reconcile two ledgers", "Find the rule in force",
+            "Build a playable reaction game", "Infer the dispatch rule"];
+
+        foreach (string title in titles)
+        {
+            Assert.Contains(title, jobs, StringComparison.Ordinal);
+            Assert.Contains(title, designer, StringComparison.Ordinal);
+        }
+        Assert.DoesNotContain("Add five benchmark scenarios", designer, StringComparison.Ordinal);
+    }
+
     [GeneratedRegex("<button[^>]*data-theme-toggle[^>]*>")]
     private static partial Regex ThemeToggleTag();
 

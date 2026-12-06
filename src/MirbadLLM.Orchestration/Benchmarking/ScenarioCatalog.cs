@@ -141,11 +141,22 @@ public sealed partial class BenchmarkStore
         await SuiteInstall.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            foreach (var preset in ScenarioCatalog.All)
+            string directory = Path.Combine(_root, "scenario-revisions");
+            string archive = Path.Combine(_root, "scenario-archive");
+            var missing = ScenarioCatalog.All.Where(preset =>
+                !File.Exists(Path.Combine(directory, $"{preset.Revision:N}.json")) &&
+                !File.Exists(Path.Combine(archive, $"{preset.Revision:N}"))).ToArray();
+            if (missing.Length == 0) return;
+
+            var existing = (await ReadAllAsync<ScenarioRevision>(directory, ct).ConfigureAwait(false)).Select(revision => revision.Id).ToHashSet();
+            string inputDirectory = Path.Combine(_root, "scenario-inputs");
+            foreach (var preset in missing)
             {
-                string directory = Path.Combine(_root, "scenario-revisions");
-                if (File.Exists(Path.Combine(directory, preset.Revision.ToString("N") + ".json"))) continue;
-                var inputs = await preset.InstallInputsAsync((input, data) => WriteAsync(Path.Combine(_root, "scenario-inputs"), input.Id.ToString("N"), data, ct), ct).ConfigureAwait(false);
+                if (existing.Contains(preset.Revision)) continue;
+                var inputs = await preset.InstallInputsAsync((input, data) =>
+                    File.Exists(Path.Combine(inputDirectory, $"{input.Id:N}.json"))
+                        ? Task.CompletedTask
+                        : WriteAsync(inputDirectory, input.Id.ToString("N"), data, ct), ct).ConfigureAwait(false);
                 ReviewCriterion[]? rubric = preset == ScenarioCatalog.Game ? [
                     new("Functional checks","One check passes","Three checks pass","All five checks pass"),
                     new("Clarity","Cannot tell what to do","Cues require interpretation","Cues and feedback are immediately clear"),

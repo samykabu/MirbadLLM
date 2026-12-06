@@ -12,7 +12,6 @@
 @if (_message is not null) { <p role="status">@_message</p> }
 <section class="panel bench-panel">
     <h2>Scenario brief</h2>
-    <button class="btn btn-outline-secondary" @onclick="InstallSuite">Add five benchmark scenarios</button>
     <label>Revision <select class="form-select" disabled="@_adding" value="@_selected?.Revision" @onchange="Select">
         <option value="">New scenario</option>
         @foreach (var item in _revisions.OrderByDescending(s => s.SavedAt))
@@ -124,12 +123,6 @@
             _message = "Private revision saved.";
         }
         catch (Exception ex) when (ex is ArgumentException or IOException or System.Text.Json.JsonException) { _message = ex.Message; }
-    }
-    private async Task InstallSuite()
-    {
-        await Store.InstallScenarioSuiteAsync();
-        _revisions = await Store.ScenarioRevisionsAsync();
-        _message = "Benchmark suite installed. Select a revision here or open the job runner.";
     }
     private void Example()
     {

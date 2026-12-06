@@ -27,9 +27,20 @@ public sealed class ScenarioCatalogTests
             Assert.Contains("paid_sar", payments.Prepared.Text);
             var invoice = revisions.Single(r => r.Title == "Read a bilingual invoice");
             Assert.StartsWith("data:image/png;base64,", (await store.ReadInputAsync(Assert.Single(invoice.Inputs!), ct)).Prepared.ImageUrl);
+            var edited = await store.SaveRevisionAsync(workbook.Id, "My reconciliation", "Private description", "Private prompt", ct);
+            var custom = await store.SaveRevisionAsync(null, "My custom scenario", "Private description", "Private prompt", ct);
             store.ArchiveScenario(invoice.Id);
+
+            // A partial restore can retain newer revisions or archive markers without the original revisions.
+            File.Delete(Path.Combine(root.FullName, "scenario-revisions", $"{workbook.Revision:N}.json"));
+            File.Delete(Path.Combine(root.FullName, "scenario-revisions", $"{invoice.Revision:N}.json"));
             await store.InstallScenarioSuiteAsync(ct);
-            Assert.Equal(4, (await store.ScenarioRevisionsAsync(ct)).Count);
+            revisions = await store.ScenarioRevisionsAsync(ct);
+            Assert.Equal(5, revisions.Count);
+            Assert.Equal(edited, Assert.Single(revisions, revision => revision.Id == workbook.Id));
+            Assert.Contains(custom, revisions);
+            Assert.DoesNotContain(revisions, revision => revision.Id == invoice.Id);
+            Assert.False(File.Exists(Path.Combine(root.FullName, "scenario-revisions", $"{invoice.Revision:N}.json")));
         }
         finally { root.Delete(true); }
     }
