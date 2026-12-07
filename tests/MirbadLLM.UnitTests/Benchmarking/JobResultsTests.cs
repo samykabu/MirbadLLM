@@ -10,6 +10,7 @@ using MirbadLLM.Core;
 using MirbadLLM.Orchestration;
 using MirbadLLM.Orchestration.Benchmarking;
 using MirbadLLM.UnitTests.Benchmarking.Fakes;
+using MirbadLLM.UnitTests.Web;
 using MirbadLLM.UnitTests.Web.Fakes;
 using MirbadLLM.Web.Components.Pages;
 using FakeModelRegistry = MirbadLLM.UnitTests.Orchestration.Fakes.FakeModelRegistry;
@@ -387,6 +388,49 @@ public sealed class JobResultsTests : IDisposable
     }
 
     // ---------------------------------------------------------------- the page
+
+    [Fact]
+    public async Task Evidence_board_compares_only_the_selected_revision_and_context_from_the_saved_job()
+    {
+        using var ctx = Page(out var store);
+        var job = Job("Completed", "Verified");
+        await store.SaveScenarioJobAsync(job);
+        const string answer = "<strong>Saved answer from Alpha</strong>";
+        var trial = Ok(4096, 1, elapsed: 2, first: 1, output: 414);
+        var run = Execution(job.Id, Alpha, First, [
+            trial with { Sample = trial.Sample! with { Output = answer } },
+            Ok(8192, 1, elapsed: 2, first: 1, output: 218)], "Completed");
+        await store.SaveExecutionAsync(run);
+        await store.SaveExecutionAsync(Execution(job.Id, Alpha, Second, [
+            Ok(4096, 1, elapsed: 2, first: 1, output: 860)], "Completed"));
+        await store.SaveExecutionAsync(Execution(null, Beta, First, [
+            Ok(4096, 1, elapsed: 2, first: 1, output: 994)], "Completed"));
+        var nav = ctx.Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>();
+        nav.NavigateTo($"jobs?job={job.Id:N}");
+
+        var page = ctx.Render<JobResults>();
+        const string revision = "select[aria-label='Scenario revision']";
+        const string window = "select[aria-label='Context window']";
+        const string row = "[data-testid=evidence-row]";
+        page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll(row)));
+        page.ChangeAt(revision, First.Revision.ToString());
+        page.ChangeAt(window, "4096");
+        var alpha = page.FindAll(row).Single(r => r.TextContent.Contains(Alpha.ServedName, StringComparison.Ordinal));
+        Assert.Equal("413", alpha.QuerySelectorAll("td")[1].TextContent.Trim());
+        Assert.Contains($"scenario={run.Id:N}&trial=4096-1", alpha.QuerySelector("a")!.GetAttribute("href"), StringComparison.Ordinal);
+        var beta = page.FindAll(row).Single(r => r.TextContent.Contains(Beta.ServedName, StringComparison.Ordinal));
+        Assert.Equal("—", beta.QuerySelectorAll("td")[1].TextContent.Trim());
+        page.ClickAt("[data-testid=evidence-board] button[aria-expanded=false]");
+        var output = page.Find("section[aria-label='Output comparison'] article > pre");
+        Assert.Equal(answer, output.TextContent);
+        Assert.Empty(output.Children);
+
+        page.ChangeAt(window, "8192");
+        Assert.Contains(page.FindAll(row), r => r.QuerySelectorAll("td")[1].TextContent.Trim() == "217");
+        page.ChangeAt(revision, Second.Revision.ToString());
+        page.ChangeAt(window, "4096");
+        Assert.Contains(page.FindAll(row), r => r.QuerySelectorAll("td")[1].TextContent.Trim() == "859");
+    }
 
     private BunitContext Page(out BenchmarkStore store)
     {

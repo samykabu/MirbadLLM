@@ -8,9 +8,10 @@
 @inject IModelRegistry Registry
 @inject NavigationManager Nav
 
-<PageTitle>Jobs · MirbadLLM</PageTitle>
-<PageHeader Title="Jobs">
-    <Subtitle>Private results by job, deployment, scenario and trial. Restoration and publication are tracked apart, and nothing leaves this instance until you publish a trial.</Subtitle>
+<PageTitle>Evidence Board · MirbadLLM</PageTitle>
+<PageHeader Title="Evidence Board">
+    <Subtitle>Compare models on the same task and inspect the trials behind each result.</Subtitle>
+    <Actions><a class="btn btn-primary" href="benchmark-jobs">Run a job</a></Actions>
 </PageHeader>
 
 @if (_groups is null)
@@ -26,9 +27,10 @@ else if (_groups.Count == 0)
 }
 else
 {
-    <div class="jobs-grid">
+    <div class="jobs-workspace">
+        <details class="jobs-history panel">
+            <summary>Job history <span>@(_selected is { } current ? JobTitle(current) : "Choose a job")</span></summary>
         <nav class="jobs-groups" aria-label="Benchmark jobs" data-testid="jobs-groups">
-            <h2 class="jobs-label">Jobs</h2>
             @foreach (var group in _groups)
             {
                 bool on = group.Key == _selected?.Key;
@@ -49,10 +51,10 @@ else
                 </button>
             }
         </nav>
+        </details>
 
         @if (_selected is { } job)
         {
-            <section class="jobs-tree" aria-label="Deployments and scenarios" data-testid="jobs-tree">
                 <header class="panel job-head">
                     <div>
                         <h2>@JobTitle(job)</h2>
@@ -77,11 +79,16 @@ else
                         {
                             <button type="button" class="btn btn-outline-secondary" disabled="@_busy" @onclick="() => Recover(stuck.Id)">Retry serving restoration</button>
                         }
-                        <a class="btn btn-outline-secondary" href="benchmark-jobs">Job runner</a>
                     </div>
                 </header>
                 @if (_message is not null) { <p role="status">@_message</p> }
 
+            <EvidenceBoard Job="job" @key="job.Key" />
+
+            <details class="jobs-records" open="@(!string.IsNullOrEmpty(ScenarioKey))">
+                <summary>Trial records and publication</summary>
+                <div class="jobs-grid">
+                <section class="jobs-tree" aria-label="Deployments and scenarios" data-testid="jobs-tree">
                 @foreach (var model in job.Models)
                 {
                     <details class="panel job-model" open @key="model.ModelId" data-testid="@($"model-{model.ModelId}")">
@@ -235,6 +242,12 @@ else
                     <p class="muted">Select a scenario to see its trials.</p>
                 }
             </aside>
+                </div>
+            </details>
+        }
+        else
+        {
+            <p class="panel jobs-empty" role="status">This job could not be found. Choose another run from Job history.</p>
         }
     </div>
 }
@@ -334,7 +347,7 @@ else
     private void Reselect()
     {
         if (_groups is null) return;
-        _selected = _groups.FirstOrDefault(g => g.Key == JobKey) ?? _groups.FirstOrDefault();
+        _selected = string.IsNullOrWhiteSpace(JobKey) ? _groups.FirstOrDefault() : _groups.FirstOrDefault(g => g.Key == JobKey);
         var scenarios = _selected?.Models.SelectMany(m => m.Scenarios).ToList() ?? [];
         if (scenarios.All(s => s.Key != _scenarioKey)) { _scenarioKey = scenarios.FirstOrDefault()?.Key; _trial = null; }
     }
