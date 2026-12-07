@@ -6,9 +6,9 @@
 {
     <section class="panel overview-panel" aria-labelledby="ov-capabilities" data-testid="overview-capabilities">
         <h2 class="panel-label" id="ov-capabilities">Capabilities</h2>
-        <p class="muted">@ModelCapabilities.Task(Model).Reason</p>
+        <p class="muted">@CapabilitySummary</p>
         <dl class="overview-facts" aria-live="polite">
-            @foreach (var evidence in _evidence.Where(e => DeploymentQualificationService.SupportsProbe(Model, e.Task)))
+            @foreach (var evidence in _evidence.Where(e => e.CheckedAt is not null || DeploymentQualificationService.SupportsProbe(Model, e.Task)))
             {
                 <dt>@TaskLabel(evidence.Task)</dt>
                 <dd data-testid="@($"capability-{evidence.Task.ToString().ToLowerInvariant()}")">
@@ -21,6 +21,10 @@
                     @if (evidence.LastKnownState is { } previous)
                     {
                         <div class="muted">Last recorded result was @previous.ToString().ToLowerInvariant().</div>
+                    }
+                    @if (_automatic.FirstOrDefault(a => a.Task == evidence.Task) is { } automatic)
+                    {
+                        <div class="muted" data-testid="@($"automatic-{TestName(evidence.Task)}")">@AutomaticSummary(automatic)</div>
                     }
                     <button type="button" class="btn btn-outline-secondary btn-sm" data-testid="@($"check-{TestName(evidence.Task)}-support")"
                             disabled="@(_activeTask is not null || State != ModelState.Ready)" @onclick="() => CheckAsync(evidence.Task)">
@@ -46,15 +50,40 @@
     [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
 
     private DeploymentQualificationService? _probe;
+    private FirstReadyQualifier? _qualifier;
     private IReadOnlyList<DeploymentProbeEvidence> _evidence = [];
+    private IReadOnlyList<AutomaticProbeStatus> _automatic = [];
     private DeploymentProbeTask? _activeTask;
     private string? _error;
 
-    protected override async Task OnInitializedAsync()
+    private string CapabilitySummary => ModelCapabilities.Task(Model) is { Task: ModelTask.Planner }
+        ? _evidence.Any(e => e.Task == DeploymentProbeTask.Chat && e.State == DeploymentProbeState.Supported)
+            ? "Tagged Planner. The running deployment passed the chat check."
+            : "Tagged Planner."
+        : ModelCapabilities.Task(Model).Reason;
+
+    protected override void OnInitialized()
     {
         _probe = Services.GetService<DeploymentQualificationService>();
-        if (_probe is not null) _evidence = await _probe.ReadAsync(Model.Id);
+        _qualifier = Services.GetService<FirstReadyQualifier>();
     }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_probe is null || _activeTask is not null) return;
+
+        // Overview already refreshes the parameters. Consult the in-memory run status before rechecking the live digest.
+        var automatic = State == ModelState.Ready ? _qualifier?.StatusFor(Model.Id) ?? [] : [];
+        bool evidenceChanged = _evidence.Count == 0 ||
+            _automatic.FirstOrDefault()?.ConfigurationDigest != automatic.FirstOrDefault()?.ConfigurationDigest ||
+            !DefiniteResults(_automatic).SequenceEqual(DefiniteResults(automatic));
+        _automatic = automatic;
+        if (evidenceChanged) _evidence = await _probe.ReadAsync(Model.Id);
+    }
+
+    private static IEnumerable<DeploymentProbeEvidence?> DefiniteResults(IReadOnlyList<AutomaticProbeStatus> statuses) =>
+        statuses.Where(s => s.LastResult?.State is DeploymentProbeState.Supported or DeploymentProbeState.Failed)
+            .Select(s => s.LastResult);
 
     private async Task CheckAsync(DeploymentProbeTask task)
     {
@@ -95,6 +124,35 @@
         }
     }
 
-    private static string TaskLabel(DeploymentProbeTask task) => task == DeploymentProbeTask.ToolCalling ? "Tool calling" : task.ToString();
-    private static string TestName(DeploymentProbeTask task) => task == DeploymentProbeTask.ToolCalling ? "tool-calling" : task.ToString().ToLowerInvariant();
+    private static string TaskLabel(DeploymentProbeTask task) => task switch
+    {
+        DeploymentProbeTask.ToolCalling => "Tool calling",
+        DeploymentProbeTask.Vision => "Vision (PNG)",
+        DeploymentProbeTask.VisionJpeg => "Vision (JPEG)",
+        DeploymentProbeTask.Coding => "Coding exercise",
+        _ => task.ToString(),
+    };
+
+    private static string TestName(DeploymentProbeTask task) => task switch
+    {
+        DeploymentProbeTask.ToolCalling => "tool-calling",
+        DeploymentProbeTask.VisionJpeg => "vision-jpeg",
+        _ => task.ToString().ToLowerInvariant(),
+    };
+
+    /// <summary>What automatic qualification did with the task on the running digest.</summary>
+    private static string AutomaticSummary(AutomaticProbeStatus status)
+    {
+        string attempts = $"{status.Attempts} of {status.MaxAttempts} automatic attempts";
+        if (status.LastResult?.State is DeploymentProbeState.Supported or DeploymentProbeState.Failed)
+            return status.Attempts == 0 ? "The deployment already has a recorded result."
+                : $"Automatic check: {status.LastResult.State.ToString().ToLowerInvariant()} ({attempts}).";
+        if (status.Settled)
+            return $"Automatic check stopped after {attempts}. Last result: {status.LastResult?.Reason ?? "none"} Use the check button to retry.";
+        return status.NextAttemptAt is { } next
+            ? $"Automatic check pending: {attempts} used, next at {UiFormat.RunTime(next)}. Last result: {status.LastResult?.Reason}"
+            : status.Attempts == 0 && status.LastResult is { } skipped
+                ? $"Automatic check waiting: {skipped.Reason}"
+                : $"Automatic check pending ({attempts} used).";
+    }
 }

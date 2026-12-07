@@ -37,7 +37,7 @@ internal static class ModelsEndpoint
             var capabilities = new ModelListCapabilities(chat,
                 Offers(DeploymentProbeTask.Embedding, PoolingDetection.Detect(definition) == PoolingMode.Embedding),
                 chat && Offers(DeploymentProbeTask.ToolCalling, ModelCapabilities.ToolCalling(definition)),
-                chat && Offers(DeploymentProbeTask.Vision, ModelCapabilities.Vision(definition)),
+                chat && DeploymentProbeEvidence.OffersVision(evidence, ModelCapabilities.Vision(definition)),
                 includeMirbad && Offers(DeploymentProbeTask.Reranking, PoolingDetection.Detect(definition) == PoolingMode.Reranker));
             return new ModelListEntry(m.Name, "model", 0, "mirbadllm", ModelCapabilities.MaxModelLen(definition), capabilities,
                 includeMirbad && chat && !m.IsNoThinking ? ModelCapabilities.ConfiguredEffort(definition) : null,

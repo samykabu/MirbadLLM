@@ -40,7 +40,11 @@ public static class AdminApiEndpoints
             var model = await registry.GetAsync(id, ct);
             if (model is null) return Results.NotFound();
             if (services.GetService<IDeploymentQualification>() is not { } qualification) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
-            return Results.Ok(new { configured = ModelCapabilities.Task(model), evidence = await qualification.ReadAsync(id, ct) });
+            return Results.Ok(new
+            {
+                configured = ModelCapabilities.Task(model), evidence = await qualification.ReadAsync(id, ct),
+                automatic = services.GetService<FirstReadyQualifier>()?.StatusFor(id) ?? [],
+            });
         });
 
         api.MapPost("/models/{id}/qualification/{task}", async (string id, DeploymentProbeTask task, HttpContext http, IServiceProvider services, CancellationToken ct) =>

@@ -383,6 +383,14 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IBenchmarkTargetResolver>(sp => sp.GetRequiredService<AgentJobTargets>());
         services.AddSingleton<DeploymentQualificationService>();
         services.AddSingleton<IDeploymentQualification>(sp => sp.GetRequiredService<DeploymentQualificationService>());
+        // First-Ready qualification: each Ready deployment is probed once per configuration digest, outside maintenance.
+        services.TryAddSingleton(new DeploymentQualificationOptions());
+        services.AddSingleton(sp => new FirstReadyQualifier(
+            sp.GetRequiredService<IModelRegistry>(), sp.GetRequiredService<IModelRuntime>(), sp.GetRequiredService<IModelLauncher>(),
+            sp.GetRequiredService<DeploymentQualificationService>(), sp.GetRequiredService<DeploymentQualificationOptions>(),
+            sp.GetRequiredService<ILogger<FirstReadyQualifier>>(), sp.GetRequiredService<TimeProvider>(),
+            sp.GetService<IMaintenanceMode>(), sp.GetService<IOwnershipStore>(), sp.GetRequiredService<ModelJobService>()));
+        services.AddSingleton<IHostedService>(sp => sp.GetRequiredService<FirstReadyQualifier>());
         services.AddSingleton<IGpuIdleSampler>(sp => sp.GetRequiredService<AgentJobTargets>());
         services.AddSingleton<IJobRecoveryGate>(sp => sp.GetRequiredService<AgentJobTargets>());
         services.AddSingleton<IBenchmarkProvenanceSource>(sp => new NodeBenchmarkProvenanceSource(

@@ -246,7 +246,7 @@ public sealed class JobApiTests : IAsyncDisposable
         var audit = await _app!.Services.GetRequiredService<IAuditLog>().ReadAsync(new AuditQuery(), ct);
         var entry = Assert.Single(audit);
         Assert.Equal(AuditResults.Unknown, entry.Result);
-        Assert.Contains("did not establish this capability", entry.Detail, StringComparison.Ordinal);
+        Assert.Contains(task == DeploymentProbeTask.Chat ? "reached its output limit" : "did not establish this capability", entry.Detail, StringComparison.Ordinal);
         if (task == DeploymentProbeTask.ToolCalling)
         {
             using var request = JsonDocument.Parse(Assert.Single(handler.RequestBodies));

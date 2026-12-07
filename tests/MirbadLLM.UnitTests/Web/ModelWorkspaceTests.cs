@@ -76,6 +76,54 @@ public sealed class ModelWorkspaceTests
         finally { path.Delete(recursive: true); }
     }
 
+    [Fact]
+    public async Task OverviewRefreshesPlannerChatAndIndividualImageFormatsAfterAutomaticChecks()
+    {
+        var ct = Xunit.TestContext.Current.CancellationToken;
+        var path = Directory.CreateTempSubdirectory("mirbad-qualification-ui-");
+        try
+        {
+            var model = Alpha with { Tags = [ModelTags.Planner, ModelTags.Vision] };
+            var runtime = new FakeModelRuntime();
+            runtime.SetStatus(new ModelStatus(model.Id, ModelState.Ready));
+            using var ctx = MakeContext(runtime, model);
+            var registry = new FakeModelRegistry([model]);
+            var cluster = new FakeCluster().Running(model);
+            using var handler = new ChatProbeHandler();
+            using var http = new HttpClient(handler, disposeHandler: false);
+            var store = new BenchmarkStore(Options.Create(new MirbadLLMOptions { DataPath = path.FullName }));
+            var maintenance = new MaintenanceModeService();
+            var probes = new DeploymentQualificationService(registry, cluster, cluster, new ProbeTargets(http), store, maintenance, TimeProvider.System);
+            using var qualifier = new FirstReadyQualifier(registry, cluster, cluster, probes, new(),
+                Microsoft.Extensions.Logging.Abstractions.NullLogger<FirstReadyQualifier>.Instance);
+            ctx.Services.AddSingleton(probes);
+            ctx.Services.AddSingleton(qualifier);
+            var cut = ctx.Render<ModelOverview>(p => p.Add(x => x.Id, model.Id));
+            Assert.Contains("Unverified", cut.Find("[data-testid=capability-chat]").TextContent, StringComparison.Ordinal);
+
+            string digest = FakeCluster.Hash(model);
+            await store.SaveDeploymentEvidenceAsync(model.Id, new(DeploymentProbeTask.Vision, DeploymentProbeState.Supported,
+                "PNG verified.", DateTimeOffset.UtcNow, digest), ct);
+            await store.SaveDeploymentEvidenceAsync(model.Id, new(DeploymentProbeTask.VisionJpeg, DeploymentProbeState.Failed,
+                "The runtime rejected JPEG.", DateTimeOffset.UtcNow, digest), ct);
+            handler.Continue.TrySetResult();
+            await qualifier.SweepAsync(ct);
+
+            cut.WaitForAssertion(() =>
+            {
+                Assert.Contains("Tagged Planner. The running deployment passed the chat check.", cut.Find("[data-testid=overview-capabilities]").TextContent, StringComparison.Ordinal);
+                Assert.Contains("Supported", cut.Find("[data-testid=capability-chat]").TextContent, StringComparison.Ordinal);
+                var png = cut.Find("[data-testid=capability-vision]");
+                var jpeg = cut.Find("[data-testid=capability-visionjpeg]");
+                Assert.Equal("Vision (PNG)", png.PreviousElementSibling!.TextContent);
+                Assert.Contains("Supported", png.TextContent, StringComparison.Ordinal);
+                Assert.Equal("Vision (JPEG)", jpeg.PreviousElementSibling!.TextContent);
+                Assert.Contains("Failed", jpeg.TextContent, StringComparison.Ordinal);
+            }, Wait);
+        }
+        finally { path.Delete(recursive: true); }
+    }
+
     private sealed class ProbeAdmin : IAdminReauthenticator
     {
         public bool LoginEnabled => true;

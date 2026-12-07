@@ -88,7 +88,7 @@ public static class ModelPlaces
                 int context = definition is null ? DefaultContext : ModelCapabilities.MaxModelLen(definition);
                 var evidence = definition is not null && e.State == ModelState.Ready && qualification is not null ? await qualification.ReadAsync(e.ModelId, ct) : [];
                 bool chat = definition is null || DeploymentProbeEvidence.Offers(evidence, DeploymentProbeTask.Chat, ModelCapabilities.IsChat(definition));
-                bool images = definition is not null && chat && DeploymentProbeEvidence.Offers(evidence, DeploymentProbeTask.Vision, ModelCapabilities.Vision(definition));
+                bool images = definition is not null && chat && DeploymentProbeEvidence.OffersVision(evidence, ModelCapabilities.Vision(definition));
                 bool thinks = definition is not null && NoThinking.Offered(definition);
                 bool starts = startsAny || definition?.StartOnRequest == true;
                 return new ModelPlace(e.ModelId, e.ServedName, e.State, nodeId, names.GetValueOrDefault(nodeId, nodeId), definition?.Runtime, context,
