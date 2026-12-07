@@ -1,4 +1,6 @@
 @using System.Globalization
+@using Microsoft.AspNetCore.WebUtilities
+@inject NavigationManager Nav
 @using MirbadLLM.Orchestration.Benchmarking
 
 @{
@@ -23,18 +25,18 @@
         @if (scenarios.Length > 0)
         {
             <div class="filters">
-                <label>Scenario revision<select class="form-control" aria-label="Scenario revision" value="@revision" @onchange="ChangeRevision">
+                <label>Scenario revision<select class="form-control" aria-label="Scenario revision" value="@revision" @onchange="e => Filter(e.Value?.ToString(), window, node)">
                     @foreach (var s in scenarios) { <option value="@s.Revision">@s.Title · @s.Revision.ToString("N")[..8]</option> }
                 </select></label>
                 @if (nodes.Length > 1)
                 {
-                    <label>Node<select class="form-control" aria-label="Node" value="@node" @onchange="e => _node = e.Value?.ToString()">
+                    <label>Node<select class="form-control" aria-label="Node" value="@node" @onchange="e => Filter(revision?.ToString(), window, e.Value?.ToString())">
                         <option value="">All nodes</option>
                         @foreach (var name in nodes) { <option value="@name">@name</option> }
                     </select></label>
                 }
-                <label>Context window<select class="form-control" aria-label="Context window" value="@window" @onchange="ChangeWindow" disabled="@(windows.Length == 0)">
-                    @foreach (var w in windows) { <option value="@w">@w.ToString("N0") tokens</option> }
+                <label>Context window<select class="form-control" aria-label="Context window" value="@window" @onchange="e => Filter(revision?.ToString(), ReadNumber(e.Value?.ToString()), node)" disabled="@(windows.Length == 0)">
+                    @foreach (var w in windows) { <option value="@w.ToString(CultureInfo.InvariantCulture)">@w.ToString("N0") tokens</option> }
                 </select></label>
             </div>
         }
@@ -43,13 +45,18 @@
     {
         <p role="status">This job has no scenario results to compare yet.</p>
     }
+    else if (windows.Length == 0)
+    {
+        <p role="status">No context windows were recorded for this scenario revision.</p>
+    }
     else
     {
         @if (points.Length > 0)
         {
             <figure class="tradeoff">
-                <figcaption><strong>Generation speed and first-token delay</strong><span>Each numbered marker represents one execution at this context. Values are medians of completed trials.</span></figcaption>
+                <figcaption><strong>Generation speed and first-token delay</strong><span>Each numbered marker represents one execution at this context. Medians use measured trials. Dashed markers flag incomplete measurements or observed contention. Overlapping markers have separate rows below.</span></figcaption>
                 <div class="chart" role="group" aria-label="Decode speed increases to the right. First-token delay increases upward.">
+                    <span class="y-title">First-token delay ↑</span>
                     <span class="y-max">@Metric(maxLatency) s</span>
                     <div class="plot">
                         @foreach (var point in points)
@@ -57,8 +64,9 @@
                             var index = Array.IndexOf(rows, point) + 1;
                             var x = 100 * (point.Window!.DecodeMedian!.Value / maxDecode);
                             var y = maxLatency == 0 ? 0 : 100 * (point.Window.FirstTokenMedian!.Value / maxLatency);
-                            var description = $"{point.Name}: {Metric(point.Window.DecodeMedian)} tok/s, {Metric(point.Window.FirstTokenMedian)} s to first token";
-                            <a class="point" style="@FormattableString.Invariant($"left:{x:0.##}%;bottom:{y:0.##}%")" href="@Inspect(point, window)" aria-label="@description" title="@description">@index</a>
+                            var caveat = point.Caveat;
+                            var description = $"Result {index}, {point.Name}{caveat}: {Metric(point.Window.DecodeMedian)} tok/s, {Metric(point.Window.FirstTokenMedian)} s to first token";
+                            <a class="point @(caveat.Length > 0 ? "caution" : "")" style="@FormattableString.Invariant($"left:{x:0.##}%;bottom:{y:0.##}%")" href="@Inspect(point, window)" aria-label="@description" title="@description">@index</a>
                         }
                     </div>
                     <div class="x-axis"><span>0</span><span>Decode speed →</span><span>@Metric(maxDecode) tok/s</span></div>
@@ -74,7 +82,7 @@
                 {
                     var row = rows[i];
                     var execution = row.Scenario.Execution;
-                    var cells = row.Scenario.Cells.Where(c => c.Window == window).ToArray();
+                    var cells = row.Cells;
                     <tr data-testid="evidence-row">
                         <th scope="row"><div class="deployment"><span class="index">@(i + 1)</span><div><strong>@row.Name</strong>
                             <small>@row.Node · @(execution?.Model.Runtime.ToString() ?? row.Model.Runtime?.ToString() ?? "Runtime unrecorded")</small>
@@ -84,9 +92,11 @@
                                 <small>@UiFormat.RunTime(execution.StartedAt)</small>
                             }
                         </div></div></th>
-                        <td>@Metric(row.Window?.FirstTokenMedian)</td><td>@Metric(row.Window?.DecodeMedian)</td><td>@Metric(row.Window?.ElapsedMedian)</td>
+                        <td><strong>@Metric(row.Window?.FirstTokenMedian)</strong><small>@Spread(cells.Select(c => c.Trial?.Sample?.FirstTokenSeconds))</small></td>
+                        <td><strong>@Metric(row.Window?.DecodeMedian)</strong><small>@Spread(cells.Select(c => c.DecodeTokensPerSecond))</small></td>
+                        <td><strong>@Metric(row.Window?.ElapsedMedian)</strong><small>@Spread(cells.Select(c => c.Trial?.Sample?.ElapsedSeconds))</small></td>
                         <td>@if (row.Window is { } coverage) { <strong>@coverage.Completed@(coverage.Planned is { } planned ? $"/{planned}" : "")</strong><small>@coverage.State</small> } else { <span>Outside plan</span> }</td>
-                        <td>@Contention(cells)</td><td><a href="@Inspect(row, window)">Inspect<span class="sr-only"> @row.Name</span></a></td>
+                        <td>@Contention(cells)</td><td><a href="@Inspect(row, window)" aria-label="@($"Inspect result {i + 1}, {row.Name}")">Inspect</a></td>
                     </tr>
                 }
                 </tbody>
@@ -101,7 +111,7 @@
             {
                 <section class="outputs" aria-label="Output comparison">
                     <div class="board-head"><h3>Model outputs</h3>
-                        <label>Trial<select class="form-control" aria-label="Output trial" value="@repetition" @onchange="e => int.TryParse(e.Value?.ToString(), out _repetition)">
+                        <label>Trial<select class="form-control" aria-label="Output trial" value="@repetition" @onchange="e => _repetition = ReadNumber(e.Value?.ToString())">
                             @foreach (var rep in repetitions) { <option value="@rep">Trial @rep</option> }
                         </select></label>
                     </div>
@@ -136,11 +146,49 @@
 
     private sealed record Row(ModelGroup Model, ScenarioGroup Scenario, WindowSummary? Window)
     {
+        public TrialCell[] Cells => [.. Scenario.Cells.Where(c => c.Window == Window?.Window)];
+        public string Caveat
+        {
+            get
+            {
+                var cells = Cells;
+                var partial = Window?.Completed != Window?.Planned || cells.Any(c => c.Trial?.Sample?.FirstTokenSeconds is null || c.DecodeTokensPerSecond is null);
+                var noisy = cells.Any(c => c.Trial?.Sample?.Noisy == true);
+                return (partial ? ", incomplete measurements" : "") + (noisy ? ", contention observed" : "");
+            }
+        }
         public string Node => Scenario.Execution?.Provenance?.NodeId ?? Scenario.Execution?.Model.Placement?.NodeId ?? Model.NodeId ?? "Node unrecorded";
         public string Name => Scenario.Execution?.Model.ServedName ?? Model.ServedName;
     }
-    private void ChangeRevision(ChangeEventArgs e) => _revision = Guid.TryParse(e.Value?.ToString(), out var id) ? id : null;
-    private void ChangeWindow(ChangeEventArgs e) => _window = int.TryParse(e.Value?.ToString(), out var w) ? w : 0;
+    protected override void OnParametersSet()
+    {
+        var query = QueryHelpers.ParseQuery(Nav.ToAbsoluteUri(Nav.Uri).Query);
+        var scenarioKey = query.GetValueOrDefault("scenario").ToString();
+        var scenario = Job.Models.SelectMany(m => m.Scenarios).FirstOrDefault(s => s.Key == scenarioKey);
+        _revision = scenario?.Revision ?? (Guid.TryParse(query.GetValueOrDefault("revision"), out var id) ? id : null);
+        var trial = query.GetValueOrDefault("trial").ToString().Split('-');
+        _window = scenario is not null && trial.Length == 2 ? ReadNumber(trial[0]) : ReadNumber(query.GetValueOrDefault("window"));
+        _node = query.GetValueOrDefault("node").ToString();
+        if (scenario is not null && trial.Length == 2) _repetition = ReadNumber(trial[1]);
+    }
+    private void Filter(string? revision, int window, string? node)
+    {
+        _revision = Guid.TryParse(revision, out var id) ? id : null;
+        _window = window;
+        _node = node;
+        var url = Nav.GetUriWithQueryParameters(new Dictionary<string, object?>
+        {
+            ["job"] = Job.Key, ["revision"] = _revision, ["window"] = window == 0 ? null : window,
+            ["node"] = string.IsNullOrEmpty(node) ? null : node, ["scenario"] = null, ["trial"] = null,
+        });
+        Nav.NavigateTo(url.Split('#')[0], replace: true);
+    }
+    private static int ReadNumber(string? value) => int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? number : 0;
+    private static string Spread(IEnumerable<double?> values)
+    {
+        var measured = values.OfType<double>().ToArray();
+        return measured.Length > 1 ? $"n={measured.Length} · {Metric(measured.Min())}–{Metric(measured.Max())}" : $"n={measured.Length}";
+    }
     private static string Metric(double? value) => value?.ToString("0.###", CultureInfo.InvariantCulture) ?? "—";
     private static string Contention(TrialCell[] cells)
     {
@@ -152,7 +200,8 @@
     {
         var cells = row.Scenario.Cells.Where(c => c.Window == window);
         var cell = repetition is { } r ? cells.FirstOrDefault(c => c.Repetition == r) : cells.FirstOrDefault(c => c.Trial?.Sample is not null) ?? cells.FirstOrDefault();
-        var path = $"jobs?job={Uri.EscapeDataString(Job.Key)}&scenario={Uri.EscapeDataString(row.Scenario.Key)}";
+        var node = _node == row.Node ? $"&node={Uri.EscapeDataString(row.Node)}" : "";
+        var path = $"jobs?job={Uri.EscapeDataString(Job.Key)}{node}&scenario={Uri.EscapeDataString(row.Scenario.Key)}";
         return cell is null ? path + "#jobs-inspector" : path + FormattableString.Invariant($"&trial={window}-{cell.Repetition}#trial-detail");
     }
 }

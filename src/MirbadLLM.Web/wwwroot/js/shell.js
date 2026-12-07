@@ -256,6 +256,22 @@
         }
     }, true);
 
+    // Inspect can point to the current URL after the operator manually collapses trial records.
+    document.addEventListener('click', function (event) {
+        if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        var link = event.target instanceof Element ? event.target.closest('.jobs-workspace a[href]') : null;
+        if (!link || (link.hash !== '#trial-detail' && link.hash !== '#jobs-inspector')) return;
+        var records = link.closest('.jobs-workspace').querySelector('.jobs-records');
+        if (records) records.open = true;
+        if (link.href === window.location.href) {
+            var detail = document.getElementById(link.hash.slice(1));
+            if (detail) {
+                event.preventDefault();
+                detail.focus();
+            }
+        }
+    }, true);
+
     // ---- Tabs: roving focus in the browser ----
     // Arrow keys / Home / End on a tab in any [data-roving-tabs] list move focus immediately, update the
     // roving tabindex and selection state for an instant visual, then click the tab so Blazor syncs the

@@ -34,7 +34,7 @@ else
             @foreach (var group in _groups)
             {
                 bool on = group.Key == _selected?.Key;
-                <button type="button" class="job-card @(on ? "is-on" : "")" aria-current="@(on ? "true" : null)" data-testid="@($"job-{group.Key}")"
+                <button @key="group.Key" type="button" class="job-card @(on ? "is-on" : "")" aria-current="@(on ? "true" : null)" data-testid="@($"job-{group.Key}")"
                         @onclick="() => SelectJob(group.Key)">
                     <span class="job-state job-state--@StateClass(group.State)">@StateLabel(group)</span>
                     <strong>@JobTitle(group)</strong>
@@ -358,7 +358,11 @@ else
     private TrialCell? SelectedCell(ScenarioGroup scenario) =>
         _trial is { } t ? scenario.Cells.FirstOrDefault(c => c.Window == t.Window && c.Repetition == t.Repetition) : null;
 
-    private void SelectJob(string key) => Navigate(key, null, null);
+    private void SelectJob(string key)
+    {
+        _message = null;
+        Nav.NavigateTo($"jobs?job={Uri.EscapeDataString(key)}");
+    }
 
     private void SelectScenario(string key, (int Window, int Repetition)? trial) => Navigate(_selected?.Key, key, trial);
 
