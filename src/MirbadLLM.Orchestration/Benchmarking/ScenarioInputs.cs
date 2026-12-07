@@ -22,6 +22,18 @@ public static class ScenarioInputs
         !name.EndsWith('.') && !name.EndsWith(' ') && !name.Contains("..", StringComparison.Ordinal) &&
         name.All(c => char.IsLetterOrDigit(c) || c is '.' or '_' or '-' or ' ') && ScenarioPublication.ValidName(string.Concat(name.Select(c => c > 127 || c == ' ' ? 'x' : c)));
     public static bool RequiresVision(ScenarioInput input) => input.Mode is "image" or "pdf-image";
+    public static DeploymentProbeTask? VisionProbe(ScenarioInput input) => input.Mode switch
+    {
+        "pdf-image" => DeploymentProbeTask.Vision,
+        "image" when Path.GetExtension(input.Name).Equals(".png", StringComparison.OrdinalIgnoreCase) => DeploymentProbeTask.Vision,
+        "image" when Path.GetExtension(input.Name).Equals(".jpg", StringComparison.OrdinalIgnoreCase) ||
+            Path.GetExtension(input.Name).Equals(".jpeg", StringComparison.OrdinalIgnoreCase) => DeploymentProbeTask.VisionJpeg,
+        _ => null,
+    };
+    public static bool SupportsVisionInputs(IEnumerable<ScenarioInput> inputs, IReadOnlyList<DeploymentProbeEvidence> evidence, bool configured) =>
+        inputs.Where(RequiresVision).All(input => VisionProbe(input) is { } task
+            ? DeploymentProbeEvidence.OffersVisionFormat(evidence, task, configured)
+            : DeploymentProbeEvidence.OffersVision(evidence, configured));
     public static bool Supports(ModelDefinition model) => ModelCapabilities.ScenarioChat(model);
 
     public static void ValidateExpected(string? expected)

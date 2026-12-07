@@ -242,7 +242,7 @@ internal static class OllamaApi
             capabilities.Add("tools");
         }
 
-        if (chat && DeploymentProbeEvidence.Offers(evidence, DeploymentProbeTask.Vision, ModelCapabilities.Vision(definition)))
+        if (chat && DeploymentProbeEvidence.OffersVision(evidence, ModelCapabilities.Vision(definition)))
         {
             capabilities.Add("vision");
         }

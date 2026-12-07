@@ -133,10 +133,10 @@ public sealed partial class ModelJobService
         try
         {
             await store.SaveExecutionAsync(run).ConfigureAwait(false);
-            if (scenario.Inputs?.Any(ScenarioInputs.RequiresVision) == true && !DeploymentProbeEvidence.Offers(
-                qualifiedEvidence ?? [], DeploymentProbeTask.Vision, ModelCapabilities.Vision(model)))
+            if (scenario.Inputs is { } scenarioInputs && !ScenarioInputs.SupportsVisionInputs(
+                scenarioInputs, qualifiedEvidence ?? [], ModelCapabilities.Vision(model)))
             {
-                var vision = qualifiedEvidence?.FirstOrDefault(e => e.Task == DeploymentProbeTask.Vision);
+                var vision = DeploymentProbeEvidence.FailedVision(qualifiedEvidence ?? []);
                 var note = vision?.State == DeploymentProbeState.Failed
                     ? $"The latest vision probe failed. {vision.Reason}" : "This scenario requires a vision model.";
                 run = run with { Status = "Skipped", Note = note };

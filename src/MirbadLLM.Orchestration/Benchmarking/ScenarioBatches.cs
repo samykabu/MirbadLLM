@@ -145,8 +145,8 @@ public sealed partial class ModelJobService
 
             bool count = serving.Any(m => m.Id == model.Id);
             var evidence = evidenceSnapshot ?? await ThrowIfProbeFailedAsync(model, ct).ConfigureAwait(false);
-            bool vision = DeploymentProbeEvidence.Offers(evidence, DeploymentProbeTask.Vision, ModelCapabilities.Vision(model));
-            var windows = scenarios.Where(s => vision || s.Inputs?.Any(ScenarioInputs.RequiresVision) != true)
+            var windows = scenarios.Where(s => ScenarioInputs.SupportsVisionInputs(
+                    s.Inputs ?? [], evidence, ModelCapabilities.Vision(model)))
                 .SelectMany(s => ScenarioWindows(plan, s).Where(w => ScenarioWindowSupported(model, ScenarioCatalog.Find(s.Id), w)))
                 .Distinct().ToArray();
             if (windows.Length == 0)
