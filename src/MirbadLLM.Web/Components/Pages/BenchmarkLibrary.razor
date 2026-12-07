@@ -7,7 +7,7 @@
 <PageTitle>Model benchmarks · MirbadLLM</PageTitle>
 <PageHeader Title="Model benchmarks">
     <Subtitle>Benchmark, tuning and scenario history grouped by model.</Subtitle>
-    <Actions><a class="btn btn-outline-secondary" href="scenario-reviews">Review outputs</a><a class="btn btn-primary" href="benchmark-jobs">Run a job</a></Actions>
+    <Actions><a class="btn btn-outline-secondary" href="jobs">Evidence Board</a><a class="btn btn-outline-secondary" href="scenario-reviews">Review outputs</a><a class="btn btn-primary" href="benchmark-jobs">Run a job</a></Actions>
 </PageHeader>
 <div class="bench-work">
     <div class="bench-actions">
@@ -104,8 +104,12 @@
                 _rows.Add(new(t.Baseline,"Tuning",t.StartedAt,t.Status.ToString(),link,[$"tuning/{id}/{t.Id}"],t.Provenance,profile));
             }
         }
+        var savedJobs = (await Store.ScenarioJobsAsync()).Select(j => j.Id).ToHashSet();
         foreach (var run in await Store.ScenarioExecutionsAsync())
-            _rows.Add(new(run.Model,run.Scenario.Title,run.StartedAt,run.Status,$"benchmark-jobs#run-{run.Id}",Sources(run),run.Provenance ?? run.Trials.FirstOrDefault(t => t.Provenance is not null)?.Provenance));
+        {
+            var jobKey = run.JobId is { } id && savedJobs.Contains(id) ? id.ToString("N") : BenchmarkJobResults.StandaloneKey;
+            _rows.Add(new(run.Model,run.Scenario.Title,run.StartedAt,run.Status,$"jobs?job={jobKey}&scenario={run.Id:N}#jobs-inspector",Sources(run),run.Provenance ?? run.Trials.FirstOrDefault(t => t.Provenance is not null)?.Provenance));
+        }
         _rows.Sort((a,b) => b.At.CompareTo(a.At));
         _loaded = true;
     }

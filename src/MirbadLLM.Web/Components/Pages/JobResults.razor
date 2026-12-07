@@ -8,9 +8,10 @@
 @inject IModelRegistry Registry
 @inject NavigationManager Nav
 
-<PageTitle>Jobs · MirbadLLM</PageTitle>
-<PageHeader Title="Jobs">
-    <Subtitle>Private results by job, deployment, scenario and trial. Restoration and publication are tracked apart, and nothing leaves this instance until you publish a trial.</Subtitle>
+<PageTitle>Evidence Board · MirbadLLM</PageTitle>
+<PageHeader Title="Evidence Board">
+    <Subtitle>Compare models on the same task and inspect the trials behind each result.</Subtitle>
+    <Actions><a class="btn btn-primary" href="benchmark-jobs">Run a job</a></Actions>
 </PageHeader>
 
 @if (_groups is null)
@@ -26,13 +27,14 @@ else if (_groups.Count == 0)
 }
 else
 {
-    <div class="jobs-grid">
+    <div class="jobs-workspace">
+        <details class="jobs-history panel">
+            <summary>Job history <span>@(_selected is { } current ? JobTitle(current) : "Choose a job")</span></summary>
         <nav class="jobs-groups" aria-label="Benchmark jobs" data-testid="jobs-groups">
-            <h2 class="jobs-label">Jobs</h2>
             @foreach (var group in _groups)
             {
                 bool on = group.Key == _selected?.Key;
-                <button type="button" class="job-card @(on ? "is-on" : "")" aria-current="@(on ? "true" : null)" data-testid="@($"job-{group.Key}")"
+                <button @key="group.Key" type="button" class="job-card @(on ? "is-on" : "")" aria-current="@(on ? "true" : null)" data-testid="@($"job-{group.Key}")"
                         @onclick="() => SelectJob(group.Key)">
                     <span class="job-state job-state--@StateClass(group.State)">@StateLabel(group)</span>
                     <strong>@JobTitle(group)</strong>
@@ -49,10 +51,10 @@ else
                 </button>
             }
         </nav>
+        </details>
 
         @if (_selected is { } job)
         {
-            <section class="jobs-tree" aria-label="Deployments and scenarios" data-testid="jobs-tree">
                 <header class="panel job-head">
                     <div>
                         <h2>@JobTitle(job)</h2>
@@ -77,11 +79,16 @@ else
                         {
                             <button type="button" class="btn btn-outline-secondary" disabled="@_busy" @onclick="() => Recover(stuck.Id)">Retry serving restoration</button>
                         }
-                        <a class="btn btn-outline-secondary" href="benchmark-jobs">Job runner</a>
                     </div>
                 </header>
                 @if (_message is not null) { <p role="status">@_message</p> }
 
+            <EvidenceBoard Job="job" @key="job.Key" />
+
+            <details class="jobs-records" open="@(!string.IsNullOrEmpty(ScenarioKey))">
+                <summary>Trial records and publication</summary>
+                <div class="jobs-grid">
+                <section class="jobs-tree" aria-label="Deployments and scenarios" data-testid="jobs-tree">
                 @foreach (var model in job.Models)
                 {
                     <details class="panel job-model" open @key="model.ModelId" data-testid="@($"model-{model.ModelId}")">
@@ -235,6 +242,12 @@ else
                     <p class="muted">Select a scenario to see its trials.</p>
                 }
             </aside>
+                </div>
+            </details>
+        }
+        else
+        {
+            <p class="panel jobs-empty" role="status">This job could not be found. Choose another run from Job history.</p>
         }
     </div>
 }
@@ -256,6 +269,7 @@ else
     private string? _message;
     private readonly CancellationTokenSource _pollStop = new();
     private Task? _poll;
+    private string? _renderedUri;
     private ElementReference _inspectorRef;
     private ElementReference _detailRef;
 
@@ -263,10 +277,15 @@ else
     /// Narrow layouts only (the button is hidden otherwise): focus the selected trial, or the inspector when no trial is
     /// selected. Focusing scrolls the target into view at once, with no animation, and leaves keyboard focus there.
     /// </summary>
-    private async Task RevealSelectionAsync()
+    private Task RevealSelectionAsync()
     {
         bool trial = SelectedScenario is { } pick && SelectedCell(pick.Item2) is not null;
-        try { await (trial ? _detailRef : _inspectorRef).FocusAsync(); }
+        return FocusAsync(trial ? _detailRef : _inspectorRef);
+    }
+
+    private static async Task FocusAsync(ElementReference target)
+    {
+        try { await target.FocusAsync(); }
         catch (Exception ex) when (ex is JSException or InvalidOperationException or TaskCanceledException) { }
     }
 
@@ -288,9 +307,23 @@ else
         Reselect();
     }
 
-    protected override void OnAfterRender(bool firstRender)
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (firstRender) _poll = PollAsync();
+        if (_groups is null || Nav.Uri == _renderedUri) return;
+        _renderedUri = Nav.Uri;
+        if (SelectedScenario is not { } selected || selected.Item2.Key != ScenarioKey) return;
+
+        // Enhanced navigation may scroll before the selected trial has rendered.
+        switch (Nav.ToAbsoluteUri(_renderedUri).Fragment)
+        {
+            case "#trial-detail" when SelectedCell(selected.Item2) is not null:
+                await FocusAsync(_detailRef);
+                break;
+            case "#jobs-inspector":
+                await FocusAsync(_inspectorRef);
+                break;
+        }
     }
 
     private async Task PollAsync()
@@ -334,7 +367,7 @@ else
     private void Reselect()
     {
         if (_groups is null) return;
-        _selected = _groups.FirstOrDefault(g => g.Key == JobKey) ?? _groups.FirstOrDefault();
+        _selected = string.IsNullOrWhiteSpace(JobKey) ? _groups.FirstOrDefault() : _groups.FirstOrDefault(g => g.Key == JobKey);
         var scenarios = _selected?.Models.SelectMany(m => m.Scenarios).ToList() ?? [];
         if (scenarios.All(s => s.Key != _scenarioKey)) { _scenarioKey = scenarios.FirstOrDefault()?.Key; _trial = null; }
     }
@@ -345,7 +378,11 @@ else
     private TrialCell? SelectedCell(ScenarioGroup scenario) =>
         _trial is { } t ? scenario.Cells.FirstOrDefault(c => c.Window == t.Window && c.Repetition == t.Repetition) : null;
 
-    private void SelectJob(string key) => Navigate(key, null, null);
+    private void SelectJob(string key)
+    {
+        _message = null;
+        Nav.NavigateTo($"jobs?job={Uri.EscapeDataString(key)}");
+    }
 
     private void SelectScenario(string key, (int Window, int Repetition)? trial) => Navigate(_selected?.Key, key, trial);
 
@@ -353,12 +390,13 @@ else
     private void Navigate(string? job, string? scenario, (int Window, int Repetition)? trial)
     {
         _message = null;
-        Nav.NavigateTo(Nav.GetUriWithQueryParameters(new Dictionary<string, object?>
+        var target = Nav.GetUriWithQueryParameters(new Dictionary<string, object?>
         {
             ["job"] = job,
             ["scenario"] = scenario,
             ["trial"] = trial is { } t ? $"{t.Window.ToString(CultureInfo.InvariantCulture)}-{t.Repetition.ToString(CultureInfo.InvariantCulture)}" : null,
-        }), replace: true);
+        });
+        Nav.NavigateTo(Nav.ToAbsoluteUri(target).GetLeftPart(UriPartial.Query), replace: true);
     }
 
     private static (int, int)? ParseTrial(string? key)

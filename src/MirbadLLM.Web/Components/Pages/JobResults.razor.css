@@ -1,6 +1,10 @@
-/* Jobs: job list, deployment/scenario tree and inspector (Fable plate 05), in the console's tokens. */
-.jobs-grid { display: grid; grid-template-columns: 15.5rem minmax(0, 1fr) 20rem; gap: var(--ss-sp-4); align-items: start; max-width: 96rem; }
-.jobs-label { font: 500 0.75rem/1.5 var(--ss-font-sans); letter-spacing: 0.09em; text-transform: uppercase; color: var(--ss-text-muted); margin: 0 0 var(--ss-sp-2); }
+.jobs-workspace { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ss-sp-3); min-width: 0; }
+.jobs-history summary, .jobs-records > summary { cursor: pointer; padding: var(--ss-sp-3) var(--ss-sp-4); font-weight: 600; }
+.jobs-history summary span { margin-inline-start: var(--ss-sp-2); color: var(--ss-text-muted); font-weight: 400; }
+.jobs-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: var(--ss-sp-2); padding: 0 var(--ss-sp-4) var(--ss-sp-3); max-height: 22rem; overflow-y: auto; }
+.jobs-records > summary { border-block: 1px solid var(--ss-border); }
+.jobs-records[open] > summary { margin-bottom: var(--ss-sp-3); }
+.jobs-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(18rem, 30%); gap: var(--ss-sp-4); align-items: start; max-width: 96rem; }
 .jobs-empty { padding: var(--ss-card-inset); display: grid; gap: var(--ss-sp-2); }
 .jobs-empty h2, .jobs-empty p { margin: 0; }
 
@@ -8,7 +12,7 @@
     border: 1px solid var(--ss-border); border-radius: var(--ss-radius-sm); background: var(--ss-panel); color: var(--ss-text); cursor: pointer; }
 .job-card:hover { border-color: var(--ss-border-control); }
 .job-card:focus-visible { outline: 2px solid var(--ss-focus); outline-offset: 2px; }
-.job-card.is-on { border-color: var(--ss-accent); box-shadow: inset 4px 0 0 var(--ss-accent); background: var(--ss-accent-subtle); }
+.job-card.is-on { border-color: var(--ss-accent); background: var(--ss-accent-subtle); }
 .job-card strong { font: 600 0.9375rem/1.3 var(--ss-font-display); }
 .job-card small { font-size: 0.75rem; color: var(--ss-text-muted); }
 .job-state { font: 500 0.6875rem var(--ss-font-mono); letter-spacing: 0.08em; text-transform: uppercase; }
@@ -76,7 +80,7 @@
 .note--plain { border-color: var(--ss-text); background: var(--ss-page); }
 
 @media (max-width: 75rem) {
-    .jobs-grid { grid-template-columns: 13rem minmax(0, 1fr); }
+    .jobs-grid { grid-template-columns: minmax(0, 1fr); }
     .jobs-inspector { grid-column: 1 / -1; position: static; max-height: none; }
     /* The inspector now sits below every deployment: offer the jump next to the selection. */
     .job-jump { display: inline-block; }
