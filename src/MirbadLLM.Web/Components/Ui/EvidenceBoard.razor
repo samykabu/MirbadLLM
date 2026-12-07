@@ -143,6 +143,7 @@
     private string? _node;
     private bool _outputs;
     private int _repetition;
+    private string? _loadedUrl;
 
     private sealed record Row(ModelGroup Model, ScenarioGroup Scenario, WindowSummary? Window)
     {
@@ -162,12 +163,16 @@
     }
     protected override void OnParametersSet()
     {
-        var query = QueryHelpers.ParseQuery(Nav.ToAbsoluteUri(Nav.Uri).Query);
+        if (_loadedUrl == Nav.Uri) return;
+        _loadedUrl = Nav.Uri;
+        var query = QueryHelpers.ParseQuery(Nav.ToAbsoluteUri(_loadedUrl).Query);
         var scenarioKey = query.GetValueOrDefault("scenario").ToString();
         var scenario = Job.Models.SelectMany(m => m.Scenarios).FirstOrDefault(s => s.Key == scenarioKey);
         _revision = scenario?.Revision ?? (Guid.TryParse(query.GetValueOrDefault("revision"), out var id) ? id : null);
         var trial = query.GetValueOrDefault("trial").ToString().Split('-');
         _window = scenario is not null && trial.Length == 2 ? ReadNumber(trial[0]) : ReadNumber(query.GetValueOrDefault("window"));
+        if (_window == 0 && scenario is not null)
+            _window = (scenario.Windows.FirstOrDefault(w => w.Completed > 0) ?? scenario.Windows.FirstOrDefault())?.Window ?? 0;
         _node = query.GetValueOrDefault("node").ToString();
         if (scenario is not null && trial.Length == 2) _repetition = ReadNumber(trial[1]);
     }
@@ -202,6 +207,8 @@
         var cell = repetition is { } r ? cells.FirstOrDefault(c => c.Repetition == r) : cells.FirstOrDefault(c => c.Trial?.Sample is not null) ?? cells.FirstOrDefault();
         var node = _node == row.Node ? $"&node={Uri.EscapeDataString(row.Node)}" : "";
         var path = $"jobs?job={Uri.EscapeDataString(Job.Key)}{node}&scenario={Uri.EscapeDataString(row.Scenario.Key)}";
-        return cell is null ? path + "#jobs-inspector" : path + FormattableString.Invariant($"&trial={window}-{cell.Repetition}#trial-detail");
+        return cell is null
+            ? path + FormattableString.Invariant($"&window={window}#jobs-inspector")
+            : path + FormattableString.Invariant($"&trial={window}-{cell.Repetition}#trial-detail");
     }
 }

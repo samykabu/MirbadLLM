@@ -269,6 +269,7 @@ else
     private string? _message;
     private readonly CancellationTokenSource _pollStop = new();
     private Task? _poll;
+    private string? _renderedUri;
     private ElementReference _inspectorRef;
     private ElementReference _detailRef;
 
@@ -276,10 +277,15 @@ else
     /// Narrow layouts only (the button is hidden otherwise): focus the selected trial, or the inspector when no trial is
     /// selected. Focusing scrolls the target into view at once, with no animation, and leaves keyboard focus there.
     /// </summary>
-    private async Task RevealSelectionAsync()
+    private Task RevealSelectionAsync()
     {
         bool trial = SelectedScenario is { } pick && SelectedCell(pick.Item2) is not null;
-        try { await (trial ? _detailRef : _inspectorRef).FocusAsync(); }
+        return FocusAsync(trial ? _detailRef : _inspectorRef);
+    }
+
+    private static async Task FocusAsync(ElementReference target)
+    {
+        try { await target.FocusAsync(); }
         catch (Exception ex) when (ex is JSException or InvalidOperationException or TaskCanceledException) { }
     }
 
@@ -301,9 +307,23 @@ else
         Reselect();
     }
 
-    protected override void OnAfterRender(bool firstRender)
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (firstRender) _poll = PollAsync();
+        if (_groups is null || Nav.Uri == _renderedUri) return;
+        _renderedUri = Nav.Uri;
+        if (SelectedScenario is not { } selected || selected.Item2.Key != ScenarioKey) return;
+
+        // Enhanced navigation may scroll before the selected trial has rendered.
+        switch (Nav.ToAbsoluteUri(_renderedUri).Fragment)
+        {
+            case "#trial-detail" when SelectedCell(selected.Item2) is not null:
+                await FocusAsync(_detailRef);
+                break;
+            case "#jobs-inspector":
+                await FocusAsync(_inspectorRef);
+                break;
+        }
     }
 
     private async Task PollAsync()
@@ -370,12 +390,13 @@ else
     private void Navigate(string? job, string? scenario, (int Window, int Repetition)? trial)
     {
         _message = null;
-        Nav.NavigateTo(Nav.GetUriWithQueryParameters(new Dictionary<string, object?>
+        var target = Nav.GetUriWithQueryParameters(new Dictionary<string, object?>
         {
             ["job"] = job,
             ["scenario"] = scenario,
             ["trial"] = trial is { } t ? $"{t.Window.ToString(CultureInfo.InvariantCulture)}-{t.Repetition.ToString(CultureInfo.InvariantCulture)}" : null,
-        }), replace: true);
+        });
+        Nav.NavigateTo(Nav.ToAbsoluteUri(target).GetLeftPart(UriPartial.Query), replace: true);
     }
 
     private static (int, int)? ParseTrial(string? key)
