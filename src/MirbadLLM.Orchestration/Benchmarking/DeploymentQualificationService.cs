@@ -219,7 +219,7 @@ public sealed class DeploymentQualificationService(
             DeploymentProbeTask.Reranking => ("v1/rerank", new { model, query = "Capital of Canada?", documents = new[] { "Water freezes at zero degrees Celsius.", "Ottawa is the capital of Canada." } }),
             DeploymentProbeTask.Vision => (chat, VisionBody(PngImage)),
             DeploymentProbeTask.VisionJpeg => (chat, VisionBody(JpegImage)),
-            DeploymentProbeTask.Coding => (chat, new { model, max_tokens = 64, temperature = 0,
+            DeploymentProbeTask.Coding => (chat, new { model, max_tokens = 256, temperature = 0,
                 messages = new[] { new { role = "user", content = CodingPrompt } } }),
             DeploymentProbeTask.ToolCalling => (chat, new { model, max_tokens = 64, temperature = 0, messages = new[] { new { role = "user", content = "Call the test tool." } },
                 tools = new[] { new { type = "function", function = new { name = "probe", parameters = new { type = "object", properties = new Dictionary<string, object>() } } } },
