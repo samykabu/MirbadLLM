@@ -12,6 +12,9 @@ public sealed class JobOptions
     /// <summary>Allows confirmed scenario jobs to pause eligible serving deployments.</summary>
     public bool AllowScenarioPauses { get; set; } = true;
 
+    /// <summary>Time to allow each scenario candidate or original deployment to become ready after a restart.</summary>
+    public TimeSpan ScenarioStartupTimeout { get; set; } = TimeSpan.FromHours(1);
+
     /// <summary>Default of <see cref="MaxConcurrent"/> (owner decision D15).</summary>
     public const int DefaultMaxConcurrent = 2;
 

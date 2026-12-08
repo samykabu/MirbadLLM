@@ -177,11 +177,14 @@ public static class AdminApiEndpoints
             }
         });
 
-        api.MapDelete("/models/{id}", async (string id, IModelRegistry registry, CancellationToken ct) =>
+        api.MapDelete("/models/{id}", async (string id, IModelRegistry registry, IServiceProvider services, CancellationToken ct) =>
         {
             try
             {
-                return await registry.DeleteAsync(id, ct) ? Results.NoContent() : Results.NotFound();
+                bool deleted = services.GetService<ModelArtifactCleanup>() is { } cleanup
+                    ? await cleanup.DeleteModelAsync(id, ct)
+                    : await registry.DeleteAsync(id, ct);
+                return deleted ? Results.NoContent() : Results.NotFound();
             }
             catch (ModelBusyException ex)
             {

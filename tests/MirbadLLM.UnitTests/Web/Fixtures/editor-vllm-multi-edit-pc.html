@@ -324,7 +324,7 @@
         <dd>Two llama.cpp models are placed on one 16 GB card that holds one of them. Both start on request and have this switch on. A request for the stopped one stops the idle one and starts the other.</dd></dl></div></div></div></section><div class="form-footer"><button type="submit" class="btn btn-primary" data-testid="save-button">Save changes</button>
                     <a class="btn btn-outline-secondary" href="models">Cancel</a></div></form><section class="danger-zone" aria-labelledby="sec-danger" data-testid="danger-zone"><div class="danger-zone-text"><h2 class="panel-label" id="sec-danger">Delete this model</h2>
                     <p class="muted">
-                        Removes the definition from MirbadLLM. The checkpoint files stay on disk, so you can add it again later.
+                        Removes the model from MirbadLLM and cleans up its unused files and container image.
 </p></div>
                 <button type="button" class="btn btn-outline-danger" data-testid="delete-button" blazor:onclick=""><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6"/></svg> Delete model…
                 </button></section></div><dialog class="ss-dialog" aria-labelledby="dialog-n-title" aria-describedby="dialog-n-body" blazor:oncancel="" data-testid="apply-dialog" data-open="false"><div class="ss-dialog-inner"><h2 id="dialog-n-title">Apply changes now?</h2>
@@ -352,8 +352,8 @@
         <div class="ss-dialog-actions"><button type="button" class="btn btn-outline-secondary" autofocus data-testid="unplace-dialog-cancel" blazor:onclick="">Cancel</button>
             <button type="button" class="btn btn-danger" data-testid="confirm-unplace" blazor:onclick="">Unplace</button></div></div></dialog><dialog class="ss-dialog" aria-labelledby="dialog-n-title" aria-describedby="dialog-n-body" blazor:oncancel="" data-testid="delete-dialog" data-open="false"><div class="ss-dialog-inner"><h2 id="dialog-n-title">Delete m1?</h2>
         <div class="ss-dialog-body" id="dialog-n-body"><p>
-                This removes the model definition from MirbadLLM. The checkpoint files in
-                <code>/models/m1</code> stay on disk, so you can add the model again later.
+                This removes the model from MirbadLLM and queues cleanup of its checkpoint folders, including <code>/models/m1</code>, and its container image.
+          Resources shared with another model are kept.
             </p></div>
         <div class="ss-dialog-actions"><button type="button" class="btn btn-outline-secondary" autofocus data-testid="delete-dialog-cancel" blazor:onclick="">Cancel</button>
             <button type="button" class="btn btn-danger" data-testid="confirm-delete" blazor:onclick="">Delete model</button></div></div></dialog>

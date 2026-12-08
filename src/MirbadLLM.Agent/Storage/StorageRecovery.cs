@@ -24,7 +24,7 @@ public sealed class StorageRecoveryHandler(
 {
     /// <inheritdoc />
     public IReadOnlyList<string> Kinds { get; } =
-        [OperationKinds.Download, OperationKinds.DownloadCancel, OperationKinds.ImagePull, OperationKinds.FolderDelete,
+        [OperationKinds.Download, OperationKinds.DownloadCancel, OperationKinds.ImagePull, OperationKinds.ImageDelete, OperationKinds.FolderDelete,
             OperationKinds.MoveTransferOpen, OperationKinds.MoveTransferLease, OperationKinds.MoveTransferFinish, OperationKinds.MoveTransferCancel];
 
     /// <inheritdoc />
@@ -41,6 +41,11 @@ public sealed class StorageRecoveryHandler(
                 break;
             case OperationKinds.ImagePull:
                 await images.ResumeAsync(operation, ct).ConfigureAwait(false);
+                break;
+            case OperationKinds.ImageDelete:
+                // The controller retries after checking current model references.
+                await operations.CompleteAsync(operation.Status.Id, OperationState.Failed,
+                    StorageErrors.Error(ErrorCodes.InvalidState, "Image cleanup was interrupted and can be retried."), ct: ct).ConfigureAwait(false);
                 break;
             case OperationKinds.FolderDelete:
                 await folders.ResumeDeleteAsync(operation, ct).ConfigureAwait(false);

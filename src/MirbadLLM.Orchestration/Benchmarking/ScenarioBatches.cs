@@ -4,7 +4,7 @@ using MirbadLLM.Orchestration.Audit;
 namespace MirbadLLM.Orchestration.Benchmarking;
 
 public sealed record ScenarioPlan(IReadOnlyList<Guid> Revisions, IReadOnlyList<string> ModelIds, IReadOnlyList<int> Windows,
-    int Repetitions, bool PresetProtocol);
+    int Repetitions, bool PresetProtocol, bool UseMemoryReserve = false);
 public sealed record ScenarioPause(string Id, string Name, string ConfigHash, long PlacementGeneration);
 public sealed record ScenarioPreflight(string NodeId, IReadOnlyList<string> Serving, IReadOnlyList<ScenarioPause> Pauses,
     IReadOnlyList<string> Capacity, string? Blocker);
@@ -181,16 +181,16 @@ public sealed partial class ModelJobService
             }
             if (count)
             {
-                if (model.KeepServingDuringJobs || !model.StopToMakeRoom || scenarioRouterStats is null)
+                if (scenarioRouterStats is null)
                 {
-                    blocked = $"{model.ServedName} is protected from pauses. Choose its current context or another deployment.";
+                    blocked = $"Request activity for {model.ServedName} is unavailable. Check serving impact again.";
                     break;
                 }
                 pauses[model.Id] = new(model.Id, model.ServedName, hash, model.Placement?.Generation ?? 0);
             }
 
             var capacity = scenarioFit is null ? null : await scenarioFit(node,
-                new NodeFitRequest { Definition = ScenarioSettings(model, windows.Max()) }, ct).ConfigureAwait(false);
+                new NodeFitRequest { Definition = ScenarioSettings(model, windows.Max()), UseMemoryReserve = plan.UseMemoryReserve }, ct).ConfigureAwait(false);
             fit.Add($"{model.ServedName}: {capacity?.Message ?? "available capacity unknown."}");
             if (capacity?.Fits == true) continue;
             if (capacity is null || Deficits(capacity) is not { } missing)
@@ -297,6 +297,7 @@ public sealed partial class ModelJobService
                         throw new InvalidOperationException($"A model start on {node} is in progress. Check serving impact again after it settles.");
                     admissionReserved = true;
                     job.ScenarioAdmissionId = batch.Id;
+                    job.UseMemoryReserve = batch.Plan.UseMemoryReserve;
                     using var cancel = ct.Register(() => CancelJob(job.JobId));
                     var trialToken = job.Cts.Token;
                     batch = batch with { NodeId = node, Roster = roster, Evaluation = "Running", Restoration = "Pending" };
@@ -362,6 +363,8 @@ public sealed partial class ModelJobService
                                 (!pauseIds.Contains(model.Id) || scenarioRouterStats?.InUse(model.ServedName) != false))
                                 throw new InvalidOperationException($"The ready deployment {model.ServedName} cannot safely pause.");
                             batch = await TouchScenarioModelAsync(batch, model.Id).ConfigureAwait(false);
+                            if ((await runtime.GetStatusAsync(model.Id, trialToken).ConfigureAwait(false)).State != ModelState.Stopped)
+                                await runtime.StopAsync(model.Id, trialToken).ConfigureAwait(false);
                         }
 
                         foreach (var scenario in scenarios)
@@ -469,7 +472,7 @@ public sealed partial class ModelJobService
         batch = batch with { Restoration = "Restoring" };
         HoldScenarioRecoveryWindow(batch);
         await store.SaveScenarioJobAsync(batch).ConfigureAwait(false);
-        using var timeout = new CancellationTokenSource((jobOptions.CandidateStartTimeout ?? _options.StartupTimeout * 1.5) *
+        using var timeout = new CancellationTokenSource(_scenarioStartupTimeout *
             Math.Max(1, roster.Controlled.Count) + TimeSpan.FromSeconds(30));
         var ct = timeout.Token;
         try
@@ -560,7 +563,7 @@ public sealed partial class ModelJobService
                         started = _time.GetUtcNow();
                         await launcher.LaunchAsync(original, new LaunchOptions(ScenarioAdmissionId: batch.Id), ct).ConfigureAwait(false);
                     }
-                    var (ready, error) = await WaitForReadyAsync(original.Id, started, ct).ConfigureAwait(false);
+                    var (ready, error) = await WaitForReadyAsync(original.Id, started, ct, _scenarioStartupTimeout).ConfigureAwait(false);
                     if (ready is null || !await BaselineIsRunningAsync(original, ct).ConfigureAwait(false))
                         throw new InvalidOperationException($"The deployment did not return ready with its saved settings. {error}");
                 }

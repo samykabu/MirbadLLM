@@ -150,6 +150,8 @@ public sealed partial class ModelJobService(
     private readonly IBenchmarkTargetResolver _targets = targets ?? throw new ArgumentNullException(nameof(targets));
     private readonly TimeProvider _time = timeProvider ?? TimeProvider.System;
     private readonly bool _allowScenarioPauses = limits?.AllowScenarioPauses ?? true;
+    private readonly TimeSpan _scenarioStartupTimeout = jobOptions.CandidateStartTimeout ??
+        (limits?.ScenarioStartupTimeout is { } configured && configured > TimeSpan.Zero ? configured : TimeSpan.FromHours(1));
     private readonly int _maxConcurrent = Math.Max(1, (limits ?? new JobOptions()).MaxConcurrent);
     private readonly string _bootstrapNodeId = string.IsNullOrEmpty(bootstrapNodeId) ? RegistryMigrationOptions.DefaultBootstrapNodeId : bootstrapNodeId;
     private readonly Lock _gate = new();
@@ -1650,7 +1652,7 @@ public sealed partial class ModelJobService(
         {
             try
             {
-                await launcher.LaunchAsync(settings, new LaunchOptions(Force: false, Tuning: true, ScenarioAdmissionId: job.ScenarioAdmissionId), ct).ConfigureAwait(false);
+                await launcher.LaunchAsync(settings, new LaunchOptions(Tuning: true, ScenarioAdmissionId: job.ScenarioAdmissionId, UseMemoryReserve: job.UseMemoryReserve), ct).ConfigureAwait(false);
                 return (null, false);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -1767,9 +1769,10 @@ public sealed partial class ModelJobService(
         }
     }
 
-    private async Task<(ModelStatus? Ready, string? Failure)> WaitForReadyAsync(string modelId, DateTimeOffset launchedAt, CancellationToken ct)
+    private async Task<(ModelStatus? Ready, string? Failure)> WaitForReadyAsync(string modelId, DateTimeOffset launchedAt,
+        CancellationToken ct, TimeSpan? startupTimeout = null)
     {
-        var timeout = jobOptions.CandidateStartTimeout ?? (_options.StartupTimeout * 1.5);
+        var timeout = startupTimeout ?? jobOptions.CandidateStartTimeout ?? (_options.StartupTimeout * 1.5);
         while (true)
         {
             ModelStatus status;
@@ -2161,6 +2164,7 @@ public sealed partial class ModelJobService(
         public bool ScenarioReservation { get; init; }
 
         public Guid? ScenarioAdmissionId { get; set; }
+        public bool UseMemoryReserve { get; set; }
 
         /// <summary>The node the job holds.</summary>
         public string NodeId { get; } = nodeId;

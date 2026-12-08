@@ -23,6 +23,7 @@ public static partial class StorageEndpoints
         ArgumentNullException.ThrowIfNull(endpoints);
         endpoints.MapGet(AgentRoutes.ImagesList.Path, (Func<HttpContext, Task<IResult>>)ListImagesAsync);
         endpoints.MapPost(AgentRoutes.ImagePull.Path, (Func<HttpContext, Task<IResult>>)PullImageAsync);
+        endpoints.MapPost(AgentRoutes.ImageDelete.Path, (Func<HttpContext, Task<IResult>>)DeleteImageAsync);
         endpoints.MapGet(AgentRoutes.ModelFoldersList.Path, (Func<HttpContext, Task<IResult>>)ListFoldersAsync);
         endpoints.MapGet(AgentRoutes.ModelFolderInspect.Path, InspectFolder);
         endpoints.MapPost(AgentRoutes.ModelFolderDelete.Path, DeleteFolderAsync);
@@ -76,6 +77,15 @@ public static partial class StorageEndpoints
                 return Json(await images.StartAsync(request, admission.Status!, ct).ConfigureAwait(false), 202);
             },
             stored => Task.FromResult(Json(stored, 202)));
+
+    private static Task<IResult> DeleteImageAsync(HttpContext http) =>
+        MutateAsync<ImageDeleteRequest>(http, AgentRoutes.ImageDelete, request => request.ImageId,
+            async (request, admission, ct) =>
+            {
+                var images = http.RequestServices.GetRequiredService<AgentImageService>();
+                return Ok(await images.DeleteAsync(request, admission.Status!, ct).ConfigureAwait(false));
+            },
+            stored => Task.FromResult(Ok(stored)));
 
     private static Task<IResult> DeleteFolderAsync(HttpContext http, string folder) =>
         MutateAsync<FolderDeleteRequest>(http, AgentRoutes.ModelFolderDelete, _ => folder,

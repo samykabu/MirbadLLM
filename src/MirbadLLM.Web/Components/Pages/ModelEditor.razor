@@ -1292,7 +1292,7 @@ else
                 <div class="danger-zone-text">
                     <h2 class="panel-label" id="sec-danger">Delete this model</h2>
                     <p class="muted">
-                        Removes the definition from MirbadLLM. The checkpoint files stay on disk, so you can add it again later.
+                        Removes the model from MirbadLLM and cleans up its unused files and container image.
                         @if (_deleteDisabled)
                         {
                             <span id="delete-hint">Stop the model first: a running model can't be deleted.</span>
@@ -1320,8 +1320,8 @@ else
         <ConfirmDialog @bind-Open="_deleteOpen" Title="@($"Delete {Id}?")" ConfirmLabel="Delete model" Destructive="true"
                        OnConfirm="DeleteAsync" TestId="delete-dialog" ConfirmTestId="confirm-delete">
             <p>
-                This removes the model definition from MirbadLLM. The checkpoint files in
-                <code>/models/@_model.ModelPath</code> stay on disk, so you can add the model again later.
+                This removes the model from MirbadLLM and queues cleanup of its checkpoint folders, including <code>/models/@_model.ModelPath</code>, and its container image.
+                Resources shared with another model are kept.
             </p>
         </ConfirmDialog>
     }
@@ -3252,7 +3252,10 @@ else
 
         try
         {
-            await Registry.DeleteAsync(Id);
+            if (Services.GetService<ModelArtifactCleanup>() is { } cleanup)
+                await cleanup.DeleteModelAsync(Id);
+            else
+                await Registry.DeleteAsync(Id);
         }
         catch (ModelBusyException ex)
         {

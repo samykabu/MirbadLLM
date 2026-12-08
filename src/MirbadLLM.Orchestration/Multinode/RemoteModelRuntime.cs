@@ -175,7 +175,7 @@ public sealed class RemoteModelRuntime : IModelRuntime, IModelLauncher
     {
         ArgumentNullException.ThrowIfNull(definition);
         ArgumentNullException.ThrowIfNull(options);
-        return LaunchLockedAsync(definition, LaunchMode.Replace, options.Force, options.Tuning, ct, options.ScenarioAdmissionId);
+        return LaunchLockedAsync(definition, LaunchMode.Replace, options.Force, options.Tuning, ct, options.ScenarioAdmissionId, options.UseMemoryReserve);
     }
 
     /// <inheritdoc />
@@ -383,7 +383,7 @@ public sealed class RemoteModelRuntime : IModelRuntime, IModelLauncher
     // ---------------------------------------------------------------- launch internals
 
     private async Task<ModelStatus> LaunchLockedAsync(ModelDefinition model, LaunchMode mode, bool force, bool tuning, CancellationToken ct,
-        Guid? scenarioAdmissionId = null)
+        Guid? scenarioAdmissionId = null, bool useMemoryReserve = false)
     {
         var gate = ModelLock(model.Id);
         await gate.WaitAsync(ct).ConfigureAwait(false);
@@ -395,7 +395,7 @@ public sealed class RemoteModelRuntime : IModelRuntime, IModelLauncher
             using var admission = _scenarioAdmissions?.BeginStart(node.Id, scenarioAdmissionId);
             RequireServing(node.Id, model.Id, forStart: true);
             var live = _cache.GetNode(node.Id);
-            status = await LaunchOnNodeAsync(model, node, mode, force, tuning, handleSelfConflict: true, ct).ConfigureAwait(false);
+            status = await LaunchOnNodeAsync(model, node, mode, force, tuning, handleSelfConflict: true, ct, useMemoryReserve).ConfigureAwait(false);
             if (!tuning && live is not null)
             {
                 _recovery?.Observe(live, model.Id, status.State);
@@ -416,7 +416,7 @@ public sealed class RemoteModelRuntime : IModelRuntime, IModelLauncher
     }
 
     private async Task<ModelStatus> LaunchOnNodeAsync(
-        ModelDefinition model, NodeRecord node, LaunchMode mode, bool force, bool tuning, bool handleSelfConflict, CancellationToken ct)
+        ModelDefinition model, NodeRecord node, LaunchMode mode, bool force, bool tuning, bool handleSelfConflict, CancellationToken ct, bool useMemoryReserve = false)
     {
         string id = model.Id;
         double totalGiB = await GetTotalGiBAsync(node, ct).ConfigureAwait(false);
@@ -438,7 +438,7 @@ public sealed class RemoteModelRuntime : IModelRuntime, IModelLauncher
             ExpiresAt = envelope.ExpiresAt,
             Mode = mode,
             Spec = built.Spec,
-            Admission = LaunchSpecBuilder.Admission(model, node, force, nodeFeatures: null, estimate),
+            Admission = LaunchSpecBuilder.Admission(model, useMemoryReserve ? PlacementFit.WithoutMemoryReserve(node) : node, force, nodeFeatures: null, estimate),
             ExpectedConfigHash = built.LegacyConfigHash,
             ExpectedExecutionFingerprint = built.ExecutionFingerprint,
             Registry = credentials.Registry,
@@ -453,7 +453,7 @@ public sealed class RemoteModelRuntime : IModelRuntime, IModelLauncher
         catch (AgentException ex) when (handleSelfConflict && IsSelfConflict(ex, id))
         {
             // Its own earlier launch still holds the start reservation (admitted or pulling): W2 review MN-092.
-            return await ContinueOwnLaunchAsync(model, node, mode, force, tuning, ct).ConfigureAwait(false);
+            return await ContinueOwnLaunchAsync(model, node, mode, force, tuning, useMemoryReserve, ct).ConfigureAwait(false);
         }
         catch (AgentException ex)
         {
@@ -467,13 +467,13 @@ public sealed class RemoteModelRuntime : IModelRuntime, IModelLauncher
     /// A <c>start_conflict</c> about the model itself: <c>ensureStarted</c> waits for the earlier launch like a normal
     /// start; <c>replace</c> supersedes it and launches again (once).
     /// </summary>
-    private async Task<ModelStatus> ContinueOwnLaunchAsync(ModelDefinition model, NodeRecord node, LaunchMode mode, bool force, bool tuning, CancellationToken ct)
+    private async Task<ModelStatus> ContinueOwnLaunchAsync(ModelDefinition model, NodeRecord node, LaunchMode mode, bool force, bool tuning, bool useMemoryReserve, CancellationToken ct)
     {
         var ownLaunch = await FindActiveLaunchAsync(node.Id, model.Id, ct).ConfigureAwait(false);
         if (ownLaunch is null)
         {
             // It ended between the refusal and the lookup: launch again, once.
-            return await LaunchOnNodeAsync(model, node, mode, force, tuning, handleSelfConflict: false, ct).ConfigureAwait(false);
+            return await LaunchOnNodeAsync(model, node, mode, force, tuning, handleSelfConflict: false, ct, useMemoryReserve).ConfigureAwait(false);
         }
 
         RemoteModelRuntimeLog.SelfConflict(_logger, model.Id, node.Id, ownLaunch.Id, mode);
@@ -483,7 +483,7 @@ public sealed class RemoteModelRuntime : IModelRuntime, IModelLauncher
         }
 
         await SupersedeAsync(node.Id, model.Id, ownLaunch, ct).ConfigureAwait(false);
-        return await LaunchOnNodeAsync(model, node, mode, force, tuning, handleSelfConflict: false, ct).ConfigureAwait(false);
+        return await LaunchOnNodeAsync(model, node, mode, force, tuning, handleSelfConflict: false, ct, useMemoryReserve).ConfigureAwait(false);
     }
 
     /// <summary>

@@ -982,6 +982,25 @@ public sealed class StorageEndpointsTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task DeleteImage_UsesImmutableIdentityAndKeepsAnImageInUse()
+    {
+        var client = await StartAsync();
+        using var tag = await PostAsync(client, "/images/delete", Envelope("delete-tag", new { imageId = "local/vllm:latest" }));
+        Assert.Equal(HttpStatusCode.BadRequest, tag.StatusCode);
+        Assert.Null(_images.DeletedImageId);
+
+        _images.ImageInUse = true;
+        using var busy = await PostAsync(client, "/images/delete", Envelope("delete-used", new { imageId = Digest }));
+        Assert.Equal(HttpStatusCode.Conflict, busy.StatusCode);
+        Assert.Equal(Digest, _images.DeletedImageId);
+
+        _images.ImageInUse = false;
+        var result = await ReadAsync<OperationStatus>(await PostAsync(client, "/images/delete",
+            Envelope("delete-unused", new { imageId = Digest })));
+        Assert.Equal(OperationState.Succeeded, result.State);
+    }
+
+    [Fact]
     public async Task PullImage_ApprovedDigest_RunsAsAnOperationWithProgress()
     {
         var client = await StartAsync();
@@ -1763,6 +1782,14 @@ public sealed class StorageEndpointsTests : IAsyncDisposable
     private sealed class FakeImageEngine : IContainerImageEngine
     {
         public List<ImageInfo> Images { get; } = [];
+        public string? DeletedImageId { get; private set; }
+        public bool ImageInUse { get; set; }
+
+        public Task<bool> DeleteUnusedAsync(string imageId, CancellationToken ct = default)
+        {
+            DeletedImageId = imageId;
+            return Task.FromResult(!ImageInUse);
+        }
 
         public ConcurrentQueue<(string, string)> PullQueue { get; } = new();
 

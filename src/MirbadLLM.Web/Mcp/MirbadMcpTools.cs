@@ -700,14 +700,17 @@ public sealed partial class MirbadMcpTools(
     }
 
     [McpServerTool(Name = "mirbad_delete_model", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false, UseStructuredContent = true, OutputSchemaType = typeof(JsonObject))]
-    [Description("Delete a model registration; files in the models root are not deleted.")]
+    [Description("Delete a model registration and queue cleanup of its unreferenced checkpoints and image.")]
     public async Task<object> DeleteModel(string modelId, CancellationToken ct = default)
     {
         RequireOperator();
-        bool deleted = await models.DeleteAsync(modelId, ct).ConfigureAwait(false);
+        var cleanup = services.GetService<ModelArtifactCleanup>();
+        bool deleted = cleanup is null
+            ? await models.DeleteAsync(modelId, ct).ConfigureAwait(false)
+            : await cleanup.DeleteModelAsync(modelId, ct).ConfigureAwait(false);
         if (!deleted) throw new McpException($"Model '{modelId}' was not found.");
         await Audit(AuditActions.ModelDelete, modelId, null, AuditResults.Succeeded).ConfigureAwait(false);
-        return new { modelId, deleted = true, modelFilesDeleted = false };
+        return new { modelId, deleted = true, modelFilesDeleted = false, artifactCleanupQueued = cleanup is not null };
     }
 
     [McpServerTool(Name = "mirbad_start_benchmark", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false, UseStructuredContent = true, OutputSchemaType = typeof(JsonObject))]

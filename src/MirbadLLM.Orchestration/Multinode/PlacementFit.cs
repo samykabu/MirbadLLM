@@ -115,7 +115,8 @@ public sealed class PlacementFit
         var live = _status?.GetNode(nodeId);
         var (memory, measuredAt) = Memory(nodeId, live);
         var model = node.LastCapabilities?.Memory.Model ?? memory?.Model ?? live?.Memory?.Model ?? MemoryModel.Unified;
-        var context = new FitContext(node, definition, await OthersStartingAsync(nodeId, definition.Id, ct).ConfigureAwait(false),
+        var context = new FitContext(request.UseMemoryReserve ? WithoutMemoryReserve(node) : node, definition,
+            await OthersStartingAsync(nodeId, definition.Id, ct).ConfigureAwait(false),
             RunsHere(nodeId, definition.Id));
 
         string? unknownReason = node.Revoked
@@ -182,6 +183,9 @@ public sealed class PlacementFit
     /// on the CPU (<see cref="GgufMemoryEstimate.HostGiB"/>). Without an estimate: 1 GiB (<see cref="EstimateHostGiB"/>).
     /// </summary>
     public static double LlamaCppHostGiB(GgufMemoryEstimate? estimate) => 1 + (estimate?.HostGiB ?? 0);
+
+    internal static NodeRecord WithoutMemoryReserve(NodeRecord node) =>
+        node with { MemoryReserveGiB = 0, GpuReserveGiB = new Dictionary<string, double>() };
 
     private sealed record FitContext(NodeRecord Node, ModelDefinition Definition, IReadOnlyList<ModelDefinition> OthersStarting, bool RunsHere);
 

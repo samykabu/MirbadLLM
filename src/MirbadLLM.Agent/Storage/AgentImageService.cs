@@ -53,6 +53,18 @@ public sealed class AgentImageService(
         return pull with { RecipeBuildId = request.RecipeBuildId };
     }
 
+    public async Task<OperationStatus> DeleteAsync(ImageDeleteRequest request, OperationStatus accepted, CancellationToken ct)
+    {
+        if (!ImageReference.IsValidDigest(request.ImageId))
+            throw StorageErrors.InvalidRequest("Image removal requires a full sha256 image ID.");
+
+        await operations.StageAsync(accepted.Id, new OperationStageUpdate { Stage = "deleting", State = OperationState.Running }, ct)
+            .ConfigureAwait(false);
+        if (!await engine.DeleteUnusedAsync(request.ImageId, ct).ConfigureAwait(false))
+            throw StorageErrors.Create(ErrorCodes.InUse, "Docker is keeping the image because a container or another image reference uses it.");
+        return await operations.CompleteAsync(accepted.Id, OperationState.Succeeded, ct: ct).ConfigureAwait(false);
+    }
+
     /// <summary>Local images.</summary>
     public async Task<IReadOnlyList<ImageInfo>> ListAsync(CancellationToken ct = default)
     {

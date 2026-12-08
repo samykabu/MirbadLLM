@@ -77,6 +77,9 @@ public interface IAgentClient
     /// <summary><see cref="AgentRoutes.ImagePull"/>.</summary>
     Task<OperationStatus> PullImageAsync(ImagePullRequest request, CancellationToken ct = default);
 
+    Task<OperationStatus> DeleteImageAsync(ImageDeleteRequest request, CancellationToken ct = default) =>
+        Task.FromException<OperationStatus>(new NotSupportedException("This agent cannot delete images."));
+
     /// <summary><see cref="AgentRoutes.ModelFoldersList"/>.</summary>
     Task<IReadOnlyList<ModelFolderEntry>> ListModelFoldersAsync(CancellationToken ct = default);
 

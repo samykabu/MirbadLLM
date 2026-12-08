@@ -295,7 +295,7 @@ public sealed class P3ContractTests
         Assert.Equal(["runtime.mlx.process", "services.launchd"], AgentFeatures.MacOS);
         Assert.Equal(all.Order(StringComparer.Ordinal), AgentFeatures.P1.Concat(AgentFeatures.P2).Concat(AgentFeatures.P3)
             .Concat(AgentFeatures.RuntimeExpansion).Concat(AgentFeatures.MacOS).Concat(AgentFeatures.Updates)
-            .Concat(AgentFeatures.HubDownloads).Concat(AgentFeatures.CheckpointTransfers).Concat(AgentFeatures.RecipeBuilds).Order(StringComparer.Ordinal));
+            .Concat(AgentFeatures.HubDownloads).Concat(AgentFeatures.CheckpointTransfers).Concat(AgentFeatures.RecipeBuilds).Concat(AgentFeatures.ModelCleanup).Order(StringComparer.Ordinal));
         Assert.Equal(
             ["admission.gpu-budgets", "downloads.hf-native", "downloads.ollama", "gguf.inspect", "runtime.llamacpp.process", "services.scm"],
             AgentFeatures.P3Reported.Order(StringComparer.Ordinal));
@@ -306,8 +306,8 @@ public sealed class P3ContractTests
     {
         Assert.Equal(1, Protocol.MinVersion);
         Assert.Equal(1, Protocol.CurrentVersion);
-        // The gated agent update (docs/multinode/agent-updates.md) is the 52nd.
-        Assert.Equal(60, AgentRoutes.All.Count);
+        Assert.Equal(61, AgentRoutes.All.Count);
+        Assert.Equal(AgentFeatures.ModelImageDelete, AgentRoutes.ImageDelete.Feature);
         Assert.Equal(8, AgentRoutes.All.Count(route => route.Feature == AgentFeatures.MoveTransfer));
         Assert.Equal(AgentFeatures.AgentUpdate, AgentRoutes.AgentUpdate.Feature);
         var route = AgentRoutes.GgufInspect;
