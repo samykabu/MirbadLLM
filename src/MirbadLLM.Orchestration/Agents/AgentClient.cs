@@ -94,6 +94,9 @@ internal sealed class AgentClient : IAgentClient
     public Task<IReadOnlyList<ImageInfo>> ListImagesAsync(CancellationToken ct = default) =>
         CallAsync<IReadOnlyList<ImageInfo>>(AgentRoutes.ImagesList, AgentRoutes.ImagesList.Path, null, null, ct);
 
+    public Task<OperationStatus> DeleteImageAsync(ImageDeleteRequest request, CancellationToken ct = default) =>
+        CallAsync<OperationStatus>(AgentRoutes.ImageDelete, AgentRoutes.ImageDelete.Path, null, Required(request), ct);
+
     public Task<OperationStatus> PullImageAsync(ImagePullRequest request, CancellationToken ct = default) =>
         CallAsync<OperationStatus>(AgentRoutes.ImagePull, AgentRoutes.ImagePull.Path, null, Required(request), ct);
 

@@ -132,6 +132,20 @@ internal sealed partial class FakeAgent
         }
     }
 
+    private FakeReply ImageDelete(FakeCall call)
+    {
+        var request = call.Request<ImageDeleteRequest>();
+        lock (_gate)
+        {
+            if (TryDuplicateLocked(call, out var duplicate)) return duplicate;
+            var operation = AcceptLocked(call);
+            foreach (var key in _images.Where(kv => kv.Value.Id == request.ImageId).Select(kv => kv.Key).ToArray())
+                _images.Remove(key);
+            CompleteLocked(operation, OperationState.Succeeded);
+            return FakeReply.Json(operation.ToStatus(), call.Route.SuccessStatus);
+        }
+    }
+
     private FakeReply ImagePull(FakeCall call)
     {
         var request = call.Request<ImagePullRequest>();

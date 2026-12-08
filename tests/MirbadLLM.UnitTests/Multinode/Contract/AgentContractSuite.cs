@@ -2432,6 +2432,7 @@ public abstract class AgentContractSuite : IAsyncLifetime
             var t when t == typeof(LaunchRequest) => LaunchFor("contract-a"),
             var t when t == typeof(StopRequest) => new StopRequest { OperationId = id, IssuedAt = now, ExpiresAt = expires },
             var t when t == typeof(ImagePullRequest) => new ImagePullRequest { OperationId = id, IssuedAt = now, ExpiresAt = expires, Image = AgentContractSeed.PullImage, Digest = AgentContractSeed.PullImageDigest },
+            var t when t == typeof(ImageDeleteRequest) => new ImageDeleteRequest { OperationId = id, IssuedAt = now, ExpiresAt = expires, ImageId = AgentContractSeed.ImageDigest },
             var t when t == typeof(FolderDeleteRequest) => new FolderDeleteRequest { OperationId = id, IssuedAt = now, ExpiresAt = expires, Confirm = "contract-sample" },
             var t when t == typeof(DownloadStartRequest) => new DownloadStartRequest { OperationId = id, IssuedAt = now, ExpiresAt = expires, RepoId = AgentContractSeed.DownloadRepo, Folder = "contract-sample" },
             var t when t == typeof(DownloadCancelRequest) => new DownloadCancelRequest { OperationId = id, IssuedAt = now, ExpiresAt = expires },

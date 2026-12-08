@@ -237,6 +237,12 @@ public sealed class RemoteModelFolders
                 $"Folder '{folder}' on node {nodeId} is used by {(users.Count == 1 ? "model" : "models")} {string.Join(", ", users)}; it was not deleted.");
         }
 
+        return await DeleteUnreferencedAsync(nodeId, folder, confirm, ct).ConfigureAwait(false);
+    }
+
+    // Call while the registry's reference set is held, or after the public reference check above.
+    internal async Task<OperationStatus> DeleteUnreferencedAsync(string nodeId, string folder, string confirm, CancellationToken ct)
+    {
         var envelope = _runner.CreateEnvelope();
         var body = new FolderDeleteRequest
         {

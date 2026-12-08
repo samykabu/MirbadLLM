@@ -125,7 +125,9 @@ public sealed partial class JsonModelRegistry : IModelRegistry, IDisposable
         }
     }
 
-    public async Task<bool> DeleteAsync(string id, CancellationToken ct = default)
+    public Task<bool> DeleteAsync(string id, CancellationToken ct = default) => DeleteAsync(id, null, ct);
+
+    internal async Task<bool> DeleteAsync(string id, Func<ModelDefinition, CancellationToken, Task>? beforeCommit, CancellationToken ct)
     {
         await _lock.WaitAsync(ct).ConfigureAwait(false);
         try
@@ -143,10 +145,25 @@ public sealed partial class JsonModelRegistry : IModelRegistry, IDisposable
                 await validator.ValidateAsync(new ModelDefinitionChange(stored, null), ct).ConfigureAwait(false);
             }
 
+            if (beforeCommit is not null) await beforeCommit(stored, ct).ConfigureAwait(false);
             models.RemoveAll(m => m.Id == id);
 
             await WriteAllUnlockedAsync(models, ct).ConfigureAwait(false);
             return true;
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    internal async Task WithArtifactReferencesAsync(Func<IReadOnlyList<ModelDefinition>, Task> operation, CancellationToken ct)
+    {
+        await _lock.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            await EnsureInitializedAsync(ct).ConfigureAwait(false);
+            await operation(await LoadUnlockedAsync(ct).ConfigureAwait(false)).ConfigureAwait(false);
         }
         finally
         {

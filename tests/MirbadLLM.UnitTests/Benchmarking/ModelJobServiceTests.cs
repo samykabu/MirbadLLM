@@ -255,6 +255,44 @@ public sealed class ModelJobServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task SelectedServingDeploymentCanRestartWithReserveConsentAndRestoresItsSettings()
+    {
+        var h = Create(fit: (node, request, _) => Task.FromResult<NodeFitResult?>(new()
+        {
+            NodeId = node, Model = MemoryModel.Unified, FreeGiB = request.UseMemoryReserve ? 120 : 10,
+            NeedGiB = request.Definition!.MemoryBudgetGiB, Fits = request.UseMemoryReserve,
+            FitsPhysicalCapacity = true, Message = "Current fit"
+        }));
+        var ct = TestContext.Current.CancellationToken;
+        var running = Saved with { Placement = new ModelPlacement("node-a"), MaxModelLen = 524288,
+            StopToMakeRoom = false, KeepServingDuringJobs = true };
+        await h.Registry.UpsertAsync(running, ct);
+        h.Cluster.Running(running);
+        var revision = await h.Store.SaveRevisionAsync(null, "First", "First task", "One", ct);
+        var plan = new ScenarioPlan([revision.Revision], [running.Id], [4096], 1, false, UseMemoryReserve: true);
+        var withoutReserve = Assert.Single(await h.Jobs.PreviewScenarioPlanAsync(plan with { UseMemoryReserve = false }, ct));
+        Assert.NotNull(withoutReserve.Blocker);
+
+        var preview = Assert.Single(await h.Jobs.PreviewScenarioPlanAsync(plan, ct));
+        Assert.Null(preview.Blocker);
+        Assert.Equal(running.Id, Assert.Single(preview.Pauses).Id);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => h.Jobs.QueueScenarioPlanAsync(plan, [], ct));
+        Assert.Empty(h.Cluster.Stops);
+
+        await h.Jobs.QueueScenarioPlanAsync(plan, preview.Pauses, ct);
+        await h.Jobs.WhenIdleAsync().WaitAsync(ct);
+
+        var job = Assert.Single(await h.Store.ScenarioJobsAsync(ct));
+        Assert.Equal("Completed", job.Evaluation);
+        Assert.Equal("Verified", job.Restoration);
+        Assert.Equal(running.Id, h.Cluster.Stops[0]);
+        Assert.Equal(FakeCluster.Hash(running), await h.Cluster.GetLaunchedConfigHashAsync(running.Id, ct));
+        Assert.Collection(h.Cluster.Launches,
+            candidate => { Assert.True(candidate.Options.UseMemoryReserve); Assert.False(candidate.Options.Force); },
+            restore => Assert.False(restore.Options.UseMemoryReserve));
+    }
+
+    [Fact]
     public async Task CandidateStartupFailureStillRestoresTheOriginalServingSet()
     {
         var h = Create(free: 5);

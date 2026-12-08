@@ -100,6 +100,7 @@ public static class OperationKinds
 
     /// <summary>Pull a container image.</summary>
     public const string ImagePull = "imagePull";
+    public const string ImageDelete = "imageDelete";
 
     /// <summary>Start a Hugging Face download.</summary>
     public const string Download = "download";

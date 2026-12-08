@@ -188,7 +188,8 @@ public sealed partial class ModelJobService
                     Update(job, j => j.Phase = $"Starting context {window}");
                     var launchedAt = _time.GetUtcNow();
                     var (failure, cleanup) = await LaunchCandidateAsync(job, settings, ct).ConfigureAwait(false);
-                    if (failure is null) (ready, failure) = await WaitForReadyAsync(model.Id, launchedAt, ct).ConfigureAwait(false);
+                    if (failure is null) (ready, failure) = await WaitForReadyAsync(model.Id, launchedAt, ct,
+                        batchId is null ? null : _scenarioStartupTimeout).ConfigureAwait(false);
                     if (ready is null || failure is not null)
                     {
                         trials.Add(new ScenarioTrial(window, 0, null, failure ?? "Context unavailable"));

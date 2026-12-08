@@ -49,6 +49,7 @@ public sealed class DockerAvailability
         AgentFeatures.DownloadsHfContainer,
         AgentFeatures.ServicesDocker,
         AgentFeatures.ImagesDigestPinned,
+        AgentFeatures.ModelImageDelete,
     ];
 
     /// <summary>Degraded reasons only a Docker node reports (removed with Docker off).</summary>
@@ -136,7 +137,7 @@ public sealed class DockerAvailability
     /// <b>before</b> an operation is accepted, instead of accepting a pull that fails inside the engine. <c>GET /images</c>
     /// is not one of them: the gated engine lists nothing, which is the truthful answer.
     /// </summary>
-    public static IReadOnlyList<AgentRoute> DockerOnlyRoutes { get; } = [AgentRoutes.ImagePull];
+    public static IReadOnlyList<AgentRoute> DockerOnlyRoutes { get; } = [AgentRoutes.ImagePull, AgentRoutes.ImageDelete];
 
     /// <summary>
     /// Null when <paramref name="route"/> may run on this node, else the refusal to answer with (503

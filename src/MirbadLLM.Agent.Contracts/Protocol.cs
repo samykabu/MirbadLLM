@@ -451,6 +451,10 @@ public static class AgentFeatures
 
     public static IReadOnlyList<string> CheckpointTransfers { get; } = [MoveTransfer];
 
+    /// <summary>The agent can remove an unused Docker image by its immutable local identity.</summary>
+    public const string ModelImageDelete = "storage.image-delete";
+    public static IReadOnlyList<string> ModelCleanup { get; } = [ModelImageDelete];
+
     /// <summary>Node-managed builds of pinned upstream model recipes.</summary>
     public static IReadOnlyList<string> RecipeBuilds { get; } = [MiaQwen4Build, MiaQwen4BuildJpeg, MiaQwen4BuildJpegLoader];
 }

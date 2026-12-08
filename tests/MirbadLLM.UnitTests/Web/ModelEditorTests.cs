@@ -310,7 +310,7 @@ public sealed class ModelEditorTests : IDisposable
         var cut = ctx.Render<ModelEditor>(parameters => parameters.Add(p => p.Id, model.Id));
         cut.Find("[data-testid=delete-button]").Click();
 
-        // Nothing is deleted until the dialog is confirmed; the dialog says the files stay on disk.
+        // Nothing is deleted until the dialog is confirmed, and the checkpoint is named in the confirmation.
         Assert.NotNull(await registry.GetAsync(model.Id, Xunit.TestContext.Current.CancellationToken));
         var dialog = cut.Find("[data-testid=delete-dialog]");
         Assert.Equal("true", dialog.GetAttribute("data-open"));

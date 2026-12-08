@@ -12,13 +12,17 @@ arguments. The master's settings live in the `MirbadLLM` section. The same key h
 The container deployment sets the environment variables from `deploy/.env` through the compose files, so most
 operators only edit that file.
 
+### Delete a model and reclaim disk space
+
+Stop the model and delete it from its settings. MirbadLLM queues cleanup of the checkpoint and draft folders and the identified container image on that node. Shared artifacts stay available while another deployment references them. Docker keeps images that its containers still use. Pending cleanup retries when the node is online.
+
 ### Publish a saved benchmark
 
 Set `MIRBADLLM_ALMANAC_PUBLISHER_TOKEN` in the master's private Compose environment to the credential issued for this installation. For a native master use `MirbadLLM__Almanac__PublisherToken`. Protect the console with its normal administrator login before enabling publication. A custom portal can be selected with `MIRBADLLM_ALMANAC_ORIGIN` (native setting `MirbadLLM__Almanac__Origin`). Use an HTTPS origin, or HTTP on loopback for local development.
 
 Alternatively, open **Models → Saved runs → Publisher settings** and enter the portal operator's ten-minute pairing invitation. Paired credentials are saved in the master's encrypted token store. A new installation has its own publication history.
 
-Under **Benchmarks → Scenario designer**, save a prompt revision. Open **Benchmark job runner**, choose the scenarios, targets, context windows and repetitions, then select **Check serving impact**. A target can already be serving or can start for the test. The preview names the deployments that can stay online, any capacity blocker and each proposed pause. To accept a pause, select **Allow only the listed deployments to pause for this run** and then **Queue benchmark job**.
+Under **Benchmarks → Scenario designer**, save a prompt revision. Open **Benchmark job runner**, choose the scenarios, targets, context windows and repetitions, then select **Check serving impact**. A target at its current context can keep serving. For a different context, the job can pause and restart the selected target with your approval, then restore the original settings. Select **Allow this benchmark to use the node’s memory reserve** before checking impact to make that reserve available to this job. The agent still checks memory admission. Each model restart has up to an hour by default, configurable using `MirbadLLM:Jobs:ScenarioStartupTimeout`. The preview names the deployments that can stay online, any capacity blocker and each proposed pause. To accept a pause, select **Allow only the listed deployments to pause for this run** and then **Queue benchmark job**.
 
 For example, if Qwen is serving your editor and Inkling needs the same GPU, inspect the proposed pause before starting. The job runs the selected scenarios on each target, finishes one node before moving to the next and continues when the browser closes. Cancel stops the remaining trials and starts restoration. Check the evaluation and restoration outcomes separately. **Retry serving restoration** retries an unfinished recovery when the node is available. An administrator can disable new scheduling pauses with `MirbadLLM:Jobs:AllowScenarioPauses=false`. Each response stays private. To collect files, request a JSON object with a `files` array containing a `name` and either UTF-8 `content` or canonical `base64` for binary files. Review a completed trial to publish its prompt and metrics, and choose whether to include its response or files. The portal accepts up to 256 KiB per snapshot.
 

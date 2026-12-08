@@ -476,6 +476,15 @@ public static class AgentRoutes
         ErrorCodes = [.. MutationErrors, ErrorCodes.SpecRejected, ErrorCodes.DockerUnavailable],
     };
 
+    /// <summary><c>POST /images/delete</c>: remove an unused local image.</summary>
+    public static AgentRoute ImageDelete { get; } = new()
+    {
+        Name = "ImageDelete", Method = AgentHttpMethods.Post, Path = "/images/delete", Input = AgentRouteInput.Body,
+        RequestType = typeof(ImageDeleteRequest), ResponseType = typeof(OperationStatus),
+        CallClass = AgentCallClass.Mutation, OperationKind = OperationKinds.ImageDelete, Feature = AgentFeatures.ModelImageDelete,
+        ErrorCodes = [.. MutationErrors, ErrorCodes.DockerUnavailable, ErrorCodes.InUse],
+    };
+
     /// <summary><c>GET /model-folders</c>.</summary>
     public static AgentRoute ModelFoldersList { get; } = new()
     {
@@ -811,7 +820,7 @@ public static class AgentRoutes
     [
         Info, Capabilities, Status, Events, Telemetry, GpuIdle,
         RuntimesList, RuntimeGet, RuntimeLaunch, RuntimeStop, RuntimeLaunchConfig, RuntimeLogs, Proxy,
-        ImagesList, ImagePull, ModelFoldersList, ModelFolderInspect, ModelFolderDelete, GgufInspect,
+        ImagesList, ImagePull, ImageDelete, ModelFoldersList, ModelFolderInspect, ModelFolderDelete, GgufInspect,
         DownloadStart, DownloadsList, DownloadGet, DownloadCancel,
         MoveTransferOpen, MoveTransferGet, MoveTransferLease, MoveTransferManifest, MoveTransferRead, MoveTransferWrite,
         MoveTransferFinish, MoveTransferCancel,

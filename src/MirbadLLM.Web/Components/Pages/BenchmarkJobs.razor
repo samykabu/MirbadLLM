@@ -29,6 +29,7 @@
         <label><input type="checkbox" @bind="_presetProtocol" @bind:after="ClearPreview" /> Use suite protocol for built-in scenarios (three trials, 4K context, 8K for game, 4K/16K/64K for policy)</label>
         <label>Custom context windows (tokens, comma-separated)<input class="form-control" @bind="_windows" @bind:after="ClearPreview" /></label>
         <label>Repetitions per window<input class="form-control" type="number" min="1" max="10" @bind="_repeat" @bind:after="ClearPreview" /></label>
+        <label><input type="checkbox" @bind="_useMemoryReserve" @bind:after="ClearPreview" /> Allow this benchmark to use the node’s memory reserve</label>
         <button class="btn btn-outline-secondary" disabled="@(_targets.Count == 0 || _selected.Count == 0)" @onclick="Preview">Check serving impact</button>
     </fieldset>
     @if (_plan is not null)
@@ -91,6 +92,7 @@
     private IReadOnlyList<ScenarioPreflight> _preview = [];
     private IReadOnlyList<ScenarioJob> _jobs = [];
     private bool _allowPauses;
+    private bool _useMemoryReserve;
 
     protected override async Task OnInitializedAsync()
     {
@@ -153,7 +155,7 @@
         try
         {
             var windows = _windows.Split(',').Select(s => int.Parse(s.Trim(), System.Globalization.CultureInfo.InvariantCulture)).ToArray();
-            var plan = new ScenarioPlan(_selected.ToArray(), _targets.ToArray(), windows, _repeat, _presetProtocol);
+            var plan = new ScenarioPlan(_selected.ToArray(), _targets.ToArray(), windows, _repeat, _presetProtocol, _useMemoryReserve);
             _preview = await Jobs.PreviewScenarioPlanAsync(plan);
             _plan = plan;
         }

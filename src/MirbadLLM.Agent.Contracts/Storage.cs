@@ -25,6 +25,12 @@ public sealed record ImagePullRequest : AgentMutation
     public RegistryCredentials? Registry { get; init; }
 }
 
+/// <summary>Removes one unused Docker image by its immutable local ID.</summary>
+public sealed record ImageDeleteRequest : AgentMutation
+{
+    public required string ImageId { get; init; }
+}
+
 /// <summary>A registry login for one pull. The field is named <c>password</c> so stored operation payloads redact it.</summary>
 public sealed record RegistryCredentials
 {

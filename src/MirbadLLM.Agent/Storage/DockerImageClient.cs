@@ -27,6 +27,10 @@ public interface IContainerImageEngine
     /// <summary>Every local image, one entry per tag (or per repository digest for untagged images).</summary>
     Task<IReadOnlyList<ImageInfo>> ListAsync(CancellationToken ct = default);
 
+    /// <summary>Delete an unused image by immutable ID. The engine refuses to remove images in use.</summary>
+    Task<bool> DeleteUnusedAsync(string imageId, CancellationToken ct = default) =>
+        Task.FromException<bool>(new NotSupportedException("Image removal is unavailable."));
+
     /// <summary>One image by reference (<c>repo:tag</c>, <c>repo@sha256:…</c> or id); null when absent.</summary>
     Task<ImageInfo?> InspectAsync(string reference, CancellationToken ct = default);
 
@@ -65,6 +69,17 @@ public sealed partial class DockerImageClient(HttpClient docker) : IContainerIma
         }
 
         return result;
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> DeleteUnusedAsync(string imageId, CancellationToken ct = default)
+    {
+        using var response = await docker.DeleteAsync($"images/{Uri.EscapeDataString(imageId)}?force=false&noprune=true", ct)
+            .ConfigureAwait(false);
+        if (response.StatusCode == HttpStatusCode.Conflict) return false;
+        if (response.StatusCode != HttpStatusCode.NotFound)
+            await EnsureSuccessAsync(response, ct).ConfigureAwait(false);
+        return true;
     }
 
     /// <inheritdoc />

@@ -6,7 +6,8 @@ namespace MirbadLLM.Orchestration;
 /// <param name="Force">Skip the memory admission check.</param>
 /// <param name="Tuning">Label the container <c>mirbadllm.tuning=1</c>: it runs a candidate definition that is not the saved one.</param>
 /// <param name="ScenarioAdmissionId">The scenario plan holding this launch's node, when applicable.</param>
-public sealed record LaunchOptions(bool Force = false, bool Tuning = false, Guid? ScenarioAdmissionId = null);
+/// <param name="UseMemoryReserve">Use the node's reserved memory while retaining normal admission checks.</param>
+public sealed record LaunchOptions(bool Force = false, bool Tuning = false, Guid? ScenarioAdmissionId = null, bool UseMemoryReserve = false);
 
 /// <summary>
 /// Lower-level container control used by restarts, benchmarks and tuning: launch a model with a given

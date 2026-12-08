@@ -616,6 +616,7 @@ internal sealed partial class FakeAgent : IAgentContractHarness
     {
         OperationKinds.Launch or OperationKinds.Stop => call.Path["modelId"],
         OperationKinds.ImagePull => ((ImagePullRequest)call.Body!).Image,
+        OperationKinds.ImageDelete => ((ImageDeleteRequest)call.Body!).ImageId,
         OperationKinds.FolderDelete or OperationKinds.DownloadCancel => call.Path["folder"],
         OperationKinds.Download => ((DownloadStartRequest)call.Body!).Folder,
         OperationKinds.OperationCancel => call.Path["operationId"],
@@ -685,6 +686,7 @@ internal sealed partial class FakeAgent : IAgentContractHarness
             [AgentRoutes.Proxy.Name] = ProxyAsync,
             [AgentRoutes.ImagesList.Name] = c => Sync(ImagesList()),
             [AgentRoutes.ImagePull.Name] = c => Sync(ImagePull(c)),
+            [AgentRoutes.ImageDelete.Name] = c => Sync(ImageDelete(c)),
             [AgentRoutes.ModelFoldersList.Name] = c => Sync(FoldersList()),
             [AgentRoutes.ModelFolderInspect.Name] = c => Sync(FolderInspect(c.Path["folder"])),
             [AgentRoutes.ModelFolderDelete.Name] = c => Sync(FolderDelete(c)),

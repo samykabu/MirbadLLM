@@ -157,6 +157,9 @@ public static class ServiceCollectionExtensions
         });
         services.AddSingleton(sp => new RemoteModelFolders(
             sp.GetRequiredService<IAgentClientFactory>(), sp.GetRequiredService<AgentOperationRunner>(), sp.GetRequiredService<IModelRegistry>()));
+        services.AddSingleton<ModelArtifactCleanup>();
+        if (!boot.IsRecovery)
+            services.AddHostedService(sp => sp.GetRequiredService<ModelArtifactCleanup>());
         services.AddSingleton(sp => new RemoteVllmCatalogService(
             sp.GetRequiredService<INodeRegistry>(), sp.GetRequiredService<IOptions<MirbadLLMOptions>>(), sp.GetService<INodeStatusCache>()));
 

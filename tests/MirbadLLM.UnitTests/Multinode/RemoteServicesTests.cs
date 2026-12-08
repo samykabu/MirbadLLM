@@ -394,6 +394,43 @@ public sealed class RemoteServicesTests
     }
 
     [Fact]
+    public async Task ModelDeletionRetriesOfflineAndKeepsSharedArtifactsUntilLastReference()
+    {
+        await using var env = await Env.StartAsync(extraFeature: AgentFeatures.ModelImageDelete);
+        var options = Options.Create(new MirbadLLMOptions { DataPath = env.DataDir });
+        using var registry = new JsonModelRegistry(options);
+        var node = await env.Registry.GetAsync(NodeId, Ct) ?? throw new InvalidOperationException();
+        var agent = env.Factory.GetClient(NodeId);
+        await env.Registry.UpsertAsync(node with { LastCapabilities = await agent.GetCapabilitiesAsync(Ct) }, Ct);
+        var cache = new AgentBackedStatusCache(env.Factory, NodeId, node.Uid) { State = NodeState.Offline };
+        var folders = new RemoteModelFolders(env.Factory, env.Runner, registry);
+        using var cleanup = new ModelArtifactCleanup(registry, env.Registry, cache, env.Factory, env.Runner, folders, options,
+            NullLogger<ModelArtifactCleanup>.Instance);
+
+        var first = Model("first", AgentContractSeed.ModelFolder, NodeId) with { Image = AgentContractSeed.Image };
+        var second = first with { Id = "second", ServedName = "second" };
+        await registry.UpsertAsync(first, Ct);
+        await registry.UpsertAsync(second, Ct);
+
+        Assert.True(await cleanup.DeleteModelAsync(first.Id, Ct));
+        await cleanup.ProcessQueueAsync(Ct);
+        Assert.Empty(await env.Store.ListAsync(Ct));
+
+        cache.State = NodeState.Online;
+        await cleanup.ProcessQueueAsync(Ct);
+        Assert.NotNull(await folders.InspectAsync(NodeId, AgentContractSeed.ModelFolder, Ct));
+        Assert.Contains(await agent.ListImagesAsync(Ct), i => i.Ref == AgentContractSeed.Image);
+        Assert.Empty(await env.Store.ListAsync(Ct));
+
+        Assert.True(await cleanup.DeleteModelAsync(second.Id, Ct));
+        await cleanup.ProcessQueueAsync(Ct);
+
+        Assert.Null(await folders.InspectAsync(NodeId, AgentContractSeed.ModelFolder, Ct));
+        Assert.DoesNotContain(await agent.ListImagesAsync(Ct), i => i.Ref == AgentContractSeed.Image);
+        Assert.NotNull(await folders.InspectAsync(NodeId, AgentContractSeed.ScratchFolder, Ct));
+    }
+
+    [Fact]
     public async Task FolderDelete_RefusesFoldersOfModelsPlacedOnTheNode_BeforeCallingTheAgent()
     {
         await using var env = await Env.StartAsync();
@@ -581,9 +618,13 @@ public sealed class RemoteServicesTests
 
         public FakeModelRegistry Models { get; } = new();
 
-        public static async Task<Env> StartAsync(IReadOnlyList<ManagedContainerOptions>? managedContainers = null, bool endpointAware = false)
+        public static async Task<Env> StartAsync(IReadOnlyList<ManagedContainerOptions>? managedContainers = null,
+            bool endpointAware = false, string? extraFeature = null)
         {
-            var options = endpointAware ? new FakeAgentOptions { Features = [.. FakeAgentOptions.P1Features, AgentFeatures.DownloadsHfEndpoint] } : null;
+            var features = FakeAgentOptions.P1Features.ToList();
+            if (endpointAware) features.Add(AgentFeatures.DownloadsHfEndpoint);
+            if (extraFeature is not null) features.Add(extraFeature);
+            var options = new FakeAgentOptions { Features = features };
             var agent = await FakeAgent.StartAsync(options, ct: Ct);
             string dataDir = Path.Combine(Path.GetTempPath(), "mn032-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(dataDir);

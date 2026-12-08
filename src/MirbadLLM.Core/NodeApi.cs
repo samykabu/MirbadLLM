@@ -206,6 +206,10 @@ public sealed record NodeView
 /// </summary>
 public sealed record NodeFitRequest
 {
+    /// <summary>Whether this preview may use the configured memory reserve.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool UseMemoryReserve { get; init; }
+
     /// <summary>An existing model to check (its stored budget and placement).</summary>
     public string? ModelId { get; init; }
 
