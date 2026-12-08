@@ -298,6 +298,7 @@ public sealed class RealAgentCompositionTests
         var reply = await client.SendAsync(AgentRoutes.DownloadStart, [], AgentContractSuite.Download("model-new"), ct: Ct);
 
         Assert.Contains(AgentFeatures.DownloadsHfContainer, caps.Features);
+        Assert.Contains(AgentFeatures.ModelImageDelete, caps.Features);
         Assert.Equal(ErrorCodes.DockerUnavailable, reply.Read<AgentErrorResponse>().Error.Code);
         Assert.Equal(ErrorMappings.AgentStatus(ErrorCodes.DockerUnavailable), reply.Status);
     }

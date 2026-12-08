@@ -381,8 +381,8 @@ public sealed class ImagePolicyTests
     };
 
     [Theory]
-    [InlineData(true, new[] { AgentFeatures.RuntimeVllmContainer, AgentFeatures.LaunchEnv, AgentFeatures.ModelImageDelete, AgentFeatures.ImagesDigestPinned })]
-    [InlineData(false, new[] { AgentFeatures.RuntimeVllmContainer, AgentFeatures.LaunchEnv, AgentFeatures.ModelImageDelete })]
+    [InlineData(true, new[] { AgentFeatures.RuntimeVllmContainer, AgentFeatures.LaunchEnv, AgentFeatures.ImagesDigestPinned })]
+    [InlineData(false, new[] { AgentFeatures.RuntimeVllmContainer, AgentFeatures.LaunchEnv })]
     public async Task TheContributor_ReportsTheFlagsOfTheContainerDriver(bool requireDigest, string[] expected)
     {
         var h = new Harness(PinnedOptions(require: requireDigest));
@@ -404,8 +404,8 @@ public sealed class ImagePolicyTests
     }
 
     [Theory]
-    [InlineData(false, new[] { AgentFeatures.LaunchEnv, AgentFeatures.ModelImageDelete, AgentFeatures.ImagesDigestPinned })]
-    [InlineData(true, new[] { AgentFeatures.LaunchEnv, AgentFeatures.ModelImageDelete })]
+    [InlineData(false, new[] { AgentFeatures.LaunchEnv, AgentFeatures.ImagesDigestPinned })]
+    [InlineData(true, new[] { AgentFeatures.LaunchEnv })]
     public async Task TheRealAgentsDriver_GivesTheFlagsItsConfigurationImplies(bool allowTagPulls, string[] expected)
     {
         await using var agent = await RealAgentHarness.StartAsync(configure: o => o.AllowTagPulls = allowTagPulls, ct: TestContext.Current.CancellationToken);

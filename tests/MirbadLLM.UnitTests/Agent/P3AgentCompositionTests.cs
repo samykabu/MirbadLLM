@@ -423,6 +423,7 @@ public sealed class P3AgentCompositionTests
         // and not the only thing that keeps the flag off a node that cannot run a download helper container.
         NodeCapabilities storage = await sp.GetRequiredService<StorageCapabilities>().ContributeAsync(Empty(), Ct);
         Assert.DoesNotContain(AgentFeatures.DownloadsHfContainer, storage.Features);
+        Assert.DoesNotContain(AgentFeatures.ModelImageDelete, storage.Features);
     }
 
     [Fact]

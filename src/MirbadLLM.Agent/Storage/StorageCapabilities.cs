@@ -19,7 +19,7 @@ namespace MirbadLLM.Agent.Storage;
 /// container, so <c>downloads.hf-container</c> is not reported here either (the native downloader's
 /// <see cref="NativeDownloadContributor"/> reports <c>downloads.hf-native</c> instead) and the gated image engine lists
 /// nothing. <see cref="DockerAvailability.Filter"/> would strip the feature anyway; this keeps the contributor from
-/// claiming it in the first place. Null (tests, every P1/P2 composition) = Docker on, byte-identical to before.</para>
+/// claiming it in the first place. A null Docker availability setting selects Docker mode for test compositions.</para>
 /// </summary>
 public sealed class StorageCapabilities(
     IContainerImageEngine images,
@@ -65,6 +65,11 @@ public sealed class StorageCapabilities(
         if (_docker && !features.Contains(AgentFeatures.DownloadsHfContainer, StringComparer.Ordinal))
         {
             features.Add(AgentFeatures.DownloadsHfContainer);
+        }
+
+        if (_docker && !features.Contains(AgentFeatures.ModelImageDelete, StringComparer.Ordinal))
+        {
+            features.Add(AgentFeatures.ModelImageDelete);
         }
 
         if (_docker && images is IRecipeImageBuilder && _options.AllowTagPulls &&
