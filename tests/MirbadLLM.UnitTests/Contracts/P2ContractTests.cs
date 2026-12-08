@@ -179,16 +179,16 @@ public sealed class P2ContractTests
     }
 
     [Fact]
-    public void Protocol_StaysVersionOne_AndTheAgentCatalogueIsUnchanged()
+    public void Protocol_StaysVersionOne_AndTheInitialAgentRoutesRemain()
     {
         Assert.Equal(1, Protocol.MinVersion);
         Assert.Equal(1, Protocol.CurrentVersion);
         // P2 kept P1's 50 routes; P3 adds only the feature-gated GgufInspect (MN-202, D116).
         // The gated agent update (docs/multinode/agent-updates.md) is the 52nd.
-        Assert.Equal(60, AgentRoutes.All.Count);
+        Assert.Equal(61, AgentRoutes.All.Count);
         Assert.Equal(AgentFeatures.AgentUpdate, AgentRoutes.AgentUpdate.Feature);
         Assert.Equal(50, AgentRoutes.All.Count(r => r != AgentRoutes.GgufInspect && r != AgentRoutes.AgentUpdate &&
-            r.Feature != AgentFeatures.MoveTransfer));
+            r.Feature != AgentFeatures.MoveTransfer && r.Feature != AgentFeatures.ModelImageDelete));
         Assert.DoesNotContain(AgentRoutes.Rekey, AgentRoutes.All);
         Assert.Equal([AgentRoutes.Enroll, AgentRoutes.Rekey], AgentRoutes.EnrollListener);
         Assert.Equal("/enroll/rekey", AgentRoutes.Rekey.Path);
