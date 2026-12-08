@@ -39,8 +39,6 @@ public sealed class LaunchFeaturesContributor(IEnumerable<IRuntimeDriver> driver
             Add(features, AgentFeatures.LaunchEnv);
         }
 
-        if (container is not null) Add(features, AgentFeatures.ModelImageDelete);
-
         if (container is { RequiresApprovedDigest: true })
         {
             Add(features, AgentFeatures.ImagesDigestPinned);

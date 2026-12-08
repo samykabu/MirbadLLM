@@ -1383,6 +1383,7 @@ public sealed class StorageEndpointsTests : IAsyncDisposable
 
         Assert.Contains(AgentFeatures.TelemetryV1, report.Features);
         Assert.Contains(AgentFeatures.DownloadsHfContainer, report.Features);
+        Assert.Contains(AgentFeatures.ModelImageDelete, report.Features);
         Assert.Equal("local/vllm:1", Assert.Single(report.Images).Ref);
         var models = Assert.Single(report.ModelRoots);
         Assert.Equal(LogicalVolumes.Models, models.Name);
