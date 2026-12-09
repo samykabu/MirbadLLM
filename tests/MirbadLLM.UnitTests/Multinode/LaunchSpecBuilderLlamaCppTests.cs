@@ -805,6 +805,40 @@ public sealed class LaunchSpecBuilderLlamaCppTests
 
     private const string Digest = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 
+    [Theory]
+    [InlineData(LaunchDelivery.Process)]
+    [InlineData(LaunchDelivery.Container)]
+    public void BasaltLaunch_UsesThePackAndManagedOptions(LaunchDelivery delivery)
+    {
+        bool native = delivery == LaunchDelivery.Process;
+        var model = ContainerModel(RuntimeKind.Basalt) with
+        {
+            Basalt = new BasaltSettings { ModelFile = "test pack.basalt", Delivery = delivery, ExecutableVersion = native ? "v0.7.1" : null },
+            Container = native ? null : new ContainerRuntimeSettings { Image = "basalt:0.7.1" },
+            Placement = native ? new ModelPlacement(LlamaCppFixtures.NodeId, [LlamaCppFixtures.Rtx5060Ti]) : null,
+            MaxModelLen = 32768,
+            MaxNumSeqs = 2,
+            KvCacheDtype = "fp8",
+        };
+        var spec = LaunchSpecBuilder.Build(model, native ? LlamaCppFixtures.Node() : ContainerNode(), "unused", 120, false,
+            nodeFeatures: native ? [AgentFeatures.RuntimeBasaltProcess, AgentFeatures.GpuSelectionUuids] : [AgentFeatures.RuntimeBasaltContainer]).Spec;
+
+        Assert.Equal(delivery, spec.Kind);
+        Assert.Equal(RuntimeKind.Basalt, spec.Runtime);
+        Assert.Equal("/health", spec.HealthPath);
+        Assert.Equal(native ? ExecutableNames.Basalt : null, spec.Executable);
+        Assert.Equal(native ? "v0.7.1" : null, spec.ExecutableVersion);
+        string modelRoot = native ? LogicalVolumes.ModelsToken : LogicalVolumes.ModelsTarget;
+        Assert.Equal(new string[] { "serve", "--model", $"{modelRoot}/repo/model/test pack.basalt", "--alias", "served",
+            "--host", native ? "127.0.0.1" : "0.0.0.0", "--port", native ? ProcessArgvTokens.Port : "8000",
+            "--max-context", "32768", "--max-running", "2", "--gpu", "0", "--kv", "fp8" }, spec.Argv.Take(17));
+        if (!native)
+        {
+            Assert.Equal(["--allowed-host", "ss-runtime-model"], spec.Argv.Skip(17));
+            Assert.Contains(spec.Mounts, mount => mount.Target == LogicalVolumes.ModelsTarget && mount.ReadOnly);
+        }
+    }
+
     private static ModelDefinition ContainerModel(RuntimeKind runtime) => new()
     {
         Id = "runtime-model",

@@ -209,7 +209,7 @@ public sealed class MlxAgentTests : IDisposable
     public void Validate_StillRefusesVllmProcesses()
     {
         var vllm = Spec(Argv()) with { Runtime = RuntimeKind.Vllm };
-        Assert.Contains("native processes run llama.cpp or MLX",
+        Assert.Contains("native processes run llama.cpp, MLX or Basalt",
             Assert.Throws<AgentException>(() => ProcessLaunchValidator.Validate("m", vllm, _options, _catalog)).Message, StringComparison.Ordinal);
     }
 

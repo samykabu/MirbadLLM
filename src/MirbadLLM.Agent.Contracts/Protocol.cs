@@ -302,6 +302,10 @@ public static class AgentFeatures
     /// <summary>Native TensorFold CUDA server in a Docker container.</summary>
     public const string RuntimeTensorFoldContainer = "runtime.tensorfold.container";
 
+    public const string RuntimeBasaltContainer = "runtime.basalt.container";
+
+    public const string RuntimeBasaltProcess = "runtime.basalt.process";
+
     /// <summary>Hugging Face downloads through the container helper.</summary>
     public const string DownloadsHfContainer = "downloads.hf-container";
 
@@ -421,8 +425,9 @@ public static class AgentFeatures
     /// <summary>Features added by P3/P4 (design D116). <see cref="P3Reported"/> lists every flag a P3/P4 agent can newly report.</summary>
     public static IReadOnlyList<string> P3 { get; } = [DownloadsOllama, GgufInspect, AdmissionGpuBudgets];
 
-    /// <summary>Container runtimes added by the runtime expansion.</summary>
-    public static IReadOnlyList<string> RuntimeExpansion { get; } = [RuntimeSglangContainer, RuntimeNimContainer, RuntimeTensorFoldContainer];
+    /// <summary>Runtimes added by the runtime expansion.</summary>
+    public static IReadOnlyList<string> RuntimeExpansion { get; } =
+        [RuntimeSglangContainer, RuntimeNimContainer, RuntimeTensorFoldContainer, RuntimeBasaltContainer, RuntimeBasaltProcess];
 
     /// <summary>
     /// Every flag a P3/P4 agent may report that no P1/P2 agent reports: <see cref="P3"/> plus the three P1 constants first

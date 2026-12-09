@@ -189,7 +189,7 @@ else
                             <td data-label="Memory" class="num col-num" data-testid="@($"models-memory-{d.Id}")">@UiFormat.GiB(d.MemoryBudgetGiB)</td>
                             <td data-label="Context" class="num col-num" data-testid="@($"models-context-{d.Id}")">@UiFormat.ContextLength(ModelCapabilities.MaxModelLen(d))</td>
                             <td data-label="KV cache" class="num col-opt" data-testid="@($"models-kv-{d.Id}")">@UiFormat.KvCacheLabel(d)</td>
-                            <td data-label="Speculative" class="num col-opt" data-testid="@($"models-spec-{d.Id}")">@UiFormat.SpeculativeLabel(d.Speculative)</td>
+                            <td data-label="Speculative" class="num col-opt" data-testid="@($"models-spec-{d.Id}")">@UiFormat.ModelSpeculativeLabel(d)</td>
                             <td data-label="tok/s" class="num col-num">
                                 <div class="models-rate">
                                     <Sparkline Values="@Trend(d)" Color="@_colors.GetValueOrDefault(d.Id)" Label="Throughput, last 3 minutes" />
@@ -293,9 +293,9 @@ else
                 <dt>Memory reserved</dt><dd class="num">@UiFormat.GiB(definition.MemoryBudgetGiB)</dd>
                 <dt>Context</dt><dd class="num">@ModelCapabilities.MaxModelLen(definition).ToString("#,0", CultureInfo.InvariantCulture) tokens</dd>
                 <dt>KV cache</dt><dd class="num" data-testid="models-detail-kv">@UiFormat.KvCacheLabel(definition)</dd>
-                <dt>Speculative</dt><dd class="num" data-testid="models-detail-spec">@UiFormat.SpeculativeLabel(definition.Speculative)</dd>
+                <dt>Speculative</dt><dd class="num" data-testid="models-detail-spec">@UiFormat.ModelSpeculativeLabel(definition)</dd>
                 <dt>On demand</dt><dd data-testid="models-detail-on-demand">@(OnDemand(definition) ?? "Off")</dd>
-                @if (definition.Container is { } container && definition.Runtime is RuntimeKind.Sglang or RuntimeKind.Nim or RuntimeKind.TensorFold)
+                @if (definition.Container is { } container && definition.Runtime is RuntimeKind.Sglang or RuntimeKind.Nim or RuntimeKind.TensorFold or RuntimeKind.Basalt)
                 {
                     <dt>Image</dt><dd class="num kv-full models-detail-image" data-testid="models-detail-image">@container.Image</dd>
                 }

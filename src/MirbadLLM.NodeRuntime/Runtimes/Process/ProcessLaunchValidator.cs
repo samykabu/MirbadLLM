@@ -103,12 +103,17 @@ public static partial class ProcessLaunchValidator
             throw Rejected($"this driver runs native processes; the spec asks for '{spec.Kind}'");
         }
 
-        if (spec.Runtime is not (RuntimeKind.LlamaCpp or RuntimeKind.Mlx))
+        if (spec.Runtime is not (RuntimeKind.LlamaCpp or RuntimeKind.Mlx or RuntimeKind.Basalt))
         {
-            throw Rejected($"native processes run llama.cpp or MLX; the spec asks for '{spec.Runtime}'");
+            throw Rejected($"native processes run llama.cpp, MLX or Basalt; the spec asks for '{spec.Runtime}'");
         }
 
         bool mlx = spec.Runtime == RuntimeKind.Mlx;
+        bool basalt = spec.Runtime == RuntimeKind.Basalt;
+        if (basalt && spec.Executable != ExecutableNames.Basalt || !basalt && spec.Executable == ExecutableNames.Basalt)
+        {
+            throw Rejected("the Basalt executable belongs to a Basalt process");
+        }
         // The other runtime's executable is refused here; any other unknown name is the catalogue's 422 executable_missing.
         string expectedExecutable = mlx ? ExecutableNames.MlxLmServer : ExecutableNames.LlamaServer;
         string otherExecutable = mlx ? ExecutableNames.LlamaServer : ExecutableNames.MlxLmServer;
@@ -147,13 +152,27 @@ public static partial class ProcessLaunchValidator
         }
 
         CheckEnvironment(spec, mlx);
+        if (basalt && (spec.Env.Count > 0 || spec.SecretEnvNames.Count > 0))
+        {
+            throw Rejected("Basalt uses only the agent-managed process environment");
+        }
         var (mode, uuids) = CheckGpuSelection(spec.Gpus);
         if (mlx && mode != GpuSelectionMode.All)
         {
             throw Rejected("an MLX process uses the node's unified memory; its GPU selection is 'all'");
         }
 
-        var (arguments, alias) = mlx ? CheckMlxArguments(spec.Argv, options) : CheckArguments(spec.Argv, options);
+        if (basalt && (mode != GpuSelectionMode.Uuids || uuids?.Count != 1))
+        {
+            throw Rejected("a native Basalt model needs one selected GPU");
+        }
+
+        var (arguments, alias) = spec.Runtime switch
+        {
+            RuntimeKind.Mlx => CheckMlxArguments(spec.Argv, options),
+            RuntimeKind.Basalt => CheckBasaltArguments(spec.Argv, options),
+            _ => CheckArguments(spec.Argv, options),
+        };
 
         if (string.IsNullOrWhiteSpace(spec.Executable))
         {
@@ -170,15 +189,50 @@ public static partial class ProcessLaunchValidator
     }
 
     /// <summary>
-    /// The argv rules of an MLX spec (<see cref="MlxFlags"/>); returns the arguments with the interpreter arguments in front
-    /// and the folders substituted, and the model folder's real path (what <c>/v1/models</c> lists).
-    /// </summary>
-    /// <summary>
     /// The readiness alias of an MLX argv (the model folder's real path) from the argv rules alone, without the executable
     /// check: an adopted instance needs it while the catalogue may still be hashing the MLX folder after an agent start.
     /// </summary>
     internal static string MlxAlias(IReadOnlyList<string> argv, ProcessRuntimeOptions options) => CheckMlxArguments(argv, options).Alias;
 
+    private static (IReadOnlyList<string> Arguments, string Alias) CheckBasaltArguments(IReadOnlyList<string>? argv, ProcessRuntimeOptions options)
+    {
+        // Only the typed settings may cross the process boundary. Basalt flags can otherwise select a Python or engine binary.
+        if (argv is null || argv.Count is not (15 or 17) || argv[0] != "serve" ||
+            argv[1] != "--model" || argv[3] != "--alias" ||
+            argv[5] != "--host" || argv[6] != LlamaCppFlags.LoopbackHost ||
+            argv[7] != "--port" || argv[8] != ProcessArgvTokens.Port ||
+            argv[9] != "--max-context" || argv[11] != "--max-running" ||
+            argv[13] != "--gpu" || argv[14] != "0" ||
+            argv.Any(arg => string.IsNullOrEmpty(arg) || arg.Length > MaxArgumentLength || arg.Any(char.IsControl)))
+        {
+            throw Rejected("Basalt argv must contain only managed serving options");
+        }
+
+        if (!argv[2].EndsWith(".basalt", StringComparison.OrdinalIgnoreCase) ||
+            !int.TryParse(argv[10], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int context) || context <= 0 ||
+            !int.TryParse(argv[12], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int slots) || slots is < 1 or > 64 ||
+            argv.Count == 17 && (argv[15] != "--kv" || !argv[16].All(c => char.IsAsciiLetterOrDigit(c) || c == '_')))
+        {
+            throw Rejected("Basalt needs a .basalt pack, valid context, slots and KV format");
+        }
+
+        var resolved = argv.ToArray();
+        resolved[2] = ConfineModelPath(argv[1], argv[2], options.ModelsRoot);
+        if (!File.Exists(resolved[2]))
+        {
+            throw Rejected("the Basalt pack must be a file");
+        }
+        if (argv[4].StartsWith('-') || argv[4].Contains('{'))
+        {
+            throw Rejected("invalid Basalt alias");
+        }
+        return (resolved, argv[4]);
+    }
+
+    /// <summary>
+    /// The argv rules of an MLX spec (<see cref="MlxFlags"/>); returns the arguments with the interpreter arguments in front
+    /// and the folders substituted, and the model folder's real path (what <c>/v1/models</c> lists).
+    /// </summary>
     private static (IReadOnlyList<string> Arguments, string Alias) CheckMlxArguments(IReadOnlyList<string>? argv, ProcessRuntimeOptions options)
     {
         if (argv is null || argv.Count == 0)

@@ -45,7 +45,7 @@ public sealed partial class MirbadMcpTools(
     public const string PlanningGuide =
         "Planning a model deployment. Check mirbad_list_recipes first. For a matching recipe, preview its target with mirbad_preview_recipe, then use mirbad_install_recipe. " +
         "(1) Call mirbad_list_node_runtimes first: a node only runs the runtimes it reports, and a node with discrete GPUs needs gpuIndices. " +
-        "(2) Settings depend on the runtime, and mirbad_deploy_model refuses one the runtime would ignore. contextSize (tokens per request) and parallelSlots work on llamacpp and tensorfold. kvCacheDtype works on vllm, llamacpp, mlx and tensorfold. enablePrefixCaching works on vllm. " +
+        "(2) Settings depend on the runtime, and mirbad_deploy_model refuses one the runtime would ignore. contextSize (tokens per request) and parallelSlots work on llamacpp, tensorfold and basalt. kvCacheDtype works on vllm, llamacpp, mlx, tensorfold and basalt. enablePrefixCaching works on vllm. " +
         "Speculative decoding is available on vllm, sglang, mlx, llamacpp and tensorfold. " +
         "sglang needs a speculativeMethod such as DFLASH, EAGLE3, STANDALONE or NGRAM. llamacpp takes a draft GGUF with draftFolder and draftFile and reads the method from that file. " +
         "tensorfold takes speculativeMethod dflash2 with draftFolder, or dspark for the bundled drafter. TensorFold reads draft depth from the checkpoint. " +
@@ -256,13 +256,13 @@ public sealed partial class MirbadMcpTools(
         string? revision = null,
         IReadOnlyList<string>? allowPatterns = null,
         [Description("Runtime that serves the model.")] RuntimeKind runtime = RuntimeKind.Vllm,
-        [Description("llama.cpp: the GGUF file inside folder. It is the only file downloaded unless allowPatterns is set.")] string? modelFile = null,
-        [Description("Container image, pulled when the model starts if the node lacks it. Required for sglang, tensorfold and nim; otherwise the node's default image. A digestPinned node refuses images it has not approved.")] string? image = null,
+        [Description("llama.cpp: GGUF filename. basalt: .basalt pack filename. The file is inside folder, and only that file is downloaded unless allowPatterns is set.")] string? modelFile = null,
+        [Description("Container image, pulled when the model starts if the node lacks it. Required for sglang, tensorfold, nim and container basalt. Omit for native basalt. Other runtimes can use the node's default image. A digestPinned node refuses images it has not approved.")] string? image = null,
         [Description("sha256 digest of image. Required for nim and on digestPinned nodes; taken from the node's report when the image is already there.")] string? imageDigest = null,
         [Description("GPU indices from mirbad_list_node_runtimes. Required on a node with discrete GPUs.")] IReadOnlyList<int>? gpuIndices = null,
         [Description("Memory budget in GiB that start admission checks. Defaults to 36.")] double? memoryBudgetGiB = null,
         [Description("Extra command-line arguments for the server, one array item per flag and per value, such as [\"--tp\", \"2\"]. Flags MirbadLLM owns, such as the host and port, are refused, and mlx accepts only a fixed list that the refusal names.")] IReadOnlyList<string>? extraArgs = null,
-        [Description("KV cache type. vllm: auto or fp8. llamacpp: a type such as q8_0, for keys and values. mlx: bits, 4 or 8. tensorfold: fp8 or bf16.")] string? kvCacheDtype = null,
+        [Description("KV cache type. vllm: auto or fp8. llamacpp: a type such as q8_0, for keys and values. mlx: bits, 4 or 8. tensorfold: fp8 or bf16. basalt: auto or a pack-supported format.")] string? kvCacheDtype = null,
         [Description("vllm: reuse the KV cache across requests that share a prefix. On by default.")] bool? enablePrefixCaching = null,
         [Description("vllm: speculative method such as mtp, ngram or dflash; omit with draftFolder to let vLLM infer it from the drafter. sglang: required algorithm such as DFLASH, EAGLE, EAGLE3, STANDALONE or NGRAM. tensorfold: dflash2 with a draftFolder, or bundled dspark. Support depends on the image and the checkpoint, and is only proven when the model starts.")] string? speculativeMethod = null,
         [Description("vllm, sglang and mlx: how much to draft per step. Required by vllm and sglang when speculative decoding is on. On sglang this is draft tokens for DFLASH and NGRAM, and steps for EAGLE, EAGLE3 and STANDALONE.")] int? speculativeTokens = null,
@@ -272,8 +272,8 @@ public sealed partial class MirbadMcpTools(
         [Description("Start the model when a request names it while it is stopped; the request waits for the start. Suits llamacpp and mlx; vllm, sglang and nim take minutes to start, so a waiting client may time out.")] bool? startOnRequest = null,
         [Description("Stop the model after this many minutes without a request, at least 1. Omit to never stop it for being idle.")] int? idleStopMinutes = null,
         [Description("Allow stopping this model, while it is idle, to free memory for another model's start on request on the same node.")] bool? stopToMakeRoom = null,
-        [Description("llamacpp and tensorfold: context tokens per request (per slot).")] int? contextSize = null,
-        [Description("llamacpp and tensorfold: simultaneous request slots. The total context allocation is contextSize multiplied by parallelSlots.")] int? parallelSlots = null,
+        [Description("llamacpp, tensorfold and basalt: context tokens per request.")] int? contextSize = null,
+        [Description("llamacpp, tensorfold and basalt: simultaneous request slots.")] int? parallelSlots = null,
         [Description("Hugging Face revision for draftRepoId. Omit to use that repository’s default revision.")] string? draftRevision = null,
         CancellationToken ct = default)
     {
@@ -306,7 +306,7 @@ public sealed partial class MirbadMcpTools(
         var capabilities = await Capabilities(selected.NodeId, ct).ConfigureAwait(false);
         string? digest = imageDigest ?? capabilities?.Images.FirstOrDefault(i => i.Ref == image)?.Digest;
 
-        IReadOnlyList<string>? patterns = allowPatterns is not { Count: > 0 } && runtime == RuntimeKind.LlamaCpp && modelFile is not null ? [modelFile] : allowPatterns;
+        IReadOnlyList<string>? patterns = allowPatterns is not { Count: > 0 } && runtime is (RuntimeKind.LlamaCpp or RuntimeKind.Basalt) && modelFile is not null ? [modelFile] : allowPatterns;
         IReadOnlyList<string>? draftPatterns = draftFile is null ? null : [draftFile];
         var model = new ModelDefinition
         {
@@ -344,6 +344,22 @@ public sealed partial class MirbadMcpTools(
                 ToolCallParser = null,
                 ReasoningParser = null,
                 Mlx = new MlxSettings { ModelFolder = folder, KvBits = MlxKvBits(kvCacheDtype), DraftModelFolder = draftFolder, NumDraftTokens = speculativeTokens, ExtraArgs = extraArgs ?? [] },
+            },
+            RuntimeKind.Basalt => model with
+            {
+                Runtime = runtime,
+                ToolCallParser = null,
+                ReasoningParser = null,
+                Basalt = new BasaltSettings
+                {
+                    ModelFile = modelFile ?? throw new McpException("Basalt needs modelFile naming a .basalt pack."),
+                    Delivery = image is null ? LaunchDelivery.Process : LaunchDelivery.Container,
+                },
+                Container = image is null ? null : new ContainerRuntimeSettings { Image = image, ImageDigest = digest, ExtraArgs = extraArgs ?? [] },
+                ExtraArgs = extraArgs ?? [],
+                MaxModelLen = contextSize ?? 8192,
+                MaxNumSeqs = parallelSlots ?? 1,
+                KvCacheDtype = kvCacheDtype ?? "auto",
             },
             RuntimeKind.Sglang or RuntimeKind.Nim or RuntimeKind.TensorFold => model with
             {
@@ -416,7 +432,7 @@ public sealed partial class MirbadMcpTools(
         [Description("GPU indices from mirbad_list_node_runtimes; replaces the selection.")] IReadOnlyList<int>? gpuIndices = null,
         [Description("Memory budget in GiB that start admission checks.")] double? memoryBudgetGiB = null,
         [Description("Replaces all extra command-line arguments, one array item per flag and per value, such as [\"--tp\", \"2\"]; [] clears them. Flags MirbadLLM owns are refused, and mlx accepts only a fixed list that the refusal names.")] IReadOnlyList<string>? extraArgs = null,
-        [Description("KV cache type. vllm: auto or fp8. llamacpp: a type such as q8_0, for keys and values. mlx: bits, 4 or 8. tensorfold: fp8 or bf16.")] string? kvCacheDtype = null,
+        [Description("KV cache type. vllm: auto or fp8. llamacpp: a type such as q8_0, for keys and values. mlx: bits, 4 or 8. tensorfold: fp8 or bf16. basalt: auto or a pack-supported format.")] string? kvCacheDtype = null,
         [Description("vllm: reuse the KV cache across requests that share a prefix.")] bool? enablePrefixCaching = null,
         [Description("vllm, sglang or tensorfold: speculative method or algorithm, as in mirbad_deploy_model.")] string? speculativeMethod = null,
         [Description("vllm, sglang and mlx: how much to draft per step, as in mirbad_deploy_model.")] int? speculativeTokens = null,
@@ -426,8 +442,8 @@ public sealed partial class MirbadMcpTools(
         [Description("Start the model when a request names it while it is stopped, as in mirbad_deploy_model. Takes effect at once, without a restart.")] bool? startOnRequest = null,
         [Description("Stop the model after this many minutes without a request; 0 turns the idle stop off. Takes effect at once, without a restart.")] int? idleStopMinutes = null,
         [Description("Allow stopping this model, while it is idle, to make room for another model's start on request. Takes effect at once, without a restart.")] bool? stopToMakeRoom = null,
-        [Description("llamacpp and tensorfold: context tokens per request (per slot). Omit to keep the saved value.")] int? contextSize = null,
-        [Description("llamacpp and tensorfold: simultaneous request slots. Omit to keep the saved value. The total context allocation is contextSize multiplied by parallelSlots.")] int? parallelSlots = null,
+        [Description("llamacpp, tensorfold and basalt: context tokens per request. Omit to keep the saved value.")] int? contextSize = null,
+        [Description("llamacpp, tensorfold and basalt: simultaneous request slots. Omit to keep the saved value.")] int? parallelSlots = null,
         CancellationToken ct = default)
     {
         RequireOperator();
@@ -437,6 +453,8 @@ public sealed partial class MirbadMcpTools(
             throw new McpException("servedName must be non-empty and at most 200 characters.");
         ValidateSettings(image, imageDigest, extraArgs, kvCacheDtype, speculativeMethod);
         RefuseIgnoredSettings(before.Runtime, null, image, kvCacheDtype, enablePrefixCaching, speculativeMethod, speculativeTokens, draftFolder, draftFile, contextSize, parallelSlots);
+        if (before.Runtime == RuntimeKind.Basalt && before.Basalt?.Delivery == LaunchDelivery.Process && image is not null)
+            throw new McpException("Native Basalt uses its installed executable. Choose a container node in the portal to change delivery.");
         if (speculativeOff && (speculativeMethod is not null || speculativeTokens is not null || draftFolder is not null))
             throw new McpException("speculativeOff cannot be combined with speculativeMethod, speculativeTokens or draftFolder; no state was changed.");
         if (speculativeOff && before.Runtime is RuntimeKind.Nim)
@@ -480,6 +498,18 @@ public sealed partial class MirbadMcpTools(
                     contextSize, parallelSlots),
             },
             RuntimeKind.Mlx => after with { Mlx = UpdatedMlx(before, extraArgs, kvCacheDtype, speculativeTokens, draftFolder, speculativeOff) },
+            RuntimeKind.Basalt => after with
+            {
+                ExtraArgs = extraArgs ?? before.ExtraArgs,
+                MaxModelLen = contextSize ?? before.MaxModelLen,
+                MaxNumSeqs = parallelSlots ?? before.MaxNumSeqs,
+                KvCacheDtype = kvCacheDtype ?? before.KvCacheDtype,
+                Container = before.Container is null ? null : before.Container with
+                {
+                    Image = image ?? before.Container.Image,
+                    ImageDigest = image is null ? before.Container.ImageDigest : digest,
+                },
+            },
             RuntimeKind.Sglang or RuntimeKind.Nim or RuntimeKind.TensorFold => after with
             {
                 Speculative = speculative,
@@ -633,16 +663,16 @@ public sealed partial class MirbadMcpTools(
     {
         var ignored = new (bool Given, bool Applies, string Name)[]
         {
-            (modelFile is not null, runtime == RuntimeKind.LlamaCpp, "modelFile"),
+            (modelFile is not null, runtime is RuntimeKind.LlamaCpp or RuntimeKind.Basalt, "modelFile"),
             (image is not null, runtime != RuntimeKind.Mlx, "image"),
-            (kv is not null, runtime is RuntimeKind.Vllm or RuntimeKind.LlamaCpp or RuntimeKind.Mlx or RuntimeKind.TensorFold, "kvCacheDtype"),
+            (kv is not null, runtime is RuntimeKind.Vllm or RuntimeKind.LlamaCpp or RuntimeKind.Mlx or RuntimeKind.TensorFold or RuntimeKind.Basalt, "kvCacheDtype"),
             (prefix is not null, runtime == RuntimeKind.Vllm, "enablePrefixCaching"),
             (method is not null, runtime is RuntimeKind.Vllm or RuntimeKind.Sglang or RuntimeKind.TensorFold, "speculativeMethod"),
             (tokens is not null, runtime is RuntimeKind.Vllm or RuntimeKind.Sglang or RuntimeKind.Mlx, "speculativeTokens"),
             (draft is not null, runtime is RuntimeKind.Vllm or RuntimeKind.Sglang or RuntimeKind.Mlx or RuntimeKind.LlamaCpp or RuntimeKind.TensorFold, "draftFolder"),
             (draftFile is not null, runtime == RuntimeKind.LlamaCpp, "draftFile"),
-            (contextSize is not null, runtime is RuntimeKind.LlamaCpp or RuntimeKind.TensorFold, "contextSize"),
-            (parallelSlots is not null, runtime is RuntimeKind.LlamaCpp or RuntimeKind.TensorFold, "parallelSlots"),
+            (contextSize is not null, runtime is RuntimeKind.LlamaCpp or RuntimeKind.TensorFold or RuntimeKind.Basalt, "contextSize"),
+            (parallelSlots is not null, runtime is RuntimeKind.LlamaCpp or RuntimeKind.TensorFold or RuntimeKind.Basalt, "parallelSlots"),
         }.Where(s => s.Given && !s.Applies).Select(s => s.Name).ToList();
         if (ignored.Count > 0)
             throw new McpException($"The {runtime} runtime does not use {string.Join(", ", ignored)}; no state was changed.");

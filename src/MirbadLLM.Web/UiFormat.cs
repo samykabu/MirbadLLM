@@ -182,6 +182,9 @@ public static class UiFormat
     }
 
     /// <summary>"MTP × 2", "n-gram × 4", or "Off" when speculative decoding is not configured.</summary>
+    public static string ModelSpeculativeLabel(ModelDefinition model) =>
+        model.Runtime == RuntimeKind.Basalt ? "Pack defaults" : SpeculativeLabel(model.Speculative);
+
     public static string SpeculativeLabel(SpeculativeDecoding? speculative)
     {
         if (speculative is null)

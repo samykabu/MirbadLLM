@@ -39,6 +39,8 @@ public static class SettingChanges
 
         Add("Served name", before.ServedName, after.ServedName);
         Add("Model path", before.ModelPath, after.ModelPath);
+        Add("Basalt pack", before.Basalt?.ModelFile ?? "none", after.Basalt?.ModelFile ?? "none");
+        Add("Basalt version", before.Basalt?.ExecutableVersion ?? "default", after.Basalt?.ExecutableVersion ?? "default");
         Add("Memory budget", UiFormat.GiB(before.MemoryBudgetGiB), UiFormat.GiB(after.MemoryBudgetGiB));
         Add("Max model len", Tokens(before.MaxModelLen), Tokens(after.MaxModelLen));
         Add("Max num seqs", before.MaxNumSeqs.ToString(Culture), after.MaxNumSeqs.ToString(Culture));

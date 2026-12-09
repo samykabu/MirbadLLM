@@ -46,6 +46,7 @@ public sealed class DockerAvailability
         AgentFeatures.RuntimeSglangContainer,
         AgentFeatures.RuntimeNimContainer,
         AgentFeatures.RuntimeTensorFoldContainer,
+        AgentFeatures.RuntimeBasaltContainer,
         AgentFeatures.DownloadsHfContainer,
         AgentFeatures.ServicesDocker,
         AgentFeatures.ImagesDigestPinned,

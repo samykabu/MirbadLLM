@@ -10,6 +10,9 @@ public static class ExecutableNames
     /// <summary>llama.cpp's OpenAI-compatible server (<c>llama-server.exe</c> on Windows).</summary>
     public const string LlamaServer = "llama-server";
 
+    /// <summary>The verified Basalt executable, with its server and Python environment installed alongside it.</summary>
+    public const string Basalt = "basalt";
+
     /// <summary>
     /// mlx-lm's OpenAI-compatible server (docs/macos/implementation-plan.md, Phase 3, M6): the Python interpreter of the
     /// version folder's virtualenv, which the agent starts as <c>python -I -u -B -m mlx_lm.server</c>

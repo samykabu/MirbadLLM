@@ -26,6 +26,10 @@ public sealed class LlamaCppRuntimeContributor(IExecutableCatalog catalog, IEnum
 public sealed class MlxRuntimeContributor(IExecutableCatalog catalog, IEnumerable<IRuntimeDriver> drivers)
     : ProcessRuntimeContributor(catalog, drivers, RuntimeKind.Mlx, ExecutableNames.MlxLmServer, AgentFeatures.RuntimeMlxProcess);
 
+/// <summary>Reports installed Basalt versions on a Windows agent.</summary>
+public sealed class BasaltRuntimeContributor(IExecutableCatalog catalog, IEnumerable<IRuntimeDriver> drivers)
+    : ProcessRuntimeContributor(catalog, drivers, RuntimeKind.Basalt, ExecutableNames.Basalt, AgentFeatures.RuntimeBasaltProcess);
+
 /// <summary>
 /// One native runtime's part of the capability report: its feature flag and a process <see cref="RuntimeCapability"/> with
 /// the catalogue's versions of its logical executable. Reported only when a process driver is registered and at least one
@@ -56,7 +60,7 @@ public abstract class ProcessRuntimeContributor : ICapabilityContributor
     public Task<NodeCapabilities> ContributeAsync(NodeCapabilities current, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(current);
-        if (!_processDriver)
+        if (!_processDriver || _kind == RuntimeKind.Basalt && !current.Gpus.Any(g => g.ComputeCapability == "12.0"))
         {
             return Task.FromResult(current);
         }

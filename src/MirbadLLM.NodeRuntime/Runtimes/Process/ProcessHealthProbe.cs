@@ -48,7 +48,10 @@ public sealed class ProcessHealthProbe
     }
 
     /// <summary>Probes the instance at <paramref name="baseAddress"/>.</summary>
-    public async Task<ProcessProbeResult> ProbeAsync(Uri baseAddress, string alias, string apiKey, CancellationToken ct = default)
+    public Task<ProcessProbeResult> ProbeAsync(Uri baseAddress, string alias, string apiKey, CancellationToken ct = default) =>
+        ProbeAsync(baseAddress, alias, apiKey, requireBasaltLoaded: false, ct);
+
+    public async Task<ProcessProbeResult> ProbeAsync(Uri baseAddress, string alias, string apiKey, bool requireBasaltLoaded, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(baseAddress);
         ArgumentException.ThrowIfNullOrEmpty(alias);
@@ -67,6 +70,10 @@ public sealed class ProcessHealthProbe
                 if (!health.IsSuccessStatusCode)
                 {
                     return ProcessProbeResult.Unreachable;
+                }
+                if (requireBasaltLoaded && !await BasaltHealth.IsLoadedAsync(health.Content, cts.Token).ConfigureAwait(false))
+                {
+                    return ProcessProbeResult.Loading;
                 }
             }
 

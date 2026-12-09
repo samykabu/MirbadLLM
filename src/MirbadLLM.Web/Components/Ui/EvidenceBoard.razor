@@ -88,7 +88,7 @@
                             <small>@row.Node · @(execution?.Model.Runtime.ToString() ?? row.Model.Runtime?.ToString() ?? "Runtime unrecorded")</small>
                             @if (execution is not null)
                             {
-                                <small>@(execution.Model.Quantization is { Length: > 0 } q ? $"Online quantization {q} · " : "")Speculation @UiFormat.SpeculativeLabel(execution.Model.Speculative)</small>
+                                <small>@(execution.Model.Quantization is { Length: > 0 } q ? $"Online quantization {q} · " : "")Speculation @UiFormat.ModelSpeculativeLabel(execution.Model)</small>
                                 <small>@UiFormat.RunTime(execution.StartedAt)</small>
                             }
                         </div></div></th>

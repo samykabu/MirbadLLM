@@ -201,6 +201,10 @@ else
                     {
                         <p data-testid="mlx-checkpoint-hint">mlx_lm.server serves an MLX checkpoint folder under the node's models root: a <code>config.json</code> with <code>*.safetensors</code> and the tokenizer, e.g. a download of <code>mlx-community/Qwen3-0.6B-4bit</code>.</p>
                     }
+                    else if (IsBasalt)
+                    {
+                        <p>Choose a folder under the node's models root and enter its .basalt pack filename in Basalt settings.</p>
+                    }
                     else if (IsSharedContainer)
                     {
                         <p>@LlamaCppEditing.RuntimeName(_runtime) uses a checkpoint folder under the node's models root.</p>
@@ -235,7 +239,7 @@ else
                         </div>
                     </div>
 
-                    @if (_source == SourceMode.Folder && IsLlamaCpp)
+                    @if (_source == SourceMode.Folder && (IsLlamaCpp || IsBasalt))
                     {
                         <div class="field field--wide">
                             <FieldHelp Label="Folder" For="field-source-folder" Help="@ModelFieldHelp.ModelPath" />
@@ -254,7 +258,7 @@ else
                                 </div>
                             }
                         </div>
-                        @if (!string.IsNullOrEmpty(_selectedFolder))
+                        @if (IsLlamaCpp && !string.IsNullOrEmpty(_selectedFolder))
                         {
                             <div class="field field--wide">
                                 <GgufPicker Folder="@_selectedFolder" Candidates="_ggufCandidates" File="@_llama.File" FileChanged="f => _llama.File = f"
@@ -743,26 +747,54 @@ else
             {
                 <section class="panel form-section" aria-labelledby="sec-container-runtime" data-wizard-step="@WizardAttr(WizardStep.Memory)" hidden="@StepHidden(WizardStep.Memory)" data-testid="container-runtime-settings">
                     <div class="form-section-intro">
-                        <h2 id="sec-container-runtime">@LlamaCppEditing.RuntimeName(_runtime) container</h2>
-                        <p>Use an explicit image. MirbadLLM owns the model path, served name, host and port; extra arguments are appended last.</p>
+                        <h2 id="sec-container-runtime">@LlamaCppEditing.RuntimeName(_runtime) @(IsBasalt ? "settings" : "container")</h2>
+                        @if (!IsBasalt)
+                        {
+                            <p>Use an explicit image. MirbadLLM owns the model path, served name, host and port; extra arguments are appended last.</p>
+                        }
                     </div>
                     <div class="field-grid">
                         <div class="field"><FieldHelp Label="Memory budget (GiB)" For="field-memory-budget" Help="@ModelFieldHelp.MemoryBudgetGiB" /><InputNumber class="form-control num" id="field-memory-budget" aria-describedby="field-container-budget-hint" @bind-Value="_model.MemoryBudgetGiB" /><div class="field-hint" id="field-container-budget-hint" data-testid="field-container-budget-hint">Checked before the model starts, but the server sizes its own memory.@if (_runtime == RuntimeKind.Sglang) {<text> To limit it, set <span class="text-nowrap">--mem-fraction-static</span> in Extra args.</text>}</div></div>
-                        <div class="field field--wide"><label class="field-label" for="field-image">Image</label><InputText class="form-control num" id="field-image" data-testid="field-image" list="field-image-suggestions" @bind-Value="_model.Image" />
-                            <datalist id="field-image-suggestions" data-testid="field-image-suggestions">
-                                @foreach (string image in ContainerImageSuggestions)
-                                {
-                                    <option value="@image"></option>
-                                }
-                            </datalist>
-                        </div>
-                        <div class="field field--wide"><label class="field-label" for="field-image-digest">Image digest</label><InputText class="form-control num" id="field-image-digest" data-testid="field-image-digest" @bind-Value="_model.ImageDigest" placeholder="@(_runtime == RuntimeKind.Nim ? "sha256:… (required)" : "sha256:…")" /></div>
-                        <div class="field field--wide"><label class="field-label" for="field-extra-args">Extra args (one flag and its value per line)</label><InputTextArea class="form-control num" id="field-extra-args" data-testid="field-extra-args" rows="4" @bind-Value="_model.ExtraArgsText" /></div>
-                        <div class="field field--wide"><label class="field-label" for="field-container-env">Environment variables (one NAME=value per line)</label><InputTextArea class="form-control num" id="field-container-env" data-testid="field-container-env" rows="2" spellcheck="false" aria-describedby="field-container-env-hint" @bind-Value="_model.ContainerEnvText" /><div class="field-hint" id="field-container-env-hint">These values show in the portal and APIs, so never put a key here.</div></div>
-                        <div class="field field--wide"><label class="field-label" for="field-container-secret-env">Secret variables (one NAME=saved token name per line)</label><InputTextArea class="form-control num" id="field-container-secret-env" data-testid="field-container-secret-env" rows="2" spellcheck="false" aria-describedby="field-container-secret-env-hint" placeholder="@(IsNim ? "NGC_API_KEY=my NGC key" : "")" @bind-Value="_model.ContainerSecretEnvText" /><div class="field-hint" id="field-container-secret-env-hint">Save the value under <a href="access/tokens">Access &gt; Tokens</a> first. It's read when the model starts, and Docker keeps it in the container's settings on the node.</div></div>
-                        <div class="field"><label class="field-label" for="field-registry-token">Registry login: saved token name</label><InputText class="form-control num" id="field-registry-token" data-testid="field-registry-token" spellcheck="false" autocomplete="off" data-1p-ignore data-lpignore="true" data-bwignore aria-describedby="field-registry-hint" @bind-Value="_model.RegistryTokenName" /></div>
-                        <div class="field"><label class="field-label" for="field-registry-username">Registry login: username</label><InputText class="form-control num" id="field-registry-username" data-testid="field-registry-username" spellcheck="false" autocomplete="off" data-1p-ignore data-lpignore="true" data-bwignore placeholder="$oauthtoken" aria-describedby="field-registry-hint" @bind-Value="_model.RegistryUsername" /></div>
-                        <div class="field field--wide"><div class="field-hint" id="field-registry-hint">For a private image only. The token is sent only to this image's registry. nvcr.io uses the username $oauthtoken and your NGC key.</div></div>
+                        @if (!IsBasalt || BasaltDelivery == LaunchDelivery.Container)
+                        {
+                            <div class="field field--wide"><label class="field-label" for="field-image">Image</label><InputText class="form-control num" id="field-image" data-testid="field-image" list="field-image-suggestions" @bind-Value="_model.Image" />
+                                <datalist id="field-image-suggestions" data-testid="field-image-suggestions">
+                                    @foreach (string image in ContainerImageSuggestions)
+                                    {
+                                        <option value="@image"></option>
+                                    }
+                                </datalist>
+                            </div>
+                            <div class="field field--wide"><label class="field-label" for="field-image-digest">Image digest</label><InputText class="form-control num" id="field-image-digest" data-testid="field-image-digest" @bind-Value="_model.ImageDigest" placeholder="@(_runtime == RuntimeKind.Nim ? "sha256:… (required)" : "sha256:…")" /></div>
+                            @if (!IsBasalt)
+                            {
+                                <div class="field field--wide"><label class="field-label" for="field-extra-args">Extra args (one flag and its value per line)</label><InputTextArea class="form-control num" id="field-extra-args" data-testid="field-extra-args" rows="4" @bind-Value="_model.ExtraArgsText" /></div>
+                            }
+                            <div class="field field--wide"><label class="field-label" for="field-container-env">Environment variables (one NAME=value per line)</label><InputTextArea class="form-control num" id="field-container-env" data-testid="field-container-env" rows="2" spellcheck="false" aria-describedby="field-container-env-hint" @bind-Value="_model.ContainerEnvText" /><div class="field-hint" id="field-container-env-hint">These values show in the portal and APIs, so never put a key here.</div></div>
+                            <div class="field field--wide"><label class="field-label" for="field-container-secret-env">Secret variables (one NAME=saved token name per line)</label><InputTextArea class="form-control num" id="field-container-secret-env" data-testid="field-container-secret-env" rows="2" spellcheck="false" aria-describedby="field-container-secret-env-hint" placeholder="@(IsNim ? "NGC_API_KEY=my NGC key" : "")" @bind-Value="_model.ContainerSecretEnvText" /><div class="field-hint" id="field-container-secret-env-hint">Save the value under <a href="access/tokens">Access &gt; Tokens</a> first. It's read when the model starts, and Docker keeps it in the container's settings on the node.</div></div>
+                            <div class="field"><label class="field-label" for="field-registry-token">Registry login: saved token name</label><InputText class="form-control num" id="field-registry-token" data-testid="field-registry-token" spellcheck="false" autocomplete="off" data-1p-ignore data-lpignore="true" data-bwignore aria-describedby="field-registry-hint" @bind-Value="_model.RegistryTokenName" /></div>
+                            <div class="field"><label class="field-label" for="field-registry-username">Registry login: username</label><InputText class="form-control num" id="field-registry-username" data-testid="field-registry-username" spellcheck="false" autocomplete="off" data-1p-ignore data-lpignore="true" data-bwignore placeholder="$oauthtoken" aria-describedby="field-registry-hint" @bind-Value="_model.RegistryUsername" /></div>
+                            <div class="field field--wide"><div class="field-hint" id="field-registry-hint">For a private image only. The token is sent only to this image's registry. nvcr.io uses the username $oauthtoken and your NGC key.</div></div>
+                        }
+                        @if (IsBasalt)
+                        {
+                            <div class="field field--wide">
+                                <label class="field-label" for="field-basalt-pack">Pack filename</label>
+                                <InputText class="form-control num" id="field-basalt-pack" @bind-Value="_basaltFile" placeholder="model.basalt" />
+                            </div>
+                            <div class="field">
+                                <label class="field-label" for="field-basalt-context">Context tokens per request</label>
+                                <InputNumber class="form-control num" id="field-basalt-context" @bind-Value="_model.MaxModelLen" />
+                            </div>
+                            <div class="field">
+                                <label class="field-label" for="field-basalt-slots">Concurrent requests</label>
+                                <InputNumber class="form-control num" id="field-basalt-slots" @bind-Value="_model.MaxNumSeqs" />
+                            </div>
+                            <div class="field">
+                                <label class="field-label" for="field-basalt-kv">KV cache type</label>
+                                <InputText class="form-control num" id="field-basalt-kv" @bind-Value="_model.KvCacheDtype" placeholder="auto" />
+                            </div>
+                        }
                         @if (IsTensorFold)
                         {
                             <div class="field">
@@ -1498,7 +1530,7 @@ else
         WizardStep.Where => _multiNode ? "Placement" : RuntimePicker.Offers(_singleNode, _runtime) ? "Runtime" : "GPUs",
         WizardStep.Checkpoint => "Checkpoint",
         WizardStep.Identity => "Name and tags",
-        WizardStep.Memory => IsLlamaCpp ? "llama.cpp settings" : IsMlx ? "MLX settings" : IsSharedContainer ? "Container settings" : "Memory",
+        WizardStep.Memory => IsLlamaCpp ? "llama.cpp settings" : IsMlx ? "MLX settings" : IsBasalt ? "Basalt settings" : IsSharedContainer ? "Container settings" : "Memory",
         WizardStep.Tuning => "Tuning",
         _ => "Review",
     };
@@ -1508,7 +1540,7 @@ else
         WizardStep.Where => _multiNode ? "Node and GPUs" : RuntimePicker.Offers(_singleNode, _runtime) ? RuntimeChoiceText : "Which GPUs to use",
         WizardStep.Checkpoint => "A folder or a download",
         WizardStep.Identity => "Id, served name, source",
-        WizardStep.Memory => IsLlamaCpp ? "Context, offload, budget" : IsMlx ? "Context, cache, budget" : IsSharedContainer ? "Image, arguments, budget" : "Budget and context",
+        WizardStep.Memory => IsLlamaCpp ? "Context, offload, budget" : IsMlx ? "Context, cache, budget" : IsBasalt ? "Pack, context, slots" : IsSharedContainer ? "Image, arguments, budget" : "Budget and context",
         WizardStep.Tuning => "Parsers, speed, image",
         _ => "Check and add",
     };
@@ -1573,7 +1605,7 @@ else
     private string[] StepFields(WizardStep step) => step switch
     {
         WizardStep.Identity => IdentityFields,
-        WizardStep.Memory when IsTensorFold => [.. MemoryFields, nameof(EditModel.IdleStopMinutes)],
+        WizardStep.Memory when IsTensorFold || IsBasalt => [.. MemoryFields, nameof(EditModel.IdleStopMinutes)],
         WizardStep.Memory => IsSharedContainer ? [nameof(EditModel.MemoryBudgetGiB), .. TuningFields]
             : IsLlamaCpp || IsMlx ? [nameof(EditModel.MemoryBudgetGiB), nameof(EditModel.IdleStopMinutes)] : MemoryFields,
         WizardStep.Tuning => TuningFields,
@@ -1624,6 +1656,7 @@ else
         return step switch
         {
             WizardStep.Memory when IsMlx && MlxSettingsProblem() is not null => "Fix the problems shown above first.",
+            WizardStep.Memory when IsBasalt && BasaltArgs.Problem(Draft(_model.Id, _original)) is { } basalt => basalt,
             WizardStep.Memory when IsSharedContainer && DigestProblem is { } digest => "Image digest: " + digest,
             WizardStep.Memory when !IsLlamaCpp && BudgetTooSmall => "The budget is too small for this context: raise it or lower Max model len.",
             WizardStep.Tuning when ExtraArgsPreview.Problems.Count > 0 || DigestProblem is not null => "Fix the problems shown above first.",
@@ -1819,10 +1852,10 @@ else
                 @if (IsSharedContainer)
                 {
                     <div class="review-row">
-                        <dt>Container</dt>
+                        <dt>@(IsBasalt ? "Basalt" : "Container")</dt>
                         <dd>
                             <span class="review-value" data-testid="review-container">
-                                <code>@(string.IsNullOrWhiteSpace(_model.Image) ? "No image chosen" : _model.Image)</code>
+                                <code>@(IsBasalt ? _basaltFile : string.IsNullOrWhiteSpace(_model.Image) ? "No image chosen" : _model.Image)</code>
                                 <span class="muted"> · auto-start @(_model.AutoStart ? "on" : "off")</span>
                             </span>
                             <button type="button" class="btn btn-sm btn-ghost" data-testid="review-edit-container" @onclick="() => GoToStepAsync(WizardStep.Memory)">Edit</button>
@@ -1934,9 +1967,10 @@ else
                 _mlx = MlxForm.From(existing.Mlx ?? new MlxSettings { ModelFolder = existing.ModelPath });
                 _budgetTouched = true;
             }
-            else if (existing.Runtime is RuntimeKind.Sglang or RuntimeKind.Nim or RuntimeKind.TensorFold)
+            else if (existing.Runtime is RuntimeKind.Sglang or RuntimeKind.Nim or RuntimeKind.TensorFold or RuntimeKind.Basalt)
             {
                 _runtime = existing.Runtime;
+                _basaltFile = existing.Basalt?.ModelFile ?? "";
                 _model.Image = existing.Container?.Image ?? "";
                 _model.ImageDigest = existing.Container?.ImageDigest ?? "";
                 _model.ExtraArgsText = LlamaCppEditing.FormatExtraArgs(existing.Container?.ExtraArgs);
@@ -2642,7 +2676,7 @@ else
 
         try
         {
-            if (IsLlamaCpp)
+            if (IsLlamaCpp || IsBasalt)
             {
                 // A GGUF folder has no config.json, so llama.cpp lists every finished folder.
                 _entries = await ModelSourcing.ListFolderEntriesAsync(Services, SourceNodeId);
@@ -2672,6 +2706,20 @@ else
 
         _inspection = null;
         _suggestionFormula = null;
+        if (IsBasalt && !string.IsNullOrWhiteSpace(folder))
+        {
+            _model.ModelPath = folder;
+            _model.Id = string.IsNullOrWhiteSpace(_model.Id) ? Slugify(folder) : _model.Id;
+            _model.ServedName = string.IsNullOrWhiteSpace(_model.ServedName) ? folder : _model.ServedName;
+            if (_autoSourceFolder is not null && _autoSourceFolder != folder)
+            {
+                _model.SourceRepoId = "";
+                _model.SourceRevision = "";
+                _model.SourcePatternsText = "";
+                _autoSourceFolder = null;
+            }
+            return;
+        }
         if (string.IsNullOrEmpty(folder))
         {
             return;
@@ -2770,7 +2818,16 @@ else
                 string.IsNullOrWhiteSpace(_download.Revision) ? null : _download.Revision.Trim(),
                 await SelectedTokenAsync());
 
-            if (IsLlamaCpp && _repoInspection.Variants.Count > 0)
+            if (IsBasalt)
+            {
+                var packs = _repoInspection.OtherFiles.Where(f => f.Name.EndsWith(".basalt", StringComparison.OrdinalIgnoreCase)
+                    && !f.Name.Contains('/')).Take(2).ToArray();
+                if (packs.Length == 1)
+                {
+                    _basaltFile = _download.AllowPatternsText = packs[0].Name;
+                }
+            }
+            else if (IsLlamaCpp && _repoInspection.Variants.Count > 0)
             {
                 SelectLlamaVariant(_repoInspection.Variants[0].Name);
             }
@@ -3102,6 +3159,12 @@ else
             return;
         }
 
+        if (IsBasalt && BasaltArgs.Problem(normalized.Definition) is { } basaltProblem)
+        {
+            _saveError = basaltProblem;
+            return;
+        }
+
         if (IsSharedContainer)
         {
             string? badLine = ContainerEditing.FirstBadLine(_model.ContainerEnvText) ?? ContainerEditing.FirstBadLine(_model.ContainerSecretEnvText);
@@ -3315,7 +3378,15 @@ else
 
     private bool IsLlamaCpp => _runtime == RuntimeKind.LlamaCpp;
 
-    private bool IsSharedContainer => _runtime is RuntimeKind.Sglang or RuntimeKind.Nim or RuntimeKind.TensorFold;
+    private bool IsSharedContainer => _runtime is RuntimeKind.Sglang or RuntimeKind.Nim or RuntimeKind.TensorFold or RuntimeKind.Basalt;
+
+    private bool IsBasalt => _runtime == RuntimeKind.Basalt;
+
+    private string _basaltFile = "";
+
+    private LaunchDelivery BasaltDelivery => (SelectedNode ?? _singleNode)?.Record.LastCapabilities?.Runtimes
+        .FirstOrDefault(r => r.Kind == RuntimeKind.Basalt && r.Available)?.Delivery
+        ?? _original?.Basalt?.Delivery ?? LaunchDelivery.Container;
 
     private bool IsNim => _runtime == RuntimeKind.Nim;
 
@@ -3334,7 +3405,13 @@ else
             {
                 Runtime = _runtime,
                 ModelPath = IsNim && IsNew ? id : definition.ModelPath, // Only a label on NIM.
-                Container = new ContainerRuntimeSettings
+                Basalt = IsBasalt ? new BasaltSettings
+                {
+                    ModelFile = _basaltFile.Trim(),
+                    Delivery = BasaltDelivery,
+                    ExecutableVersion = BasaltDelivery == LaunchDelivery.Process ? _original?.Basalt?.ExecutableVersion : null,
+                } : null,
+                Container = IsBasalt && BasaltDelivery == LaunchDelivery.Process ? null : new ContainerRuntimeSettings
                 {
                     Image = image,
                     ImageDigest = string.IsNullOrWhiteSpace(_model.ImageDigest) ? null : _model.ImageDigest.Trim(),
@@ -3347,7 +3424,7 @@ else
                             string.IsNullOrWhiteSpace(_model.RegistryUsername) ? "$oauthtoken" : _model.RegistryUsername.Trim(),
                             _model.RegistryTokenName.Trim()),
                     // A flag and its value on one line are two arguments, as in the llama.cpp and MLX sections.
-                    ExtraArgs = LlamaCppEditing.ParseExtraArgs(_model.ExtraArgsText),
+                    ExtraArgs = IsBasalt ? [] : LlamaCppEditing.ParseExtraArgs(_model.ExtraArgsText),
                 },
                 LlamaCpp = null,
                 Mlx = null,
@@ -3469,6 +3546,13 @@ else
     {
         bool wasNim = IsNim;
         _runtime = kind;
+        if (IsBasalt)
+        {
+            _model.MaxModelLen = 8192;
+            _model.MaxNumSeqs = 1;
+            _model.KvCacheDtype = "auto";
+            _download.AllowPatternsText = "*.basalt";
+        }
         if (IsTensorFold)
         {
             _model.MaxNumSeqs = 4;
@@ -3499,6 +3583,11 @@ else
             if (IsLlamaCpp)
             {
                 SelectLlamaVariant(repo.Variants[0].Name);
+            }
+            else if (IsBasalt)
+            {
+                _selectedProjector = "";
+                _selectedVariant = "";
             }
             else if (IsMlx)
             {
@@ -3734,6 +3823,7 @@ else
                 names.Add("SGLang");
             }
 
+            if (IsBasalt || kinds.Contains(RuntimeKind.Basalt)) names.Add("Basalt");
             if (IsTensorFold || kinds.Contains(RuntimeKind.TensorFold))
             {
                 names.Add("TensorFold");
@@ -3757,6 +3847,7 @@ else
             {
                 RuntimeKind.Nim => "nim",
                 RuntimeKind.TensorFold => "tensorfold",
+                RuntimeKind.Basalt => "basalt",
                 _ => "sglang",
             };
             var images = (SelectedNode ?? _singleNode)?.Record.LastCapabilities?.Images ?? [];

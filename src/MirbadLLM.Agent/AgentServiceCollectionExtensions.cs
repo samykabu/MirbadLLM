@@ -337,6 +337,11 @@ public static class AgentServiceCollectionExtensions
                 services.AddSingleton<ICapabilityContributor>(sp => new MlxRuntimeContributor(
                     sp.GetRequiredService<IExecutableCatalog>(), sp.GetServices<IRuntimeDriver>()));
             }
+            if (OperatingSystem.IsWindows())
+            {
+                services.AddSingleton<ICapabilityContributor>(sp => new BasaltRuntimeContributor(
+                    sp.GetRequiredService<IExecutableCatalog>(), sp.GetServices<IRuntimeDriver>()));
+            }
             services.AddSingleton<ICapabilityContributor>(sp => new GpuBudgetsContributor(sp.GetRequiredService<ReservationManager>()));
             // gguf.inspect: the route's reader is registered, so the P3 master may call it (MN-209).
             services.AddSingleton<ICapabilityContributor>(sp => new GgufCapabilityContributor(sp.GetRequiredService<IGgufReader>()));
@@ -911,6 +916,10 @@ internal sealed class RuntimeCapabilityContributor(DockerProbe docker, bool enab
             kinds.Add((RuntimeKind.LlamaCpp, AgentFeatures.RuntimeLlamaCppContainer));
             kinds.Add((RuntimeKind.Sglang, AgentFeatures.RuntimeSglangContainer));
             kinds.Add((RuntimeKind.TensorFold, AgentFeatures.RuntimeTensorFoldContainer));
+            if (current.Gpus.Any(g => g.ComputeCapability is "12.0" or "12.1"))
+            {
+                kinds.Add((RuntimeKind.Basalt, AgentFeatures.RuntimeBasaltContainer));
+            }
             if (enableNim)
             {
                 kinds.Add((RuntimeKind.Nim, AgentFeatures.RuntimeNimContainer));

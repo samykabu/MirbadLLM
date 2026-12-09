@@ -757,6 +757,12 @@ public sealed partial class ProcessRuntimeDriver : IRuntimeDriver, IAsyncDisposa
         IReadOnlyDictionary<string, string>? secretValues, CancellationToken ct)
     {
         var arguments = plan.ArgumentsFor(port);
+        string? keyFile = plan.Runtime == RuntimeKind.Basalt ? BasaltKeyPath(modelId, port) : null;
+        if (keyFile is not null)
+        {
+            arguments = [.. arguments, "--api-key-file", keyFile];
+        }
+
         string digest = ProcessArgvDigest.Compute(arguments);
         string logPath = _logs.PrepareForStart(modelId);
         long logStart = ProcessLogFiles.LengthOf(logPath);
@@ -773,6 +779,12 @@ public sealed partial class ProcessRuntimeDriver : IRuntimeDriver, IAsyncDisposa
 
         try
         {
+            if (keyFile is not null)
+            {
+                // Windows' installer restricts the state directory to the agent and administrators.
+                await File.WriteAllTextAsync(keyFile, apiKey, ct).ConfigureAwait(false);
+            }
+
             var process = await _host.StartAsync(new ProcessHostStart
             {
                 ExecutablePath = plan.Executable.Path,
@@ -786,8 +798,28 @@ public sealed partial class ProcessRuntimeDriver : IRuntimeDriver, IAsyncDisposa
         }
         catch
         {
+            if (keyFile is not null)
+            {
+                DeleteBasaltKey(keyFile);
+            }
+
             await _store.RemovePendingAsync(modelId, CancellationToken.None).ConfigureAwait(false);
             throw;
+        }
+    }
+
+    private string BasaltKeyPath(string modelId, int port) =>
+        Path.Combine(_options.StateDirectory, FormattableString.Invariant($"basalt-{modelId}-{port}.key"));
+
+    private static void DeleteBasaltKey(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // The file stays in the private state directory if the process still holds it.
         }
     }
 
@@ -895,7 +927,19 @@ public sealed partial class ProcessRuntimeDriver : IRuntimeDriver, IAsyncDisposa
                 break;
         }
 
-        env[ProcessEnvironment.LlamaApiKey] = apiKey;
+        if (plan.Runtime == RuntimeKind.Basalt)
+        {
+            string home = Path.Combine(_options.CacheRoot, "basalt-home");
+            Directory.CreateDirectory(home);
+            env[ProcessEnvironment.Home] = home;
+            env["USERPROFILE"] = home;
+            env["PYTHONDONTWRITEBYTECODE"] = "1";
+            env[ProcessEnvironment.Path] = Path.GetDirectoryName(plan.Executable.Path) + Path.PathSeparator + plan.Executable.Folder;
+        }
+        else
+        {
+            env[ProcessEnvironment.LlamaApiKey] = apiKey;
+        }
         return env;
     }
 
@@ -1031,7 +1075,18 @@ public sealed partial class ProcessRuntimeDriver : IRuntimeDriver, IAsyncDisposa
                 var exit = process.WaitForExitAsync(ct);
                 if (instance.State == ModelState.Starting)
                 {
-                    var outcome = await WaitReadyAsync(instance, process, exit, ct).ConfigureAwait(false);
+                    ReadyOutcome outcome;
+                    try
+                    {
+                        outcome = await WaitReadyAsync(instance, process, exit, ct).ConfigureAwait(false);
+                    }
+                    finally
+                    {
+                        if (instance.Record.Spec.Runtime == RuntimeKind.Basalt)
+                        {
+                            DeleteBasaltKey(BasaltKeyPath(instance.ModelId, instance.Record.Port));
+                        }
+                    }
                     if (outcome == ReadyOutcome.TimedOut)
                     {
                         await FailAfterTimeoutAsync(instance, process, ct).ConfigureAwait(false);
@@ -1103,7 +1158,8 @@ public sealed partial class ProcessRuntimeDriver : IRuntimeDriver, IAsyncDisposa
                 return ReadyOutcome.Exited;
             }
 
-            var result = await _probe.ProbeAsync(baseAddress, instance.Alias, instance.ApiKey, ct).ConfigureAwait(false);
+            bool basalt = instance.Record.Spec.Runtime == RuntimeKind.Basalt;
+            var result = await _probe.ProbeAsync(baseAddress, instance.Alias, instance.ApiKey, requireBasaltLoaded: basalt, ct).ConfigureAwait(false);
             if (result == ProcessProbeResult.Ready)
             {
                 return ReadyOutcome.Ready;

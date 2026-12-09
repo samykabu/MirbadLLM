@@ -240,6 +240,11 @@ public sealed class RemoteModelRuntime : IModelRuntime, IModelLauncher
             return MlxArgsParser.Parse(launch, template with { Runtime = RuntimeKind.Mlx }, node);
         }
 
+        if (launch.Runtime == RuntimeKind.Basalt)
+        {
+            return BasaltArgs.Parse(launch, template);
+        }
+
         if (launch.Runtime is RuntimeKind.Sglang or RuntimeKind.Nim or RuntimeKind.TensorFold)
         {
             return ContainerRuntimeArgsParser.Parse(launch, template);
@@ -267,7 +272,7 @@ public sealed class RemoteModelRuntime : IModelRuntime, IModelLauncher
         }
 
         var runtime = await _clients.GetClient(nodeId).GetRuntimeAsync(id, ct).ConfigureAwait(false);
-        if (runtime is { Runtime: RuntimeKind.LlamaCpp or RuntimeKind.Mlx, Delivery: LaunchDelivery.Process } or { Runtime: RuntimeKind.Sglang or RuntimeKind.Nim or RuntimeKind.TensorFold })
+        if (runtime is { Runtime: RuntimeKind.LlamaCpp or RuntimeKind.Mlx, Delivery: LaunchDelivery.Process } or { Runtime: RuntimeKind.Sglang or RuntimeKind.Nim or RuntimeKind.TensorFold or RuntimeKind.Basalt })
         {
             // No legacy hash for llama.cpp (design-p3p4 §A.1.6), MLX, SGLang or NIM: the launcher hash is the execution fingerprint (D125).
             return runtime.ExecutionFingerprint;
@@ -291,6 +296,13 @@ public sealed class RemoteModelRuntime : IModelRuntime, IModelLauncher
         if (definition.Runtime == RuntimeKind.Mlx)
         {
             return LaunchSpecBuilder.BuildMlx(definition, node, tuning: false).ExecutionFingerprint;
+        }
+
+        if (definition.Runtime == RuntimeKind.Basalt)
+        {
+            return (definition.Basalt?.Delivery == LaunchDelivery.Process
+                ? LaunchSpecBuilder.BuildBasaltProcess(definition, node)
+                : LaunchSpecBuilder.BuildAdditionalContainer(definition, node, tuning: false)).ExecutionFingerprint;
         }
 
         if (definition.Runtime is RuntimeKind.Sglang or RuntimeKind.Nim or RuntimeKind.TensorFold)

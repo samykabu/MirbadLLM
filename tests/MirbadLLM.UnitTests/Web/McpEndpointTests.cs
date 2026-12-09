@@ -278,6 +278,37 @@ public sealed class McpEndpointTests : IDisposable
     }
 
     [Fact]
+    public async Task Basalt_DeploysOnlyThePack_AndUpdatesManagedSizing()
+    {
+        using var client = Client();
+        string key = await NodeReporting(Capabilities(new RuntimeCapability
+        {
+            Kind = RuntimeKind.Basalt,
+            Delivery = LaunchDelivery.Container,
+            Available = true,
+        }));
+
+        string deployed = await CallTool(client, key, "mirbad_deploy_model", new
+        {
+            modelId = "basalt-chat", servedName = "basalt-chat", repoId = "org/basalt-chat",
+            folder = "basalt-chat", nodeId = "dgx", runtime = "basalt", modelFile = "chat.basalt",
+            image = "basalt:0.7.1", contextSize = 32768, parallelSlots = 2,
+        });
+        Assert.DoesNotContain("\"isError\":true", deployed, StringComparison.Ordinal);
+        var model = Assert.IsType<ModelDefinition>(await Models().GetAsync("basalt-chat"));
+        Assert.Equal("chat.basalt", model.Basalt!.ModelFile);
+        Assert.Equal("chat.basalt", Assert.Single(Assert.Single(model.Sources).AllowPatterns!));
+        Assert.Equal((32768, 2), (model.MaxModelLen, model.MaxNumSeqs));
+
+        string updated = await CallTool(client, key, "mirbad_update_model", new
+        {
+            modelId = model.Id, parallelSlots = 4,
+        });
+        Assert.DoesNotContain("\"isError\":true", updated, StringComparison.Ordinal);
+        Assert.Equal(4, (await Models().GetAsync(model.Id))!.MaxNumSeqs);
+    }
+
+    [Fact]
     public async Task DeployAndUpdate_RefuseLlamaCppSizingOnVllm()
     {
         using var client = Client();

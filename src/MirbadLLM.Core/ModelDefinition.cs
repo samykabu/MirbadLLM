@@ -153,7 +153,11 @@ public sealed record ModelDefinition
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public MlxSettings? Mlx { get; init; }
 
-    /// <summary>Shared settings for SGLang and NIM container runtimes. Null for all existing runtime kinds.</summary>
+    /// <summary>The pack and delivery of a Basalt model.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public BasaltSettings? Basalt { get; init; }
+
+    /// <summary>Shared settings for additional container runtimes.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContainerRuntimeSettings? Container { get; init; }
 
@@ -285,6 +289,23 @@ public enum RuntimeKind
     /// <summary>TensorFold native CUDA server in a Linux container.</summary>
     [JsonStringEnumMemberName("tensorfold")]
     TensorFold,
+
+    /// <summary>Basalt on NVIDIA Blackwell.</summary>
+    [JsonStringEnumMemberName("basalt")]
+    Basalt,
+}
+
+/// <summary>One Basalt pack, as a native process or a container.</summary>
+public sealed record BasaltSettings
+{
+    /// <summary>The .basalt filename inside the model folder.</summary>
+    public required string ModelFile { get; init; }
+
+    public LaunchDelivery Delivery { get; init; } = LaunchDelivery.Process;
+
+    /// <summary>Optional pin of the node's native Basalt executable.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ExecutableVersion { get; init; }
 }
 
 /// <summary>Minimal settings shared by the additional container runtimes.</summary>
