@@ -4,13 +4,13 @@ using MirbadLLM.Orchestration.Audit;
 namespace MirbadLLM.Orchestration.Benchmarking;
 
 public sealed record ScenarioPlan(IReadOnlyList<Guid> Revisions, IReadOnlyList<string> ModelIds, IReadOnlyList<int> Windows,
-    int Repetitions, bool PresetProtocol, bool UseMemoryReserve = false);
+    int Repetitions, bool PresetProtocol, bool UseMemoryReserve = false, Guid? SuiteId = null, bool IncludeBaseline = false);
 public sealed record ScenarioPause(string Id, string Name, string ConfigHash, long PlacementGeneration);
 public sealed record ScenarioPreflight(string NodeId, IReadOnlyList<string> Serving, IReadOnlyList<ScenarioPause> Pauses,
     IReadOnlyList<string> Capacity, string? Blocker);
 public sealed record ScenarioJob(Guid Id, ScenarioPlan Plan, IReadOnlyList<ScenarioPreflight> Preview, DateTimeOffset StartedAt,
     string Evaluation = "Queued", string Restoration = "No changes", string? NodeId = null, string? Note = null,
-    ScenarioRoster? Roster = null, string? RecoveryNote = null, bool AllowPauses = false, string? ActiveModel = null);
+    ScenarioRoster? Roster = null, string? RecoveryNote = null, bool AllowPauses = false, string? ActiveModel = null, IReadOnlyList<ScenarioBaseline>? Baselines = null, string? SuiteName = null);
 public sealed record ScenarioRoster(IReadOnlyList<ModelDefinition> Serving, IReadOnlyList<ModelDefinition> Controlled,
     IReadOnlyList<string> Touched, IReadOnlyList<string>? Unverified = null);
 
@@ -31,7 +31,7 @@ public sealed partial class ModelJobService
 
     public async Task<IReadOnlyList<ScenarioPreflight>> PreviewScenarioPlanAsync(ScenarioPlan plan, CancellationToken ct = default)
     {
-        var (scenarios, targets) = await ResolveScenarioPlanAsync(plan, ct).ConfigureAwait(false);
+        var (scenarios, targets, _) = await ResolveScenarioPlanAsync(plan, ct).ConfigureAwait(false);
         return await PreviewScenarioPlanAsync(plan, scenarios, targets, ct).ConfigureAwait(false);
     }
 
@@ -58,12 +58,12 @@ public sealed partial class ModelJobService
 
     public async Task<Guid> QueueScenarioPlanAsync(ScenarioPlan plan, IReadOnlyList<ScenarioPause> approved, CancellationToken ct = default)
     {
-        var (scenarios, targets) = await ResolveScenarioPlanAsync(plan, ct).ConfigureAwait(false);
+        var (scenarios, targets, suiteName) = await ResolveScenarioPlanAsync(plan, ct).ConfigureAwait(false);
         var previews = await PreviewScenarioPlanAsync(plan, scenarios, targets, ct).ConfigureAwait(false);
         foreach (var preview in previews)
             CheckScenarioConsent(preview, approved);
 
-        var job = new ScenarioJob(Guid.NewGuid(), plan, previews, _time.GetUtcNow(), AllowPauses: approved.Count > 0);
+        var job = new ScenarioJob(Guid.NewGuid(), plan, previews, _time.GetUtcNow(), AllowPauses: approved.Count > 0, SuiteName: suiteName);
         var stop = new CancellationTokenSource();
         lock (_gate) _scenarioJobs.Add(job.Id, stop);
         try { await store.SaveScenarioJobAsync(job).ConfigureAwait(false); }
@@ -100,13 +100,23 @@ public sealed partial class ModelJobService
         }
     }
 
-    private async Task<(ScenarioRevision[] Scenarios, ModelDefinition[] Targets)> ResolveScenarioPlanAsync(ScenarioPlan plan, CancellationToken ct)
+    private async Task<(ScenarioRevision[] Scenarios, ModelDefinition[] Targets, string? SuiteName)> ResolveScenarioPlanAsync(ScenarioPlan plan, CancellationToken ct)
     {
-        if (plan.Revisions.Count is < 1 or > 32 || plan.ModelIds.Count is < 1 or > 8 || plan.Windows.Count is < 1 or > 8 ||
-            plan.Windows.Any(n => n is < 256 or > 2097152) || plan.Repetitions is < 1 or > 10)
+        if ((plan.Revisions.Count == 0 && !plan.IncludeBaseline) || plan.Revisions.Count > 32 || plan.ModelIds.Count is < 1 or > 8 || !ScenarioSuite.ValidSettings(plan.Windows, plan.Repetitions))
             throw new ArgumentException("Choose 1–32 scenarios, 1–8 models, 1–8 windows between 256 and 2097152 tokens, and 1–10 repetitions.");
 
-        var revisions = (await store.ScenarioRevisionsAsync(ct).ConfigureAwait(false)).ToDictionary(s => s.Revision);
+        string? suiteName = null;
+        if (plan.SuiteId is { } suiteId)
+        {
+            var saved = (await store.ScenarioSuitesAsync(ct).ConfigureAwait(false)).FirstOrDefault(s => s.Id == suiteId);
+            if (saved is null || !saved.Revisions.SequenceEqual(plan.Revisions) || !saved.Windows.SequenceEqual(plan.Windows) ||
+                saved.Repetitions != plan.Repetitions || saved.PresetProtocol != plan.PresetProtocol)
+                throw new InvalidOperationException("This plan does not match the saved suite.");
+            suiteName = saved.Name;
+        }
+        var available = plan.SuiteId.HasValue ? await store.AllScenarioRevisionsAsync(ct).ConfigureAwait(false)
+            : await store.ScenarioRevisionsAsync(ct).ConfigureAwait(false);
+        var revisions = available.ToDictionary(s => s.Revision);
         var scenarios = plan.Revisions.Distinct().Select(id => revisions.GetValueOrDefault(id)
             ?? throw new InvalidOperationException("A selected scenario revision is unavailable.")).ToArray();
         var models = (await registry.ListAsync(ct).ConfigureAwait(false)).ToDictionary(m => m.Id, StringComparer.Ordinal);
@@ -114,7 +124,7 @@ public sealed partial class ModelJobService
             models.GetValueOrDefault(id) is { Placement: not null } model && ScenarioInputs.Supports(model)
                 ? model : throw new InvalidOperationException($"Deployment {id} is unavailable or incompatible."))
             .OrderBy(NodeOf, StringComparer.Ordinal).ThenBy(m => m.Id, StringComparer.Ordinal).ToArray();
-        return (scenarios, targets);
+        return (scenarios, targets, suiteName);
     }
 
     private async Task<(ScenarioPreflight Preview, ScenarioRoster Roster)> InspectScenarioNodeAsync(string node,
@@ -145,10 +155,15 @@ public sealed partial class ModelJobService
 
             bool count = serving.Any(m => m.Id == model.Id);
             var evidence = evidenceSnapshot ?? await ThrowIfProbeFailedAsync(model, ct).ConfigureAwait(false);
+            if (plan.IncludeBaseline)
+            {
+                foreach (var unsupported in plan.Windows.Where(w => !ScenarioWindowSupported(model, null, w)))
+                    fit.Add($"{model.ServedName}: technical baseline at {unsupported} tokens exceeds the advertised context and will be skipped.");
+            }
             var windows = scenarios.Where(s => ScenarioInputs.SupportsVisionInputs(
                     s.Inputs ?? [], evidence, ModelCapabilities.Vision(model)))
                 .SelectMany(s => ScenarioWindows(plan, s).Where(w => ScenarioWindowSupported(model, ScenarioCatalog.Find(s.Id), w)))
-                .Distinct().ToArray();
+                .Concat(BaselineWindows(plan, model)).Distinct().ToArray();
             if (windows.Length == 0)
             {
                 fit.Add($"{model.ServedName}: no compatible trials.");
@@ -260,6 +275,9 @@ public sealed partial class ModelJobService
         if (fit.Host is { Estimated: false } host) reclaimable["host"] = host.NeedGiB;
         return reclaimable;
     }
+
+    private static IEnumerable<int> BaselineWindows(ScenarioPlan plan, ModelDefinition model) =>
+        plan.IncludeBaseline ? plan.Windows.Distinct().Where(w => ScenarioWindowSupported(model, null, w)) : [];
 
     private static IReadOnlyList<int> ScenarioWindows(ScenarioPlan plan, ScenarioRevision scenario) =>
         (plan.PresetProtocol ? ScenarioCatalog.Find(scenario.Id)?.RecommendedWindows : null) ?? plan.Windows;
@@ -377,6 +395,19 @@ public sealed partial class ModelJobService
                             partial |= result.Status is "Partial" or "Skipped";
                         }
 
+                        if (batch.Plan.IncludeBaseline)
+                        {
+                            foreach (var window in batch.Plan.Windows.Distinct())
+                            {
+                                trialToken.ThrowIfCancellationRequested();
+                                var baseline = await MeasureScenarioBaselineAsync(job, model, window, BeforeLaunch, trialToken).ConfigureAwait(false);
+                                batch = batch with { Baselines = [.. batch.Baselines ?? [], baseline] };
+                                await store.SaveScenarioJobAsync(batch).ConfigureAwait(false);
+                                partial |= baseline.Error is not null || baseline.Result?.Levels.Any(l => l.Errors > 0) == true ||
+                                    baseline.Result?.PrefillSweep?.Points.Any(p => p.Errors > 0) == true;
+                            }
+                        }
+
                         if (batch.Roster!.Touched.Contains(model.Id))
                         {
                             await StopScenarioCandidateAsync(model, roster, trialToken).ConfigureAwait(false);
@@ -420,6 +451,37 @@ public sealed partial class ModelJobService
         catch (OperationCanceledException) { batch = batch with { Evaluation = "Cancelled" }; }
         catch (Exception ex) { batch = batch with { Evaluation = "Failed", Note = ex.Message }; }
         await store.SaveScenarioJobAsync(batch).ConfigureAwait(false);
+    }
+
+    private async Task<ScenarioBaseline> MeasureScenarioBaselineAsync(JobState job, ModelDefinition model, int window,
+        Func<Task> beforeLaunch, CancellationToken ct)
+    {
+        if (!ScenarioWindowSupported(model, null, window))
+            return new(model.Id, window, null, "Skipped: unsupported context window.");
+        Update(job, j => j.Phase = $"Technical baseline · {window} tokens");
+        var settings = ScenarioSettings(model, window);
+        var status = await runtime.GetStatusAsync(model.Id, ct).ConfigureAwait(false);
+        if (status.State != ModelState.Ready || await launcher.GetLaunchedConfigHashAsync(model.Id, ct).ConfigureAwait(false)
+            != await launcher.ComputeConfigHashAsync(settings, ct).ConfigureAwait(false))
+        {
+            await beforeLaunch().ConfigureAwait(false);
+            var started = _time.GetUtcNow();
+            var (failure, _) = await LaunchCandidateAsync(job, settings, ct).ConfigureAwait(false);
+            if (failure is null)
+                (status, failure) = await WaitForReadyAsync(model.Id, started, ct, _scenarioStartupTimeout).ConfigureAwait(false);
+            if (failure is not null || status is null)
+                return new(model.Id, window, null, failure ?? "Deployment did not become ready.");
+        }
+        var target = await TargetAsync(job, settings, status, ct).ConfigureAwait(false);
+        try
+        {
+            var result = await suite.RunAsync(target with { PrefillSweep = true }, null, ct).ConfigureAwait(false);
+            return new(model.Id, window, result, null, target.MeasuredProvenance);
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            return new(model.Id, window, null, ex.Message, target.MeasuredProvenance);
+        }
     }
 
     private async Task AcquireScenarioOwnershipAsync(Guid id, ModelDefinition model, CancellationToken ct)

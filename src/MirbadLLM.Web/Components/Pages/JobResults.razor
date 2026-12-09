@@ -83,7 +83,27 @@ else
                 </header>
                 @if (_message is not null) { <p role="status">@_message</p> }
 
-            <EvidenceBoard Job="job" @key="job.Key" />
+            var related = _groups.Where(g => job.Job?.Plan.SuiteId is { } id && g.Job?.Plan.SuiteId == id && g.Key != job.Key).ToArray();
+            var previous = related.FirstOrDefault(g => g.Key == _compareJob);
+            var board = previous is null ? job : job with { Models = [.. job.Models, .. previous.Models] };
+            @if (related.Length > 0)
+            {
+                <label>Compare with another run of this suite<select aria-label="Comparison job" class="form-control" @bind="_compareJob">
+                    <option value="">This job only</option>
+                    @foreach (var other in related)
+                    {
+                        <option value="@other.Key">@UiFormat.RunTime(other.StartedAt) · @string.Join(", ", other.Models.Select(m => m.ServedName))</option>
+                    }
+                </select></label>
+            }
+            @if (job.Job?.Plan.IncludeBaseline == true || previous?.Job?.Plan.IncludeBaseline == true)
+            {
+                <SuiteBaselineResults Jobs="@(previous is null ? new[] { job } : new[] { job, previous })" />
+            }
+            @if (board.Models.Any(m => m.Scenarios.Count > 0))
+            {
+                <EvidenceBoard Job="board" @key="job.Key" />
+            }
 
             <details class="jobs-records" open="@(!string.IsNullOrEmpty(ScenarioKey))">
                 <summary>Trial records and publication</summary>
@@ -261,6 +281,7 @@ else
 
     /// <summary>No active ledger row is not proof nothing left the instance (earlier publications, failed ledger writes).</summary>
     internal const string NoPublicationRecorded = "No publication recorded here";
+    private string? _compareJob;
     private IReadOnlyList<JobGroup>? _groups;
     private JobGroup? _selected;
     private string? _scenarioKey;
@@ -420,11 +441,12 @@ else
         finally { _busy = false; await Refresh(); }
     }
 
-    private static string JobTitle(JobGroup group) => group.Job is { } job ? $"Benchmark job · {UiFormat.RunTime(job.StartedAt)}" : "Standalone records";
+    private static string JobTitle(JobGroup group) => group.Job is { } job ? $"{job.SuiteName ?? "Benchmark job"} · {UiFormat.RunTime(job.StartedAt)}" : "Standalone records";
 
     private static string JobWhy(JobGroup group) =>
         group.ScenarioTitles.Count switch
         {
+            0 when group.Job?.Plan.IncludeBaseline == true => "Technical baseline",
             0 => "No scenarios recorded",
             <= 2 => string.Join(" · ", group.ScenarioTitles),
             var n => $"{group.ScenarioTitles[0]} and {n - 1} more scenarios",

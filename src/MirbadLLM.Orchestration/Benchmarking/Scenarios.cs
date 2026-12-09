@@ -10,9 +10,12 @@ public sealed record ScenarioRevision(Guid Id, Guid Revision, DateTimeOffset Sav
 public sealed record ScenarioSample(double ElapsedSeconds, double? FirstTokenSeconds, int? InputTokens, int? OutputTokens, string Output, string? FinishReason = null)
 {
     public string? FixtureHash { get; init; }
+    public int? CachedTokens { get; init; }
     public bool? Noisy { get; init; }
-    public double? DecodeTokensPerSecond => FirstTokenSeconds is { } first && ElapsedSeconds > first && OutputTokens is > 1
-        ? (OutputTokens - 1) / (ElapsedSeconds - first) : null;
+    public double? LastTokenSeconds { get; init; }
+    // Older scenario records only timed the end of the response stream.
+    public double? DecodeTokensPerSecond => FirstTokenSeconds is { } first && (LastTokenSeconds ?? ElapsedSeconds) > first && OutputTokens is > 1
+        ? (OutputTokens - 1) / ((LastTokenSeconds ?? ElapsedSeconds) - first) : null;
 }
 public sealed record ScenarioTrial(int Window, int Repetition, ScenarioSample? Sample, string? Error, BenchmarkProvenance? Provenance = null, IReadOnlyList<AnswerCheck>? Checks = null, string? QualityScore = null);
 public sealed record ScenarioExecution(Guid Id, ScenarioRevision Scenario, ModelDefinition Model, DateTimeOffset StartedAt,
@@ -45,7 +48,7 @@ public sealed partial class BenchmarkStore
 {
     public async Task<IReadOnlyList<ScenarioRevision>> ScenarioRevisionsAsync(CancellationToken ct = default)
     {
-        var all = await ReadAllAsync<ScenarioRevision>(Path.Combine(_root, "scenario-revisions"), ct).ConfigureAwait(false);
+        var all = await AllScenarioRevisionsAsync(ct).ConfigureAwait(false);
         return [.. all.Where(s => !File.Exists(Path.Combine(_root, "scenario-archive", s.Id.ToString("N"))))];
     }
 

@@ -24,6 +24,11 @@ else if (_model is not null)
     <ModelHeader ModelId="@_model.Id" Current="benchmark" StatusChanged="OnHeaderStatus" />
     <p class="job-lede">Measure the model as it runs now and compare runs over time, e.g. before and after enabling MTP.</p>
 
+    @if (_model.Placement is not null && ScenarioInputs.Supports(_model))
+    {
+        <a class="btn btn-outline-secondary" href="@($"benchmark-jobs?model={Uri.EscapeDataString(_model.Id)}")">Run a scenario suite</a>
+    }
+
     @if (_error is not null)
     {
         <div class="callout callout--failed page-alert" role="alert" data-testid="benchmark-error">

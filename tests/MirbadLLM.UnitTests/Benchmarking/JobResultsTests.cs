@@ -443,6 +443,60 @@ public sealed class JobResultsTests : IDisposable
         Assert.Contains(page.FindAll(row), r => r.QuerySelector(decode)?.TextContent.Trim() == "859");
     }
 
+    [Fact]
+    public async Task Suite_comparison_shows_answers_and_trial_rates_from_two_jobs()
+    {
+        using var ctx = Page(out var store);
+        var first = Job("Completed", "Verified") with { Plan = new([First.Revision], [Alpha.Id], [4096], 1, false, SuiteId: Guid.NewGuid()) };
+        var second = first with { Id = Guid.NewGuid(), Plan = first.Plan with { ModelIds = [Beta.Id], IncludeBaseline = true },
+            Baselines = [new(Beta.Id, 4096, Results.Make(42, 230), null)] };
+        await store.SaveScenarioJobAsync(first);
+        await store.SaveScenarioJobAsync(second);
+        async Task Save(ScenarioJob job, ModelDefinition model, string answer, int tokens)
+        {
+            var sample = new ScenarioSample(10, 1, 50, tokens, answer) { LastTokenSeconds = 3 };
+            await store.SaveExecutionAsync(Execution(job.Id, model, First, [new ScenarioTrial(4096, 1, sample, null)], "Completed"));
+        }
+        await Save(first, Alpha, "First answer", 101);
+        await Save(second, Beta, "Second answer", 81);
+        var nav = ctx.Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>();
+        nav.NavigateTo($"jobs?job={second.Id:N}");
+        var page = ctx.Render<JobResults>();
+        page.WaitForAssertion(() => Assert.NotNull(page.Find("select[aria-label='Comparison job']")));
+        page.ChangeAt("select[aria-label='Comparison job']", first.Id.ToString("N"));
+        page.ClickAt("[data-testid=evidence-board] button[aria-expanded=false]");
+        var outputs = page.FindAll("section.outputs article");
+        Assert.Equal(2, outputs.Count);
+        var alpha = Assert.Single(outputs, e => e.TextContent.Contains("First answer", StringComparison.Ordinal));
+        Assert.Contains("50 decode tok/s", alpha.TextContent, StringComparison.Ordinal);
+        Assert.Contains($"jobs?job={first.Id:N}", alpha.QuerySelector("a")!.GetAttribute("href"), StringComparison.Ordinal);
+        var beta = Assert.Single(outputs, e => e.TextContent.Contains("Second answer", StringComparison.Ordinal));
+        Assert.Contains("40 decode tok/s", beta.TextContent, StringComparison.Ordinal);
+        Assert.Contains("42", page.Find("section[aria-label='Technical baseline']").TextContent, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Runner_saves_suite_before_selecting_models_and_reopens_it()
+    {
+        using var ctx = Page(out var store);
+        var ct = TestContext.Current.CancellationToken;
+        var rev = await store.SaveRevisionAsync(null, "Policy", "Test deadline", "Find the deadline.", ct);
+        var page = ctx.Render<BenchmarkJobs>();
+        var checkbox = $"input[data-revision='{rev.Revision}']";
+        page.WaitForAssertion(() => Assert.NotNull(page.Find(checkbox)));
+        page.ChangeAt(checkbox, true);
+        await page.InvokeAsync(() => page.Find("input[maxlength='90']").Input("Refunds"));
+        page.ClickAt("button");
+        var saved = Assert.Single(await store.ScenarioSuitesAsync(ct));
+        var reopened = ctx.Render<BenchmarkJobs>();
+        reopened.WaitForAssertion(() => Assert.NotNull(reopened.Find($"option[value='{saved.Id}']")));
+        reopened.ChangeAt("select[aria-label='Scenario suite']", saved.Id.ToString());
+        reopened.ChangeAt("select[aria-label='Workload']", "both");
+        Assert.Contains("Policy", reopened.Find("[aria-label='Pinned scenarios']").TextContent, StringComparison.Ordinal);
+        Assert.Empty(reopened.FindAll("input[maxlength='90']"));
+        Assert.NotNull(reopened.Find("input[data-target='alpha']"));
+    }
+
     private BunitContext Page(out BenchmarkStore store)
     {
         var registry = new FakeModelRegistry().Add(Alpha).Add(Beta);

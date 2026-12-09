@@ -75,7 +75,7 @@ public static class ModelCapabilities
     }
 
     public static bool ScenarioChat(ModelDefinition model) => IsChat(model) &&
-        model.Runtime is RuntimeKind.Vllm or RuntimeKind.LlamaCpp or RuntimeKind.TensorFold or RuntimeKind.Sglang;
+        model.Runtime is RuntimeKind.Vllm or RuntimeKind.LlamaCpp or RuntimeKind.TensorFold or RuntimeKind.Sglang or RuntimeKind.Basalt;
 
     public static bool RerankEndpoint(ModelDefinition model)
     {
