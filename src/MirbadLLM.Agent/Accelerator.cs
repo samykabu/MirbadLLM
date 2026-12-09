@@ -35,6 +35,8 @@ internal sealed class AcceleratorContributor(string accelerator) : ICapabilityCo
         AgentFeatures.RuntimeSglangContainer,
         AgentFeatures.RuntimeNimContainer,
         AgentFeatures.RuntimeTensorFoldContainer,
+        AgentFeatures.RuntimeBasaltContainer,
+        AgentFeatures.RuntimeBasaltProcess,
         AgentFeatures.DownloadsHfContainer,
     ];
 

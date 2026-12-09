@@ -219,6 +219,7 @@ public static class ExecutionFingerprint
         RuntimeKind.Sglang => "sglang",
         RuntimeKind.Nim => "nim",
         RuntimeKind.TensorFold => "tensorfold",
+        RuntimeKind.Basalt => "basalt",
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown runtime kind."),
     };
 

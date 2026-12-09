@@ -7,6 +7,21 @@ namespace MirbadLLM.UnitTests.Orchestration;
 
 public sealed class ModelKpiCalculatorTests
 {
+    [Fact]
+    public void Basalt_UsesLiveGaugesOnTheFirstScrape()
+    {
+        var samples = PrometheusText.Parse(MetricFamilyFilter.Filter("""
+            basalt_requests_running{model="example"} 2
+            basalt_requests_waiting{model="example"} 1
+            basalt_decode_tokens_per_second{model="example"} 43
+            basalt_prefill_tokens_per_second{model="example"} 1700
+            """));
+
+        var result = ModelKpiCalculator.Compute(samples, null, 0);
+        Assert.Equal(43, result.Load.GenerationTokensPerSecond);
+        Assert.Equal(1700, result.Load.PromptTokensPerSecond);
+    }
+
     private static string Sglang(double running, double throughput, double generated, double prompts, double cached, double requests, double accept) => string.Create(
         System.Globalization.CultureInfo.InvariantCulture, $$"""
         sglang:num_running_reqs{model_name="m1",engine_type="unified"} {{running}}

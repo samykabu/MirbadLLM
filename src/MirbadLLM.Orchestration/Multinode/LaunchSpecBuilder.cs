@@ -246,7 +246,12 @@ public static class LaunchSpecBuilder
             return BuildMlx(model, node, tuning, environment, nodeFeatures);
         }
 
-        if (model.Runtime is RuntimeKind.Sglang or RuntimeKind.Nim or RuntimeKind.TensorFold)
+        if (model.Runtime == RuntimeKind.Basalt && model.Basalt?.Delivery == LaunchDelivery.Process)
+        {
+            return BuildBasaltProcess(model, node, nodeFeatures);
+        }
+
+        if (model.Runtime is RuntimeKind.Sglang or RuntimeKind.Nim or RuntimeKind.TensorFold or RuntimeKind.Basalt)
         {
             return BuildAdditionalContainer(model, node, tuning, environment, nodeFeatures);
         }
@@ -430,14 +435,26 @@ public static class LaunchSpecBuilder
             return pinned;
         }
 
-        var kind = model.Runtime == RuntimeKind.Mlx ? RuntimeKind.Mlx : RuntimeKind.LlamaCpp;
-        string executable = kind == RuntimeKind.Mlx ? ExecutableNames.MlxLmServer : ExecutableNames.LlamaServer;
-        string runtime = kind == RuntimeKind.Mlx ? "MLX" : "llama.cpp";
+        var kind = model.Runtime is RuntimeKind.Mlx or RuntimeKind.Basalt ? model.Runtime : RuntimeKind.LlamaCpp;
+        string executable = ProcessExecutableName(kind);
+        string runtime = kind switch
+        {
+            RuntimeKind.Mlx => "MLX",
+            RuntimeKind.Basalt => "Basalt",
+            _ => "llama.cpp",
+        };
         return NodeDefaultExecutableVersion(node, kind)
             ?? throw new NotSupportedException(
                 $"Model '{model.Id}' pins no {executable} version and node '{node.Id}' reports no verified default version " +
                 $"({DescribeVersions(node, kind)}); install or repair {runtime} on the node, or pin a verified version.");
     }
+
+    internal static string ProcessExecutableName(RuntimeKind runtime) => runtime switch
+    {
+        RuntimeKind.Mlx => ExecutableNames.MlxLmServer,
+        RuntimeKind.Basalt => ExecutableNames.Basalt,
+        _ => ExecutableNames.LlamaServer,
+    };
 
     /// <summary>The executable version a model pins (<see cref="LlamaCppSettings.ExecutableVersion"/> or <see cref="MlxSettings.ExecutableVersion"/>); null for none.</summary>
     public static string? PinnedExecutableVersion(ModelDefinition model)
@@ -447,6 +464,7 @@ public static class LaunchSpecBuilder
         {
             RuntimeKind.LlamaCpp => model.LlamaCpp?.ExecutableVersion,
             RuntimeKind.Mlx => model.Mlx?.ExecutableVersion,
+            RuntimeKind.Basalt => model.Basalt?.ExecutableVersion,
             _ => null,
         };
     }
@@ -660,7 +678,7 @@ public static class LaunchSpecBuilder
     {
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(node);
-        if (model.Runtime is not (RuntimeKind.Sglang or RuntimeKind.Nim or RuntimeKind.TensorFold))
+        if (model.Runtime is not (RuntimeKind.Sglang or RuntimeKind.Nim or RuntimeKind.TensorFold or RuntimeKind.Basalt))
         {
             throw new ArgumentException($"Model '{model.Id}' does not use a supported shared container runtime.", nameof(model));
         }
@@ -669,6 +687,7 @@ public static class LaunchSpecBuilder
         {
             RuntimeKind.Sglang => AgentFeatures.RuntimeSglangContainer,
             RuntimeKind.TensorFold => AgentFeatures.RuntimeTensorFoldContainer,
+            RuntimeKind.Basalt => AgentFeatures.RuntimeBasaltContainer,
             _ => AgentFeatures.RuntimeNimContainer,
         };
         if (!NodeReports(node, feature, nodeFeatures))
@@ -701,6 +720,11 @@ public static class LaunchSpecBuilder
         if (model.Runtime == RuntimeKind.TensorFold && TensorFoldArgs.Problem(model) is { } tensorFoldProblem)
         {
             throw new ArgumentException(tensorFoldProblem, nameof(model));
+        }
+
+        if (model.Runtime == RuntimeKind.Basalt && BasaltArgs.Problem(model) is { } basaltProblem)
+        {
+            throw new ArgumentException(basaltProblem, nameof(model));
         }
 
         if (ContainerEnvProblem(settings) is { } envProblem)
@@ -745,6 +769,7 @@ public static class LaunchSpecBuilder
         IReadOnlyList<string> argv = model.Runtime switch
         {
             RuntimeKind.TensorFold => TensorFoldArgs.Build(model, VllmContainerPort),
+            RuntimeKind.Basalt => BasaltArgs.Build(model, VllmContainerPort.ToString(CultureInfo.InvariantCulture)),
             RuntimeKind.Sglang => ["python3", "-m", "sglang.launch_server", "--model-path", $"{LogicalVolumes.ModelsTarget}/{model.ModelPath}",
                 "--served-model-name", model.ServedName, "--host", "0.0.0.0", "--port", VllmContainerPort.ToString(CultureInfo.InvariantCulture),
                 // Selecting GPUs only makes them visible: without this flag SGLang would use one of them.
@@ -916,12 +941,52 @@ public static class LaunchSpecBuilder
                 string? image = string.IsNullOrWhiteSpace(llama.Image) ? node.DefaultLlamaCppImage : llama.Image;
                 string? digest = string.IsNullOrWhiteSpace(llama.Image) ? node.DefaultLlamaCppImageDigest : llama.ImageDigest;
                 return string.IsNullOrWhiteSpace(image) ? null : (image, digest);
-            case RuntimeKind.Sglang or RuntimeKind.Nim or RuntimeKind.TensorFold:
+            case RuntimeKind.Sglang or RuntimeKind.Nim or RuntimeKind.TensorFold or RuntimeKind.Basalt:
                 return string.IsNullOrWhiteSpace(model.Container?.Image) ? null : (model.Container.Image, model.Container.ImageDigest);
             default:
                 string defaultImage = DefaultImage(node, options);
                 return (ResolveImage(model, defaultImage), ResolveImageDigest(model, node, defaultImage));
         }
+    }
+
+    internal static BuiltLaunchSpec BuildBasaltProcess(ModelDefinition model, NodeRecord node, IReadOnlyList<string>? nodeFeatures = null)
+    {
+        if (BasaltArgs.Problem(model) is { } problem)
+        {
+            throw new ArgumentException(problem, nameof(model));
+        }
+        if (!NodeReports(node, AgentFeatures.RuntimeBasaltProcess, nodeFeatures))
+        {
+            throw new NotSupportedException($"Node '{node.Id}' does not have a native Basalt installation.");
+        }
+
+        var gpus = PlacedGpuUuids(model);
+        if (gpus.Count != 1 || !NodeReports(node, AgentFeatures.GpuSelectionUuids, nodeFeatures))
+        {
+            throw new ArgumentException("Native Basalt needs one placed Blackwell GPU.", nameof(model));
+        }
+
+        string version = ResolveExecutableVersion(model, node);
+        var spec = new LaunchSpec
+        {
+            Kind = LaunchDelivery.Process,
+            Runtime = RuntimeKind.Basalt,
+            Executable = ExecutableNames.Basalt,
+            ExecutableVersion = version,
+            Argv = BasaltArgs.Build(model, ProcessArgvTokens.Port),
+            Gpus = new GpuSelection { Mode = GpuSelectionMode.Uuids, Uuids = gpus },
+            HealthPath = "/health",
+        };
+        string fingerprint = Multinode.ExecutionFingerprint.Compute(spec, node.Uid, [.. gpus], legacyConfigHash: null, version);
+        return new BuiltLaunchSpec(spec with
+        {
+            Labels = new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                [ContainerLabels.ServedName] = model.ServedName,
+                [ContainerLabels.ExecutionFingerprint] = fingerprint,
+                [ContainerLabels.BudgetGiB] = model.MemoryBudgetGiB.ToString("0.###", CultureInfo.InvariantCulture),
+            },
+        }, string.Empty, string.Empty, fingerprint);
     }
 
     // ---------------------------------------------------------------- MLX process specs (docs/macos/implementation-plan.md, Phase 3)

@@ -220,13 +220,15 @@ public sealed partial class ExecutableCatalog : IExecutableCatalog
     private AgentException Unverified(Entry entry, string problem) => new(422, new AgentError
     {
         Code = ErrorCodes.ExecutableUnverified,
-        Message = $"Executable '{entry.Name}' {entry.Version} is not verified: {problem}. Reinstall it with {ReinstallHint(entry.Name)} if this persists.",
+        Message = $"Executable '{entry.Name}' {entry.Version} is not verified: {problem}. {ReinstallHint(entry.Name)} if this persists.",
     });
 
     /// <summary>The installer command that re-provisions <paramref name="name"/> on this OS.</summary>
-    private string ReinstallHint(string name) => _platform == ExecutablePlatform.MacOS
-        ? string.Equals(name, ExecutableNames.MlxLmServer, StringComparison.Ordinal) ? "install-agent.sh --update-mlx" : "install-agent.sh --update-llama"
-        : "install-agent.ps1 -LlamaCpp";
+    private string ReinstallHint(string name) => name == ExecutableNames.Basalt
+        ? "Reinstall Basalt using docs/basalt.md"
+        : _platform == ExecutablePlatform.MacOS
+            ? name == ExecutableNames.MlxLmServer ? "Reinstall it with install-agent.sh --update-mlx" : "Reinstall it with install-agent.sh --update-llama"
+            : "Reinstall it with install-agent.ps1 -LlamaCpp";
 
     private void StartBackground(Entry entry, bool full)
     {
@@ -383,6 +385,11 @@ public sealed partial class ExecutableCatalog : IExecutableCatalog
 
     private string? CheckManifest(Entry entry, ExecutableManifest manifest, string executableRelative)
     {
+        if (entry.Name == ExecutableNames.Basalt && !manifest.AllFiles)
+        {
+            return "Basalt requires an all-files manifest for its Python server and dependencies";
+        }
+
         if (manifest.SchemaVersion != 1)
         {
             return $"{ManifestFileName} has schema version {manifest.SchemaVersion.ToString(CultureInfo.InvariantCulture)} (expected 1)";

@@ -500,6 +500,10 @@ public sealed partial class RemoteTelemetryCollector(
                     },
                 };
             }
+            else if (ModelKpiCalculator.IsBasalt(samples))
+            {
+                completedRate = ModelKpiCalculator.BasaltCompletedRate(samples, previous?.Samples, elapsedSeconds);
+            }
             else if (ModelKpiCalculator.IsTensorFold(samples))
             {
                 completedRate = ModelKpiCalculator.TensorFoldCompletedRate(samples, previous?.Samples, elapsedSeconds);

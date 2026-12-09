@@ -84,6 +84,21 @@ internal static class ModelKpiCalculator
             return ComputeSglang(current, previous, elapsedSeconds);
         }
 
+        if (IsBasalt(current))
+        {
+            double basaltRunning = PrometheusText.Sum(current, "basalt_requests_running");
+            return new ModelKpis(new ModelMetrics(
+                basaltRunning,
+                PrometheusText.Sum(current, "basalt_requests_waiting"),
+                double.NaN,
+                basaltRunning > 0 ? PrometheusText.Sum(current, "basalt_decode_tokens_per_second") : 0,
+                basaltRunning > 0 ? PrometheusText.Sum(current, "basalt_prefill_tokens_per_second") : 0),
+                RequestsPerMinute: double.NaN, TimeToFirstToken: null, InterTokenLatency: null,
+                EndToEndLatency: null, QueueTime: null, PrefixCacheHitRate: null, SpecDecodeAcceptanceRate: null,
+                PreemptionsPerMinute: double.NaN, FinishedByReasonPerMinute: new Dictionary<string, double>(),
+                ToolCallsPerMinute: double.NaN);
+        }
+
         if (IsTensorFold(current))
         {
             return ComputeTensorFold(current, previous, elapsedSeconds);
@@ -178,6 +193,12 @@ internal static class ModelKpiCalculator
             FinishedByReasonPerMinute: new Dictionary<string, double>(StringComparer.Ordinal),
             ToolCallsPerMinute: double.NaN);
     }
+
+    internal static bool IsBasalt(IReadOnlyList<PrometheusSample> samples) =>
+        PrometheusText.HasMetric(samples, "basalt_requests_running");
+
+    internal static double BasaltCompletedRate(IReadOnlyList<PrometheusSample> current, IReadOnlyList<PrometheusSample>? previous, double elapsedSeconds) =>
+        CounterMath.PerSecond(SumOrNull(previous, "basalt_generation_tokens_total"), PrometheusText.Sum(current, "basalt_generation_tokens_total"), elapsedSeconds);
 
     internal static bool IsTensorFold(IReadOnlyList<PrometheusSample> samples) =>
         PrometheusText.HasMetric(samples, TensorFoldRunningMetric);

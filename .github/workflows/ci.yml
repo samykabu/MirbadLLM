@@ -198,6 +198,11 @@ jobs:
         run: python3 deploy/release-notes.py --repo "${{ github.repository }}" --head "${{ github.sha }}" --output deploy/release-notes.json
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build the Basalt runtime image on the DGX if missing
+        run: |
+          if ! docker image inspect basalt:0.7.1 >/dev/null 2>&1; then
+            docker build --platform linux/arm64 -f deploy/basalt.Dockerfile -t basalt:0.7.1 deploy
+          fi
       # Every push redeploys master then agent, rolling back as a pair if either fails its health check.
       - name: Build, start and health-check master and agent (rolls back on failure)
         run: bash deploy/ci-deploy-multinode.sh

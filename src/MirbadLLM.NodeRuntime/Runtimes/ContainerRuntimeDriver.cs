@@ -831,6 +831,7 @@ public sealed class ContainerRuntimeDriver : IRuntimeDriver
         RuntimeKind.Sglang => "sglang",
         RuntimeKind.Nim => "nim",
         RuntimeKind.TensorFold => "tensorfold",
+        RuntimeKind.Basalt => "basalt",
         _ => "vllm",
     };
 
@@ -841,6 +842,7 @@ public sealed class ContainerRuntimeDriver : IRuntimeDriver
             "sglang" => RuntimeKind.Sglang,
             "nim" => RuntimeKind.Nim,
             "tensorfold" => RuntimeKind.TensorFold,
+            "basalt" => RuntimeKind.Basalt,
             _ => RuntimeKind.Vllm,
         };
 
@@ -869,9 +871,11 @@ public sealed class ContainerRuntimeDriver : IRuntimeDriver
             cts.CancelAfter(TimeSpan.FromSeconds(3));
             string healthPath = labels.GetValueOrDefault(ContainerLabels.HealthPath) ?? "/health";
             using var response = await _upstreamHttp.GetAsync(new Uri(uri, healthPath.TrimStart('/')), cts.Token).ConfigureAwait(false);
-            return response.IsSuccessStatusCode ? ModelState.Ready : ModelState.Starting;
+            bool healthy = response.IsSuccessStatusCode &&
+                (ReadRuntime(labels) != RuntimeKind.Basalt || await BasaltHealth.IsLoadedAsync(response.Content, cts.Token).ConfigureAwait(false));
+            return healthy ? ModelState.Ready : ModelState.Starting;
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or OperationCanceledException)
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException or IOException)
         {
             return ModelState.Starting;
         }

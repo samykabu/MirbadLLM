@@ -596,6 +596,7 @@ public static class LlamaCppEditing
         RuntimeKind.Sglang => "SGLang",
         RuntimeKind.Nim => "NIM",
         RuntimeKind.TensorFold => "TensorFold",
+        RuntimeKind.Basalt => "Basalt",
         _ => "vLLM",
     };
 

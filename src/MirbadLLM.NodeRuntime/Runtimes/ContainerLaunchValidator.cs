@@ -224,7 +224,7 @@ public static partial class ContainerLaunchValidator
 
         string approvedHealthPath = spec.Runtime switch
         {
-            RuntimeKind.Vllm or RuntimeKind.LlamaCpp or RuntimeKind.Sglang or RuntimeKind.TensorFold => "/health",
+            RuntimeKind.Vllm or RuntimeKind.LlamaCpp or RuntimeKind.Sglang or RuntimeKind.TensorFold or RuntimeKind.Basalt => "/health",
             RuntimeKind.Nim => "/v1/health/ready",
             _ => throw Rejected($"runtime '{spec.Runtime}' is not approved for container delivery"),
         };

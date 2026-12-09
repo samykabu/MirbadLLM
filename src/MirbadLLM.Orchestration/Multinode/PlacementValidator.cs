@@ -151,10 +151,18 @@ public sealed partial class PlacementValidator : IModelDefinitionValidator
         bool sglangSpeculative = proposed.Runtime == RuntimeKind.Sglang && proposed.Speculative is not null;
         // Like llama.cpp's and MLX's: otherwise a cleared image or a reserved flag saves fine and only fails at the next start.
         bool sharedContainer = proposed.Runtime is RuntimeKind.Sglang or RuntimeKind.Nim or RuntimeKind.TensorFold;
-        if (mustValidate || llamaCpp || mlx || sharedContainer)
+        if (mustValidate || llamaCpp || mlx || sharedContainer || proposed.Runtime == RuntimeKind.Basalt || proposed.Basalt is not null)
         {
             var problems = new List<PlacementProblem>();
-            if (sharedContainer && !mustValidate)
+            if (proposed.Runtime == RuntimeKind.Basalt && BasaltArgs.Problem(proposed) is { } basaltProblem)
+            {
+                problems.Add(new PlacementProblem(PlacementProblemCodes.ContainerSettingsInvalid, basaltProblem));
+            }
+            if (proposed.Runtime != RuntimeKind.Basalt && proposed.Basalt is not null)
+            {
+                problems.Add(new PlacementProblem(PlacementProblemCodes.ContainerSettingsMismatch, "Basalt settings require the Basalt runtime."));
+            }
+            if ((sharedContainer || proposed.Runtime == RuntimeKind.Basalt) && !mustValidate)
             {
                 CheckContainerSettings(proposed, problems);
             }
@@ -404,6 +412,12 @@ public sealed partial class PlacementValidator : IModelDefinitionValidator
             }
         }
 
+        if (model.Runtime == RuntimeKind.Basalt && selected.Any(g => g.ComputeCapability != "12.0"))
+        {
+            problems.Add(new PlacementProblem(PlacementProblemCodes.GpuCapacityMismatch,
+                $"Basalt needs a compute capability 12.0 GPU on discrete node '{node.Id}'."));
+        }
+
         // The equal-GPU rule is vLLM's tensor parallelism (D25); llama.cpp splits layers over unequal GPUs by its tensor
         // split and per-GPU budgets (design-p3p4 §A.1.5, MN-224).
         var distinct = selected.DistinctBy(g => g.Uuid, StringComparer.Ordinal).ToList();
@@ -472,7 +486,7 @@ public sealed partial class PlacementValidator : IModelDefinitionValidator
     /// </summary>
     private static void CheckExecutableVersion(NodeRecord node, NodeCapabilities capabilities, ModelDefinition model, List<PlacementProblem> problems)
     {
-        if (model.Runtime is not (RuntimeKind.LlamaCpp or RuntimeKind.Mlx) ||
+        if (model.Runtime is not (RuntimeKind.LlamaCpp or RuntimeKind.Mlx or RuntimeKind.Basalt) ||
             LaunchSpecBuilder.PinnedExecutableVersion(model) is not { Length: > 0 } pinned)
         {
             return;
@@ -493,7 +507,7 @@ public sealed partial class PlacementValidator : IModelDefinitionValidator
             : string.Join(", ", versions.Select(v => v.Version + (v.Verified ? string.Empty : " (not verified)")));
         problems.Add(new PlacementProblem(
             PlacementProblemCodes.ExecutableVersionUnavailable,
-            $"Model '{model.Id}' pins {(model.Runtime == RuntimeKind.Mlx ? ExecutableNames.MlxLmServer : ExecutableNames.LlamaServer)} {pinned}, which node '{node.Id}' does not report as installed and verified " +
+            $"Model '{model.Id}' pins {LaunchSpecBuilder.ProcessExecutableName(model.Runtime)} {pinned}, which node '{node.Id}' does not report as installed and verified " +
             $"(it reports {reported}); install that version on the node, or pin one it has (or none, for its default)."));
     }
 
@@ -557,7 +571,8 @@ public sealed partial class PlacementValidator : IModelDefinitionValidator
 
     private static void CheckContainerSettings(ModelDefinition model, List<PlacementProblem> problems)
     {
-        bool sharedContainer = model.Runtime is RuntimeKind.Sglang or RuntimeKind.Nim or RuntimeKind.TensorFold;
+        bool sharedContainer = model.Runtime is RuntimeKind.Sglang or RuntimeKind.Nim or RuntimeKind.TensorFold ||
+            model.Runtime == RuntimeKind.Basalt && Delivery(model) == LaunchDelivery.Container;
         if (sharedContainer && model.Container is null)
         {
             problems.Add(new PlacementProblem(
@@ -617,6 +632,7 @@ public sealed partial class PlacementValidator : IModelDefinitionValidator
     {
         RuntimeKind.LlamaCpp => model.LlamaCpp?.Delivery ?? LaunchDelivery.Container,
         RuntimeKind.Mlx => LaunchDelivery.Process,
+        RuntimeKind.Basalt => model.Basalt?.Delivery ?? LaunchDelivery.Process,
         _ => LaunchDelivery.Container,
     };
 

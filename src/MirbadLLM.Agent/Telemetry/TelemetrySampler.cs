@@ -208,7 +208,12 @@ public sealed partial class TelemetrySampler(
     {
         string modelId = instance.ModelId;
         var runtime = instance.Runtime;
-        string path = runtime == RuntimeKind.Nim ? "v1/metrics" : "metrics";
+        string path = runtime switch
+        {
+            RuntimeKind.Nim => "v1/metrics",
+            RuntimeKind.Basalt => "metrics?format=prometheus",
+            _ => "metrics",
+        };
         try
         {
             using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -235,7 +240,7 @@ public sealed partial class TelemetrySampler(
 
             string text = await response.Content.ReadAsStringAsync(timeoutCts.Token).ConfigureAwait(false);
             var at = timeProvider.GetUtcNow();
-            string? identity = runtime is RuntimeKind.LlamaCpp or RuntimeKind.TensorFold && instance.InstanceId is { } id
+            string? identity = runtime is RuntimeKind.LlamaCpp or RuntimeKind.TensorFold or RuntimeKind.Basalt && instance.InstanceId is { } id
                 ? FormattableString.Invariant($"{instance.Delivery}/{id}/{instance.Since:O}/{instance.RestartCount}")
                 : null;
             long? composite = runtime != RuntimeKind.LlamaCpp || identity is null ? null : await ReadDecodedTokensAsync(

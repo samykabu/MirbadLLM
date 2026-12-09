@@ -112,7 +112,12 @@ else if (_model is not null)
                 <dd class="num" data-testid="overview-budget">@UiFormat.GiB(_model.MemoryBudgetGiB)</dd>
                 <dt>Context</dt>
                 <dd class="num" data-testid="overview-context">@UiFormat.ContextLength(ModelCapabilities.MaxModelLen(_model)) tokens</dd>
-                @if (_model.Container is { } container && _model.Runtime is RuntimeKind.Sglang or RuntimeKind.Nim or RuntimeKind.TensorFold)
+                @if (_model.Basalt is { } basalt)
+                {
+                    <dt>Pack</dt>
+                    <dd><code>@basalt.ModelFile</code></dd>
+                }
+                @if (_model.Container is { } container && _model.Runtime is RuntimeKind.Sglang or RuntimeKind.Nim or RuntimeKind.TensorFold or RuntimeKind.Basalt)
                 {
                     <dt>Image</dt>
                     <dd class="num" data-testid="overview-image">@container.Image</dd>
@@ -125,7 +130,7 @@ else if (_model is not null)
                     <dd class="num">@(_model.Mlx is { } mlxParallel && _model.Runtime == RuntimeKind.Mlx ? mlxParallel.Parallel : _model.MaxNumSeqs)</dd>
                 }
                 <dt>Speculative</dt>
-                <dd class="num">@UiFormat.SpeculativeLabel(_model.Speculative)</dd>
+                <dd class="num">@UiFormat.ModelSpeculativeLabel(_model)</dd>
             </dl>
             <a class="overview-link" href="@($"models/{Id}")">Change settings</a>
         </section>

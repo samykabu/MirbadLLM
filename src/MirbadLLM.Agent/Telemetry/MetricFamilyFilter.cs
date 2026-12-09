@@ -48,6 +48,12 @@ public static class MetricFamilyFilter
         "sglang:num_requests_total",
         "sglang:spec_accept_rate",
 
+        "basalt_requests_running",
+        "basalt_requests_waiting",
+        "basalt_decode_tokens_per_second",
+        "basalt_prefill_tokens_per_second",
+        "basalt_generation_tokens_total",
+
         // ModelKpiCalculator (TensorFold)
         "tensorfold:requests_running",
         "tensorfold:requests_waiting",
