@@ -10,11 +10,41 @@
 <PageHeader Title="Benchmark job runner"><Subtitle>Run the same saved scenarios across deployments, one node at a time.</Subtitle></PageHeader>
 <div class="bench-work">
     <fieldset class="panel bench-panel" disabled="@_busy">
-        <h2>Scenarios</h2>
-        @if (_scenarios.Count == 0) { <a href="scenarios">Create a scenario</a> }
-        @foreach (var s in _scenarios)
+        <h2>Workload</h2>
+        <label>Run<select aria-label="Workload" class="form-control" @bind="_mode" @bind:after="ModeChanged">
+            <option value="scenarios">Scenarios only</option><option value="both">Scenarios and technical baseline</option>
+            <option value="baseline">Technical baseline only</option>
+        </select></label>
+        @if (_mode != "baseline")
         {
-            <label><input type="checkbox" checked="@_selected.Contains(s.Revision)" @onchange="e => Toggle(_selected,s.Revision,e)" /> @s.Title · @UiFormat.RunTime(s.SavedAt)</label>
+            <label>Scenario suite<select aria-label="Scenario suite" class="form-control" value="@_suite?.Id" @onchange="ChooseSuite">
+                <option value="">Choose scenarios manually</option>
+                @foreach (var suite in _suites.OrderBy(s => s.Name))
+                {
+                    <option value="@suite.Id">@suite.Name · @suite.Id.ToString("N")[..8]</option>
+                }
+            </select></label>
+            @if (_suite is { } pinned)
+            {
+                <ul aria-label="Pinned scenarios">
+                    @foreach (var id in pinned.Revisions)
+                    {
+                        <li>@(_scenarios.FirstOrDefault(s => s.Revision == id)?.Title ?? "Archived scenario") · @id.ToString("N")[..8]</li>
+                    }
+                </ul>
+                <p>@pinned.Revisions.Count pinned scenario revisions · @string.Join(", ", pinned.Windows) context · @pinned.Repetitions custom repetitions</p>
+            }
+            else
+            {
+                <h3>Scenarios</h3>
+                <a href="scenarios">Create or edit scenarios</a>
+                @foreach (var s in _scenarios)
+                {
+                    <label><input type="checkbox" data-revision="@s.Revision" checked="@_selected.Contains(s.Revision)" @onchange="e => Toggle(_selected,s.Revision,e)" /> @s.Title · @UiFormat.RunTime(s.SavedAt)</label>
+                }
+                <label>Suite name<input class="form-control" maxlength="90" @bind="_suiteName" @bind:event="oninput" /></label>
+                <button class="btn btn-outline-secondary" disabled="@(_selected.Count == 0 || string.IsNullOrWhiteSpace(_suiteName))" @onclick="SaveSuite">Save scenarios and settings as a suite</button>
+            }
         }
         <h2>Target deployments</h2>
         @foreach (var group in _models.GroupBy(m => m.Placement!.NodeId))
@@ -22,15 +52,27 @@
             <fieldset><legend>@group.Key</legend>
                 @foreach (var m in group)
                 {
-                    <label><input type="checkbox" checked="@_targets.Contains(m.Id)" @onchange="e => Toggle(_targets,m.Id,e)" /> @m.ServedName · @m.Runtime</label>
+                    <label><input type="checkbox" data-target="@m.Id" checked="@_targets.Contains(m.Id)" @onchange="e => Toggle(_targets,m.Id,e)" /> @m.ServedName · @m.Runtime</label>
                 }
             </fieldset>
         }
-        <label><input type="checkbox" @bind="_presetProtocol" @bind:after="ClearPreview" /> Use suite protocol for built-in scenarios (three trials, 4K context, 8K for game, 4K/16K/64K for policy)</label>
-        <label>Custom context windows (tokens, comma-separated)<input class="form-control" @bind="_windows" @bind:after="ClearPreview" /></label>
-        <label>Repetitions per window<input class="form-control" type="number" min="1" max="10" @bind="_repeat" @bind:after="ClearPreview" /></label>
+        <fieldset disabled="@(_suite is not null && _mode != "baseline")"><legend>Run settings</legend>
+            @if (_mode != "baseline")
+            {
+                <label><input type="checkbox" @bind="_presetProtocol" @bind:after="ClearPreview" /> Use suite protocol for built-in scenarios (three trials, 4K context, 8K for game, 4K/16K/64K for policy)</label>
+            }
+            <label>Context windows (tokens, comma-separated)<input class="form-control" @bind="_windows" @bind:after="ClearPreview" /></label>
+            @if (_mode != "baseline")
+            {
+                <label>Repetitions per window<input class="form-control" type="number" min="1" max="10" @bind="_repeat" @bind:after="ClearPreview" /></label>
+            }
+        </fieldset>
+        @if (_mode != "scenarios")
+        {
+            <p>The technical baseline runs the model benchmark and prefix-cache sweep once per selected context window. It uses the benchmark’s configured concurrency levels and repetitions.</p>
+        }
         <label><input type="checkbox" @bind="_useMemoryReserve" @bind:after="ClearPreview" /> Allow this benchmark to use the node’s memory reserve</label>
-        <button class="btn btn-outline-secondary" disabled="@(_targets.Count == 0 || _selected.Count == 0)" @onclick="Preview">Check serving impact</button>
+        <button class="btn btn-outline-secondary" disabled="@(_targets.Count == 0 || (_mode != "baseline" && _suite is null && _selected.Count == 0))" @onclick="Preview">Check serving impact</button>
     </fieldset>
     @if (_plan is not null)
     {
@@ -60,7 +102,7 @@
     @foreach (var batch in _jobs)
     {
         <section class="panel bench-panel" aria-label="Benchmark job">
-            <h2>Benchmark plan · @UiFormat.RunTime(batch.StartedAt)</h2>
+            <h2>@(batch.SuiteName ?? "Benchmark plan") · @UiFormat.RunTime(batch.StartedAt)</h2>
             <a href="@($"jobs?job={batch.Id:N}")">Open Evidence Board</a>
             <p>Evaluation: @batch.Evaluation · Serving restoration: @batch.Restoration</p>
             @if (batch.NodeId is { } node) { <p>@node @batch.ActiveModel</p> }
@@ -80,6 +122,10 @@
     <ScenarioExecutions Runs="_runs" />
 </div>
 @code {
+    [SupplyParameterFromQuery(Name = "model")] public string? InitialModel { get; set; }
+    private IReadOnlyList<ScenarioSuite> _suites = [];
+    private ScenarioSuite? _suite;
+    private string _suiteName = "", _mode = "scenarios";
     private IReadOnlyList<ScenarioRevision> _scenarios = [];
     private IReadOnlyList<ModelDefinition> _models = [];
     private IReadOnlyList<ScenarioExecution> _runs = [];
@@ -98,6 +144,8 @@
     {
         _scenarios = (await Store.ScenarioRevisionsAsync()).OrderByDescending(s => s.SavedAt).ToArray();
         _models = (await Registry.ListAsync()).Where(m => m.Placement is not null && ScenarioInputs.Supports(m)).OrderBy(m => m.Placement!.NodeId).ThenBy(m => m.Id).ToArray();
+        _suites = await Store.ScenarioSuitesAsync();
+        if (_models.Any(m => m.Id == InitialModel)) _targets.Add(InitialModel!);
         await Refresh();
     }
     private readonly CancellationTokenSource _pollStop = new();
@@ -147,6 +195,43 @@
         ClearPreview();
     }
 
+    private int[] Windows() => _windows.Split(',').Select(s => int.Parse(s.Trim(), System.Globalization.CultureInfo.InvariantCulture)).Distinct().ToArray();
+
+    private void ModeChanged() => LoadSuite(_suite);
+
+    private void ChooseSuite(ChangeEventArgs e)
+    {
+        var selected = Guid.TryParse(e.Value?.ToString(), out var id) ? _suites.FirstOrDefault(s => s.Id == id) : null;
+        LoadSuite(selected);
+    }
+
+    private void LoadSuite(ScenarioSuite? selected)
+    {
+        ClearPreview();
+        _suite = selected;
+        if (selected is null) return;
+        _windows = string.Join(", ", selected.Windows);
+        _repeat = selected.Repetitions;
+        _presetProtocol = selected.PresetProtocol;
+        _selected.Clear();
+        _selected.UnionWith(selected.Revisions.Where(id => _scenarios.Any(s => s.Revision == id)));
+    }
+
+    private async Task SaveSuite()
+    {
+        _busy = true;
+        try
+        {
+            var saved = await Store.SaveSuiteAsync(_suiteName, _selected.ToArray(), Windows(), _repeat, _presetProtocol);
+            _suites = await Store.ScenarioSuitesAsync();
+            LoadSuite(saved);
+            _suiteName = "";
+            _message = $"Saved {saved.Name}. Choose the deployments to test.";
+        }
+        catch (Exception ex) { _message = ex.Message; }
+        finally { _busy = false; }
+    }
+
     private async Task Preview()
     {
         ClearPreview();
@@ -154,8 +239,11 @@
         _busy = true;
         try
         {
-            var windows = _windows.Split(',').Select(s => int.Parse(s.Trim(), System.Globalization.CultureInfo.InvariantCulture)).ToArray();
-            var plan = new ScenarioPlan(_selected.ToArray(), _targets.ToArray(), windows, _repeat, _presetProtocol, _useMemoryReserve);
+            var targets = _targets.ToArray();
+            var plan = _suite is not null && _mode != "baseline"
+                ? _suite.Plan(targets, _mode == "both", _useMemoryReserve)
+                : new ScenarioPlan(_mode == "baseline" ? [] : _selected.ToArray(), targets, Windows(), _repeat,
+                    _presetProtocol, _useMemoryReserve, IncludeBaseline: _mode != "scenarios");
             _preview = await Jobs.PreviewScenarioPlanAsync(plan);
             _plan = plan;
         }

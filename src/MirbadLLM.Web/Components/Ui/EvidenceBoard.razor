@@ -123,6 +123,15 @@
                                 @if (cell?.Trial?.Sample is { } sample && row.Scenario.Execution is { } run)
                                 {
                                     <details><summary>Trial prompt</summary><pre>@run.Scenario.TrialPrompt(window, repetition)</pre></details>
+                                    <p><strong>@Metric(sample.DecodeTokensPerSecond) decode tok/s</strong> · @Metric(sample.FirstTokenSeconds) s to first token</p>
+                                    @if (sample.LastTokenSeconds is null && sample.DecodeTokensPerSecond is not null) { <small>Legacy timing through stream close</small> }
+                                    <small>@(sample.InputTokens?.ToString() ?? "—") input tokens · @(sample.CachedTokens?.ToString() ?? "—") cached · @(sample.OutputTokens?.ToString() ?? "—") output</small>
+                                    @if (cell.Trial.QualityScore is { } score) { <p>@score</p> }
+                                    @foreach (var check in cell.Trial.Checks ?? []) { <small>@check.Field · @(check.Passed ? "Passed" : "Failed")</small> }
+                                    @if (run.Scenario.Rubric is { Count: > 0 })
+                                    {
+                                        <TrialReviewSummary Run="run" Trial="cell.Trial" @key="(run.Id, window, repetition)" />
+                                    }
                                     <pre>@sample.Output</pre>
                                     <a href="@Inspect(row, window, repetition)">Inspect trial and files</a>
                                 }
@@ -206,7 +215,8 @@
         var cells = row.Scenario.Cells.Where(c => c.Window == window);
         var cell = repetition is { } r ? cells.FirstOrDefault(c => c.Repetition == r) : cells.FirstOrDefault(c => c.Trial?.Sample is not null) ?? cells.FirstOrDefault();
         var node = _node == row.Node ? $"&node={Uri.EscapeDataString(row.Node)}" : "";
-        var path = $"jobs?job={Uri.EscapeDataString(Job.Key)}{node}&scenario={Uri.EscapeDataString(row.Scenario.Key)}";
+        var jobKey = row.Scenario.Execution?.JobId?.ToString("N") ?? Job.Key;
+        var path = $"jobs?job={Uri.EscapeDataString(jobKey)}{node}&scenario={Uri.EscapeDataString(row.Scenario.Key)}";
         return cell is null
             ? path + FormattableString.Invariant($"&window={window}#jobs-inspector")
             : path + FormattableString.Invariant($"&trial={window}-{cell.Repetition}#trial-detail");

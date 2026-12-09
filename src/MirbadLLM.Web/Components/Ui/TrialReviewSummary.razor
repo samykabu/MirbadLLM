@@ -1,0 +1,18 @@
+@using MirbadLLM.Orchestration.Benchmarking
+@inject BenchmarkStore Store
+@if (_review is { Reviewers: > 0 } reviewed)
+{
+    <p>@reviewed.Reviewers reviewer(s) · @string.Join(" · ", reviewed.Criteria.Select(c => $"{c.Criterion.Name} {c.Mean:0.##}"))</p>
+}
+else if (_review is not null)
+{
+    <p>Awaiting rubric review</p>
+}
+@code {
+    [Parameter, EditorRequired] public ScenarioExecution Run { get; set; } = default!;
+    [Parameter, EditorRequired] public ScenarioTrial Trial { get; set; } = default!;
+    private ReviewSummary? _review;
+
+    protected override async Task OnInitializedAsync() =>
+        _review = await Store.SummarizeReviewsAsync(Run, Trial);
+}

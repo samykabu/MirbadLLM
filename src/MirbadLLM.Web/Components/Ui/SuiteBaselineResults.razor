@@ -1,0 +1,41 @@
+@using MirbadLLM.Orchestration.Benchmarking
+<section class="panel bench-panel" aria-label="Technical baseline">
+    <h2>Technical baseline</h2>
+    @foreach (var group in Jobs.Where(g => g.Job?.Plan.IncludeBaseline == true))
+    {
+        var job = group.Job!;
+        <h3>@UiFormat.RunTime(job.StartedAt)</h3>
+        @foreach (var model in group.Models)
+        {
+            @foreach (var window in job.Plan.Windows.Distinct())
+            {
+                var measured = job.Baselines?.FirstOrDefault(b => b.ModelId == model.ModelId && b.Window == window);
+                <h4>@model.ServedName · @window.ToString("N0") context</h4>
+                @if (measured?.Result is { } result)
+                {
+                    <table class="table"><thead><tr><th>Clients</th><th>Per-stream tok/s</th><th>Aggregate tok/s</th><th>First token p50 (s)</th><th>Errors</th></tr></thead>
+                    <tbody>@foreach (var level in result.Levels)
+                    {
+                        <tr><td>@level.Concurrency</td><td>@level.PerRequestTokS.ToString("0.##")</td><td>@level.AggregateTokS.ToString("0.##")</td><td>@level.TtftP50.ToString("0.###")</td><td>@level.Errors</td></tr>
+                    }</tbody></table>
+                    @if (result.PrefillSweep is { } sweep)
+                    {
+                        <details><summary>Prompt-cache trials</summary>
+                        <table class="table"><thead><tr><th>Input tokens</th><th>First request TTFT (s)</th><th>Repeat TTFT (s)</th><th>First / repeat cached tokens</th><th>Trial status</th></tr></thead>
+                        <tbody>@foreach (var point in sweep.Points)
+                        {
+                            @foreach (var pair in point.Pairs)
+                            {
+                                <tr><td>@(pair.PromptTokens?.ToString() ?? "—")</td><td>@(pair.ColdTtftSeconds?.ToString("0.###") ?? "—")</td><td>@(pair.WarmTtftSeconds?.ToString("0.###") ?? "—")</td><td>@(pair.ColdCachedTokens?.ToString() ?? "—") / @(pair.WarmCachedTokens?.ToString() ?? "—")</td><td>@(pair.Error ?? "Completed")</td></tr>
+                            }
+                        }</tbody></table></details>
+                    }
+                }
+                else { <p>@(measured?.Error ?? (group.State == JobOutcomeState.Running ? "Pending" : "No measurement recorded"))</p> }
+            }
+        }
+    }
+</section>
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<JobGroup> Jobs { get; set; } = [];
+}

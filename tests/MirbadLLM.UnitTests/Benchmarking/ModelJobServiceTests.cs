@@ -218,6 +218,64 @@ public sealed class ModelJobServiceTests : IDisposable
         Assert.Equal(6, (await h.Store.ScenarioExecutionsAsync(ct)).Count(r => r.JobId == id));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SavedSuiteReplaysPinnedRevisionsOnDifferentDeployments(bool baseline)
+    {
+        var h = Create(free: 120);
+        var ct = TestContext.Current.CancellationToken;
+        var first = Saved with { Placement = new ModelPlacement("node-a"), MaxModelLen = 4096 };
+        var second = first with { Id = "second", ServedName = "Second" };
+        await h.Registry.UpsertAsync(first, ct);
+        h.Registry.Add(second);
+        h.Cluster.Running(first);
+        var revision = await h.Store.SaveRevisionAsync(null, "Refund", "Check policy", "Original policy", ct);
+        var saved = await h.Store.SaveSuiteAsync("Support", [revision.Revision], [4096], 1, false, ct);
+        await h.Store.SaveRevisionAsync(revision.Id, "Refund", "Check policy", "Changed policy", ct);
+        h.Store.ArchiveScenario(revision.Id);
+        var suite = Assert.Single(await h.Store.ScenarioSuitesAsync(ct));
+        Assert.Equal(saved.Id, suite.Id);
+        var plan = suite.Plan([first.Id, second.Id], baseline);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => h.Jobs.PreviewScenarioPlanAsync(plan with { Repetitions = 2 }, ct));
+        var id = await h.Jobs.QueueScenarioPlanAsync(plan, [], ct);
+        await h.Jobs.WhenIdleAsync().WaitAsync(ct);
+        var job = Assert.Single(await h.Store.ScenarioJobsAsync(ct));
+        Assert.Equal("Completed", job.Evaluation);
+        Assert.Equal("Verified", job.Restoration);
+        var executions = await h.Store.ScenarioExecutionsAsync(ct);
+        Assert.Equal(2, executions.Count);
+        Assert.All(executions, r =>
+        {
+            Assert.Equal(id, r.JobId);
+            Assert.Equal(revision.Revision, r.Scenario.Revision);
+            var sample = Assert.Single(r.Trials).Sample!;
+            Assert.Contains("Original policy", sample.Output, StringComparison.Ordinal);
+            Assert.True(sample.DecodeTokensPerSecond > 0);
+        });
+        Assert.Equal(baseline ? 2 : 0, h.Suite.Runs);
+        Assert.Equal(baseline ? 2 : 0, job.Baselines?.Count ?? 0);
+        Assert.All(job.Baselines ?? [], b => Assert.NotEmpty(b.Result!.Levels));
+    }
+
+    [Fact]
+    public async Task TechnicalBaselineRunsWithoutScenarioTrials()
+    {
+        var h = Create(free: 120);
+        var ct = TestContext.Current.CancellationToken;
+        var model = Saved with { Placement = new ModelPlacement("node-a"), MaxModelLen = 4096 };
+        await h.Registry.UpsertAsync(model, ct);
+        h.Cluster.Running(model);
+        var plan = new ScenarioPlan([], [model.Id], [4096], 1, false, IncludeBaseline: true);
+        await h.Jobs.QueueScenarioPlanAsync(plan, [], ct);
+        await h.Jobs.WhenIdleAsync().WaitAsync(ct);
+        var job = Assert.Single(await h.Store.ScenarioJobsAsync(ct));
+        Assert.Equal("Completed", job.Evaluation);
+        Assert.Empty(await h.Store.ScenarioExecutionsAsync(ct));
+        Assert.NotNull(Assert.Single(job.Baselines!).Result);
+        Assert.True(Assert.Single(h.Suite.Targets).PrefillSweep);
+    }
+
     [Fact]
     public async Task DurableScenarioPlanRequiresConsentAndRestoresDisplacedDeploymentAfterCancellation()
     {

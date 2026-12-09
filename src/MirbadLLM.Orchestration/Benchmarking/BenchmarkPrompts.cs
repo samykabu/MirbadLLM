@@ -39,7 +39,7 @@ public static partial class BenchmarkPrompts
         new("What is 17 multiplied by 23? Reply with only the number.", "391", Answer391()),
         new("What is 1024 divided by 16? Reply with only the number.", "64", Answer64()),
         new("How many centimeters are in 3.5 meters? Reply with only the number.", "350", Answer350()),
-        new("What does this Python code print?\n\nprint(len('mirbadllm'))\n\nReply with only the output.", "11", Answer11()),
+        new("What does this Python code print?\n\nprint(len('mirbadllm'))\n\nReply with only the output.", "9", Answer9()),
         new("What does this Python code print?\n\nprint(sum(range(5)))\n\nReply with only the output.", "10", Answer10()),
         new("What does this JavaScript code print?\n\nconsole.log([1, 2, 3].map(x => x * 2).join(','))\n\nReply with only the output.", "2,4,6", Answer246()),
         new("What is the chemical symbol for gold? Reply with only the symbol.", "Au", AnswerAu()),
@@ -109,8 +109,8 @@ public static partial class BenchmarkPrompts
     [GeneratedRegex(@"\b350\b", RegexOptions.CultureInvariant)]
     private static partial Regex Answer350();
 
-    [GeneratedRegex(@"\b11\b", RegexOptions.CultureInvariant)]
-    private static partial Regex Answer11();
+    [GeneratedRegex(@"\b9\b", RegexOptions.CultureInvariant)]
+    private static partial Regex Answer9();
 
     [GeneratedRegex(@"\b10\b", RegexOptions.CultureInvariant)]
     private static partial Regex Answer10();

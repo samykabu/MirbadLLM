@@ -62,7 +62,7 @@ public sealed partial class BenchmarkSuite(
     {
         ArgumentNullException.ThrowIfNull(target);
         // A runtime with a fixed number of slots gets levels up to them; SGLang and NIM queue the rest, and that load is worth measuring.
-        if (target.Runtime is not (RuntimeKind.LlamaCpp or RuntimeKind.Mlx or RuntimeKind.TensorFold))
+        if (target.Runtime is not (RuntimeKind.LlamaCpp or RuntimeKind.Mlx or RuntimeKind.TensorFold or RuntimeKind.Basalt))
         {
             return options.Levels;
         }
@@ -906,6 +906,8 @@ public sealed partial class BenchmarkSuite(
         bool observedContention = window.OtherMax > 0 || window.OtherServed || window.SameMax > 1;
         return new ScenarioSample(response.TotalSeconds, response.FirstToken, response.ReportedInput, response.ReportedOutput, output.ToString(), response.FinishReason)
         {
+            LastTokenSeconds = response.LastTokenSeconds,
+            CachedTokens = response.CachedTokens,
             FixtureHash = hash,
             Noisy = observedContention ? true : noise.Unknown.Count == 0 && target.Scope is not null ? false : null,
         };
@@ -953,6 +955,7 @@ public sealed partial class BenchmarkSuite(
         }
 
         double? ttft = null;
+        double? lastToken = null;
         int completionTokens = 0;
         int chunks = 0;
         int? reportedInput = null;
@@ -987,18 +990,12 @@ public sealed partial class BenchmarkSuite(
             if (root.TryGetProperty("timings", out var timings) && timings.ValueKind == JsonValueKind.Object &&
                 timings.TryGetProperty("cache_n", out var cacheN) && cacheN.TryGetInt32(out int cachedByLlama))
                 cachedTokens = cachedByLlama;
-            if (ttft is null &&
-                root.TryGetProperty("choices", out var choices) && choices.ValueKind == JsonValueKind.Array && choices.GetArrayLength() > 0 &&
-                choices[0].TryGetProperty("delta", out var delta) && delta.ValueKind == JsonValueKind.Object &&
-                (HasText(delta, "content") || HasText(delta, "reasoning_content") || HasText(delta, "reasoning")))
-            {
-                ttft = Stopwatch.GetElapsedTime(start).TotalSeconds;
-            }
-
             if (root.TryGetProperty("choices", out var deltaChoices) && deltaChoices.ValueKind == JsonValueKind.Array && deltaChoices.GetArrayLength() > 0 &&
                 deltaChoices[0].TryGetProperty("delta", out var chunk) && chunk.ValueKind == JsonValueKind.Object &&
                 (HasText(chunk, "content") || HasText(chunk, "reasoning_content") || HasText(chunk, "reasoning")))
             {
+                lastToken = Stopwatch.GetElapsedTime(start).TotalSeconds;
+                ttft ??= lastToken;
                 chunks++;
                 if (output is not null && HasText(chunk, "content"))
                 {
@@ -1021,6 +1018,7 @@ public sealed partial class BenchmarkSuite(
         if (output is not null && !ended) throw new InvalidDataException("The response stream ended before completion.");
         return new RequestSample(ttft ?? total, total, completionTokens > 0 ? completionTokens : chunks, promptTokens, ttft, reportedInput, reportedOutput, finishReason)
         {
+            LastTokenSeconds = lastToken,
             CachedTokens = cachedTokens,
         };
     }
@@ -1052,6 +1050,7 @@ public sealed partial class BenchmarkSuite(
     {
         /// <summary>Cached prompt tokens the server reported for this request; null when it reports no cache counter.</summary>
         public int? CachedTokens { get; init; }
+        public double? LastTokenSeconds { get; init; }
     }
 
     /// <summary>Output accounting and finish reasons of a batch, for <see cref="RunMeasurement"/>.</summary>

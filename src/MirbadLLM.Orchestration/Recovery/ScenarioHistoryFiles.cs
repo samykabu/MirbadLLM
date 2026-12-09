@@ -11,9 +11,9 @@ internal static partial class ScenarioHistoryFiles
 {
     public const long MaxBytes = (BackupService.MaxFileBytes - 1024 * 1024) * 3 / 4;
     private const int MaxFiles = 20_000;
-    private static readonly string[] Directories = ["scenario-inputs", "scenario-revisions", "scenario-executions", "scenario-reviews", "scenario-archive"];
+    private static readonly string[] Directories = ["scenario-inputs", "scenario-revisions", "scenario-executions", "scenario-reviews", "scenario-archive", "scenario-suites"];
 
-    [GeneratedRegex(@"\A(?:scenario-(?:inputs|revisions|executions)/[a-f0-9]{32}\.json|scenario-archive/[a-f0-9]{32}|scenario-reviews/[a-f0-9]{32}/[0-9]{1,10}/[0-9]{1,10}/[a-f0-9]{32}\.json)\z", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\A(?:scenario-(?:inputs|revisions|executions|suites)/[a-f0-9]{32}\.json|scenario-archive/[a-f0-9]{32}|scenario-reviews/[a-f0-9]{32}/[0-9]{1,10}/[0-9]{1,10}/[a-f0-9]{32}\.json)\z", RegexOptions.CultureInvariant)]
     private static partial Regex ValidPath();
 
     public static bool IsScenarioFile(string relative) => ValidPath().IsMatch(relative.Replace(Path.DirectorySeparatorChar, '/'));
@@ -63,6 +63,14 @@ internal static partial class ScenarioHistoryFiles
         }
         foreach (string path in candidates.Keys)
         {
+            if (path.StartsWith("scenario-suites/", StringComparison.Ordinal))
+            {
+                if (await ReadAsync(path, remaining).ConfigureAwait(false) is { } suiteEntry &&
+                    suiteEntry.File.Content!.Value.Deserialize<ScenarioSuite>(BenchmarkStore.JsonOptions) is { } suite &&
+                    suite.Revisions.All(id => selected.ContainsKey($"scenario-revisions/{id:N}.json")))
+                    Add([suiteEntry]);
+                continue;
+            }
             if (!path.StartsWith("scenario-reviews/", StringComparison.Ordinal) &&
                 !path.StartsWith("scenario-archive/", StringComparison.Ordinal)) continue;
             if (await ReadAsync(path, remaining).ConfigureAwait(false) is not { } entry) continue;
@@ -186,6 +194,7 @@ internal static partial class ScenarioHistoryFiles
         bool valid = file.Path.Split('/')[0] switch
         {
             "scenario-inputs" => data.Deserialize<ScenarioInputData>(BenchmarkStore.JsonOptions) is { Original.Length: > 0, Prepared: not null },
+            "scenario-suites" => data.Deserialize<ScenarioSuite>(BenchmarkStore.JsonOptions) is { IsValid: true } suite && suite.Id == id,
             "scenario-revisions" => ValidRevision(data.Deserialize<ScenarioRevision>(BenchmarkStore.JsonOptions), id),
             "scenario-executions" => !IsActive(data) && data.Deserialize<ScenarioExecution>(BenchmarkStore.JsonOptions) is
                 { Model: not null, Trials: not null, FinishedAt: not null, RestorePending: false } run && run.Id == id &&

@@ -95,6 +95,8 @@ public sealed class BackupEverythingTests : IDisposable
         WriteScenarioFile(Path.Combine(source, fixturePath), new ScenarioInputData([23, 42], new PreparedInput("private fixture", null)));
         WriteScenarioFile(Path.Combine(source, "scenario-revisions", $"{revisionId:N}.json"), revision);
         WriteScenarioFile(Path.Combine(source, "scenario-executions", $"{runId:N}.json"), run);
+        var privateSuite = new ScenarioSuite(Guid.NewGuid(), "Private support cases", [revisionId], [4096], 2, false);
+        WriteScenarioFile(Path.Combine(source, "scenario-suites", $"{privateSuite.Id:N}.json"), privateSuite);
         Guid pendingId = Guid.NewGuid();
         WriteScenarioFile(Path.Combine(source, "scenario-executions", $"{pendingId:N}.json"),
             run with { Id = pendingId, Status = "Restore required", RestorePending = true, UnloadAfterJob = true });
@@ -109,7 +111,7 @@ public sealed class BackupEverythingTests : IDisposable
         var backup = BackupService.Parse(bytes);
         Assert.Contains("1 active or recovery-pending", backup.ScenarioHistoryNotice, StringComparison.Ordinal);
         var secrets = BackupService.DecryptSecrets(backup, Passphrase)!;
-        Assert.Equal(4, secrets.ScenarioHistory!.Count);
+        Assert.Equal(5, secrets.ScenarioHistory!.Count);
         Assert.DoesNotContain(secrets.ScenarioHistory, file => file.Path.Contains(pendingId.ToString("N"), StringComparison.Ordinal));
 
         var job = CreateJob(dataPath: target);
@@ -120,6 +122,9 @@ public sealed class BackupEverythingTests : IDisposable
         Assert.Empty(job.Events);
 
         var restored = new BenchmarkStore(Options.Create(new MirbadLLMOptions { DataPath = target }));
+        var restoredSuite = Assert.Single(await restored.ScenarioSuitesAsync());
+        Assert.Equal(privateSuite.Name, restoredSuite.Name);
+        Assert.Equal(revisionId, Assert.Single(restoredSuite.Revisions));
         Assert.Equal("private fixture", (await restored.ReadInputAsync(input)).Prepared.Text);
         var restoredRun = Assert.Single(await restored.ScenarioExecutionsAsync());
         Assert.Equal("private output", Assert.Single(restoredRun.Trials).Sample!.Output);
