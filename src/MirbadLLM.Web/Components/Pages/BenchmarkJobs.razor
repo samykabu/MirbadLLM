@@ -108,6 +108,10 @@
             @if (batch.NodeId is { } node) { <p>@node @batch.ActiveModel</p> }
             @if (batch.Note is { } note) { <p>@note</p> }
             @if (batch.RecoveryNote is { } recovery) { <p role="alert">@recovery</p> }
+            @foreach (var outcome in batch.Outcomes?.Where(o => o.Reason is not null) ?? [])
+            {
+                <p role="alert"><strong>@outcome.Name: @outcome.State.ToLowerInvariant().</strong> @outcome.Reason @outcome.Next</p>
+            }
             @if (batch.Evaluation is "Queued" or "Running")
             {
                 <button class="btn btn-outline-secondary" @onclick="() => Cancel(batch.Id)">Cancel remaining trials</button>

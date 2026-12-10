@@ -143,7 +143,9 @@ public sealed partial class ModelJobService
                 return run with { FinishedAt = _time.GetUtcNow() };
             }
             var initial = await runtime.GetStatusAsync(model.Id, ct).ConfigureAwait(false);
-            if (initial.State != ModelState.Ready && !(unload && initial.State == ModelState.Stopped)) throw new InvalidOperationException("Start the model before running a scenario.");
+            // In a job, an earlier scenario's failed start may still be there; the launch below replaces it.
+            if (initial.State != ModelState.Ready && !(unload && (initial.State == ModelState.Stopped ||
+                (batchId is not null && initial.State == ModelState.Failed)))) throw new InvalidOperationException("Start the model before running a scenario.");
             var runningHash = await launcher.GetLaunchedConfigHashAsync(model.Id, ct).ConfigureAwait(false);
             if (!unload && !string.Equals(runningHash, await launcher.ComputeConfigHashAsync(model, ct).ConfigureAwait(false), StringComparison.Ordinal))
                 throw new InvalidOperationException("The running configuration differs from the saved model. Reconcile it before a context sweep.");
