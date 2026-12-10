@@ -61,10 +61,10 @@
             {
                 <label><input type="checkbox" @bind="_presetProtocol" @bind:after="ClearPreview" /> Use suite protocol for built-in scenarios (three trials, 4K context, 8K for game, 4K/16K/64K for policy)</label>
             }
-            <label>Context windows (tokens, comma-separated)<input class="form-control" @bind="_windows" @bind:after="ClearPreview" /></label>
+            <label>Context windows (tokens, comma-separated)<input class="form-control" @bind="_windows" @bind:event="oninput" @bind:after="ClearPreview" /></label>
             @if (_mode != "baseline")
             {
-                <label>Repetitions per window<input class="form-control" type="number" min="1" max="10" @bind="_repeat" @bind:after="ClearPreview" /></label>
+                <label>Repetitions per window<input class="form-control" type="number" min="1" max="10" @bind="_repeat" @bind:event="oninput" @bind:after="ClearPreview" /></label>
             }
         </fieldset>
         @if (_mode != "scenarios")
