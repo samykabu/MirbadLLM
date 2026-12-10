@@ -488,6 +488,8 @@ public sealed class ModelJobServiceTests : IDisposable
         await h.Cluster.StopAsync(Saved.Id, ct);
         h.Cluster.Stops.Clear();
         h.Cluster.FailWith = model => model.Id == second.Id ? "CUDA out of memory" : null;
+        h.Cluster.LaunchThrows = model => h.Cluster.ListStatusAsync(ct).Result.Any(s => s.Id != model.Id && s.State != ModelState.Stopped)
+            ? new InvalidOperationException("Two deployments were loaded at once.") : null;
         var a = await h.Store.SaveRevisionAsync(null, "First", "First task", "One", ct);
         var b = await h.Store.SaveRevisionAsync(null, "Second", "Second task", "Two", ct);
 
@@ -506,6 +508,66 @@ public sealed class ModelJobServiceTests : IDisposable
         Assert.Equal(ModelState.Stopped, (await h.Cluster.GetStatusAsync(second.Id, ct)).State);
         Assert.Equal([first.Id, first.Id, third.Id, third.Id], h.Suite.ScenarioTargets);
         Assert.Equal(5, (await h.Store.ScenarioExecutionsAsync(ct)).Count(r => r.JobId == id));
+    }
+
+    [Fact]
+    public async Task AContextWindowThatFailsToStartIsNotStartedAgainAndTheOtherWindowsStillRun()
+    {
+        var h = Create(free: 120);
+        var ct = TestContext.Current.CancellationToken;
+        var target = Saved with { Id = "a-target", ServedName = "Target", Placement = new ModelPlacement("node-a") };
+        h.Registry.Add(target);
+        await h.Cluster.StopAsync(Saved.Id, ct);
+        h.Cluster.Stops.Clear();
+        h.Cluster.FailWith = model => model.MaxModelLen == 8192 ? "CUDA out of memory" : null;
+        var a = await h.Store.SaveRevisionAsync(null, "First", "First task", "One", ct);
+        var b = await h.Store.SaveRevisionAsync(null, "Second", "Second task", "Two", ct);
+
+        await h.Jobs.QueueScenarioPlanAsync(new ScenarioPlan([a.Revision, b.Revision], [target.Id], [4096, 8192], 1, false), [], ct);
+        await h.Jobs.WhenIdleAsync().WaitAsync(ct);
+
+        var job = Assert.Single(await h.Store.ScenarioJobsAsync(ct));
+        Assert.Equal("Partial", job.Evaluation);
+        Assert.Equal("Partial", Assert.Single(job.Outcomes!).State);
+        // The second scenario relaunches at 4096 over the failed 8192 start and does not try 8192 again.
+        Assert.Equal([4096, 8192, 4096], h.Cluster.Launches.Select(l => l.Definition.MaxModelLen));
+        Assert.Equal([target.Id, target.Id], h.Suite.ScenarioTargets);
+        Assert.Equal(ModelState.Stopped, (await h.Cluster.GetStatusAsync(target.Id, ct)).State);
+    }
+
+    [Fact]
+    public async Task ANodeThatCannotStartIsRecordedAndTheJobRunsTheNextNode()
+    {
+        int checksOnA = 0;
+        // node-a has room when the plan is queued and none when the job reaches it; node-b always has room.
+        var h = Create(fit: (node, request, _) =>
+        {
+            double free = node == "node-a" && ++checksOnA > 1 ? 5 : 120;
+            return Task.FromResult<NodeFitResult?>(new()
+            {
+                NodeId = node, Model = MemoryModel.Unified, FreeGiB = free, NeedGiB = request.Definition!.MemoryBudgetGiB,
+                Fits = free >= request.Definition.MemoryBudgetGiB, FitsPhysicalCapacity = true, Message = $"{free} GiB free"
+            });
+        });
+        var ct = TestContext.Current.CancellationToken;
+        var onA = Saved with { Id = "on-a", ServedName = "On A", Placement = new ModelPlacement("node-a"), MaxModelLen = 4096 };
+        var onB = onA with { Id = "on-b", ServedName = "On B", Placement = new ModelPlacement("node-b") };
+        h.Registry.Add(onA).Add(onB);
+        await h.Cluster.StopAsync(Saved.Id, ct);
+        h.Cluster.Stops.Clear();
+        var revision = await h.Store.SaveRevisionAsync(null, "First", "First task", "One", ct);
+
+        await h.Jobs.QueueScenarioPlanAsync(new ScenarioPlan([revision.Revision], [onA.Id, onB.Id], [4096], 1, false), [], ct);
+        await h.Jobs.WhenIdleAsync().WaitAsync(ct);
+
+        var job = Assert.Single(await h.Store.ScenarioJobsAsync(ct));
+        Assert.Equal("Partial", job.Evaluation);
+        Assert.Equal("1 of 2 deployments did not complete: On A.", job.Note);
+        Assert.Equal(["Failed", "Completed"], job.Outcomes!.Select(o => o.State));
+        Assert.Contains("could not start on node-a", job.Outcomes![0].Reason, StringComparison.Ordinal);
+        Assert.Contains("5 GiB free", job.Outcomes![0].Reason, StringComparison.Ordinal);
+        Assert.Equal([onB.Id], h.Cluster.Launches.Select(l => l.Definition.Id));
+        Assert.Equal([onB.Id], h.Suite.ScenarioTargets);
     }
 
     [Fact]

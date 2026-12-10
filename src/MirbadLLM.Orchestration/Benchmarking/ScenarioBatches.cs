@@ -306,11 +306,31 @@ public sealed partial class ModelJobService
                 ct.ThrowIfCancellationRequested();
                 var group = groups[groupIndex];
                 string node = group.Key;
-                var (preview, roster) = await InspectScenarioNodeAsync(node, group.ToArray(), scenarios, batch.Plan, ct).ConfigureAwait(false);
-                var approved = batch.AllowPauses ? batch.Preview.Single(p => p.NodeId == node).Pauses : [];
-                CheckScenarioConsent(preview, approved);
-                var job = await BeginAsync(JobKind.Benchmark, group.First(), node, jobOptions.DefaultBenchmarkDuration,
-                    null, ct, scenarioReservation: true).ConfigureAwait(false);
+                bool last = groupIndex == groups.Length - 1;
+                ScenarioRoster roster;
+                IReadOnlyList<ScenarioPause> approved;
+                JobState job;
+                try
+                {
+                    (var preview, roster) = await InspectScenarioNodeAsync(node, group.ToArray(), scenarios, batch.Plan, ct).ConfigureAwait(false);
+                    approved = batch.AllowPauses ? batch.Preview.Single(p => p.NodeId == node).Pauses : [];
+                    ThrowIfScenarioBlocked(preview, TimeSpan.Zero);
+                    CheckScenarioConsent(preview, approved);
+                    job = await BeginAsync(JobKind.Benchmark, group.First(), node, jobOptions.DefaultBenchmarkDuration,
+                        null, ct, scenarioReservation: true).ConfigureAwait(false);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException && !ct.IsCancellationRequested)
+                {
+                    // Nothing was touched on this node: record its deployments and go on to the next node.
+                    partial = true;
+                    batch = WithScenarioResult(batch with
+                    {
+                        Outcomes = [.. batch.Outcomes ?? [], .. group.Select(m => new ScenarioModelOutcome(m.Id, m.ServedName, "Failed",
+                            $"The job could not start on {node}. {ex.Message}", $"Nothing was loaded on {node}. Clear the cause, then run the suite again for this node."))]
+                    }, last, partial);
+                    await store.SaveScenarioJobAsync(batch).ConfigureAwait(false);
+                    continue;
+                }
                 bool reserved = false;
                 bool admissionReserved = false;
                 try
@@ -389,7 +409,7 @@ public sealed partial class ModelJobService
                                 if (!roster.Controlled.Any(m => m.Id == pause.Id) || scenarioRouterStats!.InUse(pause.ServedName))
                                     throw new InvalidOperationException($"{pause.ServedName} is no longer eligible to pause.");
                                 batch = await TouchScenarioModelAsync(batch, pause.Id).ConfigureAwait(false);
-                                await runtime.StopAsync(pause.Id, trialToken).ConfigureAwait(false);
+                                await StopAndConfirmAsync(pause, trialToken).ConfigureAwait(false);
                                 pausedRoutes.Add(pause.Id);
                                 unloadedAt = _time.GetUtcNow();
                             }
@@ -407,23 +427,36 @@ public sealed partial class ModelJobService
                                 launched = true;
                                 if ((await runtime.GetStatusAsync(model.Id, trialToken).ConfigureAwait(false)).State != ModelState.Stopped)
                                 {
-                                    await runtime.StopAsync(model.Id, trialToken).ConfigureAwait(false);
+                                    await StopAndConfirmAsync(model, trialToken).ConfigureAwait(false);
                                     unloadedAt = _time.GetUtcNow();
                                     await SettleScenarioMemoryAsync(job, largest, unloadedAt.Value, trialToken).ConfigureAwait(false);
                                 }
                             }
 
+                            // A context window whose start failed is not started again for this deployment; its other windows still run.
+                            var failedWindows = new HashSet<int>();
+                            string? startError = null;
+                            bool ranAny = false;
                             foreach (var scenario in scenarios)
                             {
-                                var result = await RunScenarioWindowsAsync(job, model, scenario, ScenarioWindows(batch.Plan, scenario),
+                                var windows = ScenarioWindows(batch.Plan, scenario);
+                                var remaining = windows.Where(w => !failedWindows.Contains(w)).ToArray();
+                                if (windows.Count > 0 && remaining.Length == 0)
+                                {
+                                    modelPartial = true;
+                                    continue;
+                                }
+                                var result = await RunScenarioWindowsAsync(job, model, scenario, remaining,
                                     batch.Plan.PresetProtocol && ScenarioCatalog.Find(scenario.Id) is not null ? 3 : batch.Plan.Repetitions,
                                     unload: true, BeforeLaunch, batch.Id, qualifiedEvidence: baselineEvidence[model.Id]).ConfigureAwait(false);
                                 trialToken.ThrowIfCancellationRequested();
                                 if (result.Status == "Failed") throw new InvalidOperationException(result.Note);
-                                // No window started: the remaining scenarios would only repeat the same failed start.
-                                if (result.Trials.Count > 0 && result.Trials.All(t => t.Repetition == 0) && result.Trials.FirstOrDefault(t =>
-                                        t.Error?.StartsWith("Skipped", StringComparison.Ordinal) == false)?.Error is { } notStarted)
-                                    throw new InvalidOperationException(notStarted);
+                                foreach (var notStarted in result.Trials.Where(t => t.Repetition == 0 && t.Error?.StartsWith("Skipped", StringComparison.Ordinal) == false))
+                                {
+                                    failedWindows.Add(notStarted.Window);
+                                    startError ??= notStarted.Error;
+                                }
+                                ranAny |= result.Trials.Any(t => t.Repetition > 0);
                                 modelPartial |= result.Status is "Partial" or "Skipped";
                             }
 
@@ -432,15 +465,19 @@ public sealed partial class ModelJobService
                                 foreach (var window in batch.Plan.Windows.Distinct())
                                 {
                                     trialToken.ThrowIfCancellationRequested();
-                                    var baseline = await MeasureScenarioBaselineAsync(job, model, window, BeforeLaunch, trialToken).ConfigureAwait(false);
+                                    var baseline = failedWindows.Contains(window) ? new ScenarioBaseline(model.Id, window, null, startError)
+                                        : await MeasureScenarioBaselineAsync(job, model, window, BeforeLaunch, trialToken).ConfigureAwait(false);
                                     batch = batch with { Baselines = [.. batch.Baselines ?? [], baseline] };
                                     await store.SaveScenarioJobAsync(batch).ConfigureAwait(false);
+                                    ranAny |= baseline.Result is not null;
+                                    startError ??= baseline.Result is null && baseline.Error?.StartsWith("Skipped", StringComparison.Ordinal) == false ? baseline.Error : null;
                                     modelPartial |= baseline.Error is not null || baseline.Result?.Levels.Any(l => l.Errors > 0) == true ||
                                         baseline.Result?.PrefillSweep?.Points.Any(p => p.Errors > 0) == true;
                                 }
                             }
+                            if (!ranAny && startError is not null) throw new InvalidOperationException(startError);
                         }
-                        catch (Exception ex) when (ex is not OperationCanceledException && !trialToken.IsCancellationRequested)
+                        catch (Exception ex) when (ex is not OperationCanceledException and not ScenarioUnloadException && !trialToken.IsCancellationRequested)
                         {
                             failure = ex.Message;
                         }
@@ -460,15 +497,7 @@ public sealed partial class ModelJobService
                             pausedRoutes.Add(model.Id);
                         }
                     }
-                    var failed = outcomes.Where(o => o.State == "Failed").ToArray();
-                    batch = batch with
-                    {
-                        Evaluation = groupIndex < groups.Length - 1 ? "Running" : failed.Length == outcomes.Count && failed.Length > 0 ? "Failed"
-                            : partial ? "Partial" : "Completed",
-                        Note = failed.Length == 0 ? batch.Note
-                            : $"{failed.Length} of {outcomes.Count} deployments did not complete: {string.Join(", ", failed.Select(o => o.Name))}.",
-                        ActiveModel = null
-                    };
+                    batch = WithScenarioResult(batch, last, partial);
                 }
                 catch (OperationCanceledException) { batch = batch with { Evaluation = "Cancelled", ActiveModel = null }; }
                 catch (Exception ex) { batch = batch with { Evaluation = "Failed", Note = ex.Message, ActiveModel = null }; }
@@ -571,27 +600,56 @@ public sealed partial class ModelJobService
         return job;
     }
 
-    /// <summary>True when a stop was issued; false when the deployment was already stopped or is a warm original left serving.</summary>
-    private async Task<bool> StopScenarioCandidateAsync(ModelDefinition model, ScenarioRoster roster, CancellationToken ct)
+    private async Task StopScenarioCandidateAsync(ModelDefinition model, ScenarioRoster roster, CancellationToken ct)
+    {
+        if (roster.Serving.Any(m => m.Id == model.Id) && await BaselineIsRunningAsync(model, ct).ConfigureAwait(false)) return;
+        if ((await runtime.GetStatusAsync(model.Id, ct).ConfigureAwait(false)).State != ModelState.Stopped)
+            await runtime.StopAsync(model.Id, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>A stop the job could not confirm. Nothing else may start on that node, so the job ends and restoration takes over.</summary>
+    private sealed class ScenarioUnloadException(string message) : InvalidOperationException(message);
+
+    /// <summary>Unloads the job's candidate before the next deployment; false when it was already stopped or is a warm original left serving.</summary>
+    private async Task<bool> UnloadScenarioCandidateAsync(ModelDefinition model, ScenarioRoster roster, CancellationToken ct)
     {
         if (roster.Serving.Any(m => m.Id == model.Id) && await BaselineIsRunningAsync(model, ct).ConfigureAwait(false)) return false;
         if ((await runtime.GetStatusAsync(model.Id, ct).ConfigureAwait(false)).State == ModelState.Stopped) return false;
-        await runtime.StopAsync(model.Id, ct).ConfigureAwait(false);
+        await StopAndConfirmAsync(model, ct).ConfigureAwait(false);
         return true;
     }
 
-    /// <summary>Stops the job's candidate and confirms it is gone before the next deployment may start.</summary>
-    private async Task<bool> UnloadScenarioCandidateAsync(ModelDefinition model, ScenarioRoster roster, CancellationToken ct)
+    /// <summary>Stops a deployment for the job and waits, up to the cleanup timeout, until the node reports it stopped.</summary>
+    private async Task StopAndConfirmAsync(ModelDefinition model, CancellationToken ct)
     {
-        if (!await StopScenarioCandidateAsync(model, roster, ct).ConfigureAwait(false)) return false;
-        var deadline = _time.GetUtcNow() + jobOptions.CleanupTimeout;
-        while ((await runtime.GetStatusAsync(model.Id, ct).ConfigureAwait(false)).State != ModelState.Stopped)
+        try
         {
-            if (_time.GetUtcNow() >= deadline)
-                throw new InvalidOperationException($"{model.ServedName} is still loaded after its stop, so the remaining deployments were not started.");
-            await Task.Delay(jobOptions.PollInterval, _time, ct).ConfigureAwait(false);
+            await runtime.StopAsync(model.Id, ct).ConfigureAwait(false);
+            var deadline = _time.GetUtcNow() + jobOptions.CleanupTimeout;
+            while ((await runtime.GetStatusAsync(model.Id, ct).ConfigureAwait(false)).State != ModelState.Stopped)
+            {
+                if (_time.GetUtcNow() >= deadline) throw new ScenarioUnloadException($"{model.ServedName} is still loaded after its stop, so the remaining deployments were not started.");
+                await Task.Delay(jobOptions.PollInterval, _time, ct).ConfigureAwait(false);
+            }
         }
-        return true;
+        catch (Exception ex) when (ex is not OperationCanceledException and not ScenarioUnloadException)
+        {
+            throw new ScenarioUnloadException($"{model.ServedName} could not be stopped, so the remaining deployments were not started. {ex.Message}");
+        }
+    }
+
+    /// <summary>The job's evaluation and note from its per-deployment outcomes; "Running" until the last node is done.</summary>
+    private static ScenarioJob WithScenarioResult(ScenarioJob batch, bool last, bool partial)
+    {
+        var outcomes = batch.Outcomes ?? [];
+        var failed = outcomes.Where(o => o.State == "Failed").ToArray();
+        return batch with
+        {
+            Evaluation = !last ? "Running" : failed.Length > 0 && failed.Length == outcomes.Count ? "Failed" : partial ? "Partial" : "Completed",
+            Note = failed.Length == 0 ? batch.Note
+                : $"{failed.Length} of {outcomes.Count} deployments did not complete: {string.Join(", ", failed.Select(o => o.Name))}.",
+            ActiveModel = null
+        };
     }
 
     /// <summary>
