@@ -63,6 +63,15 @@ else
                             <p data-testid="job-outcome">Outcome: <strong>@(job.Stale ? $"Interrupted (saved as {saved.Evaluation.ToLowerInvariant()}, no live runner)" : saved.Evaluation)</strong> · Serving restoration: <strong>@(job.Stale && saved.Restoration is "Pending" or "Restoring" ? "Unverified" : saved.Restoration)</strong></p>
                             @if (saved.Note is { } note) { <p class="muted">@note</p> }
                             @if (saved.RecoveryNote is { } recovery) { <p role="alert">@recovery</p> }
+                            @if (saved.Outcomes?.Where(o => o.Reason is not null).ToList() is { Count: > 0 } stopped)
+                            {
+                                <ul class="job-outcomes" role="alert" data-testid="job-model-outcomes">
+                                    @foreach (var outcome in stopped)
+                                    {
+                                        <li><strong>@outcome.Name: @outcome.State.ToLowerInvariant().</strong> @outcome.Reason @outcome.Next</li>
+                                    }
+                                </ul>
+                            }
                             <p class="muted">Plan: @string.Join(", ", saved.Plan.Windows.Select(Tokens)) context · @Plural(saved.Plan.Repetitions, "repetition") per window@(saved.Plan.PresetProtocol ? " · suite protocol for built-in scenarios" : "")</p>
                         }
                         else

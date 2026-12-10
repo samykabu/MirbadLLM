@@ -15,6 +15,12 @@ public sealed class JobOptions
     /// <summary>Time to allow each scenario candidate or original deployment to become ready after a restart.</summary>
     public TimeSpan ScenarioStartupTimeout { get; set; } = TimeSpan.FromHours(1);
 
+    /// <summary>
+    /// How long a benchmark job waits, after it unloads a deployment, for the node's memory reading to show room for the
+    /// next one before it gives up on that deployment.
+    /// </summary>
+    public TimeSpan ScenarioMemorySettleTimeout { get; set; } = TimeSpan.FromSeconds(120);
+
     /// <summary>Default of <see cref="MaxConcurrent"/> (owner decision D15).</summary>
     public const int DefaultMaxConcurrent = 2;
 

@@ -56,7 +56,8 @@ public sealed class ModelJobServiceTests : IDisposable
     }
 
     private Harness Create(double? gpu = 2, ModelFolderInspection? inspection = null, TimeSpan? drainTimeout = null, double? free = null,
-        Func<string, NodeFitRequest, CancellationToken, Task<NodeFitResult?>>? fit = null, IRouterStats? routerStats = null, IOwnershipStore? ownership = null)
+        Func<string, NodeFitRequest, CancellationToken, Task<NodeFitResult?>>? fit = null, IRouterStats? routerStats = null, IOwnershipStore? ownership = null,
+        TimeSpan? settle = null)
     {
         var registry = new FakeModelRegistry().Add(Saved);
         var cluster = new FakeCluster().Running(Saved);
@@ -74,6 +75,7 @@ public sealed class ModelJobServiceTests : IDisposable
                 GpuIdleSampleDuration = TimeSpan.FromMilliseconds(3),
                 GpuIdleSampleInterval = TimeSpan.FromMilliseconds(1),
                 CandidateStartTimeout = TimeSpan.FromSeconds(10),
+                MemorySettleTimeout = settle ?? TimeSpan.FromSeconds(5),
             },
             NullLogger<ModelJobService>.Instance,
             new ContainerNetworkTargets(),
@@ -369,12 +371,235 @@ public sealed class ModelJobServiceTests : IDisposable
         await h.Jobs.WhenIdleAsync().WaitAsync(ct);
 
         var job = Assert.Single(await h.Store.ScenarioJobsAsync(ct));
-        Assert.Equal("Partial", job.Evaluation);
+        Assert.Equal("Failed", job.Evaluation); // its only deployment never started
         Assert.Equal("Verified", job.Restoration);
+        var outcome = Assert.Single(job.Outcomes!);
+        Assert.Equal("Failed", outcome.State);
+        Assert.Contains("out of memory", outcome.Reason, StringComparison.OrdinalIgnoreCase);
         var execution = Assert.Single(await h.Store.ScenarioExecutionsAsync(ct));
         Assert.Contains("out of memory", Assert.Single(execution.Trials).Error, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(ModelState.Ready, (await h.Cluster.GetStatusAsync(victim.Id, ct)).State);
         Assert.Equal(ModelState.Stopped, (await h.Cluster.GetStatusAsync(target.Id, ct)).State);
+    }
+
+    /// <summary>
+    /// A node with <paramref name="capacity"/> GiB whose memory reading lags: for the first two fit checks after each
+    /// stop it still returns the sample taken while the stopped deployment was loaded (<paramref name="loadedFree"/> GiB
+    /// free), as the 2 s telemetry does.
+    /// </summary>
+    private static Func<string, NodeFitRequest, CancellationToken, Task<NodeFitResult?>> LaggingNode(Func<Harness> harness, double capacity, double loadedFree,
+        Func<double, double>? afterStop = null)
+    {
+        int seenStops = 0, lag = 0;
+        (double Free, DateTimeOffset At) reading = (capacity, DateTimeOffset.UtcNow);
+        return async (node, request, ct) =>
+        {
+            var cluster = harness().Cluster;
+            double loaded = (await cluster.ListStatusAsync(ct)).Where(s => s.State != ModelState.Stopped)
+                .Sum(s => cluster.CurrentDefinition(s.Id)!.MemoryBudgetGiB);
+            if (cluster.Stops.Count != seenStops)
+            {
+                seenStops = cluster.Stops.Count;
+                lag = 2;
+                reading = (loadedFree, DateTimeOffset.UtcNow.AddSeconds(-1));
+            }
+            if (lag > 0) lag--;
+            else
+            {
+                double free = capacity - loaded;
+                reading = (seenStops > 0 && afterStop is not null ? afterStop(free) : free, DateTimeOffset.UtcNow);
+            }
+            double need = request.Definition!.MemoryBudgetGiB;
+            return new NodeFitResult
+            {
+                NodeId = node, Model = MemoryModel.Unified, FreeGiB = reading.Free, NeedGiB = need, Fits = reading.Free >= need,
+                FitsPhysicalCapacity = true, Message = $"needs {need} GiB, {reading.Free} GiB free", MeasuredAt = reading.At
+            };
+        };
+    }
+
+    [Fact]
+    public async Task ScenarioJobWaitsForMemoryAfterAnUnloadBeforeStartingTheNextDeployment()
+    {
+        Harness? harness = null;
+        var h = harness = Create(fit: LaggingNode(() => harness!, capacity: 60, loadedFree: 16));
+        var ct = TestContext.Current.CancellationToken;
+        var first = Saved with { Id = "a-first", ServedName = "First", Placement = new ModelPlacement("node-a"), MaxModelLen = 4096 };
+        var second = first with { Id = "b-second", ServedName = "Second" };
+        h.Registry.Add(first).Add(second);
+        h.Cluster.Stops.Clear();
+        await h.Cluster.StopAsync(Saved.Id, ct);
+        h.Cluster.Stops.Clear();
+        h.Cluster.LaunchThrows = model => h.Cluster.ListStatusAsync(ct).Result.Any(s => s.Id != model.Id && s.State != ModelState.Stopped)
+            ? new InvalidOperationException("Two deployments were loaded at once.") : null;
+        var revision = await h.Store.SaveRevisionAsync(null, "First", "First task", "One", ct);
+
+        await h.Jobs.QueueScenarioPlanAsync(new ScenarioPlan([revision.Revision], [first.Id, second.Id], [4096], 1, false), [], ct);
+        await h.Jobs.WhenIdleAsync().WaitAsync(ct);
+
+        var job = Assert.Single(await h.Store.ScenarioJobsAsync(ct));
+        Assert.Equal("Completed", job.Evaluation);
+        Assert.Null(job.Note);
+        Assert.Equal(["Completed", "Completed"], job.Outcomes!.Select(o => o.State));
+        Assert.Equal([first.Id, second.Id], h.Cluster.Launches.Select(l => l.Definition.Id));
+        Assert.Equal([first.Id, second.Id], h.Suite.ScenarioTargets);
+    }
+
+    [Fact]
+    public async Task ScenarioJobRecordsADeploymentThatHasNoRoomAndRunsTheRest()
+    {
+        Harness? harness = null;
+        // After the first unload the node only ever reports 16 GiB free: too little for the second deployment, enough for the third.
+        var h = harness = Create(fit: LaggingNode(() => harness!, capacity: 60, loadedFree: 16, afterStop: _ => 16), settle: TimeSpan.FromMilliseconds(40));
+        var ct = TestContext.Current.CancellationToken;
+        var first = Saved with { Id = "a-first", ServedName = "First", Placement = new ModelPlacement("node-a"), MaxModelLen = 4096 };
+        var second = first with { Id = "b-second", ServedName = "Second" };
+        var third = first with { Id = "c-third", ServedName = "Third", MemoryBudgetGiB = 10 };
+        h.Registry.Add(first).Add(second).Add(third);
+        await h.Cluster.StopAsync(Saved.Id, ct);
+        h.Cluster.Stops.Clear();
+        var revision = await h.Store.SaveRevisionAsync(null, "First", "First task", "One", ct);
+
+        await h.Jobs.QueueScenarioPlanAsync(new ScenarioPlan([revision.Revision], [first.Id, second.Id, third.Id], [4096], 1, false), [], ct);
+        await h.Jobs.WhenIdleAsync().WaitAsync(ct);
+
+        var job = Assert.Single(await h.Store.ScenarioJobsAsync(ct));
+        Assert.Equal("Partial", job.Evaluation);
+        Assert.Equal("Verified", job.Restoration);
+        Assert.Equal("1 of 3 deployments did not complete: Second.", job.Note);
+        Assert.Equal(["Completed", "Failed", "Completed"], job.Outcomes!.Select(o => o.State));
+        var blocked = job.Outcomes![1];
+        Assert.Contains("cannot free enough memory for Second", blocked.Reason, StringComparison.Ordinal);
+        Assert.Contains("needs 44 GiB, 16 GiB free (memory reading from", blocked.Reason, StringComparison.Ordinal);
+        Assert.Contains("Nothing was loaded for Second", blocked.Next, StringComparison.Ordinal);
+        Assert.Equal([first.Id, third.Id], h.Cluster.Launches.Select(l => l.Definition.Id));
+        Assert.Equal([first.Id, third.Id], h.Suite.ScenarioTargets);
+    }
+
+    [Fact]
+    public async Task ScenarioJobRemovesADeploymentThatFailsToStartAndRunsTheRest()
+    {
+        var h = Create(free: 120);
+        var ct = TestContext.Current.CancellationToken;
+        var first = Saved with { Id = "a-first", ServedName = "First", Placement = new ModelPlacement("node-a"), MaxModelLen = 4096 };
+        var second = first with { Id = "b-second", ServedName = "Second" };
+        var third = first with { Id = "c-third", ServedName = "Third" };
+        h.Registry.Add(first).Add(second).Add(third);
+        await h.Cluster.StopAsync(Saved.Id, ct);
+        h.Cluster.Stops.Clear();
+        h.Cluster.FailWith = model => model.Id == second.Id ? "CUDA out of memory" : null;
+        h.Cluster.LaunchThrows = model => h.Cluster.ListStatusAsync(ct).Result.Any(s => s.Id != model.Id && s.State != ModelState.Stopped)
+            ? new InvalidOperationException("Two deployments were loaded at once.") : null;
+        var a = await h.Store.SaveRevisionAsync(null, "First", "First task", "One", ct);
+        var b = await h.Store.SaveRevisionAsync(null, "Second", "Second task", "Two", ct);
+
+        var id = await h.Jobs.QueueScenarioPlanAsync(new ScenarioPlan([a.Revision, b.Revision], [first.Id, second.Id, third.Id], [4096], 1, false), [], ct);
+        await h.Jobs.WhenIdleAsync().WaitAsync(ct);
+
+        var job = Assert.Single(await h.Store.ScenarioJobsAsync(ct));
+        Assert.Equal("Partial", job.Evaluation);
+        Assert.Equal("Verified", job.Restoration);
+        Assert.Equal(["Completed", "Failed", "Completed"], job.Outcomes!.Select(o => o.State));
+        Assert.Contains("CUDA out of memory", job.Outcomes![1].Reason, StringComparison.Ordinal);
+        Assert.Contains("Check the log of Second", job.Outcomes![1].Next, StringComparison.Ordinal);
+        // The failed start is tried once, removed, and the scenarios that could only repeat it are left unrun.
+        Assert.Single(h.Cluster.Launches, l => l.Definition.Id == second.Id);
+        Assert.Contains(second.Id, h.Cluster.Stops);
+        Assert.Equal(ModelState.Stopped, (await h.Cluster.GetStatusAsync(second.Id, ct)).State);
+        Assert.Equal([first.Id, first.Id, third.Id, third.Id], h.Suite.ScenarioTargets);
+        Assert.Equal(5, (await h.Store.ScenarioExecutionsAsync(ct)).Count(r => r.JobId == id));
+    }
+
+    [Fact]
+    public async Task AContextWindowThatFailsToStartIsNotStartedAgainAndTheOtherWindowsStillRun()
+    {
+        var h = Create(free: 120);
+        var ct = TestContext.Current.CancellationToken;
+        var target = Saved with { Id = "a-target", ServedName = "Target", Placement = new ModelPlacement("node-a") };
+        h.Registry.Add(target);
+        await h.Cluster.StopAsync(Saved.Id, ct);
+        h.Cluster.Stops.Clear();
+        h.Cluster.FailWith = model => model.MaxModelLen == 8192 ? "CUDA out of memory" : null;
+        var a = await h.Store.SaveRevisionAsync(null, "First", "First task", "One", ct);
+        var b = await h.Store.SaveRevisionAsync(null, "Second", "Second task", "Two", ct);
+
+        await h.Jobs.QueueScenarioPlanAsync(new ScenarioPlan([a.Revision, b.Revision], [target.Id], [4096, 8192], 1, false), [], ct);
+        await h.Jobs.WhenIdleAsync().WaitAsync(ct);
+
+        var job = Assert.Single(await h.Store.ScenarioJobsAsync(ct));
+        Assert.Equal("Partial", job.Evaluation);
+        Assert.Equal("Partial", Assert.Single(job.Outcomes!).State);
+        // The second scenario relaunches at 4096 over the failed 8192 start and does not try 8192 again.
+        Assert.Equal([4096, 8192, 4096], h.Cluster.Launches.Select(l => l.Definition.MaxModelLen));
+        Assert.Equal([target.Id, target.Id], h.Suite.ScenarioTargets);
+        Assert.Equal(ModelState.Stopped, (await h.Cluster.GetStatusAsync(target.Id, ct)).State);
+    }
+
+    [Fact]
+    public async Task ANodeThatCannotStartIsRecordedAndTheJobRunsTheNextNode()
+    {
+        int checksOnA = 0;
+        // node-a has room when the plan is queued and none when the job reaches it; node-b always has room.
+        var h = Create(fit: (node, request, _) =>
+        {
+            double free = node == "node-a" && ++checksOnA > 1 ? 5 : 120;
+            return Task.FromResult<NodeFitResult?>(new()
+            {
+                NodeId = node, Model = MemoryModel.Unified, FreeGiB = free, NeedGiB = request.Definition!.MemoryBudgetGiB,
+                Fits = free >= request.Definition.MemoryBudgetGiB, FitsPhysicalCapacity = true, Message = $"{free} GiB free"
+            });
+        });
+        var ct = TestContext.Current.CancellationToken;
+        var onA = Saved with { Id = "on-a", ServedName = "On A", Placement = new ModelPlacement("node-a"), MaxModelLen = 4096 };
+        var onB = onA with { Id = "on-b", ServedName = "On B", Placement = new ModelPlacement("node-b") };
+        h.Registry.Add(onA).Add(onB);
+        await h.Cluster.StopAsync(Saved.Id, ct);
+        h.Cluster.Stops.Clear();
+        var revision = await h.Store.SaveRevisionAsync(null, "First", "First task", "One", ct);
+
+        await h.Jobs.QueueScenarioPlanAsync(new ScenarioPlan([revision.Revision], [onA.Id, onB.Id], [4096], 1, false), [], ct);
+        await h.Jobs.WhenIdleAsync().WaitAsync(ct);
+
+        var job = Assert.Single(await h.Store.ScenarioJobsAsync(ct));
+        Assert.Equal("Partial", job.Evaluation);
+        Assert.Equal("1 of 2 deployments did not complete: On A.", job.Note);
+        Assert.Equal(["Failed", "Completed"], job.Outcomes!.Select(o => o.State));
+        Assert.Contains("could not start on node-a", job.Outcomes![0].Reason, StringComparison.Ordinal);
+        Assert.Contains("5 GiB free", job.Outcomes![0].Reason, StringComparison.Ordinal);
+        Assert.Equal([onB.Id], h.Cluster.Launches.Select(l => l.Definition.Id));
+        Assert.Equal([onB.Id], h.Suite.ScenarioTargets);
+    }
+
+    [Fact]
+    public async Task CancellingWhileAScenarioJobWaitsForMemoryStopsItCleanly()
+    {
+        Harness? harness = null;
+        var waiting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var lagging = LaggingNode(() => harness!, capacity: 60, loadedFree: 16, afterStop: _ => 16);
+        var h = harness = Create(settle: TimeSpan.FromMinutes(5), fit: async (node, request, ct) =>
+        {
+            if (harness!.Cluster.Stops.Count > 0) waiting.TrySetResult();
+            return await lagging(node, request, ct);
+        });
+        var ct = TestContext.Current.CancellationToken;
+        var first = Saved with { Id = "a-first", ServedName = "First", Placement = new ModelPlacement("node-a"), MaxModelLen = 4096 };
+        var second = first with { Id = "b-second", ServedName = "Second" };
+        h.Registry.Add(first).Add(second);
+        await h.Cluster.StopAsync(Saved.Id, ct);
+        h.Cluster.Stops.Clear();
+        var revision = await h.Store.SaveRevisionAsync(null, "First", "First task", "One", ct);
+
+        var id = await h.Jobs.QueueScenarioPlanAsync(new ScenarioPlan([revision.Revision], [first.Id, second.Id], [4096], 1, false), [], ct);
+        await waiting.Task.WaitAsync(ct);
+        Assert.True(h.Jobs.CancelScenarioPlan(id));
+        await h.Jobs.WhenIdleAsync().WaitAsync(ct);
+
+        var job = Assert.Single(await h.Store.ScenarioJobsAsync(ct));
+        Assert.Equal("Cancelled", job.Evaluation);
+        Assert.Equal("Verified", job.Restoration);
+        Assert.Equal("Completed", Assert.Single(job.Outcomes!).State);
+        Assert.Equal([first.Id], h.Cluster.Launches.Select(l => l.Definition.Id));
+        Assert.All(await h.Cluster.ListStatusAsync(ct), status => Assert.Equal(ModelState.Stopped, status.State));
     }
 
     [Fact]

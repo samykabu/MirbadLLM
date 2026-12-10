@@ -534,6 +534,31 @@ public sealed class JobResultsTests : IDisposable
     }
 
     [Fact]
+    public async Task The_page_says_which_deployment_did_not_complete_and_why()
+    {
+        using var ctx = Page(out var store);
+        var job = Job("Partial", "Verified") with
+        {
+            Note = "1 of 2 deployments did not complete: Beta 8B.",
+            Outcomes =
+            [
+                new("alpha", "Alpha 8B", "Completed"),
+                new("beta", "Beta 8B", "Failed", "No room for Beta 8B: needs 94 GiB, 20 GiB free.", "Nothing was loaded for Beta 8B."),
+            ],
+        };
+        await store.SaveScenarioJobAsync(job);
+
+        var page = ctx.Render<JobResults>();
+        page.WaitForAssertion(() => Assert.NotNull(page.Find("[data-testid=job-model-outcomes]")));
+        var outcomes = page.Find("[data-testid=job-model-outcomes]");
+        Assert.Equal("alert", outcomes.GetAttribute("role"));
+        var item = Assert.Single(outcomes.QuerySelectorAll("li")); // the deployment that completed is not listed
+        Assert.Contains("Beta 8B: failed.", item.TextContent, StringComparison.Ordinal);
+        Assert.Contains("needs 94 GiB, 20 GiB free.", item.TextContent, StringComparison.Ordinal);
+        Assert.Contains("Nothing was loaded for Beta 8B.", item.TextContent, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task The_page_drills_from_job_to_trial_with_saved_values_and_keeps_standalone_history()
     {
         using var ctx = Page(out var store);

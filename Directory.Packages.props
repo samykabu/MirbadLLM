@@ -5,6 +5,8 @@
     <PackageVersion Include="xunit.v3" Version="4.0.1" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.0" />
     <PackageVersion Include="bunit" Version="2.11.3" />
+    <!-- Pulled in by bunit; pinned past GHSA-rqwp-67g9-2w53 (fixed in 10.0.16). Drop once bunit references a fixed version. -->
+    <PackageVersion Include="Microsoft.Extensions.Validation" Version="10.0.16" />
     <PackageVersion Include="ModelContextProtocol.AspNetCore" Version="2.4.0" />
   </ItemGroup>
   <ItemGroup>

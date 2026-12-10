@@ -24,6 +24,9 @@ public sealed class ModelJobOptions
     /// <summary>How long a tuning candidate may take to become Ready. Null = 1.5 × <see cref="MirbadLLMOptions.StartupTimeout"/>.</summary>
     public TimeSpan? CandidateStartTimeout { get; set; }
 
+    /// <summary>Tests shrink the wait for memory after a scenario unload. Null = <see cref="JobOptions.ScenarioMemorySettleTimeout"/>.</summary>
+    public TimeSpan? MemorySettleTimeout { get; set; }
+
     /// <summary>Used for estimates until a benchmark of the model has been measured.</summary>
     public TimeSpan DefaultBenchmarkDuration { get; set; } = TimeSpan.FromMinutes(4);
 
@@ -152,6 +155,8 @@ public sealed partial class ModelJobService(
     private readonly bool _allowScenarioPauses = limits?.AllowScenarioPauses ?? true;
     private readonly TimeSpan _scenarioStartupTimeout = jobOptions.CandidateStartTimeout ??
         (limits?.ScenarioStartupTimeout is { } configured && configured > TimeSpan.Zero ? configured : TimeSpan.FromHours(1));
+    private readonly TimeSpan _scenarioMemorySettle = jobOptions.MemorySettleTimeout ??
+        (limits?.ScenarioMemorySettleTimeout is { } settle && settle > TimeSpan.Zero ? settle : TimeSpan.FromSeconds(120));
     private readonly int _maxConcurrent = Math.Max(1, (limits ?? new JobOptions()).MaxConcurrent);
     private readonly string _bootstrapNodeId = string.IsNullOrEmpty(bootstrapNodeId) ? RegistryMigrationOptions.DefaultBootstrapNodeId : bootstrapNodeId;
     private readonly Lock _gate = new();

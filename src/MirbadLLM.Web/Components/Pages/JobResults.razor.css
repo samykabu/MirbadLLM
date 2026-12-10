@@ -96,3 +96,6 @@
     .job-tracks { min-width: 0; gap: var(--ss-sp-2) var(--ss-sp-3); }
     .job-track ol { flex-wrap: wrap; }
 }
+
+.job-outcomes { margin: .5rem 0 0; padding-left: 1.1rem; }
+.job-outcomes li + li { margin-top: .35rem; }
