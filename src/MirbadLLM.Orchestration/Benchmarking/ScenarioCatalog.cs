@@ -61,7 +61,7 @@ internal sealed record ScenarioCatalog(Guid Revision, string Title, string Descr
         if (this == Game) return null;
         try
         {
-            using var doc = JsonDocument.Parse(output);
+            using var doc = ParseAnswer(output);
             var root = doc.RootElement;
             if (this == Ledger)
             {
@@ -98,6 +98,33 @@ internal sealed record ScenarioCatalog(Guid Revision, string Title, string Descr
             return $"{correct}/6 predictions · {reasoning}/4 rule and evidence";
         }
         catch (JsonException) { return "0 · invalid JSON"; }
+    }
+
+    private static JsonDocument ParseAnswer(string output)
+    {
+        try { return JsonDocument.Parse(output); }
+        catch (JsonException)
+        {
+            // Accept one fenced answer with optional commentary. Multiple answers are ambiguous.
+            using var reader = new StringReader(output);
+            var body = new StringBuilder();
+            bool opened = false, closed = false;
+            while (reader.ReadLine() is { } line)
+            {
+                var marker = line.Trim();
+                if (!marker.StartsWith("```", StringComparison.Ordinal))
+                {
+                    if (opened && !closed) body.AppendLine(line);
+                }
+                else if (!opened && (marker == "```" || marker.Equals("```json", StringComparison.OrdinalIgnoreCase)))
+                    opened = true;
+                else if (opened && !closed && marker == "```")
+                    closed = true;
+                else throw;
+            }
+            if (!closed) throw;
+            return JsonDocument.Parse(body.ToString());
+        }
     }
 
     private static JsonElement Value(JsonElement obj, string name) =>

@@ -46,6 +46,19 @@ public sealed class ScenarioCatalogTests
     }
 
     [Fact]
+    public void ScoresOneFencedAnswerWithCommentary()
+    {
+        var ledger = ScenarioCatalog.All[1];
+        const string answer = """[{"order_id":"O-03","issue":"missing","delta_sar":-80}]""";
+        string wrapped = $"My analysis\r\n```JSON\r\n{answer}\r\n```\r\nDone.";
+        Assert.Equal(ledger.Grade(answer), ledger.Grade(wrapped));
+        Assert.Equal(ledger.Grade(answer), ledger.Grade($"```\n{answer}\n```"));
+        Assert.Equal("0 · invalid JSON", ledger.Grade(wrapped + "\n" + wrapped));
+        Assert.Equal("0 · invalid JSON", ledger.Grade($"```json\n{answer}"));
+        Assert.Equal("0 · invalid JSON", ledger.Grade("```json\n[broken]\n```"));
+    }
+
+    [Fact]
     public void ScoresFollowTheApprovedKeys()
     {
         var presets = ScenarioCatalog.All;
