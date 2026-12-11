@@ -50,7 +50,7 @@
                 <ChildContent>
                     <KeyValues>
                         <KeyValue Label="Served name">example-8b-instruct</KeyValue>
-                        <KeyValue Label="Node"><a href="@NodeHref("node-a")">node-a</a></KeyValue>
+                        <KeyValue Label="Node"><a href="@ObjectLinks.Node("node-a")">node-a</a></KeyValue>
                         <KeyValue Label="Budget" Numeric="true">24.0 GiB</KeyValue>
                         <KeyValue Label="Context" Numeric="true">32,768 tokens</KeyValue>
                     </KeyValues>
@@ -163,12 +163,12 @@
                                         @foreach (var m in Models.Take(2))
                                         {
                                             <tr>
-                                                <td><a class="c-name" href="@ModelHref(m.Id)">@m.Served</a><span class="c-sub">@m.Id</span></td>
+                                                <td><a class="c-name" href="@ObjectLinks.Model(m.Id)">@m.Served</a><span class="c-sub">@m.Id</span></td>
                                                 <td>@m.Node<span class="c-sub">unified · @m.Runtime</span></td>
                                                 <td><StateBadge Text="Unknown" Tone="Tone.Idle" Icon="info" /><span class="c-sub">Ready at 14:02</span></td>
                                                 <td class="c-r">@m.Budget</td>
                                                 <td class="c-r">@m.Context</td>
-                                                <td class="c-act"><div class="c-btns"><ActionButton Small="true" Icon="play" DisabledReason="Needs a state reading">Start</ActionButton><ActionButton Small="true" Href="@($"models/{m.Id}/settings")">Settings</ActionButton></div></td>
+                                                <td class="c-act"><div class="c-btns"><ActionButton Small="true" Icon="play" DisabledReason="Needs a state reading">Start</ActionButton><ActionButton Small="true" Href="@ObjectLinks.ModelSettings(m.Id)">Settings</ActionButton></div></td>
                                             </tr>
                                         }
                                     </tbody>
@@ -201,9 +201,9 @@
                                         @foreach (var m in rows)
                                         {
                                             <tr class="@(m.State == ModelState.Failed ? "c-bad" : null)" data-testid="@($"kit-row-{m.Id}")">
-                                                <td><a class="c-name" href="@ModelHref(m.Id)"><span class="c-dot8 @m.Colour"></span> @m.Served</a><span class="c-sub">@m.Id · @string.Join(", ", m.Tags)</span></td>
+                                                <td><a class="c-name" href="@ObjectLinks.Model(m.Id)"><span class="c-dot8 @m.Colour"></span> @m.Served</a><span class="c-sub">@m.Id · @string.Join(", ", m.Tags)</span></td>
                                                 <td class="c-p2">
-                                                    <a href="@NodeHref(m.Node)">@m.Node</a>@(m.Gpu is null ? "" : $" · {m.Gpu}")<span class="c-sub">@m.Runtime · @if (m.NodeDegraded)
+                                                    <a href="@ObjectLinks.Node(m.Node)">@m.Node</a>@(m.Gpu is null ? "" : $" · {m.Gpu}")<span class="c-sub">@m.Runtime · @if (m.NodeDegraded)
                                                         {
                                                             <span class="c-warn-t">Degraded</span>
                                                         }
@@ -256,7 +256,7 @@
                                                     <div class="c-btns">
                                                         @if (m.State == ModelState.Failed)
                                                         {
-                                                            <ActionButton Small="true" Kind="ButtonKind.Primary" Href="@ModelHref(m.Id)">Fix</ActionButton>
+                                                            <ActionButton Small="true" Kind="ButtonKind.Primary" Href="@ObjectLinks.Model(m.Id)">Fix</ActionButton>
                                                         }
                                                         else if (m.State == ModelState.Stopped)
                                                         {
@@ -267,8 +267,8 @@
                                                             <ActionButton Small="true" Icon="stop" OnClick="@(() => AskStop(m))" aria-haspopup="dialog" TestId="@($"kit-stop-{m.Id}")">Stop</ActionButton>
                                                         }
                                                         <RowMenu Id="@($"kit-{m.Id}")" Label="@($"More actions for {m.Served}")" TestId="@($"kit-more-{m.Id}")">
-                                                            <a role="menuitem" tabindex="-1" href="@($"models/{m.Id}/logs")"><Icon Name="logs" />Logs</a>
-                                                            <a role="menuitem" tabindex="-1" href="@($"models/{m.Id}/settings")"><Icon Name="edit" />Settings</a>
+                                                            <a role="menuitem" tabindex="-1" href="@ObjectLinks.ModelLogs(m.Id)"><Icon Name="logs" />Logs</a>
+                                                            <a role="menuitem" tabindex="-1" href="@ObjectLinks.ModelSettings(m.Id)"><Icon Name="edit" />Settings</a>
                                                             @if (m.State == ModelState.Ready)
                                                             {
                                                                 <button type="button" role="menuitem" tabindex="-1" @onclick="() => AskRestart(m)"><Icon Name="restart" />Restart…</button>
@@ -333,8 +333,8 @@
     private static readonly Sample[] Models =
     [
         new("vision-12b", "example-vision-12b", ["vision", "chat"], "node-b", "GPU 1", true, "llama.cpp", ModelState.Failed, "4 min ago", "9.6", "16,384", null, "", null, "", "", "", "", false, "c-c3", 0),
-        new("example-8b", "example-8b-instruct", ["chat", "reasoning", "tool calling"], "node-a", null, false, "vLLM", ModelState.Ready, "up 2 d 4 h", "24.0", "32,768", 31, "MTP × 1", "48.2", "tok/s", "M0 18 L10 16 L20 17 L30 12 L40 14 L50 9 L60 11 L70 8 L80 10 L90 7 L100 9", "12,408", "0.4 %", false, "c-c1", 1, NoteLink: ("tuning found +7.4 %", "models/example-8b/tune")),
-        new("coder-30b", "example-coder-30b", ["code", "tool calling"], "node-a", null, false, "vLLM", ModelState.Ready, "up 9 h · restart pending", "42.0", "65,536", 64, "Off", "61.7", "tok/s", "M0 12 L10 14 L20 10 L30 9 L40 13 L50 8 L60 7 L70 9 L80 6 L90 8 L100 5", "31,092", "6.0 %", true, "c-c2", 1, NoteLink: ("Apply…", "models/coder-30b/settings")),
+        new("example-8b", "example-8b-instruct", ["chat", "reasoning", "tool calling"], "node-a", null, false, "vLLM", ModelState.Ready, "up 2 d 4 h", "24.0", "32,768", 31, "MTP × 1", "48.2", "tok/s", "M0 18 L10 16 L20 17 L30 12 L40 14 L50 9 L60 11 L70 8 L80 10 L90 7 L100 9", "12,408", "0.4 %", false, "c-c1", 1, NoteLink: ("tuning found +7.4 %", ObjectLinks.ModelTune("example-8b"))),
+        new("coder-30b", "example-coder-30b", ["code", "tool calling"], "node-a", null, false, "vLLM", ModelState.Ready, "up 9 h · restart pending", "42.0", "65,536", 64, "Off", "61.7", "tok/s", "M0 12 L10 14 L20 10 L30 9 L40 13 L50 8 L60 7 L70 9 L80 6 L90 8 L100 5", "31,092", "6.0 %", true, "c-c2", 1, NoteLink: ("Apply…", ObjectLinks.ModelSettings("coder-30b"))),
         new("planner-3b", "example-planner-3b", ["planner"], "node-a", null, false, "SGLang", ModelState.Starting, "loading weights · 2–5 min", "10.0", "16,384", null, "", null, "", "", "", "", false, "c-c4", 1),
         new("embed-small", "example-embed-small", ["embedding"], "node-b", "GPU 0", true, "llama.cpp", ModelState.Ready, "up 6 h", "2.5", "8,192", null, "Off", "1,840", "input tok/s", "M0 22 L10 20 L20 21 L30 15 L40 18 L50 20 L60 14 L70 16 L80 19 L90 15 L100 17", "88,210", "0.1 %", false, "c-c5", 1, KvMissing: "not reported"),
         new("chat-4b-mlx", "example-4b-mlx", ["chat"], "node-c", null, false, "MLX", ModelState.Stopped, "on request · idle stop 30 min", "6.0", "8,192", null, "Off", null, "", "", "2,113", "0.0 %", false, "c-c6", 2),
@@ -461,8 +461,4 @@
         await Task.Delay(150);
         return Outcome.Fail($"Restart refused: {_target!.Node} did not answer within 10 s. {_target.Served} keeps running with its current settings.");
     }
-
-    private static string ModelHref(string id) => $"models/{Uri.EscapeDataString(id)}/overview";
-
-    private static string NodeHref(string id) => $"nodes/{Uri.EscapeDataString(id)}";
 }
