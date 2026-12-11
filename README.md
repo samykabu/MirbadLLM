@@ -330,6 +330,10 @@ print(reply.choices[0].message.content)
 A model tagged Reasoning also answers as `<served-name>-nothink`, the same model with thinking switched off. Clients that can
 send extra body fields can instead set `"chat_template_kwargs": {"enable_thinking": false}` per request.
 
+A client you do not want to reconfigure for every model can send a stable name instead, such as `home`. On **Models**
+you give that name an ordered list of models: the first Ready one answers, or requests are spread over the Ready
+ones. See [Stable names](docs/configuration.md#stable-names).
+
 A client that only speaks Ollama's API uses the same host and port without `/v1`:
 
 ```bash
