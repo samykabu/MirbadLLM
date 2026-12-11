@@ -193,6 +193,11 @@ builder.Services.AddScoped<LiveDataService>();
 // Option C: the outcomes one browser tab shows at the edge of the page (Components/Ui/Outcome.cs).
 builder.Services.AddScoped<MirbadLLM.Web.Components.Ui.Toasts>();
 builder.Services.AddSingleton<ModelStartService>();
+// Which benchmark jobs need recovery, for the shell's attention count: one cached read of the saved jobs for every tab.
+builder.Services.AddSingleton(sp => new JobRecoveryWatch(
+    sp.GetRequiredService<MirbadLLM.Orchestration.Benchmarking.BenchmarkStore>(),
+    sp.GetRequiredService<MirbadLLM.Orchestration.Benchmarking.ModelJobService>(),
+    sp.GetService<TimeProvider>()));
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddMcpServer(options => options.ServerInstructions = MirbadMcpTools.PlanningGuide)
     .WithHttpTransport(options => options.SessionMode = HttpServerSessionMode.Stateless)

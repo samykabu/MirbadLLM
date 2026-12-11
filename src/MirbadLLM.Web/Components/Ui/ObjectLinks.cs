@@ -1,0 +1,84 @@
+using MirbadLLM.Core;
+using MirbadLLM.Orchestration.Benchmarking;
+
+namespace MirbadLLM.Web.Components.Ui;
+
+/// <summary>
+/// The address of each kind of object, in one place (redesign changes.md 0.2, review XC-02): a model name opens the
+/// model's Overview, a node name opens the node, a job opens its Evidence Board, a run opens its saved runs. Every
+/// component builds its links here, so a destination changes in one place.
+/// <para>Addresses are relative (no leading slash): the pages are served under <c>&lt;base href="/"&gt;</c>. Ids are
+/// escaped with <see cref="Uri.EscapeDataString(string)"/>.</para>
+/// </summary>
+public static class ObjectLinks
+{
+    /// <summary>The Restore tab of Backup &amp; restore, where a running restore shows.</summary>
+    public const string Restore = "backup?tab=restore";
+
+    /// <summary>A model: its Overview. This is where a model's name leads from every page.</summary>
+    public static string Model(string id) => $"models/{Escape(id)}/overview";
+
+    /// <summary>A model's Settings (the editor).</summary>
+    public static string ModelSettings(string id) => $"models/{Escape(id)}";
+
+    /// <summary>A model's Logs.</summary>
+    public static string ModelLogs(string id) => $"models/{Escape(id)}/logs";
+
+    /// <summary>A model's Benchmark page.</summary>
+    public static string ModelBenchmark(string id) => $"models/{Escape(id)}/benchmark";
+
+    /// <summary>A model's Tune page.</summary>
+    public static string ModelTune(string id) => $"models/{Escape(id)}/tune";
+
+    /// <summary>The page that shows a benchmark or tuning job running on a model: Tune for tuning, else Benchmark.</summary>
+    public static string ModelJob(string id, bool tuning) => tuning ? ModelTune(id) : ModelBenchmark(id);
+
+    /// <summary>A node.</summary>
+    public static string Node(string id) => $"nodes/{Escape(id)}";
+
+    /// <summary>A job: its Evidence Board. <paramref name="key"/> is the job's key there (the job id in "N" format).</summary>
+    public static string Job(string key) => $"jobs?job={Escape(key)}";
+
+    /// <summary>A job: its Evidence Board.</summary>
+    public static string Job(Guid id) => Job(id.ToString("N"));
+
+    /// <summary>The saved runs of one model.</summary>
+    public static string SavedRuns(string modelId) => $"benchmark-history/{Escape(modelId)}";
+
+    /// <summary>
+    /// A saved benchmark or tuning run. Today the closest address is the saved runs of the run's model; the run id is
+    /// taken now so that callers do not change when it joins the address (owner decision, phase 4).
+    /// </summary>
+    public static string Run(string modelId, string runId)
+    {
+        ArgumentNullException.ThrowIfNull(runId);
+        return SavedRuns(modelId);
+    }
+
+    /// <summary>
+    /// Where the "paused" notice of a maintenance window leads: the Restore tab for a restore (it has no model), the
+    /// job's Evidence Board for a scenario job waiting on its serving restoration, else the model's Tune or Benchmark
+    /// page, which shows the running job.
+    /// </summary>
+    public static string Paused(MaintenanceState window)
+    {
+        ArgumentNullException.ThrowIfNull(window);
+        if (string.Equals(window.JobKind, MaintenanceJobKinds.Restore, StringComparison.Ordinal))
+        {
+            return Restore;
+        }
+
+        if (window.JobId.StartsWith(ModelJobService.ScenarioRecoveryWindowPrefix, StringComparison.Ordinal))
+        {
+            return Job(window.JobId[ModelJobService.ScenarioRecoveryWindowPrefix.Length..]);
+        }
+
+        return ModelJob(window.ModelId, string.Equals(window.JobKind, MaintenanceJobKinds.Tuning, StringComparison.Ordinal));
+    }
+
+    private static string Escape(string id)
+    {
+        ArgumentNullException.ThrowIfNull(id);
+        return Uri.EscapeDataString(id);
+    }
+}
