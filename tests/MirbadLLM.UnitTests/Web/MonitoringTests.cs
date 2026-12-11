@@ -8,7 +8,7 @@ namespace MirbadLLM.UnitTests.Web;
 
 #pragma warning disable CA1707 // underscore test names read better for these scenarios.
 
-/// <summary>bUnit tests for what the Overview took over from the Monitoring page: the leaderboard and the inline readout
+/// <summary>bUnit tests for what the Overview took over from the Monitoring page: the leaderboard and the readout panel
 /// from a fake <see cref="IMetricsHistory"/>, "—" for null KPIs, empty states, and the "backend not available" fallback.</summary>
 public sealed class MonitoringTests
 {
@@ -35,14 +35,19 @@ public sealed class MonitoringTests
     [Fact]
     public void EmptyHistoryShowsCollectingAndNoModelsEmptyStates()
     {
+        // A model is registered and nothing is Ready (with no model at all the page is the first-run page).
         using var ctx = new Bunit.BunitContext();
-        RegisterBaseFakes(ctx);
+        RegisterBaseFakes(ctx, new FakeModelRegistry([new ModelDefinition { Id = "model-a", ServedName = "Model-A", ModelPath = "checkpoint" }]));
         ctx.Services.AddSingleton<IMetricsHistory>(new FakeMetricsHistory());
 
         var cut = ctx.Render<Dashboard>();
 
-        Assert.NotNull(cut.Find("[data-testid=monitoring-collecting]"));
-        Assert.NotNull(cut.Find("[data-testid=monitoring-no-models]"));
+        var collecting = cut.Find("[data-testid=monitoring-collecting]");
+        Assert.Contains("Collecting the first samples", collecting.TextContent, StringComparison.Ordinal);
+        Assert.NotNull(collecting.QuerySelector("a[href=services]")); // an empty state offers the next step
+        var none = cut.Find("[data-testid=monitoring-no-models]");
+        Assert.Contains("No model is Ready.", none.TextContent, StringComparison.Ordinal);
+        Assert.NotNull(none.QuerySelector("a[href=models]"));
     }
 
     private static ModelKpis MakeKpis() => new(
@@ -76,7 +81,7 @@ public sealed class MonitoringTests
 
         Assert.Contains("Ready", cut.Find("[data-testid=model-row-state-sg]").TextContent, StringComparison.Ordinal);
         Assert.Equal(MirbadLLM.Web.UiFormat.Missing, cut.Find("[data-testid=model-tps-sg]").TextContent.Trim());
-        Assert.Empty(cut.FindAll("[data-testid=model-table-fold]"));
+        Assert.Empty(cut.FindAll("[data-testid=model-table-off]"));
 
         cut.Find("[data-testid=model-row-open-sg]").Click();
         Assert.Contains("SGLang has reported no metrics yet", cut.Find("[data-testid=readout-no-metrics]").TextContent, StringComparison.Ordinal);
@@ -126,7 +131,7 @@ public sealed class MonitoringTests
         Assert.Contains("—", cut.Find("[data-testid=host-gpu-util]").TextContent);
         Assert.Contains("38", cut.Find("[data-testid=host-memory]").TextContent);
         Assert.Equal("—", cut.Find("[data-testid=model-ttft-model-a]").TextContent.Trim());
-        Assert.Contains("no data", cut.Find("[data-testid=model-req-model-a]").TextContent, StringComparison.Ordinal);
+        Assert.Contains("none routed yet", cut.Find("[data-testid=model-req-model-a]").TextContent, StringComparison.Ordinal);
 
         cut.Find("[data-testid=model-row-open-model-a]").Click();
 
@@ -159,16 +164,16 @@ public sealed class MonitoringTests
 
         var cut = ctx.Render<Dashboard>();
 
-        // 2 of 10 failed: amber, with an icon and the word, in the row and in the pulse.
+        // 2 of 10 failed since the master started: amber, with an icon and the word, in the row.
         var req = cut.Find("[data-testid=model-req-model-a]");
         Assert.Contains("10", req.TextContent, StringComparison.Ordinal);
-        Assert.Contains("20% err", req.TextContent, StringComparison.Ordinal);
-        Assert.NotNull(req.QuerySelector(".warn svg"));
-        // The pulse counts the window (default 15 min), not the controller's lifetime.
+        Assert.Contains("20.0 % failed", req.TextContent, StringComparison.Ordinal);
+        Assert.NotNull(req.QuerySelector(".c-warn-t svg"));
+        // The Failed requests tile counts the window (default 15 min), not the master's lifetime, and says so.
         Assert.Equal(TimeSpan.FromMinutes(15), router.LastWindow);
-        Assert.Contains("pulse-warn", cut.Find("[data-testid=pulse-errors]").GetAttribute("class"), StringComparison.Ordinal);
-        Assert.Contains("10%", cut.Find("[data-testid=pulse-errors]").TextContent, StringComparison.Ordinal);
-        Assert.StartsWith("4 of 40 requests that finished in the last 15 min failed.", cut.Find("[data-testid=pulse-errors-fact]").GetAttribute("title"), StringComparison.Ordinal);
+        Assert.Equal("10", cut.Find("[data-testid=kpi-errors-value]").TextContent);
+        Assert.Equal("4 of 40 finished · 15 min", cut.Find("[data-testid=kpi-errors-detail]").TextContent);
+        Assert.Contains("c-warn", cut.Find("[data-testid=kpi-errors-value]").ParentElement!.ClassList);
         Assert.Equal("1", cut.Find("[data-testid=pulse-in-flight]").TextContent);
 
         cut.Find("[data-testid=model-row-open-model-a]").Click();
@@ -211,10 +216,13 @@ public sealed class MonitoringTests
 
         Assert.Contains("Model-A", cut.Find("[data-testid=model-row-model-a]").TextContent, StringComparison.Ordinal);
         Assert.Contains("Model-B", cut.Find("[data-testid=model-row-model-b]").TextContent, StringComparison.Ordinal);
+        // Nothing is open and nothing holds its place: the readout takes no room until a row asks for it.
         Assert.Empty(cut.FindAll("[data-testid^=model-kpis-]"));
-        Assert.NotNull(cut.Find("[data-testid=readout-empty]"));
+        Assert.Empty(cut.FindAll("[data-testid=readout-empty]"));
+        Assert.Equal("true", cut.Find("[data-testid=model-readout]").GetAttribute("aria-hidden"));
+        Assert.Equal("dialog", cut.Find("[data-testid=model-row-open-model-b]").GetAttribute("aria-haspopup"));
 
-        cut.Find("[data-testid=model-row-model-b]").Click();
+        cut.Find("[data-testid=model-row-open-model-b]").Click();
 
         Assert.NotNull(cut.Find("[data-testid=model-kpis-model-b]"));
         Assert.Empty(cut.FindAll("[data-testid=model-kpis-model-a]"));
@@ -230,7 +238,7 @@ public sealed class MonitoringTests
     }
 
     [Fact]
-    public void Readout_IsInlineUnderTheLeaderboard_EscClosesIt_AndFocusGoesBackToTheRow()
+    public void Readout_IsASidePanel_EscClosesIt_AndFocusGoesBackToTheRow()
     {
         using var ctx = ReadyModelContext();
         var cut = ctx.Render<Dashboard>();
@@ -238,7 +246,9 @@ public sealed class MonitoringTests
         cut.Find("[data-testid=model-row-open-model-a]").Click();
 
         var readout = cut.Find("[data-testid=model-readout]");
-        Assert.Equal("section", readout.TagName, ignoreCase: true);
+        Assert.Equal("aside", readout.TagName, ignoreCase: true);
+        Assert.Contains("c-drawer", readout.ClassList);
+        Assert.Contains("c-open", readout.ClassList);
         var heading = cut.Find("#mon-model-a");
         Assert.Equal(heading.Id, readout.GetAttribute("aria-labelledby"));
         Assert.Contains("Model-A", heading.TextContent, StringComparison.Ordinal);
@@ -246,21 +256,25 @@ public sealed class MonitoringTests
         Assert.Contains("Busy", cut.Find("[data-testid=model-state-model-a]").TextContent, StringComparison.Ordinal);
         Assert.NotNull(cut.Find("[data-testid=model-state-model-a] svg"));
         // Stamina: KV headroom is what the cache leaves (42% used); the latency budget has no TTFT to measure.
-        Assert.Contains("58%", cut.Find("[data-testid=stamina-model-a]").TextContent, StringComparison.Ordinal);
-        Assert.Contains("—", cut.Find("[data-testid=stamina-model-a]").TextContent, StringComparison.Ordinal);
+        Assert.Contains("58 % left", cut.Find("[data-testid=stamina-model-a]").TextContent, StringComparison.Ordinal);
+        Assert.Contains("not measured", cut.Find("[data-testid=stamina-model-a]").TextContent, StringComparison.Ordinal);
+        // Its links: the model's logs, benchmark, tune and its own page.
+        Assert.Equal(["models/model-a/logs", "models/model-a/benchmark", "models/model-a/tune", "models/model-a/overview"],
+            readout.QuerySelectorAll("footer a").Select(a => a.GetAttribute("href")));
         // The leaderboard stays above it.
         Assert.NotNull(cut.Find("[data-testid=model-row-model-a]"));
 
         cut.Find("[data-testid=model-readout]").KeyDown(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "Escape" });
 
         Assert.Empty(cut.FindAll("[data-testid=model-kpis-model-a]"));
-        // Focus moved to the readout's heading on open, and back to the row's button on close.
+        // Focus moved into the panel on open, and back to the row's button on close.
         Assert.Equal(2, ctx.JSInterop.Invocations.Count(i => i.Identifier.EndsWith("focus", StringComparison.Ordinal)));
 
         // The close button does the same.
         cut.Find("[data-testid=model-row-open-model-a]").Click();
-        cut.Find("[data-testid=readout-close]").Click();
-        Assert.NotNull(cut.Find("[data-testid=readout-empty]"));
+        cut.Find("[data-testid=model-readout-close]").Click();
+        Assert.Empty(cut.FindAll("[data-testid=model-kpis-model-a]"));
+        Assert.Equal("true", cut.Find("[data-testid=model-readout]").GetAttribute("aria-hidden"));
     }
 
     [Fact]
@@ -286,8 +300,7 @@ public sealed class MonitoringTests
 
         Assert.Contains("Busy", cut.Find("[data-testid=model-row-state-busy-model]").TextContent, StringComparison.Ordinal);
         Assert.Contains("Restart pending", cut.Find("[data-testid=model-row-state-pending-model]").TextContent, StringComparison.Ordinal);
-        Assert.Equal("3 · 0", cut.Find("[data-testid=model-load-busy-model] .num").TextContent);
-        Assert.Equal(3, cut.FindAll("[data-testid=model-load-busy-model] .pip--run").Count);
+        Assert.Equal("3 · 0", cut.Find("[data-testid=model-load-busy-model]").TextContent.Trim());
     }
 
     [Fact]
@@ -321,22 +334,28 @@ public sealed class MonitoringTests
 
         var cut = ctx.Render<Dashboard>();
 
-        Assert.NotNull(cut.Find("[data-testid=readout-empty]"));
+        // Until the first reading the page is its own shape with nothing invented in it.
+        Assert.NotNull(cut.Find("[data-testid=overview-loading]"));
+        Assert.Equal("reading…", cut.Find("[data-testid=overview-reading]").TextContent);
         Assert.Empty(cut.FindAll("[data-testid=model-kpis-model-a]"));
         delayed.Ready.SetResult();
         cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=model-kpis-model-a]")), TimeSpan.FromSeconds(5));
     }
 
     [Fact]
-    public void Rows_KeepTheirOrderOnRefresh_AndReSortOnlyOnAHeaderClick()
+    public void Rows_KeepTheirOrderOnRefresh_AndReSortOnlyWhenTheSortSelectChanges()
     {
         using var ctx = TwoModelContext(out var history);
         var cut = ctx.Render<Dashboard>();
-        string[] Order() => [.. cut.FindAll("tr.m").Select(r => r.GetAttribute("data-testid")!)];
+        string[] Order() => [.. cut.FindAll("tr[data-testid^=model-row-]").Select(r => r.GetAttribute("data-testid")!)];
 
-        // Sorted by tok/s, highest first: A (55.5) before B (10).
+        // Sorted by tok/s, highest first: A (55.5) before B (10). The select holds the keys the column headers had.
         Assert.Equal(["model-row-model-a", "model-row-model-b"], Order());
-        Assert.Equal("descending", cut.Find("[data-testid=model-sort-tps]").ParentElement!.GetAttribute("aria-sort"));
+        var sort = cut.Find("[data-testid=model-sort]");
+        Assert.Equal("Sort the leaderboard", sort.GetAttribute("aria-label"));
+        Assert.Equal(["tps", "tps-asc", "name", "state", "load", "kv", "ttft", "req", "err"], sort.QuerySelectorAll("option").Select(o => o.GetAttribute("value")));
+        Assert.Equal("tps", sort.QuerySelector("option[selected]")!.GetAttribute("value"));
+        Assert.Equal("1", cut.Find("[data-testid=model-rank-model-a]").TextContent);
 
         // B overtakes A; a refresh (here the window change reloads) updates the figures but not the order.
         history.LatestKpis = new Dictionary<string, ModelKpis>
@@ -344,26 +363,31 @@ public sealed class MonitoringTests
             ["model-a"] = MakeKpis() with { Load = MakeKpis().Load with { GenerationTokensPerSecond = 1 } },
             ["model-b"] = MakeKpis() with { Load = MakeKpis().Load with { GenerationTokensPerSecond = 99 } },
         };
-        cut.Find("[data-testid=window-15]").Change(true);
+        cut.Find("[data-testid=window-15]").Click();
         cut.WaitForAssertion(() => Assert.Equal("99", cut.Find("[data-testid=model-tps-model-b]").TextContent.Trim()));
         Assert.Equal(["model-row-model-a", "model-row-model-b"], Order());
 
-        // A header click re-sorts: the same column flips to ascending, again to descending.
-        cut.Find("[data-testid=model-sort-tps]").Click();
-        Assert.Equal("ascending", cut.Find("[data-testid=model-sort-tps]").ParentElement!.GetAttribute("aria-sort"));
+        // Choosing an order re-sorts: slowest first keeps A (1) on top, fastest first puts B (99) there.
+        cut.Find("[data-testid=model-sort]").Change("tps-asc");
         Assert.Equal(["model-row-model-a", "model-row-model-b"], Order());
-        cut.Find("[data-testid=model-sort-tps]").Click();
+        cut.Find("[data-testid=model-sort]").Change("tps");
         Assert.Equal(["model-row-model-b", "model-row-model-a"], Order());
-        Assert.Null(cut.Find("[data-testid=model-sort-name]").ParentElement!.GetAttribute("aria-sort"));
+        Assert.Equal("1", cut.Find("[data-testid=model-rank-model-b]").TextContent);
+        cut.Find("[data-testid=model-sort]").Change("name");
+        Assert.Equal(["model-row-model-a", "model-row-model-b"], Order());
+        Assert.Contains("rank by name", cut.Find("[data-testid=model-table] thead").TextContent, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void ModelsNotRunning_FoldIntoOneRow_ThatOpensToListThem()
+    public void ModelsNotRunning_AreAlwaysListed_EachALinkWithItsState()
     {
         using var ctx = new Bunit.BunitContext();
         var ready = new ModelDefinition { Id = "model-a", ServedName = "Model-A", ModelPath = "checkpoint" };
         var stopped = new ModelDefinition { Id = "model-c", ServedName = "Model-C", ModelPath = "checkpoint" };
-        RegisterBaseFakes(ctx, new FakeModelRegistry([ready, stopped]));
+        var runtime = new FakeModelRuntime();
+        runtime.SetStatus(new ModelStatus("model-a", ModelState.Ready));
+        runtime.SetStatus(new ModelStatus("model-c", ModelState.Stopped));
+        RegisterBaseFakes(ctx, new FakeModelRegistry([ready, stopped]), runtime: runtime);
         ctx.Services.AddSingleton<IMetricsHistory>(new FakeMetricsHistory
         {
             LatestKpis = new Dictionary<string, ModelKpis> { ["model-a"] = MakeKpis() },
@@ -371,21 +395,19 @@ public sealed class MonitoringTests
 
         var cut = ctx.Render<Dashboard>();
 
-        var fold = cut.Find("[data-testid=model-table-fold]");
-        Assert.Contains("1 not running", fold.TextContent, StringComparison.Ordinal);
-        Assert.Equal("false", fold.GetAttribute("aria-expanded"));
-        Assert.Empty(cut.FindAll("[data-testid=model-off-model-c]"));
-        Assert.Equal("1/2", cut.Find("[data-testid=pulse-ready]").TextContent);
-        // Hovering 1/2 says what the two numbers are.
-        Assert.StartsWith("1 of 2 registered models is Ready and reporting metrics. The other one is stopped", cut.Find("[data-testid=pulse-ready-fact]").GetAttribute("title"), StringComparison.Ordinal);
-        // The rate is the last sample interval, not the chart window.
-        Assert.Equal("last 2 s", cut.Find("[data-testid=pulse-rate-window]").TextContent);
-        Assert.Contains("2 s apart", cut.Find("[data-testid=pulse-rate]").GetAttribute("title"), StringComparison.Ordinal);
-
-        fold.Click();
-
-        Assert.Contains("Model-C", cut.Find("[data-testid=model-off-model-c]").TextContent, StringComparison.Ordinal);
-        Assert.Contains("Stopped", cut.Find("[data-testid=model-off-model-c]").TextContent, StringComparison.Ordinal);
+        // No fold: the group is open, and the row is a link to the model with its state as a word.
+        Assert.Empty(cut.FindAll("[data-testid=model-table-fold]"));
+        Assert.Equal("Not running · 1", cut.Find("[data-testid=model-table-off]").TextContent);
+        var off = cut.Find("[data-testid=model-off-model-c]");
+        Assert.Equal("models/model-c/overview", off.QuerySelector("a.c-name")!.GetAttribute("href"));
+        Assert.Contains("Stopped", cut.Find("[data-testid=model-off-state-model-c]").TextContent, StringComparison.Ordinal);
+        Assert.NotNull(cut.Find("[data-testid=start-model-c]"));
+        // Ready is the first tile, counted by state, and names the rest.
+        Assert.Equal("1", cut.Find("[data-testid=kpi-ready-value]").TextContent);
+        Assert.Equal("of 2", cut.Find("[data-testid=kpi-ready-unit]").TextContent);
+        Assert.Equal("1 stopped model", cut.Find("[data-testid=kpi-ready-detail]").TextContent);
+        // The generation rate is the last sample interval, not the chart window, and the tile says so.
+        Assert.Equal("1 model · last 2 s sample", cut.Find("[data-testid=kpi-gen-detail]").TextContent);
     }
 
     private sealed class FixedMaintenance(MaintenanceState? state) : IMaintenanceMode
@@ -433,29 +455,28 @@ public sealed class MonitoringTests
     }
 
     [Fact]
-    public void WindowSelector_IsARadioGroup_OfNativeRadios()
+    public void WindowSelector_IsAGroupOfThreeButtons_AndThePressedOneIsTheWindow()
     {
         using var ctx = ReadyModelContext();
         var cut = ctx.Render<Dashboard>();
 
         var group = cut.Find("[data-testid=window-selector]");
-        Assert.Equal("radiogroup", group.GetAttribute("role"));
+        Assert.Equal("group", group.GetAttribute("role"));
         Assert.Equal("Time window", group.GetAttribute("aria-label"));
-        var radios = group.QuerySelectorAll("input[type=radio]");
-        Assert.Equal(3, radios.Length);
-        Assert.All(radios, r => Assert.Equal("overview-window", r.GetAttribute("name")));
-        Assert.True(cut.Find("[data-testid=window-15]").HasAttribute("checked"));
+        Assert.Equal(["5 min", "15 min", "60 min"], group.QuerySelectorAll("button").Select(b => b.TextContent));
+        Assert.Equal("true", cut.Find("[data-testid=window-15]").GetAttribute("aria-pressed"));
         Assert.Equal("overview", group.GetAttribute("data-tip"));
 
-        cut.Find("[data-testid=window-5]").Change(true);
+        cut.Find("[data-testid=window-5]").Click();
 
         cut.WaitForAssertion(() =>
         {
-            Assert.True(cut.Find("[data-testid=window-5]").HasAttribute("checked"));
-            Assert.False(cut.Find("[data-testid=window-15]").HasAttribute("checked"));
+            Assert.Equal("true", cut.Find("[data-testid=window-5]").GetAttribute("aria-pressed"));
+            Assert.Equal("false", cut.Find("[data-testid=window-15]").GetAttribute("aria-pressed"));
             Assert.Contains("Last 5 min", cut.Markup, StringComparison.Ordinal);
-            // The KPI strip follows the window too.
-            Assert.Equal("This host, last 5 min", cut.Find("#kpi-heading").TextContent);
+            // The KPI strip and the leaderboard follow the window too.
+            Assert.Equal("Figures for this host, last 5 min", cut.Find("[data-testid=kpi-strip] section").GetAttribute("aria-label"));
+            Assert.Contains("last 5 min", cut.Find("[data-testid=model-table] .c-note").TextContent, StringComparison.Ordinal);
         });
     }
 

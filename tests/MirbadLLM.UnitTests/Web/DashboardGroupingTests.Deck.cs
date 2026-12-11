@@ -39,27 +39,38 @@ public sealed partial class DashboardGroupingTests
             var cut = ctx.Render<Dashboard>();
 
             Assert.Equal("60", cut.Find("[data-testid=kpi-gen-value]").TextContent);
-            Assert.Equal("Fleet, last 15 min", cut.Find("#kpi-heading").TextContent);
+            Assert.Equal("Figures for the fleet, last 15 min", cut.Find("[data-testid=kpi-strip] section").GetAttribute("aria-label"));
             // One heat row per node, per GPU on the discrete PC.
             var heat = cut.FindAll("[data-testid=signal-table] tbody th").Select(th => th.TextContent).ToList();
             Assert.Contains("DGX Spark, GPU %", heat);
             Assert.Contains("Office PC · GPU 1, GPU %", heat);
-            Assert.Equal(3, cut.FindAll("tr.m").Count);
+            Assert.Equal(3, cut.FindAll("tr[data-testid^=model-row-]").Count);
             Assert.Empty(cut.FindAll("[data-testid=host-history]")); // every node: no single node's history
+            Assert.Equal("3", cut.Find("[data-testid=kpi-ready-value]").TextContent);
+            Assert.Equal("of 5", cut.Find("[data-testid=kpi-ready-unit]").TextContent);
+            Assert.Equal("3 / 3", cut.Find("[data-testid=slo-availability-value]").TextContent);
 
             cut.Find("[data-testid=node-option-pc]").Click();
 
             Assert.Equal("50", cut.Find("[data-testid=kpi-gen-value]").TextContent);
-            Assert.Equal("Office PC, last 15 min", cut.Find("#kpi-heading").TextContent);
+            Assert.Equal("Figures for Office PC, last 15 min", cut.Find("[data-testid=kpi-strip] section").GetAttribute("aria-label"));
             Assert.Equal("90", cut.Find("[data-testid=kpi-gpu-value]").TextContent);
-            Assert.Contains("11.0 of 32.0 GiB used on Office PC", cut.Find("[data-testid=kpi-memory-detail]").TextContent, StringComparison.Ordinal);
+            Assert.Equal("of 32.0 · 11.0 used", cut.Find("[data-testid=kpi-memory-detail]").TextContent);
+            // Every count follows the scope (review FL-20): Ready, the leaderboard's note, the service level, Needs you.
+            Assert.Equal("2", cut.Find("[data-testid=kpi-ready-value]").TextContent);
+            Assert.Equal("of 2", cut.Find("[data-testid=kpi-ready-unit]").TextContent);
+            Assert.Equal("Office PC · last 15 min", cut.Find("[data-testid=model-table] .c-note").TextContent);
+            Assert.Equal("2 / 2", cut.Find("[data-testid=slo-availability-value]").TextContent);
+            Assert.Equal("Office PC only", cut.Find("[data-testid=needs-you] .c-note").TextContent);
             string legend = cut.Find("[data-testid=signal-legend]").TextContent;
             Assert.Contains("coder", legend, StringComparison.Ordinal);
             Assert.DoesNotContain("qwen", legend, StringComparison.Ordinal);
-            Assert.Equal(["model-row-coder", "model-row-small"], cut.FindAll("tr.m").Select(r => r.GetAttribute("data-testid")));
+            Assert.Equal(["model-row-coder", "model-row-small"], cut.FindAll("tr[data-testid^=model-row-]").Select(r => r.GetAttribute("data-testid")));
             Assert.Equal(["node-group-pc"], GroupIds(cut));
-            // The scoped node's history opens under its panel.
-            Assert.True(cut.Find("[data-testid=host-history]").HasAttribute("open"));
+            // The scoped node's history is open in the Nodes card, under its row, with its Ready models.
+            var nodeHistory = cut.Find("[data-testid=node-groups] [data-testid=host-history]");
+            Assert.Equal(["models/small/overview", "models/coder/overview"], nodeHistory.QuerySelectorAll("[data-testid=host-ready-here] a").Select(a => a.GetAttribute("href")));
+            Assert.NotNull(nodeHistory.QuerySelector("[data-testid=host-tiles-discrete]"));
             Assert.Contains("node=pc", nav.Uri, StringComparison.Ordinal);
         }
     }
@@ -83,13 +94,19 @@ public sealed partial class DashboardGroupingTests
 
         var cut = ctx.Render<Dashboard>();
 
-        Assert.Equal("39.7 GiB", cut.Find("[data-testid=node-peak-dgx]").TextContent.Trim()); // 119.7 − 80, the window's peak
-        Assert.Equal("1200.00 GiB", cut.Find("[data-testid=node-disk-dgx]").TextContent.Trim());
+        // The units are in the column heads: GiB used, GiB free, temp · power.
+        Assert.Equal("39.7", cut.Find("[data-testid=node-peak-dgx]").TextContent.Trim()); // 119.7 − 80, the window's peak
+        var disk = cut.Find("[data-testid=node-disk-dgx]");
+        Assert.StartsWith("1,200", disk.TextContent.Trim(), StringComparison.Ordinal);
+        Assert.Equal("of 1,863 · 7 folders", disk.QuerySelector(".c-sub")!.TextContent);
+        Assert.Contains("25 %", cut.Find("[data-testid=node-facts-dgx]").TextContent, StringComparison.Ordinal);
         Assert.Contains("54 °C · 64 W", cut.Find("[data-testid=node-facts-dgx]").TextContent, StringComparison.Ordinal);
-        Assert.Contains("Downloading org/Qwen3-Coder · 50% · 2.0 MiB/s", cut.Find("[data-testid=node-downloads-dgx]").TextContent, StringComparison.Ordinal);
-        // The PC reports no disk and its downloads cannot be read here: honest dashes.
+        var download = cut.Find("[data-testid=node-downloads-dgx]");
+        Assert.Contains("Downloading org/Qwen3-Coder · 50% · 2.0 MiB/s", download.TextContent, StringComparison.Ordinal);
+        Assert.Equal("nodes/dgx", download.GetAttribute("href"));
+        // The PC reports no disk and its downloads cannot be read here: a dash, and the words for it.
         Assert.Equal("—", cut.Find("[data-testid=node-disk-pc]").TextContent.Trim());
-        Assert.Contains("Downloads —", cut.Find("[data-testid=node-downloads-pc]").TextContent, StringComparison.Ordinal);
+        Assert.Equal("downloads not read", cut.Find("[data-testid=node-downloads-pc]").TextContent);
         Assert.Equal("—", cut.Find("[data-testid=node-peak-pc]").TextContent.Trim());
     }
 
@@ -110,16 +127,31 @@ public sealed partial class DashboardGroupingTests
 
         var cut = ctx.Render<Dashboard>();
 
-        Assert.Equal("Fleet today", cut.Find("#fleet-stats-title").TextContent);
-        Assert.Equal("150", cut.Find("[data-testid=fleet-requests]").TextContent);
-        Assert.Equal("50 k", cut.Find("[data-testid=fleet-tokens-today]").TextContent);
-        Assert.NotNull(cut.Find("[data-testid=fleet-crash-free]"));
-        Assert.NotNull(cut.Find("[data-testid=fleet-error-budget]"));
-        // 1 of 2 models that should run is Ready: availability half full, said in words.
+        // "Fleet today" is Fleet totals: only Tokens is of today.
+        var totals = cut.Find("[data-testid=fleet-stats]");
+        Assert.Equal("Fleet totals", totals.QuerySelector("h2")!.TextContent);
+        Assert.Equal("150", cut.Find("[data-testid=fleet-requests-value]").TextContent);
+        Assert.Equal("req", cut.Find("[data-testid=fleet-requests-unit]").TextContent);
+        Assert.StartsWith("since ", cut.Find("[data-testid=fleet-requests-detail]").TextContent, StringComparison.Ordinal);
+        Assert.Equal("50", cut.Find("[data-testid=fleet-tokens-today-value]").TextContent);
+        Assert.Equal("k", cut.Find("[data-testid=fleet-tokens-today-unit]").TextContent);
+        Assert.Equal("today", cut.Find("[data-testid=fleet-tokens-today-detail]").TextContent);
+        Assert.Equal("no crash yet", cut.Find("[data-testid=fleet-crash-free-detail]").TextContent);
+        // The router's failed share since the master started is here; the error budget shows once, in Service level.
+        Assert.Equal("nothing routed", cut.Find("[data-testid=fleet-failed-detail]").TextContent);
+        Assert.Empty(cut.FindAll("[data-testid=fleet-error-budget]"));
+        Assert.Contains("Error budget", cut.Find("[data-testid=slo-errors]").TextContent, StringComparison.Ordinal);
+        // 1 of 2 models that should run is Ready: the bar is half full, says what it divides by, and where it stands in a word.
         Assert.Equal("1 / 2", cut.Find("[data-testid=slo-availability-value]").TextContent);
-        Assert.Contains("watch", cut.Find("[data-testid=slo-availability]").TextContent, StringComparison.Ordinal);
-        Assert.Equal(5, cut.FindAll("[data-testid=slo-availability] .slo-segs .on").Count);
-        Assert.Contains("Ready · 1/2", cut.Find("[data-testid=service-level]").TextContent, StringComparison.Ordinal);
+        Assert.Contains("Ready of not Stopped", cut.Find("[data-testid=slo-availability]").TextContent, StringComparison.Ordinal);
+        Assert.Equal("watch", cut.Find("[data-testid=slo-availability-word]").TextContent);
+        Assert.Equal("width:50%", cut.Find("[data-testid=slo-availability-bar] i").GetAttribute("style"));
+        Assert.Equal("Availability: 1 / 2, watch", cut.Find("[data-testid=slo-availability-bar]").GetAttribute("aria-label"));
+        // The streak chips are figures that already exist: Ready is the first tile, crash-free is in Fleet totals.
+        Assert.DoesNotContain("Ready · 1/2", cut.Find("[data-testid=service-level]").TextContent, StringComparison.Ordinal);
+        Assert.DoesNotContain("Crash-free", cut.Find("[data-testid=service-level]").TextContent, StringComparison.Ordinal);
+        Assert.Equal("1", cut.Find("[data-testid=kpi-ready-value]").TextContent);
+        Assert.Equal("1 failed · 0 stopped models", cut.Find("[data-testid=kpi-ready-detail]").TextContent);
         // No health ring, level, XP or quests anywhere on the page.
         Assert.Empty(cut.FindAll("[data-testid=health-ring], [data-testid=fleet-level], [data-testid=attention], [data-testid=next-level]"));
         Assert.Empty(cut.FindAll("[data-testid^=model-level-], [data-testid^=quest-]"));

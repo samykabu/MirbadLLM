@@ -85,7 +85,7 @@
                                 <span class="c-sub" data-testid="@($"node-group-runtimes-{key}")">runs @string.Join(", ", view.Runtimes)</span>
                             }
                         </td>
-                        <td data-tour="@(i == 0 ? "overview-headroom" : null)">@Memory(line, key)</td>
+                        <td data-tour="@(i == TourRow ? "overview-headroom" : null)">@Memory(line, key)</td>
                         <td class="c-r c-p2" data-testid="@($"node-facts-{key}")">
                             @if (UiFormat.HasValue(line.GpuPercent))
                             {
@@ -176,6 +176,9 @@
     /// <summary>Clock for "last seen".</summary>
     [Parameter]
     public DateTimeOffset Now { get; set; } = DateTimeOffset.UtcNow;
+
+    /// <summary>The row whose memory cell the tour points at: the first node that can hold a model (a pending one has no bar).</summary>
+    private int TourRow => Math.Max(0, Lines.ToList().FindIndex(l => !l.Pending));
 
     /// <summary>Below this (GiB) two readings count as agreeing: rounding, not a disagreement.</summary>
     private const double Tolerance = 0.05;

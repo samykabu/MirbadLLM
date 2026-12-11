@@ -24,7 +24,7 @@ namespace MirbadLLM.UnitTests.Web;
 /// <summary>
 /// MN-120: the node selectors of the Overview (which took over Monitoring's node rail) and of Services (design §8.3, §9.1,
 /// §12.3). With one node there is no selector, the node's host history and the registered services manager; with
-/// several, the Overview's scope rail (a card per node, any number of nodes) or Services' Segmented control (≤ 4 nodes)
+/// several, the Overview's Scope control (a button per node, any number of nodes) or Services' Segmented control (≤ 4 nodes)
 /// or select picks the node, the choice is kept in <c>?node=</c>, the Overview shows that node's history (one memory
 /// chart per GPU plus host RAM on a discrete node) and only its models, and Services drives that node's manager and memory.
 /// </summary>
@@ -161,15 +161,16 @@ public sealed class NodeSelectorTests
             using var ctx = MonitoringContext(history, [Model("m1", "dgx")], nodes);
             var cut = ctx.Render<Dashboard>();
             Assert.NotNull(cut.Find("[data-testid=model-row-m1]"));
-            return Normalize(cut.Find("[data-testid=host-history] .history-body").InnerHtml);
+            // Without node services the page calls the node "this host"; with them, by its name.
+            return Normalize(cut.Find("[data-testid=host-history]").InnerHtml).Replace("this host", "dgx", StringComparison.Ordinal);
         }
 
-        // The registry adds a node panel (and an attention item: a node the cache never saw is offline), never another history.
+        // The registry adds a node row (and an attention item: a node the cache never saw is offline), never another history.
         Assert.Equal(History(), History(Node("dgx")));
     }
 
     [Fact]
-    public void Monitoring_TwoNodes_ShowsTheRail_AndTheNodeFromTheUrl()
+    public void Monitoring_TwoNodes_ShowsTheScopeControl_AndTheNodeFromTheUrl()
     {
         var history = TwoNodeHistory();
         using var ctx = MonitoringContext(history, [Model("on-dgx", "dgx"), Model("on-pc", "pc"), Model("legacy", null)],
@@ -188,8 +189,11 @@ public sealed class NodeSelectorTests
         Assert.NotNull(cut.Find("[data-testid=model-row-on-pc]"));
         Assert.Empty(cut.FindAll("[data-testid=model-row-on-dgx]"));
         Assert.Empty(cut.FindAll("[data-testid=model-row-legacy]"));
-        Assert.Equal("Generation on Office PC", cut.Find("#pulse-title").TextContent);
-        Assert.Equal("20", cut.Find("[data-testid=pulse-total]").TextContent.Trim());
+        Assert.Equal("Figures for Office PC, last 15 min", cut.Find("[data-testid=kpi-strip] section").GetAttribute("aria-label"));
+        Assert.Equal("20", cut.Find("[data-testid=kpi-gen-value]").TextContent.Trim());
+        // The scoped node's card carries its name, and opens the node.
+        Assert.Equal("Office PC and its history", cut.Find("[data-testid=node-groups]").GetAttribute("aria-label"));
+        Assert.Equal("nodes/pc", cut.Find("[data-testid=nodes-open]").GetAttribute("href"));
     }
 
     [Fact]
@@ -218,7 +222,7 @@ public sealed class NodeSelectorTests
         Assert.NotNull(cut.Find("[data-testid=model-row-on-pc]"));
         Assert.Empty(cut.FindAll("[data-testid=model-row-on-dgx]"));
 
-        // Pressing the filtered node again, or "Show all nodes", goes back to every node.
+        // Pressing the scoped node again, or "All nodes" in its card, goes back to every node.
         cut.Find("[data-testid=node-option-pc]").Click();
         cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[data-testid=host-memory]")));
         Assert.DoesNotContain("node=", new Uri(nav.Uri).Query, StringComparison.Ordinal);
@@ -228,7 +232,7 @@ public sealed class NodeSelectorTests
     }
 
     [Fact]
-    public void Monitoring_TwoNodes_DefaultsToAllNodes_WithACardPerNode_AndEveryReadyModel()
+    public void Monitoring_TwoNodes_DefaultsToAllNodes_WithARowPerNode_AndEveryReadyModel()
     {
         var history = TwoNodeHistory();
         using var ctx = MonitoringContext(history, [Model("on-dgx", "dgx"), Model("on-pc", "pc"), Model("legacy", null)],
@@ -241,21 +245,20 @@ public sealed class NodeSelectorTests
         Assert.Empty(cut.FindAll("[data-testid=host-section-note]"));
         Assert.Contains("dgx", history.NodeReads);
         Assert.Contains("pc", history.NodeReads);
-        // Each node's own memory, measured: 128 − 90 on the DGX, 32 − 20 on the PC; the ring says it in words too.
-        Assert.Equal("Memory: 30%", cut.Find("[data-testid=node-option-dgx-memory]").GetAttribute("aria-label"));
-        Assert.Contains("38.0 of 128.0 GiB", cut.Find("[data-testid=node-option-dgx]").GetAttribute("title"), StringComparison.Ordinal);
-        Assert.Contains("12.0 of 32.0 GiB", cut.Find("[data-testid=node-option-pc]").GetAttribute("title"), StringComparison.Ordinal);
-        Assert.Equal("Offline", cut.Find("[data-testid=node-option-dgx-state]").TextContent.Trim()); // no status cache: the registry alone
-        // A bead per placed model: the DGX runs its own and the unplaced one.
-        Assert.Equal("2 running", cut.Find("[data-testid=node-option-dgx-count]").TextContent);
-        Assert.Equal("1 running", cut.Find("[data-testid=node-option-pc-count]").TextContent);
-        // Models from both nodes, each saying where it runs; the pulse sums all of them.
+        // Each node's own memory in the window, measured: 128 − 90 on the DGX, 32 − 20 on the PC.
+        Assert.Equal("38.0", cut.Find("[data-testid=node-peak-dgx]").TextContent.Trim());
+        Assert.Equal("12.0", cut.Find("[data-testid=node-peak-pc]").TextContent.Trim());
+        // The Scope control names each node with its state as a word (no status cache here: the registry alone).
+        Assert.Equal("All nodes · 2", cut.Find("[data-testid=node-option-all]").TextContent);
+        Assert.Equal("DGX Spark · Offline", cut.Find("[data-testid=node-option-dgx]").TextContent);
+        Assert.Equal("offline", cut.Find("[data-testid=node-option-dgx]").GetAttribute("data-state"));
+        Assert.Contains("Offline", cut.Find("[data-testid=node-group-state-dgx]").TextContent, StringComparison.Ordinal);
+        // Models from both nodes, each saying where it runs; the Generation tile sums all of them.
         Assert.Contains("Office PC · vLLM", cut.Find("[data-testid=model-row-on-pc]").TextContent, StringComparison.Ordinal);
         Assert.NotNull(cut.Find("[data-testid=model-row-on-dgx]"));
-        Assert.Equal("41", cut.Find("[data-testid=pulse-total]").TextContent.Trim()); // 10 + 11 + 20
-        Assert.Equal("3/3", cut.Find("[data-testid=pulse-ready]").TextContent);
+        Assert.Equal("41", cut.Find("[data-testid=kpi-gen-value]").TextContent.Trim()); // 10 + 11 + 20
 
-        // A node card narrows the scope and keeps it in the URL; All nodes clears it again.
+        // A node narrows the scope and keeps it in the URL; All nodes clears it again.
         cut.Find("[data-testid=node-option-pc]").Click();
         cut.WaitForAssertion(() => Assert.Contains("12", cut.Find("[data-testid=host-memory]").TextContent, StringComparison.Ordinal));
         Assert.Contains("node=pc", new Uri(nav.Uri).Query, StringComparison.Ordinal);
@@ -270,7 +273,7 @@ public sealed class NodeSelectorTests
         var history = new NodeHistory();
         history.Hosts["dgx"] = [new HostSample(DateTimeOffset.UtcNow, new MemorySnapshot(64, 24), null)];
         history.Hosts["pc"] = [];
-        using var ctx = MonitoringContext(history, [], Node("dgx"), Node("pc", "Office PC"));
+        using var ctx = MonitoringContext(history, [Model("idle", "dgx")], Node("dgx"), Node("pc", "Office PC"));
         ctx.Services.GetRequiredService<NavigationManager>().NavigateTo("http://localhost/?node=dgx");
 
         var cut = ctx.Render<Dashboard>();
@@ -279,13 +282,17 @@ public sealed class NodeSelectorTests
         Assert.Equal("Not reported by this node", cut.Find("[data-testid=host-power-detail]").TextContent.Trim());
         Assert.Equal("dgx reports no GPU utilization (no GPU readout on this node)",
             cut.Find("[data-testid=line-chart-gpu-utilization-empty]").TextContent);
-        Assert.Equal("No model was Ready on dgx in the last 15 min, and no node sent a GPU reading.", cut.Find("[data-testid=signal-empty]").TextContent);
+        var empty = cut.Find("[data-testid=signal-empty]");
+        Assert.Contains("Nothing to plot", empty.TextContent, StringComparison.Ordinal);
+        Assert.Contains("No model was Ready on dgx in the last 15 min, and no node sent a GPU reading.", empty.TextContent, StringComparison.Ordinal);
+        Assert.NotNull(empty.QuerySelector("a[href=models]"));
 
+        // Every node: a row each, and what a node does not report is a dash with the words for it.
         cut.Find("[data-testid=node-option-all]").Click();
-        cut.WaitForAssertion(() => Assert.Contains("GPU — · — · —", cut.Find("[data-testid=node-option-dgx]").TextContent, StringComparison.Ordinal));
-        Assert.Contains("No samples in the last 15 min", cut.Find("[data-testid=node-option-pc]").TextContent, StringComparison.Ordinal);
-        Assert.Equal("Memory: —", cut.Find("[data-testid=node-option-pc-memory]").GetAttribute("aria-label"));
-        Assert.Equal("No models placed", cut.Find("[data-testid=node-option-pc-count]").TextContent);
+        cut.WaitForAssertion(() => Assert.Contains("not reported", cut.Find("[data-testid=node-facts-dgx]").TextContent, StringComparison.Ordinal));
+        Assert.StartsWith("—", cut.Find("[data-testid=node-facts-dgx]").TextContent.Trim(), StringComparison.Ordinal);
+        Assert.Equal("—", cut.Find("[data-testid=node-peak-pc]").TextContent.Trim());
+        Assert.Contains("no model placed", cut.Find("[data-testid=node-group-summary-pc]").TextContent, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -299,10 +306,14 @@ public sealed class NodeSelectorTests
         var cut = ctx.Render<Dashboard>();
 
         Assert.Contains("No model is Ready on Office PC", cut.Find("[data-testid=monitoring-no-models]").TextContent, StringComparison.Ordinal);
-        Assert.Contains("1 not running", cut.Find("[data-testid=model-table-fold]").TextContent, StringComparison.Ordinal);
-        Assert.Equal("0 running · 1 off", cut.Find("[data-testid=node-option-pc-count]").TextContent);
-        Assert.Equal("—", cut.Find("[data-testid=pulse-total]").TextContent.Trim());
-        Assert.Equal("0/1", cut.Find("[data-testid=pulse-ready]").TextContent);
+        Assert.Contains("Start one below", cut.Find("[data-testid=monitoring-no-models]").TextContent, StringComparison.Ordinal);
+        Assert.Equal("Not running · 1", cut.Find("[data-testid=model-table-off]").TextContent);
+        Assert.NotNull(cut.Find("[data-testid=model-off-on-pc]"));
+        // The figures follow the scope: one model on this node, none Ready, so no traffic figures.
+        Assert.Equal("0", cut.Find("[data-testid=kpi-ready-value]").TextContent);
+        Assert.Equal("of 1", cut.Find("[data-testid=kpi-ready-unit]").TextContent);
+        Assert.Contains("No model is Ready on Office PC", cut.Find("[data-testid=kpi-traffic-detail]").TextContent, StringComparison.Ordinal);
+        Assert.Empty(cut.FindAll("[data-testid=kpi-gen]"));
     }
 
     [Fact]
@@ -329,8 +340,8 @@ public sealed class NodeSelectorTests
         Assert.Contains("Host RAM used", cut.Find("[data-testid=host-memory]").TextContent, StringComparison.Ordinal);
         Assert.Equal("40", cut.Find("[data-testid=host-gpu-util-value]").TextContent.Trim()); // (70 + 10) / 2
         Assert.Contains("average of 2 GPUs", cut.Find("[data-testid=host-gpu-util-detail]").TextContent, StringComparison.Ordinal);
-        // The rail card reads VRAM on a discrete node: 12 + 5 of 16 + 16 GiB.
-        Assert.Contains("VRAM, 2 GPUs: 17.0 of 32.0 GiB", cut.Find("[data-testid=node-option-pc]").GetAttribute("title"), StringComparison.Ordinal);
+        // The node's row reads VRAM on a discrete node: the window's peak is 12 + 5 GiB in use on its two GPUs.
+        Assert.Equal("17.0", cut.Find("[data-testid=node-peak-pc]").TextContent.Trim());
 
         // The unified DGX keeps the single-pool charts.
         cut.Find("[data-testid=node-option-dgx]").Click();
@@ -339,7 +350,7 @@ public sealed class NodeSelectorTests
     }
 
     [Fact]
-    public void Overview_TenOrMoreNodes_StayCardsOnOneScrollingRail_WithPageDots()
+    public void Overview_TenOrMoreNodes_AreAllInTheOneScopeControl()
     {
         var history = TwoNodeHistory();
         NodeRecord[] twelve = [Node("dgx"), Node("pc"), .. Enumerable.Range(3, 10).Select(i => Node($"n{i:00}"))];
@@ -348,14 +359,14 @@ public sealed class NodeSelectorTests
 
         var cut = ctx.Render<Dashboard>();
 
-        // No select past eight nodes any more: every node is a card in the one rail, All nodes first.
-        Assert.Empty(cut.FindAll("select"));
+        // No select however many nodes: every node is a button of the one control, All nodes first; it wraps to more lines.
+        Assert.Empty(cut.FindAll("[data-testid=scope-row] select"));
         var track = cut.Find("[data-testid=scope-track]");
+        Assert.Equal("group", track.GetAttribute("role"));
+        Assert.Equal("Scope the page to a node", track.GetAttribute("aria-label"));
         Assert.Equal(13, track.QuerySelectorAll("button[aria-pressed]").Length);
         Assert.Equal("node-option-all", track.QuerySelector("button")!.GetAttribute("data-testid"));
-        // The dots are the browser's (js/overview.js builds one per screenful); the page gives them a labelled group.
-        Assert.Equal("Node pages", cut.Find("[data-testid=scope-dots]").GetAttribute("aria-label"));
-        // The deep-linked card is pressed, and the page reads that node.
+        // The deep-linked node is pressed, and the page reads that node.
         Assert.Equal("true", cut.Find("[data-testid=node-option-n12]").GetAttribute("aria-pressed"));
         Assert.Contains("n12", history.NodeReads);
 
@@ -740,14 +751,21 @@ public sealed class NodeSelectorTests
 
     /// <summary>Chart and selector ids come from static counters; LiveStamp renders the snapshot time; element references are per render.</summary>
     private static string Normalize(string markup) =>
-        Regex.Replace(Regex.Replace(markup, @"(chart-help-|node-selector-)\d+", "$1N"), @"(datetime|data-live-at|blazor:elementReference)=""[^""]*""", "");
+        Regex.Replace(Regex.Replace(markup, @"(chart-help-|node-selector-|help-tip-)\d+", "$1N"), @"(datetime|data-live-at|blazor:elementReference)=""[^""]*""", "");
 
     private static BunitContext MonitoringContext(NodeHistory history, IReadOnlyList<ModelDefinition> models, params NodeRecord[] nodes)
     {
         var ctx = new BunitContext();
         ctx.JSInterop.Mode = JSRuntimeMode.Loose;
         ctx.Services.AddSingleton<IModelRegistry>(new FakeModelRegistry(models));
-        ctx.Services.AddSingleton<IModelRuntime>(new FakeModelRuntime());
+        // A model the history has figures for is Ready: the collector samples no other.
+        var runtime = new FakeModelRuntime();
+        foreach (var model in models.Where(m => history.Kpis.ContainsKey(m.Id)))
+        {
+            runtime.SetStatus(new ModelStatus(model.Id, ModelState.Ready));
+        }
+
+        ctx.Services.AddSingleton<IModelRuntime>(runtime);
         ctx.Services.AddSingleton<IRouterStats>(new FakeRouterStats([]));
         ctx.Services.AddSingleton<IMetricsHistory>(history);
         if (nodes.Length > 0)

@@ -217,7 +217,10 @@ public sealed class MonitoringHostChartsTests
         var chat = new ModelDefinition { Id = "qwen36", ServedName = "Qwen3.6-35B", ModelPath = "p", MemoryBudgetGiB = 48 };
         var embed = new ModelDefinition { Id = "embed-4b", ServedName = "Qwen3-Embedding-4B", ModelPath = "p", MemoryBudgetGiB = 10, ExtraArgs = ["--runner", "pooling"] };
         ctx.Services.AddSingleton<IModelRegistry>(new FakeModelRegistry([chat, embed]));
-        ctx.Services.AddSingleton<IModelRuntime>(new FakeModelRuntime());
+        var runtime = new FakeModelRuntime();
+        runtime.SetStatus(new ModelStatus(chat.Id, ModelState.Ready));
+        runtime.SetStatus(new ModelStatus(embed.Id, ModelState.Ready));
+        ctx.Services.AddSingleton<IModelRuntime>(runtime);
         ctx.Services.AddSingleton<IRouterStats>(new FakeRouterStats([]));
         var history = new FakeMetricsHistory
         {
@@ -234,8 +237,11 @@ public sealed class MonitoringHostChartsTests
 
         var cut = ctx.Render<Dashboard>();
 
+        // Inside the rebuilt page the chart draws option C's plot: the title, its unit, and the key under it.
         var memory = cut.Find("[data-testid=line-chart-memory-by-model]");
-        Assert.Contains("Memory by model (GiB)", memory.QuerySelector(".chart-title")!.TextContent, StringComparison.Ordinal);
+        Assert.Equal("Memory by model", cut.Find("[data-testid=line-chart-memory-by-model-title]").TextContent);
+        Assert.Contains("GiB, stacked", memory.TextContent, StringComparison.Ordinal);
+        Assert.NotNull(memory.QuerySelector(".c-plot svg.c-chart"));
         string memoryLegend = memory.QuerySelector("[data-testid=line-chart-memory-by-model-legend]")!.TextContent;
         Assert.Contains("Qwen3.6-35B", memoryLegend, StringComparison.Ordinal);
         Assert.Contains("48 GiB", memoryLegend, StringComparison.Ordinal);
@@ -249,25 +255,31 @@ public sealed class MonitoringHostChartsTests
         var signal = cut.Find("[data-testid=signal]");
         string signalLegend = cut.Find("[data-testid=signal-legend]").TextContent;
         Assert.Contains("Qwen3.6-35B", signalLegend, StringComparison.Ordinal);
-        // The canvas is decoration; its numbers are text in a table: now 80, average 75, peak 80.
-        Assert.Equal("true", cut.Find("[data-testid=signal-canvas]").GetAttribute("aria-hidden"));
+        // The chart is drawn on the server and named; its numbers are text under it and in a table: now 80, average 75, peak 80.
+        Assert.Equal("img", cut.Find("[data-testid=signal-chart]").GetAttribute("role"));
+        Assert.Contains("stacked per model, last 15 min", cut.Find("[data-testid=signal-chart]").GetAttribute("aria-label"), StringComparison.Ordinal);
+        Assert.Empty(cut.FindAll("canvas"));
         var row = cut.FindAll("[data-testid=signal-table] tbody tr").First(r => r.TextContent.Contains("Qwen3.6-35B", StringComparison.Ordinal));
         Assert.Equal(["80", "75", "80"], row.QuerySelectorAll("td").Select(td => td.TextContent));
-        // The signal stacks generation only: the embedding model shows its input rate in the table, marked "in".
+        Assert.Equal(["80", "75", "80"], cut.FindAll("[data-testid=signal-legend] .c-num").Select(n => n.TextContent));
+        // The signal stacks generation only: the embedding model shows its input rate in the leaderboard, and the cell says so.
         Assert.DoesNotContain("Qwen3-Embedding-4B", signalLegend, StringComparison.Ordinal);
-        Assert.Equal("80", cut.Find("[data-testid=pulse-total]").TextContent.Trim());
+        Assert.Equal("80", cut.Find("[data-testid=kpi-gen-value]").TextContent.Trim());
+        Assert.Equal("1 model · last 2 s sample", cut.Find("[data-testid=kpi-gen-detail]").TextContent);
         var embedRate = cut.Find("[data-testid=model-tps-embed-4b]");
-        Assert.Equal("500in", embedRate.TextContent.Replace(" ", "", StringComparison.Ordinal).Trim());
+        Assert.Equal("500", embedRate.TextContent.Trim());
+        Assert.Contains("input tok/s", embedRate.ParentElement!.TextContent, StringComparison.Ordinal);
 
         // GPU stays host-level and says why.
         Assert.Contains("per-process GPU utilization", cut.Find("[data-testid=line-chart-gpu-utilization-help-panel]").TextContent, StringComparison.Ordinal);
 
-        // One colour per model in both charts and the table swatch (embed-4b sorts first).
-        string Swatch(AngleSharp.Dom.IElement chart, string name) => chart.QuerySelectorAll(".legend-item")
-            .First(li => li.TextContent.Contains(name, StringComparison.Ordinal)).QuerySelector(".swatch")!.GetAttribute("style")!;
-        Assert.Equal("color:var(--ss-cat-2)", Swatch(memory, "Qwen3.6-35B"));
-        Assert.Equal("background:var(--ss-cat-2)", signal.QuerySelector(".signal-legend .signal-swatch")!.GetAttribute("style"));
-        Assert.Equal("color:var(--ss-cat-1)", Swatch(memory, "Qwen3-Embedding-4B"));
-        Assert.Equal("background:var(--ss-cat-1)", cut.Find("[data-testid=model-row-embed-4b] .sw").GetAttribute("style"));
+        // One colour per model in both charts and the leaderboard's dot (embed-4b sorts first).
+        string Key(AngleSharp.Dom.IElement chart, string name) => chart.QuerySelectorAll(".c-legend > span")
+            .First(li => li.TextContent.Contains(name, StringComparison.Ordinal)).QuerySelector("i")!.GetAttribute("style")!;
+        Assert.Equal("background:var(--ss-cat-2)", Key(memory, "Qwen3.6-35B"));
+        Assert.Equal("color:var(--ss-cat-2)", signal.QuerySelector("[data-testid=signal-legend] .c-sw")!.GetAttribute("style"));
+        Assert.Equal("color:var(--ss-cat-2)", cut.Find("[data-testid=model-row-qwen36] .c-dot8").GetAttribute("style"));
+        Assert.Equal("background:var(--ss-cat-1)", Key(memory, "Qwen3-Embedding-4B"));
+        Assert.Equal("color:var(--ss-cat-1)", cut.Find("[data-testid=model-row-embed-4b] .c-dot8").GetAttribute("style"));
     }
 }

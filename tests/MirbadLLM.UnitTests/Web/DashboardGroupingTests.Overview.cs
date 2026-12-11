@@ -10,7 +10,7 @@ namespace MirbadLLM.UnitTests.Web;
 #pragma warning disable CA1707 // underscore test names read better for these scenarios.
 
 /// <summary>
-/// UI redesign (2026-10-15): the Overview shows one headroom panel per node and no model
+/// UI redesign (2026-10-15, option C 2026-12): the Overview shows one row per node in its Nodes card and no model
 /// cards; the Models list carries each model's node (a link), GPUs and runtime, with the same node scope control the
 /// Dashboard had (<c>?node=</c>).
 /// </summary>
@@ -19,7 +19,7 @@ public sealed partial class DashboardGroupingTests
     // ---------- Overview ----------
 
     [Fact]
-    public void Overview_VitalsComeFirst_AndNodeCardsKeepReadyModelLinksAndUnknownRates()
+    public void Overview_VitalsComeFirst_AndAScopedNodeKeepsItsReadyModelLinksAndUnknownRates()
     {
         var (ctx, _, _) = TwoNodes();
         using (ctx)
@@ -27,47 +27,54 @@ public sealed partial class DashboardGroupingTests
             var cut = ctx.Render<Dashboard>();
             Assert.True(cut.Markup.IndexOf("data-testid=\"kpi-strip\"", StringComparison.Ordinal)
                 < cut.Markup.IndexOf("data-testid=\"node-groups\"", StringComparison.Ordinal));
-            var card = cut.Find("[data-testid=node-group-dgx]");
-            Assert.Equal("--ring-size: 56px", card.QuerySelector(".ring")!.GetAttribute("style"));
-            Assert.Equal("models/qwen/overview", card.QuerySelector(".overview-run")!.GetAttribute("href"));
-            Assert.Equal("—", card.QuerySelector(".overview-run .num")!.TextContent);
-            Assert.NotNull(card.QuerySelector("details.node-group-breakdown"));
-            Assert.Equal(["chat", "access", "models"], cut.FindAll(".overview-next a").Select(a => a.GetAttribute("href")));
+            // Nothing is behind a fold (KIT rule 1), and the three Next links are in the Scope row.
+            Assert.Empty(cut.FindAll("details"));
+            Assert.Equal(["chat", "access", "models"], cut.FindAll("[data-testid=overview-next] a").Select(a => a.GetAttribute("href")));
+
+            // Scoped to a node, its Ready models are listed with their rates; one without a reading is a dash.
+            cut.Find("[data-testid=node-option-dgx]").Click();
+            var here = cut.Find("[data-testid=host-ready-here]");
+            Assert.Equal("models/qwen/overview", here.QuerySelector("a")!.GetAttribute("href"));
+            Assert.Equal("—", here.QuerySelector(".c-num")!.TextContent);
         }
     }
 
     [Fact]
-    public void Overview_OneHeadroomPanelPerNode_InNameOrder_WithoutModelCards()
+    public void Overview_OneRowPerNode_WhatNeedsALookFirst_WithoutModelCards()
     {
         var (ctx, _, _) = TwoNodes();
         using (ctx)
         {
             var cut = ctx.Render<Dashboard>();
 
-            // "DGX Spark" < "Office PC"; revoked, pending and "not placed" are no panels.
-            Assert.Equal(["node-group-dgx", "node-group-pc"], GroupIds(cut));
-            Assert.Equal("overview-headroom", cut.Find("[data-testid=node-group-dgx]").GetAttribute("data-tour"));
-            Assert.Null(cut.Find("[data-testid=node-group-pc]").GetAttribute("data-tour"));
+            // The node that waits for approval is listed, first; then "DGX Spark" < "Office PC". Revoked and "not placed" are no rows.
+            Assert.Equal(["node-group-new", "node-group-dgx", "node-group-pc"], GroupIds(cut));
+            Assert.Contains("Pending approval", cut.Find("[data-testid=node-group-state-new]").TextContent, StringComparison.Ordinal);
+            Assert.Contains("no reading yet", cut.Find("[data-testid=node-group-no-memory-new]").TextContent, StringComparison.Ordinal);
+            Assert.Equal("New box · Pending approval", cut.Find("[data-testid=node-option-new]").TextContent);
+            Assert.Equal("2 of 3 online · scope a node for its history", cut.Find("[data-testid=node-groups] .c-note").TextContent);
+            // The tour points at the first bar: the first node that can hold a model.
+            Assert.NotNull(cut.Find("[data-testid=node-group-dgx] [data-tour=overview-headroom]"));
+            Assert.Single(cut.FindAll("[data-tour=overview-headroom]"));
             Assert.Equal("nodes/dgx", cut.Find("[data-testid=node-group-link-dgx]").GetAttribute("href"));
             Assert.Equal("online", cut.Find("[data-testid=node-group-state-pc]").GetAttribute("data-state"));
             Assert.NotNull(cut.Find("[data-testid=node-group-state-pc] svg")); // colour + icon + text
             Assert.Contains("1 Ready of 2", cut.Find("[data-testid=node-group-summary-dgx]").TextContent, StringComparison.Ordinal);
-            Assert.Contains("3 Ready of 5", cut.Find("[data-testid=models-summary]").TextContent, StringComparison.Ordinal);
+            Assert.Equal("3", cut.Find("[data-testid=kpi-ready-value]").TextContent);
+            Assert.Equal("of 5", cut.Find("[data-testid=kpi-ready-unit]").TextContent);
+            Assert.Equal("models", cut.Find("[data-testid=kpi-ready]").GetAttribute("href"));
 
             // Headroom only: no model cards, no page-level bar, a link to the full list instead.
             Assert.Empty(cut.FindAll("article.model-card"));
             Assert.Empty(cut.FindAll("[data-testid=memory-bar]"));
             Assert.Equal("models", cut.Find("[data-testid=all-models]").GetAttribute("href"));
             Assert.Equal("Overview", cut.Find("[data-testid=page-title]").TextContent);
-            Assert.Contains("2 nodes", cut.Find("[data-testid=page-title]").ParentElement!.TextContent, StringComparison.Ordinal);
-
-            // Inside a node panel the bar has no frame of its own (no nested panels).
-            Assert.DoesNotContain("panel", cut.Find("[data-testid=node-dgx-memory-bar]").ClassList);
+            Assert.Contains("3 nodes", cut.Find("[data-testid=overview-node-count]").TextContent, StringComparison.Ordinal);
         }
     }
 
     [Fact]
-    public void Overview_OfflineNode_PanelSaysLastSeen_WithoutABar()
+    public void Overview_OfflineNode_RowSaysLastSeen_WithoutABar()
     {
         var (ctx, _, _) = TwoNodes(Pc(NodeState.Offline, ["No contact for 15 s (3 missed heartbeats)."], Now.AddSeconds(-75)) with { Memory = null });
         using (ctx)
@@ -75,17 +82,24 @@ public sealed partial class DashboardGroupingTests
             var cut = ctx.Render<Dashboard>();
 
             var pc = cut.Find("[data-testid=node-group-pc]");
-            Assert.Contains("node-group--stale", pc.ClassList);
+            Assert.Equal("true", pc.GetAttribute("data-stale"));
             Assert.Contains("Last seen 1m ", cut.Find("[data-testid=node-group-seen-pc]").TextContent, StringComparison.Ordinal);
-            // No reading: an honest dash, not a bar of zeros.
-            Assert.Contains("—", cut.Find("[data-testid=node-group-no-memory-pc]").TextContent, StringComparison.Ordinal);
+            Assert.Contains("figures are the last known, not live", cut.Find("[data-testid=node-group-seen-pc]").TextContent, StringComparison.Ordinal);
+            Assert.Contains("No contact for 15 s", cut.Find("[data-testid=node-group-reasons-pc]").TextContent, StringComparison.Ordinal);
+            // No reading: a dash and the reason, not a bar of zeros.
+            var none = cut.Find("[data-testid=node-group-no-memory-pc]");
+            Assert.Equal("the node has sent no memory reading", none.TextContent);
+            Assert.Contains("—", none.ParentElement!.TextContent, StringComparison.Ordinal);
             Assert.Empty(cut.FindAll("[data-testid=node-pc-memory-bar]"));
-            Assert.DoesNotContain("node-group--stale", cut.Find("[data-testid=node-group-dgx]").ClassList);
+            Assert.Null(cut.Find("[data-testid=node-group-dgx]").GetAttribute("data-stale"));
+            // What needs a look comes first, and the offline node is on the Needs you list with its cause.
+            Assert.Equal(["node-group-new", "node-group-pc", "node-group-dgx"], GroupIds(cut));
+            Assert.Contains("Office PC is Offline", Words(cut.Find("[data-testid=needs-you-node-pc]").TextContent), StringComparison.Ordinal);
         }
     }
 
     [Fact]
-    public void Overview_DegradedAndDrainingNodes_KeepTheirPanelsLive()
+    public void Overview_DegradedAndDrainingNodes_KeepTheirRowsLive()
     {
         var (ctx, cache, _) = TwoNodes();
         using (ctx)
@@ -94,12 +108,12 @@ public sealed partial class DashboardGroupingTests
             var cut = ctx.Render<Dashboard>();
 
             Assert.NotNull(cut.Find("[data-testid=node-pc-memory-bar]"));
-            Assert.DoesNotContain("node-group--stale", cut.Find("[data-testid=node-group-pc]").ClassList);
+            Assert.Null(cut.Find("[data-testid=node-group-pc]").GetAttribute("data-stale"));
         }
     }
 
     [Fact]
-    public void Overview_SingleNode_HasOneHeadroomPanel_AndNoNodeFilter()
+    public void Overview_SingleNode_HasOneRow_AndNoScopeControl()
     {
         using var ctx = Context([Model("qwen", "dgx", budget: 36), Model("gemma", "dgx", budget: 20)], cache: new FakeNodeStatusCache(Dgx()),
             registry: new ListOnlyNodeRegistry(Record("dgx", "DGX Spark"), Record("gone") with { Revoked = true }));
@@ -107,21 +121,27 @@ public sealed partial class DashboardGroupingTests
         var cut = ctx.Render<Dashboard>();
 
         Assert.Equal(["node-group-dgx"], GroupIds(cut));
-        Assert.Empty(cut.FindAll("[data-testid=dashboard-node-filter]"));
-        Assert.DoesNotContain("DGX", cut.Find("[data-testid=page-title]").ParentElement!.TextContent, StringComparison.Ordinal);
+        Assert.Empty(cut.FindAll("[data-testid=scope-track]"));
+        Assert.Equal("1 node · ", cut.Find("[data-testid=overview-node-count]").TextContent);
+        // With one node its card carries its name and platform, the bar's parts are printed, and nothing is "scoped".
+        var card = cut.Find("[data-testid=node-groups]");
+        Assert.Equal("DGX Spark", card.QuerySelector("h2")!.TextContent);
+        Assert.Equal("linux · unified · last 15 min", card.QuerySelector(".c-note")!.TextContent);
+        Assert.Contains("Reserve 8.0", cut.Find("[data-testid=node-dgx-memory-legend]").TextContent, StringComparison.Ordinal);
+        Assert.Empty(cut.FindAll("[data-testid=needs-you] .c-note"));
     }
 
     [Fact]
-    public void Overview_NodeWithoutModels_KeepsItsPanel_WithHeadroom()
+    public void Overview_NodeWithoutModels_KeepsItsRow_WithHeadroom()
     {
         var (ctx, _, _) = TwoNodes(models: [Model("qwen", "dgx")]);
         using (ctx)
         {
             var cut = ctx.Render<Dashboard>();
 
-            Assert.Equal(["node-group-dgx", "node-group-pc"], GroupIds(cut));
+            Assert.Equal(["node-group-new", "node-group-dgx", "node-group-pc"], GroupIds(cut));
             Assert.NotNull(cut.Find("[data-testid=node-pc-memory-bar]"));
-            Assert.Empty(cut.FindAll("[data-testid=node-group-summary-pc]"));
+            Assert.Equal("no model placed", Words(cut.Find("[data-testid=node-group-summary-pc]").TextContent));
         }
     }
 
@@ -132,12 +152,13 @@ public sealed partial class DashboardGroupingTests
         using (ctx)
         {
             var cut = ctx.Render<Dashboard>();
-            Assert.DoesNotContain("node-group--stale", cut.Find("[data-testid=node-group-pc]").ClassList);
+            Assert.Null(cut.Find("[data-testid=node-group-pc]").GetAttribute("data-stale"));
 
             cache.Set(Dgx(), Pc(NodeState.Offline));
             cut.WaitForAssertion(
-                () => Assert.Contains("node-group--stale", cut.Find("[data-testid=node-group-pc]").ClassList),
+                () => Assert.Equal("true", cut.Find("[data-testid=node-group-pc]").GetAttribute("data-stale")),
                 TimeSpan.FromSeconds(15));
+            Assert.Equal("Office PC · Offline", cut.Find("[data-testid=node-option-pc]").TextContent);
         }
     }
 

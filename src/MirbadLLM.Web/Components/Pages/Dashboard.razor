@@ -116,6 +116,11 @@
     else if (FirstRun)
     {
         @* No model yet: the page leads with the next step (review FL-03). *@
+        @if (MultiNode)
+        {
+            @* Several nodes and no model yet: the Scope control stays, so a node's history can still be opened. *@
+            @ScopeRow()
+        }
         <GridRow Fill="true" TestId="overview-first-run">
             <Card Span="8" Title="Start here" Note="no model is added yet" Label="No models yet">
                 <EmptyState Title="No models yet" TestId="dashboard-empty">
@@ -156,38 +161,7 @@
     }
     else
     {
-        <div class="c-ov-scope" data-testid="scope-row">
-            @if (MultiNode)
-            {
-                <span class="c-h3">Scope</span>
-                <div class="c-seg" role="group" aria-label="Scope the page to a node" data-testid="scope-track">
-                    <button type="button" aria-pressed="@(Scoped ? "false" : "true")" data-testid="@($"node-option-{AllScope}")" @onclick="() => OnScopeSelected(AllScope)">All nodes · @_scopeNodes.Count</button>
-                    @foreach (var node in _scopeNodes)
-                    {
-                        var look = StateBadge.NodeLook(node.State, node.Draining);
-                        <button type="button" aria-pressed="@(Scoped && node.Id == _nodeId ? "true" : "false")" data-testid="@($"node-option-{node.Id}")"
-                                data-state="@look.Slug" @key="node.Id" @onclick="() => OnScopeSelected(node.Id)"><Icon Name="@look.Icon" />@node.Name · @look.Label</button>
-                    }
-                </div>
-            }
-            <div class="c-seg" role="group" aria-label="@(_history is null ? "Time window, off without history" : "Time window")" data-testid="window-selector" data-tip="overview">
-                @foreach (var window in Windows)
-                {
-                    int minutes = (int)window.TotalMinutes;
-                    if (_history is null)
-                    {
-                        <button type="button" disabled aria-describedby="@WindowWhyId" data-testid="@($"window-{minutes}")">@FormatWindow(window)</button>
-                    }
-                    else
-                    {
-                        <button type="button" aria-pressed="@(window == _window ? "true" : "false")" data-testid="@($"window-{minutes}")" @onclick="() => SelectWindow(window)">@FormatWindow(window)</button>
-                    }
-                }
-            </div>
-            <span class="c-row c-small c-ov-nextl" data-testid="overview-next">
-                <span class="c-muted">Next</span><a href="chat">Try a model</a><span class="c-muted">·</span><a href="access">Connect a client</a><span class="c-muted">·</span><a href="models" data-testid="next-models">Run a model</a>
-            </span>
-        </div>
+        @ScopeRow()
 
         <div class="c-ov-kwrap" data-testid="kpi-strip" data-tour="kpis">
             <Kpis Label="@($"Figures for {ScopeWords}, last {FormatWindow(_window)}")" Class="c-ov-k">
@@ -1886,6 +1860,43 @@
 
     // ================================================================ nodes
 
+    /// <summary>The Scope row: the node scope (several nodes), the time window, and the three Next links.</summary>
+    private RenderFragment ScopeRow() => __builder =>
+    {
+        <div class="c-ov-scope" data-testid="scope-row">
+            @if (MultiNode)
+            {
+                <span class="c-h3">Scope</span>
+                <div class="c-seg" role="group" aria-label="Scope the page to a node" data-testid="scope-track">
+                    <button type="button" aria-pressed="@(Scoped ? "false" : "true")" data-testid="@($"node-option-{AllScope}")" @onclick="() => OnScopeSelected(AllScope)">All nodes · @_scopeNodes.Count</button>
+                    @foreach (var node in _scopeNodes)
+                    {
+                        var look = StateBadge.NodeLook(node.State, node.Draining);
+                        <button type="button" aria-pressed="@(Scoped && node.Id == _nodeId ? "true" : "false")" data-testid="@($"node-option-{node.Id}")"
+                                data-state="@look.Slug" @key="node.Id" @onclick="() => OnScopeSelected(node.Id)"><Icon Name="@look.Icon" />@node.Name · @look.Label</button>
+                    }
+                </div>
+            }
+            <div class="c-seg" role="group" aria-label="@(_history is null ? "Time window, off without history" : "Time window")" data-testid="window-selector" data-tip="overview">
+                @foreach (var window in Windows)
+                {
+                    int minutes = (int)window.TotalMinutes;
+                    if (_history is null)
+                    {
+                        <button type="button" disabled aria-describedby="@WindowWhyId" data-testid="@($"window-{minutes}")">@FormatWindow(window)</button>
+                    }
+                    else
+                    {
+                        <button type="button" aria-pressed="@(window == _window ? "true" : "false")" data-testid="@($"window-{minutes}")" @onclick="() => SelectWindow(window)">@FormatWindow(window)</button>
+                    }
+                }
+            </div>
+            <span class="c-row c-small c-ov-nextl" data-testid="overview-next">
+                <span class="c-muted">Next</span><a href="chat">Try a model</a><span class="c-muted">·</span><a href="access">Connect a client</a><span class="c-muted">·</span><a href="models" data-testid="next-models">Run a model</a>
+            </span>
+        </div>
+    };
+
     /// <summary>The Nodes card: every node as a row, or the scoped (or only) node with its history under the row.</summary>
     private RenderFragment NodesCard() => __builder =>
     {
@@ -1895,7 +1906,7 @@
         string title = !one ? "Nodes" : only is { Known: true } ? only.Name : "This host";
         string note = !one
             ? $"{_fleet.Nodes.Count(n => n.IsServing)} of {_allRows.Count} online · scope a node for its history"
-            : string.Join(" · ", new[] { platform, FirstRun ? null : $"last {FormatWindow(_window)}" }.Where(p => !string.IsNullOrEmpty(p)));
+            : string.Join(" · ", new[] { platform, FirstRun && !Scoped ? null : $"last {FormatWindow(_window)}" }.Where(p => !string.IsNullOrEmpty(p)));
         <NodeTable Lines="_lines" Title="@title" Note="@note" Label="@(one ? $"{title} and its history" : "Nodes")" Full="one" Now="_now">
             <Actions>
                 @if (!one)
@@ -1912,7 +1923,7 @@
                 }
             </Actions>
             <ChildContent>
-                @if (one && !FirstRun)
+                @if (one && (!FirstRun || Scoped))
                 {
                     @HostSection()
                 }

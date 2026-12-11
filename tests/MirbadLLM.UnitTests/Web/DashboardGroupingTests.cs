@@ -233,7 +233,7 @@ public sealed partial class DashboardGroupingTests
     }
 
     private static string[] GroupIds(IRenderedComponent<Dashboard> cut) =>
-        cut.FindAll("[data-testid=node-groups] > section.node-group").Select(g => g.GetAttribute("data-testid")!).ToArray();
+        cut.FindAll("[data-testid=node-groups] table.c-ov-nodes > tbody > tr").Select(g => g.GetAttribute("data-testid")!).ToArray();
 
     private static string[] RowIds(IRenderedComponent<Models> cut) =>
         cut.FindAll("[data-testid=models-table] tbody tr.models-row").Select(r => r.GetAttribute("data-testid")!["models-row-".Length..]).ToArray();
@@ -309,14 +309,14 @@ public sealed partial class DashboardGroupingTests
             var cut = ctx.Render<Dashboard>();
 
             var bar = cut.Find("[data-testid=node-dgx-memory-bar]");
-            Assert.Equal("node-dgx-headroom-title", bar.GetAttribute("aria-labelledby"));
-            Assert.Equal("H4", cut.Find("#node-dgx-headroom-title").TagName);
-            Assert.Contains("119.7 GiB total", cut.Find("#node-dgx-headroom-title").TextContent, StringComparison.Ordinal);
-            // 80.5 free minus the node's 8 GiB reserve.
-            Assert.Equal("72.5 GiB", cut.Find("[data-testid=node-dgx-memory-admittable]").TextContent);
-            var legend = cut.Find("[data-testid=node-dgx-memory-legend]").TextContent;
-            Assert.Contains("36.0 GiB", legend, StringComparison.Ordinal); // qwen is Ready, gemma Stopped
-            Assert.DoesNotContain("56.0 GiB", legend, StringComparison.Ordinal);
+            Assert.Contains("Unified", bar.TextContent, StringComparison.Ordinal);
+            // The bar says every part in words; the cell prints what a new model can get: 80.5 free minus the node's 8 GiB reserve.
+            string label = cut.Find("[data-testid=node-dgx-memory-bar-track]").GetAttribute("aria-label")!;
+            Assert.Contains("Memory of 119.7 GiB", label, StringComparison.Ordinal);
+            Assert.Contains("MirbadLLM models 36.0 GiB", label, StringComparison.Ordinal); // qwen is Ready, gemma Stopped
+            Assert.DoesNotContain("56.0 GiB", label, StringComparison.Ordinal);
+            Assert.Equal("72.5", cut.Find("[data-testid=node-dgx-memory-admittable]").TextContent);
+            Assert.Equal("80.5 free − 8.0 reserve", cut.Find("[data-testid=node-dgx-memory-legend]").TextContent);
             Assert.Empty(bar.QuerySelectorAll("[data-testid^=node-dgx-memory-gpu-]"));
         }
     }
@@ -330,20 +330,28 @@ public sealed partial class DashboardGroupingTests
             var cut = ctx.Render<Dashboard>();
 
             var bar = cut.Find("[data-testid=node-pc-memory-bar]");
-            Assert.Contains("2 GPUs", cut.Find("#node-pc-headroom-title").TextContent, StringComparison.Ordinal);
-            Assert.Contains("40.0 GiB", cut.Find("[data-testid=node-pc-memory-host]").TextContent, StringComparison.Ordinal);
+            Assert.Contains("40.0", cut.Find("[data-testid=node-pc-memory-host]").TextContent, StringComparison.Ordinal);
 
             var gpu0 = cut.Find("[data-testid=node-pc-memory-gpu-0]");
             Assert.Equal("GPU-a", gpu0.GetAttribute("data-uuid"));
-            Assert.Contains("RTX 4060 Ti", gpu0.TextContent, StringComparison.Ordinal);
-            Assert.Contains("16.0 GiB total", gpu0.TextContent, StringComparison.Ordinal);
-            Assert.Equal("5.0 GiB", cut.Find("[data-testid=node-pc-memory-gpu-0-admittable]").TextContent); // 6 free − 1 reserve
-            // small (8 GiB on GPU-a) + half of coder (12 GiB over two GPUs) = 14 GiB on GPU 0; 6 on GPU 1.
-            Assert.Contains("14.0 GiB", cut.Find("[data-testid=node-pc-memory-gpu-0-legend]").TextContent, StringComparison.Ordinal);
-            Assert.Contains("6.0 GiB", cut.Find("[data-testid=node-pc-memory-gpu-1-legend]").TextContent, StringComparison.Ordinal);
-            Assert.Equal("13.0 GiB", cut.Find("[data-testid=node-pc-memory-gpu-1-admittable]").TextContent); // 15 free − 2 reserve
+            Assert.Equal("GPU 0", gpu0.TextContent);
+            Assert.Equal("5.0", cut.Find("[data-testid=node-pc-memory-gpu-0-admittable]").TextContent); // 6 free − 1 reserve
+            // small (8 GiB on GPU-a) + half of coder (12 GiB over two GPUs) = 14 GiB budgeted on GPU 0, where 10 is in use; 6 on GPU 1.
+            Assert.Contains("MirbadLLM models 10.0 GiB measured, budget 14.0 GiB", cut.Find("[data-testid=node-pc-memory-gpu-0-track]").GetAttribute("aria-label"), StringComparison.Ordinal);
+            Assert.Equal("budgets 14.0 · 10.0 measured", cut.Find("[data-testid=node-pc-memory-gpu-0-mismatch]").TextContent);
+            Assert.Contains("budget 6.0 GiB", cut.Find("[data-testid=node-pc-memory-gpu-1-track]").GetAttribute("aria-label"), StringComparison.Ordinal);
+            Assert.Equal("13.0", cut.Find("[data-testid=node-pc-memory-gpu-1-admittable]").TextContent); // 15 free − 2 reserve
             Assert.Contains("GPU 1 memory of 16.0 GiB", cut.Find("[data-testid=node-pc-memory-gpu-1-track]").GetAttribute("aria-label"), StringComparison.Ordinal);
-            Assert.Equal(2, bar.QuerySelectorAll(".headroom-gpu").Length);
+            Assert.Equal(2, bar.QuerySelectorAll(".c-meter").Length);
+
+            // Scoped to the node, each bar's parts are printed under it, with the GPU's name and size.
+            cut.Find("[data-testid=node-option-pc]").Click();
+            string legend0 = cut.Find("[data-testid=node-pc-memory-gpu-0-legend]").TextContent;
+            Assert.Contains("RTX 4060 Ti · 16.0 GiB total", legend0, StringComparison.Ordinal);
+            Assert.Contains("models 10.0 · budget 14.0", legend0, StringComparison.Ordinal);
+            Assert.StartsWith("Budgets total 14.0 GiB, but 10.0 GiB is measured in use", cut.Find("[data-testid=node-pc-memory-gpu-0-mismatch]").TextContent, StringComparison.Ordinal);
+            Assert.Contains("free 6.0 − 1.0 reserve", legend0, StringComparison.Ordinal);
+            Assert.Contains("budget 6.0", cut.Find("[data-testid=node-pc-memory-gpu-1-legend]").TextContent, StringComparison.Ordinal);
         }
     }
 
@@ -367,9 +375,9 @@ public sealed partial class DashboardGroupingTests
         {
             var cut = ctx.Render<Dashboard>();
 
-            Assert.Contains("9.8 GiB", cut.Find("[data-testid=node-pc-memory-gpu-0-legend]").TextContent, StringComparison.Ordinal);
+            Assert.Contains("MirbadLLM models 9.8 GiB", cut.Find("[data-testid=node-pc-memory-gpu-0-track]").GetAttribute("aria-label"), StringComparison.Ordinal);
             // GPU 1 has no measured split: the budget share stays.
-            Assert.Contains("6.0 GiB", cut.Find("[data-testid=node-pc-memory-gpu-1-legend]").TextContent, StringComparison.Ordinal);
+            Assert.Contains("6.0 GiB", cut.Find("[data-testid=node-pc-memory-gpu-1-track]").GetAttribute("aria-label"), StringComparison.Ordinal);
         }
     }
 
@@ -385,8 +393,11 @@ public sealed partial class DashboardGroupingTests
             Assert.Equal("degraded", cut.Find("[data-testid=node-group-state-pc]").GetAttribute("data-state"));
             Assert.Contains("Docker is unreachable.", cut.Find("[data-testid=node-group-reasons-pc]").TextContent, StringComparison.Ordinal);
             Assert.Equal("draining", cut.Find("[data-testid=node-group-state-dgx]").GetAttribute("data-state"));
-            Assert.DoesNotContain("node-group--stale", cut.Find("[data-testid=node-group-pc]").ClassList);
-            Assert.DoesNotContain("node-group--stale", cut.Find("[data-testid=node-group-dgx]").ClassList);
+            Assert.Null(cut.Find("[data-testid=node-group-pc]").GetAttribute("data-stale"));
+            Assert.Null(cut.Find("[data-testid=node-group-dgx]").GetAttribute("data-stale"));
+            // The Scope control says the same states as words.
+            Assert.Equal("Office PC · Degraded", cut.Find("[data-testid=node-option-pc]").TextContent);
+            Assert.Equal("DGX Spark · Draining", cut.Find("[data-testid=node-option-dgx]").TextContent);
         }
     }
 
@@ -411,9 +422,9 @@ public sealed partial class DashboardGroupingTests
 
             // dgx 80.5 free of 119.7 (unified) + pc 6 + 15 free of 32 VRAM (discrete).
             Assert.Equal("101.5", cut.Find("[data-testid=kpi-memory-value]").TextContent);
-            Assert.Contains("50.2 of 151.7 GiB used across 2 nodes", cut.Find("[data-testid=kpi-memory-detail]").TextContent, StringComparison.Ordinal);
+            Assert.Equal("of 151.7 · 2 of 2 nodes", cut.Find("[data-testid=kpi-memory-detail]").TextContent);
             Assert.Equal("90", cut.Find("[data-testid=kpi-gpu-value]").TextContent);
-            Assert.Contains("Busiest of 2 nodes: Office PC", cut.Find("[data-testid=kpi-gpu-detail]").TextContent, StringComparison.Ordinal);
+            Assert.Equal("busiest: Office PC", cut.Find("[data-testid=kpi-gpu-detail]").TextContent);
         }
     }
 

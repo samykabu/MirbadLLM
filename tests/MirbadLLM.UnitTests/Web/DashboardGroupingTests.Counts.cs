@@ -97,7 +97,7 @@ public sealed partial class DashboardGroupingTests
     }
 
     [Fact]
-    public void ANodePanel_NamesFailedModelsApart_NeverAsStopped()
+    public void ANodeRow_NamesFailedModelsApart_NeverAsStopped_AndLinksTheFailedOne()
     {
         var runtime = new FakeModelRuntime();
         runtime.SetStatus(new ModelStatus("qwen", ModelState.Ready, HostPort: 8101));
@@ -111,10 +111,12 @@ public sealed partial class DashboardGroupingTests
 
         var cut = ctx.Render<Dashboard>();
 
-        // The old page read "2 stopped models" on dgx (review D-05) and "3 stopped models" on pc.
-        Assert.Equal("1 failed · 1 stopped model", cut.Find("[data-testid=node-group-not-ready-dgx]").TextContent);
-        Assert.Equal("1 starting · 2 stopped models", cut.Find("[data-testid=node-group-not-ready-pc]").TextContent);
-        Assert.Contains("1 Ready of 3", cut.Find("[data-testid=node-group-summary-dgx]").TextContent, StringComparison.Ordinal);
+        // The old page read "2 stopped models" on dgx (review D-05, FL-22) and "3 stopped models" on pc.
+        Assert.Equal("1 Ready of 3 · 1 failed · 1 stopped", Words(cut.Find("[data-testid=node-group-summary-dgx]").TextContent));
+        Assert.Equal("0 Ready of 3 · 1 starting · 2 stopped", Words(cut.Find("[data-testid=node-group-summary-pc]").TextContent));
+        // The failed model is a link to it; a node without one has no such link.
+        Assert.Equal("models/gemma/overview", cut.Find("[data-testid=node-group-failed-dgx]").GetAttribute("href"));
+        Assert.Empty(cut.FindAll("[data-testid=node-group-failed-pc]"));
     }
 
     [Fact]
