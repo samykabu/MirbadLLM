@@ -789,7 +789,7 @@ public sealed class NodesPageFullTests : IAsyncDisposable
         var qwen = cut.Find("[data-testid=node-model-qwen]");
         Assert.Contains("20.0 GiB", qwen.TextContent, StringComparison.Ordinal);
         Assert.Contains("1", qwen.QuerySelector("[data-label=GPUs]")!.TextContent, StringComparison.Ordinal);
-        Assert.Equal("models/qwen", cut.Find("[data-testid=node-model-open-qwen]").GetAttribute("href"));
+        Assert.Equal("models/qwen/overview", cut.Find("[data-testid=node-model-open-qwen]").GetAttribute("href"));
         Assert.Equal("true", cut.Find("[data-testid=node-tabs-tab-overview]").GetAttribute("aria-selected"));
     }
 

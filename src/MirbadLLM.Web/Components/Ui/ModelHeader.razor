@@ -72,7 +72,7 @@
             <li>
                 @if (NodeId is { } node)
                 {
-                    <a class="chip model-chip" href="@($"nodes/{Uri.EscapeDataString(node)}")" data-testid="model-header-node"
+                    <a class="chip model-chip" href="@ObjectLinks.Node(node)" data-testid="model-header-node"
                        aria-label="@($"Node {node}")"><Icon Name="server" /> @node</a>
                 }
                 else
@@ -85,7 +85,7 @@
             @if (ActiveJob is { } job)
             {
                 <li>
-                    <a class="chip chip--busy" href="@($"models/{ModelId}/{(job == JobKind.Tuning ? "tune" : "benchmark")}")" data-testid="model-header-job">
+                    <a class="chip chip--busy" href="@ObjectLinks.ModelJob(ModelId, job == JobKind.Tuning)" data-testid="model-header-job">
                         <Icon Name="gauge" /> @(job == JobKind.Tuning ? "Tuning" : "Benchmarking") · API paused
                     </a>
                 </li>
@@ -196,11 +196,11 @@
 
     private IEnumerable<(string Key, string Label, string Icon, string Href)> Tabs =>
     [
-        ("overview", "Overview", "dashboard", $"models/{ModelId}/overview"),
-        ("settings", "Settings", "edit", $"models/{ModelId}"),
-        ("logs", "Logs", "logs", $"models/{ModelId}/logs"),
-        ("benchmark", "Benchmark", "gauge", $"models/{ModelId}/benchmark"),
-        ("tune", "Tune", "sliders", $"models/{ModelId}/tune"),
+        ("overview", "Overview", "dashboard", ObjectLinks.Model(ModelId)),
+        ("settings", "Settings", "edit", ObjectLinks.ModelSettings(ModelId)),
+        ("logs", "Logs", "logs", ObjectLinks.ModelLogs(ModelId)),
+        ("benchmark", "Benchmark", "gauge", ObjectLinks.ModelBenchmark(ModelId)),
+        ("tune", "Tune", "sliders", ObjectLinks.ModelTune(ModelId)),
     ];
 
     /// <summary>The runtime as operators name it.</summary>

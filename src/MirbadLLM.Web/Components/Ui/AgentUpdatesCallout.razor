@@ -27,7 +27,7 @@
                     @foreach (var (node, blocker) in outdated)
                     {
                         <li data-testid="@($"agent-updates-{node.NodeId}")">
-                            <a href="@($"nodes/{Uri.EscapeDataString(node.NodeId)}")">@(node.DisplayName ?? node.NodeId)</a>
+                            <a href="@ObjectLinks.Node(node.NodeId)">@(node.DisplayName ?? node.NodeId)</a>
                             <span class="num muted">@ProductVersion.Display(node.AgentVersion)</span>
                             <span class="muted">· @(blocker ?? "can be updated from here")</span>
                         </li>

@@ -216,7 +216,7 @@
         var cell = repetition is { } r ? cells.FirstOrDefault(c => c.Repetition == r) : cells.FirstOrDefault(c => c.Trial?.Sample is not null) ?? cells.FirstOrDefault();
         var node = _node == row.Node ? $"&node={Uri.EscapeDataString(row.Node)}" : "";
         var jobKey = row.Scenario.Execution?.JobId?.ToString("N") ?? Job.Key;
-        var path = $"jobs?job={Uri.EscapeDataString(jobKey)}{node}&scenario={Uri.EscapeDataString(row.Scenario.Key)}";
+        var path = $"{ObjectLinks.Job(jobKey)}{node}&scenario={Uri.EscapeDataString(row.Scenario.Key)}";
         return cell is null
             ? path + FormattableString.Invariant($"&window={window}#jobs-inspector")
             : path + FormattableString.Invariant($"&trial={window}-{cell.Repetition}#trial-detail");

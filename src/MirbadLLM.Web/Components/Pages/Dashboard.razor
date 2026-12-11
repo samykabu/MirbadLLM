@@ -51,7 +51,7 @@
     </div>
 }
 
-@if (_addedName is not null)
+@if (_addedName is not null && _addedId is { } addedId)
 {
     <div class="callout callout--ready page-alert" role="status" data-testid="added-suggestion">
         <Icon Name="state-ready" />
@@ -59,8 +59,8 @@
             <span><strong>@_addedName</strong> was added. Start it from Models, then tune it to find the fastest settings for its node, or benchmark it as it is.</span>
             <div class="callout-actions">
                 <a class="btn btn-sm btn-outline-secondary" href="models"><Icon Name="layers" /> Go to Models</a>
-                <a class="btn btn-sm btn-outline-secondary" href="@($"models/{_addedId}/tune")"><Icon Name="sliders" /> Tune it</a>
-                <a class="btn btn-sm btn-ghost" href="@($"models/{_addedId}/benchmark")"><Icon Name="gauge" /> Benchmark</a>
+                <a class="btn btn-sm btn-outline-secondary" href="@ObjectLinks.ModelTune(addedId)"><Icon Name="sliders" /> Tune it</a>
+                <a class="btn btn-sm btn-ghost" href="@ObjectLinks.ModelBenchmark(addedId)"><Icon Name="gauge" /> Benchmark</a>
             </div>
         </div>
     </div>
@@ -201,13 +201,13 @@
                                 var model = row.Definition;
                                 var load = _snapshot?.LatestKpis.GetValueOrDefault(model.Id)?.Load;
                                 bool generation = PoolingDetection.Detect(model) == PoolingMode.None;
-                                <a href="@($"models/{model.Id}/overview")" class="overview-run">
+                                <a href="@ObjectLinks.Model(model.Id)" class="overview-run">
                                     <span class="model-swatch" style="@($"background:{_modelColors.GetValueOrDefault(model.Id, "var(--ss-series-other)")}")" aria-hidden="true"></span>
                                     <span class="overview-run-name">@model.ServedName</span>
                                     <span class="num" title="@(generation ? "Generated tokens per second" : "Input tokens per second")">@UiFormat.Number(generation ? load?.GenerationTokensPerSecond : load?.PromptTokensPerSecond)</span>
                                 </a>
                             }
-                            <span class="muted">@(view.ModelCount - view.ReadyCount) stopped models</span>
+                            <span class="muted" data-testid="@($"node-group-not-ready-{view.Id}")">@view.Counts.NotReadyText()</span>
                         </div>
                         @NodeFacts(view.Id!)
                     </NodeGroup>
@@ -1082,7 +1082,7 @@
     private MaintenanceState? JobFor(string modelId) => _snapshot?.JobOn(modelId);
 
     private static string JobHref(MaintenanceState job) =>
-        $"models/{Uri.EscapeDataString(job.ModelId)}/{(job.JobKind == "tuning" ? "tune" : "benchmark")}";
+        ObjectLinks.Paused(job);
 
     /// <summary>A Ready model's state as text, icon and <c>.state--*</c> tone, for its leaderboard row and its readout.</summary>
     private (string Text, string Icon, string Tone) ModelBadge(string modelId)
@@ -1398,9 +1398,9 @@
                             <div class="stamina-bar" role="img" aria-label="@($"Latency budget {(latencyLeft is double l1 ? $"{UiFormat.Whole(l1 * 100)}% left" : "not measured")}")"><span class="stamina-fill--latency" style="@Width(latencyLeft)"></span></div>
                         </div>
                         <div class="readout-actions">
-                            <a class="btn btn-sm btn-outline-secondary" href="@($"models/{id}/logs")"><Icon Name="logs" /> Logs</a>
-                            <a class="btn btn-sm btn-outline-secondary" href="@($"models/{id}/benchmark")"><Icon Name="gauge" /> Benchmark</a>
-                            <a class="btn btn-sm btn-outline-secondary" href="@($"models/{id}/tune")"><Icon Name="sliders" /> Tune</a>
+                            <a class="btn btn-sm btn-outline-secondary" href="@ObjectLinks.ModelLogs(id)"><Icon Name="logs" /> Logs</a>
+                            <a class="btn btn-sm btn-outline-secondary" href="@ObjectLinks.ModelBenchmark(id)"><Icon Name="gauge" /> Benchmark</a>
+                            <a class="btn btn-sm btn-outline-secondary" href="@ObjectLinks.ModelTune(id)"><Icon Name="sliders" /> Tune</a>
                         </div>
                     </div>
                     <div class="readout-main">

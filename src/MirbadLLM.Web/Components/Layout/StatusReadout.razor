@@ -5,7 +5,10 @@
    history, so on its own it never asks Docker or vLLM for anything.
    Several nodes (design §8.3): "Ready 5 / 6 · 2 nodes" (one node's free memory and GPU would mislead), plus a
    failed chip when a node is not serving and a busy chip when one is Degraded, both linking to the Nodes page.
-   The node states come from the master's status cache, which never calls an agent. *@
+   The node states come from the master's status cache, which never calls an agent.
+   Ready and Fleet attention are FleetStatus's (the one count of each state): Ready is the Ready state, and the
+   attention menu lists failed, stalled and slow models, node problems, nodes waiting for approval and jobs that
+   need recovery, each linking where ObjectLinks says. *@
 @if (_nodeCount > 1)
 {
     <div class="status-fleet" data-testid="status-fleet">
@@ -80,7 +83,7 @@ else
 }
 @if (_paused is { } paused)
 {
-    <a class="chip chip--busy status-maintenance" href="@($"models/{paused.ModelId}/{(paused.JobKind == "tuning" ? "tune" : "benchmark")}")" data-testid="status-maintenance"
+    <a class="chip chip--busy status-maintenance" href="@ObjectLinks.Paused(paused)" data-testid="status-maintenance"
        title="@string.Join("; ", _windows.Select(w => w.Describe(DateTimeOffset.UtcNow)))">
         <Icon Name="pause" /> @PausedLabel
     </a>
@@ -90,7 +93,6 @@ else
     private LiveDataService? _live;
     private bool _ownsLive;
     private IDisposable? _subscription;
-    private INodeStatusCache? _nodes;
     private MaintenanceState? _paused;
     private IReadOnlyList<MaintenanceState> _windows = [];
 
@@ -110,21 +112,23 @@ else
     private int _notServing;
     private bool _allOffline;
     private int _degraded;
-    private AttentionItems _items = new([], []);
-    private int _attention => _items.Count;
+    private FleetStatus _status = FleetStatus.Empty;
+    private int _attention => _status.AttentionCount;
+
+    private static readonly (AttentionKind Kind, string Title)[] IssueGroups =
+        [(AttentionKind.Model, "Models"), (AttentionKind.Node, "Nodes"), (AttentionKind.Job, "Jobs")];
 
     private RenderFragment IssueMenu => @<details class="issue-menu">
-        <summary class="readout-attention" aria-label="@($"{_attention} fleet issues. Show affected models and nodes")">@_attention</summary>
+        <summary class="readout-attention" aria-label="@($"{_attention} fleet issues. Show affected models, nodes and jobs")">@_attention</summary>
         <div class="issue-list">
-            <strong>Models (@_items.Models.Count)</strong>
-            @foreach (var issue in _items.Models)
+            @foreach (var group in IssueGroups)
             {
-                <a href="@($"models/{Uri.EscapeDataString(issue.Definition.Id)}")">@issue.Definition.ServedName <small>@(issue.Progress is null ? issue.Status.State.ToString() : issue.Progress.Stalled ? "Stalled" : "Slow")</small></a>
-            }
-            <strong>Nodes (@_items.Nodes.Count)</strong>
-            @foreach (var node in _items.Nodes)
-            {
-                <a href="@($"nodes/{Uri.EscapeDataString(node.Id)}")">@node.Name <small>@(node.Draining ? $"{node.State} · Draining" : node.State.ToString())</small></a>
+                var items = _status.AttentionOf(group.Kind).ToList();
+                <strong>@group.Title (@items.Count)</strong>
+                @foreach (var item in items)
+                {
+                    <a href="@item.Href" data-testid="@($"status-issue-{group.Title.ToLowerInvariant()}-{item.Id}")">@item.Name <small>@item.Reason</small></a>
+                }
             }
         </div>
     </details>;
@@ -137,7 +141,6 @@ else
 
     protected override async Task OnInitializedAsync()
     {
-        _nodes = ServiceProvider.GetService<INodeStatusCache>();
         _live = LiveDataService.Resolve(ServiceProvider, out _ownsLive);
         await ApplyAsync(await _live.GetAsync(LiveNeeds.Models | LiveNeeds.Statuses));
         _subscription = _live.Subscribe(LiveNeeds.Models | LiveNeeds.Statuses, snapshot => InvokeAsync(async () =>
@@ -157,28 +160,17 @@ else
             _gpu = host.Gpu?.UtilizationPercent;
         }
 
-        _ready = snapshot.LatestKpis.Count;
-        _total = snapshot.Models?.Count;
-        var fleet = await ReadNodesAsync(snapshot);
+        // One reading for the counts, the attention list and the node rows (FleetStatus never throws over a failed
+        // read: the status bar never fails over the node view or the job list; their own pages report it).
+        _status = await FleetStatus.ReadAsync(ServiceProvider, snapshot);
+        _ready = _status.Models.Ready;
+        _total = _status.ModelStatesKnown ? _status.Models.Total : null;
+        var fleet = _status.Nodes; // the nodes that hold models (pending and revoked ones do not)
         _nodeCount = fleet.Count;
         var down = fleet.Where(n => !n.IsServing).ToList();
         _notServing = down.Count;
         _allOffline = down.All(n => n.State == NodeState.Offline);
         _degraded = fleet.Count(n => n.State == NodeState.Degraded);
-        _items = AttentionItems.Build(snapshot, fleet, ServiceProvider.GetService<IMetricsHistory>());
-    }
-
-    /// <summary>Counts the nodes that hold models (pending and revoked ones do not) and those that are not serving.</summary>
-    private async Task<IReadOnlyList<MirbadLLM.Web.Components.Pages.Nodes.NodeRow>> ReadNodesAsync(LiveSnapshot snapshot)
-    {
-        try
-        {
-            return (await FleetNodes.ReadAsync(_nodes, ServiceProvider.GetService<INodeRegistry>(), snapshot.Models ?? [], CancellationToken.None)).Rows;
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
-        {
-            return []; // the status bar never fails over the node view; the Nodes page reports it
-        }
     }
 
     public async ValueTask DisposeAsync()

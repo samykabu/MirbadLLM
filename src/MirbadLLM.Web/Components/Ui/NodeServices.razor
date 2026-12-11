@@ -919,7 +919,7 @@ else if (_loaded && !_snapshot.HostAgentAvailable)
     private IEnumerable<Nodes.NodeRow> SupportingNodes() =>
         _nodeRows.Where(r => _nodes.Any(o => o.Id == r.Id) && SupportsServices(r.Capabilities));
 
-    private static string NodeServicesHref(string nodeId) => $"nodes/{Uri.EscapeDataString(nodeId)}?tab=services";
+    private static string NodeServicesHref(string nodeId) => $"{ObjectLinks.Node(nodeId)}?tab=services";
 
     private async Task SwitchNodeAsync(string nodeId)
     {

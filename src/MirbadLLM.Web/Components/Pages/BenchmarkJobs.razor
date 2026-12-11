@@ -103,7 +103,7 @@
     {
         <section class="panel bench-panel" aria-label="Benchmark job">
             <h2>@(batch.SuiteName ?? "Benchmark plan") · @UiFormat.RunTime(batch.StartedAt)</h2>
-            <a href="@($"jobs?job={batch.Id:N}")">Open Evidence Board</a>
+            <a href="@ObjectLinks.Job(batch.Id)">Open Evidence Board</a>
             <p>Evaluation: @batch.Evaluation · Serving restoration: @batch.Restoration</p>
             @if (batch.NodeId is { } node) { <p>@node @batch.ActiveModel</p> }
             @if (batch.Note is { } note) { <p>@note</p> }

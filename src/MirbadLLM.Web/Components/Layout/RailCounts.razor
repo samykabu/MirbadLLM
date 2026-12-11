@@ -47,8 +47,9 @@
 
     private async Task ApplyAsync(LiveSnapshot snapshot)
     {
-        _models = snapshot.Models is null || snapshot.Statuses is null ? UiFormat.Missing
-            : $"{snapshot.Models.Count(m => snapshot.Statuses.GetValueOrDefault(m.Id)?.State == ModelState.Ready)}/{snapshot.Models.Count}";
+        // Ready is FleetStatus's count (the Ready state), the same number the status bar prints.
+        var counts = FleetStatus.CountModels(snapshot);
+        _models = FleetStatus.StatesKnown(snapshot) ? $"{counts.Ready}/{counts.Total}" : UiFormat.Missing;
         var rates = (snapshot.Models ?? []).Where(m => PoolingDetection.Detect(m) == PoolingMode.None
                 && snapshot.Statuses?.GetValueOrDefault(m.Id)?.State == ModelState.Ready)
             .Select(m => snapshot.LatestKpis.GetValueOrDefault(m.Id)?.Load.GenerationTokensPerSecond)
@@ -57,20 +58,11 @@
 
         if (Kind is "overview" or "nodes")
         {
-            var cache = ServiceProvider.GetService<INodeStatusCache>();
-            var registry = ServiceProvider.GetService<INodeRegistry>();
-            try
-            {
-                var reading = await FleetNodes.ReadAsync(cache, registry, snapshot.Models ?? [], CancellationToken.None);
-                _nodes = cache is null && registry is null || reading.Error is not null ? UiFormat.Missing
-                    : $"{reading.Rows.Count(n => n.IsServing && n.Memory is not null)}/{reading.Rows.Count}";
-                _attention = AttentionItems.Build(snapshot, reading.Rows, ServiceProvider.GetService<IMetricsHistory>()).Count;
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
-            {
-                _nodes = UiFormat.Missing;
-                _attention = AttentionItems.Build(snapshot, [], ServiceProvider.GetService<IMetricsHistory>()).Count;
-            }
+            // FleetStatus never throws over a failed read: without the nodes the count is missing and the attention
+            // number covers what could be read.
+            var status = await FleetStatus.ReadAsync(ServiceProvider, snapshot);
+            _nodes = status.NodesKnown ? $"{status.Nodes.Count(n => n.IsServing && n.Memory is not null)}/{status.Nodes.Count}" : UiFormat.Missing;
+            _attention = status.AttentionCount;
         }
     }
 

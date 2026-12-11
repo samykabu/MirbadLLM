@@ -88,7 +88,7 @@ else
                 var alerts = Alerts(row, _now);
                         <article role="listitem" class="panel node-fleet-card" data-testid="@($"nodes-row-{row.Id}")" data-state="@StateBadge.NodeLook(row.State, row.Draining).Slug">
                             <div class="col-primary nodes-col-node">
-                                <a class="nodes-name" href="@($"nodes/{Uri.EscapeDataString(row.Id)}")" data-testid="@($"nodes-open-{row.Id}")">@row.Id</a>
+                                <a class="nodes-name" href="@ObjectLinks.Node(row.Id)" data-testid="@($"nodes-open-{row.Id}")">@row.Id</a>
                                 @if (!string.Equals(row.Name, row.Id, StringComparison.Ordinal))
                                 {
                                     <div class="model-card-id">@row.Name</div>
@@ -134,7 +134,7 @@ else
                             <div data-label="Models" data-testid="@($"nodes-models-{row.Id}")">
                                 <div class="nodes-cell"><span class="num">@row.ReadyModels</span> Ready<span class="muted"> / <span class="num">@(row.PlacedModels?.ToString(CultureInfo.InvariantCulture) ?? UiFormat.Missing)</span> placed</span></div>
                             </div>
-                            <div class="node-model-pills" aria-label="Placed models">@foreach (var model in _models?.Where(m => m.Placement?.NodeId == row.Id) ?? []) { <a class="tag-chip" href="@($"models?model={Uri.EscapeDataString(model.Id)}")"><span class="node-model-dot" data-ready="@(row.Runtimes.Any(r => r.ModelId == model.Id && r.State == ModelState.Ready) ? "true" : "false")" aria-hidden="true"></span>@model.ServedName</a> }</div>
+                            <div class="node-model-pills" aria-label="Placed models">@foreach (var model in _models?.Where(m => m.Placement?.NodeId == row.Id) ?? []) { <a class="tag-chip" href="@ObjectLinks.Model(model.Id)"><span class="node-model-dot" data-ready="@(row.Runtimes.Any(r => r.ModelId == model.Id && r.State == ModelState.Ready) ? "true" : "false")" aria-hidden="true"></span>@model.ServedName</a> }</div>
                             <div data-label="Alerts" class="nodes-col-alerts" data-testid="@($"nodes-alerts-{row.Id}")">
                                 @if (alerts.Count == 0)
                                 {
@@ -152,7 +152,7 @@ else
                                     </ul>
                                 }
                             </div>
-                            <a class="node-open" href="@($"nodes/{Uri.EscapeDataString(row.Id)}")">Open <Icon Name="chevron-right" /></a>
+                            <a class="node-open" href="@ObjectLinks.Node(row.Id)">Open <Icon Name="chevron-right" /></a>
                             <div class="col-actions">
                                 <span class="row-actions">
                                     @if (_admin is not null && _caller is not null && NodeActionRules.CanApprove(row))
@@ -374,7 +374,7 @@ else
     public static string JobHref(JobSnapshot job)
     {
         ArgumentNullException.ThrowIfNull(job);
-        return $"models/{Uri.EscapeDataString(job.ModelId)}/{(job.Kind == JobKind.Tuning ? "tune" : "benchmark")}";
+        return ObjectLinks.ModelJob(job.ModelId, job.Kind == JobKind.Tuning);
     }
 
     /// <summary>The host of the page, for the enroll URL default (the node API's own rule uses the request host).</summary>

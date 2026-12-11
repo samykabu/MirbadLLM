@@ -84,7 +84,7 @@ else
                         {
                             <button type="button" class="btn btn-outline-secondary" disabled="@_busy" @onclick="() => Cancel(running.Id)">Cancel remaining trials</button>
                         }
-                        @if (job.Job is { Restoration: "Recovery required" } stuck)
+                        @if (job.Job is { Restoration: JobRecovery.RecoveryRequired } stuck)
                         {
                             <button type="button" class="btn btn-outline-secondary" disabled="@_busy" @onclick="() => Recover(stuck.Id)">Retry serving restoration</button>
                         }
@@ -411,7 +411,7 @@ else
     private void SelectJob(string key)
     {
         _message = null;
-        Nav.NavigateTo($"jobs?job={Uri.EscapeDataString(key)}");
+        Nav.NavigateTo(ObjectLinks.Job(key));
     }
 
     private void SelectScenario(string key, (int Window, int Repetition)? trial) => Navigate(_selected?.Key, key, trial);
@@ -450,7 +450,7 @@ else
         finally { _busy = false; await Refresh(); }
     }
 
-    private static string JobTitle(JobGroup group) => group.Job is { } job ? $"{job.SuiteName ?? "Benchmark job"} · {UiFormat.RunTime(job.StartedAt)}" : "Standalone records";
+    private static string JobTitle(JobGroup group) => group.Job is { } job ? JobRecovery.Title(job) : "Standalone records";
 
     private static string JobWhy(JobGroup group) =>
         group.ScenarioTitles.Count switch

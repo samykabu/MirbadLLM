@@ -12,7 +12,7 @@
             <h3 class="node-group-title" id="@TitleId">
                 @if (View.Known)
                 {
-                    <a href="@($"nodes/{Uri.EscapeDataString(View.Id!)}")" data-testid="@($"node-group-link-{Key}")">@View.Name</a>
+                    <a href="@ObjectLinks.Node(View.Id!)" data-testid="@($"node-group-link-{Key}")">@View.Name</a>
                 }
                 else
                 {

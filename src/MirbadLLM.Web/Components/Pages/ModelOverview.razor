@@ -42,14 +42,14 @@ else if (_model is not null)
                             <pre>@failed.Error</pre>
                         </details>
                     }
-                    <a href="@($"models/{Id}/logs")" data-testid="overview-failure-logs">Open the log</a>
+                    <a href="@ObjectLinks.ModelLogs(Id)" data-testid="overview-failure-logs">Open the log</a>
                 </div>
             }
             else if (State == ModelState.Ready && _progress is { } progress)
             {
                 <div class="failure" data-testid="overview-progress">
                     <span class="failure-cause">@progress.Text</span>
-                    <a href="@($"models/{Id}/logs")">Open the log</a>
+                    <a href="@ObjectLinks.ModelLogs(Id)">Open the log</a>
                 </div>
             }
 
@@ -97,7 +97,7 @@ else if (_model is not null)
                 <dd class="num" data-testid="overview-node">
                     @if (NodeId is { } node)
                     {
-                        <a href="@($"nodes/{Uri.EscapeDataString(node)}")">@node</a>
+                        <a href="@ObjectLinks.Node(node)">@node</a>
                     }
                     else
                     {
@@ -132,7 +132,7 @@ else if (_model is not null)
                 <dt>Speculative</dt>
                 <dd class="num">@UiFormat.ModelSpeculativeLabel(_model)</dd>
             </dl>
-            <a class="overview-link" href="@($"models/{Id}")">Change settings</a>
+            <a class="overview-link" href="@ObjectLinks.ModelSettings(Id)">Change settings</a>
         </section>
 
         <ModelCapabilityPanel @key="(_model.Id, State, _status?.Since)" Model="_model" State="State" />
@@ -153,14 +153,14 @@ else if (_model is not null)
                     <dt>@labels.Check</dt>
                     <dd class="num">@BenchmarkCells.Check(result)</dd>
                 </dl>
-                <a class="overview-link" href="@($"models/{Id}/benchmark")">All runs and compare</a>
+                <a class="overview-link" href="@ObjectLinks.ModelBenchmark(Id)">All runs and compare</a>
             }
             else
             {
                 <p class="muted" data-testid="overview-benchmark-empty">
                     No benchmark yet. A run measures the current settings without restarting the model; it needs the model Ready.
                 </p>
-                <a class="overview-link" href="@($"models/{Id}/benchmark")">Go to Benchmark</a>
+                <a class="overview-link" href="@ObjectLinks.ModelBenchmark(Id)">Go to Benchmark</a>
             }
         </section>
 

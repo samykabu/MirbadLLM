@@ -35,7 +35,7 @@ else
         <ul>
             @foreach (string id in _ids)
             {
-                <li><a href="@($"benchmark-history/{Uri.EscapeDataString(id)}")" aria-current="@(id == ModelId ? "page" : null)">@id</a> · @(_registered.Contains(id) ? "Registered" : "Archived")</li>
+                <li><a href="@ObjectLinks.SavedRuns(id)" aria-current="@(id == ModelId ? "page" : null)">@id</a> · @(_registered.Contains(id) ? "Registered" : "Archived")</li>
             }
         </ul>
     </section>

@@ -575,7 +575,7 @@ else
                                             Paused: needs the Hugging Face token again.
                                             @if (ModelForFolder(row, download.Folder) is { } model)
                                             {
-                                                <span>Restart it with the token from <a href="@($"models/{Uri.EscapeDataString(model.Id)}")">@model.ServedName</a>'s download row.</span>
+                                                <span>Restart it with the token from <a href="@ObjectLinks.ModelSettings(model.Id)">@model.ServedName</a>'s download row.</span>
                                             }
                                             else
                                             {
@@ -1069,7 +1069,7 @@ else
                                 var runtime = runtimes.GetValueOrDefault(model.Id);
                                 <tr data-testid="@($"node-model-{model.Id}")">
                                     <td class="col-primary">
-                                        <a class="node-model-name" href="@($"models/{Uri.EscapeDataString(model.Id)}")" data-testid="@($"node-model-open-{model.Id}")">@model.ServedName</a>
+                                        <a class="node-model-name" href="@ObjectLinks.Model(model.Id)" data-testid="@($"node-model-open-{model.Id}")">@model.ServedName</a>
                                         @if (!string.Equals(model.ServedName, model.Id, StringComparison.Ordinal))
                                         {
                                             <div class="model-card-id">@model.Id</div>

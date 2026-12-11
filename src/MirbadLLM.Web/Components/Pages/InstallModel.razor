@@ -70,7 +70,7 @@
         {
             var caller = await AdminCallers.ResolveAsync(Services, AuthenticationState);
             await Moves.InstallRecipeAsync(_recipeId, _target, new MoveCaller(caller.Actor, caller.ClientKey) { User = caller.User });
-            Nav.NavigateTo($"models/{Recipe.Model.Id}/settings");
+            Nav.NavigateTo(ObjectLinks.ModelSettings(Recipe.Model.Id));
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or KeyNotFoundException)
         {

@@ -65,6 +65,7 @@ else
     <TagFilter Counts="_tagCounts" Selected="_selectedTags" SelectedChanged="OnTagsChanged" Matching="Shown.Count" Total="_rows.Count" TestId="models-tag-filter" />
 
     var shown = Shown;
+    var shownCounts = ModelCounts.Of(shown.Select(r => (ModelState?)r.Status.State));
     @if (shown.Count == 0)
     {
         <EmptyState Title="No model matches" HeadingLevel="2" Inline="true" TestId="models-filter-empty">
@@ -98,7 +99,7 @@ else
                     {
                         var groupRows = pageRows.Where(r => IsRunning(r) == active).ToList();
                         bool expanded = active ? _showRunning : _showStopped;
-                        <tr class="models-group"><th colspan="10"><button @onclick:stopPropagation="true" @onkeydown:stopPropagation="true" type="button" aria-expanded="@expanded" data-testid="@(active ? "models-running-group" : "models-stopped-group")" @onclick="() => ToggleGroup(active)"><Icon Name="@(expanded ? "chevron-down" : "chevron-right")" /> @(active ? "Running" : "Stopped") · @shown.Count(r => IsRunning(r) == active)</button></th></tr>
+                        <tr class="models-group"><th colspan="10"><button @onclick:stopPropagation="true" @onkeydown:stopPropagation="true" type="button" aria-expanded="@expanded" data-testid="@(active ? "models-running-group" : "models-stopped-group")" @onclick="() => ToggleGroup(active)"><Icon Name="@(expanded ? "chevron-down" : "chevron-right")" /> @(active ? $"Running · {shownCounts.Running}" : shownCounts.Failed > 0 ? $"Stopped · {shownCounts.Stopped} · Failed · {shownCounts.Failed}" : $"Stopped · {shownCounts.Stopped}")</button></th></tr>
                         @if (expanded)
                         {
                     @for (int i = 0; i < groupRows.Count; i++)
@@ -111,7 +112,7 @@ else
                         <tr @key="d.Id" class="models-row" tabindex="0" @ref="_rowRefs[d.Id]" aria-label="@($"Show details for {d.ServedName}")" @onclick="() => OpenDetails(d.Id)" @onkeydown="e => OnRowKey(e, d.Id)" data-drawer-keep data-state="@state.ToString().ToLowerInvariant()" data-testid="@($"models-row-{d.Id}")">
                             <td class="col-primary">
                                 <span class="models-swatch" style="@($"background:{_colors.GetValueOrDefault(d.Id)}")" aria-hidden="true"></span>
-                                <a @onclick:stopPropagation="true" @onkeydown:stopPropagation="true" class="models-name" href="@($"models/{d.Id}/overview")" data-testid="@($"models-link-{d.Id}")">@foreach (string part in NameParts(d.ServedName)) { <span class="models-name-part">@part</span><wbr /> }</a>
+                                <a @onclick:stopPropagation="true" @onkeydown:stopPropagation="true" class="models-name" href="@ObjectLinks.Model(d.Id)" data-testid="@($"models-link-{d.Id}")">@foreach (string part in NameParts(d.ServedName)) { <span class="models-name-part">@part</span><wbr /> }</a>
                                 @if (!string.Equals(d.Id, d.ServedName, StringComparison.Ordinal))
                                 {
                                     <div class="models-id">@d.Id</div>
@@ -126,7 +127,7 @@ else
                                         var node = NodeOf(nodeId);
                                         @if (node is not null)
                                         {
-                                            <a @onclick:stopPropagation="true" @onkeydown:stopPropagation="true" href="@($"nodes/{Uri.EscapeDataString(nodeId)}")">@node.Name</a>
+                                            <a @onclick:stopPropagation="true" @onkeydown:stopPropagation="true" href="@ObjectLinks.Node(nodeId)">@node.Name</a>
                                             @if (!node.IsServing)
                                             {
                                                 <span class="models-node-state">@StateBadge.NodeLook(node.State).Label</span>
@@ -153,7 +154,7 @@ else
                                     <StateBadge State="state" Since="row.Status.Since" Now="_now" TestId="@($"state-{d.Id}")" />
                                     @if (row.Job is { } job)
                                     {
-                                        <a @onclick:stopPropagation="true" @onkeydown:stopPropagation="true" class="chip chip--busy" href="@($"models/{d.Id}/{(job == JobKind.Tuning ? "tune" : "benchmark")}")"
+                                        <a @onclick:stopPropagation="true" @onkeydown:stopPropagation="true" class="chip chip--busy" href="@ObjectLinks.ModelJob(d.Id, job == JobKind.Tuning)"
                                            data-testid="@($"models-job-{d.Id}")"><Icon Name="gauge" /> @(job == JobKind.Tuning ? "Tuning" : "Benchmarking")</a>
                                     }
                                     else if (row.Status.RestartPending && state is ModelState.Ready or ModelState.Starting)
@@ -171,14 +172,14 @@ else
                                 {
                                     <p class="models-cause" data-testid="@($"failure-{d.Id}")">
                                         <span class="failure-cause">@UiFormat.FailureSummary(row.Status.Error, 140)</span>
-                                        <a @onclick:stopPropagation="true" @onkeydown:stopPropagation="true" href="@($"models/{d.Id}/logs")" aria-label="@($"Logs for {d.ServedName}")">Logs</a>
+                                        <a @onclick:stopPropagation="true" @onkeydown:stopPropagation="true" href="@ObjectLinks.ModelLogs(d.Id)" aria-label="@($"Logs for {d.ServedName}")">Logs</a>
                                     </p>
                                 }
                                 else if (row.Progress is { } progress)
                                 {
                                     <p class="models-cause" data-testid="@($"progress-{d.Id}")">
                                         <span class="failure-cause">@progress.Text</span>
-                                        <a @onclick:stopPropagation="true" @onkeydown:stopPropagation="true" href="@($"models/{d.Id}/logs")" aria-label="@($"Logs for {d.ServedName}")">Logs</a>
+                                        <a @onclick:stopPropagation="true" @onkeydown:stopPropagation="true" href="@ObjectLinks.ModelLogs(d.Id)" aria-label="@($"Logs for {d.ServedName}")">Logs</a>
                                     </p>
                                 }
                                 @if (OnDemand(d) is { } onDemand)
@@ -242,10 +243,10 @@ else
                                                 <Icon Name="chat" /> <span>Chat <span class="models-menu-why">· start it first</span></span>
                                             </span>
                                         }
-                                        <a @onclick:stopPropagation="true" @onkeydown:stopPropagation="true" class="row-menu-item" role="menuitem" tabindex="-1" href="@($"models/{d.Id}/logs")" data-testid="@($"models-logs-{d.Id}")"><Icon Name="logs" /> Logs</a>
+                                        <a @onclick:stopPropagation="true" @onkeydown:stopPropagation="true" class="row-menu-item" role="menuitem" tabindex="-1" href="@ObjectLinks.ModelLogs(d.Id)" data-testid="@($"models-logs-{d.Id}")"><Icon Name="logs" /> Logs</a>
                                         @if (state == ModelState.Ready)
                                         {
-                                            <a @onclick:stopPropagation="true" @onkeydown:stopPropagation="true" class="row-menu-item" role="menuitem" tabindex="-1" href="@($"models/{d.Id}/benchmark")" data-testid="@($"models-benchmark-{d.Id}")"><Icon Name="gauge" /> Benchmark</a>
+                                            <a @onclick:stopPropagation="true" @onkeydown:stopPropagation="true" class="row-menu-item" role="menuitem" tabindex="-1" href="@ObjectLinks.ModelBenchmark(d.Id)" data-testid="@($"models-benchmark-{d.Id}")"><Icon Name="gauge" /> Benchmark</a>
                                         }
                                         else
                                         {
@@ -253,8 +254,8 @@ else
                                                 <Icon Name="gauge" /> <span>Benchmark <span class="models-menu-why">· needs Ready</span></span>
                                             </span>
                                         }
-                                        <a @onclick:stopPropagation="true" @onkeydown:stopPropagation="true" class="row-menu-item" role="menuitem" tabindex="-1" href="@($"models/{d.Id}/tune")" data-testid="@($"models-tune-{d.Id}")"><Icon Name="sliders" /> Tune</a>
-                                        <a @onclick:stopPropagation="true" @onkeydown:stopPropagation="true" class="row-menu-item" role="menuitem" tabindex="-1" href="@($"models/{d.Id}")" aria-label="@($"Edit {d.ServedName}")" data-testid="@($"models-edit-{d.Id}")"><Icon Name="edit" /> Edit</a>
+                                        <a @onclick:stopPropagation="true" @onkeydown:stopPropagation="true" class="row-menu-item" role="menuitem" tabindex="-1" href="@ObjectLinks.ModelTune(d.Id)" data-testid="@($"models-tune-{d.Id}")"><Icon Name="sliders" /> Tune</a>
+                                        <a @onclick:stopPropagation="true" @onkeydown:stopPropagation="true" class="row-menu-item" role="menuitem" tabindex="-1" href="@ObjectLinks.ModelSettings(d.Id)" aria-label="@($"Edit {d.ServedName}")" data-testid="@($"models-edit-{d.Id}")"><Icon Name="edit" /> Edit</a>
                                     </RowMenu>
                                 </span>
                             </td>
@@ -286,7 +287,7 @@ else
             <LineChart Title="Throughput, last 3 minutes" Unit="tok/s" Height="120" Series="@DetailSeries(definition)" />
             <h3 class="panel-label">Placement and settings</h3>
             <dl class="kv">
-                <dt>Node</dt><dd>@if (definition.Placement?.NodeId is { } nodeId) { <a href="@($"nodes/{Uri.EscapeDataString(nodeId)}")">@(NodeOf(nodeId)?.Name ?? nodeId)</a> } else { @:Not placed
+                <dt>Node</dt><dd>@if (definition.Placement?.NodeId is { } nodeId) { <a href="@ObjectLinks.Node(nodeId)">@(NodeOf(nodeId)?.Name ?? nodeId)</a> } else { @:Not placed
                 }</dd>
                 <dt>Runtime</dt><dd>@FleetNodes.RuntimeLabel(definition.Runtime)</dd>
                 <dt>OS</dt><dd>@(definition.Placement?.NodeId is { } placedId ? NodeOf(placedId)?.Capabilities?.Os.Description ?? UiFormat.Missing : UiFormat.Missing)</dd>
