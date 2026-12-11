@@ -267,6 +267,7 @@ else
         </div>
     }
     <Pager Total="shown.Count" @bind-Page="_page" @bind-Size="_size" ResetKey="@PagerResetKey" Noun="models" TestId="models-pager" />
+    <StableNamesCard Models="_definitions" />
 }
 
 <ModelLifecycle @ref="_lifecycle" Models="_definitions" NodeRows="_nodeRows" ReserveGiB="_reserveGiB" Changed="LoadAsync" />

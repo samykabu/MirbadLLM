@@ -74,6 +74,15 @@
                             <option value="@model.ServedName" data-testid="@($"chat-pick-{model.ModelId}")">@model.ServedName — @model.Where</option>
                         }
                     </optgroup>
+                    @if (_stable.Count > 0)
+                    {
+                        <optgroup label="Stable names" data-testid="chat-stable-names">
+                            @foreach (var model in _stable)
+                            {
+                                <option value="@model.ServedName" data-testid="@($"chat-pick-stable-{model.ServedName}")">@model.ServedName — now @model.AnswersAs</option>
+                            }
+                        </optgroup>
+                    }
                     @if (_notReady.Count > 0)
                     {
                         <optgroup label="Not Ready, can't be chosen">
@@ -282,12 +291,13 @@
     private IDisposable? _liveSubscription;
     private List<string> _models = [];
     private List<ModelPlace> _ready = [];
+    private List<ModelPlace> _stable = [];
     private List<ModelPlace> _notReady = [];
 
     /// <summary>The prompt the empty conversation suggests: short, answerable by any chat model, and it shows the speed.</summary>
     public const string SuggestedPrompt = "In three sentences, say which model you are and what you are good at.";
 
-    private ModelPlace? SelectedPlace => _ready.FirstOrDefault(p => string.Equals(p.ServedName, _selectedModel, StringComparison.OrdinalIgnoreCase));
+    private ModelPlace? SelectedPlace => _ready.Concat(_stable).FirstOrDefault(p => string.Equals(p.ServedName, _selectedModel, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Why Send is disabled at rest, in words; null when a message can be sent.</summary>
     private string? SendBlockedReason =>
@@ -401,7 +411,9 @@
         var places = await ModelPlaces.LoadAsync(ServiceProvider, EndpointResolver);
         _ready = places.Where(p => p.IsReady && p.SupportsChat).ToList();
         _notReady = places.Where(p => !p.IsReady).ToList();
-        _models = _ready.Select(p => p.ServedName).ToList();
+        // A stable name can be chosen while a model behind it can answer; the place shown is that model's.
+        _stable = (await ModelPlaces.StableAsync(ServiceProvider, EndpointResolver, places)).Where(p => p.IsReady && p.SupportsChat).ToList();
+        _models = _ready.Concat(_stable).Select(p => p.ServedName).ToList();
 
         if (_selectedModel is not null && !_models.Contains(_selectedModel, StringComparer.OrdinalIgnoreCase))
         {

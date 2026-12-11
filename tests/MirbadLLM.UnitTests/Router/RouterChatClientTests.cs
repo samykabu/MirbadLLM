@@ -41,6 +41,70 @@ public sealed class RouterChatClientTests
 
         """;
 
+    private sealed class OneStableName : IStableNames
+    {
+        public IReadOnlyList<StableName> List() => [new StableName { Name = "home", Models = ["stopped-1", "chat-1"] }];
+    }
+
+    [Fact]
+    public async Task AStableName_IsPlacedOnItsFirstReadyModel_UnderThatModelsName_AndNoThinkSwitchesThinkingOff()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var resolver = new FakeModelEndpointResolver();
+        var handler = new FakeUpstreamHandler();
+        var services = new ServiceCollection();
+        services.AddMirbadLLMRouter();
+        services.AddSingleton<IModelEndpointResolver>(resolver);
+        services.AddSingleton<IStableNames>(new OneStableName());
+        services.AddHttpClient(RouterExtensions.UpstreamHttpClientName).ConfigurePrimaryHttpMessageHandler(() => handler);
+        await using var provider = services.BuildServiceProvider();
+        var chatClient = provider.GetRequiredService<IChatClient>();
+        resolver.Set(new ModelEndpoint("stopped-1", "stopped-model", new Uri("http://stopped/"), ModelState.Stopped));
+        resolver.Set(new ModelEndpoint("chat-1", "chat-model", new Uri("http://upstream/"), ModelState.Ready));
+        var bodies = new List<string>();
+        handler.Handler = async (request, token) =>
+        {
+            bodies.Add(request.RequestUri!.Host + " " + await request.Content!.ReadAsStringAsync(token));
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(SseBody, Encoding.UTF8, "text/event-stream") };
+        };
+
+        await foreach (var _ in chatClient.StreamAsync(new ChatRequest("home", [new ChatMessage("user", "hi")], EnableThinking: true), ct))
+        {
+        }
+
+        await foreach (var _ in chatClient.StreamAsync(new ChatRequest("home-nothink", [new ChatMessage("user", "hi")], EnableThinking: true), ct))
+        {
+        }
+
+        Assert.StartsWith("upstream {\"model\":\"chat-model\"", bodies[0], StringComparison.Ordinal);
+        Assert.Contains("\"enable_thinking\":true", bodies[0], StringComparison.Ordinal);
+        Assert.StartsWith("upstream {\"model\":\"chat-model\"", bodies[1], StringComparison.Ordinal);
+        Assert.Contains("\"enable_thinking\":false", bodies[1], StringComparison.Ordinal);
+        Assert.Equal(2, Assert.Single(provider.GetRequiredService<RouterStats>().Snapshot()).TotalRequests); // under the real model
+    }
+
+    [Fact]
+    public async Task AStableName_WithNothingReady_SaysSoWithItsList()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var resolver = new FakeModelEndpointResolver();
+        var services = new ServiceCollection();
+        services.AddMirbadLLMRouter();
+        services.AddSingleton<IModelEndpointResolver>(resolver);
+        services.AddSingleton<IStableNames>(new OneStableName());
+        await using var provider = services.BuildServiceProvider();
+        resolver.Set(new ModelEndpoint("stopped-1", "stopped-model", new Uri("http://stopped/"), ModelState.Stopped));
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+        {
+            await foreach (var _ in provider.GetRequiredService<IChatClient>().StreamAsync(new ChatRequest("home", [new ChatMessage("user", "hi")]), ct))
+            {
+            }
+        });
+
+        Assert.Equal("No model behind 'home' is ready: stopped-model (Stopped), chat-1 (Deleted).", error.Message);
+    }
+
     [Fact]
     public async Task StreamsChunks_ContentReasoningAndFinalUsage_InOrder()
     {

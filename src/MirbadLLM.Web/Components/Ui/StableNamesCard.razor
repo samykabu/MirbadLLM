@@ -1,0 +1,280 @@
+@namespace MirbadLLM.Web.Components.Ui
+@using MirbadLLM.Orchestration
+@using MirbadLLM.Router
+@inject IServiceProvider Services
+@* Serve > Models: the stable names. A stable name is a model name clients are set up with once; here you choose the
+   models behind it, their order and how requests are placed, and see which model answers right now and why. A change
+   is saved through StableNameSettings (checked, audited) and applies to the next request. *@
+
+@if (_settings is not null)
+{
+    <section class="section stable-names" aria-labelledby="stable-names-title" data-testid="stable-names">
+        <div class="section-head">
+            <h2 id="stable-names-title">Stable names</h2>
+            <span class="section-note">One model name for your clients. You choose here which model answers it.</span>
+            <button type="button" class="btn btn-sm btn-primary" data-testid="stable-name-add" @onclick="OpenAdd"><Icon Name="plus" /> Add stable name</button>
+        </div>
+        @if (_views.Count == 0)
+        {
+            <p class="muted" data-testid="stable-names-empty">
+                None yet. Set a client such as n8n up with one name, for example <code>home</code>, then change the model behind it here. The client stays as it is.
+            </p>
+        }
+        else
+        {
+            <div class="panel panel--scroll-x">
+                <table class="data-table data-table--stack" data-testid="stable-names-table">
+                    <caption class="visually-hidden">Stable names: mode, models in order, and which model answers now</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Name</th>
+                            <th scope="col">Mode</th>
+                            <th scope="col">Models, in order</th>
+                            <th scope="col">Answers now</th>
+                            <th scope="col"><span class="visually-hidden">Actions</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var view in _views)
+                        {
+                            string name = view.Name.Name;
+                            <tr @key="name" data-testid="@($"stable-name-row-{name}")">
+                                <td class="col-primary"><code>@name</code></td>
+                                <td data-label="Mode" data-testid="@($"stable-name-mode-{name}")">@ModeText(view.Name)</td>
+                                <td data-label="Models, in order">
+                                    <ol class="stable-names-models" data-testid="@($"stable-name-models-{name}")">
+                                        @foreach (var target in view.Targets)
+                                        {
+                                            <li>
+                                                @if (target.Endpoint is not null)
+                                                {
+                                                    <a href="@($"models/{Uri.EscapeDataString(target.ModelId)}/overview")">@target.Label</a>
+                                                }
+                                                else
+                                                {
+                                                    <span>@target.Label</span>
+                                                }
+                                                @(" ")<span class="muted">@target.StateWord</span>
+                                            </li>
+                                        }
+                                    </ol>
+                                </td>
+                                <td data-label="Answers now" data-testid="@($"stable-name-answers-{name}")">@view.Describe()</td>
+                                <td class="col-actions">
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" data-testid="@($"stable-name-edit-{name}")"
+                                            aria-label="@($"Edit {name}")" @onclick="() => OpenEdit(view.Name)"><Icon Name="edit" /> Edit</button>
+                                    <button type="button" class="btn btn-sm btn-outline-danger" data-testid="@($"stable-name-delete-{name}")"
+                                            aria-label="@($"Delete {name}")" @onclick="() => AskDelete(name)"><Icon Name="trash" /> Delete</button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+
+    <ConfirmDialog @bind-Open="_editOpen" Title="@(_editing ? $"Edit {_name}" : "Add a stable name")" ConfirmLabel="Save" CloseOnConfirm="false"
+                   ConfirmDisabled="@(_list.Count == 0 || string.IsNullOrWhiteSpace(_name))" OnConfirm="SaveAsync" TestId="stable-name-dialog">
+        @if (_error is not null)
+        {
+            <div class="callout callout--failed" role="alert" data-testid="stable-name-error">
+                <Icon Name="state-failed" />
+                <div class="callout-body">@_error</div>
+            </div>
+        }
+        <div class="field">
+            <label class="field-label" for="stable-name-name">Name</label>
+            <input id="stable-name-name" class="form-control" placeholder="home" autocomplete="off" spellcheck="false" disabled="@_editing"
+                   data-testid="stable-name-name" aria-describedby="stable-name-name-hint" @bind="_name" @bind:event="oninput" />
+            <span class="field-hint" id="stable-name-name-hint">
+                @(_editing
+                    ? "Clients are set up with this name, so it stays. For another name, add a new one and delete this one."
+                    : "What clients send as model. It must differ from every served name.")
+            </span>
+        </div>
+        <div class="field">
+            <label class="field-label" for="stable-name-mode">Mode</label>
+            <select id="stable-name-mode" class="form-select" data-testid="stable-name-mode" @bind="_mode">
+                <option value="@StableNameMode.Failover">Failover: the first Ready model in the list answers</option>
+                <option value="@StableNameMode.Balance">Balance: requests are spread over the Ready models in the list</option>
+            </select>
+        </div>
+        @if (_mode == StableNameMode.Balance)
+        {
+            <div class="field">
+                <label class="field-label" for="stable-name-balancing">Spread by</label>
+                <select id="stable-name-balancing" class="form-select" data-testid="stable-name-balancing" @bind="_balancing">
+                    <option value="@StableNameBalancing.LeastBusy">Least busy: the model with the fewest requests in flight</option>
+                    <option value="@StableNameBalancing.RoundRobin">Round robin: each model in turn</option>
+                </select>
+            </div>
+            <label class="form-check">
+                <input type="checkbox" class="form-check-input" data-testid="stable-name-keep" @bind="_keep" />
+                <span>
+                    Keep a conversation on one model
+                    <span class="field-hint">Requests that start with the same system and first user message go to the same model while it is Ready, so its prompt cache is reused. Embeddings are always spread.</span>
+                </span>
+            </label>
+        }
+        <div class="field">
+            <span class="field-label" id="stable-name-list-label">Models, in order</span>
+            @if (_list.Count == 0)
+            {
+                <span class="field-hint" data-testid="stable-name-list-empty">Add at least one model.</span>
+            }
+            else
+            {
+                <ol class="stable-names-edit" aria-labelledby="stable-name-list-label" data-testid="stable-name-list">
+                    @for (int i = 0; i < _list.Count; i++)
+                    {
+                        int index = i;
+                        string id = _list[i];
+                        string label = LabelOf(id);
+                        <li @key="id" data-testid="@($"stable-name-item-{id}")">
+                            <span class="stable-names-edit-name">@label</span>
+                            <button type="button" class="btn btn-sm btn-ghost" disabled="@(index == 0)" aria-label="@($"Move {label} up")"
+                                    data-testid="@($"stable-name-up-{id}")" @onclick="() => Move(index, -1)"><Icon Name="chevron-up" /></button>
+                            <button type="button" class="btn btn-sm btn-ghost" disabled="@(index == _list.Count - 1)" aria-label="@($"Move {label} down")"
+                                    data-testid="@($"stable-name-down-{id}")" @onclick="() => Move(index, 1)"><Icon Name="chevron-down" /></button>
+                            <button type="button" class="btn btn-sm btn-ghost" aria-label="@($"Remove {label}")"
+                                    data-testid="@($"stable-name-remove-{id}")" @onclick="() => _list.RemoveAt(index)"><Icon Name="close" /></button>
+                        </li>
+                    }
+                </ol>
+            }
+            @if (Available.Count > 0)
+            {
+                <label class="visually-hidden" for="stable-name-pick">Add a model to the list</label>
+                <select id="stable-name-pick" class="form-select" data-testid="stable-name-pick" value="" @onchange="AddPicked">
+                    <option value="">Add a model…</option>
+                    @foreach (var model in Available)
+                    {
+                        <option value="@model.Id">@model.ServedName</option>
+                    }
+                </select>
+            }
+            <span class="field-hint">@(_mode == StableNameMode.Failover
+                ? "The first Ready model answers. When none is Ready, a request starts the first model if that model starts on request; otherwise it gets 503."
+                : "Every Ready model takes requests. When none is Ready, a request starts the first model if that model starts on request; otherwise it gets 503.")</span>
+        </div>
+    </ConfirmDialog>
+
+    <ConfirmDialog @bind-Open="_deleteOpen" Title="@($"Delete {_deleteTarget}?")" ConfirmLabel="Delete stable name" Destructive="true"
+                   OnConfirm="DeleteAsync" TestId="stable-name-delete-dialog">
+        <p data-testid="stable-name-delete-body">
+            Clients that send <code>@_deleteTarget</code> as their model get <strong>404</strong> from their next request. The models are not touched.
+        </p>
+    </ConfirmDialog>
+}
+
+@code {
+    /// <summary>Every model, for the names in the lists and the picker. The page passes it on each refresh, which also refreshes the card.</summary>
+    [Parameter]
+    public IReadOnlyList<ModelDefinition> Models { get; set; } = [];
+
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthenticationState { get; set; }
+
+    private StableNameSettings? _settings;
+    private IReadOnlyList<StableNameView> _views = [];
+
+    private bool _editOpen;
+    private bool _editing;
+    private string _name = "";
+    private StableNameMode _mode;
+    private StableNameBalancing _balancing;
+    private bool _keep = true;
+    private readonly List<string> _list = [];
+    private string? _error;
+
+    private bool _deleteOpen;
+    private string? _deleteTarget;
+
+    private List<ModelDefinition> Available =>
+        [.. Models.Where(m => !_list.Contains(m.Id, StringComparer.Ordinal)).OrderBy(m => m.ServedName, StringComparer.OrdinalIgnoreCase)];
+
+    private string LabelOf(string id) => Models.FirstOrDefault(m => m.Id == id)?.ServedName ?? id;
+
+    /// <summary>"Failover", or "Balance · least busy · keeps conversations".</summary>
+    public static string ModeText(StableName name) => name.Mode == StableNameMode.Failover
+        ? "Failover"
+        : $"Balance · {(name.Balancing == StableNameBalancing.LeastBusy ? "least busy" : "round robin")}{(name.KeepConversation ? " · keeps conversations" : "")}";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _settings ??= Services.GetService<StableNameSettings>();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        if (_settings is not null && Services.GetService<StableNameRouter>() is { } router && Services.GetService<IModelEndpointResolver>() is { } resolver)
+        {
+            _views = await router.ListAsync(Services, resolver);
+        }
+    }
+
+    private void OpenAdd() => Open(new StableName { Name = "" }, editing: false);
+
+    private void OpenEdit(StableName name) => Open(name, editing: true);
+
+    private void Open(StableName name, bool editing)
+    {
+        _editing = editing;
+        _name = name.Name;
+        _mode = name.Mode;
+        _balancing = name.Balancing;
+        _keep = name.KeepConversation;
+        _list.Clear();
+        _list.AddRange(name.Models);
+        _error = null;
+        _editOpen = true;
+    }
+
+    private void Move(int index, int by)
+    {
+        (_list[index], _list[index + by]) = (_list[index + by], _list[index]);
+    }
+
+    private void AddPicked(ChangeEventArgs e)
+    {
+        if (e.Value?.ToString() is { Length: > 0 } id && !_list.Contains(id, StringComparer.Ordinal))
+        {
+            _list.Add(id);
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        try
+        {
+            var caller = await AdminCallers.ResolveAsync(Services, AuthenticationState);
+            await _settings!.SaveAsync(
+                new StableName { Name = _name, Models = [.. _list], Mode = _mode, Balancing = _balancing, KeepConversation = _keep },
+                mustBeNew: !_editing, caller.Actor);
+            _editOpen = false;
+            await LoadAsync();
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private void AskDelete(string name)
+    {
+        _deleteTarget = name;
+        _deleteOpen = true;
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (_deleteTarget is { } name)
+        {
+            var caller = await AdminCallers.ResolveAsync(Services, AuthenticationState);
+            await _settings!.DeleteAsync(name, caller.Actor);
+            await LoadAsync();
+        }
+    }
+}

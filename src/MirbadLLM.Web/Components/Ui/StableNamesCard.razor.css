@@ -1,0 +1,24 @@
+/* The card sits under the models table and its pager. */
+.stable-names { margin-top: 1.5rem; }
+
+.stable-names-models {
+    margin: 0;
+    padding-left: 1.25rem;
+}
+
+/* The editor's list: one row per model, its name taking the room, the three small buttons at the end. */
+.stable-names-edit {
+    margin: 0 0 .5rem;
+    padding-left: 1.5rem;
+}
+
+.stable-names-edit > li { padding: .15rem 0; }
+
+.stable-names-edit > li::marker { color: var(--ss-text-muted, inherit); }
+
+.stable-names-edit-name {
+    display: inline-block;
+    min-width: 12rem;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
