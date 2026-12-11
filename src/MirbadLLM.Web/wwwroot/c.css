@@ -33,6 +33,7 @@
   --c-gap: 12px;        /* the one gutter: between cards, and between card rows */
   --c-pad: 12px;        /* card padding */
   --c-row: 32px;        /* table row and control height */
+  --c-bars: calc(var(--c-top) + var(--c-sub)); /* what stays at the top of the window: both bars (see "the frame of every page") */
 }
 
 /* ---------- inside .c-ui: the design's base, and Bootstrap's and app.css's element rules put back ---------- */
@@ -573,3 +574,57 @@ dialog.c-dlg::backdrop { background: var(--ss-overlay); }
 /* Phones: the five goals are a second row of the top bar, each with its name. */
 @media (max-width: 640px) { .c-goals a { flex: 1; flex-direction: column; justify-content: center; gap: 3px; padding: 0 2px; position: relative; } .c-goals a .c-lbl { display: inline; font-size: var(--ss-fs-100); } .c-goals a .c-count { position: absolute; top: 2px; right: 6px; } }
 /* end area 10 shell */
+
+/* ---------- the frame of every page (product additions, phase 1; Components/Layout/MainLayout.razor) ---------- */
+/* --c-bars is the height that stays at the top of the window: both bars, the top bar alone on a page outside the
+   goals (Error, Not found), nothing on a phone, where the bars scroll away with the page. A page that is not rebuilt
+   reads it as --ss-statusbar-h for its sticky offsets and window-high panes (set on <body> in Components/App.razor). */
+:root:has(.c-app--plain) { --c-bars: var(--c-top); }
+@media (max-width: 640px) { :root, :root:has(.c-app--plain) { --c-bars: 0px; } }
+/* A page that is not rebuilt keeps app.css's ".main" padding inside <main>. The room app.css leaves under it for the
+   phone's bottom bar is not needed any more: the goals are in the top bar. */
+@media (max-width: 639.98px) { .c-oldframe { padding-bottom: var(--ss-sp-6); } }
+/* The system messages above the page. A notice that is not rebuilt yet (no "c-ui" on it) gets the side padding of the
+   page under it, and that page gives up its own top padding, so the notice sits where it sat inside the old frame.
+   A rebuilt notice is a full-width c-banner and needs none of this. */
+.c-notices:has(> :not(:empty):not(.c-ui)) { padding: var(--ss-sp-4) var(--ss-sp-5) 0; }
+.c-notices--c:has(> :not(:empty):not(.c-ui)) { padding: var(--c-gap) var(--ss-sp-4) 0; }
+.c-notices:has(> :not(:empty):not(.c-ui)) + main > .c-oldframe, .c-notices--c:has(> :not(:empty):not(.c-ui)) + main > .c-page { padding-top: 0; }
+@media (max-width: 959.98px) { .c-notices:has(> :not(:empty):not(.c-ui)) { padding: var(--ss-sp-5) var(--ss-sp-4) 0; } }
+@media (max-width: 639.98px) { .c-notices:has(> :not(:empty):not(.c-ui)) { padding: var(--ss-sp-4) var(--ss-sp-4) 0; } .c-notices--c:has(> :not(:empty):not(.c-ui)) { padding: 12px 12px 0; } }
+
+/* ---------- top bar and second bar (product additions, phase 1) ---------- */
+/* Status chips, left of Find: each is a link drawn as a state badge (Components/Layout/TopBarLive.razor). */
+.c-chips { display: flex; align-items: center; gap: 6px; }
+.c-chips a { text-decoration: none; }
+.c-chips a:hover { text-decoration: underline; }
+.c-topbar .c-menu { display: inline-flex; }
+.c-pop kbd { margin-left: auto; }
+.c-pop form { margin: 0; }
+/* The second bar: its links keep their width; the words at its right end give way first, and say the rest in a title. */
+.c-subnav a { flex: none; }
+.c-subnav .c-here { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* The top bar gives up content before it scrolls. The breakpoints of "area 10 shell" cover the bar as the design drew
+   it. Status chips, a two-digit count or a long Activity label need more room than that, so js/frame.js measures the
+   bar after every change and names in data-fit what else has to go, in this order: the generation figure, the Find
+   label, the readouts, the Ctrl K hint, the Activity words, the account name, the goal names, the brand word and,
+   last, the words on the chips. Everything given up keeps its name for a screen reader and is one click away. */
+.c-topbar { overflow-x: clip; }
+.c-topbar > *, .c-goals a { flex-shrink: 0; white-space: nowrap; } /* nothing is squeezed: what does not fit is given up whole */
+.c-topbar > .c-grow { flex-shrink: 1; }
+.c-topbar[data-fit~=gen] .c-readouts .c-opt,
+.c-topbar[data-fit~=find] .c-searchbtn .c-lbl,
+.c-topbar[data-fit~=readouts] .c-readouts,
+.c-topbar[data-fit~=kbd] .c-searchbtn kbd,
+.c-topbar[data-fit~=activity] .c-actbtn .c-lbl,
+.c-topbar[data-fit~=account] .c-acctbtn .c-lbl,
+.c-topbar[data-fit~=goals] .c-goals a .c-lbl,
+.c-topbar[data-fit~=brand] .c-brand span,
+.c-topbar[data-fit~=chips] .c-chips .c-lbl { display: none; }
+.c-topbar[data-fit~=find] .c-searchbtn { min-width: 0; }
+.c-topbar[data-fit~=activity] .c-actbtn, .c-topbar[data-fit~=account] .c-acctbtn { width: var(--ss-control-h); padding: 0; }
+.c-topbar[data-fit~=activity] .c-actbtn .c-dot { display: block; }
+.c-topbar[data-fit~=goals] .c-goals a { padding: 0 8px; }
+.c-topbar[data-fit~=chips] .c-chips .c-badge { padding: 2px 6px; }
+/* Phones: the chips are a row of their own between the buttons and the goals, with their words. */
+@media (max-width: 640px) { .c-chips { order: 8; flex: 1 0 100%; flex-wrap: wrap; padding: 2px 0 6px; } .c-chips .c-badge { min-height: 28px; } }

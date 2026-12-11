@@ -14,33 +14,9 @@ namespace MirbadLLM.UnitTests.Web;
 /// shared number/state formatting in <see cref="UiFormat"/>.</summary>
 public sealed class UiComponentTests
 {
-    [Theory]
-    [InlineData("models", "rail-models")]
-    [InlineData("nodes", "rail-node-count")]
-    [InlineData("overview", "rail-generation")]
-    public void RailCounts_WithoutSources_PrintsMissing(string kind, string testId)
-    {
-        using var ctx = new BunitContext();
-        var cut = ctx.Render<RailCounts>(p => p.Add(x => x.Kind, kind));
-        Assert.Equal(UiFormat.Missing, cut.Find($"[data-testid={testId}]").TextContent);
-        Assert.Empty(cut.FindAll(".nav-meta--live"));
-    }
-
-    [Fact]
-    public async Task RailCounts_ZeroAttentionIsHidden_AndSubscribersShareOneTimer()
-    {
-        await using var ctx = new BunitContext();
-        ctx.Services.AddScoped<LiveDataService>();
-        var first = ctx.Render<RailCounts>(p => p.Add(x => x.Kind, "overview"));
-        var second = ctx.Render<RailCounts>(p => p.Add(x => x.Kind, "models"));
-        Assert.Empty(first.FindAll("[data-testid=rail-attention]"));
-        var live = ctx.Services.GetRequiredService<LiveDataService>();
-        Assert.Equal(1, live.TimerStarts);
-        Assert.Equal(1, live.Fetches);
-        await first.Instance.DisposeAsync();
-        await second.Instance.DisposeAsync();
-        Assert.Equal(0, live.SubscriberCount);
-    }
+    // The rail's counts went with the rail. What they promised (a dash without sources, a count of zero not drawn, one
+    // shared timer) is promised by the top bar and the second bar: ShellPartsTests.WithoutSources_TheReadoutsPrintADash_
+    // AndNothingIsCounted and TheParts_ShareOneRefreshAndOneReading.
 
     // ---- ConfirmDialog ----
 

@@ -30,7 +30,9 @@
     <HeadOutlet @rendermode="InteractiveServer" />
 </head>
 
-<body>
+@* --ss-statusbar-h is what stays at the top of the window. Pages that are not rebuilt use it for their sticky offsets
+   and window-high panes; with the two bars of option C it is --c-bars (wwwroot/c.css), not the 48 px of the old status bar. *@
+<body style="--ss-statusbar-h: var(--c-bars)">
     <Routes />
     <ReconnectModal />
     <script src="@Assets["_framework/blazor.web.js"]" autostart="false"></script>
@@ -46,6 +48,7 @@
         });
     </script>
     <script src="@Assets["js/shell.js"]"></script>
+    <script src="@Assets["js/frame.js"]"></script>
     <script src="@Assets["js/tour.js"]"></script>
 </body>
 

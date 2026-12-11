@@ -658,13 +658,13 @@ public sealed class NodesPageTests
     // ---------- Shell: nav entry and shortcut ----------
 
     [Fact]
-    public void Shell_HasANodesLinkUnderFleet_AndTheGnShortcut()
+    public void Shell_HasANodesLinkUnderOperate_AndTheGnShortcut()
     {
-        string layout = RepoFile("src/MirbadLLM.Web/Components/Layout/MainLayout.razor");
-        int fleet = layout.IndexOf("id=\"nav-fleet\"", StringComparison.Ordinal);
-        int admin = layout.IndexOf("id=\"nav-admin\"", StringComparison.Ordinal);
-        int nodes = layout.IndexOf("href=\"nodes\"", StringComparison.Ordinal);
-        Assert.True(fleet > 0 && nodes > fleet && nodes < admin, "the Nodes link belongs to the Fleet group");
+        // The Fleet group of the rail is the Operate goal of the top bar; Nodes is its first page and the goal's own link.
+        Assert.Equal("nodes", MirbadLLM.Web.Components.Layout.NavMap.Operate.Href);
+        Assert.Equal("nodes", MirbadLLM.Web.Components.Layout.NavMap.Operate.Items[0].Href);
+        Assert.Equal("Nodes", MirbadLLM.Web.Components.Layout.NavMap.Operate.Items[0].Label);
+        string layout = RepoFile("src/MirbadLLM.Web/Components/Layout/ShortcutsDialog.razor");
         Assert.Contains("<kbd>n</kbd></dt><dd>Nodes</dd>", layout, StringComparison.Ordinal);
 
         string shell = RepoFile("src/MirbadLLM.Web/wwwroot/js/shell.js");

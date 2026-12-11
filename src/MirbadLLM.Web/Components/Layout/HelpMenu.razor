@@ -1,0 +1,37 @@
+@* The Help menu of the top bar: the one entry point of the tour, the shortcuts list and What's new, with Releases
+   and the documentation (redesign changes.md shell item 6; review SH-07). Static markup: the menu is a native
+   popover with the keyboard of every menu of the console (js/shell.js, [data-row-menu]), and each entry carries the
+   hook that gives it behaviour (js/shell.js, js/tour.js, WhatsNew). *@
+<span class="c-menu">
+    <button type="button" class="c-btn c-btn--ghost c-btn--icon" popovertarget="help-menu" aria-haspopup="menu" aria-expanded="false"
+            aria-controls="help-menu" aria-label="Help" title="Help" style="anchor-name: --help-menu" data-row-menu-trigger
+            data-tour="help" data-testid="help-toggle">
+        <Icon Name="help" Class="icon--lg" />
+    </button>
+    <div class="c-pop" id="help-menu" popover role="menu" aria-label="Help" data-row-menu style="position-anchor: --help-menu" data-testid="help-menu">
+        <button type="button" role="menuitem" tabindex="-1" data-tour-start data-testid="tour-toggle"><Icon Name="compass" />Take the tour</button>
+        <button type="button" role="menuitem" tabindex="-1" data-shortcuts-open aria-haspopup="dialog" aria-controls="shortcuts-dialog"
+                data-testid="shortcuts-toggle"><Icon Name="keyboard" />Keyboard shortcuts <kbd>?</kbd></button>
+        <button type="button" role="menuitem" tabindex="-1" data-whatsnew-open data-testid="whatsnew-open">
+            <Icon Name="info" />What's new in v<span data-testid="controller-version">@Number</span>
+        </button>
+        <a role="menuitem" tabindex="-1" href="releases" title="@($"MirbadLLM {ProductVersion.Display(ProductVersion.Controller)}: release notes")"
+           data-testid="controller-version-link"><Icon Name="archive" />Releases</a>
+        <a role="menuitem" tabindex="-1" href="https://mirbadllm.vektragrid.com/docs/" target="_blank" rel="noopener noreferrer"
+           data-testid="docs-link"><Icon Name="arrow-right" />Docs and website (opens a new tab)</a>
+    </div>
+</span>
+
+@code {
+    /// <summary>The build's version number without its commit: "1.0.0".</summary>
+    private static string Number
+    {
+        get
+        {
+            string version = ProductVersion.Controller;
+            int plus = version.IndexOf('+', StringComparison.Ordinal);
+            string number = (plus < 0 ? version : version[..plus]).Trim();
+            return number.Length == 0 ? UiFormat.Missing : number;
+        }
+    }
+}

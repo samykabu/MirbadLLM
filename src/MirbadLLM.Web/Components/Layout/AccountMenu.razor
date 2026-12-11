@@ -1,0 +1,31 @@
+@inject IOptions<AuthOptions> Auth
+@* The account menu of the top bar (redesign changes.md shell item 7; review AC-13): the button reads "admin" from
+   1,360 px and is named "Account: admin" at every width. Its menu holds Admin profile and Sign out. With no admin
+   password there is no session to end and Sign in could not be passed (AdminCredential answers no password), so the
+   menu says so in place of Sign out; Admin profile says what to set. Static markup; the keyboard is the one of every
+   menu of the console (js/shell.js, [data-row-menu]). *@
+<span class="c-menu">
+    <button type="button" class="c-btn c-btn--ghost c-btn--icon c-acctbtn" popovertarget="account-menu" aria-haspopup="menu" aria-expanded="false"
+            aria-controls="account-menu" aria-label="Account: admin" style="anchor-name: --account-menu" data-row-menu-trigger data-testid="account-toggle">
+        <Icon Name="user" Class="icon--lg" /><span class="c-lbl">admin</span>
+    </button>
+    <div class="c-pop" id="account-menu" popover role="menu" aria-label="Account: admin" data-row-menu style="position-anchor: --account-menu"
+         data-testid="account-menu">
+        <a role="menuitem" tabindex="-1" href="@NavMap.Account.Href" data-testid="account-profile"><Icon Name="user" />Admin profile and password</a>
+        <hr />
+        @if (LoginOff)
+        {
+            <span class="c-off" data-testid="account-no-session"><Icon Name="logout" />No sign-out: admin login is off</span>
+        }
+        else
+        {
+            <form method="post" action="logout">
+                <button type="submit" role="menuitem" tabindex="-1" data-testid="logout"><Icon Name="logout" />Sign out</button>
+            </form>
+        }
+    </div>
+</span>
+
+@code {
+    private bool LoginOff => string.IsNullOrEmpty(Auth.Value.AdminPassword);
+}

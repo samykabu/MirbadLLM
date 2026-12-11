@@ -1,4 +1,7 @@
+using System.Net;
 using System.Text.RegularExpressions;
+using AngleSharp.Dom;
+using AngleSharp.Html.Dom;
 using AngleSharp.Html.Parser;
 using Microsoft.AspNetCore.Mvc.Testing;
 using MirbadLLM.UnitTests.Auth;
@@ -10,16 +13,23 @@ namespace MirbadLLM.UnitTests.Web;
 /// <summary>
 /// The app shell as actually served by the real host: the theme toggle is a plain button driven by
 /// js/shell.js (the layout is statically rendered, so a Blazor @onclick there would never run), the theme is
-/// set before first paint, assets are self-hosted, and the skip link and drawer toggle are wired up.
+/// set before first paint, assets are self-hosted, and every page sits in option C's frame: the top bar with the
+/// five goals, the second bar with the goal's pages, the system messages, then the page (redesign changes.md 0.1 and
+/// shell items 1, 6 and 7). A rebuilt page is drawn straight into the frame; any other page keeps its old frame
+/// inside it and stays outside option C's scope.
 /// </summary>
 public sealed partial class ShellMarkupTests
 {
-    private static async Task<string> GetDashboardHtmlAsync(CancellationToken ct)
+    private static async Task<string> GetHtmlAsync(string path, CancellationToken ct)
     {
         using var factory = new AuthWebFactory { AdminPassword = null };
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        return await client.GetStringAsync("/", ct);
+        return await client.GetStringAsync(path, ct);
     }
+
+    private static Task<string> GetDashboardHtmlAsync(CancellationToken ct) => GetHtmlAsync("/", ct);
+
+    private static async Task<IHtmlDocument> GetAsync(string path, CancellationToken ct) => new HtmlParser().ParseDocument(await GetHtmlAsync(path, ct));
 
     [Fact]
     public async Task ThemeToggle_IsAPlainButtonWithPressedState_DrivenByShellScript()
@@ -31,7 +41,9 @@ public sealed partial class ShellMarkupTests
         Assert.Contains("type=\"button\"", toggle.Value, StringComparison.Ordinal);
         Assert.Contains("aria-pressed=", toggle.Value, StringComparison.Ordinal);
         Assert.Contains("aria-label=\"Dark theme\"", toggle.Value, StringComparison.Ordinal);
+        Assert.Contains("data-testid=\"theme-toggle\"", toggle.Value, StringComparison.Ordinal);
         Assert.Matches(ShellScript(), html);
+        Assert.Matches(FrameScript(), html);
 
         // Set before paint from storage (or the OS preference), in <head>.
         int head = html.IndexOf("</head>", StringComparison.Ordinal);
@@ -49,33 +61,176 @@ public sealed partial class ShellMarkupTests
     }
 
     [Fact]
-    public async Task Shell_HasSkipLinkDrawerToggleAndStatusReadouts()
+    public async Task Shell_HasTheSkipLinkTheTwoBarsAndTheReadouts_AndNoRailDrawerOrBottomBar()
     {
-        string html = await GetDashboardHtmlAsync(TestContext.Current.CancellationToken);
+        using var doc = await GetAsync("/", TestContext.Current.CancellationToken);
 
-        Assert.Contains("href=\"#main\"", html, StringComparison.Ordinal);
-        Assert.Contains("id=\"main\"", html, StringComparison.Ordinal);
-        Assert.Matches(DrawerToggle(), html);
-        Assert.Contains("data-testid=\"status-readouts\"", html, StringComparison.Ordinal);
-        Assert.Contains("aria-label=\"Main\"", html, StringComparison.Ordinal);
+        Assert.Equal("#main", doc.QuerySelector("a[data-skip-link]")?.GetAttribute("href"));
+        var main = doc.QuerySelector("main#main")!;
+        Assert.Equal("-1", main.GetAttribute("tabindex"));
+        Assert.NotNull(doc.QuerySelector("header.c-topbar [data-testid=status-readouts]"));
+        Assert.Equal("Goals", doc.QuerySelector("header.c-topbar nav.c-goals")?.GetAttribute("aria-label"));
+        Assert.Equal("Overview pages", doc.QuerySelector("nav.c-subnav")?.GetAttribute("aria-label"));
+
+        // The side rail, its drawer, the backdrop and the phone's bottom bar are gone: the five goals are in the top
+        // bar at every width (redesign shell item 1; review SH-08, SH-09).
+        Assert.Null(doc.QuerySelector("#sidenav"));
+        Assert.Null(doc.QuerySelector("[data-nav-toggle]"));
+        Assert.Null(doc.QuerySelector("[data-nav-backdrop]"));
+        Assert.Null(doc.QuerySelector(".bottomnav"));
+        Assert.Null(doc.QuerySelector(".statusbar"));
     }
 
     [Fact]
-    public async Task Rail_OrdersWatchRunFleetAdmin_AndKeepsFooterControls()
+    public async Task TheFrame_IsInOneOrder_BarsThenMessagesThenThePage_ThenThePanels()
     {
-        string html = await GetDashboardHtmlAsync(TestContext.Current.CancellationToken);
-        using var doc = new HtmlParser().ParseDocument(html);
-        var rail = doc.QuerySelector("#sidenav")!;
-        Assert.Equal(["Run", "Benchmarks", "Fleet", "Admin"], rail.QuerySelectorAll(".nav-group-title").Select(x => x.TextContent));
-        // Monitoring merged into the Overview: one Watch item. Jobs (saved results) follows the Job runner.
-        Assert.Equal(["", "models", "chat", "access", "benchmarks", "scenarios", "benchmark-jobs", "jobs", "nodes", "backup", "releases"],
-            rail.QuerySelectorAll(".nav-group > .nav-list .nav-link-ss").Select(x => x.GetAttribute("href")));
-        Assert.Equal(11, rail.QuerySelectorAll(".nav-group .nav-tile").Length);
-        Assert.NotNull(rail.QuerySelector("[data-tour=nav] .active"));
-        Assert.NotNull(rail.QuerySelector("[data-testid=controller-version-link] [data-testid=controller-version]"));
-        Assert.NotNull(rail.QuerySelector(".sidenav-foot-card [data-shortcuts-open]"));
-        Assert.NotNull(rail.QuerySelector("[data-testid=rail-tour]"));
-        Assert.Equal("https://mirbadllm.vektragrid.com/docs/", rail.QuerySelector("[data-testid=rail-website]")?.GetAttribute("href"));
+        using var doc = await GetAsync("/models", TestContext.Current.CancellationToken);
+        var frame = doc.QuerySelector("div.c-app")!;
+
+        // The frame itself carries no "c-ui": each shell piece writes its own.
+        Assert.DoesNotContain("c-ui", frame.ClassList);
+        Assert.Equal(["header", "nav", "div", "main"], frame.Children.Select(c => c.LocalName));
+        Assert.Contains("c-topbar", frame.Children[0].ClassList);
+        Assert.Contains("c-ui", frame.Children[0].ClassList);
+        Assert.Contains("c-subnav", frame.Children[1].ClassList);
+        Assert.Contains("c-ui", frame.Children[1].ClassList);
+        Assert.Contains("c-notices", frame.Children[2].ClassList);
+        Assert.NotNull(frame.Children[2].QuerySelector("#tip-slot[data-permanent]"));
+        Assert.Equal("main", frame.Children[3].Id);
+
+        // After the frame: the shortcuts list, the tour's host and the page error bar.
+        var body = doc.Body!;
+        var children = body.Children.ToList();
+        int At(string selector) => children.IndexOf(body.QuerySelector(selector)!);
+        Assert.True(At("div.c-app") < At("#shortcuts-dialog"));
+        Assert.True(At("#shortcuts-dialog") < At("#tour-root"));
+        Assert.True(At("#tour-root") < At("#blazor-error-ui"));
+        Assert.True(doc.QuerySelector("#tour-root")!.HasAttribute("data-permanent"));
+        Assert.Equal("--ss-statusbar-h: var(--c-bars)", body.GetAttribute("style"));
+    }
+
+    [Fact]
+    public async Task TopBar_HoldsTheFiveGoalsInOrder_AndTheHelpMenuKeepsWhatTheRailsFootHeld()
+    {
+        using var doc = await GetAsync("/", TestContext.Current.CancellationToken);
+        var bar = doc.QuerySelector("header.c-topbar")!;
+
+        var goals = bar.QuerySelectorAll("nav.c-goals a");
+        Assert.Equal(["Overview", "Serve", "Evaluate", "Operate", "Access"], goals.Select(a => a.QuerySelector(".c-lbl")!.TextContent));
+        Assert.Equal(["", "models", "jobs", "nodes", "access"], goals.Select(a => a.GetAttribute("href")));
+        Assert.Equal(["Overview"], bar.QuerySelectorAll("nav.c-goals a[aria-current=page] .c-lbl").Select(l => l.TextContent));
+        Assert.Equal("goals", bar.QuerySelector("nav.c-goals")!.GetAttribute("data-tour"));
+        Assert.Equal(["Fleet now"], doc.QuerySelectorAll("nav.c-subnav a[aria-current=page]").Select(a => a.TextContent.Trim()));
+        Assert.Equal("Overview / Fleet now", Words(doc.QuerySelector("nav.c-subnav .c-here")!.TextContent));
+
+        // The tour, the shortcuts, the version with its link to Releases and the documentation were buttons of the
+        // status bar and of the rail's foot. They have one entry point now, the Help menu (review SH-07).
+        var help = bar.QuerySelector("#help-menu")!;
+        Assert.Single(bar.QuerySelectorAll("[data-tour-start]"));
+        Assert.NotNull(help.QuerySelector("[data-tour-start]"));
+        Assert.NotNull(help.QuerySelector("[data-shortcuts-open]"));
+        Assert.NotNull(help.QuerySelector("[data-whatsnew-open] [data-testid=controller-version]"));
+        Assert.Equal("releases", help.QuerySelector("[data-testid=controller-version-link]")?.GetAttribute("href"));
+        Assert.Equal("https://mirbadllm.vektragrid.com/docs/", help.QuerySelector("[data-testid=docs-link]")?.GetAttribute("href"));
+        Assert.Equal("help", bar.QuerySelector("[data-testid=help-toggle]")?.GetAttribute("data-tour"));
+
+        // Find, and the account with its name.
+        Assert.NotNull(bar.QuerySelector("button.c-searchbtn[data-find-open]"));
+        Assert.Equal("Account: admin", bar.QuerySelector("[data-testid=account-toggle]")?.GetAttribute("aria-label"));
+        Assert.Equal("profile", bar.QuerySelector("#account-menu a[role=menuitem]")?.GetAttribute("href"));
+    }
+
+    [Fact]
+    public async Task WithNoAdminPassword_TheChipIsALinkToAdminProfile_AndTheAccountMenuHasNoSignOut()
+    {
+        using var doc = await GetAsync("/", TestContext.Current.CancellationToken);
+
+        var chip = doc.QuerySelector("header.c-topbar [data-testid=auth-disabled-banner]")!;
+        Assert.Equal(("a", "profile", "Admin login is off"), (chip.LocalName, chip.GetAttribute("href"), chip.TextContent.Trim()));
+        // No inference key exists on a new data folder and none is required: /v1 is open, and the chip leads to API keys.
+        Assert.Equal("access/keys", doc.QuerySelector("header.c-topbar a[data-testid=v1-open-banner]")?.GetAttribute("href"));
+        Assert.Null(doc.QuerySelector("[data-testid=logout]"));
+        Assert.NotNull(doc.QuerySelector("#account-menu [data-testid=account-no-session]"));
+    }
+
+    [Theory]
+    [InlineData("/models", "Serve", "Models", "Serve / Models")]
+    [InlineData("/chat", "Serve", "Playground", "Serve / Playground")]
+    [InlineData("/benchmark-jobs", "Evaluate", "Run a suite", "Evaluate / Run a suite")]
+    [InlineData("/services", "Operate", "Services", "Operate / Services")]
+    [InlineData("/backup?tab=restore", "Operate", "Restore", "Operate / Restore")]
+    [InlineData("/access/keys", "Access", "API keys", "Access / API keys")]
+    [InlineData("/keys", "Access", "API keys", "Access / API keys")]
+    [InlineData("/profile", null, "Admin profile", "Account / Admin profile")]
+    public async Task APage_MarksItsGoalAndItsPage_AndKeepsItsOldFrameUntilItIsRebuilt(string path, string? goal, string page, string trail)
+    {
+        using var doc = await GetAsync(path, TestContext.Current.CancellationToken);
+
+        Assert.Equal(goal is null ? [] : [goal], doc.QuerySelectorAll("nav.c-goals a[aria-current=page] .c-lbl").Select(l => l.TextContent));
+        var current = doc.QuerySelectorAll("nav.c-subnav a[aria-current=page]");
+        Assert.Single(current);
+        Assert.StartsWith(page, current[0].TextContent.Trim(), StringComparison.Ordinal);
+        Assert.Equal(trail, Words(doc.QuerySelector("nav.c-subnav .c-here")!.TextContent));
+
+        // None of these pages is rebuilt yet: each sits in the frame it was written for, the padding of app.css's
+        // ".main" and its ".page", and nothing around it puts it inside option C's scope.
+        var old = doc.QuerySelector("main#main > div.main.c-oldframe > div.page");
+        Assert.NotNull(old);
+        Assert.Single(doc.QuerySelector("main#main")!.Children);
+        for (IElement? e = old; e is not null; e = e.ParentElement)
+        {
+            Assert.DoesNotContain("c-ui", e.ClassList);
+        }
+    }
+
+    [Fact]
+    public async Task ARebuiltPage_IsDrawnStraightIntoTheFrame_WithoutTheOldOne()
+    {
+        // The development sample is the one rebuilt page so far (the test host runs in Development).
+        using var doc = await GetAsync("/dev/kit", TestContext.Current.CancellationToken);
+
+        var main = doc.QuerySelector("main#main")!;
+        Assert.Null(main.QuerySelector(".c-oldframe"));
+        Assert.Null(main.QuerySelector(":scope > .main"));
+        Assert.Null(main.QuerySelector(":scope > * > .page"));
+        var page = main.QuerySelector(":scope > .c-page");
+        Assert.NotNull(page);
+        Assert.Contains("c-ui", page!.ClassList); // the page writes its own scope
+        Assert.Contains("c-notices--c", doc.QuerySelector(".c-notices")!.ClassList);
+
+        // It is in the real shell now: both bars, no goal of the five marked, its place written out.
+        Assert.NotNull(doc.QuerySelector("header.c-topbar"));
+        Assert.Empty(doc.QuerySelectorAll("nav.c-goals a[aria-current]"));
+        Assert.Equal("Development pages", doc.QuerySelector("nav.c-subnav")?.GetAttribute("aria-label"));
+        Assert.Equal("Development / Option C parts", Words(doc.QuerySelector("nav.c-subnav .c-here")!.TextContent));
+    }
+
+    [Fact]
+    public async Task AnUnknownAddress_HasTheTopBarOnly()
+    {
+        using var factory = new AuthWebFactory { AdminPassword = null };
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        using var response = await client.GetAsync(new Uri("/no-such-page", UriKind.Relative), TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        using var doc = new HtmlParser().ParseDocument(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+
+        Assert.NotNull(doc.QuerySelector("header.c-topbar nav.c-goals"));
+        Assert.Empty(doc.QuerySelectorAll("nav.c-goals a[aria-current]"));
+        Assert.Null(doc.QuerySelector("nav.c-subnav"));
+        Assert.Contains("c-app--plain", doc.QuerySelector("div.c-app")!.ClassList);
+    }
+
+    [Fact]
+    public async Task SignIn_HasNoShell()
+    {
+        using var factory = new AuthWebFactory();
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        using var doc = new HtmlParser().ParseDocument(await client.GetStringAsync("/login", TestContext.Current.CancellationToken));
+
+        Assert.NotNull(doc.QuerySelector("main#main.auth"));
+        Assert.Null(doc.QuerySelector(".c-topbar"));
+        Assert.Null(doc.QuerySelector(".c-subnav"));
+        Assert.Null(doc.QuerySelector(".c-app"));
     }
 
     [Fact]
@@ -97,15 +252,17 @@ public sealed partial class ShellMarkupTests
         Assert.DoesNotContain("Add five benchmark scenarios", designer, StringComparison.Ordinal);
     }
 
+    private static string Words(string text) => string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+
     [GeneratedRegex("<button[^>]*data-theme-toggle[^>]*>")]
     private static partial Regex ThemeToggleTag();
 
     [GeneratedRegex("<script src=\"[^\"]*js/shell[^\"]*\\.js\"")]
     private static partial Regex ShellScript();
 
+    [GeneratedRegex("<script src=\"[^\"]*js/frame[^\"]*\\.js\"")]
+    private static partial Regex FrameScript();
+
     [GeneratedRegex("href=\"[^\"]*lib/bootstrap/css/bootstrap[^\"]*\\.css\"")]
     private static partial Regex BootstrapCss();
-
-    [GeneratedRegex("<button[^>]*data-nav-toggle[^>]*aria-controls=\"sidenav\"[^>]*aria-expanded=\"false\"")]
-    private static partial Regex DrawerToggle();
 }

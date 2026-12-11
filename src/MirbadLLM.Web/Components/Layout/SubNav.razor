@@ -1,0 +1,116 @@
+@implements IAsyncDisposable
+@using MirbadLLM.Orchestration.Benchmarking
+@inject IServiceProvider Services
+@* The second bar: the pages of the goal the address belongs to, the current one marked, and at the right end where
+   you are, with the name of the model, node or job the page is about (redesign changes.md 0.1 and shell item 1;
+   review XC-01, SH-02). An interactive island for the counts on Models, Evidence Board, Nodes and API keys, which are
+   ShellStatus's and follow the circuit's 5 s refresh. The names come from the same reading (the model list and the
+   node rows); a job's title is read once per address from the saved jobs. No agent is asked for anything. *@
+@if (_place.Goal is { } goal)
+{
+    var trail = NavMap.Trail(_place, SubjectName());
+    <nav class="c-ui c-subnav" aria-label="@($"{goal.Label} pages")" data-testid="subnav">
+        @foreach (var item in goal.Items)
+        {
+            var count = _status.CountOf(goal, item);
+            <a href="@item.Href" aria-current="@(item == _place.Item ? "page" : null)" aria-label="@(count is null ? null : ShellStatus.LinkName(item.Label, count))"
+               data-testid="@($"subnav-{item.Key}")">@item.Label@if (count is not null)
+                {
+                    <span class="@count.Class" title="@count.Meaning" data-testid="@($"subnav-count-{item.Key}")">@count.Value</span>
+                }</a>
+        }
+        <span class="c-here" aria-label="You are here" title="@string.Join(" / ", trail)" data-testid="subnav-here">
+            @for (int i = 0; i < trail.Count; i++)
+            {
+                if (i < trail.Count - 1)
+                {
+                    @trail[i]<text> / </text>
+                }
+                else
+                {
+                    <b>@trail[i]</b>
+                }
+            }
+        </span>
+    </nav>
+}
+
+@code {
+    /// <summary>The page's address, relative to the base, with its query ("models/coder/logs", "backup?tab=restore").</summary>
+    [Parameter, EditorRequired]
+    public string Address { get; set; } = "";
+
+    private const LiveNeeds Needs = LiveNeeds.Models | LiveNeeds.Statuses;
+
+    private LiveDataService? _live;
+    private bool _ownsLive;
+    private IDisposable? _subscription;
+    private ShellStatus _status = ShellStatus.Empty;
+    private NavPlace _place = NavMap.Find("");
+    private string? _readFor;
+    private string? _jobTitle;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _live = LiveDataService.Resolve(Services, out _ownsLive);
+        _status = await ShellStatus.ReadAsync(Services, await _live.GetAsync(Needs));
+        _subscription = _live.Subscribe(Needs, snapshot => InvokeAsync(async () =>
+        {
+            _status = await ShellStatus.ReadAsync(Services, snapshot);
+            StateHasChanged();
+        }));
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_readFor == Address)
+        {
+            return;
+        }
+
+        _readFor = Address;
+        _place = NavMap.Find(Address);
+        _jobTitle = _place is { Subject: NavSubject.Job, SubjectId: { } key } ? await JobTitleAsync(key) : null;
+    }
+
+    /// <summary>The served name of the page's model, the name of its node or the title of its job; null on any other page.</summary>
+    private string? SubjectName() => _place switch
+    {
+        { Subject: NavSubject.Model, SubjectId: { } id } => _status.ModelName(id),
+        { Subject: NavSubject.Node, SubjectId: { } id } => _status.NodeName(id),
+        { Subject: NavSubject.Job } => _jobTitle,
+        _ => null,
+    };
+
+    /// <summary>The job's title as the Evidence Board prints it; null when the key is not a saved job or the jobs cannot be read.</summary>
+    private async Task<string?> JobTitleAsync(string key)
+    {
+        if (key == BenchmarkJobResults.StandaloneKey)
+        {
+            return "Standalone records";
+        }
+
+        if (!Guid.TryParseExact(key, "N", out var id) || Services.GetService<BenchmarkStore>() is not { } store)
+        {
+            return null;
+        }
+
+        try
+        {
+            return (await store.ScenarioJobsAsync()).FirstOrDefault(j => j.Id == id) is { } job ? JobRecovery.Title(job) : null;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
+        {
+            return null; // the bar never fails over the job files; the Evidence Board reports a read problem
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _subscription?.Dispose();
+        if (_ownsLive && _live is not null)
+        {
+            await _live.DisposeAsync();
+        }
+    }
+}

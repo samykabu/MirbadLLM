@@ -55,8 +55,11 @@ export function scrollToBottom(elementId) {
 export function showNodeHealth() {
     const heading = document.getElementById('node-attention-title');
     if (!heading) return;
-    // The status bar wraps on phones; its token is only the minimum height.
-    heading.style.scrollMarginTop = `${(document.querySelector('.statusbar')?.getBoundingClientRect().height ?? 0) + 16}px`;
+    // The two bars of the shell stay at the top of the window from 640 px; on a phone they scroll away.
+    const bars = [...document.querySelectorAll('.c-topbar, .c-subnav')]
+        .filter(bar => getComputedStyle(bar).position === 'sticky')
+        .reduce((height, bar) => height + bar.getBoundingClientRect().height, 0);
+    heading.style.scrollMarginTop = `${bars + 16}px`;
     heading.scrollIntoView({ block: 'start' });
     heading.focus({ preventScroll: true });
 }

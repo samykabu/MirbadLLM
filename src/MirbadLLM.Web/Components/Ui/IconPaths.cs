@@ -65,6 +65,8 @@ public static class IconPaths
         // Option C (the design's two additions to this set): the find box and the "no match" state, and the account.
         ["search"] = """<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>""",
         ["user"] = """<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>""",
+        // Option C, the shell: the Help menu of the top bar (the design's icon, docs/design/2026-12-redesign/option-c/_src/build.py).
+        ["help"] = """<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 4.9.8c0 1.7-2.4 2.2-2.4 3.7M12 17h.01"/>""",
     };
 
     /// <summary>The inner SVG markup for <paramref name="name"/>; empty for an unknown name.</summary>
