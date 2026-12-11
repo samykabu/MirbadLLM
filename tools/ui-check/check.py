@@ -91,7 +91,8 @@ JS = r"""(rebuilt) => {
   // controls
   const blazorClick = el => Object.keys(el).some(k => k.startsWith('_blazorEvents_') && el[k] && el[k].handlers && ('click' in el[k].handlers || 'change' in el[k].handlers));
   const hooks = ['data-theme-toggle', 'data-nav-toggle', 'data-nav-close', 'data-tour-start', 'data-tour-back', 'data-tour-next', 'data-tour-skip',
-    'data-shortcuts-open', 'data-shortcuts-close', 'data-skip-link', 'data-row-menu-trigger', 'popovertarget', 'commandfor'];
+    'data-shortcuts-open', 'data-shortcuts-close', 'data-skip-link', 'data-row-menu-trigger', 'popovertarget', 'commandfor',
+    'data-activity-open', 'data-find-open', 'data-whatsnew-open'];
   for (const b of all('button, a[href="#"], a:not([href]), [role=button]')) {
     if (!vis(b) && !b.closest('[popover]')) continue; // not on screen now: another state of the page
     const label = (b.getAttribute('aria-label') || b.textContent || b.getAttribute('title') || '').trim().slice(0, 40);

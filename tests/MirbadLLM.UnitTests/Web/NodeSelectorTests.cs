@@ -278,8 +278,8 @@ public sealed class NodeSelectorTests
 
         var cut = ctx.Render<Dashboard>();
 
-        Assert.Equal("Not reported by this node", cut.Find("[data-testid=host-gpu-util-detail]").TextContent.Trim());
-        Assert.Equal("Not reported by this node", cut.Find("[data-testid=host-power-detail]").TextContent.Trim());
+        Assert.Equal("not reported", cut.Find("[data-testid=host-gpu-util-detail]").TextContent.Trim());
+        Assert.Equal("not reported", cut.Find("[data-testid=host-power-detail]").TextContent.Trim());
         Assert.Equal("dgx reports no GPU utilization (no GPU readout on this node)",
             cut.Find("[data-testid=line-chart-gpu-utilization-empty]").TextContent);
         var empty = cut.Find("[data-testid=signal-empty]");

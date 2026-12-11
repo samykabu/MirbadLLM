@@ -172,7 +172,7 @@
                     <StatTile Label="Generation" TestId="kpi-gen" Value="@UiFormat.Number(_fleetGen)" Unit="tok/s" Accent="true" Detail="@GenerationDetail">
                         <Spark><TrendLine Values="_genTrend" Label="@($"Generation trend, {TrendLabel}")" TestId="kpi-gen-trend" /></Spark>
                     </StatTile>
-                    <StatTile Label="Requests" TestId="kpi-req" Value="@UiFormat.Number(_fleetReq)" Unit="req/min" Detail="finished · engine counters">
+                    <StatTile Label="Requests" TestId="kpi-req" Value="@UiFormat.Number(_fleetReq)" Unit="req/min" Detail="finished · engines">
                         <Spark><TrendLine Values="_reqTrend" Label="@($"Requests trend, {TrendLabel}")" TestId="kpi-req-trend" /></Spark>
                     </StatTile>
                     <StatTile Label="TTFT p95" TestId="kpi-ttft" Value="@UiFormat.Latency(_fleetTtft).Value" Unit="@UiFormat.Latency(_fleetTtft).Unit"
@@ -574,7 +574,7 @@
         ? "no model is Ready"
         : _generationCount == 0
             ? "no generation model here"
-            : $"{_generationCount} {(_generationCount == 1 ? "model" : "models")} · last {FormatSeconds(_bucketWidth)} sample";
+            : $"{_generationCount} {(_generationCount == 1 ? "model" : "models")} · {FormatSeconds(_bucketWidth)} sample";
 
     /// <summary>
     /// The failed share of the requests that finished in the window, as the router counted them. While the router has
@@ -584,10 +584,10 @@
     private double? FailedPercent => _pulse.Finished > 0 ? _pulse.ErrorPercent : _measuredErrorPct;
 
     private string FailedDetail => _pulse.Finished > 0
-        ? $"{UiFormat.Whole(_pulse.Failed)} of {UiFormat.Whole(_pulse.Finished)} finished · {FormatWindow(_window)}"
+        ? $"{UiFormat.Whole(_pulse.Failed)} of {UiFormat.Whole(_pulse.Finished)} in {FormatWindow(_window)}"
         : _measuredErrorPct is not null
-            ? "vLLM finish reasons · latest sample"
-            : $"none finished at the router · {FormatWindow(_window)}";
+            ? "engine finish reasons"
+            : $"none finished in {FormatWindow(_window)}";
 
     private string MemoryFreeValue => _nodeTiles
         ? UiFormat.Decimal1(_fleetFree)
@@ -1367,6 +1367,7 @@
         var start = lifecycle.StartAsync(id);
         await Task.WhenAny(start, Task.Delay(StartAnswerWait));
         _startInDialog = false;
+        Compute(); // the row says Queued or Start sent from now on, not at the next refresh
         if (_startRefusal is { } refused)
         {
             _startRefusal = null;
@@ -1379,6 +1380,7 @@
     private void CancelStart(string id)
     {
         _lifecycle?.CancelStart(id);
+        Compute();
         _toasts?.Ok($"The queued start of {ServedNameFor(id)} was cancelled.");
     }
 
@@ -2088,7 +2090,7 @@
     };
 
     /// <summary>The tile detail for a reading this node does not report (no GPU readout, e.g. no nvidia-smi).</summary>
-    private static string? NotReported(double? value) => UiFormat.HasValue(value) ? null : "Not reported by this node";
+    private static string? NotReported(double? value) => UiFormat.HasValue(value) ? null : "not reported";
 
     /// <summary>The empty text of a GPU utilization chart: which node reports no utilization at all, or no samples yet.</summary>
     private string NoGpuText(string nodeName, IReadOnlyList<LineChartSeries> series) =>

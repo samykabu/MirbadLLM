@@ -338,7 +338,7 @@ public sealed partial class DashboardGroupingTests
             Assert.Equal("5.0", cut.Find("[data-testid=node-pc-memory-gpu-0-admittable]").TextContent); // 6 free − 1 reserve
             // small (8 GiB on GPU-a) + half of coder (12 GiB over two GPUs) = 14 GiB budgeted on GPU 0, where 10 is in use; 6 on GPU 1.
             Assert.Contains("MirbadLLM models 10.0 GiB measured, budget 14.0 GiB", cut.Find("[data-testid=node-pc-memory-gpu-0-track]").GetAttribute("aria-label"), StringComparison.Ordinal);
-            Assert.Equal("budgets 14.0 · 10.0 measured", cut.Find("[data-testid=node-pc-memory-gpu-0-mismatch]").TextContent);
+            Assert.Equal("budget 14.0 · 10.0 used", cut.Find("[data-testid=node-pc-memory-gpu-0-mismatch]").TextContent);
             Assert.Contains("budget 6.0 GiB", cut.Find("[data-testid=node-pc-memory-gpu-1-track]").GetAttribute("aria-label"), StringComparison.Ordinal);
             Assert.Equal("13.0", cut.Find("[data-testid=node-pc-memory-gpu-1-admittable]").TextContent); // 15 free − 2 reserve
             Assert.Contains("GPU 1 memory of 16.0 GiB", cut.Find("[data-testid=node-pc-memory-gpu-1-track]").GetAttribute("aria-label"), StringComparison.Ordinal);

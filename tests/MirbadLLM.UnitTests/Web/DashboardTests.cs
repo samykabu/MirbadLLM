@@ -125,10 +125,10 @@ public sealed class DashboardTests
         Assert.Equal("12", cut.Find("[data-testid=kpi-gpu-value]").TextContent);
         // No finished requests yet: an honest dash, not 0 %, and the tile says what it would count.
         Assert.Equal("—", cut.Find("[data-testid=kpi-errors-value]").TextContent);
-        Assert.Equal("none finished at the router · 15 min", cut.Find("[data-testid=kpi-errors-detail]").TextContent);
+        Assert.Equal("none finished in 15 min", cut.Find("[data-testid=kpi-errors-detail]").TextContent);
         Assert.Empty(cut.FindAll("[data-testid=kpi-traffic]"));
         // Each request figure says what it counts, and the slowest model is named.
-        Assert.Equal("finished · engine counters", cut.Find("[data-testid=kpi-req-detail]").TextContent);
+        Assert.Equal("finished · engines", cut.Find("[data-testid=kpi-req-detail]").TextContent);
         Assert.Equal("slowest Ready: ready-model", cut.Find("[data-testid=kpi-ttft-detail]").TextContent);
     }
 
@@ -243,7 +243,7 @@ public sealed class DashboardTests
         var cut = ctx.Render<Dashboard>();
 
         Assert.Equal("40", cut.Find("[data-testid=kpi-errors-value]").TextContent);
-        Assert.Contains("vLLM finish reasons", cut.Find("[data-testid=kpi-errors-detail]").TextContent, StringComparison.Ordinal);
+        Assert.Equal("engine finish reasons", cut.Find("[data-testid=kpi-errors-detail]").TextContent);
 
         var trend = cut.Find("[data-testid=kpi-errors-trend]");
         Assert.Contains("low 20", trend.GetAttribute("aria-label"), StringComparison.Ordinal);

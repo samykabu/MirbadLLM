@@ -239,7 +239,7 @@
             </div>
             @if (view.AvailableGiB is not null || view.TotalGiB is not null)
             {
-                <span class="c-sub" data-testid="@($"{prefix}memory-host")">host RAM @UiFormat.Decimal1(view.AvailableGiB) free of @UiFormat.Decimal1(view.TotalGiB)</span>
+                <span class="c-sub" data-testid="@($"{prefix}memory-host")">RAM @UiFormat.Decimal1(view.AvailableGiB) free of @UiFormat.Decimal1(view.TotalGiB)</span>
             }
         }
         else if (view.TotalGiB is > 0 && view.AvailableGiB is { } available)
@@ -303,7 +303,7 @@
         {
             parts.Add(full
                 ? $"The node reports {UiFormat.GiB(bar.Available)} free of {UiFormat.GiB(bar.Total)} total; the bar caps free at the total."
-                : $"reports {UiFormat.Decimal1(bar.Available)} free of {UiFormat.Decimal1(bar.Total)} total");
+                : $"reads {UiFormat.Decimal1(bar.Available)} free of {UiFormat.Decimal1(bar.Total)}");
         }
 
         if (bar.BudgetsExceedMeasured)
@@ -311,7 +311,7 @@
             parts.Add(full
                 ? $"Budgets total {UiFormat.GiB(bar.Models)}, but {UiFormat.GiB(bar.ModelsShown)} is measured in use; the bar draws the measured figure. " +
                   "A model still loading, or holding less than its budget, reads this way."
-                : $"budgets {UiFormat.Decimal1(bar.Models)} · {UiFormat.Decimal1(bar.ModelsShown)} measured");
+                : $"budget {UiFormat.Decimal1(bar.Models)} · {UiFormat.Decimal1(bar.ModelsShown)} used");
         }
 
         return parts.Count == 0 ? null : string.Join(full ? " " : " · ", parts);

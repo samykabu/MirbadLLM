@@ -138,7 +138,7 @@ public sealed partial class DashboardGroupingTests
         Assert.Equal("today", cut.Find("[data-testid=fleet-tokens-today-detail]").TextContent);
         Assert.Equal("no crash yet", cut.Find("[data-testid=fleet-crash-free-detail]").TextContent);
         // The router's failed share since the master started is here; the error budget shows once, in Service level.
-        Assert.Equal("nothing routed", cut.Find("[data-testid=fleet-failed-detail]").TextContent);
+        Assert.Equal("none routed", cut.Find("[data-testid=fleet-failed-detail]").TextContent);
         Assert.Empty(cut.FindAll("[data-testid=fleet-error-budget]"));
         Assert.Contains("Error budget", cut.Find("[data-testid=slo-errors]").TextContent, StringComparison.Ordinal);
         // 1 of 2 models that should run is Ready: the bar is half full, says what it divides by, and where it stands in a word.

@@ -172,7 +172,7 @@ public sealed class MonitoringTests
         // The Failed requests tile counts the window (default 15 min), not the master's lifetime, and says so.
         Assert.Equal(TimeSpan.FromMinutes(15), router.LastWindow);
         Assert.Equal("10", cut.Find("[data-testid=kpi-errors-value]").TextContent);
-        Assert.Equal("4 of 40 finished · 15 min", cut.Find("[data-testid=kpi-errors-detail]").TextContent);
+        Assert.Equal("4 of 40 in 15 min", cut.Find("[data-testid=kpi-errors-detail]").TextContent);
         Assert.Contains("c-warn", cut.Find("[data-testid=kpi-errors-value]").ParentElement!.ClassList);
         Assert.Equal("1", cut.Find("[data-testid=pulse-in-flight]").TextContent);
 
@@ -407,7 +407,7 @@ public sealed class MonitoringTests
         Assert.Equal("of 2", cut.Find("[data-testid=kpi-ready-unit]").TextContent);
         Assert.Equal("1 stopped model", cut.Find("[data-testid=kpi-ready-detail]").TextContent);
         // The generation rate is the last sample interval, not the chart window, and the tile says so.
-        Assert.Equal("1 model · last 2 s sample", cut.Find("[data-testid=kpi-gen-detail]").TextContent);
+        Assert.Equal("1 model · 2 s sample", cut.Find("[data-testid=kpi-gen-detail]").TextContent);
     }
 
     private sealed class FixedMaintenance(MaintenanceState? state) : IMaintenanceMode

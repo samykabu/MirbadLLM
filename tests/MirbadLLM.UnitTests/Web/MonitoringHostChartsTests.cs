@@ -265,7 +265,7 @@ public sealed class MonitoringHostChartsTests
         // The signal stacks generation only: the embedding model shows its input rate in the leaderboard, and the cell says so.
         Assert.DoesNotContain("Qwen3-Embedding-4B", signalLegend, StringComparison.Ordinal);
         Assert.Equal("80", cut.Find("[data-testid=kpi-gen-value]").TextContent.Trim());
-        Assert.Equal("1 model · last 2 s sample", cut.Find("[data-testid=kpi-gen-detail]").TextContent);
+        Assert.Equal("1 model · 2 s sample", cut.Find("[data-testid=kpi-gen-detail]").TextContent);
         var embedRate = cut.Find("[data-testid=model-tps-embed-4b]");
         Assert.Equal("500", embedRate.TextContent.Trim());
         Assert.Contains("input tok/s", embedRate.ParentElement!.TextContent, StringComparison.Ordinal);

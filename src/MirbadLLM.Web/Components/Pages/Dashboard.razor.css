@@ -59,4 +59,5 @@
     .c-ov ::deep .c-ov-next, .c-ov ::deep .c-ov-ro, .c-ov ::deep .c-ov-hist { grid-template-columns: minmax(0, 1fr); }
     .c-ov ::deep .c-ov-nextl { margin-left: 0; }
     .c-ov ::deep .c-ov-figs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .c-ov ::deep .c-ov-cell > .c-card > .c-ch { flex-wrap: wrap; }
 }
