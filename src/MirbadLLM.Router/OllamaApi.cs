@@ -97,21 +97,47 @@ internal static class OllamaApi
     /// <c>name:latest</c> means <c>name</c> when nothing is served as <c>name:latest</c> and <c>name</c> is (or is a
     /// "-nothink" name of a served model).
     /// </summary>
-    internal static async Task<string> ResolveNameAsync(IModelEndpointResolver resolver, string requested, CancellationToken ct)
+    internal static async Task<string> ResolveNameAsync(IModelEndpointResolver resolver, string requested, IStableNames? stable, CancellationToken ct)
     {
         if (requested.Length <= TagSuffix.Length || !requested.EndsWith(TagSuffix, StringComparison.OrdinalIgnoreCase) ||
-            await IsServedAsync(resolver, requested, ct))
+            await IsServedAsync(resolver, requested, stable, ct))
         {
             return requested;
         }
 
         string bare = requested[..^TagSuffix.Length];
-        return await IsServedAsync(resolver, bare, ct) ? bare : requested;
+        return await IsServedAsync(resolver, bare, stable, ct) ? bare : requested;
     }
 
-    private static async Task<bool> IsServedAsync(IModelEndpointResolver resolver, string name, CancellationToken ct) =>
+    private static async Task<bool> IsServedAsync(IModelEndpointResolver resolver, string name, IStableNames? stable, CancellationToken ct) =>
         await resolver.ResolveAsync(name, ct) is not null ||
-        (NoThinking.BaseName(name) is { } baseName && await resolver.ResolveAsync(baseName, ct) is not null);
+        (NoThinking.BaseName(name) is { } baseName && await resolver.ResolveAsync(baseName, ct) is not null) ||
+        (stable?.List() is { Count: > 0 } names &&
+         (StableNameRules.Find(names, name) ?? (NoThinking.BaseName(name) is { } stableBase ? StableNameRules.Find(names, stableBase) : null)) is not null);
+
+    /// <summary>
+    /// The model behind a name for the routes that describe one without sending it a request (<c>/api/show</c>, a load
+    /// request, the check of <c>think</c>): a served model, the model of its "-nothink" name, or the model that stands
+    /// for a stable name now (<see cref="StableNameView.Preview"/>).
+    /// </summary>
+    internal static async Task<(ModelEndpoint? Endpoint, bool NoThinking)> EndpointOfAsync(
+        HttpContext context, IModelEndpointResolver resolver, string name, CancellationToken ct)
+    {
+        if (await resolver.ResolveAsync(name, ct) is { } endpoint)
+        {
+            return (endpoint, false);
+        }
+
+        if (NoThinking.BaseName(name) is { } baseName && await resolver.ResolveAsync(baseName, ct) is { } thinking)
+        {
+            return (thinking, true);
+        }
+
+        return context.RequestServices.GetService<StableNameRouter>() is { } stable &&
+            await stable.MatchAsync(context.RequestServices, resolver, name, ct) is { } match
+            ? (match.View.Preview?.Endpoint, match.NoThinking)
+            : (null, false);
+    }
 
     private static Delegate Proxy(OllamaRoute route) => (
         HttpContext context,
@@ -139,7 +165,7 @@ internal static class OllamaApi
     private static async Task<IResult> TagsAsync(HttpContext context, IModelEndpointResolver resolver, CancellationToken ct)
     {
         var models = (await ModelsEndpoint.ListServedAsync(context.RequestServices, resolver, ct))
-            .Select(m => new TagEntry(m.Name, m.Name, NoTime, 0, DigestOf(m.Name), DetailsOf(m.Definition)))
+            .Select(m => new TagEntry(m.Name, m.Name, NoTime, 0, DigestOf(m.Name), DetailsOf(m.Definition, m.Stable?.Preview?.Label ?? "")))
             .ToArray();
         return Results.Json(new ListResponse<TagEntry>(models), Json);
     }
@@ -178,14 +204,8 @@ internal static class OllamaApi
             return Results.Json(new ErrorResponse("Request does not name a model."), Json, statusCode: StatusCodes.Status400BadRequest);
         }
 
-        string name = await ResolveNameAsync(resolver, requested, ct);
-        bool noThinking = false;
-        var endpoint = await resolver.ResolveAsync(name, ct);
-        if (endpoint is null && NoThinking.BaseName(name) is { } baseName)
-        {
-            endpoint = await resolver.ResolveAsync(baseName, ct);
-            noThinking = endpoint is not null;
-        }
+        string name = await ResolveNameAsync(resolver, requested, context.RequestServices.GetService<IStableNames>(), ct);
+        var (endpoint, noThinking) = await EndpointOfAsync(context, resolver, name, ct);
 
         if (endpoint is null)
         {
@@ -211,8 +231,9 @@ internal static class OllamaApi
     /// Only what the registry holds: <c>gguf</c> for a llama.cpp model (its definition names a GGUF file) and the
     /// definition's quantization. It stores no family and no parameter count, so those stay empty.
     /// </summary>
-    private static ModelDetails DetailsOf(ModelDefinition? definition) => new(
-        "",
+    /// <param name="parent">For a stable name, the served name of the model that stands for it now: what marks it in the list.</param>
+    private static ModelDetails DetailsOf(ModelDefinition? definition, string parent = "") => new(
+        parent,
         definition?.Runtime == RuntimeKind.LlamaCpp ? "gguf" : "",
         "",
         null,
@@ -345,7 +366,7 @@ internal sealed class OllamaExchange(TimeProvider time) : IProxyRequestTranslati
 
         _model = requested;
         var resolver = context.RequestServices.GetRequiredService<IModelEndpointResolver>();
-        string name = await OllamaApi.ResolveNameAsync(resolver, requested, ct);
+        string name = await OllamaApi.ResolveNameAsync(resolver, requested, context.RequestServices.GetService<IStableNames>(), ct);
 
         if (OllamaRequestTranslator.IsLoad(Route, request))
         {
@@ -367,8 +388,9 @@ internal sealed class OllamaExchange(TimeProvider time) : IProxyRequestTranslati
         var translated = OllamaRequestTranslator.Translate(Route, request, name);
         if (Route is OllamaRoute.Chat or OllamaRoute.Generate && OllamaRequestTranslator.Text(request["think"]) is { } level)
         {
-            var endpoint = await resolver.ResolveAsync(name, ct);
-            bool alias = endpoint is null && NoThinking.BaseName(name) is { } baseName && await resolver.ResolveAsync(baseName, ct) is not null;
+            // A stable name is checked against the model that stands for it now.
+            var (found, alias) = await OllamaApi.EndpointOfAsync(context, resolver, name, ct);
+            var endpoint = alias ? null : found;
             var registry = context.RequestServices.GetService<IModelRegistry>();
             var definition = endpoint is not null && registry is not null ? await registry.GetAsync(endpoint.ModelId, ct) : null;
             if (endpoint is not null || alias)
@@ -411,8 +433,7 @@ internal sealed class OllamaExchange(TimeProvider time) : IProxyRequestTranslati
             return;
         }
 
-        var endpoint = await resolver.ResolveAsync(name, ct)
-            ?? (NoThinking.BaseName(name) is { } baseName ? await resolver.ResolveAsync(baseName, ct) : null);
+        var (endpoint, _) = await OllamaApi.EndpointOfAsync(context, resolver, name, ct);
         if (endpoint is null)
         {
             await ProxyHandler.WriteModelNotFoundAsync(context, _model);

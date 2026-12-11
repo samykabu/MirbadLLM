@@ -101,6 +101,14 @@ public static class ServiceCollectionExtensions
         // order, the ownership and placement validators run under the registry lock on every save and delete (D76). A
         // single-DGX save that keeps its placement is not re-validated and keeps generation 0, so P1 saves are unchanged.
         services.AddPlacementValidation();
+        // Stable names ({DataPath}/stable-names.json): the store the router reads, the checked and audited saves, and
+        // the registry validator that keeps a model's served name from being one.
+        services.AddSingleton(sp => new StableNameStore(
+            sp.GetRequiredService<IOptions<MirbadLLMOptions>>().Value.DataPath is { Length: > 0 } data ? Path.Combine(data, StableNameStore.FileName) : null));
+        services.AddSingleton<IStableNames>(sp => sp.GetRequiredService<StableNameStore>());
+        services.AddSingleton<IModelDefinitionValidator>(sp => new StableNameClashValidator(sp.GetRequiredService<StableNameStore>()));
+        services.AddSingleton(sp => new StableNameSettings(
+            sp.GetRequiredService<StableNameStore>(), sp.GetRequiredService<IModelRegistry>(), sp.GetService<IAuditLog>(), sp.GetService<TimeProvider>()));
         services.AddSingleton<IModelRegistry>(sp => new JsonModelRegistry(
             sp.GetRequiredService<IOptions<MirbadLLMOptions>>(),
             sp.GetRequiredService<IOptions<RegistryMigrationOptions>>(),

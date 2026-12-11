@@ -24,7 +24,9 @@ public sealed class RouterChatClient(
     IMaintenanceMode? maintenance = null,
     AgentEndpointResolver? agentResolver = null,
     IModelRegistry? registry = null,
-    Microsoft.Extensions.Options.IOptions<RouterMaintenanceOptions>? maintenanceOptions = null) : IChatClient
+    Microsoft.Extensions.Options.IOptions<RouterMaintenanceOptions>? maintenanceOptions = null,
+    StableNameRouter? stableNames = null,
+    IServiceProvider? services = null) : IChatClient
 {
     private static readonly TimeSpan RefreshTimeout = TimeSpan.FromSeconds(5);
 
@@ -36,6 +38,15 @@ public sealed class RouterChatClient(
         if (RouterMaintenance.GateWindow(maintenance, NodeScoped) is { } window)
         {
             throw new InvalidOperationException(window.Describe(DateTimeOffset.UtcNow) + ".");
+        }
+
+        // A stable name is placed as on /v1, without the second try on another model.
+        if (stableNames is not null && services is not null &&
+            await stableNames.MatchAsync(services, resolver, request.ServedName, ct) is { } stable)
+        {
+            string? conversation = StableNameRouter.ConversationKey("chat/completions", JsonSerializer.SerializeToUtf8Bytes(BuildBody(request)));
+            var pick = stableNames.Pick(stable.View, conversation) ?? throw new InvalidOperationException(stable.View.NothingReadyMessage);
+            request = request with { ServedName = pick.Endpoint!.ServedName, EnableThinking = request.EnableThinking && !stable.NoThinking };
         }
 
         if (agentResolver is not null)

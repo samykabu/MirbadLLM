@@ -28,6 +28,8 @@ public static class RouterExtensions
         services.AddSingleton<RouterStats>();
         services.AddSingleton<IRouterStats>(sp => sp.GetRequiredService<RouterStats>());
         services.AddSingleton<IChatClient, RouterChatClient>();
+        // Stable names: the composition registers IStableNames (Orchestration's store); without one there are none.
+        services.AddSingleton(sp => new StableNameRouter(sp.GetRequiredService<RouterStats>(), sp.GetService<IStableNames>()));
         services.AddOptions<AuthOptions>();
         services.AddOptions<RouterOptions>()
             .Configure<IServiceProvider>(static (options, sp) => sp.GetService<IConfiguration>()?.GetSection(RouterOptions.SectionName).Bind(options));

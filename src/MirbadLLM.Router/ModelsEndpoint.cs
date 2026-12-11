@@ -15,6 +15,9 @@ namespace MirbadLLM.Router;
 /// (<c>chat</c>, <c>embeddings</c>, <c>tool_calling</c>, <c>vision</c>, see <see cref="ModelCapabilities"/>) from the
 /// model's definition, so a client can pick models without a hand-written list; both are omitted when the definition is
 /// unknown. A model tagged Reasoning is listed a second time as "&lt;served&gt;-nothink" (<see cref="NoThinking"/>).
+/// Every stable name (<see cref="StableName"/>) is listed after the models, whatever the state of its list, so a client
+/// configured with it always finds it. Its entry carries <c>stable_name</c> (the mode and the served names of its list)
+/// and otherwise describes the model that stands for it now (<see cref="StableNameView.Preview"/>).
 /// </summary>
 internal static class ModelsEndpoint
 {
@@ -28,7 +31,15 @@ internal static class ModelsEndpoint
             .Select(async id => (Id: id, Evidence: await qualification.ReadAsync(id, ct))));
         var evidenceById = readings.ToDictionary(r => r.Id, r => r.Evidence, StringComparer.Ordinal);
 
-        var data = served.Select(m =>
+        var data = served.Select(m => Entry(m) with
+        {
+            StableName = m.Stable is { } stable
+                ? new ModelListStableName(stable.Name.Mode.ToString().ToLowerInvariant(), [.. stable.Targets.Select(t => t.Label)])
+                : null,
+        }).ToArray();
+        return Results.Json(new ModelListResponse("list", data));
+
+        ModelListEntry Entry(ServedModel m)
         {
             if (m.Definition is not { } definition) return new ModelListEntry(m.Name, "model", 0, "mirbadllm", null, null, null, null);
             var evidence = evidenceById.GetValueOrDefault(definition.Id) ?? [];
@@ -42,9 +53,7 @@ internal static class ModelsEndpoint
             return new ModelListEntry(m.Name, "model", 0, "mirbadllm", ModelCapabilities.MaxModelLen(definition), capabilities,
                 includeMirbad && chat && !m.IsNoThinking ? ModelCapabilities.ConfiguredEffort(definition) : null,
                 includeMirbad ? QualificationOf(definition, m.State, evidence) : null);
-        }).ToArray();
-
-        return Results.Json(new ModelListResponse("list", data));
+        }
     }
 
     private static ModelListQualification QualificationOf(ModelDefinition definition, ModelState state, IReadOnlyList<DeploymentProbeEvidence> evidence)
@@ -76,7 +85,7 @@ internal static class ModelsEndpoint
         bool Callable(ModelEndpoint e) => e.State == ModelState.Ready ||
             (!loadedOnly && e.State is ModelState.Stopped or ModelState.Failed &&
              (startsAny || definitions.GetValueOrDefault(e.ModelId)?.StartOnRequest == true));
-        return endpoints
+        var list = endpoints
             .Where(e => Callable(e) && paused?.Invoke(e.ModelId) != true)
             .SelectMany(e =>
             {
@@ -87,11 +96,26 @@ internal static class ModelsEndpoint
                     ? [entry, new ServedModel(alias, definition, e.State, IsNoThinking: true)]
                     : new[] { entry };
             })
-            .ToArray();
+            .ToList();
+        if (!loadedOnly && services.GetService<StableNameRouter>() is { } stableNames)
+        {
+            // A model served under the same name wins it (StableNameRouter.MatchAsync), so that name is not listed twice.
+            list.AddRange((await stableNames.ListAsync(services, resolver, ct))
+                .Where(view => !served.Contains(view.Name.Name))
+                .Select(view => new ServedModel(
+                    view.Name.Name, view.Preview is { } preview ? definitions.GetValueOrDefault(preview.ModelId) : null,
+                    view.Preview?.Endpoint?.State ?? ModelState.Stopped, IsNoThinking: false, view)));
+        }
+
+        return list;
     }
 
-    /// <summary>One callable name: a served name, or its "-nothink" name (<paramref name="IsNoThinking"/>); the definition is null when the registry has none.</summary>
-    internal sealed record ServedModel(string Name, ModelDefinition? Definition, ModelState State, bool IsNoThinking);
+    /// <summary>
+    /// One callable name: a served name, its "-nothink" name (<paramref name="IsNoThinking"/>), or a stable name
+    /// (<paramref name="Stable"/>, with the definition and state of the model that stands for it now). The definition is
+    /// null when the registry has none.
+    /// </summary>
+    internal sealed record ServedModel(string Name, ModelDefinition? Definition, ModelState State, bool IsNoThinking, StableNameView? Stable = null);
 
     private sealed record ModelListResponse(
         [property: JsonPropertyName("object")] string Object,
@@ -105,7 +129,12 @@ internal static class ModelsEndpoint
         [property: JsonPropertyName("max_model_len"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? MaxModelLen,
         [property: JsonPropertyName("capabilities"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ModelListCapabilities? Capabilities,
         [property: JsonPropertyName("default_reasoning_effort"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? DefaultReasoningEffort,
-        [property: JsonPropertyName("mirbad"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ModelListQualification? Qualification);
+        [property: JsonPropertyName("mirbad"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ModelListQualification? Qualification,
+        [property: JsonPropertyName("stable_name"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ModelListStableName? StableName = null);
+
+    private sealed record ModelListStableName(
+        [property: JsonPropertyName("mode")] string Mode,
+        [property: JsonPropertyName("models")] IReadOnlyList<string> Models);
 
     private sealed record ModelListQualification(
         [property: JsonPropertyName("availability")] string Availability,

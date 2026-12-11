@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MirbadLLM: one model name that follows what you serve</title>
+<style>
+  :root { --page:#15181b; --panel:#1e2226; --line:#2d3237; --text:#eeefec; --muted:#9aa3aa; --amber:#f2a900; --amber-ink:#15181b; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--page); color:var(--text); font:15px/1.55 system-ui,"Segoe UI",sans-serif; }
+  main { max-width:960px; margin:0 auto; padding:22px 24px 60px; }
+  h1 { font-size:1.4rem; margin:0 0 4px; }
+  h2 { font-size:1.08rem; margin:26px 0 8px; padding-top:14px; border-top:1px solid var(--line); }
+  p { margin:0 0 10px; }
+  ul, ol { margin:0 0 10px; padding-left:20px; }
+  li { margin:3px 0; }
+  code { font:13px/1.4 ui-monospace,Consolas,monospace; background:#262b30; padding:1px 5px; border-radius:4px; }
+  pre { font:13px/1.45 ui-monospace,Consolas,monospace; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:10px 12px; overflow:auto; }
+  .muted { color:var(--muted); }
+  .q { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px 14px; margin:0 0 10px; }
+  .q p { margin:0 0 6px; }
+  .q label { display:block; margin:4px 0; cursor:pointer; }
+  .rec { color:#5fd08e; font-size:.85rem; }
+  textarea { width:100%; min-height:100px; font:inherit; color:var(--text); background:var(--panel); border:1px solid #6e7880; border-radius:6px; padding:8px 10px; resize:vertical; }
+  button { font:inherit; font-weight:600; cursor:pointer; background:var(--amber); color:var(--amber-ink); border:1px solid var(--amber); border-radius:6px; padding:7px 14px; margin-top:8px; }
+  #copied { color:#5fd08e; margin-left:10px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>One model name that follows what you serve</h1>
+  <p class="muted">11 December 2026. A plan for the request about a "home" model. Nothing is built yet; five decisions below.</p>
+
+  <h2>The idea</h2>
+  <p>You test many models. A client such as n8n or a bot is configured with a model name, so every switch means editing the client. With this feature you give the client one name, for example <code>home</code>, once. In MirbadLLM you decide which real model answers for that name: an ordered list, where the first model in the list that is Ready takes the request. A list of one pins it.</p>
+<pre>POST /v1/chat/completions   {"model": "home", ...}
+  home → [qwen4-35b-a3b-basalt, qwen4-35b-fp8-tensorfold-v1, example-8b]
+         first Ready in that order answers</pre>
+
+  <h2>How it works in the product</h2>
+  <ul>
+    <li><b>Router.</b> When a request names a stable name, the router picks the target model and rewrites the request's <code>model</code> field to that model. From there the request follows the normal path: maintenance pause, start on request, effort defaults, stats. The router already does the same for <code>&lt;name&gt;-nothink</code> (<code>ProxyHandler.cs:88</code>), so this follows an existing pattern. It applies to <code>/v1</code> chat, completions and embeddings, and to the Ollama API.</li>
+    <li><b>Switching.</b> A request already running stays on its model. The next request goes to whatever is first and Ready then. No client restart.</li>
+    <li><b>Listing.</b> <code>GET /v1/models</code> and the Ollama tag list show each stable name, so clients that pick from the list can find it. Playground and the Connect page offer it too.</li>
+    <li><b>Where you set it.</b> A "Stable names" card on Serve › Models: each name, its ordered list, which model answers right now and why. Changing the list takes effect on the next request; nothing restarts.</li>
+    <li><b>Saved</b> in one settings file in the data folder, the same way the agent-update setting is kept. It is included in backups.</li>
+    <li><b>Safety.</b> A stable name cannot be the same as a real model's served name, and the same API keys apply.</li>
+  </ul>
+
+  <h2>Build</h2>
+  <p>I would build it on main, separate from the redesign: a branch from main, one pull request, CI, merge, deploy to the DGX. Then you can use it while the redesign continues. The redesign branch takes it in when it merges main, and phase 2 (Serve) draws the card in option C's style. Tests: router selection (order, pin, nothing Ready, start on request, in-flight switch), the model list, the settings file, the card.</p>
+
+  <h2>Decisions</h2>
+
+  <div class="q" data-q="How many names">
+    <p><b>1. How many stable names</b></p>
+    <label><input type="radio" name="q1" value="Several, each with its own list" checked> Several, each with its own list, e.g. <code>home</code> for chat and <code>home-embed</code> for embeddings <span class="rec">recommended</span></label>
+    <label><input type="radio" name="q1" value="One name only"> One name only</label>
+  </div>
+
+  <div class="q" data-q="Empty list">
+    <p><b>2. A name with no list.</b> You said that with only one model running it should just serve that one.</p>
+    <label><input type="radio" name="q2" value="Empty list means any Ready model of the right kind, the one Ready longest" checked> Empty list means any Ready model of the right kind (chat or embeddings), the one Ready longest <span class="rec">recommended</span></label>
+    <label><input type="radio" name="q2" value="A list is required"> A list is required</label>
+  </div>
+
+  <div class="q" data-q="Nothing Ready">
+    <p><b>3. Nothing in the list is Ready</b></p>
+    <label><input type="radio" name="q3" value="Start the first model in the list if it has start on request on, else 503 naming the list" checked> Start the first model in the list if that model has "starts on request" on; otherwise answer 503 with a message that names the list <span class="rec">recommended</span></label>
+    <label><input type="radio" name="q3" value="Always 503, never start a model"> Always answer 503, never start a model</label>
+    <label><input type="radio" name="q3" value="Start the first model in the list even if start on request is off"> Start the first model in the list even if "starts on request" is off</label>
+  </div>
+
+  <div class="q" data-q="Model in the answer">
+    <p><b>4. The model name in the answer</b></p>
+    <label><input type="radio" name="q4" value="The real model, plus header X-MirbadLLM-Model" checked> The real model's name, plus a header <code>X-MirbadLLM-Model</code>, so logs show what answered <span class="rec">recommended</span></label>
+    <label><input type="radio" name="q4" value="The stable name"> The stable name the client sent</label>
+  </div>
+
+  <div class="q" data-q="When">
+    <p><b>5. When</b></p>
+    <label><input type="radio" name="q5" value="Build now on main, alongside the redesign" checked> Build now on main, alongside the redesign <span class="rec">recommended</span></label>
+    <label><input type="radio" name="q5" value="After the redesign"> After the redesign is finished</label>
+  </div>
+
+  <p><b>Comments</b></p>
+  <textarea id="comment" placeholder="Default name, anything else."></textarea>
+  <button id="copy" type="button">Copy my answers</button><span id="copied" hidden>Copied. Paste it into the terminal.</span>
+</main>
+<script>
+  const KEY = 'mirbad-stable-name-plan';
+  const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
+  document.querySelectorAll('input[type=radio]').forEach(r => { if (saved[r.name] === r.value) r.checked = true; });
+  const comment = document.getElementById('comment');
+  comment.value = saved.comment || '';
+  function state() {
+    const s = { comment: comment.value };
+    document.querySelectorAll('input[type=radio]:checked').forEach(r => { s[r.name] = r.value; });
+    return s;
+  }
+  document.addEventListener('input', () => localStorage.setItem(KEY, JSON.stringify(state())));
+  document.getElementById('copy').addEventListener('click', async () => {
+    const lines = ['Stable model name, my answers:'];
+    document.querySelectorAll('.q').forEach(q => {
+      const r = q.querySelector('input:checked');
+      lines.push('- ' + q.dataset.q + ': ' + (r ? r.value : 'no answer'));
+    });
+    if (comment.value.trim()) lines.push('Comments: ' + comment.value.trim());
+    await navigator.clipboard.writeText(lines.join('\n'));
+    document.getElementById('copied').hidden = false;
+  });
+</script>
+</body>
+</html>
