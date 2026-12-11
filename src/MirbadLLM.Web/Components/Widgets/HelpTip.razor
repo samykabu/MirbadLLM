@@ -1,7 +1,7 @@
 @namespace MirbadLLM.Web.Components.Widgets
 @* The design's "(i)" help: a small button whose text opens beside it and stays until it is pressed again or Esc.
    The text is always in the page, so a screen reader reaches it through aria-describedby without opening anything. *@
-<span class="@(_open ? "c-help c-open" : "c-help")@(Right ? " c-help--r" : "")" @onkeydown="OnKeyDown">
+<span class="@CClass.Join("c-help", _open ? "c-open" : null, Right ? "c-help--r" : null)" @onkeydown="OnKeyDown">
     <button type="button" aria-label="@($"Help: {Topic}")" aria-expanded="@(_open ? "true" : "false")" aria-describedby="@_tipId"
             data-testid="@TestId" @onclick="() => _open = !_open">i</button>
     <span class="c-tip" role="note" id="@_tipId" data-testid="@(TestId is null ? null : $"{TestId}-panel")">@ChildContent</span>

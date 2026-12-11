@@ -40,10 +40,10 @@
                             }
                             @if (view.State is { } state)
                             {
-                                <text> </text><StateBadge Node="state" Draining="view.Draining" TestId="@($"node-group-state-{key}")" />
+                                @(" ")<StateBadge Node="state" Draining="view.Draining" TestId="@($"node-group-state-{key}")" />
                                 @if (view.Draining && view.IsStale)
                                 {
-                                    <text> </text><StateBadge Text="Draining" Tone="Tone.Busy" Icon="state-stopping" TestId="@($"node-group-draining-{key}")" />
+                                    @(" ")<StateBadge Text="Draining" Tone="Tone.Busy" Icon="state-stopping" TestId="@($"node-group-draining-{key}")" />
                                 }
                             }
                             <span class="c-sub" data-testid="@($"node-group-summary-{key}")">
@@ -80,6 +80,10 @@
                             {
                                 <span class="c-sub" data-testid="@($"node-group-reasons-{key}")">@string.Join("; ", view.Reasons)</span>
                             }
+                            @if (Full && view.Runtimes.Count > 0)
+                            {
+                                <span class="c-sub" data-testid="@($"node-group-runtimes-{key}")">runs @string.Join(", ", view.Runtimes)</span>
+                            }
                         </td>
                         <td data-tour="@(i == 0 ? "overview-headroom" : null)">@Memory(line, key)</td>
                         <td class="c-r c-p2" data-testid="@($"node-facts-{key}")">
@@ -97,7 +101,7 @@
                         <td class="c-r c-p2" data-testid="@($"node-disk-{key}")">
                             @if (line.DiskTotalBytes is > 0 && line.DiskFreeBytes is { } free)
                             {
-                                @GiB(free)<span class="c-sub">of @GiB(line.DiskTotalBytes.Value)@(line.DiskFolders is { } folders ? $" · {UiFormat.Whole(folders)} folders" : "")</span>
+                                @GiB(free)<span class="c-sub">of @GiB(line.DiskTotalBytes.Value)@(line.DiskFolders is { } folders ? $" · {UiFormat.Whole(folders)} {(folders == 1 ? "folder" : "folders")}" : "")</span>
                             }
                             else
                             {
@@ -224,7 +228,7 @@
                     {
                         <span class="c-ov-wide c-muted" data-testid="@($"{gpuId}-legend")">@(gpu.Name is null ? "" : $"{gpu.Name} · ")@UiFormat.GiB(gpu.TotalGiB) total · models @(known ? ModelsText(gpu.ModelsGiB, bar) : UiFormat.Decimal1(gpu.ModelsGiB)) · other @UiFormat.Decimal1(known ? bar.Other : null) · free @UiFormat.Decimal1(known ? bar.FreeShown : gpu.AvailableGiB) − @UiFormat.Decimal1(gpu.ReserveGiB) reserve</span>
                     }
-                    @if (known && Disagreement(bar) is { } gpuNote)
+                    @if (known && Disagreement(bar, Full) is { } gpuNote)
                     {
                         <span class="c-ov-wide c-muted" data-testid="@($"{gpuId}-mismatch")">@gpuNote</span>
                     }
@@ -255,7 +259,7 @@
             {
                 <span class="c-sub" data-testid="@($"{prefix}memory-legend")">@UiFormat.Decimal1(bar.FreeShown) free − @UiFormat.Decimal1(view.ReserveGiB) reserve</span>
             }
-            @if (Disagreement(bar) is { } note)
+            @if (Disagreement(bar, Full) is { } note)
             {
                 <span class="c-sub" data-testid="@($"{prefix}memory-mismatch")">@note</span>
             }
@@ -285,22 +289,29 @@
         ? $"{UiFormat.GiB(bar.ModelsShown)} measured, budget {UiFormat.GiB(models)}"
         : UiFormat.GiB(models);
 
-    /// <summary>Why the bar does not draw a reading as given; null when the readings agree.</summary>
-    private static string? Disagreement(BarMath bar)
+    /// <summary>
+    /// Why the bar does not draw a reading as given; null when the readings agree. A row among others says it in a
+    /// few words; the card of one node (<paramref name="full"/>) explains it.
+    /// </summary>
+    private static string? Disagreement(BarMath bar, bool full)
     {
         var parts = new List<string>(2);
         if (bar.FreeExceedsTotal)
         {
-            parts.Add($"The node reports {UiFormat.GiB(bar.Available)} free of {UiFormat.GiB(bar.Total)} total; the bar caps free at the total.");
+            parts.Add(full
+                ? $"The node reports {UiFormat.GiB(bar.Available)} free of {UiFormat.GiB(bar.Total)} total; the bar caps free at the total."
+                : $"reports {UiFormat.Decimal1(bar.Available)} free of {UiFormat.Decimal1(bar.Total)} total");
         }
 
         if (bar.BudgetsExceedMeasured)
         {
-            parts.Add($"Budgets total {UiFormat.GiB(bar.Models)}, but {UiFormat.GiB(bar.ModelsShown)} is measured in use; the bar draws the measured figure. " +
-                "A model still loading, or holding less than its budget, reads this way.");
+            parts.Add(full
+                ? $"Budgets total {UiFormat.GiB(bar.Models)}, but {UiFormat.GiB(bar.ModelsShown)} is measured in use; the bar draws the measured figure. " +
+                  "A model still loading, or holding less than its budget, reads this way."
+                : $"budgets {UiFormat.Decimal1(bar.Models)} · {UiFormat.Decimal1(bar.ModelsShown)} measured");
         }
 
-        return parts.Count == 0 ? null : string.Join(" ", parts);
+        return parts.Count == 0 ? null : string.Join(full ? " " : " · ", parts);
     }
 
     /// <summary>

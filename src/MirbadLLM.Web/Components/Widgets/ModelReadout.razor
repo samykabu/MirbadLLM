@@ -7,7 +7,7 @@
    counters and the history of the window, with links to the model's logs, benchmark, tune and its own page. A model
    whose runtime reports no engine figures gets the reason in place of them, and the reason stays as long as the
    panel is open; the router's counters are shown either way. Esc, the close button or a press outside closes it. *@
-<Drawer Open="@(Model is not null)" TitleId="@TitleId" OnClose="OnClose" TestId="model-readout" aria-label="@(Model is null ? null : $"{Model.Name} readout")">
+<Drawer Open="@(Model is not null)" TitleId="@TitleId" OnClose="OnClose" TestId="model-readout">
     <Header>
         @if (Model is { } head)
         {

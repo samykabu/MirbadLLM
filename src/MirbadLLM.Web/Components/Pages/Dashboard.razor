@@ -202,7 +202,7 @@
                         <Spark><TrendLine Values="_reqTrend" Label="@($"Requests trend, {TrendLabel}")" TestId="kpi-req-trend" /></Spark>
                     </StatTile>
                     <StatTile Label="TTFT p95" TestId="kpi-ttft" Value="@UiFormat.Latency(_fleetTtft).Value" Unit="@UiFormat.Latency(_fleetTtft).Unit"
-                              Detail="@(UiFormat.HasValue(_fleetTtft) ? $"slowest Ready: {_slowestName}" : "no finished request in the last sample")">
+                              Detail="@(UiFormat.HasValue(_fleetTtft) ? $"slowest Ready: {_slowestName}" : "nothing finished yet")">
                         <Spark><TrendLine Values="_ttftTrend" Label="@($"TTFT trend, {TrendLabel}")" TestId="kpi-ttft-trend" /></Spark>
                     </StatTile>
                     <StatTile Label="Failed requests" TestId="kpi-errors" Value="@UiFormat.Number(FailedPercent)" Unit="%" Detail="@FailedDetail"
@@ -319,7 +319,7 @@
         </Charts>
     </ModelReadout>
 
-    <ConfirmDialog @bind-Open="_startOpen" Title="@StartTitle" ConfirmLabel="Start" OnConfirm="ConfirmStart" TestId="start-dialog">
+    <ConfirmDialog @bind-Open="_startOpen" Title="@StartTitle" ConfirmLabel="Start" Action="StartConfirmedAsync" TestId="start-dialog">
         <ChildContent>
             @if (_startFit is { } fit)
             {
@@ -522,6 +522,14 @@
     private FitNote? _startFit;
     private string? _sentStartId;
     private string? _startError;
+    private bool _startInDialog;
+    private string? _startRefusal;
+
+    /// <summary>
+    /// How long the start dialog waits for the answer. A start can wait minutes behind another start on its node, so
+    /// past this the dialog closes, the row says Queued or Start sent, and the outcome follows as a toast and a notice.
+    /// </summary>
+    internal TimeSpan StartAnswerWait { get; set; } = TimeSpan.FromSeconds(3);
 
     // Fleet counters and service levels.
     private FleetStatsSnapshot? _stats;
@@ -584,7 +592,9 @@
         : $"{_scopeReady} Ready {(_scopeReady == 1 ? "model has" : "models have")} served nothing in the last {FormatWindow(_window)}; generation, requests, TTFT and failures show once requests arrive.";
 
     /// <summary>The models of the scope that are not Ready, each state named apart (never "stopped" for a failed one).</summary>
-    private string ReadyDetail => _scopeCounts.Total == 0 ? "no model placed" : _scopeCounts.NotReadyText();
+    private string ReadyDetail => _scopeCounts.Total == 0 ? (Scoped ? "no model placed" : "no model added")
+        : _scopeCounts.Ready == _scopeCounts.Total ? "every model is Ready"
+        : _scopeCounts.NotReadyText();
 
     private string GenerationDetail => _scopeReady == 0
         ? "no model is Ready"
@@ -1364,18 +1374,32 @@
 
     /// <summary>
     /// Confirmed: the start goes through the product's own path (ModelLifecycle: the held-model guard, the per-node start
-    /// queue, the node's admission and its "Start anyway?" question). It is not awaited here, so the dialog closes at
-    /// once and a start that waits behind another one shows as Queued in its row; the outcome arrives in
+    /// queue, the node's admission and its "Start anyway?" question). A refusal that arrives while the dialog waits is
+    /// returned, so it is read in the dialog next to the fit check; null closes the dialog. A start that takes longer
+    /// than <see cref="StartAnswerWait"/> (queued behind another one) closes it too, and its outcome arrives in
     /// <see cref="OnLifecycleChangedAsync"/>.
     /// </summary>
-    private void ConfirmStart()
+    private async Task<Outcome?> StartConfirmedAsync()
     {
-        if (_startId is { } id && _lifecycle is { } lifecycle)
+        if (_startId is not { } id || _lifecycle is not { } lifecycle)
         {
-            _sentStartId = id;
-            _startError = null;
-            _ = InvokeAsync(() => lifecycle.StartAsync(id));
+            return null;
         }
+
+        _sentStartId = id;
+        _startError = null;
+        _startRefusal = null;
+        _startInDialog = true;
+        var start = lifecycle.StartAsync(id);
+        await Task.WhenAny(start, Task.Delay(StartAnswerWait));
+        _startInDialog = false;
+        if (_startRefusal is { } refused)
+        {
+            _startRefusal = null;
+            return Outcome.Fail(refused);
+        }
+
+        return null;
     }
 
     private void CancelStart(string id)
@@ -1393,8 +1417,17 @@
             var model = _definitions.FirstOrDefault(d => d.Id == id);
             if (_lifecycle?.Error is { } error)
             {
-                _startError = error;
-                _toasts?.Fail(error);
+                // Still in the dialog: the refusal is shown there. Later: the dialog is gone, so a toast and a notice say it.
+                if (_startInDialog)
+                {
+                    _startRefusal = error;
+                }
+                else
+                {
+                    _startError = error;
+                    _toasts?.Fail(error);
+                }
+
                 _sentStartId = null;
             }
             else if (_statusById.GetValueOrDefault(id)?.State is ModelState.Starting or ModelState.Ready)

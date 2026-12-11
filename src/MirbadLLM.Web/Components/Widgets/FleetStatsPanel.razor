@@ -10,9 +10,9 @@
         <StatTile Label="Served" TestId="fleet-requests" Value="@Parts(Requests).Value" Unit="@($"{Parts(Requests).Suffix} req".Trim())" Detail="@CountedSince" />
         <StatTile Label="Tokens" TestId="fleet-tokens-today" Value="@Parts(TokensToday).Value" Unit="@Parts(TokensToday).Suffix" Detail="today" />
         <StatTile Label="Failed" TestId="fleet-failed" Value="@(Routed > 0 ? UiFormat.Number(100.0 * Failed / Routed) : null)" Unit="%"
-                  Detail="@(Routed > 0 ? $"of {UiFormat.Whole(Routed)} routed" : "nothing routed yet")" />
+                  Detail="@(Routed > 0 ? $"of {(Routed >= 1_000_000 ? Compact(Routed) : UiFormat.Whole(Routed))} routed" : "nothing routed")" />
         <StatTile Label="Crash-free" TestId="fleet-crash-free" Value="@StreakValue" Unit="@StreakUnit"
-                  Detail="@(CrashFree is null ? "not counted here" : CrashedEver ? "since the last crash" : "no crash counted")" />
+                  Detail="@(CrashFree is null ? "not counted" : CrashedEver ? "since a crash" : "no crash yet")" />
     </Kpis>
 </Card>
 
@@ -51,7 +51,7 @@
 
     private string CountedSince => CountingSince is { } since
         ? $"since {since.UtcDateTime.ToString(since.UtcDateTime.Year == Now.UtcDateTime.Year ? "d MMM" : "d MMM yyyy", CultureInfo.InvariantCulture)}"
-        : "not counted here";
+        : "not counted";
 
     private string[] StreakParts => CrashFree is { } streak ? Streak(streak).Split(' ', 2) : [];
 
