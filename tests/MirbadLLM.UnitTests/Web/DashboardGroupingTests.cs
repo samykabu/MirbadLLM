@@ -536,10 +536,16 @@ public sealed partial class DashboardGroupingTests
         ctx.Services.AddScoped<LiveDataService>();
         var rail = ctx.Render<RailCounts>(p => p.Add(x => x.Kind, "overview"));
         var status = ctx.Render<StatusReadout>();
-        Assert.Equal("7", rail.Find("[data-testid=rail-attention]").TextContent);
-        Assert.Equal("7", status.Find("[data-testid=status-attention] summary").TextContent.Trim());
-        Assert.Equal(4, status.FindAll(".issue-list a[href^='models/']").Count);
-        Assert.Equal(3, status.FindAll(".issue-list a[href^='nodes/']").Count);
+        // Owner's rule (11 Dec 2026): the failed and the stalled model and the three node problems; a model that is only
+        // Starting or Stopping is running, not an attention item.
+        Assert.Equal("5", rail.Find("[data-testid=rail-attention]").TextContent);
+        Assert.Equal("5", status.Find("[data-testid=status-attention] summary").TextContent.Trim());
+        Assert.Equal(["models/failed/overview", "models/stalled/overview"],
+            status.FindAll(".issue-list a[href^='models/']").Select(a => a.GetAttribute("href")).ToArray());
+        Assert.Equal(["failed Failed", "stalled Stalled"], status.FindAll(".issue-list a[href^='models/']").Select(a => Words(a.TextContent)).ToArray());
+        Assert.Equal(["DGX Spark Draining", "Lab Degraded", "Office PC Offline"],
+            status.FindAll(".issue-list a[href^='nodes/']").Select(a => Words(a.TextContent)).ToArray());
+        Assert.Equal(["Models (2)", "Nodes (3)", "Jobs (0)"], status.FindAll(".issue-list strong").Select(s => s.TextContent).ToArray());
 
         foreach (string id in new[] { "failed", "starting", "stopping", "stalled" })
         {
@@ -587,7 +593,11 @@ public sealed partial class DashboardGroupingTests
 
         Assert.Contains("0 / 2", cut.Find("[data-testid=status-ready]").TextContent, StringComparison.Ordinal);
         Assert.Equal("2 / 3 online", Words(cut.Find("[data-testid=status-nodes]").TextContent));
-        Assert.Equal("2", cut.Find("[data-testid=status-attention] summary").TextContent.Trim()); // one node offline + one degraded
+        // One node offline, one degraded and one waiting for approval; the pending node holds no models, so it is not
+        // one of the three nodes of the Nodes readout.
+        Assert.Equal("3", cut.Find("[data-testid=status-attention] summary").TextContent.Trim());
+        Assert.Equal("nodes/new", cut.Find("[data-testid=status-issue-nodes-new]").GetAttribute("href"));
+        Assert.Equal("New Pending approval", Words(cut.Find("[data-testid=status-issue-nodes-new]").TextContent));
         Assert.Empty(cut.FindAll("[data-testid=status-free]")); // one node's free memory would mislead
         Assert.Empty(cut.FindAll("[data-testid=status-gpu]"));
 

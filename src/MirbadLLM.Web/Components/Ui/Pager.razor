@@ -7,7 +7,31 @@
    keep the position. The parent owns the list: it binds Page/Size and renders Pager.Slice(items, page, size).
    Changing ResetKey (the filter text, the selected tags…) puts the list back on page 1. Renders nothing while
    every item fits on one page. Phones keep only the current page number between the arrows. *@
-@if (Visible)
+@if (Kit == UiKit.C)
+{
+    @* Option C: the pager is the right end of a card's footer and is always drawn, so the range ("1–6 of 6") is always
+       stated; Previous and Next appear when there is a page to go to. *@
+    <nav class="c-pager" aria-label="@AriaLabel" data-testid="@TestId">
+        <span aria-live="polite" data-testid="@($"{TestId}-range")">@RangeText</span>
+        <label>Rows <select id="@SizeId" class="c-input" aria-label="Rows per page" data-testid="@($"{TestId}-size")" @onchange="OnSizeChanged">
+                @foreach (int option in Sizes)
+                {
+                    <option value="@SizeToken(option)" selected="@(option == EffectiveSize)">@(option == 0 ? "All" : option.ToString(System.Globalization.CultureInfo.InvariantCulture))</option>
+                }
+            </select></label>
+        @* A button that cannot be used is not drawn (the first page has no Previous), so none is ever disabled. *@
+        @if (CurrentPage > 1)
+        {
+            <ActionButton Small="true" IconOnly="true" Icon="chevron-left" Label="Previous page" TestId="@($"{TestId}-prev")" OnClick="@(() => GoAsync(CurrentPage - 1))" />
+        }
+        @if (CurrentPage < PageCount)
+        {
+            <ActionButton Small="true" IconOnly="true" Icon="chevron-right" Label="Next page" TestId="@($"{TestId}-next")" OnClick="@(() => GoAsync(CurrentPage + 1))" />
+        }
+        @ChildContent
+    </nav>
+}
+else if (Visible)
 {
     <nav class="pager" aria-label="@AriaLabel" data-testid="@TestId">
         <div class="pager-bar">
@@ -70,6 +94,13 @@
 
     /// <summary>Rows-per-page choices; 0 means All.</summary>
     public static readonly IReadOnlyList<int> DefaultSizes = [10, 25, 50, 0];
+
+    [CascadingParameter]
+    public UiKit Kit { get; set; }
+
+    /// <summary>Option C: a short note after the controls ("Groups are never split across pages.").</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
 
     /// <summary>Items in the (already filtered) list.</summary>
     [Parameter, EditorRequired]

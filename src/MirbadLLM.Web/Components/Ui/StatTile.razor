@@ -1,5 +1,21 @@
 @namespace MirbadLLM.Web.Components.Ui
-@* One fleet or host measurement: label, value with unit (or "—"), an optional trend and a detail line. *@
+@* One fleet or host measurement: label, value with unit (or "—"), an optional trend and a detail line.
+   Inside a rebuilt page (CPage) it is the figure of KIT rule 4, a child of Kpis: label, value with its unit, one line
+   of context; with Href the whole figure is a link to where the number is explained. The trend is not drawn there:
+   option C shows a trend as a column of the table or as the chart the figure belongs to. *@
+@if (Kit == UiKit.C)
+{
+    if (Href is null)
+    {
+        <div class="c-kpi" role="group" aria-labelledby="@LabelId" data-testid="@TestId">@Figure</div>
+    }
+    else
+    {
+        <a class="c-kpi" href="@Href" aria-labelledby="@LabelId" data-testid="@TestId">@Figure</a>
+    }
+}
+else
+{
 <div class="tile" role="group" aria-labelledby="@LabelId" data-testid="@TestId">
     <div class="tile-label" id="@LabelId">@Label</div>
     <p class="tile-value">
@@ -24,10 +40,34 @@
         <div class="tile-detail" data-testid="@($"{TestId}-detail")">@Detail</div>
     </div>
 </div>
+}
 
 @code {
+    [CascadingParameter]
+    public UiKit Kit { get; set; }
+
     [Parameter, EditorRequired]
     public string Label { get; set; } = "";
+
+    /// <summary>Option C: the colour of the value when it is a state (Ready: green, Busy: orange, Failed: red).</summary>
+    [Parameter]
+    public Tone Tone { get; set; }
+
+    /// <summary>Option C: the value is drawn in the accent colour (a live rate).</summary>
+    [Parameter]
+    public bool Accent { get; set; }
+
+    /// <summary>Option C: where the figure is explained; makes the whole figure a link.</summary>
+    [Parameter]
+    public string? Href { get; set; }
+
+    private RenderFragment Figure => @<text><span class="c-k" id="@LabelId">@Label</span><span class="@CClass.Join("c-v", Accent ? "c-amber" : CClass.ToneClass(Tone))"><span data-testid="@($"{TestId}-value")">@(HasValue ? Value : UiFormat.Missing)</span>@if (HasValue && !string.IsNullOrEmpty(Unit))
+        {
+            <small data-testid="@($"{TestId}-unit")">@Unit</small>
+        }</span>@if (!string.IsNullOrEmpty(Detail))
+        {
+            <span class="c-d" data-testid="@($"{TestId}-detail")">@Detail</span>
+        }</text>;
 
     /// <summary>The formatted number. Null, empty or "—" renders the missing-value dash and hides the unit.</summary>
     [Parameter]

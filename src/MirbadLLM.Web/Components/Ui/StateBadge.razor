@@ -1,8 +1,35 @@
 @namespace MirbadLLM.Web.Components.Ui
-@* Model state as colour + icon shape + text; Starting/Stopping also show how long the transition has run.
-   With Node set it shows a node's state instead (design §12.1): the same four colour tokens, each node state
-   with its own icon shape and label, so a state is never conveyed by colour alone. *@
-@if (Node is { } node)
+@* The status word (KIT rule 6): an icon plus a word in one of four tones (ready, busy, failed, idle), never colour
+   alone. Three uses, one component:
+   - a model state (State): Starting/Stopping also show how long the transition has run;
+   - a node state (Node): each node state has its own icon shape and label (design §12.1);
+   - any other state (Text with Tone and Icon): a job, a trial, a publication, a check.
+   Inside a rebuilt page (CPage) it draws option C's "c-st" (tables, lines of text), or "c-badge" with
+   Badge="true" (card and object headers). Elsewhere it draws the ".state" of app.css as before. *@
+@if (Kit == UiKit.C)
+{
+    var word = Word();
+    <span class="@(Badge ? $"c-badge c-badge--{CClass.Slug(word.Tone)}" : $"c-st c-st--{CClass.Slug(word.Tone)}")" data-testid="@TestId" data-state="@word.Slug">
+        <Icon Name="@word.Icon" Class="@(word.Spin ? "icon--spin" : null)" />@if (ShowElapsed)
+        {
+            @* One run of text ("Starting 1:42"), so the gap between icon and word is the only gap. *@
+            <span>@word.Label <span data-testid="@(TestId is null ? null : $"{TestId}-elapsed")">@UiFormat.ElapsedClock(Since!.Value, Now ?? DateTimeOffset.UtcNow)</span></span>
+        }
+        else
+        {
+            @word.Label
+        }
+    </span>
+}
+else if (Text is not null)
+{
+    var word = Word();
+    <span class="state state--@ClassicTone(word.Tone)" data-testid="@TestId" data-state="@word.Slug">
+        <Icon Name="@word.Icon" />
+        <span>@word.Label</span>
+    </span>
+}
+else if (Node is { } node)
 {
     var look = NodeLook(node, Draining);
     <span class="state state--@look.Tone" data-testid="@TestId" data-state="@look.Slug">
@@ -23,6 +50,25 @@ else
 }
 
 @code {
+    [CascadingParameter]
+    public UiKit Kit { get; set; }
+
+    /// <summary>A state that is neither a model's nor a node's: its word, with <see cref="Tone"/> and <see cref="Icon"/>.</summary>
+    [Parameter]
+    public string? Text { get; set; }
+
+    /// <summary>The tone of <see cref="Text"/>.</summary>
+    [Parameter]
+    public Tone Tone { get; set; }
+
+    /// <summary>The icon of <see cref="Text"/>; by default the tone's own shape.</summary>
+    [Parameter]
+    public string? Icon { get; set; }
+
+    /// <summary>Option C only: the filled badge of a card or object header, in place of the plain word of a table.</summary>
+    [Parameter]
+    public bool Badge { get; set; }
+
     /// <summary>The model state shown when <see cref="Node"/> is not set.</summary>
     [Parameter]
     public ModelState State { get; set; }
@@ -48,7 +94,62 @@ else
 
     private string Slug => State.ToString().ToLowerInvariant();
 
-    private bool ShowElapsed => Since is not null && State is ModelState.Starting or ModelState.Stopping;
+    private bool ShowElapsed => Text is null && Node is null && Since is not null && State is ModelState.Starting or ModelState.Stopping;
+
+    /// <summary>What option C draws: the word, its tone, its icon.</summary>
+    public sealed record StatusWord(string Slug, string Label, string Icon, Tone Tone, bool Spin = false);
+
+    private StatusWord Word()
+    {
+        if (Text is not null)
+        {
+            return new(Text.ToLowerInvariant().Replace(' ', '-'), Text, Icon ?? ToneIcon(Tone), Tone);
+        }
+
+        if (Node is { } node)
+        {
+            var look = NodeLook(node, Draining);
+            return new(look.Slug, look.Label, look.Icon, ToneOf(look.Tone));
+        }
+
+        return ModelWord(State);
+    }
+
+    /// <summary>The word of a model state: Ready, Starting, Stopping, Stopped, Failed. Failed is its own tone, never idle.</summary>
+    public static StatusWord ModelWord(ModelState state) => state switch
+    {
+        ModelState.Ready => new("ready", UiFormat.StateName(state), "state-ready", Tone.Ready),
+        ModelState.Starting => new("starting", UiFormat.StateName(state), "state-starting", Tone.Busy, Spin: true),
+        ModelState.Stopping => new("stopping", UiFormat.StateName(state), "state-stopping", Tone.Busy),
+        ModelState.Failed => new("failed", UiFormat.StateName(state), "state-failed", Tone.Failed),
+        _ => new(state.ToString().ToLowerInvariant(), UiFormat.StateName(state), "state-stopped", Tone.Idle),
+    };
+
+    /// <summary>The icon a tone has when the caller names none.</summary>
+    public static string ToneIcon(Tone tone) => tone switch
+    {
+        Tone.Ready => "state-ready",
+        Tone.Busy => "state-starting",
+        Tone.Failed => "state-failed",
+        _ => "state-stopped",
+    };
+
+    /// <summary>The tone of one of app.css's ".state--" names (ready, starting, failed, stopped).</summary>
+    public static Tone ToneOf(string classicTone) => classicTone switch
+    {
+        "ready" => Tone.Ready,
+        "starting" or "stopping" or "busy" => Tone.Busy,
+        "failed" => Tone.Failed,
+        _ => Tone.Idle,
+    };
+
+    private static string ClassicTone(Tone tone) => tone switch
+    {
+        Tone.Ready => "ready",
+        Tone.Busy => "starting",
+        Tone.Failed => "failed",
+        _ => "stopped",
+    };
 
     /// <summary>How a node state is drawn.</summary>
     /// <param name="Slug">Stable <c>data-state</c> value, e.g. <c>pending-approval</c>.</param>

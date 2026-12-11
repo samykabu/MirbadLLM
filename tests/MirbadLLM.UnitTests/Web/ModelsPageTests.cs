@@ -137,6 +137,26 @@ public sealed class ModelsPageTests
     }
 
     [Fact]
+    public void GroupHeaders_CountByState_AndAFailedModelIsNotCountedAsStopped()
+    {
+        var runtime = new FakeModelRuntime();
+        runtime.SetStatus(new("ready", ModelState.Ready));
+        runtime.SetStatus(new("starting", ModelState.Starting));
+        runtime.SetStatus(new("failed", ModelState.Failed));
+        using var ctx = Context(runtime, models: [MakeModel("ready"), MakeModel("starting"), MakeModel("failed"), MakeModel("stopped"), MakeModel("idle")]);
+        var cut = ctx.Render<Models>();
+
+        // The old header read "Stopped · 3" with the Failed model among them (review D-05).
+        Assert.Equal("Running · 2", cut.Find("[data-testid=models-running-group]").TextContent.Trim());
+        Assert.Equal("Stopped · 2 · Failed · 1", cut.Find("[data-testid=models-stopped-group]").TextContent.Trim());
+        Assert.Equal("failed", cut.Find("[data-testid=models-row-failed]").GetAttribute("data-state")); // still listed in that group
+
+        runtime.SetStatus(new("failed", ModelState.Stopped));
+        using var calm = Context(runtime, models: [MakeModel("ready"), MakeModel("failed"), MakeModel("stopped")]);
+        Assert.Equal("Stopped · 2", calm.Render<Models>().Find("[data-testid=models-stopped-group]").TextContent.Trim());
+    }
+
+    [Fact]
     public void RunningAndStoppedGroups_CollapseIndependently()
     {
         var runtime = new FakeModelRuntime();

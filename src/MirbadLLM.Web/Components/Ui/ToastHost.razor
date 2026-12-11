@@ -1,0 +1,80 @@
+@namespace MirbadLLM.Web.Components.Ui
+@implements IDisposable
+@inject IServiceProvider ServiceProvider
+@* Draws the tab's Toasts at the bottom right of the window (CPage includes it; nothing else needs to). Each toast is
+   its own live region: a failure is role="alert", the rest role="status". A toast leaves after its lifetime (a failure
+   stays twice as long); it carries no control, so the same outcome must also be readable on the page afterwards
+   (the row's new state, a ResultLine, the callout of a refusal). *@
+<div class="c-ui c-toasts" data-testid="toasts">
+    @foreach (var entry in _entries)
+    {
+        <div class="@CClass.Join("c-toast", CClass.ToneClass(entry.Outcome.Tone) ?? "c-ok")" role="@entry.Outcome.Role" @key="entry.Id" data-testid="toast">
+            @entry.Outcome.Text
+        </div>
+    }
+</div>
+
+@code {
+    private Toasts? _toasts;
+    private IReadOnlyList<Toasts.Entry> _entries = [];
+    private readonly HashSet<long> _timed = [];
+    private readonly CancellationTokenSource _disposed = new();
+
+    protected override void OnInitialized()
+    {
+        // Optional: a test that renders one page without the service still gets the (empty) region.
+        _toasts = ServiceProvider.GetService<Toasts>();
+        if (_toasts is not null)
+        {
+            _toasts.Changed += OnChanged;
+            Read();
+        }
+    }
+
+    private void OnChanged() => _ = InvokeAsync(() =>
+    {
+        Read();
+        StateHasChanged();
+    });
+
+    private void Read()
+    {
+        _entries = _toasts!.Entries;
+        foreach (var entry in _entries)
+        {
+            if (_timed.Add(entry.Id))
+            {
+                _ = ExpireAsync(entry);
+            }
+        }
+    }
+
+    private async Task ExpireAsync(Toasts.Entry entry)
+    {
+        try
+        {
+            var left = _toasts!.LifetimeOf(entry) - (DateTimeOffset.UtcNow - entry.At);
+            if (left > TimeSpan.Zero)
+            {
+                await Task.Delay(left, _disposed.Token);
+            }
+
+            _toasts.Dismiss(entry.Id);
+        }
+        catch (OperationCanceledException)
+        {
+            // The page went away; the next page's host takes the toast over.
+        }
+    }
+
+    public void Dispose()
+    {
+        if (_toasts is not null)
+        {
+            _toasts.Changed -= OnChanged;
+        }
+
+        _disposed.Cancel();
+        _disposed.Dispose();
+    }
+}

@@ -222,6 +222,9 @@ public sealed class NodesPageTests
         Assert.NotNull(cut.Find("[data-testid=nodes-ring-dgx]"));
         Assert.NotNull(cut.Find("[data-testid=nodes-memory-dgx] .num"));
         Assert.Equal("1 Ready / 2 placed", Squash(Text(cut, "nodes-models-dgx")));
+        // Each placed model's name opens that model's Overview (review XC-02: one destination per kind of link).
+        Assert.Equal(["models/gemma/overview", "models/qwen/overview"],
+            row.QuerySelectorAll(".node-model-pills a").Select(a => a.GetAttribute("href")).Order().ToArray());
 
         // The only alert: the open operation (the certificate is 92 days out, the agent current).
         Assert.Equal("1 operation running", Text(cut, "nodes-alert-ops-dgx"));
@@ -459,7 +462,9 @@ public sealed class NodesPageTests
 
         // Models placed here: served name (a link), state with a failure's cause in place, runtime, budget.
         Assert.Equal(["node-model-gemma", "node-model-qwen"], cut.FindAll("[data-testid=node-models-table] tbody tr").Select(r => r.GetAttribute("data-testid")).ToArray());
-        Assert.Equal("models/gemma", cut.Find("[data-testid=node-model-open-gemma]").GetAttribute("href"));
+        // A model's name opens its Overview from every page (review XC-02: this one opened Settings).
+        Assert.Equal("models/gemma/overview", cut.Find("[data-testid=node-model-open-gemma]").GetAttribute("href"));
+        Assert.Equal(ObjectLinks.Model("gemma"), cut.Find("[data-testid=node-model-open-gemma]").GetAttribute("href"));
         Assert.Equal("gemma-3", cut.Find("[data-testid=node-model-open-gemma]").TextContent);
         Assert.Equal("failed", cut.Find("[data-testid=node-model-state-gemma]").GetAttribute("data-state"));
         Assert.Contains("CUDA out of memory", cut.Find("[data-testid=node-model-error-gemma]").TextContent, StringComparison.Ordinal);

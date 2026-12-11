@@ -1,0 +1,22 @@
+@namespace MirbadLLM.Web.Components.Ui
+@* A rebuilt page (KIT rule 2): the page frame, a column of rows. Put a PageHeader first, then rows (GridRow, Kpis,
+   ObjectBar ...). It is the scope root of option C (see CScope) and holds the toasts, so an Outcome reported
+   through the Toasts service shows on every rebuilt page, also right after a navigation. *@
+<CascadingValue Value="UiKit.C" IsFixed="true">
+    <div class="@CClass.Join("c-ui c-page", Class)" data-testid="@TestId" @attributes="Attributes">@ChildContent</div>
+    <ToastHost />
+</CascadingValue>
+
+@code {
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    [Parameter]
+    public string? Class { get; set; }
+
+    [Parameter]
+    public string? TestId { get; set; }
+
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+}

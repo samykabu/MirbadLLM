@@ -94,21 +94,20 @@
     {
         foreach (var id in Store.ListHistoryModelIds())
         {
-            var link = $"benchmark-history/{Uri.EscapeDataString(id)}";
             foreach (var b in await Store.ListBenchmarksAsync(id))
-                _rows.Add(new(b.Settings,"Benchmark",b.StartedAt,b.Cancelled ? "Cancelled" : b.Result is null ? "Failed" : "Completed",link,[$"benchmark\n{id}\n{b.Id}"],b.Provenance));
+                _rows.Add(new(b.Settings,"Benchmark",b.StartedAt,b.Cancelled ? "Cancelled" : b.Result is null ? "Failed" : "Completed",ObjectLinks.Run(id,b.Id),[$"benchmark\n{id}\n{b.Id}"],b.Provenance));
             foreach (var t in await Store.ListTuningAsync(id))
             {
                 var candidate = t.Status == TuningRunStatus.Completed ? t.Candidates.FirstOrDefault(c => c.Index == t.WinnerIndex && c.Outcome == CandidateOutcome.Accepted && c.Result is not null) : null;
                 var profile = candidate is null ? null : new WinningProfile($"{id}/{t.Id}", t.Goal, ModelCapabilities.MaxModelLen(candidate.Settings), candidate.Label);
-                _rows.Add(new(t.Baseline,"Tuning",t.StartedAt,t.Status.ToString(),link,[$"tuning/{id}/{t.Id}"],t.Provenance,profile));
+                _rows.Add(new(t.Baseline,"Tuning",t.StartedAt,t.Status.ToString(),ObjectLinks.Run(id,t.Id),[$"tuning/{id}/{t.Id}"],t.Provenance,profile));
             }
         }
         var savedJobs = (await Store.ScenarioJobsAsync()).Select(j => j.Id).ToHashSet();
         foreach (var run in await Store.ScenarioExecutionsAsync())
         {
             var jobKey = run.JobId is { } id && savedJobs.Contains(id) ? id.ToString("N") : BenchmarkJobResults.StandaloneKey;
-            _rows.Add(new(run.Model,run.Scenario.Title,run.StartedAt,run.Status,$"jobs?job={jobKey}&scenario={run.Id:N}#jobs-inspector",Sources(run),run.Provenance ?? run.Trials.FirstOrDefault(t => t.Provenance is not null)?.Provenance));
+            _rows.Add(new(run.Model,run.Scenario.Title,run.StartedAt,run.Status,$"{ObjectLinks.Job(jobKey)}&scenario={run.Id:N}#jobs-inspector",Sources(run),run.Provenance ?? run.Trials.FirstOrDefault(t => t.Provenance is not null)?.Provenance));
         }
         _rows.Sort((a,b) => b.At.CompareTo(a.At));
         _loaded = true;

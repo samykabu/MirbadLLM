@@ -10,7 +10,7 @@
             @foreach (var node in _nodes)
             {
                 <li>
-                    <NavLink class="rail-node" href="@($"nodes/{Uri.EscapeDataString(node.NodeId)}")" Match="NavLinkMatch.All"
+                    <NavLink class="rail-node" href="@ObjectLinks.Node(node.NodeId)" Match="NavLinkMatch.All"
                              title="@NodeTitle(node)" data-testid="@($"rail-node-{node.NodeId}")">
                         <span class="@($"state-dot state-dot--{DotKind(node.State)}")" aria-hidden="true"></span>
                         <span class="rail-node-id">@node.NodeId</span>

@@ -30,6 +30,12 @@ public sealed partial class BenchmarkStore
 
 public sealed partial class ModelJobService
 {
+    /// <summary>
+    /// Job id prefix of the maintenance window held while a scenario job's serving restoration is unresolved; the job's
+    /// id in "N" format follows it.
+    /// </summary>
+    public const string ScenarioRecoveryWindowPrefix = "recover-";
+
     private readonly Dictionary<Guid, CancellationTokenSource> _scenarioJobs = [];
     private readonly HashSet<Guid> _scenarioRecovering = [];
 
@@ -822,7 +828,7 @@ public sealed partial class ModelJobService
 
     private void HoldScenarioRecoveryWindow(ScenarioJob batch)
     {
-        string window = "recover-" + batch.Id.ToString("N");
+        string window = ScenarioRecoveryWindowPrefix + batch.Id.ToString("N");
         var unresolved = batch.Roster?.Unverified ?? batch.Roster?.Touched;
         if (unresolved is not { Count: > 0 })
         {

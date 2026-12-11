@@ -62,6 +62,9 @@ public static class IconPaths
         ["terminal"] = """<rect x="2.5" y="4" width="19" height="16" rx="2"/><path d="m6.5 9 3 3-3 3M12 15h5"/>""",
         ["shield"] = """<path d="M12 21s7-3.2 7-9V5.5L12 3 5 5.5V12c0 5.8 7 9 7 9Z"/><path d="m9 12 2 2 4-4"/>""",
         ["layers"] = """<path d="m12 3 9 5-9 5-9-5Z"/><path d="m3 13 9 5 9-5"/>""",
+        // Option C (the design's two additions to this set): the find box and the "no match" state, and the account.
+        ["search"] = """<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>""",
+        ["user"] = """<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>""",
     };
 
     /// <summary>The inner SVG markup for <paramref name="name"/>; empty for an unknown name.</summary>

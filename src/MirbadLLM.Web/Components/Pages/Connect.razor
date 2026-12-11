@@ -94,7 +94,7 @@
             {
                 <li class="served-row" data-testid="@($"on-request-model-{model.ModelId}")">
                     <div class="served-identity">
-                        <a class="served-name" href="@($"models/{Uri.EscapeDataString(model.ModelId)}/overview")">@model.ServedName</a>
+                        <a class="served-name" href="@ObjectLinks.Model(model.ModelId)">@model.ServedName</a>
                         <span class="served-where">@model.Where</span>
                     </div>
                     <StateBadge State="model.State" TestId="@($"on-request-state-{model.ModelId}")" />
@@ -115,7 +115,7 @@
             {
                 <li class="served-row served-row--unavailable" data-testid="@($"not-ready-model-{model.ModelId}")">
                     <div class="served-identity">
-                        <a class="served-name" href="@($"models/{Uri.EscapeDataString(model.ModelId)}/overview")">@model.ServedName</a>
+                        <a class="served-name" href="@ObjectLinks.Model(model.ModelId)">@model.ServedName</a>
                         <span class="served-where">@model.Where</span>
                     </div>
                     <StateBadge State="model.State" TestId="@($"not-ready-state-{model.ModelId}")" />

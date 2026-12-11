@@ -12,6 +12,56 @@
    the panel starting right under the row; Segmented — a lighter pill track for a second level of tabs
    inside a Line tab's panel, so the hierarchy reads at a glance. Phones scroll the row sideways with edge
    fades and 44px targets. *@
+@if (Kit == UiKit.C)
+{
+    @* Option C: Line is "c-tabs" (an object's pages, a card's views), Segmented is "c-seg" (a choice inside a card).
+       Same roles, keys and URL behaviour as before; a tab keeps its name, count and state marker in view. *@
+    <div class="@(Variant == TabsVariant.Segmented ? "c-seg" : "c-tabs")" role="tablist" aria-label="@AriaLabel" data-roving-tabs data-testid="@($"{TestId}-list")">
+        @foreach (var tab in Items)
+        {
+            bool selected = tab.Id == SelectedId;
+            bool why = tab.Disabled && !string.IsNullOrWhiteSpace(tab.DisabledReason);
+            @if (why)
+            {
+                <span class="c-why-off" id="@($"{TabButtonId(tab.Id)}-why")">@tab.DisabledReason</span>
+            }
+            <button type="button" role="tab" id="@TabButtonId(tab.Id)" aria-selected="@(selected ? "true" : "false")"
+                    aria-controls="@TabPanelId(tab.Id)" tabindex="@(selected ? "0" : "-1")" disabled="@tab.Disabled"
+                    aria-describedby="@(why ? $"{TabButtonId(tab.Id)}-why" : null)"
+                    data-testid="@($"{TestId}-tab-{tab.Id}")" @onclick="() => SelectAsync(tab.Id)">
+                @tab.Label
+                @if (tab.Count is int count)
+                {
+                    <span class="c-sr">, </span>
+                    <span class="c-count" data-testid="@($"{TestId}-tab-{tab.Id}-count")">@count</span>
+                    @if (!string.IsNullOrEmpty(tab.CountNoun))
+                    {
+                        <span class="c-sr">@($" {tab.CountNoun}")</span>
+                    }
+                }
+                @if (!string.IsNullOrEmpty(tab.BadgeText))
+                {
+                    <span class="c-sr">, </span>
+                    <span class="c-st c-st--@CClass.Slug(StateBadge.ToneOf(tab.BadgeClass ?? "busy"))" data-testid="@($"{TestId}-tab-{tab.Id}-badge")">
+                        @if (!string.IsNullOrEmpty(tab.BadgeIcon))
+                        {
+                            <Icon Name="@tab.BadgeIcon" />
+                        }@tab.BadgeText
+                    </span>
+                }
+            </button>
+        }
+    </div>
+    @if (ChildContent is not null)
+    {
+        <div class="c-tabpane c-stack" role="tabpanel" id="@TabPanelId(SelectedId)" aria-labelledby="@TabButtonId(SelectedId)"
+             tabindex="0" data-testid="@($"{TestId}-panel")">
+            @ChildContent(SelectedId)
+        </div>
+    }
+}
+else
+{
 <div class="tabs @(Variant == TabsVariant.Segmented ? "tabs--segmented" : "tabs--line")" data-testid="@TestId">
     <div class="tabs-bar">
         <div class="tabs-list" role="tablist" aria-label="@AriaLabel" data-roving-tabs data-testid="@($"{TestId}-list")">
@@ -56,9 +106,13 @@
         }
     </div>
 </div>
+}
 
 @code {
     private bool _resolvedFromQuery;
+
+    [CascadingParameter]
+    public UiKit Kit { get; set; }
 
     [Parameter, EditorRequired]
     public IReadOnlyList<TabItem> Items { get; set; } = [];

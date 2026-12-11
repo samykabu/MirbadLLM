@@ -20,6 +20,18 @@ public static class FleetNodes
     public static async Task<Reading> ReadAsync(
         INodeStatusCache? cache, INodeRegistry? registry, IReadOnlyList<ModelDefinition> definitions, CancellationToken ct)
     {
+        var reading = await ReadWithPendingAsync(cache, registry, definitions, ct);
+        reading.Rows.RemoveAll(n => n.State == NodeState.PendingApproval);
+        return reading;
+    }
+
+    /// <summary>
+    /// <see cref="ReadAsync"/> plus the nodes still pending approval (they hold no models; <see cref="FleetStatus"/> lists
+    /// them as needing the operator): every non-revoked node, by name then id.
+    /// </summary>
+    public static async Task<Reading> ReadWithPendingAsync(
+        INodeStatusCache? cache, INodeRegistry? registry, IReadOnlyList<ModelDefinition> definitions, CancellationToken ct)
+    {
         if (cache is null && registry is null)
         {
             return new Reading([], new Dictionary<string, NodeRecord>(StringComparer.Ordinal), null);
@@ -45,7 +57,7 @@ public static class FleetNodes
             .Concat(live.Keys)
             .Distinct(StringComparer.Ordinal)
             .Select(id => Nodes.Merge(byId.GetValueOrDefault(id), live.GetValueOrDefault(id), definitions))
-            .Where(n => n.State is not (NodeState.Revoked or NodeState.PendingApproval))
+            .Where(n => n.State != NodeState.Revoked)
             .OrderBy(n => n.Name, StringComparer.OrdinalIgnoreCase)
             .ThenBy(n => n.Id, StringComparer.Ordinal)
             .ToList();
@@ -78,8 +90,7 @@ public static class FleetNodes
             Draining = node.Draining,
             Reasons = node.Reasons,
             LastContact = node.LastContact,
-            ModelCount = models.Count,
-            ReadyCount = models.Count(m => m.State == ModelState.Ready),
+            Counts = ModelCounts.Of(models.Select(m => (ModelState?)m.State)),
             MemoryModel = model,
             TotalGiB = memory?.HostTotalGiB,
             AvailableGiB = memory?.HostAvailableGiB,

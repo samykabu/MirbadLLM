@@ -1,0 +1,462 @@
+@page "/dev/kit"
+@rendermode InteractiveServer
+@layout KitSampleLayout
+@inject IHostEnvironment Env
+@inject NavigationManager Nav
+@inject Toasts Toasts
+@* Development only (elsewhere it answers "not found"): the shared parts of option C composed into one screen, with
+   the design's sample fleet (docs/design/2026-12-redesign/option-c/_src/KIT.md). It is the built sample that
+   tools/ui-check compares with the design's serve.html and runs its checks on. Nothing here reads or changes the
+   fleet: the rows are fixed and every action only reports an outcome. Phase 2 builds the real Models page. *@
+
+<PageTitle>Option C parts · MirbadLLM</PageTitle>
+
+@if (Env.IsDevelopment())
+{
+<CPage TestId="kit-sample">
+    <PageHeader Title="Models">
+        <Stamp>6 models · 3 nodes · figures 3 s old</Stamp>
+        <Extra>
+            <div class="c-aid">
+                <b>Review aid · state</b>
+                <div class="c-seg" role="group" aria-label="Screen state">
+                    @foreach (var (view, label) in Views)
+                    {
+                        <button type="button" aria-pressed="@(_view == view ? "true" : "false")" data-testid="@($"kit-view-{view.ToString().ToLowerInvariant()}")" @onclick="() => Show(view)">@label</button>
+                    }
+                </div>
+            </div>
+        </Extra>
+        <Actions>
+            <ActionButton Href="models/install" Icon="download">Install from recipe</ActionButton>
+            <ActionButton Href="models/new" Icon="plus" Kind="ButtonKind.Primary">Add model</ActionButton>
+        </Actions>
+    </PageHeader>
+
+    <Kpis Label="Model state, whole fleet" TestId="kit-kpis">
+        <StatTile Label="Ready" Value="3" Unit="of 6" Tone="Tone.Ready" Detail="answering on /v1 now" TestId="kit-ready" />
+        <StatTile Label="Starting" Value="1" Tone="Tone.Busy" Detail="planner-3b · 1:42 elapsed" TestId="kit-starting" />
+        <StatTile Label="Failed" Value="1" Tone="Tone.Failed" Detail="vision-12b on node-b" TestId="kit-failed" />
+        <StatTile Label="Stopped" Value="1" Detail="chat-4b-mlx · starts on request" TestId="kit-stopped" />
+        <StatTile Label="Generation" Value="110" Unit="tok/s" Accent="true" Detail="all Ready models, last 3 min" TestId="kit-generation" />
+        <StatTile Label="Free for a new model" Value="38.2" Unit="GiB" Detail="largest: node-a, after its reserve" TestId="kit-free" />
+    </Kpis>
+
+    @if (_view == View.Parts)
+    {
+        <GridRow Fill="true">
+            <Card Span="4" Title="Key facts" Note="a key-value list">
+                <State><StateBadge State="ModelState.Ready" Badge="true" /></State>
+                <ChildContent>
+                    <KeyValues>
+                        <KeyValue Label="Served name">example-8b-instruct</KeyValue>
+                        <KeyValue Label="Node"><a href="@ObjectLinks.Node("node-a")">node-a</a></KeyValue>
+                        <KeyValue Label="Budget" Numeric="true">24.0 GiB</KeyValue>
+                        <KeyValue Label="Context" Numeric="true">32,768 tokens</KeyValue>
+                    </KeyValues>
+                    <Kpis Inline="true" Columns="2" Label="Speed and requests">
+                        <StatTile Label="Speed" Value="48.2" Unit="tok/s" TestId="kit-fig-speed" />
+                        <StatTile Label="Requests" Value="12,408" TestId="kit-fig-requests" />
+                    </Kpis>
+                </ChildContent>
+                <Footer><span>Figures are fixed sample values.</span></Footer>
+            </Card>
+            <Card Span="4" Title="Status words" Note="one word per state">
+                <ChildContent>
+                    <div class="c-row c-row--wrap">
+                        <StateBadge State="ModelState.Ready" />
+                        <StateBadge State="ModelState.Starting" Since="@_startedAt" Now="@_now" />
+                        <StateBadge State="ModelState.Stopping" />
+                        <StateBadge State="ModelState.Stopped" />
+                        <StateBadge State="ModelState.Failed" />
+                    </div>
+                    <div class="c-row c-row--wrap">
+                        <StateBadge Node="NodeState.Online" />
+                        <StateBadge Node="NodeState.Degraded" />
+                        <StateBadge Node="NodeState.Online" Draining="true" />
+                        <StateBadge Node="NodeState.Offline" />
+                        <StateBadge Node="NodeState.PendingApproval" />
+                    </div>
+                    <div class="c-row c-row--wrap">
+                        <StateBadge Text="Running" Tone="Tone.Busy" Badge="true" />
+                        <StateBadge Text="Completed" Tone="Tone.Ready" Badge="true" />
+                        <StateBadge Text="Needs recovery" Tone="Tone.Failed" Icon="warning" Badge="true" />
+                        <StateBadge Text="Not published here" Tone="Tone.Idle" Badge="true" />
+                    </div>
+                </ChildContent>
+            </Card>
+            <Card Span="4" Title="Outcome" Note="said where the user is">
+                <ChildContent>
+                    <div class="c-row c-row--wrap">
+                        <ActionButton Small="true" Icon="refresh" OnClick="@(() => _result = Outcome.Ok("Read again: 3 of 6 Ready."))" TestId="kit-result-ok">Read again</ActionButton>
+                        <ActionButton Small="true" OnClick="@(() => _result = Outcome.Warn("Saved. The change applies at the next restart."))" TestId="kit-result-warn">Save</ActionButton>
+                        <ActionButton Small="true" OnClick="@(() => _result = Outcome.Fail("Not saved: node-a did not answer within 10 s."))" TestId="kit-result-fail">Save on node-a</ActionButton>
+                    </div>
+                    <ResultLine Outcome="_result" TestId="kit-result" />
+                    <div class="c-row c-row--wrap">
+                        <ActionButton Small="true" OnClick="@(() => Toasts.Ok("example-4b-mlx is Starting on node-c."))" TestId="kit-toast-ok">Toast: done</ActionButton>
+                        <ActionButton Small="true" OnClick="@(() => Toasts.Fail("Start refused: node-c is Offline."))" TestId="kit-toast-fail">Toast: failed</ActionButton>
+                        <ActionButton Small="true" DisabledReason="a benchmark is measuring it" Icon="stop" TestId="kit-off">Stop</ActionButton>
+                    </div>
+                    <Tabs Items="PartTabs" @bind-SelectedId="_tab" AriaLabel="Sample tabs" QueryKey="" TestId="kit-tabs">
+                        <p class="c-muted c-small">@(_tab == "a" ? "The first tab's pane." : "The second tab's pane.")</p>
+                    </Tabs>
+                </ChildContent>
+            </Card>
+        </GridRow>
+    }
+    else
+    {
+        <GridRow Fill="true">
+            <Card Span="12" Label="@CardLabel" Title="@(_view == View.Loading ? "Models" : null)" Busy="@(_view == View.Loading)"
+                  Note="@(_view == View.Loading ? "Reading models and their live state…" : null)" Table="@(Status == RegionStatus.Ready)"
+                  Tools="@(Status is RegionStatus.Ready or RegionStatus.NoMatch ? ToolsBar : null)" Footer="@(Status == RegionStatus.Ready ? FooterLine : null)" TestId="kit-models">
+                <ChildContent>
+                    <Region Status="Status" LoadingLabel="Reading models and their live state…" TestId="kit-region">
+                        <Empty>
+                            <EmptyState Title="No models yet" TestId="kit-empty">
+                                <ChildContent>A model is a checkpoint plus the settings to serve it on one node. Add one from a folder already on a node, download it from Hugging Face, or install a ready-made recipe.</ChildContent>
+                                <Actions>
+                                    <ActionButton Href="models/new" Icon="plus" Kind="ButtonKind.Primary">Add model</ActionButton>
+                                    <ActionButton Href="models/install" Icon="download">Install from recipe</ActionButton>
+                                </Actions>
+                            </EmptyState>
+                        </Empty>
+                        <NoMatch>
+                            <EmptyState Title="No model matches" NoMatch="true" TestId="kit-nomatch">
+                                <ChildContent>@NoMatchText</ChildContent>
+                                <Actions>
+                                    <ActionButton OnClick="@(() => _find = "")">Clear the find box</ActionButton>
+                                    <ActionButton OnClick="@(() => _node = null)">All nodes</ActionButton>
+                                    <ActionButton OnClick="@(() => _tags.Clear())">Turn tags off</ActionButton>
+                                </Actions>
+                            </EmptyState>
+                        </NoMatch>
+                        <Error>
+                            <Callout Title="Live state was not read: the status service did not answer within 5 s" Icon="wifi-off" TestId="kit-error">
+                                <ChildContent>The list below is the saved configuration. State shows "Unknown", and Start and Stop are off until a reading arrives, so a running model is never offered Start by mistake. Last good reading 14:02:11.</ChildContent>
+                                <Actions><ActionButton Small="true" Icon="refresh" OnClick="ReadAgain" TestId="kit-read-again">Read again</ActionButton></Actions>
+                            </Callout>
+                            <div class="c-tbl-wrap">
+                                <table class="c-tbl">
+                                    <thead><tr><th>Model</th><th>Node · runtime</th><th>State</th><th class="c-r">Budget <small>GiB</small></th><th class="c-r">Context <small>tokens</small></th><th class="c-r">Actions</th></tr></thead>
+                                    <tbody>
+                                        @foreach (var m in Models.Where(m => m.Node == "node-a").Take(2))
+                                        {
+                                            <tr>
+                                                <td><a class="c-name" href="@ObjectLinks.Model(m.Id)">@m.Served</a><span class="c-sub">@m.Id</span></td>
+                                                <td>@m.Node<span class="c-sub">unified · @m.Runtime</span></td>
+                                                <td><StateBadge Text="Unknown" Tone="Tone.Idle" Icon="info" /><span class="c-sub">Ready at 14:02</span></td>
+                                                <td class="c-r">@m.Budget</td>
+                                                <td class="c-r">@m.Context</td>
+                                                <td class="c-act"><div class="c-btns"><ActionButton Small="true" Icon="play" DisabledReason="Needs a state reading">Start</ActionButton><ActionButton Small="true" Href="@ObjectLinks.ModelSettings(m.Id)">Settings</ActionButton></div></td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                            <Callout Tone="Tone.Busy" Icon="clock" Title="Start queued: example-coder-30b waits for example-planner-3b on node-a">
+                                <ChildContent>Two models loading on one node at the same time can both fail, so starts on node-a run one after the other. This notice shows in the Normal state too, above the table.</ChildContent>
+                                <Actions><ActionButton Small="true" OnClick="@(() => Toasts.Ok("Queued start of example-coder-30b cancelled"))">Cancel the queued start</ActionButton></Actions>
+                            </Callout>
+                        </Error>
+                        <ChildContent>
+                            <table class="c-tbl c-tbl--nw" data-testid="kit-table">
+                                <thead>
+                                    <tr>
+                                        <th>Model</th><th class="c-p2">Node · runtime</th><th>State</th>
+                                        <th class="c-r c-p2">Budget <small>GiB</small></th><th class="c-r c-p2">Context <small>tokens</small></th><th class="c-r c-p2">KV cache <small>in use</small></th>
+                                        <th class="c-p2">Speculative</th><th class="c-r c-p2">Speed <small>3 min</small></th><th class="c-r c-p2">Requests</th><th class="c-r c-p2">Failed</th><th class="c-r">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var (group, label) in Groups)
+                                    {
+                                        var rows = Shown.Where(m => m.Group == group).ToList();
+                                        if (rows.Count == 0)
+                                        {
+                                            continue;
+                                        }
+
+                                        <tr class="c-group"><td colspan="11">@label · @rows.Count</td></tr>
+                                        @foreach (var m in rows)
+                                        {
+                                            <tr class="@(m.State == ModelState.Failed ? "c-bad" : null)" data-testid="@($"kit-row-{m.Id}")">
+                                                <td><a class="c-name" href="@ObjectLinks.Model(m.Id)"><span class="c-dot8 @m.Colour"></span> @m.Served</a><span class="c-sub">@m.Id · @string.Join(", ", m.Tags)</span></td>
+                                                <td class="c-p2">
+                                                    <a href="@ObjectLinks.Node(m.Node)">@m.Node</a>@(m.Gpu is null ? "" : $" · {m.Gpu}")<span class="c-sub">@m.Runtime · @if (m.NodeDegraded)
+                                                        {
+                                                            <span class="c-warn-t">Degraded</span>
+                                                        }
+                                                        else
+                                                        {
+                                                            <text>unified</text>
+                                                        }</span>
+                                                </td>
+                                                <td><StateBadge State="m.State" Since="@(m.State == ModelState.Starting ? _startedAt : null)" Now="@_now" TestId="@($"kit-state-{m.Id}")" /><span class="c-sub">@m.StateNote@if (m.NoteLink is { } link)
+                                                    {
+                                                        <text> · </text><a href="@link.Href">@link.Text</a>
+                                                    }</span></td>
+                                                <td class="c-p2 c-r">@m.Budget</td>
+                                                <td class="c-p2 c-r">@m.Context</td>
+                                                @if (m.State == ModelState.Failed)
+                                                {
+                                                    <td colspan="5" class="c-wrap c-txt c-p2"><b>CUDA out of memory on GPU 1.</b> Needs 9.6 GiB; 1.4 GiB is free after the 1.0 GiB reserve. GPU 0 has 5.1 GiB free, node-a has 38.2 GiB.</td>
+                                                }
+                                                else if (m.State == ModelState.Starting)
+                                                {
+                                                    <td class="c-p2 c-r c-muted c-txt" colspan="5">Figures appear when the model is Ready.</td>
+                                                }
+                                                else
+                                                {
+                                                    <td class="@(m.Kv is not null ? "c-p2 c-r" : m.KvMissing is null ? "c-p2 c-r c-muted" : "c-p2 c-r c-muted c-txt")">
+                                                        @if (m.Kv is int kv)
+                                                        {
+                                                            <span class="c-meter" style="display:inline-flex;width:36px;min-width:36px;vertical-align:middle;margin-right:6px"><i style="@($"width:{kv}%")"></i></span><text>@kv %</text>
+                                                        }
+                                                        else
+                                                        {
+                                                            <text>@(m.KvMissing ?? UiFormat.Missing)</text>
+                                                        }
+                                                    </td>
+                                                    <td class="c-p2">@m.Speculative</td>
+                                                    <td class="@(m.Speed is null ? "c-p2 c-r c-muted" : "c-p2 c-r")">
+                                                        @if (m.Speed is not null)
+                                                        {
+                                                            <svg class="c-spark" viewBox="0 0 100 28" preserveAspectRatio="none" role="img" aria-label="Speed, last 3 minutes"><path d="@m.Spark" /></svg><text> @m.Speed </text><span class="c-sub">@m.SpeedUnit</span>
+                                                        }
+                                                        else
+                                                        {
+                                                            <text>@UiFormat.Missing</text>
+                                                        }
+                                                    </td>
+                                                    <td class="c-p2 c-r">@m.Requests</td>
+                                                    <td class="@(m.FailedWarn ? "c-p2 c-r c-warn-t" : "c-p2 c-r")">@m.FailedShare</td>
+                                                }
+                                                <td class="c-act">
+                                                    <div class="c-btns">
+                                                        @if (m.State == ModelState.Failed)
+                                                        {
+                                                            <ActionButton Small="true" Kind="ButtonKind.Primary" Href="@ObjectLinks.Model(m.Id)">Fix</ActionButton>
+                                                        }
+                                                        else if (m.State == ModelState.Stopped)
+                                                        {
+                                                            <ActionButton Small="true" Icon="play" OnClick="@(() => Toasts.Ok($"Start sent. {m.Served} is Starting on {m.Node}."))" TestId="@($"kit-start-{m.Id}")">Start</ActionButton>
+                                                        }
+                                                        else
+                                                        {
+                                                            <ActionButton Small="true" Icon="stop" OnClick="@(() => AskStop(m))" aria-haspopup="dialog" TestId="@($"kit-stop-{m.Id}")">Stop</ActionButton>
+                                                        }
+                                                        <RowMenu Id="@($"kit-{m.Id}")" Label="@($"More actions for {m.Served}")" TestId="@($"kit-more-{m.Id}")">
+                                                            <a role="menuitem" tabindex="-1" href="@ObjectLinks.ModelLogs(m.Id)"><Icon Name="logs" />Logs</a>
+                                                            <a role="menuitem" tabindex="-1" href="@ObjectLinks.ModelSettings(m.Id)"><Icon Name="edit" />Settings</a>
+                                                            @if (m.State == ModelState.Ready)
+                                                            {
+                                                                <button type="button" role="menuitem" tabindex="-1" @onclick="() => AskRestart(m)"><Icon Name="restart" />Restart…</button>
+                                                            }
+                                                            <hr />
+                                                            <span class="c-off"><Icon Name="trash" />Delete: stop it first</span>
+                                                        </RowMenu>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        }
+                                    }
+                                </tbody>
+                            </table>
+                        </ChildContent>
+                    </Region>
+                </ChildContent>
+            </Card>
+        </GridRow>
+    }
+
+    <ConfirmDialog @bind-Open="_stopOpen" Title="@($"Stop {_target?.Served}?")" ConfirmLabel="Stop model" CancelLabel="Keep it running" Destructive="true"
+                   Action="StopAsync" TestId="kit-stop-dialog">
+        <p>Clients that call <code>@_target?.Served</code> get <b>503</b> until it is started again. 2 requests are in flight and will be allowed to finish (up to 30 s).</p>
+        <KeyValues>
+            <KeyValue Label="Frees" Numeric="true">@_target?.Budget GiB on @_target?.Node</KeyValue>
+            <KeyValue Label="Start again">about 3 min (@_target?.Runtime)</KeyValue>
+            <KeyValue Label="On demand">Off: it will not start by itself</KeyValue>
+        </KeyValues>
+    </ConfirmDialog>
+
+    <ConfirmDialog @bind-Open="_restartOpen" Title="@($"Restart {_target?.Served}?")" ConfirmLabel="Restart now" Destructive="true"
+                   Action="RestartAsync" TestId="kit-restart-dialog">
+        <p>The model stops and starts with its saved settings. Clients get <b>503</b> for about 3 min.</p>
+        <p class="c-muted c-small">In this sample the node refuses, to show a refusal inside the dialog.</p>
+    </ConfirmDialog>
+</CPage>
+}
+
+@code {
+    private enum View { Normal, Loading, Empty, NoMatch, Error, Parts }
+
+    private static readonly (View, string)[] Views =
+    [
+        (View.Normal, "Normal"), (View.Loading, "Loading"), (View.Empty, "Empty fleet"),
+        (View.NoMatch, "No match"), (View.Error, "Status not read"), (View.Parts, "Other parts"),
+    ];
+
+    private sealed record Sample(
+        string Id, string Served, string[] Tags, string Node, string? Gpu, bool NodeDegraded, string Runtime, ModelState State,
+        string StateNote, string Budget, string Context, int? Kv, string Speculative, string? Speed, string SpeedUnit, string Spark,
+        string Requests, string FailedShare, bool FailedWarn, string Colour, int Group, (string Text, string Href)? NoteLink = null, string? KvMissing = null);
+
+    // The design's sample fleet (KIT.md): invented names and figures, the same on every screen.
+    private static readonly Sample[] Models =
+    [
+        new("vision-12b", "example-vision-12b", ["vision", "chat"], "node-b", "GPU 1", true, "llama.cpp", ModelState.Failed, "4 min ago", "9.6", "16,384", null, "", null, "", "", "", "", false, "c-c3", 0),
+        new("example-8b", "example-8b-instruct", ["chat", "reasoning", "tool calling"], "node-a", null, false, "vLLM", ModelState.Ready, "up 2 d 4 h", "24.0", "32,768", 31, "MTP × 1", "48.2", "tok/s", "M0 18 L10 16 L20 17 L30 12 L40 14 L50 9 L60 11 L70 8 L80 10 L90 7 L100 9", "12,408", "0.4 %", false, "c-c1", 1, NoteLink: ("tuning found +7.4 %", ObjectLinks.ModelTune("example-8b"))),
+        new("coder-30b", "example-coder-30b", ["code", "tool calling"], "node-a", null, false, "vLLM", ModelState.Ready, "up 9 h · restart pending", "42.0", "65,536", 64, "Off", "61.7", "tok/s", "M0 12 L10 14 L20 10 L30 9 L40 13 L50 8 L60 7 L70 9 L80 6 L90 8 L100 5", "31,092", "6.0 %", true, "c-c2", 1, NoteLink: ("Apply…", ObjectLinks.ModelSettings("coder-30b"))),
+        new("planner-3b", "example-planner-3b", ["planner"], "node-a", null, false, "SGLang", ModelState.Starting, "loading weights · 2–5 min", "10.0", "16,384", null, "", null, "", "", "", "", false, "c-c4", 1),
+        new("embed-small", "example-embed-small", ["embedding"], "node-b", "GPU 0", true, "llama.cpp", ModelState.Ready, "up 6 h", "2.5", "8,192", null, "Off", "1,840", "input tok/s", "M0 22 L10 20 L20 21 L30 15 L40 18 L50 20 L60 14 L70 16 L80 19 L90 15 L100 17", "88,210", "0.1 %", false, "c-c5", 1, KvMissing: "not reported"),
+        new("chat-4b-mlx", "example-4b-mlx", ["chat"], "node-c", null, false, "MLX", ModelState.Stopped, "on request · idle stop 30 min", "6.0", "8,192", null, "Off", null, "", "", "2,113", "0.0 %", false, "c-c6", 2),
+    ];
+
+    private static readonly (int, string)[] Groups = [(0, "Needs attention"), (1, "Running"), (2, "Stopped")];
+
+    private static readonly string?[] NodeChoices = [null, "node-a", "node-b", "node-c", "Not placed"];
+
+    private static readonly string[] AllTags = ["chat", "reasoning", "code", "vision", "embedding", "tool calling"];
+
+    private static readonly IReadOnlyList<TabItem> PartTabs = [new("a", "First", Count: 2), new("b", "Second")];
+
+    private readonly HashSet<string> _tags = new(StringComparer.Ordinal);
+    private readonly DateTimeOffset _now = DateTimeOffset.UtcNow;
+    private DateTimeOffset _startedAt;
+    private View _view = View.Normal;
+    private string _find = "";
+    private string? _node;
+    private int _page = 1;
+    private int? _size;
+    private string _tab = "a";
+    private Outcome? _result;
+    private Sample? _target;
+    private bool _stopOpen;
+    private bool _restartOpen;
+
+    // A card's filter bar and footer exist only in the states that have them, so the card draws no empty bar.
+    private RenderFragment ToolsBar => @<text>
+        <input class="c-input" type="search" placeholder="Find name, id, node ( / )" aria-label="Find models" @bind="_find" @bind:event="oninput" data-testid="kit-find" />
+        <div class="c-seg" role="group" aria-label="Node">
+            @foreach (string? node in NodeChoices)
+            {
+                <button type="button" aria-pressed="@(_node == node ? "true" : "false")" @onclick="() => _node = node">@(node ?? "All nodes") · @Models.Count(m => node is null || m.Node == node)</button>
+            }
+        </div>
+        <div class="c-tags" role="group" aria-label="Tags">
+            @foreach (string tag in AllTags)
+            {
+                bool on = _tags.Contains(tag);
+                <button type="button" class="@(on ? "c-tag c-tag--on" : "c-tag")" aria-pressed="@(on ? "true" : "false")" @onclick="() => Toggle(tag)">@tag · @Models.Count(m => m.Tags.Contains(tag))</button>
+            }
+        </div>
+        <div class="c-right" data-testid="kit-showing">Showing @Shown.Count of @Models.Length</div>
+    </text>;
+
+    private RenderFragment FooterLine => @<text>
+        <span>Budget is the memory reserved before start. Requests and Failed count since the controller started (2 d 4 h). A dash means the runtime does not report the figure.</span>
+        <Pager Total="Shown.Count" @bind-Page="_page" @bind-Size="_size" QueryPrefix="" AriaLabel="Models pages" TestId="kit-pager"><span>Groups are never split across pages.</span></Pager>
+    </text>;
+
+    private List<Sample> Shown => Models.Where(m =>
+        (_node is null || m.Node == _node)
+        && (_tags.Count == 0 || m.Tags.Any(_tags.Contains))
+        && (_find.Length == 0 || m.Served.Contains(_find, StringComparison.OrdinalIgnoreCase)
+            || m.Id.Contains(_find, StringComparison.OrdinalIgnoreCase) || m.Node.Contains(_find, StringComparison.OrdinalIgnoreCase))).ToList();
+
+    private RegionStatus Status => _view switch
+    {
+        View.Loading => RegionStatus.Loading,
+        View.Empty => RegionStatus.Empty,
+        View.Error => RegionStatus.Error,
+        _ => Shown.Count == 0 ? RegionStatus.NoMatch : RegionStatus.Ready,
+    };
+
+    private string CardLabel => Status switch
+    {
+        RegionStatus.Loading => "Models, loading",
+        RegionStatus.Empty => "No models",
+        RegionStatus.NoMatch => "No model matches",
+        RegionStatus.Error => "Models, live state not read",
+        _ => "Models",
+    };
+
+    private string NoMatchText
+    {
+        get
+        {
+            string what = _find.Length > 0 ? $"\"{_find}\"" : "the filters";
+            string where = _node is null ? "" : $" on {_node}";
+            string tags = _tags.Count == 0 ? "" : $" with the tag {string.Join(", ", _tags)}";
+            return $"Nothing matches {what}{where}{tags}. The filters hide {Models.Length} models.";
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        if (!Env.IsDevelopment())
+        {
+            Nav.NotFound();
+            return;
+        }
+
+        _startedAt = _now.AddSeconds(-102); // "Starting 1:42"
+    }
+
+    private void Show(View view)
+    {
+        _view = view;
+        _find = "";
+        _node = null;
+        _tags.Clear();
+        if (view == View.NoMatch)
+        {
+            // The design's example: nothing matches "coder" on node-c with the tag vision.
+            _view = View.Normal;
+            _find = "coder";
+            _node = "node-c";
+            _tags.Add("vision");
+        }
+    }
+
+    private void Toggle(string tag)
+    {
+        if (!_tags.Remove(tag))
+        {
+            _tags.Add(tag);
+        }
+    }
+
+    private void ReadAgain()
+    {
+        _view = View.Normal;
+        Toasts.Ok("Reading again… state is back, 3 of 6 Ready");
+    }
+
+    private void AskStop(Sample model)
+    {
+        _target = model;
+        _stopOpen = true;
+    }
+
+    private void AskRestart(Sample model)
+    {
+        _target = model;
+        _restartOpen = true;
+    }
+
+    private async Task<Outcome?> StopAsync()
+    {
+        await Task.Delay(150); // stands in for the call to the node
+        Toasts.Ok($"Stopping {_target!.Served}… Stopped. {_target.Budget} GiB freed on {_target.Node}.");
+        return null;
+    }
+
+    private async Task<Outcome?> RestartAsync()
+    {
+        await Task.Delay(150);
+        return Outcome.Fail($"Restart refused: {_target!.Node} did not answer within 10 s. {_target.Served} keeps running with its current settings.");
+    }
+}

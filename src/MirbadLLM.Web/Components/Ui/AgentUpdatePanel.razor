@@ -37,7 +37,7 @@
                 @if (Row.State == NodeState.Degraded)
                 {
                     <p data-testid="agent-update-health-remaining">Node health is still Degraded.
-                        <a href="@($"nodes/{Uri.EscapeDataString(Row.Id)}#node-attention-title")" @onclick="ShowHealthAsync" @onclick:preventDefault>View health warnings and recovery steps</a> to resolve the remaining issues.</p>
+                        <a href="@($"{ObjectLinks.Node(Row.Id)}#node-attention-title")" @onclick="ShowHealthAsync" @onclick:preventDefault>View health warnings and recovery steps</a> to resolve the remaining issues.</p>
                 }
             }
             else if (updating)
@@ -76,7 +76,7 @@
             {
                 <div class="agent-update-operation">
                     <span class="muted">Operation <span class="num">@(running?.OperationId ?? _latest!.OperationId)</span></span>
-                    <a href="@($"nodes/{Uri.EscapeDataString(Row.Id)}?tab=operations")" data-testid="agent-update-operations"
+                    <a href="@($"{ObjectLinks.Node(Row.Id)}?tab=operations")" data-testid="agent-update-operations"
                        @onclick="OnViewOperations" @onclick:preventDefault="OnViewOperations.HasDelegate">View operations</a>
                 </div>
             }
@@ -268,7 +268,7 @@
         }
         catch (Exception ex) when (ex is JSException or InvalidOperationException or TaskCanceledException)
         {
-            Nav.NavigateTo($"nodes/{Uri.EscapeDataString(Row.Id)}#node-attention-title", forceLoad: true);
+            Nav.NavigateTo($"{ObjectLinks.Node(Row.Id)}#node-attention-title", forceLoad: true);
         }
     }
 

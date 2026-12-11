@@ -1,0 +1,77 @@
+using MirbadLLM.Core;
+using MirbadLLM.Web.Components.Ui;
+
+namespace MirbadLLM.UnitTests.Web;
+
+#pragma warning disable CA1707 // underscore test names read better for these scenarios.
+
+/// <summary>
+/// One destination per kind of link (redesign changes.md 0.2, review XC-02): <see cref="ObjectLinks"/> is the only
+/// place that knows the address of a model, a node, a job and a run.
+/// </summary>
+public sealed class ObjectLinksTests
+{
+    [Fact]
+    public void AModel_OpensItsOverview_AndItsOtherPagesKeepTheirAddresses()
+    {
+        Assert.Equal("models/qwen/overview", ObjectLinks.Model("qwen"));
+        Assert.Equal("models/qwen", ObjectLinks.ModelSettings("qwen"));
+        Assert.Equal("models/qwen/logs", ObjectLinks.ModelLogs("qwen"));
+        Assert.Equal("models/qwen/benchmark", ObjectLinks.ModelBenchmark("qwen"));
+        Assert.Equal("models/qwen/tune", ObjectLinks.ModelTune("qwen"));
+        Assert.Equal("models/qwen/tune", ObjectLinks.ModelJob("qwen", tuning: true));
+        Assert.Equal("models/qwen/benchmark", ObjectLinks.ModelJob("qwen", tuning: false));
+    }
+
+    [Fact]
+    public void ANode_AJob_AndARun_EachHaveOneAddress()
+    {
+        var job = Guid.Parse("0f8fad5b-d9cb-469f-a165-70867728950e");
+
+        Assert.Equal("nodes/node-b", ObjectLinks.Node("node-b"));
+        Assert.Equal("jobs?job=0f8fad5bd9cb469fa16570867728950e", ObjectLinks.Job(job));
+        Assert.Equal(ObjectLinks.Job(job), ObjectLinks.Job(job.ToString("N")));
+        Assert.Equal("jobs?job=standalone", ObjectLinks.Job("standalone"));
+        Assert.Equal("benchmark-history/qwen", ObjectLinks.SavedRuns("qwen"));
+        // Today a run opens the saved runs of its model; the run id joins the address in a later phase.
+        Assert.Equal("benchmark-history/qwen", ObjectLinks.Run("qwen", "20261209-221000"));
+    }
+
+    [Fact]
+    public void Ids_AreEscaped_AndAddressesStayRelative()
+    {
+        const string id = "a b/c?d#e&f";
+        const string escaped = "a%20b%2Fc%3Fd%23e%26f";
+
+        string[] links =
+        [
+            ObjectLinks.Model(id), ObjectLinks.ModelSettings(id), ObjectLinks.ModelLogs(id), ObjectLinks.ModelBenchmark(id),
+            ObjectLinks.ModelTune(id), ObjectLinks.Node(id), ObjectLinks.Job(id), ObjectLinks.SavedRuns(id), ObjectLinks.Run(id, "r"),
+        ];
+
+        Assert.All(links, link =>
+        {
+            Assert.Contains(escaped, link, StringComparison.Ordinal);
+            Assert.DoesNotContain(id, link, StringComparison.Ordinal);
+            Assert.False(link.StartsWith('/'), $"{link} must be relative: the pages are served under <base href=\"/\">.");
+        });
+        Assert.Equal($"models/{escaped}/overview", ObjectLinks.Model(id));
+        Assert.Equal($"nodes/{escaped}", ObjectLinks.Node(id));
+        Assert.Equal($"jobs?job={escaped}", ObjectLinks.Job(id));
+    }
+
+    [Fact]
+    public void ThePausedNotice_OpensTheRunningJob_AndRestoreForARestore()
+    {
+        var now = DateTimeOffset.UtcNow;
+        MaintenanceState Window(string jobId, string kind, string modelId) => new(jobId, kind, modelId, now, now.AddMinutes(5));
+
+        Assert.Equal("models/qwen/benchmark", ObjectLinks.Paused(Window("job-1", MaintenanceJobKinds.Benchmark, "qwen")));
+        Assert.Equal("models/qwen/tune", ObjectLinks.Paused(Window("job-2", MaintenanceJobKinds.Tuning, "qwen")));
+        // A restore window has no model (review D-14, SH-11: the chip built "models//benchmark").
+        Assert.Equal("backup?tab=restore", ObjectLinks.Paused(Window("recovery", MaintenanceJobKinds.Restore, "")));
+        // A scenario job waiting on its serving restoration holds a window whose model is not a model id.
+        Assert.Equal("jobs?job=0f8fad5bd9cb469fa16570867728950e",
+            ObjectLinks.Paused(Window("recover-0f8fad5bd9cb469fa16570867728950e", MaintenanceJobKinds.Benchmark, "serving restoration")));
+    }
+}

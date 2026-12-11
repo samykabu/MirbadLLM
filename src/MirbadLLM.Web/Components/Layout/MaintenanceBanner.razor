@@ -47,7 +47,7 @@
         @if (!restore)
         {
             <div class="maintenance-actions">
-                <a class="btn btn-sm btn-outline-secondary" href="@($"models/{window.ModelId}/{(tuning ? "tune" : "benchmark")}")" data-testid="maintenance-view">View progress</a>
+                <a class="btn btn-sm btn-outline-secondary" href="@ObjectLinks.Paused(window)" data-testid="maintenance-view">View progress</a>
                 <button type="button" class="btn btn-sm btn-outline-danger" data-testid="maintenance-stop" disabled="@stopping" @onclick="() => Stop(window)">
                     <Icon Name="stop" /> @(stopping ? "Stopping…" : tuning ? "Stop tuning" : "Stop benchmark")
                 </button>

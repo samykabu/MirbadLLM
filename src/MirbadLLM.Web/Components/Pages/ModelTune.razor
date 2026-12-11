@@ -30,7 +30,7 @@ else if (_model is not null)
             <div class="callout-body">
                 <span>@refusal</span>
                 <span>Results from any earlier run aren't shown, because they can't be trusted.</span>
-                <div><a class="btn btn-sm btn-outline-secondary" href="@($"models/{_model.Id}/benchmark")">Go to Benchmark</a></div>
+                <div><a class="btn btn-sm btn-outline-secondary" href="@ObjectLinks.ModelBenchmark(_model.Id)">Go to Benchmark</a></div>
             </div>
         </div>
     }
