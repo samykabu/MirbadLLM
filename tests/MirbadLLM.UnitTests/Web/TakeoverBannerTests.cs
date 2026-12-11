@@ -370,6 +370,16 @@ public sealed class TakeoverBannerTests
         int page = layout.IndexOf("<div class=\"page\">", StringComparison.Ordinal);
         Assert.True(bars > 0 && banner > bars && banner < main && main < page, "the banner sits under the bars, above the page body");
 
+        // The order of the system messages is the one the product had: recovery, takeover, API paused, What's new, tip.
+        int[] order =
+        [
+            layout.IndexOf("<RecoveryBanner", StringComparison.Ordinal), layout.IndexOf("<TakeoverBanner", StringComparison.Ordinal),
+            layout.IndexOf("<MaintenanceBanner", StringComparison.Ordinal), layout.IndexOf("<WhatsNew", StringComparison.Ordinal),
+            layout.IndexOf("id=\"tip-slot\"", StringComparison.Ordinal),
+        ];
+        Assert.DoesNotContain(-1, order);
+        Assert.Equal(order.Order(), order);
+
         string css = RepoFile("src/MirbadLLM.Web/Components/Layout/TakeoverBanner.razor.css");
         Assert.Contains("flex-wrap: wrap", css, StringComparison.Ordinal);
         int phone = css.IndexOf("@media (max-width: 639.98px)", StringComparison.Ordinal);

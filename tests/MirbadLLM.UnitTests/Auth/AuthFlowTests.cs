@@ -204,6 +204,12 @@ public sealed class AuthFlowTests
         using var apiBeforeLogout = await client.GetAsync("/api/models", ct);
         Assert.Equal(HttpStatusCode.OK, apiBeforeLogout.StatusCode);
 
+        // Signed in, the account menu of every page holds Sign out, a POST to /logout, and no chip says login is off.
+        string page = await client.GetStringAsync("/models", ct);
+        Assert.Contains("<form method=\"post\" action=\"logout\">", page, StringComparison.Ordinal);
+        Assert.Contains("data-testid=\"logout\"", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("Admin login is off", page, StringComparison.Ordinal);
+
         await client.PostAsync("/logout", content: null, ct);
 
         using var apiAfterLogout = await client.GetAsync("/api/models", ct);
@@ -286,7 +292,7 @@ public sealed class AuthFlowTests
         Assert.Equal(HttpStatusCode.OK, api.StatusCode);
 
         string html = await page.Content.ReadAsStringAsync(ct);
-        Assert.Contains("Admin login disabled", html, StringComparison.Ordinal);
+        Assert.Contains("Admin login is off", html, StringComparison.Ordinal); // the top bar's chip, a link to Admin profile
     }
 
     [Fact]

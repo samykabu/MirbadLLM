@@ -897,6 +897,15 @@ public sealed partial class ModelJobService
         lock (_gate) return _scenarioJobs.ContainsKey(id);
     }
 
+    /// <summary>How many scenario jobs have a live runner now, queued ones included: the jobs the Evidence Board shows as running.</summary>
+    public int ScenarioPlansRunning
+    {
+        get
+        {
+            lock (_gate) return _scenarioJobs.Count;
+        }
+    }
+
     internal async Task RecoverScenarioBatchesAsync(string? node, CancellationToken ct)
     {
         foreach (var batch in await store.ScenarioJobsAsync(ct).ConfigureAwait(false))

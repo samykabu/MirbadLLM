@@ -59,9 +59,10 @@ public sealed record ShellStatus
     public IReadOnlyList<ModelDefinition> Models { get; init; } = [];
 
     /// <summary>
-    /// Benchmark jobs that run now, as the Evidence Board knows them: <see cref="ModelJobService.Running"/> of kind
-    /// Benchmark (a scenario job holds one while it works on a node). Held in memory by the master; no agent is asked.
-    /// Null when the job service is not composed.
+    /// Jobs that run now, as the Evidence Board shows them: the scenario jobs with a live runner
+    /// (<see cref="ModelJobService.ScenarioPlansRunning"/>), one however many nodes it works on. A benchmark or a tuning
+    /// run started on a model's own page is not one of them: it is not on the board, and the paused chip leads to it.
+    /// Held in memory by the master; no agent is asked. Null when the job service is not composed.
     /// </summary>
     public int? RunningJobs { get; init; }
 
@@ -121,7 +122,7 @@ public sealed record ShellStatus
         : "The model states were not read";
 
     /// <summary>
-    /// The count on a goal of the top bar: Serve, the failed models; Evaluate, the benchmark jobs that run; Operate, the
+    /// The count on a goal of the top bar: Serve, the failed models; Evaluate, the jobs that run; Operate, the
     /// nodes on the attention list. Null for a goal without a count and for a count of zero.
     /// </summary>
     public NavCount? CountOf(NavGoal goal)
@@ -251,7 +252,7 @@ public sealed record ShellStatus
         int? running = null;
         if (services.GetService<ModelJobService>() is { } jobs)
         {
-            running = jobs.Running.Count(j => j.Kind == JobKind.Benchmark);
+            running = jobs.ScenarioPlansRunning;
         }
 
         var auth = services.GetService<IOptions<AuthOptions>>()?.Value;
