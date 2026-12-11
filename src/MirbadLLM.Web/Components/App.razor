@@ -23,6 +23,8 @@
     </script>
     <link rel="stylesheet" href="@Assets["lib/bootstrap/css/bootstrap.min.css"]" />
     <link rel="stylesheet" href="@Assets["app.css"]" />
+    @* Option C. Every class in it starts with "c-", so it changes nothing on a page that is not rebuilt (see the file's header). *@
+    <link rel="stylesheet" href="@Assets["c.css"]" />
     <link rel="stylesheet" href="@Assets["MirbadLLM.Web.styles.css"]" />
     <ImportMap />
     <HeadOutlet @rendermode="InteractiveServer" />
