@@ -64,7 +64,8 @@ public sealed partial class HardeningTests
 
         Assert.Matches(ShortcutsDialog(), html);
         Assert.Contains("id=\"shortcuts-title\"", html, StringComparison.Ordinal);
-        Assert.Contains("aria-label=\"Keyboard shortcuts\"", html, StringComparison.Ordinal);
+        // Its one opener on the page is the Help menu's entry (it was a status bar button and a rail button).
+        Assert.Contains("data-shortcuts-open aria-haspopup=\"dialog\" aria-controls=\"shortcuts-dialog\"", html, StringComparison.Ordinal);
         foreach (string destination in new[] { "Overview", "Models", "Nodes", "Playground", "Access (Connect and API keys)", "Services", "Backup &amp; restore" })
         {
             Assert.Contains($"<dd>{destination}</dd>", html, StringComparison.Ordinal);
@@ -280,7 +281,7 @@ public sealed partial class HardeningTests
     [GeneratedRegex("<a class=\"skip-link\" href=\"#main\" data-skip-link")]
     private static partial Regex SkipLink();
 
-    [GeneratedRegex("<main class=\"main\" id=\"main\" tabindex=\"-1\"")]
+    [GeneratedRegex("<main id=\"main\" tabindex=\"-1\"")]
     private static partial Regex MainTarget();
 
     [GeneratedRegex("<dialog id=\"shortcuts-dialog\" class=\"ss-dialog shortcuts-dialog\" aria-labelledby=\"shortcuts-title\"")]
