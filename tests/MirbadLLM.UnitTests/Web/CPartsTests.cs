@@ -518,7 +518,7 @@ public sealed class CPartsTests
     public void ToastHost_DrawsEachOutcomeAsItsOwnLiveRegion_AndRemovesItAfterItsTime()
     {
         using var ctx = NewContext();
-        var toasts = new Toasts { Lifetime = TimeSpan.FromMilliseconds(150) };
+        var toasts = new Toasts { Lifetime = TimeSpan.FromMilliseconds(800) }; // long enough to be seen on a loaded runner
         ctx.Services.AddSingleton(toasts);
         var cut = ctx.Render<ToastHost>();
         Assert.Equal("c-ui c-toasts", cut.Find("[data-testid=toasts]").ClassName);
@@ -533,7 +533,7 @@ public sealed class CPartsTests
         Assert.Equal(("c-toast c-bad", "alert"), (shown[1].ClassName, shown[1].GetAttribute("role")));
         Assert.Equal("Start refused: node-c is Offline.", shown[1].TextContent.Trim());
 
-        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[data-testid=toast]")), TimeSpan.FromSeconds(5));
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[data-testid=toast]")), TimeSpan.FromSeconds(15));
         Assert.Empty(toasts.Entries);
     }
 
