@@ -12,10 +12,10 @@ Status: in progress. The work is split into packages; each has its own branch an
 |---|---|---|---|
 | Spine | `redesign/c-phase1` | `Layout/NavMap.cs`, `Ui/RebuiltPageAttribute.cs`, `Ui/AttentionWords.cs`, their tests, this file | done (7ea22bc) |
 | A1 Frame | `redesign/c-phase1-frame` | `Layout/MainLayout.razor`, top bar, second bar, counts, readouts, chips, Help and account menus, the old pages inside the frame, `App.razor`, `wwwroot/c.css`, `wwwroot/js/frame.js` | WIP 80855e5 (builds, unchecked); a worker is judging and finishing it |
-| A2 Panels and keys | `redesign/c-phase1-keys` | Activity button and panel, Find, shortcuts and their dialog, the tour, `wwwroot/js/shell.js`, `wwwroot/js/tour.js` | WIP 50d9a1e (one analyzer error in the tests, unchecked); a worker is judging and finishing it |
+| A2 Panels and keys | merged (3c41c5a), branch and worktree removed | Activity button and panel, Find, shortcuts and their dialog, the tour, `wwwroot/js/shell.js`, `wwwroot/js/tour.js`, `tools/ui-check/keys.py` | done; notes in `phase1/keys.md`. To look at again once the frame is merged: `keys.py` without `--tour-steps` (nine steps), the layers over the new top bar at 400 px, the tour started from Help |
 | C Overview | `redesign/c-phase1-overview` | `Pages/Dashboard.razor`, `Widgets/*`, `wwwroot/js/overview.js` | WIP f81fe0f (does not build, no test touched); a worker is judging and finishing it |
 | B System messages | `redesign/c-phase1-messages` | the banners, the reconnect dialog, What's new, the page error bar | not started (second wave, cut after the first wave is merged) |
-| D Sign in and the rest | `redesign/c-phase1-auth` | `Pages/Login`, `Profile`, `Error`, `NotFound`, the login and password endpoints in `Program.cs` | not started (second wave) |
+| D Sign in and the rest | `redesign/c-phase1-auth` (worktree `work/c-p1-auth`, cut from 3c41c5a) | `Pages/Login`, `Profile`, `Error`, `NotFound`, the login and password endpoints in `Program.cs` | a worker is building it |
 | E Demo states | `redesign/c-phase1-demo` | a development-only way to show a failed model, a pending node and a job to recover in the demo | not started (second wave) |
 
 **Handover, 11 Dec 2026.** The session that wrote the spine and started the first wave stopped at an account limit.
