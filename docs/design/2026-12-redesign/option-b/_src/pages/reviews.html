@@ -1,0 +1,84 @@
+<style>.lib-review{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(340px,1fr);gap:var(--ss-sp-4);align-items:start}.lib-preview{border:1px solid var(--ss-border-control);border-radius:var(--ss-radius);background:var(--ss-sunken);display:grid;place-items:center;color:var(--ss-text-muted);font-size:12px}.lib-ab{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--ss-sp-3)}@media (max-width:1100px){.lib-review,.lib-ab{grid-template-columns:minmax(0,1fr)}}</style>
+<div class="page">
+  <div class="pagehead">
+    <div class="t"><h1>Reviews</h1><p>Rate model outputs against the scenario's criteria, alone or as a blind A–B comparison. Ratings stay private until you choose to publish them.</p></div>
+    <div class="btns"><a class="btn" href="scenarios.html">{i:edit}Edit criteria</a><a class="btn" href="evidence.html">{i:layers}Evidence Board</a></div>
+  </div>
+
+  <section class="panel" style="margin-bottom:16px">
+    <div class="pb row" style="gap:12px;align-items:flex-end">
+      <div class="field" style="flex:2 1 360px"><label for="rv-group">Review group</label>
+        <select class="input" id="rv-group"><option>Game build: snake · 4K window · trial 2 · 9 Dec 13:20 · 3 outputs</option><option>Game build: snake · 16K window · trial 1 · 9 Dec 13:41 · 2 outputs</option><option>Invoice totals to CSV · 4K window · trial 1 · 10 Dec 14:09 · 2 outputs</option></select></div>
+      <div class="field" style="flex:0 0 auto"><span class="lbl">Mode</span>
+        <div class="seg" role="group" aria-label="Review mode" data-seg="rvmode"><button aria-pressed="true" data-pane="one">Rate one output</button><button aria-pressed="false" data-pane="ab">Blind A–B comparison</button></div></div>
+      <div class="field" style="flex:1 1 240px" data-pane-of="rvmode" data-value="one"><label for="rv-exec">Output</label>
+        <select class="input" id="rv-exec"><option>example-coder-30b · 9 Dec 13:20 · not reviewed</option><option>example-8b-instruct · 9 Dec 13:22 · 2 reviews</option><option>example-4b-mlx · 9 Dec 13:25 · 1 review</option></select></div>
+      <span class="muted small" style="flex:1 1 200px">Blind mode needs outputs from at least 2 models in the group: this group has 3.</span>
+    </div>
+  </section>
+
+  <div class="callout callout--warn" style="margin-bottom:16px">{i:warning}<div class="ct">The run in the link is not available: Invoice suite, 16K window, trial 3</div><div class="cb why">That trial has no finished output yet (the job is still running). Showing the group you picked instead; nothing was rated for the missing trial.</div><div class="btns"><a class="btn btn--sm" href="evidence.html">Watch the job</a></div></div>
+
+  <div data-pane-of="rvmode" data-value="one" class="lib-review">
+    <section class="panel">
+      <div class="ph"><h2>Output · example-coder-30b</h2><span class="note">node-a · vLLM · 4K window · trial 2 · 9 Dec 13:20</span>
+        <div class="btns"><div class="seg" role="group" aria-label="Preview size"><button aria-pressed="true">Mobile · 390 px</button><button>Desktop · 1024 px</button></div><button class="btn btn--sm">{i:play}Open interactive preview</button></div></div>
+      <div class="pb stack" style="gap:12px">
+        <details open><summary class="small"><b>Trial prompt</b> <span class="muted">(the exact prompt this trial sent, with its window padding)</span></summary>
+          <pre class="log" style="margin-top:8px;white-space:pre-wrap">Build a playable snake game in one HTML file. Arrow keys move, the snake grows when it eats, the score shows top left, and the game restarts with R. Return only the HTML file as {"files":[{"name":"index.html","content":"…"}]}.</pre></details>
+        <div class="row" style="align-items:flex-start;gap:16px">
+          <div class="lib-preview" style="width:220px;height:300px">Sandboxed preview<br>390 × 540 px<br>scripts on, network off</div>
+          <div class="stack" style="flex:1;gap:8px;min-width:220px">
+            <dl class="kv"><dt>Files</dt><dd class="mono">index.html · 6.1 KB</dd><dt>Decode</dt><dd class="num">38.5 tok/s · 0.42 s to first token</dd><dt>Finish</dt><dd>stop · 1,812 output tokens</dd><dt>Checks</dt><dd><span class="st st--ready">{i:state-ready}Expected fields 2 / 2</span></dd></dl>
+            <details><summary class="small"><b>Response text</b> 1,812 tokens</summary><pre class="log" style="margin-top:8px;max-height:160px">{"files":[{"name":"index.html","content":"&lt;!doctype html&gt;&lt;html&gt;&lt;head&gt;&lt;title&gt;Snake&lt;/title&gt;…</pre></details>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="ph"><h2>Your rating</h2><span class="note">private · 0 reviews so far</span></div>
+      <div class="pb stack" style="gap:12px">
+        <div class="field"><label for="rv-name">Reviewer name</label><input class="input" id="rv-name" value="reviewer-1" maxlength="80"><span class="hint">Use the same name again to update your rating for this trial.</span></div>
+        <div class="field"><span class="lbl">Playability</span><span class="hint">1 · does not run · 3 · plays with glitches · 5 · smooth, all rules work</span>
+          <div class="seg" role="radiogroup" aria-label="Playability score"><button>1</button><button>2</button><button>3</button><button aria-pressed="true">4</button><button>5</button></div></div>
+        <div class="field"><span class="lbl">UI clarity</span><span class="hint">1 · confusing · 3 · readable · 5 · clear score and restart hint</span>
+          <div class="seg" role="radiogroup" aria-label="UI clarity score"><button>1</button><button>2</button><button aria-pressed="true">3</button><button>4</button><button>5</button></div></div>
+        <div class="field"><span class="lbl">Visual design</span><span class="hint">1 · broken layout · 3 · plain · 5 · polished</span>
+          <div class="seg" role="radiogroup" aria-label="Visual design score"><button>1</button><button>2</button><button>3</button><button>4</button><button>5</button></div>
+          <span class="err">{i:state-failed}Choose a score for Visual design.</span></div>
+        <div class="field"><label for="rv-comment">Comment</label><textarea class="input" id="rv-comment" maxlength="800">Plays well; restart works. The score overlaps the snake at the top edge.</textarea><span class="hint">72 of 800 characters.</span></div>
+        <label class="check small"><input type="checkbox" checked> Allow the publisher to include this comment without my name</label>
+      </div>
+      <div class="savebar"><span class="small" style="color:var(--ss-failed)">Not saved: 1 criterion has no score.</span><div class="btns"><button class="btn btn--primary">Save rating</button></div></div>
+    </section>
+  </div>
+
+  <div data-pane-of="rvmode" data-value="ab" hidden class="stack">
+    <div class="lib-ab">
+      <section class="panel"><div class="ph"><h2>Output A</h2><span class="note">model hidden until you save</span></div><div class="pb"><div class="lib-preview" style="height:260px">Sandboxed preview · 390 px</div></div></section>
+      <section class="panel"><div class="ph"><h2>Output B</h2><span class="note">model hidden until you save</span></div><div class="pb"><div class="lib-preview" style="height:260px">Sandboxed preview · 390 px</div></div></section>
+    </div>
+    <section class="panel"><div class="ph"><h2>Blind preference</h2></div>
+      <div class="pb row" style="gap:12px">
+        <div class="field" style="flex:1 1 220px"><label for="ab-name">Reviewer name</label><input class="input" id="ab-name" value="reviewer-1"></div>
+        <div class="seg" role="radiogroup" aria-label="Preference"><button>A wins</button><button aria-pressed="true">B wins</button><button>Tie</button><button>Cannot judge</button></div>
+        <div class="field" style="flex:2 1 300px"><label for="ab-c">Comment</label><input class="input" id="ab-c" placeholder="Optional, up to 800 characters"></div>
+        <button class="btn btn--primary">Save preference</button>
+      </div>
+      <div class="pf"><span class="st st--ready">{i:state-ready}Saved.</span> Output A was example-8b-instruct, output B was example-coder-30b. Next pair: Pick another group or press Save to keep comparing.</div>
+    </section>
+  </div>
+
+  <section class="panel" style="margin-top:16px"><div class="ph"><h2>Reviews of this group</h2><span class="note">what the Evidence Board shows per output</span></div>
+    <table class="tbl tbl--dense"><thead><tr><th>Output</th><th class="r">Reviewers</th><th class="r">Playability</th><th class="r">UI clarity</th><th class="r">Visual design</th><th>Blind preference</th></tr></thead>
+      <tbody>
+        <tr><td>example-coder-30b</td><td class="r num">0</td><td class="r muted">—</td><td class="r muted">—</td><td class="r muted">—</td><td class="muted">Awaiting review</td></tr>
+        <tr><td>example-8b-instruct</td><td class="r num">2</td><td class="r num">3.5</td><td class="r num">4.0</td><td class="r num">3.0</td><td class="num">1 win · 0 loss · 1 tie</td></tr>
+        <tr><td>example-4b-mlx</td><td class="r num">1</td><td class="r num">2.0</td><td class="r num">3.0</td><td class="r num">2.0</td><td class="num">0 win · 1 loss</td></tr>
+      </tbody></table></section>
+
+  <div class="empty" style="margin-top:16px">{i:edit}<h3>Nothing to review yet</h3><p>Shown when no group exists: give a scenario at least one review criterion, then let a trial finish. Its output appears here.</p><div class="btns"><a class="btn" href="scenarios.html">Add criteria</a><a class="btn" href="job-runner.html">Run a suite</a></div></div>
+
+  <div class="annos" style="margin-top:16px"><p class="anno"><b>WHY</b> Today the page shows the scenario's base prompt instead of the trial prompt (ScenarioReviews.razor:20), silently falls back to the first entry when the linked run is missing (ScenarioReviews.razor:82), prints ISO "u" dates (ScenarioReviews.razor:13, :24) and shows the save message at the top, away from the form (ScenarioReviews.razor:8). The rating form now sits beside the output, so scoring needs no scrolling.</p></div>
+</div>

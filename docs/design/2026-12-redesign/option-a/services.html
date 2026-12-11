@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="en" data-bs-theme="light">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>Services · MirbadLLM Workbench</title>
+    <link rel="icon" href="../../../../src/MirbadLLM.Web/wwwroot/brand/mirbadllm-mark.png">
+    <link rel="stylesheet" href="workbench.css">
+    <link rel="stylesheet" href="review.css">
+    <script defer src="workbench.js"></script>
+  </head>
+  <body data-page="services">
+    <a href="#main" class="skip">Skip to content</a>
+    <aside class="rail" id="console-navigation" aria-label="Console navigation">
+      <button class="nav-close" aria-label="Close navigation">×</button>
+      <a class="brand" href="dashboard.html"><img src="../../../../src/MirbadLLM.Web/wwwroot/brand/mirbadllm-mark.png" alt=""><span>Mirbad<b>LLM</b></span></a>
+      <nav>
+        <div class="rail-label">Workspaces</div>
+        <a class="navgroup current" href="dashboard.html"><svg aria-hidden="true" width="18" height="18" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="6" rx="1"></rect><rect x="2" y="16" width="6" height="6" rx="1"></rect><rect x="16" y="16" width="6" height="6" rx="1"></rect><path d="M12 8v4M5 16v-2a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v2"></path></svg>Fleet<span class="end"><svg aria-hidden="true" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg></span></a>
+        <div class="subnav">
+          <a class="sublink " href="dashboard.html">Overview</a>
+          <a class="sublink " href="nodes.html">Nodes</a>
+          <a class="sublink " href="node-detail.html">Node detail</a>
+          <a class="sublink " href="monitoring.html">Monitoring</a>
+          <a aria-current="page" class="sublink current" href="services.html">Services</a>
+        </div>
+        <a class="navgroup " href="models.html"><svg aria-hidden="true" width="18" height="18" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5Z"></path><path d="m3 13 9 5 9-5"></path></svg>Models<span class="end"><svg aria-hidden="true" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></span></a>
+        <a class="navgroup " href="benchmark-library.html"><svg aria-hidden="true" width="18" height="18" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14l4-4"></path><path d="M3.3 17a9 9 0 1 1 17.4 0"></path><circle cx="12" cy="14" r="1.5"></circle></svg>Benchmarks<span class="end"><svg aria-hidden="true" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></span></a>
+        <a class="navgroup " href="connect.html"><svg aria-hidden="true" width="18" height="18" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"></circle><path d="m10.7 12.3 9.8-9.8M16 7l3 3M18.5 4.5l2 2"></path></svg>Access<span class="end"><svg aria-hidden="true" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></span></a>
+        <a class="navgroup " href="backup.html"><svg aria-hidden="true" width="18" height="18" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"></path></svg>System<span class="end"><svg aria-hidden="true" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></span></a>
+      </nav>
+      <div class="railfoot">
+        <a href="index.html" class="footlink "><svg aria-hidden="true" width="16" height="16" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="m15.5 8.5-2 5-5 2 2-5Z"></path></svg>Workbench concept</a>
+        <a href="coverage.html" class="footlink "><svg aria-hidden="true" width="16" height="16" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"></path><path d="M14 3v5h5M9 13h6M9 17h6M9 9h1"></path></svg>Coverage register</a>
+      </div>
+    </aside>
+    <div class="menu-scrim" hidden></div>
+    <div class="app">
+      <div class="chrome">
+        <div class="topline">
+          <div class="crumb">
+            <button class="mobile-menu" aria-controls="console-navigation" aria-expanded="false" aria-label="Open navigation"><svg aria-hidden="true" width="16" height="16" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"></path></svg></button>
+            <span class="product-name">Workbench</span>
+            <svg aria-hidden="true" width="12" height="12" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg>
+            <strong>Fleet</strong>
+          </div>
+          <div class="util">
+            <button data-open="tour" aria-label="Take the tour" title="Take the tour"><svg aria-hidden="true" width="16" height="16" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="m15.5 8.5-2 5-5 2 2-5Z"></path></svg></button>
+            <button data-open="shortcuts" aria-label="Keyboard shortcuts" title="Keyboard shortcuts"><svg aria-hidden="true" width="16" height="16" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"></rect><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"></path></svg></button>
+            <button class="theme" aria-label="Switch to dark theme"><svg aria-hidden="true" width="16" height="16" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"></path></svg><span>Dark</span></button>
+            <a href="profile.html" class="button"><span class="avatar">A</span><span class="profile-label">Admin</span></a>
+          </div>
+        </div>
+        <div class="attention">
+          <svg aria-hidden="true" width="15" height="15" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"></path><path d="M12 9v4M12 17h.01"></path></svg>
+          <strong>Fleet attention</strong>
+          <span>Run 042 · serving restoration needs 4 GiB more on node-a.</span>
+          <a href="evidence-board.html#job-outcome">Inspect job ↗</a>
+        </div>
+      </div>
+      <main id="main" tabindex="-1">
+        <header class="pagehead">
+          <div>
+            <div class="kicker">Fleet workspace</div>
+            <h1>Services</h1>
+            <p class="desc">Manage approved host services and discover eligible units on a node.</p>
+          </div>
+          <div class="toolstrip">
+            <button id="workspace-action-1" type="button" data-message="Service inventory refreshed.">Refresh discovery</button>
+          </div>
+        </header>
+        <div class="workarea ">
+          <aside class="master" aria-label="Object browser">
+            <div class="masterhead">
+              <h2>Service nodes</h2>
+              <span class="count">3</span>
+            </div>
+            <label class="searchbox"><svg aria-hidden="true" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14l4-4"></path><path d="M3.3 17a9 9 0 1 1 17.4 0"></path><circle cx="12" cy="14" r="1.5"></circle></svg><input aria-label="Find object" type="search" placeholder="Find object…"></label>
+            <div class="objects">
+              <a href="services.html" class="object active"><b>node-a</b><small>Linux · systemd</small></a>
+              <a href="services.html?node=b" class="object "><b>node-b</b><small>Linux · Docker</small></a>
+              <a href="services.html?node=c" class="object "><b>node-c</b><small>macOS · launchd</small></a>
+              <p class="muted no-match" hidden>No matching objects.</p>
+            </div>
+            <div class="sectionlist">
+              <div class="object-label">On this screen</div>
+              <a class="" href="#managed-services">Managed services</a>
+              <a class="" href="#service-controls">Service controls</a>
+              <a class="" href="#discovered-services">Discovered services</a>
+            </div>
+            <div class="compact-index">
+              <label>Object<select data-jump><option value="services.html" selected>node-a</option><option value="services.html?node=b">node-b</option><option value="services.html?node=c">node-c</option></select></label>
+              <label>Section<select data-jump><option value="#workspace">Summary</option><option value="#managed-services">Managed services</option><option value="#service-controls">Service controls</option><option value="#discovered-services">Discovered services</option></select></label>
+            </div>
+          </aside>
+          <div class="detail" id="workspace">
+            <div class="detailhead">
+              <div>
+                <span class="object-title">Host services</span>
+                <span class="object-meta">node-a · Linux</span>
+              </div>
+              <select class="state-switch" aria-label="Preview screen state"><option value="loaded">Sample data</option><option value="loading">Loading state</option><option value="empty">Empty state</option><option value="error">Error state</option></select>
+            </div>
+            <div class="sample-states" hidden>
+              <section class="panel" data-state-pane="loading" hidden>
+                <header class="panelhead">
+                  <h2>Host services · loading</h2>
+                </header>
+                <div class="panelbody">
+                  <progress aria-label="Loading"></progress>
+                  <p>Reading Host services from the sample controller.</p>
+                  <button data-reset-state>Show loaded sample</button>
+                </div>
+              </section>
+              <section class="panel" data-state-pane="empty" hidden>
+                <header class="panelhead">
+                  <h2>No services to manage</h2>
+                </header>
+                <div class="panelbody">
+                  <p>Discover eligible host services and add one.</p>
+                  <a class="button" href="services.html#discovered-services">Open discovery</a>
+                  <button data-reset-state>Show loaded sample</button>
+                </div>
+              </section>
+              <section class="panel" data-state-pane="error" hidden>
+                <header class="panelhead">
+                  <h2>Services · error</h2>
+                </header>
+                <div class="panelbody">
+                  <div class="notice failed">
+                    <svg aria-hidden="true" width="16" height="16" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"></path><path d="M12 9v4M12 17h.01"></path></svg>
+                    <span>The host service agent did not answer on node-a. Check its installation and socket.</span>
+                  </div>
+                  <a class="button" href="node-detail.html">Inspect agent</a>
+                  <button data-reset-state>Show loaded sample</button>
+                </div>
+              </section>
+            </div>
+            <div class="loaded-content">
+              <div class="grid">
+                <section class="panel wide" id="managed-services">
+                  <header class="panelhead">
+                    <h2>Managed services</h2>
+                    <a href="#managed-services" aria-label="Link to Managed services"><svg aria-hidden="true" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></a>
+                  </header>
+                  <div class="panelbody">
+                    <div class="fields">
+                      <label id="managed-services-field-2" class="field" for="managed-services-field-2-input">Filter services<input type="search" value="" aria-label="Filter services" id="managed-services-field-2-input"></label>
+                    </div>
+                    <div class="tablewrap">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th scope="col"><button class="sort" type="button">Select <span aria-hidden="true">↕</span></button></th>
+                            <th scope="col"><button class="sort" type="button">Service <span aria-hidden="true">↕</span></button></th>
+                            <th scope="col"><button class="sort" type="button">Kind <span aria-hidden="true">↕</span></button></th>
+                            <th scope="col"><button class="sort" type="button">State <span aria-hidden="true">↕</span></button></th>
+                            <th scope="col"><button class="sort" type="button">Memory <span aria-hidden="true">↕</span></button></th>
+                            <th scope="col"><button class="sort" type="button">Uptime <span aria-hidden="true">↕</span></button></th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr>
+                            <td data-label="Select"><label id="managed-services-check-3" class="check"><input type="checkbox">Select metrics-agent</label></td>
+                            <td data-label="Service">metrics-agent</td>
+                            <td data-label="Kind">systemd</td>
+                            <td data-label="State"><span class="badge ready"><svg aria-hidden="true" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="m8.5 12 2.5 2.5 4.5-5"></path></svg>Active</span></td>
+                            <td data-label="Memory">184 MiB</td>
+                            <td data-label="Uptime">4d 3h</td>
+                          </tr>
+                          <tr>
+                            <td data-label="Select"><label id="managed-services-check-4" class="check"><input type="checkbox">Select preview-worker</label></td>
+                            <td data-label="Service">preview-worker</td>
+                            <td data-label="Kind">Container</td>
+                            <td data-label="State"><span class="badge idle"><svg aria-hidden="true" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M8 12h8"></path></svg>Stopped</span></td>
+                            <td data-label="Memory">—</td>
+                            <td data-label="Uptime">—</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                    <label id="managed-services-check-5" class="check"><input type="checkbox">Select all eligible services</label>
+                    <button id="managed-services-action-6" type="button" data-message="Selection cleared.">Clear selection</button>
+                  </div>
+                </section>
+                <section class="panel " id="service-controls">
+                  <header class="panelhead">
+                    <h2>Service controls</h2>
+                    <a href="#service-controls" aria-label="Link to Service controls"><svg aria-hidden="true" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></a>
+                  </header>
+                  <div class="panelbody">
+                    <label id="service-controls-check-7" class="check"><input type="checkbox" checked>Start automatically</label>
+                    <div class="actions">
+                      <button type="button" id="action-start-service-8" data-open="action-start-service-8-panel" class="">Start service</button>
+                      <button type="button" id="action-restart-service-9" data-open="action-restart-service-9-panel" class="">Restart service</button>
+                      <button type="button" id="action-stop-service-10" data-open="action-stop-service-10-panel" class="danger">Stop service</button>
+                      <button type="button" id="action-bulk-start-11" data-open="action-bulk-start-11-panel" class="">Bulk start</button>
+                      <button type="button" id="action-bulk-restart-12" data-open="action-bulk-restart-12-panel" class="">Bulk restart</button>
+                      <button type="button" id="action-bulk-stop-13" data-open="action-bulk-stop-13-panel" class="danger">Bulk stop</button>
+                      <button type="button" id="action-protect-service-14" data-open="action-protect-service-14-panel" class="">Protect service</button>
+                      <button type="button" id="action-unprotect-service-15" data-open="action-unprotect-service-15-panel" class="danger">Unprotect service</button>
+                      <button type="button" id="action-remove-from-managed-16" data-open="action-remove-from-managed-16-panel" class="danger">Remove from managed</button>
+                    </div>
+                  </div>
+                </section>
+                <section class="panel " id="discovered-services">
+                  <header class="panelhead">
+                    <h2>Discovered services</h2>
+                    <a href="#discovered-services" aria-label="Link to Discovered services"><svg aria-hidden="true" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></a>
+                  </header>
+                  <div class="panelbody">
+                    <div class="fields">
+                      <label id="discovered-services-field-17" class="field" for="discovered-services-field-17-input">Discovery kind<select aria-label="Discovery kind" id="discovered-services-field-17-input"><option>All</option><option>systemd</option><option>Docker</option><option>Windows SCM</option><option>launchd</option></select></label>
+                    </div>
+                    <div class="tablewrap">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th scope="col"><button class="sort" type="button">Name <span aria-hidden="true">↕</span></button></th>
+                            <th scope="col"><button class="sort" type="button">Eligibility <span aria-hidden="true">↕</span></button></th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr>
+                            <td data-label="Name">preview-worker</td>
+                            <td data-label="Eligibility">Can manage</td>
+                          </tr>
+                          <tr>
+                            <td data-label="Name">system manager</td>
+                            <td data-label="Eligibility">Protected system service</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                    <button type="button" id="action-add-to-managed-services-20" data-open="action-add-to-managed-services-20-panel" class="">Add to managed services</button>
+                  </div>
+                </section>
+              </div>
+            </div>
+          </div>
+        </div>
+        <dialog id="action-start-service-8-panel" aria-label="Start service" class="">
+          <header class="panelhead">
+            <h2>Start service</h2>
+            <button data-close aria-label="Close">×</button>
+          </header>
+          <div class="body">
+            <p>Start service applies to the selected manageable services on node-a. Protected services require unprotecting first.</p>
+          </div>
+          <footer>
+            <button data-close>Cancel</button>
+            <button class="primary" data-confirm="Start service">Start service</button>
+          </footer>
+        </dialog>
+        <dialog id="action-restart-service-9-panel" aria-label="Restart service" class="">
+          <header class="panelhead">
+            <h2>Restart service</h2>
+            <button data-close aria-label="Close">×</button>
+          </header>
+          <div class="body">
+            <p>Restart service applies to the selected manageable services on node-a. Protected services require unprotecting first.</p>
+          </div>
+          <footer>
+            <button data-close>Cancel</button>
+            <button class="primary" data-confirm="Restart service">Restart service</button>
+          </footer>
+        </dialog>
+        <dialog id="action-stop-service-10-panel" aria-label="Stop service" class="">
+          <header class="panelhead">
+            <h2>Stop service</h2>
+            <button data-close aria-label="Close">×</button>
+          </header>
+          <div class="body">
+            <p>Stop service applies to the selected manageable services on node-a. Protected services require unprotecting first.</p>
+          </div>
+          <footer>
+            <button data-close>Cancel</button>
+            <button class="dangerfill" data-confirm="Stop service">Stop service</button>
+          </footer>
+        </dialog>
+        <dialog id="action-bulk-start-11-panel" aria-label="Bulk start" class="">
+          <header class="panelhead">
+            <h2>Bulk start</h2>
+            <button data-close aria-label="Close">×</button>
+          </header>
+          <div class="body">
+            <p>Bulk start applies to the selected manageable services on node-a. Protected services require unprotecting first.</p>
+          </div>
+          <footer>
+            <button data-close>Cancel</button>
+            <button class="primary" data-confirm="Bulk start">Bulk start</button>
+          </footer>
+        </dialog>
+        <dialog id="action-bulk-restart-12-panel" aria-label="Bulk restart" class="">
+          <header class="panelhead">
+            <h2>Bulk restart</h2>
+            <button data-close aria-label="Close">×</button>
+          </header>
+          <div class="body">
+            <p>Bulk restart applies to the selected manageable services on node-a. Protected services require unprotecting first.</p>
+          </div>
+          <footer>
+            <button data-close>Cancel</button>
+            <button class="primary" data-confirm="Bulk restart">Bulk restart</button>
+          </footer>
+        </dialog>
+        <dialog id="action-bulk-stop-13-panel" aria-label="Bulk stop" class="">
+          <header class="panelhead">
+            <h2>Bulk stop</h2>
+            <button data-close aria-label="Close">×</button>
+          </header>
+          <div class="body">
+            <p>Bulk stop applies to the selected manageable services on node-a. Protected services require unprotecting first.</p>
+          </div>
+          <footer>
+            <button data-close>Cancel</button>
+            <button class="dangerfill" data-confirm="Bulk stop">Bulk stop</button>
+          </footer>
+        </dialog>
+        <dialog id="action-protect-service-14-panel" aria-label="Protect service" class="">
+          <header class="panelhead">
+            <h2>Protect service</h2>
+            <button data-close aria-label="Close">×</button>
+          </header>
+          <div class="body">
+            <p>Protect service applies to the selected manageable services on node-a. Protected services require unprotecting first.</p>
+          </div>
+          <footer>
+            <button data-close>Cancel</button>
+            <button class="primary" data-confirm="Protect service">Protect service</button>
+          </footer>
+        </dialog>
+        <dialog id="action-unprotect-service-15-panel" aria-label="Unprotect service" class="">
+          <header class="panelhead">
+            <h2>Unprotect service</h2>
+            <button data-close aria-label="Close">×</button>
+          </header>
+          <div class="body">
+            <p>Unprotect service applies to the selected manageable services on node-a. Protected services require unprotecting first.</p>
+          </div>
+          <footer>
+            <button data-close>Cancel</button>
+            <button class="dangerfill" data-confirm="Unprotect service">Unprotect service</button>
+          </footer>
+        </dialog>
+        <dialog id="action-remove-from-managed-16-panel" aria-label="Remove from managed" class="">
+          <header class="panelhead">
+            <h2>Remove from managed</h2>
+            <button data-close aria-label="Close">×</button>
+          </header>
+          <div class="body">
+            <p>Remove from managed applies to the selected manageable services on node-a. Protected services require unprotecting first.</p>
+          </div>
+          <footer>
+            <button data-close>Cancel</button>
+            <button class="dangerfill" data-confirm="Remove from managed">Remove from managed</button>
+          </footer>
+        </dialog>
+        <dialog id="action-add-to-managed-services-20-panel" aria-label="Add to managed services" class="">
+          <header class="panelhead">
+            <h2>Add to managed services</h2>
+            <button data-close aria-label="Close">×</button>
+          </header>
+          <div class="body">
+            <div class="fields">
+              <label id="discovered-services-field-18" class="field" for="discovered-services-field-18-input">Display name<input type="text" value="Preview worker" aria-label="Display name" id="discovered-services-field-18-input"></label>
+            </div>
+            <label id="discovered-services-check-19" class="check"><input type="checkbox">Protect from stop and restart</label>
+          </div>
+          <footer>
+            <button data-close>Cancel</button>
+            <button class="primary" data-confirm="Add service">Add service</button>
+          </footer>
+        </dialog>
+      </main>
+    </div>
+    <dialog id="shortcuts" aria-label="Keyboard shortcuts">
+      <header class="panelhead">
+        <h2>Keyboard shortcuts</h2>
+        <button data-close aria-label="Close">×</button>
+      </header>
+      <div class="body">
+        <dl>
+          <div>
+            <dt>Go to a workspace</dt>
+            <dd>G then D overview · M models · N nodes · C chat · K connect · S services · B backup</dd>
+          </div>
+          <div>
+            <dt>Work with objects</dt>
+            <dd>A add model · N new chat · / find object</dd>
+          </div>
+          <div>
+            <dt>Model actions</dt>
+            <dd>B benchmark · T tune</dd>
+          </div>
+          <div>
+            <dt>Move and dismiss</dt>
+            <dd>Tab or arrows · Escape closes the topmost surface</dd>
+          </div>
+        </dl>
+      </div>
+    </dialog>
+    <dialog id="tour" aria-label="Workbench tour">
+      <header class="panelhead">
+        <h2>Workbench tour</h2>
+        <button data-close aria-label="Close">×</button>
+      </header>
+      <div class="body">
+        <small id="tour-position"></small>
+        <h3 id="tour-title"></h3>
+        <p id="tour-detail"></p>
+      </div>
+      <footer>
+        <button data-tour="-1">Back</button>
+        <button class="primary" data-tour="1">Next</button>
+      </footer>
+    </dialog>
+    <div role="status" class="toast" aria-live="polite"></div>
+  </body>
+</html>

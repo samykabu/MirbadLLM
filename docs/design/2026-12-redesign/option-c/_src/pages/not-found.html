@@ -1,0 +1,55 @@
+<!-- page: Page not found | - | - | plain | -->
+<div class="page">
+  <div class="pagehead">
+    <h1>Page not found</h1>
+    <span class="badge badge--idle">{i:state-stopped}Nothing at this address</span>
+    <span class="stamp"><span class="mono" data-pane-of="st" data-value="model">/models/coder-31b/overview</span><span class="mono" data-pane-of="st" data-value="any" hidden>/benchmark/saved-run</span></span>
+    <div class="aid"><b>Review aid · state</b>
+      <div class="seg" data-seg="st" role="group" aria-label="Not found state">
+        <button data-pane="model" aria-pressed="true">A model address</button><button data-pane="any">Any other address</button>
+      </div></div>
+  </div>
+
+  <div class="g g--fill">
+    <section class="card s7 w6" aria-label="Where to go">
+      <div class="ch"><h2>Where to go</h2></div>
+      <div class="cb stack">
+        <p data-pane-of="st" data-value="model">No model is called <b class="mono">coder-31b</b>. It may have been deleted or renamed, or the address has a typing mistake.</p>
+        <p data-pane-of="st" data-value="any" hidden>Nothing lives at this address. The page may have moved, or the address has a typing mistake.</p>
+        <div data-pane-of="st" data-value="model">
+          <div class="h3">Closest names in this fleet</div>
+          <ul class="todo">
+            <li class="ok">{i:state-ready}<span class="t"><a href="model.html">example-coder-30b</a><small>Ready · node-a · vLLM</small></span><a class="btn btn--sm" href="model.html">Open</a></li>
+            <li>{i:state-stopped}<span class="t"><a href="model.html">chat-4b-mlx</a><small>Stopped · node-c · MLX</small></span><a class="btn btn--sm" href="model.html">Open</a></li>
+          </ul>
+        </div>
+        <div data-pane-of="st" data-value="any" hidden>
+          <div class="h3">Closest pages</div>
+          <ul class="todo">
+            <li>{i:gauge}<span class="t"><a href="saved-runs.html">Evaluate › Saved runs</a><small>benchmark and tuning runs kept for comparison</small></span><a class="btn btn--sm" href="saved-runs.html">Open</a></li>
+            <li>{i:gauge}<span class="t"><a href="evaluate.html">Evaluate › Jobs</a><small>running and finished jobs</small></span><a class="btn btn--sm" href="evaluate.html">Open</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="cf"><span>The menu above works as usual.</span>
+        <div class="btns"><button class="btn" type="button" data-palette>{i:search}Find</button><a class="btn" href="operate.html">All nodes</a><a class="btn" href="serve.html">All models</a><a class="btn btn--primary" href="overview.html">{i:dashboard}Overview</a></div></div>
+    </section>
+
+    <section class="card s5 w6" id="moved" aria-label="Old addresses that still work">
+      <div class="ch"><h2>Old addresses that still work</h2><span class="note">they never end on this page</span></div>
+      <div class="cb cb--flush tbl-wrap"><table class="tbl">
+        <thead><tr><th>Old address</th><th>Opens</th><th>Keeps</th></tr></thead>
+        <tbody>
+          <tr><td class="mono">/monitoring</td><td><a href="overview.html">Overview</a></td><td>the node and the model in the address</td></tr>
+          <tr><td class="mono">/connect</td><td><a href="access.html">Access › Connect</a></td><td>nothing to keep</td></tr>
+          <tr><td class="mono">/keys</td><td><a href="keys.html">Access › API keys</a></td><td>nothing to keep</td></tr>
+        </tbody></table></div>
+      <div class="cf"><span>A bookmark to a page that moved in this redesign opens its new place. Only an address that never existed, or an object that is gone, ends here.</span></div>
+    </section>
+  </div>
+
+  <div class="annos">
+    <p class="anno"><b>FROM B</b> Same content as option B's page: the address, Overview, All models, All nodes, Find and close matches. B puts it in a narrow column. Here it is two cards across the width. Added against B: the wording for an address that is not a model, and the list of old addresses that keep working, with /monitoring and what it keeps.</p>
+    <p class="anno"><b>FIXES</b> OP-10 the button says Overview, the menu's name; today it says "Go to Dashboard" (NotFound.razor:10). XC-02 a missing model is named, and the closest names link to the model's Overview.</p>
+  </div>
+</div>

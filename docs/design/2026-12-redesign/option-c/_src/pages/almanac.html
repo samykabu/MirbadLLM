@@ -1,0 +1,143 @@
+<!-- page: Publishing | evaluate | publish | app | -->
+<style>
+  /* layout only: paragraph margins of the explanation card; the ledger's action cell wraps on a phone */
+  .al-what p { margin: 0; }
+  @media (max-width: 700px) { .al-ledger td.act .btns { flex-wrap: wrap; justify-content: flex-start; } }
+</style>
+<div class="page">
+  <div class="pagehead">
+    <h1>Publishing</h1>
+    <span class="stamp" data-pane-of="st" data-value="paired config notpaired refused failed">Model Almanac at almanac.example.org · 3 published · 1 withdrawn</span>
+    <div class="aid"><b>Review aid · state</b>
+      <div class="seg" data-seg="st" role="group" aria-label="Screen state">
+        <button data-pane="paired" aria-pressed="true">Paired</button><button data-pane="none">Nothing published</button><button data-pane="notpaired">Not paired</button><button data-pane="refused">Empty refused</button><button data-pane="failed">Pairing failed</button><button data-pane="noportal">No portal</button><button data-pane="config">Set in configuration</button><button data-pane="loading">Loading</button>
+      </div></div>
+  </div>
+
+  <div class="g g--fill" data-pane-of="st" data-value="paired none notpaired refused failed noportal config">
+    <div class="col s4">
+      <!-- WHAT PUBLISHING IS -->
+      <section class="card al-what" aria-label="What publishing does">
+        <div class="ch"><h2>What publishing does</h2></div>
+        <div class="cb stack">
+          <p>Publishing sends a snapshot of one run to Model Almanac, a public catalogue. Anyone can read a published record.</p>
+          <dl class="kv">
+            <dt>Never automatic</dt><dd>A run is published only when you press Publish on it and confirm.</dd>
+            <dt>What is sent</dt><dd>The snapshot shown on the run before you publish, up to 256 KiB.</dd>
+            <dt>Published from</dt><dd><a href="saved-runs.html">Saved runs</a> (benchmark and tuning runs) and a trial on the <a href="evidence.html">Evidence Board</a> (a scenario answer).</dd>
+            <dt>Taking it back</dt><dd>Withdraw stops the public link and the file downloads.</dd>
+          </dl>
+        </div>
+      </section>
+
+      <!-- THIS INSTALLATION -->
+      <section class="card grow" id="al-pair" aria-label="Pairing of this installation">
+        <div class="ch"><h2>This installation</h2>
+          <span class="badge badge--ready" data-pane-of="st" data-value="paired none config">Paired</span>
+          <span class="badge badge--idle" data-pane-of="st" data-value="notpaired refused failed" hidden>Not paired</span>
+          <span class="badge badge--failed" data-pane-of="st" data-value="noportal" hidden>No portal</span></div>
+        <div class="cb stack">
+          <dl class="kv">
+            <dt>Portal</dt><dd><span data-pane-of="st" data-value="paired none notpaired refused failed config">almanac.example.org</span><span class="bad-t" data-pane-of="st" data-value="noportal" hidden>not set</span></dd>
+            <dt data-pane-of="st" data-value="paired none">Credential</dt><dd data-pane-of="st" data-value="paired none">saved token "Almanac https://almanac.example.org" · <a href="tokens.html">Saved tokens</a></dd>
+            <dt data-pane-of="st" data-value="config" hidden>Credential</dt><dd data-pane-of="st" data-value="config" hidden>publisher token from the master's configuration</dd>
+          </dl>
+          <p class="small muted" style="margin:0" data-pane-of="st" data-value="paired none">Runs can be published, checked and withdrawn from this installation.</p>
+          <p class="small muted" style="margin:0" data-pane-of="st" data-value="config" hidden>The credential is set in the configuration file, so it cannot be replaced or dropped from this screen. Change it in the configuration of the master.</p>
+
+          <p class="small" style="margin:0" data-pane-of="st" data-value="notpaired refused failed" hidden>Pairing gives this installation its own credential to publish, check and withdraw. Create an invitation in your Model Almanac account and paste it here.</p>
+        <div class="stack" data-pane-of="st" data-value="notpaired" hidden>
+          <div class="field"><label for="al-code-notpaired">Single-use invitation <small>32 to 256 characters · works once</small></label>
+            <input class="input mono" id="al-code-notpaired" type="password" autocomplete="off" maxlength="256" placeholder="Paste the invitation"></div>
+        </div>
+        <div class="stack" data-pane-of="st" data-value="refused" hidden>
+          <div class="field"><label for="al-code-refused">Single-use invitation <small>32 to 256 characters · works once</small></label>
+            <input class="input mono is-invalid" id="al-code-refused" type="password" autocomplete="off" maxlength="256" placeholder="Paste the invitation" aria-describedby="al-code-err-refused"><span class="err" id="al-code-err-refused" role="alert">Paste the invitation first. It is 32 to 256 characters long.</span></div>
+        </div>
+        <div class="stack" data-pane-of="st" data-value="failed" hidden>
+          <div class="field"><label for="al-code-failed">Single-use invitation <small>32 to 256 characters · works once</small></label>
+            <input class="input mono is-invalid" id="al-code-failed" type="password" autocomplete="off" maxlength="256" placeholder="Paste the invitation" value="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" aria-describedby="al-code-err-failed"><span class="err" id="al-code-err-failed" role="alert">Pairing failed: Model Almanac did not accept this invitation. It may be mistyped, already used or expired. Correct it, or create a new invitation and paste that.</span></div>
+        </div>
+
+          <div class="callout callout--warn" data-pane-of="st" data-value="noportal" hidden>{i:warning}<div class="ct">No portal address is configured, so publishing is off</div>
+            <div class="cb why">The master needs the address of Model Almanac before it can pair: an https address with no path, in the setting <code>MirbadLLM:Almanac:Origin</code> of its configuration. Pairing appears here once it is set.</div></div>
+        </div>
+        <div class="cf">
+          <span class="result ok" role="status" data-pane-of="st" data-value="paired none">{i:state-ready}Paired.</span>
+          <span class="why-off" id="why-al-pair" data-pane-of="st" data-value="noportal" hidden>Pair is off: no portal address.</span>
+          <div class="btns">
+            <span data-pane-of="st" data-value="paired none"><button class="btn btn--sm" type="button" data-dialog="dlg-repair">Pair again…</button></span>
+            <span data-pane-of="st" data-value="paired none"><button class="btn btn--sm btn--danger" type="button" data-dialog="dlg-unpair">Unpair…</button></span>
+            <span data-pane-of="st" data-value="notpaired refused failed" hidden><button class="btn btn--sm btn--primary" type="button" data-toast="Paired with almanac.example.org. Runs can be published now.">Pair installation</button></span>
+            <span data-pane-of="st" data-value="noportal" hidden><button class="btn btn--sm btn--primary" type="button" disabled aria-describedby="why-al-pair">Pair installation</button></span>
+          </div></div>
+      </section>
+    </div>
+
+    <!-- LEDGER -->
+    <section class="card s8 al-ledger" id="al-ledger" data-pane-of="st" data-value="paired notpaired refused failed noportal config" aria-label="Published from this installation">
+      <div class="ch"><h2>Published from this installation</h2><span class="count">4</span><span class="note">newest first</span></div>
+      <div class="tools">
+        <div class="seg" role="group" aria-label="Publication state">
+          <button data-toggle aria-pressed="true">All · 4</button><button data-toggle aria-pressed="false">Published · 3</button><button data-toggle aria-pressed="false">Withdrawn · 1</button>
+        </div>
+        <span class="why-off" id="why-al-act" data-pane-of="st" data-value="notpaired refused failed noportal" hidden>Check and Withdraw are off: no publisher credential.</span>
+      </div>
+      <div class="cb cb--flush">
+        <table class="tbl tbl--nw" aria-label="Records published from this installation">
+          <thead><tr><th>Run<small>kind · what was measured</small></th><th>Publication</th><th class="min" aria-label="Actions"></th></tr></thead>
+          <tbody>
+            <tr><td><a class="name" href="saved-runs.html">coder-30b · 8 Dec 11:05</a><span class="sub">Tuning run · Agents &amp; tools · baseline stayed best</span></td><td><span class="tag tag--on">Published</span><span class="sub">since 8 Dec 12:40</span></td><td class="act"><div class="btns"><a href="#" data-toast="Opens the public page of this record on almanac.example.org in a new tab.">Open publication</a><span data-pane-of="st" data-value="paired config"><button class="btn btn--sm" type="button" data-toast="Checked: coder-30b · 8 Dec 11:05 is still public.">Check status</button></span><span data-pane-of="st" data-value="paired config"><button class="btn btn--sm btn--danger" type="button" data-dialog="dlg-al-withdraw">Withdraw…</button></span><span data-pane-of="st" data-value="notpaired refused failed noportal" hidden><button class="btn btn--sm" type="button" disabled aria-describedby="why-al-act">Check status</button></span><span data-pane-of="st" data-value="notpaired refused failed noportal" hidden><button class="btn btn--sm" type="button" disabled aria-describedby="why-al-act">Withdraw…</button></span></div></td></tr>
+            <tr><td><a class="name" href="evidence.html#p-trials">Extract invoice totals · 8K · 1</a><span class="sub">Scenario answer · example-8b · Invoice suite of 6 Dec 09:30</span></td><td><span class="tag tag--on">Published</span><span class="sub">since 6 Dec 11:02</span></td><td class="act"><div class="btns"><a href="#" data-toast="Opens the public page of this record on almanac.example.org in a new tab.">Open publication</a><span data-pane-of="st" data-value="paired config"><button class="btn btn--sm" type="button" data-toast="Checked: Extract invoice totals · 8K · 1 is still public.">Check status</button></span><span data-pane-of="st" data-value="paired config"><button class="btn btn--sm btn--danger" type="button" data-dialog="dlg-al-withdraw">Withdraw…</button></span><span data-pane-of="st" data-value="notpaired refused failed noportal" hidden><button class="btn btn--sm" type="button" disabled aria-describedby="why-al-act">Check status</button></span><span data-pane-of="st" data-value="notpaired refused failed noportal" hidden><button class="btn btn--sm" type="button" disabled aria-describedby="why-al-act">Withdraw…</button></span></div></td></tr>
+            <tr><td><a class="name" href="saved-runs.html">example-8b · 2 Dec 10:05</a><span class="sub">Benchmark · Interactive chat · 39.6 tok/s</span></td><td><span class="tag tag--on">Published</span><span class="sub">since 2 Dec 10:20</span></td><td class="act"><div class="btns"><a href="#" data-toast="Opens the public page of this record on almanac.example.org in a new tab.">Open publication</a><span data-pane-of="st" data-value="paired config"><button class="btn btn--sm" type="button" data-toast="Checked: example-8b · 2 Dec 10:05 is still public.">Check status</button></span><span data-pane-of="st" data-value="paired config"><button class="btn btn--sm btn--danger" type="button" data-dialog="dlg-al-withdraw">Withdraw…</button></span><span data-pane-of="st" data-value="notpaired refused failed noportal" hidden><button class="btn btn--sm" type="button" disabled aria-describedby="why-al-act">Check status</button></span><span data-pane-of="st" data-value="notpaired refused failed noportal" hidden><button class="btn btn--sm" type="button" disabled aria-describedby="why-al-act">Withdraw…</button></span></div></td></tr>
+            <tr><td><a class="name" href="saved-runs.html">example-8b · 25 Nov 11:02</a><span class="sub">Benchmark · Long documents · 38.5 tok/s</span></td><td><span class="muted">Withdrawn</span><span class="sub">on 27 Nov 09:14</span></td><td class="act"><div class="btns"><span class="muted small">public link stopped</span></div></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="cf">A record published before this list existed appears here after "Check publication status" on its run. A withdrawn record stays listed.</div>
+    </section>
+    <!-- NOTHING PUBLISHED -->
+    <section class="card s8" data-pane-of="st" data-value="none" hidden aria-label="Published from this installation, nothing yet">
+      <div class="ch"><h2>Published from this installation</h2><span class="count">0</span></div>
+      <div class="cb"><div class="empty">{i:upload}<h3>Nothing published yet</h3><p>Open a run, read its snapshot in the Publish tab, and publish it from there. A record published before this list existed appears after "Check publication status" on its run.</p>
+        <div class="btns"><a class="btn btn--sm btn--primary" href="saved-runs.html">Saved runs</a><a class="btn btn--sm" href="evidence.html">Evidence Board</a></div></div></div>
+    </section>
+  </div>
+
+  <!-- LOADING -->
+  <div class="g g--fill" data-pane-of="st" data-value="loading" hidden>
+    <section class="card s4" aria-label="Pairing, loading" aria-busy="true"><div class="ch"><h2>This installation</h2><span class="note" role="status">reading the pairing…</span></div><div class="cb"><span class="skel"></span><span class="skel" style="width:70%"></span></div></section>
+    <section class="card s8" aria-label="Published records, loading" aria-busy="true"><div class="ch"><h2>Published from this installation</h2></div><div class="cb"><span class="skel" style="width:40%"></span><span class="skel"></span><span class="skel" style="width:85%"></span></div></section>
+  </div>
+
+  <dialog class="dlg" id="dlg-al-withdraw" aria-labelledby="dlg-al-withdraw-t">
+    <header><h2 id="dlg-al-withdraw-t">Withdraw the public record of this run?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+    <div class="db">
+      <p>The record leaves Model Almanac. Its public link and file downloads stop working for everyone.</p>
+      <dl class="kv"><dt>Kept</dt><dd>The run and its figures stay on this installation. The record stays in this list as Withdrawn.</dd><dt>Not reversible here</dt><dd>Model Almanac can refuse to publish a withdrawn run again; its answer then reads "This snapshot was withdrawn."</dd></dl>
+    </div>
+    <footer><button class="btn" data-close>Keep it public</button><button class="btn btn--confirm-danger" data-toast="Publication withdrawn. The record reads Withdrawn.">Withdraw publication</button></footer>
+  </dialog>
+  <dialog class="dlg" id="dlg-unpair" aria-labelledby="dlg-unpair-t">
+    <header><h2 id="dlg-unpair-t">Unpair this installation from almanac.example.org?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+    <div class="db">
+      <p>The saved token "Almanac https://almanac.example.org" is deleted from this installation.</p>
+      <dl class="kv"><dt>Stays public</dt><dd>The 3 published records stay on Model Almanac.</dd><dt>Stops here</dt><dd>This installation can no longer publish, check or withdraw until it is paired again with a new invitation. Withdraw first what should not stay public.</dd></dl>
+    </div>
+    <footer><button class="btn" data-close>Stay paired</button><button class="btn btn--confirm-danger" data-toast="Unpaired from almanac.example.org. 3 records stay public.">Unpair</button></footer>
+  </dialog>
+  <dialog class="dlg" id="dlg-repair" aria-labelledby="dlg-repair-t">
+    <header><h2 id="dlg-repair-t">Pair again with a new invitation</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+    <div class="db">
+      <p>Use this when the credential stopped working, for example when Model Almanac answers that it rejected the publisher credential. The present credential is replaced only after Model Almanac accepts the new invitation.</p>
+      <div class="field"><label for="al-code-again">Single-use invitation <small>32 to 256 characters · works once</small></label>
+        <input class="input mono" id="al-code-again" type="password" autocomplete="off" maxlength="256" placeholder="Paste the invitation"></div>
+    </div>
+    <footer><button class="btn" data-close>Cancel</button><button class="btn btn--primary" data-toast="Paired again with almanac.example.org. The old credential was replaced.">Pair again</button></footer>
+  </dialog>
+
+  <div class="annos">
+    <p class="anno"><b>FROM B</b> B's page was 1,417 px at 1366. C is one window: what publishing does and the pairing on the left, the records this installation published on the right. Today the page is called "Publisher settings", is reached only by links from two pages, and its back link always says "Saved runs" (AlmanacSettings.razor:5-6). It shows the destination and either one sentence or the invitation field (AlmanacSettings.razor:8-13). The installation already keeps a list of what it published, with the date and the withdrawal date (PublicationLedger.cs:7-16), and no page shows it; C shows it here. Pair again and Unpair do not exist today: the credential is a saved token named "Almanac" plus the portal address (AlmanacPublisher.cs:29-35), and pairing is refused while one exists (AlmanacPublisher.cs:44).</p>
+    <p class="anno"><b>FIXES</b> BT-10 an empty or too short invitation is refused at the field with the reason and the length rule (today the button is live on an empty field and the answer is "Enter a valid invitation and configure a portal origin.", AlmanacPublisher.cs:42-43); the invitation stays in the field after a failure (today it is erased, AlmanacSettings.razor:27); a failure says at the field what may be wrong and what to do; a missing portal address is its own state with the setting to change. NAV-02 Publishing is an entry of the Evaluate sub-menu. NAV-05 each record links to its run. BT-06 the words are Published and Withdrawn. XC-03 Withdraw, Unpair and Pair again each open a confirmation that names the consequence. XC-04 the outcome of pairing is beside the button. XC-06 Pair, Check and Withdraw are off with the reason when they cannot work.</p>
+  </div>
+</div>

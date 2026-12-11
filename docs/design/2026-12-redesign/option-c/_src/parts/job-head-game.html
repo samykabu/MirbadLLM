@@ -1,0 +1,47 @@
+<header class="obar">
+  <div class="o1">
+    <div class="menu"><button class="swbtn" type="button" aria-expanded="false" aria-label="Switch job, now Game build suite, 9 Dec 13:00">Game build suite · 9 Dec 13:00{i:chevron-down}</button>{inc:job-switch|game-1209}</div>
+    <span class="id">job 3fa9d210</span>
+    <span class="badge badge--failed">{i:state-failed}Failed</span>
+    <span class="badge badge--failed" data-pane-of="rc" data-value="needs busy">{i:warning}Restoration: Needs recovery</span>
+    <span class="badge badge--busy" data-pane-of="rc" data-value="retrying" hidden>{i:state-starting}Restoration: Restoring</span>
+    <span class="badge badge--ready" data-pane-of="rc" data-value="restored" hidden>{i:state-ready}Restoration: Restored</span>
+    <span class="stamp">ended 13:52 · ran 52 min</span>
+    <div class="btns">
+      <button class="btn btn--sm btn--primary" data-dialog="dlg-retry-restore" data-pane-of="rc" data-value="needs busy">{i:refresh}Retry restoration…</button>
+      <button class="btn btn--sm" data-dialog="dlg-rerun">{i:play}Re-run 8 trials…</button>
+    </div>
+  </div>
+  <div class="o2">
+    <div class="tabs" role="tablist" data-tabs data-hash aria-label="Parts of this job">
+      <button role="tab" aria-selected="true" aria-controls="p-failed">What failed <span class="count bad">2</span></button>
+      <button role="tab" aria-selected="false" aria-controls="p-trials">Trials <span class="count warn">7/15</span></button>
+      <button role="tab" aria-selected="false" aria-controls="p-compare">Compare <span class="count">2 of 3</span></button>
+      <button role="tab" aria-selected="false" aria-controls="p-outputs">Outputs <span class="count">7</span></button>
+      <a href="evidence.html#p-history">All jobs <span class="count">23</span></a>
+    </div>
+    <div class="facts">
+      <a class="chip" href="scenarios.html"><i>suite</i><b>Game build suite · 9be7310c</b></a>
+      <span class="chip"><i>plan</i><b>4K, 8K × 3 · no baseline</b></span>
+      <a class="chip" href="operate.html"><i>nodes</i><b>node-a, node-c</b></a>
+    </div>
+  </div>
+</header>
+<dialog class="dlg" id="dlg-retry-restore" aria-labelledby="dlg-retry-restore-t">
+  <header><h2 id="dlg-retry-restore-t">Retry serving restoration on node-a?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+  <div class="db">
+    <p>The job tries again to put node-a back as it found it. It checks <code>example-planner-3b</code>, starts it with its saved settings when it is not running, and waits up to 300 s for Ready. The two models that already came back are checked, not restarted.</p>
+    <div class="fitcheck ok" data-pane-of="rc" data-value="needs retrying restored">{i:state-ready}<span><b>Fits on node-a now.</b> example-planner-3b needs 10.0 GiB; 38.2 GiB is free after the 8.0 GiB reserve.</span></div>
+    <div class="fitcheck bad" data-pane-of="rc" data-value="busy" hidden>{i:state-failed}<span><b>Does not fit on node-a now.</b> example-planner-3b needs 10.0 GiB; 6.3 GiB is free after the 8.0 GiB reserve. A retry now fails the same way. <a href="services.html?node=node-a">Services on node-a</a> shows what holds the memory.</span></div>
+    <dl class="kv"><dt>While it runs</dt><dd>Clients of example-planner-3b keep getting 503 until it is Ready. A job that is running on node-a is not touched.</dd><dt>If it fails again</dt><dd>The job stays at Needs recovery and this button stays. You can also start the model yourself on its page.</dd></dl>
+  </div>
+  <footer><button class="btn" data-close>Not now</button><button class="btn btn--primary" data-toast="Restoration retried on node-a. example-planner-3b is Starting; this page shows Restored when it is Ready.">Retry restoration</button></footer>
+</dialog>
+<dialog class="dlg" id="dlg-rerun" aria-labelledby="dlg-rerun-t">
+  <header><h2 id="dlg-rerun-t">Run the 8 trials that have no result again?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+  <div class="db">
+    <p>A new job is queued with the same suite revision and settings, for these trials only: <b>4K·2, 4K·3, 8K·1, 8K·2 and 8K·3</b> on <code>example-coder-30b</code> and <b>4K·1, 4K·2 and 4K·3</b> on <code>example-4b-mlx</code>. The 7 results of this job are kept and the new job is listed beside it under All jobs.</p>
+    <div class="fitcheck warn">{i:clock}<span><b>It will wait about 9 min.</b> Invoice suite · 10 Dec 14:05 holds node-a now. node-c is free, but a job takes node-a first. example-planner-3b is not part of these trials; its recovery is a separate step.</span></div>
+  </div>
+  <footer><span class="left">The 8K window stays skipped for example-4b-mlx.</span><button class="btn" data-close>Close</button><button class="btn btn--primary" data-toast="8 trials queued as a new job. It starts when node-a is free.">Queue 8 trials</button></footer>
+</dialog>

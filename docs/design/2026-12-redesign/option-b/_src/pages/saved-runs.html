@@ -1,0 +1,91 @@
+<div class="page">
+  <div class="pagehead">
+    <div class="t"><h1>Saved runs</h1><p>Benchmark and tuning history per model, kept on this master. Publish a run to Model Almanac from here.</p></div>
+    <div class="btns"><a class="btn" href="almanac.html">{i:upload}Publishing settings</a><a class="btn" href="benchmark-library.html">{i:layers}Results library</a></div>
+  </div>
+
+  <div class="split">
+    <aside class="list panel" aria-label="Models with saved runs">
+      <div class="tbl-tools"><input class="input" style="width:100%" type="search" placeholder="Find a model" aria-label="Find a model"></div>
+      <ul class="mlist">
+        <li class="grp">Registered · 4</li>
+        <li><a href="saved-runs.html" aria-current="true"><span class="n">example-8b</span><span class="muted small">13 runs</span><span class="m"><span>12 benchmarks · 1 tuning</span><span>latest 9 Dec</span></span></a></li>
+        <li><a href="saved-runs.html"><span class="n">coder-30b</span><span class="muted small">7 runs</span><span class="m"><span>6 benchmarks · 1 tuning</span><span>latest 8 Dec</span></span></a></li>
+        <li><a href="saved-runs.html"><span class="n">vision-12b</span><span class="muted small">3 runs</span><span class="m"><span>3 benchmarks</span><span>1 failed</span></span></a></li>
+        <li><a href="saved-runs.html"><span class="n">embed-small</span><span class="muted small">2 runs</span><span class="m"><span>2 benchmarks</span></span></a></li>
+        <li class="grp">Archived · 1</li>
+        <li><a href="saved-runs.html"><span class="n">old-7b</span><span class="muted small">4 runs</span><span class="m"><span>model deleted 28 Nov · history kept</span></span></a></li>
+      </ul>
+    </aside>
+
+    <section class="detail panel" aria-label="example-8b saved runs">
+      <div class="dh"><h1>example-8b</h1><span class="idline"><span class="id">example-8b-instruct</span><span class="badge badge--ready">{i:state-ready}Registered</span></span>
+        <div class="btns"><a class="btn" href="model-benchmark.html">{i:gauge}Benchmark</a><a class="btn" href="model-tune.html">{i:sliders}Tune</a></div></div>
+      <div class="dbody stack">
+        <div class="field" style="max-width:460px"><label for="sr-family">Catalog family (optional)</label><input class="input" id="sr-family" value="Example 8B" maxlength="120"><span class="hint">The family name public records are grouped under. Changing it refreshes the preview below.</span></div>
+
+        <section class="panel" style="box-shadow:none;border:1px solid var(--ss-border)">
+          <div class="tbl-tools"><div class="seg" role="group" aria-label="Kind"><button aria-pressed="true">All · 13</button><button>Benchmarks · 12</button><button>Tuning · 1</button></div><div class="right muted small">newest first</div></div>
+          <div class="tbl-wrap"><table class="tbl tbl--dense">
+            <thead><tr><th style="min-width:170px">Run</th><th>Kind</th><th class="r">N=1 tok/s</th><th class="r">N=16 agg.</th><th class="r">TTFT p95 N=16</th><th>Result</th><th>Publication</th></tr></thead>
+            <tbody>
+              <tr><td><a class="name" href="#sr-run">9 Dec 22:10 · Interactive chat</a><span class="sub">quick search · 11 candidates</span></td><td><span class="tag">tuning</span></td><td class="r num">51.8</td><td class="r num">657</td><td class="r num">0.79 s</td><td><span class="st st--ready">{i:trophy}Winner MTP × 2 · ×1.074</span><span class="sub">not applied</span></td><td><span class="st st--idle">{i:state-stopped}Private</span></td></tr>
+              <tr class="sel"><td><a class="name" href="#sr-run">9 Dec 21:40 · Interactive chat</a><span class="sub">MTP × 1 · seqs 16 · KV fp8</span></td><td><span class="tag">benchmark</span></td><td class="r num">48.2</td><td class="r num">612</td><td class="r num">0.84 s</td><td><span class="st st--ready">{i:state-ready}Completed</span><span class="sub">quiet · 8/8 answers</span></td><td><span class="st st--ready">{i:state-ready}Published · rev 2</span></td></tr>
+              <tr><td><a class="name" href="#sr-run">2 Dec 10:12 · Classic suite v1</a><span class="sub">MTP off · seqs 16</span></td><td><span class="tag">benchmark</span></td><td class="r num">44.9</td><td class="r num">571</td><td class="r num">0.97 s</td><td><span class="st st--busy">{i:warning}Noisy</span><span class="sub">GPU 37 % busy elsewhere</span></td><td><span class="st st--idle">{i:state-stopped}Private</span></td></tr>
+              <tr><td><a class="name" href="#sr-run">1 Dec 19:03 · Long documents</a><span class="sub">MTP off</span></td><td><span class="tag">benchmark</span></td><td class="r muted">—</td><td class="r muted">—</td><td class="r muted">—</td><td><span class="st st--failed">{i:state-failed}Failed</span><span class="sub">model stopped during N=8</span></td><td class="muted small">Failed runs are not publishable</td></tr>
+            </tbody></table></div>
+          <div class="pager">1–4 of 13 <button class="btn btn--sm btn--ghost btn--icon" aria-label="Previous page" disabled>{i:chevron-left}</button><button class="btn btn--sm btn--ghost btn--icon" aria-label="Next page">{i:chevron-right}</button></div>
+        </section>
+
+        <div class="grid g2" id="sr-run">
+          <section class="panel" style="box-shadow:none;border:1px solid var(--ss-border)">
+            <div class="ph"><h2>Run · 9 Dec 21:40</h2><span class="note">benchmark · Interactive chat</span></div>
+            <div class="pb stack" style="gap:10px">
+              <dl class="kv"><dt>Settings</dt><dd class="mono small">speculative MTP × 1 · graphs FULL_AND_PIECEWISE · seqs 16 · KV fp8</dd><dt>Noise</dt><dd>Quiet box: GPU 3 % busy with other work</dd><dt>Answers</dt><dd>8 of 8 correct · 3 of 3 tool calls valid</dd><dt>Prefill sweep</dt><dd>4K to 128K cold and warm, included</dd><dt>Hardware</dt><dd>NVIDIA GB10 · node-a · vLLM 0.11.2</dd></dl>
+              <table class="tbl tbl--dense"><thead><tr><th>N</th><th class="r">Per request</th><th class="r">Aggregate</th><th class="r">TTFT p95</th></tr></thead>
+                <tbody><tr><td class="num">1</td><td class="r num">48.2</td><td class="r num">48.2</td><td class="r num">0.21 s</td></tr><tr><td class="num">8</td><td class="r num">41.3</td><td class="r num">330</td><td class="r num">0.48 s</td></tr><tr><td class="num">16</td><td class="r num">38.3</td><td class="r num">612</td><td class="r num">0.84 s</td></tr></tbody></table>
+            </div>
+          </section>
+
+          <section class="panel" style="box-shadow:none;border:1px solid var(--ss-border)" id="sr-publish">
+            <div class="ph"><h2>Publish</h2><span class="note">to the Model Almanac portal paired in Publishing · same panel for benchmarks and tuning</span></div>
+            <div class="pb stack" style="gap:10px">
+              <div class="row"><span class="badge badge--ready">{i:state-ready}Published · revision 2</span><span class="muted small">checked 1 min ago · revision 1 stays at its own link</span><button class="btn btn--sm btn--ghost">{i:refresh}Check status</button></div>
+              <fieldset style="border:0;margin:0;padding:0" class="stack"><legend class="caps-sm" style="margin-bottom:6px">Optional public evidence · off unless ticked</legend>
+                <label class="check small"><input type="checkbox" checked> Measurement protocol (workload, levels, repetitions)</label>
+                <label class="check small"><input type="checkbox"> Cold and warm prefill sweep timings</label>
+                <label class="check small"><input type="checkbox" checked> Coverage counts (answers and tool calls checked)</label></fieldset>
+              <p class="small muted" style="margin:0">Always public when you publish: family, served model, repository, hardware, runtime, settings measured and the throughput table. Never public: node names, addresses, prompts of private scenarios, API keys.</p>
+              <details><summary class="small"><b>Preview the public snapshot</b> (JSON, 2.1 KB)</summary><pre class="log" style="margin-top:8px;max-height:180px">{
+  "family": "Example 8B",
+  "repository": "owner/Example-8B-Instruct@main",
+  "hardware": "NVIDIA GB10",
+  "runtime": "vLLM 0.11.2",
+  "workload": "interactive-chat",
+  "levels": [{"n":1,"perRequest":48.2}, {"n":16,"aggregate":612}]
+}</pre></details>
+              <div class="callout callout--bad">{i:state-failed}<div class="ct">Publication was not confirmed: the portal did not answer</div><div class="cb why">Your options changed after revision 2, so this would publish revision 3. Nothing was published. Check that this master reaches the portal, then publish again.</div><div class="btns"><a class="btn btn--sm" href="almanac.html">Check connection</a></div></div>
+            </div>
+            <div class="savebar"><button class="btn btn--danger" type="button" data-dialog="dlg-withdraw">Withdraw…</button><div class="btns"><button class="btn">{i:download}Download JSON</button><button class="btn btn--primary">{i:upload}Publish as revision 3</button></div></div>
+          </section>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <dialog class="dlg" id="dlg-withdraw" aria-labelledby="dlg-withdraw-t">
+    <header><h2 id="dlg-withdraw-t">Withdraw the public benchmark of example-8b?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+    <div class="db">
+      <div class="seg" role="radiogroup" aria-label="What to withdraw"><button aria-pressed="true">Only revision 2</button><button>Revision 2 and every earlier revision</button></div>
+      <p>The public page for revision 2 stops showing the record. The run stays in your Saved runs and you can publish it again later.</p>
+    </div>
+    <footer><button class="btn" data-close>Cancel</button><button class="btn btn--confirm-danger" data-close>Withdraw revision 2</button></footer>
+  </dialog>
+
+  <div class="grid g2" style="margin-top:16px">
+    <div class="callout callout--bad">{i:state-failed}<div class="ct">Saved history could not be read</div><div class="cb why">The master could not open data/benchmarks/example-8b.json: access denied. Check that the MirbadLLM service account can read its data folder, then reload this page.</div><div class="btns"><button class="btn btn--sm">{i:refresh}Reload</button></div></div>
+    <div class="empty">{i:archive}<h3>No saved runs yet</h3><p>Run a benchmark or tune a model to start its history.</p><div class="btns"><a class="btn" href="serve.html">Pick a model</a></div></div>
+  </div>
+
+  <div class="annos" style="margin-top:16px"><p class="anno"><b>WHY</b> Today every run is a collapsed details block (SavedRuns.razor:85-134), tuning runs show no metrics (SavedRuns.razor:127-130), benchmarks and tuning publish through two different UIs on one page (SavedRuns.razor:85-111 vs :134), and withdrawal is hidden until a status check and confirmed by an inline button (AlmanacWithdrawal.razor:5-10). Here one table shows both kinds with metrics, one Publish panel serves both, and withdraw has a real dialog. The read error names the file, the cause and the fix.</p></div>
+</div>

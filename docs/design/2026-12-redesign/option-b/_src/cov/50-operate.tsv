@@ -1,0 +1,60 @@
+Operate · nodes	/nodes header, subtitle, live stamp, Add node	Pages/Nodes.razor:12-25	249	operate.html add-node.html	Same header; a Services link sits next to Add node.
+Operate · nodes	Auto-update agents switch, "N awaiting update" list, Update N nodes, result message	Ui/AgentUpdatesCallout.razor:25-78	249	operate.html#au-t	Visible table instead of a collapsed details block; Update N nodes asks first.
+Operate · nodes	Status, monitoring off, loading, error and "No nodes yet" states	Pages/Nodes.razor:27-74, 246	249	operate.html	States strip; errors give the cause and Try again.
+Operate · nodes	Summary tiles Nodes, Models placed, Memory free, GPUs	Pages/Nodes.razor:79-84	249	operate.html	State band plus a Do next list.
+Operate · nodes	Node card: id, display name, agent version, OS chip, runtime chips, state, reasons, last seen	Pages/Nodes.razor:85-172	249	operate.html	Agent version printed on the card.
+Operate · nodes	Node card headroom: per-GPU bars, unified ring, host RAM	Pages/Nodes.razor:473-500	249	operate.html	Ring for unified memory, one bar per GPU plus RAM.
+Operate · nodes	Node card model pills and Ready count	Pages/Nodes.razor:135	249	operate.html	Pills show each model's state.
+Operate · nodes	Node card alerts: certificate, failed models, rotation, agent, build, operations	Pages/Nodes.razor:401-451	249	operate.html	Each alert has its own action button.
+Operate · nodes	Draining badge and job chip	Pages/Nodes.razor:361-364	249	operate.html node.html	Draining shown one way, as a chip beside the state.
+Operate · nodes	Pager under the grid	Pages/Nodes.razor:174	249	operate.html	Card grid with the shared pager when the fleet passes one page.
+Operate · nodes	"⋯" row menu: Approve, Reject, Drain, Undrain, Rotate certificate, Re-pair, Revoke	Ui/NodeRowMenu.razor; Ui/RowMenu.razor; NodeActions.cs:43-65	273	operate.html node.html	Same items; Approve sits in the card corner and in the menu.
+Operate · nodes	Approve dialog with pending facts	Ui/NodeActionDialogs.razor:69-145; Ui/PendingNodeFacts.razor	276	add-node.html operate.html	Facts visible in step 4 of Add node and on the pending card.
+Operate · nodes	Reject, Drain, Undrain dialogs	Ui/NodeActionDialogs.razor	276	node.html#dlg-drain add-node.html	Each states its effect.
+Operate · nodes	Rotate certificate dialog with progress	Ui/NodeActionDialogs.razor	276	node.html#dlg-rotate	Progress shown as a timeline.
+Operate · nodes	Re-pair (rekey) dialog, two steps, token lifetime, login requirement	Ui/NodeActionDialogs.razor:412-417	276	node.html#dlg-repair	Login requirement stated before step 1.
+Operate · nodes	Revoke dialog: unplace checkbox, typed id	Ui/NodeActionDialogs.razor	276	node.html#dlg-revoke	Lists the models it unplaces.
+Operate · add node	Add node step 1: node id with live validation, display name, token lifetime, login-disabled callout	Ui/AddNodeDialog.razor:26-92, 249-273	285	add-node.html	One guided flow with plan, progress and result; id errors inline; admin-login note before step 1.
+Operate · add node	Step 2 JoinCommandView: OS tabs, prompt vs inline token, Copy, facts, waiting line, Check now, Withdraw token	Ui/JoinCommandView.razor; Ui/AddNodeDialog.razor	285	add-node.html	Security note next to the token choice; Copy gives visible feedback.
+Operate · add node	Expired join token	Ui/AddNodeDialog.razor:92	285	add-node.html	Result column offers "Create a new token".
+Operate · add node	Step 3 Approve: enrolled callout, facts, Reject, Approve	Ui/AddNodeDialog.razor	285	add-node.html	Step 4 of the flow; Reject asks first.
+Operate · services	/services header, node selector, Open node link, callouts	Pages/Services.razor:8-9; Ui/NodeServices.razor:15-131	292	services.html	In the Operate sub-navigation; band leads with what holds memory a model needs.
+Operate · services	Managed: summary, filter, bulk bar, table, Protect/Unprotect, Remove, Autostart, Restart/Stop/Start, pager	Ui/NodeServices.razor:132-442	304	services.html	Segmented control instead of nested tabs; memory effect shown inline.
+Operate · services	Discovered: intro, Kind filter, Refresh, table, Add to managed, system rule reason	Ui/NodeServices.razor:442-531, 1032	308	services.html	Matching rule printed in the row.
+Operate · node	/nodes/{id} header: id, display name, state, Draining, job chip, OS, runtimes, reasons, last seen, back link	Pages/NodeDetail.razor:15-62	350	node.html	All reasons listed, each with a link to its fix; back link replaced by the node list beside the detail.
+Operate · node	Node not found, reading and error states	Pages/NodeDetail.razor:75-103	350	node.html#states	States strip under the detail.
+Operate · node	Tabs and legacy ?tab= values	Pages/NodeDetail.razor:228-258	350	node.html	Tabs with hash links.
+Operate · node	Overview: Agent update panel	Ui/AgentUpdatePanel.razor	368	node.html#upd-t	"What changes" and "Update by hand" visible.
+Operate · node	Overview: Headroom (MemoryHeadroom)	Pages/NodeDetail.razor:703-726; Ui/MemoryHeadroom.razor	368	node.html#hr-t	One bar per GPU plus host RAM, with a legend.
+Operate · node	Overview: Models on this node	Pages/NodeDetail.razor:1039-1114	368	node.html#mod-t	Failure cause in the row.
+Operate · node	Overview: Attention (reasons, disk recovery, alerts, fencing, pending)	Pages/NodeDetail.razor:730-865	368	node.html#att-t	Numbered fix steps with a button.
+Operate · node	Overview: At a glance (HardwareSection)	Pages/NodeDetail.razor:830	368	node.html#glance-t	Short summary linking to the full facts in Settings.
+Operate · node	GPUs tab: table, shared-memory and Mac variants, empty states	Pages/NodeDetail.razor:906-998	380	node.html	Adds a Models column; empty states shown.
+Operate · node	Services tab (pending node note, NodeServices)	Pages/NodeDetail.razor:1134-1150	385	node.html	Same list as Services, scoped to the node.
+Operate · node	Operations: Running now, open operations table	Pages/NodeDetail.razor:1154-1218, 1246-1250	389	node.html	Operations show plain labels instead of kind names.
+Operate · node	Operations: Downloads, paused for token	Pages/NodeDetail.razor:544-598	389	node.html	Paused row has "Resume with token".
+Operate · node	Operations: Unused model files (scan, select, typed delete)	Ui/NodeStorageCleanup.razor:7-67	389	node.html#dlg-cleanup	Typed-confirm dialog; progress in Activity.
+Operate · node	Operations: Recent commands audit	Pages/NodeDetail.razor:1192-1319	389	node.html#dlg-clear	Relative and absolute time; actor in full; Clear history asks in a dialog.
+Operate · node	Settings: General form, validation, Save/Discard	Pages/NodeDetail.razor:1711-1828, 1891-1962	396	node.html#s-general	Digests validated at the field; Concurrent starts warns at the field.
+Operate · node	Settings: Agent certificate	Pages/NodeDetail.razor:1399-1444	396	node.html#s-cert	Rotate and Re-pair buttons in the section.
+Operate · node	Settings: CA rotation and old-backup warning	Pages/NodeDetail.razor:1446-1517	396	node.html#s-ca backup.html	Links to Backups.
+Operate · node	Settings: Hardware and agent	Pages/NodeDetail.razor:1613-1709	396	node.html#s-hw	Full facts in one place.
+Operate · node	Danger zone: Revoke	Pages/NodeDetail.razor:1596-1610	396	node.html#danger	Also in the header menu.
+Operate · node	Node action dialogs stay open on refusal with an error	Ui/NodeActionDialogs.razor	407	node.html#dlg-revoke	Error shown inside the dialog with its cause.
+Operate · node	Shared NodeServices dialogs: single, bulk, protected typed name, Add, Unprotect, Remove	Ui/NodeServices.razor	416	services.html	Unprotect is the Protect switch with its own confirm text.
+Operate · node	Host agent missing and SCM callouts with install commands	Ui/NodeServices.razor:50-79, 900-917	416	services.html	Install command has a Copy button.
+Operate · backup	/backup page and tabs	Pages/Backup.razor	425	backup.html restore.html	Backups and Restore are two Operate sub-tabs.
+Operate · backup	Schedule hub: heading, Back up now, last run, result, next run, keeps	Pages/Backup.razor:34-77	433	backup.html	Last run and result in one tile.
+Operate · backup	Schedule from config	Pages/Backup.razor:82, 1554, 1603	433	backup.html#schedule	Shown read-only with the config key.
+Operate · backup	Setup checklist (nine items, levels, details)	Pages/Backup.razor:1546-1692	433	backup.html	Raw detail visible.
+Operate · backup	Where backups are stored: Local/SMB/NFS, fields, test, save, login hint	Pages/Backup.razor:80-220	433	backup.html#dest	Help text visible.
+Operate · backup	Save destination and Disconnect dialogs	Pages/Backup.razor:230-266	433	backup.html#dlg-savedest backup.html#dlg-disconnect	Error names the cause.
+Operate · backup	Backup files table, Download, empty state	Pages/Backup.razor:269-316	433	backup.html#files	Adds Restore per row; flags files older than the CA rotation.
+Operate · backup	Download a copy: passphrase, strength meter, mismatch, one-time link	Pages/Backup.razor:319-390, 1224-1231	433	backup.html	Disabled button says why.
+Operate · restore	Step 1: mode cards, file, passphrase, Hugging Face token	Pages/Backup.razor:613-673	444	restore.html	Step 1 of one guided flow; the reason fleet recovery is unavailable sits on the option.
+Operate · restore	Step 2a configuration preview: holds, models, keys, services, options	Pages/Backup.razor:678-1054	444	restore.html	Each option states its effect.
+Operate · restore	Restore N models? plan dialog	Pages/Backup.razor:1833-1954	444	restore.html	Plan stays in the right column during progress.
+Operate · restore	Step 2b fleet recovery preview, blockers, Install backup and restart dialog, installed result	Pages/Backup.razor:393-531, 2060-2102	444	restore.html#fleet-t	Blocker names the cause and next action.
+Operate · restore	Step 3 progress, Cancel restore, Go to the Dashboard, Restore another file	Pages/Backup.razor:532-610, 2116-2129	444	restore.html#dlg-cancel-restore	Cancel asks first; failed rows have Retry.
+Operate · restore	Maintenance banner while restoring	Ui/MaintenanceBanner.razor:18	444	restore.html	Same message.
+Operate · releases	/releases: version, kind filter, timeline, PR cards, Running / Not deployed, empty states	Pages/Releases.razor; Ui/ReleaseSummary.razor	455	releases.html	Links say they open a new tab; running-build banner.

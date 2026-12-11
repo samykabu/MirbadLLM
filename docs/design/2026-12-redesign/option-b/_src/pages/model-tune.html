@@ -1,0 +1,113 @@
+<div class="page">
+  <div class="split">
+    {inc:model-list|example-8b}
+    <section class="detail panel" aria-label="example-8b tuning">
+      {inc:model-head-8b|tune}
+      <div class="dbody stack">
+
+        <section class="panel" id="results" aria-labelledby="tu-win" tabindex="-1">
+          <div class="ph"><h2 id="tu-win">Latest run</h2><span class="note">9 Dec 22:10 · Interactive chat · Quick search · <span class="st st--ready">{i:state-ready}Completed</span> · took 41 min</span></div>
+          <div class="pb stack" style="gap:12px">
+            <div class="callout callout--ok">{i:trophy}<div class="ct">Best for Interactive chat: MTP × 2, 7.4 % faster than the current settings</div>
+              <div class="cb"><p class="mono small">speculative: MTP × 1 → <b>MTP × 2</b> · everything else unchanged</p><p class="why">Score ×1.074 (range 1.051–1.092 over 3 repetitions). Answers 8/8 in both. Saved as a candidate; nothing changes until you apply it.</p></div>
+              <div class="btns"><button class="btn btn--primary" data-dialog="dlg-apply">Apply best</button></div></div>
+
+            <div class="tbl-wrap"><table class="tbl">
+              <thead><tr><th style="min-width:170px">Candidate</th><th class="r">N=1 tok/s</th><th class="r">N=16 aggregate</th><th class="r">TTFT p95 N=16</th><th>Answers</th><th class="r">Score</th><th>Outcome</th><th class="r"></th></tr></thead>
+              <tbody>
+                <tr><td><b>Baseline</b><span class="sub mono">MTP × 1 · PIECEWISE · seqs 16 · KV fp8</span></td><td class="r num">48.2</td><td class="r num">612</td><td class="r num">0.84 s</td><td class="num">8/8</td><td class="r num">×1.000</td><td><span class="st st--idle">{i:state-stopped}Current</span></td><td class="r"><span class="tag">Current</span></td></tr>
+                <tr class="sel"><td><b>MTP × 2</b><span class="sub">Phase 2, speculative depth. Why: more drafted tokens per step.</span></td><td class="r num">53.9</td><td class="r num">648</td><td class="r num">0.86 s</td><td class="num">8/8</td><td class="r num">×1.074<span class="sub">1.051–1.092</span></td><td><span class="st st--ready">{i:trophy}Best</span></td><td class="r"><button class="btn btn--sm" data-dialog="dlg-apply">Apply</button></td></tr>
+                <tr><td><b>Max sequences 32</b><span class="sub">Phase 1, concurrency</span></td><td class="r num">47.8</td><td class="r num">655</td><td class="r num">1.21 s</td><td class="num">8/8</td><td class="r num">×1.012</td><td><span class="st st--ready">{i:state-ready}Accepted</span><span class="sub">TTFT p95 +44 % trades against the gain</span></td><td class="r"><button class="btn btn--sm btn--ghost">Apply</button></td></tr>
+                <tr><td><b>CUDA graphs FULL</b><span class="sub">Phase 3, graphs</span></td><td class="r num">48.9</td><td class="r num">601</td><td class="r num">0.83 s</td><td class="num">8/8 <span class="badge badge--busy" style="height:20px">Noisy</span><span class="sub">GPU 22 % busy outside MirbadLLM during N=16</span></td><td class="r num">×0.991</td><td><span class="st st--failed">{i:state-failed}Rejected</span><span class="sub">slower than baseline</span></td><td class="r"></td></tr>
+                <tr><td><b>MTP × 3</b><span class="sub">Phase 2, speculative depth</span></td><td class="r num">—</td><td class="r num">—</td><td class="r num">—</td><td class="muted">—</td><td class="r num">—</td><td><span class="st st--failed">{i:state-failed}Failed</span><span class="sub">Did not start: cuBLAS error at load. <a href="model-logs.html">Full output</a></span></td><td class="r"></td></tr>
+                <tr><td><b>Prefix caching off</b><span class="sub">Phase 3, cache</span></td><td class="r num">47.1</td><td class="r num">590</td><td class="r num">0.97 s</td><td class="num">8/8</td><td class="r num">×0.962</td><td><span class="st st--failed">{i:state-failed}Rejected</span><span class="sub">slower than baseline</span></td><td class="r"></td></tr>
+              </tbody>
+            </table></div>
+            <div>
+              <div class="caps-sm" style="margin-bottom:6px">Score (× baseline, higher is better)</div>
+              <div class="stack" style="gap:5px">
+                <div class="memline"><span style="width:150px">MTP × 2 {i:trophy}</span><div class="meter meter--lg"><i style="width:100%"></i></div><b class="num" style="width:56px;text-align:right">1.074</b></div>
+                <div class="memline"><span style="width:150px">Max sequences 32</span><div class="meter meter--lg"><i style="width:94%"></i></div><b class="num" style="width:56px;text-align:right">1.012</b></div>
+                <div class="memline"><span style="width:150px">Baseline</span><div class="meter meter--lg"><i class="other" style="width:93%"></i></div><b class="num" style="width:56px;text-align:right">1.000</b></div>
+                <div class="memline"><span style="width:150px">CUDA graphs FULL</span><div class="meter meter--lg"><i style="width:92%"></i></div><b class="num" style="width:56px;text-align:right">0.991</b></div>
+                <div class="memline muted"><span style="width:150px">MTP × 3</span><div class="meter meter--lg"></div><b class="num" style="width:56px;text-align:right">—</b></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <div class="grid g-main">
+          <section class="panel" id="setup" aria-labelledby="tu-setup">
+            <div class="ph"><h2 id="tu-setup">Tune again</h2><span class="note">you apply the winner yourself; nothing changes on its own</span></div>
+            <div class="pb stack" style="gap:14px">
+              <div class="field"><span class="lbl">Goal</span>
+                <div class="seg" role="group" aria-label="Goal"><button aria-pressed="true">Interactive chat</button><button>Agents and tools</button><button>Throughput / batch</button><button>Long documents</button></div>
+                <span class="hint">Scores per-request speed at N=1 and N=4 first, then TTFT p95. Answers must stay correct.</span></div>
+              <div class="field"><span class="lbl">Search</span>
+                <div class="seg" role="group" aria-label="Search"><button aria-pressed="true">Quick</button><button>Full</button><button>Custom</button></div>
+                <span class="hint">Quick tries the steps that usually matter on vLLM, 8 to 12 candidates. Ticking or unticking a step switches to Custom.</span></div>
+              <div>
+                <div class="caps-sm" style="margin-bottom:6px">Plan · 9 candidates · about 40 min</div>
+                <ol class="steps" style="padding:0">
+                  <li class="done"><b>Baseline</b><span>the current settings, measured first</span></li>
+                  <li><b><label class="check"><input type="checkbox" checked> Phase 1 · Concurrency</label></b><span>Max sequences 8, 32 · Max batched tokens 8,192 · 3 candidates</span></li>
+                  <li><b><label class="check"><input type="checkbox" checked> Phase 2 · Speculative decoding</label></b><span>MTP × 2, × 3 · 2 candidates</span></li>
+                  <li><b><label class="check"><input type="checkbox" checked> Phase 3 · KV cache and prefix caching</label></b><span>KV auto · prefix caching off · 2 candidates</span></li>
+                  <li><b><label class="check"><input type="checkbox" checked> Phase 4 · CUDA graph follow-ups</label></b><span>FULL · FULL_AND_PIECEWISE (full CUDA graphs plus piecewise fallback) · 2 candidates</span></li>
+                </ol>
+                <p class="muted small" style="margin:4px 0 0">Each phase keeps the best value it finds and the next phase starts from it. A candidate that changes answers or fails to start is rejected.</p>
+              </div>
+              <div class="callout callout--warn">{i:warning}<div class="ct">What it costs: about 40 min, example-8b restarts 9 times</div>
+                <div class="cb why">Clients of node-a models get 503 while it runs. At the end the saved settings are restored and example-8b starts again with them.</div></div>
+              <div class="btns"><button class="btn btn--primary">{i:sliders}Start tuning</button></div>
+            </div>
+          </section>
+
+          <div class="stack">
+            <section class="panel" aria-labelledby="tu-prog">
+              <div class="ph"><h2 id="tu-prog">In progress</h2><span class="statelabel" style="margin:0">state shown while a run is active</span></div>
+              <div class="pb stack" style="gap:8px">
+                <div class="row"><span class="badge badge--busy">{i:state-starting}Tuning example-8b-instruct</span><button class="btn btn--sm btn--danger" style="margin-left:auto">Cancel tuning</button></div>
+                <p style="margin:0">Candidate 3 of about 11: <b>Max sequences 32</b><span class="muted"> · raises concurrency from 16</span></p>
+                <div class="progress"><i style="width:27%"></i></div>
+                <dl class="kv"><dt>Step</dt><dd class="num">3 of 11</dd><dt>Elapsed</dt><dd class="num">12 min</dd><dt>Left</dt><dd class="num">about 29 min (until ~23:05)</dd><dt>API</dt><dd>node-a models paused (503)</dd></dl>
+              </div>
+            </section>
+            <section class="panel" aria-labelledby="tu-uns">
+              <div class="ph"><h2 id="tu-uns">Not supported</h2><span class="statelabel" style="margin:0">variant: example-4b-mlx on a runtime it cannot tune</span></div>
+              <div class="pb"><div class="callout callout--warn">{i:warning}<div class="ct">Tuning is not available for this model</div>
+                <div class="cb why">The capability probe refused it: this mlx-lm version has no metrics endpoint, so candidates cannot be scored. Results from earlier runs are hidden because they cannot be trusted.</div>
+                <div class="btns" style="grid-row:auto;grid-column:2"><a class="btn btn--sm" href="model-benchmark.html">Go to Benchmark</a></div></div></div>
+            </section>
+          </div>
+        </div>
+
+        <section class="panel" id="past" aria-labelledby="tu-past">
+          <div class="ph"><h2 id="tu-past">Past tuning runs</h2><span class="note">View opens the run in Latest run above and moves focus there</span></div>
+          <div class="tbl-wrap"><table class="tbl">
+            <thead><tr><th>When</th><th>Goal</th><th>Status</th><th class="r">Candidates</th><th>Winner</th><th class="r"></th></tr></thead>
+            <tbody>
+              <tr class="sel"><td>9 Dec 22:10</td><td>Interactive chat</td><td><span class="st st--ready">{i:state-ready}Completed</span></td><td class="r num">9</td><td>MTP × 2 <span class="delta-up num">(+7.4 %)</span></td><td class="r"><a class="btn btn--sm" href="#results">Viewing</a></td></tr>
+              <tr><td>2 Dec 23:40</td><td>Throughput / batch</td><td><span class="st st--ready">{i:state-ready}Completed</span></td><td class="r num">11</td><td>Max sequences 32 <span class="delta-up num">(+9.1 %)</span></td><td class="r"><a class="btn btn--sm" href="#results">View</a></td></tr>
+              <tr><td>30 Nov 21:05</td><td>Interactive chat</td><td><span class="st st--idle">{i:state-stopped}Cancelled</span></td><td class="r num">4 of 9</td><td class="muted">none: cancelled at candidate 5</td><td class="r"><a class="btn btn--sm" href="#results">View</a></td></tr>
+              <tr><td>28 Nov 20:00</td><td>Single user <span class="muted small">(older goal name)</span></td><td><span class="st st--failed">{i:state-failed}Failed</span></td><td class="r num">1 of 8</td><td class="muted">none: baseline did not start</td><td class="r"><a class="btn btn--sm" href="#results">View</a></td></tr>
+            </tbody>
+          </table></div>
+        </section>
+      </div>
+    </section>
+  </div>
+
+  <dialog class="dlg" id="dlg-apply" aria-labelledby="dlg-apply-t">
+    <header><h2 id="dlg-apply-t">Apply MTP × 2 to example-8b-instruct?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+    <div class="db">
+      <p style="margin:0">The setting is saved. example-8b is running, so it needs a restart to use it:</p>
+      <ul class="mono small" style="margin:0;padding-left:18px"><li>Num speculative tokens: 1 → 2</li></ul>
+      <div class="fitcheck ok">{i:state-ready}<div>Fits: needs 24.0 GiB, 38.2 GiB free on node-a, counting the memory this model releases.</div></div>
+      <p class="muted small" style="margin:0">Restart now: clients get 503 for about 3 min. Later: the settings stay saved and the model shows "Restart pending" until it restarts.</p>
+    </div>
+    <footer><button class="btn" data-close>Later</button><button class="btn btn--primary" data-close>Save and restart now</button></footer>
+  </dialog>
+
+  <div class="annos" style="margin-top:16px"><p class="anno"><b>WHY</b> The latest outcome is first; today it sits below the setup form (ModelTune.razor:281). The plan, scoring and candidate count are listed openly; today they hide in a collapse with a second collapse inside (ModelTune.razor:113, :238). Noisy reasons and failure output are printed in the row instead of a tooltip or nested details (ModelTune.razor:663, :740). Status words are labels, not the raw enum (ModelTune.razor:286, :379). View focuses the result (ModelTune.razor:382). "FULL_AND_PIECEWISE" keeps its name but gets a plain explanation (ModelTune.razor:463).</p></div>
+</div>

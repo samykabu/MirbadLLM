@@ -1,0 +1,189 @@
+<!-- page: example-8b-instruct · Overview | serve | models | app | example-8b-instruct -->
+<style>
+/* model only: four charts, two by two in the height that is left; one under the other on a phone (layout only) */
+.md-charts { flex: 1 1 0; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); min-height: 176px; }
+@media (max-width: 760px) { .md-charts { flex: none; grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-auto-rows: 96px; } }
+</style>
+<div class="page">
+  <div class="row"><div class="aid"><b>Review aid · model state</b>
+    <div class="seg" data-seg="mst" role="group" aria-label="Model state">
+      <button data-pane="ready" aria-pressed="true">Ready</button><button data-pane="pending">Pending</button><button data-pane="job">Job</button><button data-pane="stalled">Stalled</button><button data-pane="moving">Moving</button><button data-pane="starting">Starting</button><button data-pane="stopping">Stopping</button><button data-pane="stopped">Stopped</button><button data-pane="queued">Queued</button><button data-pane="unplaced">Not placed</button><button data-pane="loading">Loading</button><button data-pane="notfound">Not found</button>
+    </div></div>
+    <div class="aid"><b>variant</b>
+    <div class="seg" data-seg="mv" role="group" aria-label="Variant"><button data-pane="usual" aria-pressed="true">Usual</button><button data-pane="new">New</button><button data-pane="nomove">No moves</button></div></div></div>
+
+  <div data-pane-of="mst" data-value="ready pending job stalled moving starting stopping stopped queued unplaced">
+  {inc:model-head-8b|overview}
+  </div>
+
+  <div class="g g--fill" data-pane-of="mst" data-value="ready pending job stalled moving starting stopping stopped queued unplaced">
+    <section class="card s5" aria-label="Live figures">
+      <div class="ch"><h2>Live</h2><span class="note">this model on node-a</span>
+        <div class="btns"><div class="seg" role="group" aria-label="Chart window"><button data-toggle aria-pressed="false">5 min</button><button data-toggle aria-pressed="true">15 min</button><button data-toggle aria-pressed="false">60 min</button></div></div></div>
+      <!-- Ready: figures and charts -->
+      <div class="cb" data-pane-of="mst" data-value="ready pending job stalled moving">
+        <div class="callout callout--warn" data-pane-of="mst" data-value="stalled" hidden>{i:warning}<div class="ct">Stalled: 3 running, no tokens for 5 min</div><div class="cb why">Its health check still passes. A crawl reads "Slow: 3.2 tokens/s for 5 min".</div><div class="btns"><button class="btn btn--sm" data-dialog="dlg-restart">Restart…</button><a class="btn btn--sm" href="model-logs.html">Log</a></div></div>
+        <div class="figs" style="--n:5">
+          <div class="kpi"><span class="k">Speed</span><span class="v amber">48.2<small>tok/s</small></span><span class="d">31.0 per stream</span></div>
+          <div class="kpi"><span class="k">In flight</span><span class="v">3<small>run</small> 0<small>wait</small></span><span class="d">of 16 at once</span></div>
+          <div class="kpi"><span class="k">First token</span><span class="v">0.42<small>s p95</small></span><span class="d">p50 0.18 s</span></div>
+          <div class="kpi"><span class="k">KV cache</span><span class="v">31<small>% in use</small></span><span class="d">prefix hit 64 %</span></div>
+          <div class="kpi"><span class="k">Failed</span><span class="v ok">0.4<small>%</small></span><span class="d">50 of 12,408</span></div>
+        </div>
+        <div class="g md-charts">
+          <figure class="stack" style="margin:0;gap:4px"><figcaption class="h3">Generation · tok/s</figcaption>
+            <div class="plot"><div class="ax"><span>60</span><span>30</span><span>0</span></div>
+              <svg class="chart" viewBox="0 0 400 100" preserveAspectRatio="none" role="img" aria-label="Generation between 38 and 55 tokens per second over 15 minutes"><line class="gl" x1="0" y1="1" x2="400" y2="1"/><line class="gl" x1="0" y1="50" x2="400" y2="50"/><line class="gl" x1="0" y1="99" x2="400" y2="99"/><path class="a1" d="M0 50 L44 46 L88 52 L132 40 L176 44 L220 33 L264 38 L308 30 L352 36 L400 34 L400 100 L0 100Z"/><path class="s1" d="M0 50 L44 46 L88 52 L132 40 L176 44 L220 33 L264 38 L308 30 L352 36 L400 34"/></svg>
+              <div class="xa"><span>−15 min</span><span>now</span></div></div></figure>
+          <figure class="stack" style="margin:0;gap:4px"><figcaption class="h3">First token · s <span class="muted" style="text-transform:none;letter-spacing:0">solid p95, dashed p50</span></figcaption>
+            <div class="plot"><div class="ax"><span>1.0</span><span>0.5</span><span>0</span></div>
+              <svg class="chart" viewBox="0 0 400 100" preserveAspectRatio="none" role="img" aria-label="First token p95 between 0.3 and 0.5 seconds, p50 near 0.18"><line class="gl" x1="0" y1="1" x2="400" y2="1"/><line class="gl" x1="0" y1="50" x2="400" y2="50"/><line class="gl" x1="0" y1="99" x2="400" y2="99"/><path class="s1" d="M0 58 L44 56 L88 62 L132 54 L176 57 L220 51 L264 59 L308 53 L352 56 L400 58"/><path class="s2 dash" d="M0 82 L44 81 L88 83 L132 80 L176 82 L220 79 L264 82 L308 80 L352 81 L400 82"/></svg>
+              <div class="xa"><span>−15 min</span><span>now</span></div></div></figure>
+          <figure class="stack" style="margin:0;gap:4px"><figcaption class="h3">Requests <span class="muted" style="text-transform:none;letter-spacing:0">solid running, dashed waiting</span></figcaption>
+            <div class="plot"><div class="ax"><span>8</span><span>4</span><span>0</span></div>
+              <svg class="chart" viewBox="0 0 400 100" preserveAspectRatio="none" role="img" aria-label="1 to 5 requests running, none waiting"><line class="gl" x1="0" y1="1" x2="400" y2="1"/><line class="gl" x1="0" y1="50" x2="400" y2="50"/><line class="gl" x1="0" y1="99" x2="400" y2="99"/><path class="s1" d="M0 74 L44 62 L88 80 L132 50 L176 64 L220 36 L264 58 L308 46 L352 62 L400 62"/><path class="s2 dash" d="M0 98 L400 98"/></svg>
+              <div class="xa"><span>−15 min</span><span>now</span></div></div></figure>
+          <figure class="stack" style="margin:0;gap:4px"><figcaption class="h3">KV cache in use · %</figcaption>
+            <div class="plot"><div class="ax"><span>100</span><span>50</span><span>0</span></div>
+              <svg class="chart" viewBox="0 0 400 100" preserveAspectRatio="none" role="img" aria-label="KV cache between 20 and 40 percent"><line class="gl" x1="0" y1="1" x2="400" y2="1"/><line class="gl" x1="0" y1="50" x2="400" y2="50"/><line class="gl" x1="0" y1="99" x2="400" y2="99"/><path class="s1" d="M0 78 L44 76 L88 80 L132 70 L176 73 L220 64 L264 68 L308 62 L352 70 L400 69"/></svg>
+              <div class="xa"><span>−15 min</span><span>now</span></div></div></figure>
+        </div>
+      </div>
+      <!-- not Ready: the state note takes the place of the figures -->
+      <div class="cb" data-pane-of="mst" data-value="starting stopping stopped queued unplaced" hidden>
+        <div class="empty" data-pane-of="mst" data-value="starting" hidden>{i:state-starting}<h3>Loading weights and compiling kernels</h3><p>vLLM usually takes 2–5 min; the last start of this model took 2:48. llama.cpp and MLX models start in seconds. Live figures appear when the model is Ready. After a crash this line reads "Crashed, restarting (attempt 2 of 3)".</p><div class="btns"><a class="btn btn--sm" href="model-logs.html">{i:logs}Follow the log</a></div></div>
+        <div class="empty" data-pane-of="mst" data-value="stopping" hidden>{i:state-stopping}<h3>Stopping and releasing its memory</h3><p>Requests in flight get up to 30 s to finish. 24.0 GiB returns to node-a when it reads Stopped.</p></div>
+        <div class="stack grow" data-pane-of="mst" data-value="stopped" hidden>
+          <div class="callout callout--bad" role="alert">{i:state-failed}<div class="ct">Shown after a refused start: couldn't start example-8b-instruct, a restore is running on it</div><div class="cb why">Wait for the restore to finish; the Backup page shows its progress. A stop that fails is reported here in the same way.</div><div class="btns"><a class="btn btn--sm" href="backup.html">Backup</a></div></div>
+          <div class="empty">{i:state-stopped}<h3>Not running</h3><p>Start it from the header. Live figures appear while the model is Ready; the request counts of the last run are kept until the controller restarts.</p></div></div>
+        <div class="empty" data-pane-of="mst" data-value="queued" hidden>{i:clock}<h3>Start queued behind example-planner-3b</h3><p>Two models loading on node-a at the same time can both fail, so starts on one node run one after the other. This one begins when example-planner-3b is Ready, about 2 min from now.</p><div class="btns"><button class="btn btn--sm" data-toast="Queued start of example-8b-instruct cancelled. It stays Stopped.">Cancel the queued start</button></div></div>
+        <div class="empty" data-pane-of="mst" data-value="unplaced" hidden>{i:info}<h3>On no node, so it can't start or serve</h3><p>Its settings, results and files are kept. Place it on a node to run it.</p><div class="btns"><button class="btn btn--sm" data-dialog="dlg-move">{i:arrow-right}Place on a node…</button></div></div>
+      </div>
+      <div class="cf"><span>Failed and requests: router count since the controller started (2 d 4 h). A dash: not reported (MLX never; SGLang after a restart, if it started before metrics were on).</span></div>
+    </section>
+
+    <section class="card s4" aria-label="Configuration">
+      <div class="ch"><h2>Configuration</h2><span class="note">as running</span><div class="btns"><a class="btn btn--sm" href="model-settings.html">{i:edit}Change</a></div></div>
+      <div class="cb">
+        <dl class="kv">
+          <dt>Served name</dt><dd><span class="mono">example-8b-instruct</span> <button class="btn btn--sm btn--ghost" type="button" data-copy>Copy</button></dd>
+          <dt>Node</dt><dd><a href="operate.html">node-a</a> · NVIDIA GB10 · Ubuntu 24.04 LTS arm64</dd>
+          <dt>GPUs</dt><dd>unified memory, no GPU choice <span class="muted small">(node-a's report)</span></dd>
+          <dt>Runtime</dt><dd>vLLM 0.11.2 · node default image</dd>
+          <dt>Source</dt><dd class="mono">owner/Example-8B-Instruct @ main</dd>
+          <dt>On demand</dt><dd>Always on · may not be stopped to make room</dd>
+          <dt>Tags</dt><dd><span class="tags"><span class="tag">chat</span><span class="tag">reasoning</span><span class="tag">tool calling</span></span></dd>
+        </dl>
+        <dl class="kv kv--2">
+          <dt>Budget</dt><dd class="num">24.0 GiB</dd><dt>Used at start</dt><dd class="num">21.3 GiB</dd>
+          <dt>Context</dt><dd class="num">32,768 tok</dd><dt>At once</dt><dd class="num">16 requests</dd>
+          <dt>KV cache</dt><dd>FP8 · prefix on</dd><dt>Speculative</dt><dd>MTP × 1</dd>
+          <dt>Parsers</dt><dd class="mono">qwen3_coder</dd><dt>Reasoning</dt><dd class="mono">qwen3</dd>
+        </dl>
+      </div>
+      <div class="cf"><span data-pane-of="mst" data-value="ready job stalled moving starting stopping stopped queued unplaced">No saved change waits for a restart.</span>
+        <span data-pane-of="mst" data-value="pending" hidden><b class="warn-t">2 changes wait:</b> Context, Speculative</span>
+        <div class="btns" data-pane-of="mst" data-value="pending" hidden><button class="btn btn--sm" data-dialog="dlg-head-apply">Apply…</button></div></div>
+    </section>
+
+    <section class="card s3" aria-label="Capabilities">
+      <div class="ch"><h2>Capabilities</h2><span class="note" data-pane-of="mv" data-value="usual nomove">tagged chat · checked 10:14</span><span class="note" data-pane-of="mv" data-value="new" hidden>tagged chat · not checked yet</span></div>
+      <div class="cb cb--flush">
+        <div data-pane-of="mv" data-value="usual nomove"><table class="tbl tbl--nw">
+          <thead><tr><th>Task</th><th>State · result</th><th class="r">When <small>by</small></th></tr></thead>
+          <tbody>
+            <tr><td>Chat</td><td><span class="st st--ready">{i:state-ready}Works</span><span class="sub">replied</span></td><td class="r txt small">8 Dec<span class="sub">auto 1/3</span></td></tr>
+            <tr><td>Tool calling</td><td><span class="st st--ready">{i:state-ready}Works</span><span class="sub">3 of 3 valid</span></td><td class="r txt small">8 Dec<span class="sub">auto 1/3</span></td></tr>
+            <tr><td>Coding exercise<span class="sub">was Failed before</span></td><td><span class="st st--ready">{i:state-ready}Works</span><span class="sub">8 of 8 answers</span></td><td class="r txt small">8 Dec<span class="sub">by hand</span></td></tr>
+            <tr><td>Vision (PNG)</td><td><span class="st st--idle">{i:state-stopped}Not offered</span></td><td class="r txt muted small">—</td></tr>
+            <tr><td>Vision (JPEG)</td><td><span class="st st--idle">{i:state-stopped}Not offered</span></td><td class="r txt muted small">—</td></tr>
+            <tr><td>Embedding</td><td><span class="st st--idle">{i:state-stopped}Not offered</span></td><td class="r txt muted small">—</td></tr>
+            <tr><td>Reranking</td><td><span class="st st--idle">{i:state-stopped}Not offered</span></td><td class="r txt muted small">—</td></tr>
+          </tbody>
+        </table></div>
+        <div data-pane-of="mv" data-value="new" hidden><table class="tbl tbl--nw">
+          <thead><tr><th>Task</th><th>State · result</th><th class="r">When <small>by</small></th></tr></thead>
+          <tbody>
+            <tr><td>Chat</td><td><span class="st st--idle">{i:info}Not checked</span><span class="sub">auto pending 0/3</span></td><td class="r txt muted small">14:20<span class="sub">next try</span></td></tr>
+            <tr><td>Tool calling</td><td><span class="st st--idle">{i:info}Not checked</span><span class="sub">auto pending 0/3</span></td><td class="r txt muted small">14:20<span class="sub">next try</span></td></tr>
+            <tr><td>Coding exercise</td><td><span class="st st--idle">{i:info}Not checked</span><span class="sub">auto waits for Ready</span></td><td class="r txt muted small">—</td></tr>
+            <tr><td>Vision (PNG)</td><td><span class="st st--idle">{i:state-stopped}Not offered</span></td><td class="r txt muted small">—</td></tr>
+            <tr><td>Vision (JPEG)</td><td><span class="st st--idle">{i:state-stopped}Not offered</span></td><td class="r txt muted small">—</td></tr>
+            <tr><td>Embedding</td><td><span class="st st--idle">{i:state-stopped}Not offered</span></td><td class="r txt muted small">—</td></tr>
+            <tr><td>Reranking</td><td><span class="st st--idle">{i:state-stopped}Not offered</span></td><td class="r txt muted small">—</td></tr>
+          </tbody>
+        </table></div>
+      </div>
+      <div class="cf"><span data-pane-of="mst" data-value="ready pending job stalled moving">Not offered = not tagged</span>
+        <span class="why-off" id="why-cap" data-pane-of="mst" data-value="starting stopping stopped queued unplaced" hidden>Start the model to check</span>
+        <div class="btns">
+          <div class="menu" data-pane-of="mst" data-value="ready pending job stalled moving"><button class="btn btn--sm" type="button" aria-expanded="false">{i:refresh}Check…</button>
+            <div class="pop"><button type="button" data-toast="Checking chat on example-8b-instruct… Works. The other checks are off while one runs.">Check chat support</button><button type="button" data-toast="Checking tool calling… Works, 3 of 3 calls valid.">Check tool calling support</button><button type="button" data-toast="Checking the coding exercise… Works, 8 of 8 answers.">Check coding exercise support</button><button type="button" data-toast="Checking vision (PNG)… Not offered: the model answered that it cannot read images.">Check vision (PNG) support</button><button type="button" data-toast="Checking vision (JPEG)… Not offered: the model answered that it cannot read images.">Check vision (JPEG) support</button><button type="button" data-toast="Not checked: enable admin login to run a capability check." data-toast-kind="warn">Check embedding support</button><button type="button" data-toast="The check could not be saved. Reopen the model and try again." data-toast-kind="bad">Check reranking support</button></div></div>
+          <button class="btn btn--sm" type="button" disabled aria-describedby="why-cap" data-pane-of="mst" data-value="starting stopping stopped queued unplaced" hidden>{i:refresh}Check…</button></div></div>
+    </section>
+  </div>
+
+  <div class="g" data-pane-of="mst" data-value="ready pending job stalled moving starting stopping stopped queued unplaced">
+    <section class="card s5" aria-label="Last benchmark">
+      <div class="ch"><h2>Last benchmark</h2><span class="note" data-pane-of="mv" data-value="usual nomove">settings as now</span>
+        <div class="btns" data-pane-of="mv" data-value="usual nomove"><a class="btn btn--sm" href="model-benchmark.html">12 runs</a><a class="btn btn--sm" href="evidence.html">3 scenario jobs</a><a class="btn btn--sm" href="saved-runs.html">13 saved runs</a></div>
+        <div class="btns" data-pane-of="mv" data-value="new" hidden><a class="btn btn--sm" href="model-benchmark.html">Go to Benchmark</a></div></div>
+      <div class="cb cb--flush" data-pane-of="mv" data-value="usual nomove">
+        <table class="tbl tbl--nw">
+          <thead><tr><th>Run</th><th class="r">1 client <small>tok/s</small></th><th class="r">16 clients <small>total tok/s</small></th><th class="r">First token <small>p95 s, 16 clients</small></th><th class="r">Answers <small>correct</small></th><th>Noise</th></tr></thead>
+          <tbody><tr><td><a href="model-benchmark.html">9 Dec 21:40</a><span class="sub">Interactive chat</span></td><td class="r">48.2</td><td class="r">612</td><td class="r">0.84</td><td class="r">8 of 8</td><td><span class="st st--ready">{i:state-ready}Quiet</span></td></tr></tbody>
+        </table>
+      </div>
+      <div class="cb" data-pane-of="mv" data-value="new" hidden><p style="margin:0" class="muted">No benchmark yet. A run measures the current settings without restarting the model; it needs the model Ready. No scenario job or saved run names this model yet.</p></div>
+    </section>
+    <section class="card s4" aria-label="Tuning result">
+      <div class="ch"><h2>Tuning</h2><span class="st st--ready" data-pane-of="mv" data-value="usual nomove">{i:trophy}Faster setting found</span>
+        <div class="btns" data-pane-of="mv" data-value="usual nomove"><a class="btn btn--sm btn--primary" href="model-tune.html">Review and apply</a></div>
+        <div class="btns" data-pane-of="mv" data-value="new" hidden><a class="btn btn--sm" href="model-tune.html">Open Tune</a></div></div>
+      <div class="cb">
+        <p style="margin:0" data-pane-of="mv" data-value="usual nomove"><b>MTP × 2 is 7.4 % faster</b> for Interactive chat. <span class="muted">Measured 9 Dec 22:10 on node-a. Saved, not applied. Applying restarts the model: about 3 min of 503.</span></p>
+        <p style="margin:0" class="muted" data-pane-of="mv" data-value="new" hidden>No tuning run yet.</p>
+      </div>
+    </section>
+    <section class="card s3" id="placement" aria-label="Placement" data-pane-of="mv" data-value="usual new">
+      <div class="ch"><h2>Placement</h2>
+        <div class="btns" data-pane-of="mst" data-value="ready pending stalled starting stopping stopped queued"><button class="btn btn--sm" data-dialog="dlg-move">{i:arrow-right}Move…</button><button class="btn btn--sm" data-dialog="dlg-unplace">Unplace…</button></div>
+        <div class="btns" data-pane-of="mst" data-value="moving" hidden><button class="btn btn--sm" data-dialog="dlg-move">View progress</button></div>
+        <div class="btns" data-pane-of="mst" data-value="unplaced" hidden><button class="btn btn--sm" data-dialog="dlg-move">{i:arrow-right}Place…</button></div>
+        <span class="why-off" data-pane-of="mst" data-value="job" hidden>Move and Unplace are off during the job</span></div>
+      <div class="cb">
+        <dl class="kv" data-pane-of="mst" data-value="ready pending job stalled starting stopping stopped queued"><dt>Runs on</dt><dd><a href="operate.html">node-a</a> since 8 Dec</dd><dt>During jobs</dt><dd>API pauses with node-a · <a href="model-settings.html#g-server">change</a></dd></dl>
+        <dl class="kv" data-pane-of="mst" data-value="moving" hidden role="status"><dt>Moving to</dt><dd><a href="operate.html">node-c</a> · <span class="st st--busy">{i:state-starting}copying 6.1 of 15.9 GiB</span></dd><dt>Until then</dt><dd>still serving on node-a</dd></dl>
+        <p class="small muted" style="margin:0" data-pane-of="mst" data-value="unplaced" hidden>On no node. Its files stay on node-a, where it ran last.</p>
+      </div>
+    </section>
+    <section class="card s3" aria-label="Placement, moves not available" data-pane-of="mv" data-value="nomove" hidden>
+      <div class="ch"><h2>Placement</h2></div>
+      <div class="cb">
+        <dl class="kv"><dt>Runs on</dt><dd><a href="operate.html">node-a</a> since 8 Dec</dd></dl>
+        <p class="small muted" style="margin:0">Moves are not available on this master: no Move, Place or Unplace.</p>
+      </div>
+    </section>
+  </div>
+
+  <!-- LOADING: the frame of the page with its parts marked busy (today nothing renders until the model is read) -->
+  <div class="g g--fill" data-pane-of="mst" data-value="loading" hidden>
+    <section class="card s12" aria-label="Model, loading" aria-busy="true">
+      <div class="ch"><h2>example-8b</h2><span class="note">Reading the model, its state and its node…</span></div>
+      <div class="cb"><span class="skel" style="width:30%"></span><span class="skel"></span><span class="skel" style="width:80%"></span><span class="skel"></span><span class="skel" style="width:55%"></span></div>
+    </section>
+  </div>
+
+  <!-- NOT FOUND -->
+  <div class="g g--fill" data-pane-of="mst" data-value="notfound" hidden>
+    <section class="card s12" aria-label="Model not found">
+      <div class="cb"><div class="empty">{i:search}<h3>No model called "example-8b"</h3><p>It may have been deleted. Pick a model from the list, or add it again.</p>
+        <div class="btns"><a class="btn btn--primary" href="serve.html">Go to Models</a><a class="btn" href="model-new.html">{i:plus}Add model</a></div></div></div>
+    </section>
+  </div>
+
+  <div class="annos">
+    <p class="anno"><b>FROM B</b> The 380 px model list beside the page is replaced by the switcher on the model's name (one click, grouped by state, same rows). The page gets the full width, so Live, Configuration, Capabilities and Placement share one row with one top edge and one height, and the page fits the window (B: 1,395 px at 1366). B drew the Ready model only; the review aid adds the states the source has: restart pending with Apply, a job holding the model, stalled, moving, starting, stopping, stopped with a refused start, queued start, not placed, loading and not found. Each one changes the header, the Live card and the cards that depend on it, and nothing is added under the page. Against B this page also lists all seven capability tasks with their result and who ran the check ("auto 1/3" is the automatic check, attempt 1 of 3; "by hand" is the Check button), folds "Results for this model" into three links on Last benchmark so the run count is printed once, and moves Placement to the bottom row. The second review aid shows a model that was just added (nothing checked, measured or tuned yet) and a master with no move service. Runtime variants of Configuration: SGLang, NIM, TensorFold and Basalt show Image and Extra args in place of "At once"; Basalt adds Pack. On a one-node fleet the Placement card is not shown, as today.</p>
+    <p class="anno"><b>FIXES</b> MO-17, D-12, XC-13 capabilities are a compact table with state words, the result and the check time in separate columns, on the kit's card. MO-29 a capability the model never claimed reads "Not offered", not "Failed". MO-18 the GPU line comes from the node's report. MO-19 loading has a state. MO-21, D-17 Apply shows what was sent and turns Later and Restart now off (Apply dialog, "Sent"). MO-20 the model id uses the accent text token. NAV-04 scenario results are linked from the model. XC-08 each figure once. XC-03 Stop, Restart, Move, Unplace and Delete ask first. XC-04 a refused start or stop is reported on the page where it was pressed. XC-06 every control that is off says why beside it.</p>
+  </div>
+</div>

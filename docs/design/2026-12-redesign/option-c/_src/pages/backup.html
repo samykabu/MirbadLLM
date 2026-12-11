@@ -1,0 +1,308 @@
+<!-- page: Backups | operate | backup | app | -->
+<style>
+/* backup: the files table shows 4 rows in a 768 px window and 10 from 1700 px wide (layout only) */
+@media (max-width: 1699px) { .bk-w { display: none; } }
+@media (min-width: 1700px) { .bk-n { display: none; } }
+.bk-kind button { height: 24px; } /* the destination choice sits in the card header without making it taller */
+</style>
+<div class="page">
+  <div class="pagehead">
+    <h1>Backups</h1>
+    <div class="aid"><b>Review aid · state</b>
+      <div class="seg" data-seg="st" role="group" aria-label="Screen state">
+        <button data-pane="normal" aria-pressed="true">Normal</button><button data-pane="blocked">Blocked</button><button data-pane="off">Off</button><button data-pane="running">Running</button><button data-pane="failed">Failed</button><button data-pane="empty">No files</button><button data-pane="checking">Checking</button><button data-pane="noagent">No agent</button><button data-pane="nologin">No login</button>
+      </div>
+      <button class="btn btn--sm btn--ghost" type="button" data-dialog="dlg-setup-all">All 9 setup items</button></div>
+    <div class="btns" data-pane-of="st" data-value="normal failed empty checking noagent nologin">
+      <a class="btn" href="restore.html">{i:upload}Restore…</a>
+      <button class="btn" type="button" data-dialog="dlg-download">{i:download}Download a copy…</button>
+      <button class="btn btn--primary" type="button" data-toast="Backup written: mirbadllm-backup-node-a-20261210-141502.json, 2.4 MB, no secrets. It is first in the list.">{i:archive}Back up now</button>
+    </div>
+    <div class="btns" data-pane-of="st" data-value="off" hidden>
+      <span class="why-off" id="why-bk-off">Off: no backup folder is configured. See Setup.</span>
+      <a class="btn" href="restore.html">{i:upload}Restore…</a>
+      <button class="btn" type="button" data-dialog="dlg-download">{i:download}Download a copy…</button>
+      <button class="btn btn--primary" type="button" disabled aria-describedby="why-bk-off">{i:archive}Back up now</button>
+    </div>
+    <div class="btns" data-pane-of="st" data-value="blocked" hidden>
+      <span class="why-off" id="why-bk-blocked">Off: MirbadLLM cannot write to the backup folder. See Setup.</span>
+      <a class="btn" href="restore.html">{i:upload}Restore…</a>
+      <button class="btn" type="button" data-dialog="dlg-download">{i:download}Download a copy…</button>
+      <button class="btn btn--primary" type="button" disabled aria-describedby="why-bk-blocked">{i:archive}Back up now</button>
+    </div>
+    <div class="btns" data-pane-of="st" data-value="running" hidden>
+      <span class="why-off" id="why-bk-running">A backup is being written</span>
+      <a class="btn" href="restore.html">{i:upload}Restore…</a>
+      <button class="btn btn--primary" type="button" disabled aria-describedby="why-bk-running">{i:state-starting}Backing up…</button>
+    </div>
+  </div>
+
+  <section class="kpis" aria-label="Backup state">
+    <div class="kpi" data-pane-of="st" data-value="normal checking noagent nologin"><span class="k">Last run</span><span class="v ok">03:00<small>today</small></span><span class="d">Succeeded · 2.4 MB</span></div>
+    <div class="kpi" data-pane-of="st" data-value="blocked" hidden><span class="k">Last run</span><span class="v bad">03:00<small>today</small></span><span class="d">Skipped: folder not writable</span></div>
+    <div class="kpi" data-pane-of="st" data-value="running" hidden><span class="k">Running now</span><span class="v warn">0:04<small>elapsed</small></span><span class="d">started by you · 03:00 run succeeded</span></div>
+    <div class="kpi" data-pane-of="st" data-value="failed" hidden><span class="k">Last run</span><span class="v bad">14:02<small>today</small></span><span class="d">Failed: share not mounted</span></div>
+    <div class="kpi" data-pane-of="st" data-value="empty off" hidden><span class="k">Last run</span><span class="v">—</span><span class="d">none since MirbadLLM started</span></div>
+    <div class="kpi" data-pane-of="st" data-value="normal running failed empty checking noagent nologin"><span class="k">Next run</span><span class="v">03:00<small>tomorrow</small></span><span class="d">daily · controller time, UTC</span></div>
+    <div class="kpi" data-pane-of="st" data-value="blocked" hidden><span class="k">Next run</span><span class="v warn">03:00<small>tomorrow</small></span><span class="d">skipped while the folder is not writable</span></div>
+    <div class="kpi" data-pane-of="st" data-value="off" hidden><span class="k">Next run</span><span class="v">—</span><span class="d">scheduled backups are off</span></div>
+    <div class="kpi" data-pane-of="st" data-value="normal blocked running failed checking noagent nologin"><span class="k">Files kept</span><span class="v">14<small>of 14</small></span><span class="d">oldest 27 Nov · 32.6 MB in all</span></div>
+    <div class="kpi" data-pane-of="st" data-value="empty off" hidden><span class="k">Files kept</span><span class="v">0<small>of 14</small></span><span class="d">none written yet</span></div>
+    <div class="kpi" data-pane-of="st" data-value="off" hidden><span class="k">Stored on</span><span class="v">Nowhere</span><span class="d">no backup folder configured</span></div>
+    <div class="kpi" data-pane-of="st" data-value="normal blocked running failed empty checking nologin"><span class="k">Stored on</span><span class="v">SMB share</span><span class="d">//192.0.2.200/<wbr>backups/<wbr>mirbadllm</span></div>
+    <div class="kpi" data-pane-of="st" data-value="noagent" hidden><span class="k">Stored on</span><span class="v">Local disk</span><span class="d">node-a · /srv/mirbadllm/backups</span></div>
+    <div class="kpi"><span class="k">Secrets in files</span><span class="v warn">None</span><span class="d">no scheduled passphrase</span></div>
+  </section>
+
+  <div class="callout callout--bad" data-pane-of="st" data-value="failed" hidden>{i:state-failed}<div class="ct">Back up now failed at 14:02: the share //192.0.2.200/backups is not mounted on node-a</div>
+    <div class="cb why">192.0.2.200 did not answer, so no file was written. The newest good file is today 03:00. Scheduled runs are skipped until the share is back, so nothing lands on the local disk by mistake.</div>
+    <div class="btns"><button class="btn btn--sm" type="button" data-toast="Test failed: 192.0.2.200 did not answer within 10 s." data-toast-kind="bad">{i:plug}Test connection</button><button class="btn btn--sm" type="button" data-toast="Backing up… failed again: the share is not mounted." data-toast-kind="bad">{i:refresh}Try again</button></div></div>
+
+  <div class="g">
+    <section class="card s4" id="schedule" aria-label="Schedule">
+      <div class="ch"><h2>Schedule</h2>
+        <span class="badge badge--ready" data-pane-of="st" data-value="normal running failed empty checking noagent nologin">{i:state-ready}On</span>
+        <span class="badge badge--failed" data-pane-of="st" data-value="blocked" hidden>{i:state-failed}Needs setup</span>
+        <span class="badge badge--idle" data-pane-of="st" data-value="off" hidden>{i:state-stopped}Off</span>
+        <span class="note" data-pane-of="st" data-value="normal running failed empty checking noagent nologin">every day</span>
+        <span class="note" data-pane-of="st" data-value="blocked" hidden>runs are skipped</span>
+        <span class="note" data-pane-of="st" data-value="off" hidden>no backup folder</span></div>
+      <div class="cb">
+        <div class="fields" style="--n:3">
+          <div class="field"><label for="s-at">Daily at</label><input class="input input--num" id="s-at" value="03:00"><span class="hint">HH:mm</span></div>
+          <div class="field"><label for="s-keep">Keep newest</label><input class="input input--num" id="s-keep" value="14"><span class="hint">files</span></div>
+          <div class="field"><label for="s-host">Name in files <span class="help help--r"><button type="button" aria-label="Help: Name in files">i</button><span class="tip">The host name written into each file name and shown on restore. Empty uses the machine name, which is a container id inside Docker.</span></span></label><input class="input mono" id="s-host" value="node-a"><span class="hint">Empty: machine name</span></div>
+          <div class="field w2"><label for="s-pp">Scheduled passphrase</label><input class="input" id="s-pp" type="password" placeholder="Not set" autocomplete="new-password"><span class="hint">Not set: files carry no keys, tokens or CA.</span></div>
+          <div class="field"><span class="lbl">CA</span><label class="check small"><input type="checkbox" checked> <span>Include it</span></label><span class="hint">Needs a passphrase.</span></div>
+        </div>
+      </div>
+      <div class="cf"><span>Controller time. Applies from the next run.</span><div class="btns"><button class="btn btn--sm" type="button" data-toast="Schedule saved: daily at 03:00, keep 14. Next run tomorrow 03:00.">Save schedule</button></div></div>
+    </section>
+
+    <!-- DESTINATION: the form -->
+    <section class="card s8" id="dest" data-pane-of="st" data-value="normal blocked running failed empty nologin" aria-label="Destination">
+      <div class="ch"><h2>Destination</h2>
+        <span class="badge badge--ready" data-pane-of="st" data-value="normal blocked running empty nologin">{i:state-ready}Connected</span>
+        <span class="badge badge--failed" data-pane-of="st" data-value="failed" hidden>{i:state-failed}Not mounted</span>
+        <span class="note" data-pane-of="st" data-value="normal blocked running empty nologin">on node-a · 412 GB free of 1.8 TB</span>
+        <span class="note" data-pane-of="st" data-value="failed" hidden>192.0.2.200 does not answer</span>
+        <div class="btns"><span class="help help--r"><button type="button" aria-label="Help: Where backups go">i</button><span class="tip">node-a's own disk, or a shared folder on a NAS. Files on node-a's disk are lost if node-a is reinstalled. A share is mounted on node-a at /srv/mirbadllm/backups, so the files survive a reinstall.</span></span>
+          <div class="seg bk-kind" data-seg="dest" role="group" aria-label="Where backups go"><button data-pane="local" aria-pressed="false">Local disk</button><button data-pane="smb" aria-pressed="true">SMB share</button><button data-pane="nfs" aria-pressed="false">NFS export</button></div></div></div>
+      <div class="cb">
+        <p class="muted" style="margin:0" data-pane-of="dest" data-value="local" hidden>Backups are written to <code>/srv/mirbadllm/backups</code> on node-a's disk. Reinstalling node-a loses them: keep a copy elsewhere or use a NAS share. Choosing Local disk while a share is connected changes nothing until the share is disconnected.</p>
+        <div class="fields" style="--n:4" data-pane-of="dest" data-value="smb nfs">
+          <div class="field"><label for="b-srv">Server <span class="help"><button type="button" aria-label="Help: Server">i</button><span class="tip">The NAS's IP address or host name. node-a connects to it directly; an IP address avoids depending on DNS when node-a boots. Example: 192.0.2.200</span></span></label><input class="input mono" id="b-srv" value="192.0.2.200"><span class="hint">IP address or host name of the NAS.</span></div>
+          <div class="field" data-pane-of="dest" data-value="smb"><label for="b-sh">Share <span class="help"><button type="button" aria-label="Help: Share">i</button><span class="tip">The shared folder's name on the NAS, without slashes. The user below needs read and write access to it. Example: backups</span></span></label><input class="input mono" id="b-sh" value="backups"><span class="hint">The folder's name, no slashes.</span></div>
+          <div class="field" data-pane-of="dest" data-value="nfs" hidden><label for="b-ex">Export path <span class="help"><button type="button" aria-label="Help: Export path">i</button><span class="tip">The exported path on the NAS. Its NFS permissions must allow node-a's address, and the folder must be writable by uid 1654, the user MirbadLLM runs as. Example: /volume1/backups</span></span></label><input class="input mono is-invalid" id="b-ex" placeholder="/volume1/backups"><span class="err">{i:state-failed}Needed: an absolute path exported to node-a.</span></div>
+          <div class="field"><label for="b-sub">Subfolder <small>optional</small> <span class="help"><button type="button" aria-label="Help: Subfolder">i</button><span class="tip">A folder inside the share that keeps MirbadLLM's files apart from other backups. Only mirbadllm-backup-….json files are ever listed or pruned. Example: mirbadllm</span></span></label><input class="input mono" id="b-sub" value="mirbadllm"><span class="hint">Must already exist on the NAS.</span></div>
+          <div class="field" data-pane-of="dest" data-value="smb"><label for="b-ver">SMB version <span class="help help--r"><button type="button" aria-label="Help: SMB version">i</button><span class="tip">3.0 works with most current NAS. 3.1.1 adds stronger integrity checks; 2.1 is only for old devices. If the test says the version is not supported, try another.</span></span></label><select class="input" id="b-ver"><option>3.1.1</option><option selected>3.0 (default)</option><option>2.1</option></select><span class="hint">3.0 suits most NAS.</span></div>
+          <div class="field" data-pane-of="dest" data-value="nfs" hidden><label for="b-nv">NFS version <span class="help help--r"><button type="button" aria-label="Help: NFS version">i</button><span class="tip">4.1 needs only port 2049 and is the default. Choose 3 if the NAS only offers NFSv3.</span></span></label><select class="input" id="b-nv"><option selected>4.1 (default)</option><option>3</option></select><span class="hint">The NAS must allow node-a's address.</span></div>
+          <div class="field" data-pane-of="dest" data-value="smb"><label for="b-user">Username <span class="help"><button type="button" aria-label="Help: Username">i</button><span class="tip">The NAS user the files are written as. Give MirbadLLM its own NAS account with write access to this one share, so node-a cannot touch anything else on the NAS.</span></span></label><input class="input" id="b-user" value="backup-svc"><span class="hint">Needs write access to this share.</span></div>
+          <div class="field" data-pane-of="dest" data-value="smb"><label for="b-pw">Password <span class="help"><button type="button" aria-label="Help: Password">i</button><span class="tip">Sent to the host agent on node-a, which keeps it in a root-only file. MirbadLLM keeps an encrypted copy only so a backup with a passphrase can carry it. It is never shown again.</span></span></label><input class="input" type="password" id="b-pw" placeholder="Saved" autocomplete="new-password"><span class="hint">Leave empty to keep the saved one.</span></div>
+          <div class="field" data-pane-of="dest" data-value="smb"><label for="b-dom">Domain <small>optional</small> <span class="help"><button type="button" aria-label="Help: Domain">i</button><span class="tip">The Windows or Active Directory domain of the user, if it has one. Example: WORKGROUP</span></span></label><input class="input" id="b-dom"><span class="hint">Empty for a local NAS user.</span></div>
+        </div>
+      </div>
+      <div class="cf" data-pane-of="st" data-value="normal blocked running empty">
+        <span class="result ok" data-pane-of="dest" data-value="smb">{i:state-ready}Test passed 14:03: wrote and deleted a file.</span>
+        <span class="why-off" id="why-dest-nfs" data-pane-of="dest" data-value="nfs" hidden>Test and Save are off: Export path is empty.</span>
+        <span data-pane-of="dest" data-value="local" hidden>The share stays connected until you disconnect it.</span>
+        <div class="btns"><button class="btn btn--sm btn--ghost" type="button" data-dialog="dlg-disconnect">Disconnect the share…</button>
+          <button class="btn btn--sm" type="button" data-pane-of="dest" data-value="smb" data-toast="Test passed: wrote and deleted a test file on //192.0.2.200/backups/mirbadllm. 412 GB free.">{i:plug}Test connection</button><button class="btn btn--sm" type="button" data-pane-of="dest" data-value="smb" data-dialog="dlg-savedest">Save destination…</button>
+          <button class="btn btn--sm" type="button" data-pane-of="dest" data-value="nfs" hidden disabled aria-describedby="why-dest-nfs">{i:plug}Test connection</button><button class="btn btn--sm" type="button" data-pane-of="dest" data-value="nfs" hidden disabled aria-describedby="why-dest-nfs">Save destination…</button></div></div>
+      <div class="cf" data-pane-of="st" data-value="failed" hidden>
+        <span class="result bad">{i:state-failed}Test failed 14:03: 192.0.2.200 did not answer. Is the NAS on?</span>
+        <div class="btns"><button class="btn btn--sm btn--ghost" type="button" data-dialog="dlg-disconnect">Disconnect the share…</button><button class="btn btn--sm" type="button" data-toast="Test failed: 192.0.2.200 did not answer within 10 s." data-toast-kind="bad">{i:plug}Test connection</button><button class="btn btn--sm" type="button" data-dialog="dlg-savedest">Save destination…</button></div></div>
+      <div class="cf" data-pane-of="st" data-value="nologin" hidden>
+        <span class="why-off" id="why-dest-login">Save and Disconnect need the admin login: set <code>MirbadLLM__AdminPassword</code>, restart MirbadLLM. <a href="#" data-toast="Opens docs/configuration.md in a new tab">Docs</a></span>
+        <div class="btns"><button class="btn btn--sm btn--ghost" type="button" disabled aria-describedby="why-dest-login">Disconnect the share…</button><button class="btn btn--sm" type="button" data-toast="Test passed: wrote and deleted a test file. 412 GB free.">{i:plug}Test connection</button><button class="btn btn--sm" type="button" disabled aria-describedby="why-dest-login">Save destination…</button></div></div>
+    </section>
+    <!-- DESTINATION: being read -->
+    <section class="card s8" data-pane-of="st" data-value="checking" hidden aria-label="Destination, checking" aria-busy="true">
+      <div class="ch"><h2>Destination</h2><span class="note">Checking where backups go…</span></div>
+      <div class="cb"><span class="skel" style="width:40%"></span><span class="skel"></span><span class="skel" style="width:70%"></span></div>
+    </section>
+    <!-- DESTINATION: no host agent on the controller's node -->
+    <section class="card s8" data-pane-of="st" data-value="noagent" hidden aria-label="Destination, local disk only">
+      <div class="ch"><h2>Destination</h2><span class="badge badge--idle">{i:server}Local disk</span><span class="note">a NAS share cannot be set up on node-a yet</span></div>
+      <div class="cb"><div class="callout callout--info">{i:info}<div class="ct">Backups stay on node-a's own disk</div>
+        <div class="cb why">They are lost if node-a is reinstalled. To write them to a NAS, install or update the host agent on node-a, then come back here: <code>sudo bash deploy/hostd/install-hostd.sh</code></div>
+        <div class="btns"><a class="btn btn--sm" href="#" data-toast="Opens docs/host-services.md in a new tab">Docs: the host agent</a><button class="btn btn--sm" type="button" data-copy>Copy command</button></div></div></div>
+      <div class="cf"><span>Until then, use Download a copy to keep a file somewhere else.</span></div>
+    </section>
+    <!-- DESTINATION: no backup folder configured -->
+    <section class="card s8" data-pane-of="st" data-value="off" hidden aria-label="Destination, not configured">
+      <div class="ch"><h2>Destination</h2><span class="badge badge--idle">{i:state-stopped}Off</span><span class="note">MirbadLLM has no backup folder</span></div>
+      <div class="cb"><div class="callout callout--warn">{i:warning}<div class="ct">Scheduled backups are off: no backup folder is configured</div>
+        <div class="cb why">Set <code>MirbadLLM:Backup:Directory</code> (the <code>MIRBADLLM_BACKUPS</code> mount in <code>deploy/.env</code>) and restart MirbadLLM. The schedule and a NAS share can be set after that. Download a copy works now.</div>
+        <div class="btns"><a class="btn btn--sm" href="#" data-toast="Opens docs/configuration.md in a new tab">Docs: configuration</a><button class="btn btn--sm" type="button" data-dialog="dlg-download">{i:download}Download a copy…</button></div></div></div>
+      <div class="cf"><span>The schedule on the left is kept and starts with the first run after the restart.</span></div>
+    </section>
+  </div>
+
+  <div class="g g--fill">
+    <!-- FILES -->
+    <section class="card s8" id="files" data-pane-of="st" data-value="normal blocked running failed checking noagent nologin" aria-label="Backup files">
+      <div class="ch"><h2>Backup files</h2><span class="note">14 · newest first</span></div>
+      <div class="cb cb--flush tbl-wrap">
+        <table class="tbl tbl--nw">
+          <thead><tr><th>File</th><th class="p2">Created <small>UTC</small></th><th class="r p2">Size <small>MB</small></th><th class="p2">Secrets</th><th class="r">Actions</th></tr></thead>
+          <tbody>
+            <tr><td class="mono small">mirbadllm-backup-node-a-20261210-030000.json</td><td class="p2">10 Dec 03:00</td><td class="r p2">2.4</td><td class="p2 small">None</td><td class="act"><div class="btns"><a class="btn btn--sm" href="#" data-toast="Download started: mirbadllm-backup-node-a-20261210-030000.json, 2.4 MB" aria-label="Download mirbadllm-backup-node-a-20261210-030000.json">{i:download}Download</a><a class="btn btn--sm" href="restore.html#rs-file" aria-label="Restore mirbadllm-backup-node-a-20261210-030000.json…">Restore…</a><button class="btn btn--sm btn--danger" type="button" data-dialog="dlg-delfile" aria-label="Delete mirbadllm-backup-node-a-20261210-030000.json…">Delete…</button></div></td></tr>
+            <tr><td class="mono small">mirbadllm-backup-node-a-20261209-030000.json</td><td class="p2">9 Dec 03:00</td><td class="r p2">2.4</td><td class="p2 small">None</td><td class="act"><div class="btns"><a class="btn btn--sm" href="#" data-toast="Download started: mirbadllm-backup-node-a-20261209-030000.json, 2.4 MB" aria-label="Download mirbadllm-backup-node-a-20261209-030000.json">{i:download}Download</a><a class="btn btn--sm" href="restore.html#rs-file" aria-label="Restore mirbadllm-backup-node-a-20261209-030000.json…">Restore…</a><button class="btn btn--sm btn--danger" type="button" data-dialog="dlg-delfile" aria-label="Delete mirbadllm-backup-node-a-20261209-030000.json…">Delete…</button></div></td></tr>
+            <tr><td class="mono small">mirbadllm-backup-node-a-20261208-030000.json</td><td class="p2">8 Dec 03:00</td><td class="r p2">2.3</td><td class="p2 small">None</td><td class="act"><div class="btns"><a class="btn btn--sm" href="#" data-toast="Download started: mirbadllm-backup-node-a-20261208-030000.json, 2.3 MB" aria-label="Download mirbadllm-backup-node-a-20261208-030000.json">{i:download}Download</a><a class="btn btn--sm" href="restore.html#rs-file" aria-label="Restore mirbadllm-backup-node-a-20261208-030000.json…">Restore…</a><button class="btn btn--sm btn--danger" type="button" data-dialog="dlg-delfile" aria-label="Delete mirbadllm-backup-node-a-20261208-030000.json…">Delete…</button></div></td></tr>
+            <tr><td class="mono small">mirbadllm-backup-node-a-20261207-030000.json</td><td class="p2">7 Dec 03:00</td><td class="r p2">2.3</td><td class="p2 small">None</td><td class="act"><div class="btns"><a class="btn btn--sm" href="#" data-toast="Download started: mirbadllm-backup-node-a-20261207-030000.json, 2.3 MB" aria-label="Download mirbadllm-backup-node-a-20261207-030000.json">{i:download}Download</a><a class="btn btn--sm" href="restore.html#rs-file" aria-label="Restore mirbadllm-backup-node-a-20261207-030000.json…">Restore…</a><button class="btn btn--sm btn--danger" type="button" data-dialog="dlg-delfile" aria-label="Delete mirbadllm-backup-node-a-20261207-030000.json…">Delete…</button></div></td></tr>
+            <tr class="bk-w"><td class="mono small">mirbadllm-backup-node-a-20261206-141502.json</td><td class="p2">6 Dec 14:15</td><td class="r p2">2.4</td><td class="p2 small">Keys, tokens, CA</td><td class="act"><div class="btns"><a class="btn btn--sm" href="#" data-toast="Download started: mirbadllm-backup-node-a-20261206-141502.json, 2.4 MB" aria-label="Download mirbadllm-backup-node-a-20261206-141502.json">{i:download}Download</a><a class="btn btn--sm" href="restore.html#rs-file" aria-label="Restore mirbadllm-backup-node-a-20261206-141502.json…">Restore…</a><button class="btn btn--sm btn--danger" type="button" data-dialog="dlg-delfile" aria-label="Delete mirbadllm-backup-node-a-20261206-141502.json…">Delete…</button></div></td></tr>
+            <tr class="bk-w"><td class="mono small">mirbadllm-backup-node-a-20261206-030000.json</td><td class="p2">6 Dec 03:00</td><td class="r p2">2.3</td><td class="p2 small">None</td><td class="act"><div class="btns"><a class="btn btn--sm" href="#" data-toast="Download started: mirbadllm-backup-node-a-20261206-030000.json, 2.3 MB" aria-label="Download mirbadllm-backup-node-a-20261206-030000.json">{i:download}Download</a><a class="btn btn--sm" href="restore.html#rs-file" aria-label="Restore mirbadllm-backup-node-a-20261206-030000.json…">Restore…</a><button class="btn btn--sm btn--danger" type="button" data-dialog="dlg-delfile" aria-label="Delete mirbadllm-backup-node-a-20261206-030000.json…">Delete…</button></div></td></tr>
+            <tr class="bk-w"><td class="mono small">mirbadllm-backup-node-a-20261205-030000.json</td><td class="p2">5 Dec 03:00</td><td class="r p2">2.3</td><td class="p2 small">None</td><td class="act"><div class="btns"><a class="btn btn--sm" href="#" data-toast="Download started: mirbadllm-backup-node-a-20261205-030000.json, 2.3 MB" aria-label="Download mirbadllm-backup-node-a-20261205-030000.json">{i:download}Download</a><a class="btn btn--sm" href="restore.html#rs-file" aria-label="Restore mirbadllm-backup-node-a-20261205-030000.json…">Restore…</a><button class="btn btn--sm btn--danger" type="button" data-dialog="dlg-delfile" aria-label="Delete mirbadllm-backup-node-a-20261205-030000.json…">Delete…</button></div></td></tr>
+            <tr class="bk-w"><td class="mono small">mirbadllm-backup-node-a-20261204-030000.json</td><td class="p2">4 Dec 03:00</td><td class="r p2">2.3</td><td class="p2 small">None</td><td class="act"><div class="btns"><a class="btn btn--sm" href="#" data-toast="Download started: mirbadllm-backup-node-a-20261204-030000.json, 2.3 MB" aria-label="Download mirbadllm-backup-node-a-20261204-030000.json">{i:download}Download</a><a class="btn btn--sm" href="restore.html#rs-file" aria-label="Restore mirbadllm-backup-node-a-20261204-030000.json…">Restore…</a><button class="btn btn--sm btn--danger" type="button" data-dialog="dlg-delfile" aria-label="Delete mirbadllm-backup-node-a-20261204-030000.json…">Delete…</button></div></td></tr>
+            <tr class="bk-w"><td class="mono small">mirbadllm-backup-node-a-20261203-030000.json</td><td class="p2">3 Dec 03:00</td><td class="r p2">2.3</td><td class="p2 small">None</td><td class="act"><div class="btns"><a class="btn btn--sm" href="#" data-toast="Download started: mirbadllm-backup-node-a-20261203-030000.json, 2.3 MB" aria-label="Download mirbadllm-backup-node-a-20261203-030000.json">{i:download}Download</a><a class="btn btn--sm" href="restore.html#rs-file" aria-label="Restore mirbadllm-backup-node-a-20261203-030000.json…">Restore…</a><button class="btn btn--sm btn--danger" type="button" data-dialog="dlg-delfile" aria-label="Delete mirbadllm-backup-node-a-20261203-030000.json…">Delete…</button></div></td></tr>
+            <tr class="bk-w"><td class="mono small">mirbadllm-backup-node-a-20261202-030000.json</td><td class="p2">2 Dec 03:00</td><td class="r p2">2.3</td><td class="p2 small">None</td><td class="act"><div class="btns"><a class="btn btn--sm" href="#" data-toast="Download started: mirbadllm-backup-node-a-20261202-030000.json, 2.3 MB" aria-label="Download mirbadllm-backup-node-a-20261202-030000.json">{i:download}Download</a><a class="btn btn--sm" href="restore.html#rs-file" aria-label="Restore mirbadllm-backup-node-a-20261202-030000.json…">Restore…</a><button class="btn btn--sm btn--danger" type="button" data-dialog="dlg-delfile" aria-label="Delete mirbadllm-backup-node-a-20261202-030000.json…">Delete…</button></div></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="cf">
+        <span>Runs keep the newest 14. Today's file left out 2 scenario runs that were still running.</span>
+        <div class="pager"><span class="bk-n">1–4 of 14</span><span class="bk-w">1–10 of 14</span><label>Rows <select class="input" aria-label="Rows per page"><option>Fit the window</option><option>10</option><option>25</option><option>All</option></select></label><button class="btn btn--sm btn--icon" type="button" aria-label="Next page" data-toast="Shows the next page of the 14 files">{i:chevron-right}</button></div>
+      </div>
+    </section>
+    <!-- FILES: none yet -->
+    <section class="card s8" data-pane-of="st" data-value="empty" hidden aria-label="No backup files">
+      <div class="cb"><div class="empty">{i:archive}<h3>No backup files yet</h3>
+        <p>The first scheduled run writes one tomorrow at 03:00, and it appears here. With a NAS share as the destination, the files survive a reinstall of node-a.</p>
+        <div class="btns"><button class="btn" type="button" data-toast="Backup written: mirbadllm-backup-node-a-20261210-141502.json, 2.4 MB.">{i:archive}Back up now</button><a class="btn" href="#" data-toast="Opens docs/backup-and-restore.md in a new tab">Docs: Backup and restore</a></div></div></div>
+    </section>
+    <section class="card s8" data-pane-of="st" data-value="off" hidden aria-label="No backup files, backups off">
+      <div class="cb"><div class="empty">{i:archive}<h3>No backup files</h3>
+        <p>Scheduled backups are off, so nothing is written here. A copy downloaded to this computer is not listed.</p>
+        <div class="btns"><button class="btn" type="button" data-dialog="dlg-download">{i:download}Download a copy…</button><a class="btn" href="#" data-toast="Opens docs/backup-and-restore.md in a new tab">Docs: Backup and restore</a></div></div></div>
+    </section>
+
+    <!-- SETUP -->
+    <section class="card s4" id="setup" aria-label="Setup">
+      <div class="ch"><h2>Setup</h2>
+        <span class="st st--busy" data-pane-of="st" data-value="normal off running failed empty checking nologin">{i:warning}Worth setting up</span>
+        <span class="st st--failed" data-pane-of="st" data-value="blocked" hidden>{i:state-failed}Setup needed</span>
+        <span class="st st--idle" data-pane-of="st" data-value="noagent" hidden>{i:info}Worth setting up</span>
+        <span class="note" data-pane-of="st" data-value="normal running failed empty checking nologin">2 items to consider</span>
+        <span class="note" data-pane-of="st" data-value="off" hidden>1 item to consider</span>
+        <span class="note" data-pane-of="st" data-value="blocked" hidden>1 of 3 items stops backups</span>
+        <span class="note" data-pane-of="st" data-value="noagent" hidden>2 items to consider</span></div>
+      <div class="cb divide" style="gap:0">
+        <div class="stack" style="gap:2px;padding-bottom:8px" data-pane-of="st" data-value="blocked" hidden>
+          <div class="row"><span class="tag tag--bad">Needed</span><b>MirbadLLM can't write to its backup folder</b></div>
+          <span class="small muted">Mount a host folder at <code>/backups</code>, writable by uid 1654 (<code>MIRBADLLM_BACKUPS</code> in <code>deploy/.env</code>), then restart MirbadLLM. Scheduled runs and Back up now are skipped until then.</span>
+          <span class="small">System message: <span class="mono">/backups is not writable by mirbadllm (uid 1654).</span> · <a href="#" data-toast="Opens docs/setup.md in a new tab">Docs: host folders</a></span>
+        </div>
+        <div class="stack" style="gap:2px;padding-bottom:8px" data-pane-of="st" data-value="off" hidden>
+          <div class="row"><span class="tag tag--warn">Recommended</span><b>Scheduled backups are off</b></div>
+          <span class="small muted">Set <code>MirbadLLM:Backup:Directory</code> (the <code>MIRBADLLM_BACKUPS</code> mount in <code>deploy/.env</code>) and restart MirbadLLM. Download a copy still works.</span>
+          <span class="small">System message: <span class="mono">No backup directory is configured.</span> · <a href="#" data-toast="Opens docs/configuration.md in a new tab">Docs: configuration</a></span>
+        </div>
+        <div class="stack" style="gap:2px;padding:0 0 8px" data-pane-of="st" data-value="normal blocked running failed empty checking nologin">
+          <div class="row"><span class="tag tag--warn">Recommended</span><b>Scheduled files carry no secrets</b></div>
+          <span class="small muted">No scheduled passphrase: files leave out the API keys, saved tokens, share password and CA. A restore needs new keys; fleet recovery is not possible.</span>
+          <span class="small"><a href="#schedule">Set it in Schedule</a> · <a href="#" data-toast="Opens docs/backup-and-restore.md in a new tab">Docs: what a backup holds</a></span>
+        </div>
+        <div class="stack" style="gap:2px;padding-top:8px" data-pane-of="st" data-value="normal blocked running failed empty checking nologin">
+          <div class="row"><span class="tag tag--warn">Recommended</span><b>Files don't carry the share's password yet</b></div>
+          <span class="small muted">It is kept, encrypted, from the next time the destination is saved. Enter it and save once, so a restore can connect the share again.</span>
+          <span class="small"><a href="#dest">Enter it in Destination</a> · <a href="#" data-toast="Opens docs/backup-and-restore.md, section Backup destination, in a new tab">Docs: NAS destination</a></span>
+        </div>
+        <div class="stack" style="gap:2px;padding-bottom:8px" data-pane-of="st" data-value="noagent" hidden>
+          <div class="row"><span class="tag tag--warn">Recommended</span><b>Scheduled files carry no secrets</b></div>
+          <span class="small muted">With no scheduled passphrase they leave out the API keys, saved tokens and the CA.</span>
+          <span class="small"><a href="#schedule">Set it in Schedule</a> · <a href="#" data-toast="Opens docs/backup-and-restore.md in a new tab">Docs: what a backup holds</a></span>
+        </div>
+        <div class="stack" style="gap:2px;padding-top:8px" data-pane-of="st" data-value="noagent" hidden>
+          <div class="row"><span class="tag">Optional</span><b>A NAS share can't be set up on node-a yet</b></div>
+          <span class="small muted">Install or update the host agent on node-a: <code>sudo bash deploy/hostd/install-hostd.sh</code></span>
+          <span class="small">System message: <span class="mono">mirbadllm-hostd is not installed.</span> · <a href="#" data-toast="Opens docs/host-services.md in a new tab">Docs: the host agent</a></span>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="annos">
+    <p class="anno"><b>FROM B</b> Same content as option B's Backups on two rows of two cards: Schedule and Destination share one top edge and one height, Backup files and Setup the next. B's "Do next" box repeated the two Setup items, so it is gone. Download a copy is a button beside Back up now that opens its form, so the page has one primary action and B's third column is not needed. The destination form uses four columns in place of three. B: 1,562 px at 1366; this is one window, and the files table shows 10 rows in place of 5 from 1,700 px wide.</p>
+    <p class="anno"><b>FIXES</b> OP-01 Back up now is off with the reason beside it when the folder is not writable (state Blocked). OP-02 the destination is named once, in the Stored on figure. OP-03 one primary button; Last run and its result are one figure. OP-05 every file has Download, Restore and Delete. OP-07 every Setup item links the setting on this page and its documentation. XC-04 a failed Back up now says why, under the figures (state Failed). XC-06 Save, Disconnect and Download are off with the reason beside them. XC-03 Delete, Disconnect and Save destination ask first.</p>
+  </div>
+</div>
+
+<dialog class="dlg" id="dlg-download" aria-labelledby="dlg-download-t">
+  <header><h2 id="dlg-download-t">Download a copy to this computer</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+  <div class="db">
+    <div class="aid"><b>Review aid · form</b><div class="seg" data-seg="dl" role="group" aria-label="Form state"><button data-pane="ok" aria-pressed="true">Ready</button><button data-pane="none">No passphrase</button><button data-pane="short">Too short</button><button data-pane="mismatch">No match</button><button data-pane="done">Downloaded</button><button data-pane="link">Link</button><button data-pane="err">Failed</button></div></div>
+    <p class="muted small" style="margin:0">A one-off file with the same contents as a scheduled one. Its name carries node-a and the time in UTC.</p>
+    <div class="fields" style="--n:2">
+      <div class="field"><label for="d-pp">Passphrase <small>optional, 8 characters or more</small></label><input class="input" type="password" id="d-pp" value="correct-horse-1" autocomplete="new-password">
+        <span class="meter" role="meter" aria-label="Passphrase strength" aria-valuemin="0" aria-valuemax="4" aria-valuenow="3" data-pane-of="dl" data-value="ok mismatch"><i class="ok" style="width:75%"></i></span>
+        <span class="hint" data-pane-of="dl" data-value="ok mismatch">Strength: Fair. A longer passphrase of several words is stronger.</span>
+        <span class="meter" data-pane-of="dl" data-value="short" hidden><i class="bad" style="width:25%"></i></span>
+        <span class="err" data-pane-of="dl" data-value="short" hidden>{i:state-failed}Too short: use at least 8 characters (12 or more is better).</span>
+        <span class="hint" data-pane-of="dl" data-value="none done link err" hidden>With one, the API keys are included, encrypted (AES-256-GCM, key from PBKDF2-SHA256).</span></div>
+      <div class="field"><label for="d-pp2">Confirm passphrase</label><input class="input" type="password" id="d-pp2" value="correct-horse-1" autocomplete="new-password">
+        <span class="err" data-pane-of="dl" data-value="mismatch" hidden>{i:state-failed}The passphrases don't match.</span>
+        <span class="hint" data-pane-of="dl" data-value="ok short">Keep it somewhere other than node-a: without it the keys in this file can't be restored.</span></div>
+    </div>
+    <div class="callout callout--warn" data-pane-of="dl" data-value="none" hidden>{i:warning}<div class="ct">Without a passphrase the file has no secrets section</div><div class="cb why">API keys won't be restored, so every client needs a new key afterwards. Saved tokens, the share password and the CA are left out too.</div></div>
+    <div class="callout callout--ok" data-pane-of="dl" data-value="done" hidden>{i:state-ready}<div class="ct">Downloaded mirbadllm-backup-node-a-20261210-141502.json</div><div class="cb why">2.4 MB, encrypted section included. Both passphrase boxes were cleared.</div></div>
+    <div class="callout callout--ok" data-pane-of="dl" data-value="link" hidden>{i:state-ready}<div class="ct">Ready: <a href="#" data-toast="Download started: mirbadllm-backup-node-a-20261210-141502.json">mirbadllm-backup-node-a-20261210-141502.json</a> (2.4 MB)</div><div class="cb why">The browser did not start the download by itself. The link works once, for two minutes; Download backup makes a new one.</div></div>
+    <div class="callout callout--bad" data-pane-of="dl" data-value="err" hidden>{i:state-failed}<div class="ct">The backup could not be created</div><div class="cb why">The model registry did not answer within 30 s, so there is nothing to download. Nothing changed. Try again; if it repeats, see Services.</div><div class="btns"><a class="btn btn--sm" href="services.html">Services</a></div></div>
+  </div>
+  <footer>
+    <span class="left" data-pane-of="dl" data-value="ok none done link err">Scheduled files are not touched.</span>
+    <span class="why-off left" id="why-dl-short" data-pane-of="dl" data-value="short" hidden>Download is off: the passphrase has fewer than 8 characters.</span>
+    <span class="why-off left" id="why-dl-mismatch" data-pane-of="dl" data-value="mismatch" hidden>Download is off: the two passphrases differ.</span>
+    <button class="btn" data-close>Close</button>
+    <button class="btn btn--primary" type="button" data-pane-of="dl" data-value="ok none done link err" data-toast="Preparing… downloaded mirbadllm-backup-node-a-20261210-141502.json, 2.4 MB.">{i:download}Download backup</button>
+    <button class="btn btn--primary" type="button" data-pane-of="dl" data-value="short" hidden disabled aria-describedby="why-dl-short">{i:download}Download backup</button>
+    <button class="btn btn--primary" type="button" data-pane-of="dl" data-value="mismatch" hidden disabled aria-describedby="why-dl-mismatch">{i:download}Download backup</button>
+  </footer>
+</dialog>
+
+<dialog class="dlg" id="dlg-savedest" aria-labelledby="dlg-savedest-t">
+  <header><h2 id="dlg-savedest-t">Save the backup destination?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+  <div class="db">
+    <ul>
+      <li>Tests the share again, then mounts <code>//192.0.2.200/backups/mirbadllm</code> at <code>/srv/mirbadllm/backups</code> on node-a, again at every boot.</li>
+      <li>Future backups go there. Backups already on node-a's local disk stay underneath, hidden while the share is mounted.</li>
+      <li>The password box is empty, so the saved NAS password is used again.</li>
+      <li>Replaces the current destination <code>//192.0.2.200/backups/mirbadllm</code>. If the new share can't be mounted, the current one stays.</li>
+    </ul>
+    <div class="callout callout--bad">{i:state-failed}<div class="ct">Example of a refusal: the share was not mounted</div><div class="cb why">The NAS refused the user backup-svc (permission denied). Check the username and the password, then save again. The current destination stays as it is. This dialog stays open so the message is next to the button.</div></div>
+  </div>
+  <footer><span class="left">Needs the admin login.</span><button class="btn" data-close>Cancel</button><button class="btn btn--primary" type="button" data-toast="Destination saved and mounted: //192.0.2.200/backups/mirbadllm. Next run tomorrow 03:00.">Save destination</button></footer>
+</dialog>
+<dialog class="dlg" id="dlg-disconnect" aria-labelledby="dlg-disconnect-t">
+  <header><h2 id="dlg-disconnect-t">Disconnect the backup share?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+  <div class="db"><ul>
+    <li>Unmounts <code>//192.0.2.200/backups/mirbadllm</code> from <code>/srv/mirbadllm/backups</code> on node-a and deletes the saved NAS password.</li>
+    <li>Future backups go to node-a's disk again. The 14 files on the share stay there and leave this list.</li>
+  </ul></div>
+  <footer><span class="left">Needs the admin login.</span><button class="btn" data-close>Keep the share</button><button class="btn btn--confirm-danger" type="button" data-toast="Share disconnected. Backups now go to node-a's disk at /srv/mirbadllm/backups.">Disconnect</button></footer>
+</dialog>
+<dialog class="dlg" id="dlg-delfile" aria-labelledby="dlg-delfile-t">
+  <header><h2 id="dlg-delfile-t">Delete this backup file?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+  <div class="db"><p><code>mirbadllm-backup-node-a-20261206-141502.json</code> (2.4 MB, 6 Dec 14:15) is removed from the share. It is the only file here that holds API keys, tokens and the CA. It cannot be undone; a copy you downloaded is not touched.</p></div>
+  <footer><button class="btn" data-close>Keep the file</button><button class="btn btn--confirm-danger" type="button" data-toast="Deleted mirbadllm-backup-node-a-20261206-141502.json. 13 files are left.">Delete file</button></footer>
+</dialog>
+<dialog class="dlg dlg--wide" id="dlg-setup-all" aria-labelledby="dlg-setup-all-t">
+  <header><h2 id="dlg-setup-all-t">Review aid: every Setup item the page can show</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+  <div class="db">
+    <p class="muted small" style="margin:0">The Setup card lists only the items that apply, most serious first. Its heading reads "Setup needed" when an item stops backups, otherwise "Worth setting up".</p>
+    <div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>Level</th><th>Item</th><th>What to do</th><th>Documentation</th></tr></thead>
+      <tbody>
+        <tr><td><span class="tag tag--bad">Needed</span></td><td class="wrap">MirbadLLM can't write to its backup folder</td><td class="wrap small">Mount a host folder at <code>/backups</code>, writable by uid 1654, then restart MirbadLLM. Scheduled runs and Back up now are skipped until then.</td><td class="small">docs/setup.md</td></tr>
+        <tr><td><span class="tag tag--bad">Needed</span></td><td class="wrap">The NAS share is mounted on node-a but MirbadLLM can't see it</td><td class="wrap small">Redeploy MirbadLLM with this version's <code>deploy/compose.yaml</code>, or restart the controller. Scheduled runs are skipped until then.</td><td class="small">docs/backup-and-restore.md</td></tr>
+        <tr><td><span class="tag tag--bad">Needed</span></td><td class="wrap">The NAS share is not mounted</td><td class="wrap small">Check that the NAS is on and reachable from node-a, then save the destination again.</td><td class="small">docs/backup-and-restore.md</td></tr>
+        <tr><td><span class="tag tag--bad">Needed</span></td><td class="wrap">The last change to the backup share failed</td><td class="wrap small">Check the share's settings, test the connection, then save again. The system message is shown with the item.</td><td class="small">docs/backup-and-restore.md</td></tr>
+        <tr><td><span class="tag tag--warn">Recommended</span></td><td class="wrap">Scheduled backups are off</td><td class="wrap small">No backup folder is configured. Set <code>MirbadLLM:Backup:Directory</code> and restart MirbadLLM. Download a copy still works.</td><td class="small">docs/configuration.md</td></tr>
+        <tr><td><span class="tag tag--warn">Recommended</span></td><td class="wrap">The backup share needs a look</td><td class="wrap small">The host agent's warning, in its own words.</td><td class="small">docs/host-services.md</td></tr>
+        <tr><td><span class="tag tag--warn">Recommended</span></td><td class="wrap">Scheduled files carry no secrets</td><td class="wrap small">Set a scheduled passphrase in Schedule.</td><td class="small">docs/backup-and-restore.md</td></tr>
+        <tr><td><span class="tag tag--warn">Recommended</span></td><td class="wrap">Files don't carry the share's password yet</td><td class="wrap small">Enter the NAS password and save the destination once.</td><td class="small">docs/backup-and-restore.md</td></tr>
+        <tr><td><span class="tag">Optional</span></td><td class="wrap">A NAS share can't be set up on node-a yet</td><td class="wrap small">Install or update the host agent on node-a.</td><td class="small">docs/host-services.md</td></tr>
+      </tbody></table></div>
+  </div>
+  <footer><button class="btn" data-close>Close</button></footer>
+</dialog>

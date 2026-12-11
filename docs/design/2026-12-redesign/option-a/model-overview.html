@@ -1,0 +1,606 @@
+<!doctype html>
+<html lang="en" data-bs-theme="light">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>Model overview · MirbadLLM Workbench</title>
+    <link rel="icon" href="../../../../src/MirbadLLM.Web/wwwroot/brand/mirbadllm-mark.png">
+    <link rel="stylesheet" href="workbench.css">
+    <link rel="stylesheet" href="review.css">
+    <script defer src="workbench.js"></script>
+  </head>
+  <body data-page="model-overview">
+    <a href="#main" class="skip">Skip to content</a>
+    <aside class="rail" id="console-navigation" aria-label="Console navigation">
+      <button class="nav-close" aria-label="Close navigation">×</button>
+      <a class="brand" href="dashboard.html"><img src="../../../../src/MirbadLLM.Web/wwwroot/brand/mirbadllm-mark.png" alt=""><span>Mirbad<b>LLM</b></span></a>
+      <nav>
+        <div class="rail-label">Workspaces</div>
+        <a class="navgroup " href="dashboard.html"><svg aria-hidden="true" width="18" height="18" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="6" rx="1"></rect><rect x="2" y="16" width="6" height="6" rx="1"></rect><rect x="16" y="16" width="6" height="6" rx="1"></rect><path d="M12 8v4M5 16v-2a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v2"></path></svg>Fleet<span class="end"><svg aria-hidden="true" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></span></a>
+        <a class="navgroup current" href="models.html"><svg aria-hidden="true" width="18" height="18" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5Z"></path><path d="m3 13 9 5 9-5"></path></svg>Models<span class="end"><svg aria-hidden="true" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg></span></a>
+        <div class="subnav">
+          <a class="sublink " href="models.html">Models</a>
+          <a aria-current="page" class="sublink current" href="model-overview.html">Model overview</a>
+          <a class="sublink " href="model-editor.html">Model settings</a>
+          <a class="sublink " href="new-model.html">Add model</a>
+          <a class="sublink " href="install-model.html">Install from recipe</a>
+          <a class="sublink " href="logs.html">Runtime logs</a>
+          <a class="sublink " href="chat.html">Playground</a>
+        </div>
+        <a class="navgroup " href="benchmark-library.html"><svg aria-hidden="true" width="18" height="18" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14l4-4"></path><path d="M3.3 17a9 9 0 1 1 17.4 0"></path><circle cx="12" cy="14" r="1.5"></circle></svg>Benchmarks<span class="end"><svg aria-hidden="true" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></span></a>
+        <a class="navgroup " href="connect.html"><svg aria-hidden="true" width="18" height="18" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"></circle><path d="m10.7 12.3 9.8-9.8M16 7l3 3M18.5 4.5l2 2"></path></svg>Access<span class="end"><svg aria-hidden="true" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></span></a>
+        <a class="navgroup " href="backup.html"><svg aria-hidden="true" width="18" height="18" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"></path></svg>System<span class="end"><svg aria-hidden="true" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></span></a>
+      </nav>
+      <div class="railfoot">
+        <a href="index.html" class="footlink "><svg aria-hidden="true" width="16" height="16" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="m15.5 8.5-2 5-5 2 2-5Z"></path></svg>Workbench concept</a>
+        <a href="coverage.html" class="footlink "><svg aria-hidden="true" width="16" height="16" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"></path><path d="M14 3v5h5M9 13h6M9 17h6M9 9h1"></path></svg>Coverage register</a>
+      </div>
+    </aside>
+    <div class="menu-scrim" hidden></div>
+    <div class="app">
+      <div class="chrome">
+        <div class="topline">
+          <div class="crumb">
+            <button class="mobile-menu" aria-controls="console-navigation" aria-expanded="false" aria-label="Open navigation"><svg aria-hidden="true" width="16" height="16" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"></path></svg></button>
+            <span class="product-name">Workbench</span>
+            <svg aria-hidden="true" width="12" height="12" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg>
+            <strong>Models</strong>
+          </div>
+          <div class="util">
+            <button data-open="tour" aria-label="Take the tour" title="Take the tour"><svg aria-hidden="true" width="16" height="16" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="m15.5 8.5-2 5-5 2 2-5Z"></path></svg></button>
+            <button data-open="shortcuts" aria-label="Keyboard shortcuts" title="Keyboard shortcuts"><svg aria-hidden="true" width="16" height="16" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"></rect><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"></path></svg></button>
+            <button class="theme" aria-label="Switch to dark theme"><svg aria-hidden="true" width="16" height="16" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"></path></svg><span>Dark</span></button>
+            <a href="profile.html" class="button"><span class="avatar">A</span><span class="profile-label">Admin</span></a>
+          </div>
+        </div>
+        <div class="attention">
+          <svg aria-hidden="true" width="15" height="15" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"></path><path d="M12 9v4M12 17h.01"></path></svg>
+          <strong>Fleet attention</strong>
+          <span>Run 042 · serving restoration needs 4 GiB more on node-a.</span>
+          <a href="evidence-board.html#job-outcome">Inspect job ↗</a>
+        </div>
+      </div>
+      <main id="main" tabindex="-1">
+        <header class="pagehead">
+          <div>
+            <div class="kicker">Models workspace</div>
+            <h1>Model overview</h1>
+            <p class="desc">Serving state, measured capability and placement for this deployment.</p>
+          </div>
+          <div class="toolstrip">
+            <button type="button" id="action-move-model-4" data-open="action-move-model-4-panel" class="">Move model</button>
+            <a class="button" href="model-editor.html">Edit settings</a>
+          </div>
+        </header>
+        <div class="workarea ">
+          <aside class="master" aria-label="Object browser">
+            <div class="masterhead">
+              <h2>Deployments</h2>
+              <span class="count">3</span>
+            </div>
+            <label class="searchbox"><svg aria-hidden="true" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14l4-4"></path><path d="M3.3 17a9 9 0 1 1 17.4 0"></path><circle cx="12" cy="14" r="1.5"></circle></svg><input aria-label="Find object" type="search" placeholder="Find object…"></label>
+            <div class="objects">
+              <a href="model-overview.html" class="object active"><b>Example 8B</b><small>vLLM · node-a</small></a>
+              <a href="model-overview.html?model=vector" class="object "><b>Vector 1B</b><small>llama.cpp · node-b</small></a>
+              <a href="model-overview.html?model=draft" class="object "><b>Draft 3B</b><small>MLX · node-c</small></a>
+              <p class="muted no-match" hidden>No matching objects.</p>
+            </div>
+            <div class="sectionlist">
+              <div class="object-label">On this screen</div>
+              <a class="" href="#configuration">Configuration</a>
+              <a class="" href="#placement">Placement</a>
+              <a class="" href="#lifecycle">Lifecycle</a>
+              <a class="" href="#capabilities">Capabilities</a>
+              <a class="" href="#last-benchmark">Last benchmark</a>
+              <a class="" href="#transfer">Transfer</a>
+            </div>
+            <div class="compact-index">
+              <label>Object<select data-jump><option value="model-overview.html" selected>Example 8B</option><option value="model-overview.html?model=vector">Vector 1B</option><option value="model-overview.html?model=draft">Draft 3B</option></select></label>
+              <label>Section<select data-jump><option value="#workspace">Summary</option><option value="#configuration">Configuration</option><option value="#placement">Placement</option><option value="#lifecycle">Lifecycle</option><option value="#capabilities">Capabilities</option><option value="#last-benchmark">Last benchmark</option><option value="#transfer">Transfer</option></select></label>
+            </div>
+          </aside>
+          <div class="detail" id="workspace">
+            <div class="detailhead">
+              <div>
+                <span class="object-title">Example 8B</span>
+                <span class="object-meta">example-8b · node-a · vLLM</span>
+              </div>
+              <select class="state-switch" aria-label="Preview screen state"><option value="loaded">Sample data</option><option value="loading">Loading state</option><option value="empty">Empty state</option><option value="error">Error state</option></select>
+            </div>
+            <div class="sample-states" hidden>
+              <section class="panel" data-state-pane="loading" hidden>
+                <header class="panelhead">
+                  <h2>Example 8B · loading</h2>
+                </header>
+                <div class="panelbody">
+                  <progress aria-label="Loading"></progress>
+                  <p>Reading Example 8B from the sample controller.</p>
+                  <button data-reset-state>Show loaded sample</button>
+                </div>
+              </section>
+              <section class="panel" data-state-pane="empty" hidden>
+                <header class="panelhead">
+                  <h2>Deployment not found</h2>
+                </header>
+                <div class="panelbody">
+                  <p>Choose a registered model.</p>
+                  <a class="button" href="models.html">Open registry</a>
+                  <button data-reset-state>Show loaded sample</button>
+                </div>
+              </section>
+              <section class="panel" data-state-pane="error" hidden>
+                <header class="panelhead">
+                  <h2>Model overview · error</h2>
+                </header>
+                <div class="panelbody">
+                  <div class="notice failed">
+                    <svg aria-hidden="true" width="16" height="16" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"></path><path d="M12 9v4M12 17h.01"></path></svg>
+                    <span>Example 8B failed admission because its GPU budget exceeds free memory.</span>
+                  </div>
+                  <a class="button" href="model-editor.html">Review budget</a>
+                  <button data-reset-state>Show loaded sample</button>
+                </div>
+              </section>
+            </div>
+            <div class="loaded-content">
+              <div class="stats">
+                <div>
+                  <small>State</small>
+                  <b>Ready</b>
+                  <span>Accepting requests</span>
+                </div>
+                <div>
+                  <small>Generation</small>
+                  <b>42 tok/s</b>
+                  <span>Recent median</span>
+                </div>
+                <div>
+                  <small>Active / waiting</small>
+                  <b>3 / 1</b>
+                  <span>Requests</span>
+                </div>
+                <div>
+                  <small>GPU budget</small>
+                  <b>14 GiB</b>
+                  <span>node-a · GPU 0</span>
+                </div>
+              </div>
+              <div class="grid">
+                <section class="panel " id="configuration">
+                  <header class="panelhead">
+                    <h2>Configuration</h2>
+                    <a href="#configuration" aria-label="Link to Configuration"><svg aria-hidden="true" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></a>
+                  </header>
+                  <div class="panelbody">
+                    <dl>
+                      <div>
+                        <dt>Runtime</dt>
+                        <dd>vLLM</dd>
+                      </div>
+                      <div>
+                        <dt>Served name</dt>
+                        <dd>example-8b</dd>
+                      </div>
+                      <div>
+                        <dt>Context</dt>
+                        <dd>8,192 tokens</dd>
+                      </div>
+                      <div>
+                        <dt>GPU budget</dt>
+                        <dd>14 GiB</dd>
+                      </div>
+                      <div>
+                        <dt>Concurrency</dt>
+                        <dd>4 sequences</dd>
+                      </div>
+                      <div>
+                        <dt>Start policy</dt>
+                        <dd>On request</dd>
+                      </div>
+                    </dl>
+                    <button id="configuration-action-5" type="button" data-message="Copied example-8b.">Copy served name</button>
+                    <button type="button" id="action-apply-saved-changes-6" data-open="action-apply-saved-changes-6-panel" class="">Apply saved changes</button>
+                  </div>
+                </section>
+                <section class="panel " id="placement">
+                  <header class="panelhead">
+                    <h2>Placement</h2>
+                    <a href="#placement" aria-label="Link to Placement"><svg aria-hidden="true" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></a>
+                  </header>
+                  <div class="panelbody">
+                    <dl>
+                      <div>
+                        <dt>Target</dt>
+                        <dd>node-a · GPU 0</dd>
+                      </div>
+                      <div>
+                        <dt>Checkpoint</dt>
+                        <dd>/models/example-8b</dd>
+                      </div>
+                      <div>
+                        <dt>On-demand</dt>
+                        <dd>Enabled</dd>
+                      </div>
+                    </dl>
+                    <div class="actions">
+                      <button type="button" id="action-move-model-10" data-open="action-move-model-10-panel" class="">Move model</button>
+                      <button type="button" id="action-unplace-model-11" data-open="action-unplace-model-11-panel" class="danger">Unplace model</button>
+                      <a class="button" href="node-detail.html">Node detail</a>
+                    </div>
+                    <dl>
+                      <div>
+                        <dt>GPU selection</dt>
+                        <dd>GPU 0 · UUID … 08f2</dd>
+                      </div>
+                      <div>
+                        <dt>Tensor parallelism</dt>
+                        <dd>1 device</dd>
+                      </div>
+                      <div>
+                        <dt>Files / transfer</dt>
+                        <dd>8 GiB weights · source present</dd>
+                      </div>
+                    </dl>
+                  </div>
+                </section>
+                <section class="panel " id="lifecycle">
+                  <header class="panelhead">
+                    <h2>Lifecycle</h2>
+                    <a href="#lifecycle" aria-label="Link to Lifecycle"><svg aria-hidden="true" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></a>
+                  </header>
+                  <div class="panelbody">
+                    <div class="actions">
+                      <button type="button" id="action-start-model-12" data-open="action-start-model-12-panel" class="">Start model</button>
+                      <button type="button" id="action-start-anyway-14" data-open="action-start-anyway-14-panel" class="danger">Start anyway</button>
+                      <button type="button" id="action-cancel-start-15" data-open="action-cancel-start-15-panel" class="">Cancel start</button>
+                      <button type="button" id="action-stop-model-16" data-open="action-stop-model-16-panel" class="danger">Stop model</button>
+                    </div>
+                    <a class="button" href="logs.html">Read full output</a>
+                    <button type="button" id="action-inspect-full-error-output-5026" data-open="action-inspect-full-error-output-5026-panel" class="">Inspect full error output</button>
+                  </div>
+                </section>
+                <section class="panel " id="capabilities">
+                  <header class="panelhead">
+                    <h2>Capabilities</h2>
+                    <a href="#capabilities" aria-label="Link to Capabilities"><svg aria-hidden="true" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></a>
+                  </header>
+                  <div class="panelbody">
+                    <div class="tablewrap">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th scope="col"><button class="sort" type="button">Task <span aria-hidden="true">↕</span></button></th>
+                            <th scope="col"><button class="sort" type="button">Evidence <span aria-hidden="true">↕</span></button></th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr>
+                            <td data-label="Task">Chat</td>
+                            <td data-label="Evidence"><span class="badge ready"><svg aria-hidden="true" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="m8.5 12 2.5 2.5 4.5-5"></path></svg>Verified</span></td>
+                          </tr>
+                          <tr>
+                            <td data-label="Task">Tool calls</td>
+                            <td data-label="Evidence">1 / 1 passed</td>
+                          </tr>
+                          <tr>
+                            <td data-label="Task">Vision</td>
+                            <td data-label="Evidence">Unmeasured</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                    <button id="capabilities-action-17" type="button" data-message="Chat probe returned a valid response.">Check capability</button>
+                  </div>
+                </section>
+                <section class="panel " id="last-benchmark">
+                  <header class="panelhead">
+                    <h2>Last benchmark</h2>
+                    <a href="#last-benchmark" aria-label="Link to Last benchmark"><svg aria-hidden="true" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></a>
+                  </header>
+                  <div class="panelbody">
+                    <dl>
+                      <div>
+                        <dt>Run</dt>
+                        <dd>041</dd>
+                      </div>
+                      <div>
+                        <dt>First token p95</dt>
+                        <dd>0.84 s</dd>
+                      </div>
+                      <div>
+                        <dt>Aggregate decode</dt>
+                        <dd>42 tok/s</dd>
+                      </div>
+                    </dl>
+                    <div class="actions">
+                      <a class="button" href="model-benchmark.html">Model benchmark</a>
+                      <a class="button" href="model-tune.html">Tune settings</a>
+                    </div>
+                  </div>
+                </section>
+                <section class="panel " id="transfer">
+                  <header class="panelhead">
+                    <h2>Transfer</h2>
+                    <a href="#transfer" aria-label="Link to Transfer"><svg aria-hidden="true" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></a>
+                  </header>
+                  <div class="panelbody">
+                    <div class="bar">
+                      <div>
+                        <span>Checkpoint copy</span>
+                        <b>7 / 12 GiB</b>
+                      </div>
+                      <meter min="0" max="12" value="7"></meter>
+                    </div>
+                    <p>node-a → node-b · Source continues serving during transfer.</p>
+                    <div class="actions">
+                      <button type="button" id="action-cancel-move-18" data-open="action-cancel-move-18-panel" class="">Cancel move</button>
+                      <button id="transfer-action-19" type="button" data-message="Target checkpoint verification is pending.">Check transfer</button>
+                    </div>
+                  </div>
+                </section>
+              </div>
+            </div>
+          </div>
+        </div>
+        <dialog id="action-move-model-4-panel" aria-label="Move model" class="drawer">
+          <header class="panelhead">
+            <h2>Move model</h2>
+            <button data-close aria-label="Close">×</button>
+          </header>
+          <div class="body">
+            <div class="fields">
+              <label id="workspace-field-1" class="field" for="workspace-field-1-input">Destination<select aria-label="Destination" id="workspace-field-1-input"><option>node-b</option><option>node-c</option></select></label>
+              <label id="workspace-field-2" class="field" for="workspace-field-2-input">Target GPU<select aria-label="Target GPU" id="workspace-field-2-input"><option>GPU 0</option></select></label>
+            </div>
+            <label id="workspace-check-3" class="check"><input type="checkbox" checked>Keep serving on source until transfer completes</label>
+            <dl>
+              <div>
+                <dt>Checkpoint</dt>
+                <dd>Verify target, then mirror or download</dd>
+              </div>
+              <div>
+                <dt>After transfer</dt>
+                <dd>Switch placement and leave stopped</dd>
+              </div>
+            </dl>
+            <div class="fields">
+              <label id="workspace-field-5027" class="field" for="workspace-field-5027-input">Repository token<select aria-label="Repository token" id="workspace-field-5027-input"><option>No token</option><option>repository-reader (…c421)</option></select></label>
+            </div>
+            <a class="button" href="tokens.html">Manage tokens</a>
+            <dl>
+              <div>
+                <dt>Target fit</dt>
+                <dd>12 GiB free after reserve</dd>
+              </div>
+              <div>
+                <dt>Planned files</dt>
+                <dd>8 GiB weights · 40 MiB tokenizer</dd>
+              </div>
+            </dl>
+          </div>
+          <footer>
+            <button data-close>Cancel</button>
+            <button class="primary" data-confirm="Preview transfer" data-next="model-overview.html#transfer">Preview transfer</button>
+          </footer>
+        </dialog>
+        <dialog id="action-apply-saved-changes-6-panel" aria-label="Apply saved changes" class="">
+          <header class="panelhead">
+            <h2>Apply saved changes</h2>
+            <button data-close aria-label="Close">×</button>
+          </header>
+          <div class="body">
+            <p>Restart Example 8B on node-a with the saved settings. Active requests may be interrupted.</p>
+            <dl>
+              <div>
+                <dt>Current context</dt>
+                <dd>8,192 tokens</dd>
+              </div>
+              <div>
+                <dt>Saved context</dt>
+                <dd>16,384 tokens</dd>
+              </div>
+            </dl>
+            <dl>
+              <div>
+                <dt>Required / available</dt>
+                <dd>14 / 10 GiB</dd>
+              </div>
+              <div>
+                <dt>Held by other starts</dt>
+                <dd>0 GiB</dd>
+              </div>
+              <div>
+                <dt>Reserve</dt>
+                <dd>2 GiB</dd>
+              </div>
+            </dl>
+            <p>If admission refuses the restart, review headroom before choosing a force restart.</p>
+          </div>
+          <footer>
+            <button data-close>Cancel</button>
+            <button class="primary" data-confirm="Restart with changes">Restart with changes</button>
+          </footer>
+        </dialog>
+        <dialog id="action-move-model-10-panel" aria-label="Move model" class="drawer">
+          <header class="panelhead">
+            <h2>Move model</h2>
+            <button data-close aria-label="Close">×</button>
+          </header>
+          <div class="body">
+            <div class="fields">
+              <label id="placement-field-7" class="field" for="placement-field-7-input">Destination<select aria-label="Destination" id="placement-field-7-input"><option>node-b</option><option>node-c</option></select></label>
+              <label id="placement-field-8" class="field" for="placement-field-8-input">Target GPU<select aria-label="Target GPU" id="placement-field-8-input"><option>GPU 0</option></select></label>
+            </div>
+            <label id="placement-check-9" class="check"><input type="checkbox" checked>Keep serving on source until transfer completes</label>
+            <dl>
+              <div>
+                <dt>Checkpoint</dt>
+                <dd>Verify target, then mirror or download</dd>
+              </div>
+              <div>
+                <dt>After transfer</dt>
+                <dd>Switch placement and leave stopped</dd>
+              </div>
+            </dl>
+            <div class="fields">
+              <label id="workspace-field-5028" class="field" for="workspace-field-5028-input">Repository token<select aria-label="Repository token" id="workspace-field-5028-input"><option>No token</option><option>repository-reader (…c421)</option></select></label>
+            </div>
+            <a class="button" href="tokens.html">Manage tokens</a>
+            <dl>
+              <div>
+                <dt>Target fit</dt>
+                <dd>12 GiB free after reserve</dd>
+              </div>
+              <div>
+                <dt>Planned files</dt>
+                <dd>8 GiB weights · 40 MiB tokenizer</dd>
+              </div>
+            </dl>
+          </div>
+          <footer>
+            <button data-close>Cancel</button>
+            <button class="primary" data-confirm="Preview transfer" data-next="model-overview.html#transfer">Preview transfer</button>
+          </footer>
+        </dialog>
+        <dialog id="action-unplace-model-11-panel" aria-label="Unplace model" class="">
+          <header class="panelhead">
+            <h2>Unplace model</h2>
+            <button data-close aria-label="Close">×</button>
+          </header>
+          <div class="body">
+            <p>Stop serving on node-a and clear its placement. The definition and files stay available.</p>
+          </div>
+          <footer>
+            <button data-close>Cancel</button>
+            <button class="dangerfill" data-confirm="Unplace">Unplace</button>
+          </footer>
+        </dialog>
+        <dialog id="action-start-model-12-panel" aria-label="Start model" class="">
+          <header class="panelhead">
+            <h2>Start model</h2>
+            <button data-close aria-label="Close">×</button>
+          </header>
+          <div class="body">
+            <p>Start Example 8B on node-a with its saved 14 GiB budget. Admission checks free memory and reserve.</p>
+          </div>
+          <footer>
+            <button data-close>Cancel</button>
+            <button class="primary" data-confirm="Start">Start</button>
+          </footer>
+        </dialog>
+        <dialog id="action-start-anyway-14-panel" aria-label="Start anyway" class="">
+          <header class="panelhead">
+            <h2>Start anyway</h2>
+            <button data-close aria-label="Close">×</button>
+          </header>
+          <div class="body">
+            <p>Estimated budget exceeds free memory after reserve. Other processes might run out of memory.</p>
+            <div class="fields">
+              <label id="lifecycle-field-13" class="field" for="lifecycle-field-13-input">Type served name<input type="text" value="" aria-label="Type served name" id="lifecycle-field-13-input"></label>
+            </div>
+          </div>
+          <footer>
+            <button data-close>Cancel</button>
+            <button class="dangerfill" data-confirm="Override and start" data-typed="Example 8B">Override and start</button>
+          </footer>
+        </dialog>
+        <dialog id="action-cancel-start-15-panel" aria-label="Cancel start" class="">
+          <header class="panelhead">
+            <h2>Cancel start</h2>
+            <button data-close aria-label="Close">×</button>
+          </header>
+          <div class="body">
+            <p>Stop the pending startup and return the deployment to Stopped.</p>
+          </div>
+          <footer>
+            <button data-close>Cancel</button>
+            <button class="primary" data-confirm="Cancel start">Cancel start</button>
+          </footer>
+        </dialog>
+        <dialog id="action-stop-model-16-panel" aria-label="Stop model" class="">
+          <header class="panelhead">
+            <h2>Stop model</h2>
+            <button data-close aria-label="Close">×</button>
+          </header>
+          <div class="body">
+            <p>Stop serving new requests for Example 8B on node-a.</p>
+          </div>
+          <footer>
+            <button data-close>Cancel</button>
+            <button class="dangerfill" data-confirm="Stop model">Stop model</button>
+          </footer>
+        </dialog>
+        <dialog id="action-cancel-move-18-panel" aria-label="Cancel move" class="">
+          <header class="panelhead">
+            <h2>Cancel move</h2>
+            <button data-close aria-label="Close">×</button>
+          </header>
+          <div class="body">
+            <p>Cancel the pending transfer. Keep the placement on node-a.</p>
+          </div>
+          <footer>
+            <button data-close>Cancel</button>
+            <button class="primary" data-confirm="Cancel transfer">Cancel transfer</button>
+          </footer>
+        </dialog>
+        <dialog id="action-inspect-full-error-output-5026-panel" aria-label="Inspect full error output" class="drawer">
+          <header class="panelhead">
+            <h2>Inspect full error output</h2>
+            <button data-close aria-label="Close">×</button>
+          </header>
+          <div class="body">
+            <pre><code>Admission refused: budget 14 GiB; available 10 GiB.</code></pre>
+            <a class="button" href="model-editor.html">Review placement</a>
+          </div>
+          <footer>
+            <button data-close>Cancel</button>
+            <button class="primary" data-confirm="Close">Close</button>
+          </footer>
+        </dialog>
+      </main>
+    </div>
+    <dialog id="shortcuts" aria-label="Keyboard shortcuts">
+      <header class="panelhead">
+        <h2>Keyboard shortcuts</h2>
+        <button data-close aria-label="Close">×</button>
+      </header>
+      <div class="body">
+        <dl>
+          <div>
+            <dt>Go to a workspace</dt>
+            <dd>G then D overview · M models · N nodes · C chat · K connect · S services · B backup</dd>
+          </div>
+          <div>
+            <dt>Work with objects</dt>
+            <dd>A add model · N new chat · / find object</dd>
+          </div>
+          <div>
+            <dt>Model actions</dt>
+            <dd>B benchmark · T tune</dd>
+          </div>
+          <div>
+            <dt>Move and dismiss</dt>
+            <dd>Tab or arrows · Escape closes the topmost surface</dd>
+          </div>
+        </dl>
+      </div>
+    </dialog>
+    <dialog id="tour" aria-label="Workbench tour">
+      <header class="panelhead">
+        <h2>Workbench tour</h2>
+        <button data-close aria-label="Close">×</button>
+      </header>
+      <div class="body">
+        <small id="tour-position"></small>
+        <h3 id="tour-title"></h3>
+        <p id="tour-detail"></p>
+      </div>
+      <footer>
+        <button data-tour="-1">Back</button>
+        <button class="primary" data-tour="1">Next</button>
+      </footer>
+    </dialog>
+    <div role="status" class="toast" aria-live="polite"></div>
+  </body>
+</html>

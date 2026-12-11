@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="en" data-bs-theme="light">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>Backup · MirbadLLM Workbench</title>
+    <link rel="icon" href="../../../../src/MirbadLLM.Web/wwwroot/brand/mirbadllm-mark.png">
+    <link rel="stylesheet" href="workbench.css">
+    <link rel="stylesheet" href="review.css">
+    <script defer src="workbench.js"></script>
+  </head>
+  <body data-page="backup">
+    <a href="#main" class="skip">Skip to content</a>
+    <aside class="rail" id="console-navigation" aria-label="Console navigation">
+      <button class="nav-close" aria-label="Close navigation">×</button>
+      <a class="brand" href="dashboard.html"><img src="../../../../src/MirbadLLM.Web/wwwroot/brand/mirbadllm-mark.png" alt=""><span>Mirbad<b>LLM</b></span></a>
+      <nav>
+        <div class="rail-label">Workspaces</div>
+        <a class="navgroup " href="dashboard.html"><svg aria-hidden="true" width="18" height="18" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="6" rx="1"></rect><rect x="2" y="16" width="6" height="6" rx="1"></rect><rect x="16" y="16" width="6" height="6" rx="1"></rect><path d="M12 8v4M5 16v-2a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v2"></path></svg>Fleet<span class="end"><svg aria-hidden="true" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></span></a>
+        <a class="navgroup " href="models.html"><svg aria-hidden="true" width="18" height="18" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5Z"></path><path d="m3 13 9 5 9-5"></path></svg>Models<span class="end"><svg aria-hidden="true" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></span></a>
+        <a class="navgroup " href="benchmark-library.html"><svg aria-hidden="true" width="18" height="18" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14l4-4"></path><path d="M3.3 17a9 9 0 1 1 17.4 0"></path><circle cx="12" cy="14" r="1.5"></circle></svg>Benchmarks<span class="end"><svg aria-hidden="true" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></span></a>
+        <a class="navgroup " href="connect.html"><svg aria-hidden="true" width="18" height="18" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"></circle><path d="m10.7 12.3 9.8-9.8M16 7l3 3M18.5 4.5l2 2"></path></svg>Access<span class="end"><svg aria-hidden="true" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></span></a>
+        <a class="navgroup current" href="backup.html"><svg aria-hidden="true" width="18" height="18" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"></path></svg>System<span class="end"><svg aria-hidden="true" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg></span></a>
+        <div class="subnav">
+          <a aria-current="page" class="sublink current" href="backup.html">Backup</a>
+          <a class="sublink " href="restore.html">Restore</a>
+          <a class="sublink " href="releases.html">Releases</a>
+          <a class="sublink " href="almanac-settings.html">Publisher settings</a>
+          <a class="sublink " href="profile.html">Admin profile</a>
+          <a class="sublink " href="login.html">Sign in</a>
+          <a class="sublink " href="error.html">Request error</a>
+          <a class="sublink " href="not-found.html">Missing page</a>
+        </div>
+      </nav>
+      <div class="railfoot">
+        <a href="index.html" class="footlink "><svg aria-hidden="true" width="16" height="16" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="m15.5 8.5-2 5-5 2 2-5Z"></path></svg>Workbench concept</a>
+        <a href="coverage.html" class="footlink "><svg aria-hidden="true" width="16" height="16" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"></path><path d="M14 3v5h5M9 13h6M9 17h6M9 9h1"></path></svg>Coverage register</a>
+      </div>
+    </aside>
+    <div class="menu-scrim" hidden></div>
+    <div class="app">
+      <div class="chrome">
+        <div class="topline">
+          <div class="crumb">
+            <button class="mobile-menu" aria-controls="console-navigation" aria-expanded="false" aria-label="Open navigation"><svg aria-hidden="true" width="16" height="16" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"></path></svg></button>
+            <span class="product-name">Workbench</span>
+            <svg aria-hidden="true" width="12" height="12" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg>
+            <strong>System</strong>
+          </div>
+          <div class="util">
+            <button data-open="tour" aria-label="Take the tour" title="Take the tour"><svg aria-hidden="true" width="16" height="16" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="m15.5 8.5-2 5-5 2 2-5Z"></path></svg></button>
+            <button data-open="shortcuts" aria-label="Keyboard shortcuts" title="Keyboard shortcuts"><svg aria-hidden="true" width="16" height="16" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"></rect><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"></path></svg></button>
+            <button class="theme" aria-label="Switch to dark theme"><svg aria-hidden="true" width="16" height="16" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"></path></svg><span>Dark</span></button>
+            <a href="profile.html" class="button"><span class="avatar">A</span><span class="profile-label">Admin</span></a>
+          </div>
+        </div>
+        <div class="attention">
+          <svg aria-hidden="true" width="15" height="15" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"></path><path d="M12 9v4M12 17h.01"></path></svg>
+          <strong>Fleet attention</strong>
+          <span>Run 042 · serving restoration needs 4 GiB more on node-a.</span>
+          <a href="evidence-board.html#job-outcome">Inspect job ↗</a>
+        </div>
+      </div>
+      <main id="main" tabindex="-1">
+        <header class="pagehead">
+          <div>
+            <div class="kicker">System workspace</div>
+            <h1>Backup</h1>
+            <p class="desc">Check the last usable copy, backup location and retention.</p>
+          </div>
+          <div class="toolstrip">
+            <a class="button" href="restore.html">Restore a backup</a>
+            <button type="button" id="action-back-up-now-1" data-open="action-back-up-now-1-panel" class="primary">Back up now</button>
+          </div>
+        </header>
+        <div class="workarea ">
+          <aside class="master" aria-label="Object browser">
+            <div class="masterhead">
+              <h2>System objects</h2>
+              <span class="count">5</span>
+            </div>
+            <label class="searchbox"><svg aria-hidden="true" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14l4-4"></path><path d="M3.3 17a9 9 0 1 1 17.4 0"></path><circle cx="12" cy="14" r="1.5"></circle></svg><input aria-label="Find object" type="search" placeholder="Find object…"></label>
+            <div class="objects">
+              <a href="backup.html" class="object active"><b>Daily backup</b><small>Local disk · 02:00 UTC</small></a>
+              <a href="restore.html" class="object "><b>Restore</b><small>Import or recover a fleet</small></a>
+              <a href="releases.html" class="object "><b>Release notes</b><small>Installed build</small></a>
+              <a href="almanac-settings.html" class="object "><b>Publisher</b><small>Almanac pairing</small></a>
+              <a href="profile.html" class="object "><b>Administrator</b><small>Profile and sign-in</small></a>
+              <p class="muted no-match" hidden>No matching objects.</p>
+            </div>
+            <div class="sectionlist">
+              <div class="object-label">On this screen</div>
+              <a class="" href="#backup-files">Backup files</a>
+              <a class="" href="#destination">Destination</a>
+              <a class="" href="#fleet-recovery">Fleet recovery</a>
+            </div>
+            <div class="compact-index">
+              <label>Object<select data-jump><option value="backup.html" selected>Daily backup</option><option value="restore.html">Restore</option><option value="releases.html">Release notes</option><option value="almanac-settings.html">Publisher</option><option value="profile.html">Administrator</option></select></label>
+              <label>Section<select data-jump><option value="#workspace">Summary</option><option value="#backup-files">Backup files</option><option value="#destination">Destination</option><option value="#fleet-recovery">Fleet recovery</option></select></label>
+            </div>
+          </aside>
+          <div class="detail" id="workspace">
+            <div class="detailhead">
+              <div>
+                <span class="object-title">Daily backup</span>
+                <span class="object-meta">Local disk · controller</span>
+              </div>
+              <select class="state-switch" aria-label="Preview screen state"><option value="loaded">Sample data</option><option value="loading">Loading state</option><option value="empty">Empty state</option><option value="error">Error state</option></select>
+            </div>
+            <div class="sample-states" hidden>
+              <section class="panel" data-state-pane="loading" hidden>
+                <header class="panelhead">
+                  <h2>Daily backup · loading</h2>
+                </header>
+                <div class="panelbody">
+                  <progress aria-label="Loading"></progress>
+                  <p>Reading Daily backup from the sample controller.</p>
+                  <button data-reset-state>Show loaded sample</button>
+                </div>
+              </section>
+              <section class="panel" data-state-pane="empty" hidden>
+                <header class="panelhead">
+                  <h2>No backup files</h2>
+                </header>
+                <div class="panelbody">
+                  <p>Create a backup to populate this destination.</p>
+                  <a class="button" href="backup.html">Back up now</a>
+                  <button data-reset-state>Show loaded sample</button>
+                </div>
+              </section>
+              <section class="panel" data-state-pane="error" hidden>
+                <header class="panelhead">
+                  <h2>Backup · error</h2>
+                </header>
+                <div class="panelbody">
+                  <div class="notice failed">
+                    <svg aria-hidden="true" width="16" height="16" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"></path><path d="M12 9v4M12 17h.01"></path></svg>
+                    <span>The share rejected the stored account. Test the destination with an updated credential.</span>
+                  </div>
+                  <a class="button" href="backup.html#destination">Test destination</a>
+                  <button data-reset-state>Show loaded sample</button>
+                </div>
+              </section>
+            </div>
+            <div class="loaded-content">
+              <div class="stats">
+                <div>
+                  <small>Last backup</small>
+                  <b>02:00</b>
+                  <span>Succeeded today</span>
+                </div>
+                <div>
+                  <small>Next run</small>
+                  <b>02:00</b>
+                  <span>Daily · UTC</span>
+                </div>
+                <div>
+                  <small>Retention</small>
+                  <b>7 files</b>
+                  <span>Newest snapshots</span>
+                </div>
+                <div>
+                  <small>Destination</small>
+                  <b>Local</b>
+                  <span>/backups</span>
+                </div>
+              </div>
+              <div class="grid">
+                <section class="panel wide" id="backup-files">
+                  <header class="panelhead">
+                    <h2>Backup files</h2>
+                    <a href="#backup-files" aria-label="Link to Backup files"><svg aria-hidden="true" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></a>
+                  </header>
+                  <div class="panelbody">
+                    <div class="tablewrap">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th scope="col"><button class="sort" type="button">Snapshot <span aria-hidden="true">↕</span></button></th>
+                            <th scope="col"><button class="sort" type="button">Created <span aria-hidden="true">↕</span></button></th>
+                            <th scope="col"><button class="sort" type="button">Size <span aria-hidden="true">↕</span></button></th>
+                            <th scope="col"><button class="sort" type="button">Secrets <span aria-hidden="true">↕</span></button></th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr>
+                            <td data-label="Snapshot">fleet-2026-12-10.json</td>
+                            <td data-label="Created">10 Dec · 02:00</td>
+                            <td data-label="Size">1.4 MiB</td>
+                            <td data-label="Secrets">Encrypted</td>
+                          </tr>
+                          <tr>
+                            <td data-label="Snapshot">fleet-2026-12-09.json</td>
+                            <td data-label="Created">09 Dec · 02:00</td>
+                            <td data-label="Size">1.3 MiB</td>
+                            <td data-label="Secrets">Encrypted</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                    <button type="button" id="action-download-a-copy-4" data-open="action-download-a-copy-4-panel" class="">Download a copy</button>
+                    <button id="backup-files-action-5021" type="button" data-message="Downloaded the selected sample backup.">Download stored snapshot</button>
+                  </div>
+                </section>
+                <section class="panel " id="destination">
+                  <header class="panelhead">
+                    <h2>Destination</h2>
+                    <a href="#destination" aria-label="Link to Destination"><svg aria-hidden="true" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></a>
+                  </header>
+                  <div class="panelbody">
+                    <div class="fields">
+                      <label id="destination-field-5" class="field" for="destination-field-5-input">Storage kind<select aria-label="Storage kind" id="destination-field-5-input"><option>Local disk</option><option>SMB share</option><option>NFS export</option></select></label>
+                      <label id="destination-field-6" class="field" for="destination-field-6-input">Server<input type="text" value="backup.example.test" aria-label="Server" id="destination-field-6-input"></label>
+                      <label id="destination-field-7" class="field" for="destination-field-7-input">Share or export<input type="text" value="fleet" aria-label="Share or export" id="destination-field-7-input"></label>
+                      <label id="destination-field-8" class="field" for="destination-field-8-input">Subfolder<input type="text" value="snapshots" aria-label="Subfolder" id="destination-field-8-input"></label>
+                      <label id="destination-field-9" class="field" for="destination-field-9-input">Username<input type="text" value="" aria-label="Username" id="destination-field-9-input"></label>
+                      <label id="destination-field-10" class="field" for="destination-field-10-input">Password<input type="password" value="" aria-label="Password" id="destination-field-10-input"></label>
+                      <label id="destination-field-11" class="field" for="destination-field-11-input">Domain<input type="text" value="" aria-label="Domain" id="destination-field-11-input"></label>
+                      <label id="destination-field-12" class="field" for="destination-field-12-input">SMB version<select aria-label="SMB version" id="destination-field-12-input"><option>3.0</option><option>3.1.1</option><option>2.1</option></select></label>
+                      <label id="destination-field-13" class="field" for="destination-field-13-input">NFS version<select aria-label="NFS version" id="destination-field-13-input"><option>4.1</option><option>3</option></select></label>
+                    </div>
+                    <div class="actions">
+                      <button id="destination-action-14" type="button" data-message="Sample destination passed write and read checks.">Test destination</button>
+                      <button type="button" id="action-save-destination-15" data-open="action-save-destination-15-panel" class="">Save destination</button>
+                      <button type="button" id="action-disconnect-share-16" data-open="action-disconnect-share-16-panel" class="danger">Disconnect share</button>
+                    </div>
+                    <dl>
+                      <div>
+                        <dt>Host mount status</dt>
+                        <dd>Connected</dd>
+                      </div>
+                      <div>
+                        <dt>Local mount</dt>
+                        <dd>/backups</dd>
+                      </div>
+                      <div>
+                        <dt>Test result</dt>
+                        <dd>Write and read passed</dd>
+                      </div>
+                    </dl>
+                    <button type="button" id="action-review-backup-setup-5020" data-open="action-review-backup-setup-5020-panel" class="">Review backup setup</button>
+                  </div>
+                </section>
+                <section class="panel " id="fleet-recovery">
+                  <header class="panelhead">
+                    <h2>Fleet recovery</h2>
+                    <a href="#fleet-recovery" aria-label="Link to Fleet recovery"><svg aria-hidden="true" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></a>
+                  </header>
+                  <div class="panelbody">
+                    <dl>
+                      <div>
+                        <dt>Recovery source</dt>
+                        <dd>Encrypted fleet snapshot</dd>
+                      </div>
+                      <div>
+                        <dt>Restore includes</dt>
+                        <dd>Master identity, trust and placements</dd>
+                      </div>
+                      <div>
+                        <dt>Prerequisite</dt>
+                        <dd>Previous master stopped · empty recovery master</dd>
+                      </div>
+                    </dl>
+                    <a class="button" href="restore.html#fleet-recovery">Preview fleet recovery</a>
+                  </div>
+                </section>
+              </div>
+            </div>
+          </div>
+        </div>
+        <dialog id="action-back-up-now-1-panel" aria-label="Back up now" class="">
+          <header class="panelhead">
+            <h2>Back up now</h2>
+            <button data-close aria-label="Close">×</button>
+          </header>
+          <div class="body">
+            <p>Write a new snapshot to /backups and retain the newest seven files.</p>
+          </div>
+          <footer>
+            <button data-close>Cancel</button>
+            <button class="primary" data-confirm="Create backup">Create backup</button>
+          </footer>
+        </dialog>
+        <dialog id="action-download-a-copy-4-panel" aria-label="Download a copy" class="">
+          <header class="panelhead">
+            <h2>Download a copy</h2>
+            <button data-close aria-label="Close">×</button>
+          </header>
+          <div class="body">
+            <div class="fields">
+              <label id="backup-files-field-2" class="field" for="backup-files-field-2-input">Passphrase<input type="password" value="" aria-label="Passphrase" id="backup-files-field-2-input"></label>
+              <label id="backup-files-field-3" class="field" for="backup-files-field-3-input">Confirm passphrase<input type="password" value="" aria-label="Confirm passphrase" id="backup-files-field-3-input"></label>
+            </div>
+            <p>Encrypted secrets can be recovered with this passphrase.</p>
+            <p>For the preview, leave both fields empty to download a snapshot without secrets. A passphrase requires at least eight characters and a matching confirmation.</p>
+          </div>
+          <footer>
+            <button data-close>Cancel</button>
+            <button class="primary" data-confirm="Download backup">Download backup</button>
+          </footer>
+        </dialog>
+        <dialog id="action-save-destination-15-panel" aria-label="Save destination" class="">
+          <header class="panelhead">
+            <h2>Save destination</h2>
+            <button data-close aria-label="Close">×</button>
+          </header>
+          <div class="body">
+            <p>Test and mount the new share before switching future backups.</p>
+          </div>
+          <footer>
+            <button data-close>Cancel</button>
+            <button class="primary" data-confirm="Save destination">Save destination</button>
+          </footer>
+        </dialog>
+        <dialog id="action-disconnect-share-16-panel" aria-label="Disconnect share" class="">
+          <header class="panelhead">
+            <h2>Disconnect share</h2>
+            <button data-close aria-label="Close">×</button>
+          </header>
+          <div class="body">
+            <p>Disconnect this share and return future backups to local storage.</p>
+          </div>
+          <footer>
+            <button data-close>Cancel</button>
+            <button class="dangerfill" data-confirm="Disconnect">Disconnect</button>
+          </footer>
+        </dialog>
+        <dialog id="action-review-backup-setup-5020-panel" aria-label="Review backup setup" class="drawer">
+          <header class="panelhead">
+            <h2>Review backup setup</h2>
+            <button data-close aria-label="Close">×</button>
+          </header>
+          <div class="body">
+            <div class="tablewrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col"><button class="sort" type="button">Check <span aria-hidden="true">↕</span></button></th>
+                    <th scope="col"><button class="sort" type="button">Status <span aria-hidden="true">↕</span></button></th>
+                    <th scope="col"><button class="sort" type="button">Action <span aria-hidden="true">↕</span></button></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td data-label="Check">Writable directory</td>
+                    <td data-label="Status"><span class="badge ready"><svg aria-hidden="true" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="m8.5 12 2.5 2.5 4.5-5"></path></svg>Ready</span></td>
+                    <td data-label="Action">Use a persistent host mount for /backups.</td>
+                  </tr>
+                  <tr>
+                    <td data-label="Check">Encrypted secrets</td>
+                    <td data-label="Status"><span class="badge ready"><svg aria-hidden="true" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="m8.5 12 2.5 2.5 4.5-5"></path></svg>Ready</span></td>
+                    <td data-label="Action">Keep the passphrase available for recovery.</td>
+                  </tr>
+                  <tr>
+                    <td data-label="Check">Host agent</td>
+                    <td data-label="Status"><span class="badge ready"><svg aria-hidden="true" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="m8.5 12 2.5 2.5 4.5-5"></path></svg>Ready</span></td>
+                    <td data-label="Action">Required for switching network shares.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <footer>
+            <button data-close>Cancel</button>
+            <button class="primary" data-confirm="Done">Done</button>
+          </footer>
+        </dialog>
+      </main>
+    </div>
+    <dialog id="shortcuts" aria-label="Keyboard shortcuts">
+      <header class="panelhead">
+        <h2>Keyboard shortcuts</h2>
+        <button data-close aria-label="Close">×</button>
+      </header>
+      <div class="body">
+        <dl>
+          <div>
+            <dt>Go to a workspace</dt>
+            <dd>G then D overview · M models · N nodes · C chat · K connect · S services · B backup</dd>
+          </div>
+          <div>
+            <dt>Work with objects</dt>
+            <dd>A add model · N new chat · / find object</dd>
+          </div>
+          <div>
+            <dt>Model actions</dt>
+            <dd>B benchmark · T tune</dd>
+          </div>
+          <div>
+            <dt>Move and dismiss</dt>
+            <dd>Tab or arrows · Escape closes the topmost surface</dd>
+          </div>
+        </dl>
+      </div>
+    </dialog>
+    <dialog id="tour" aria-label="Workbench tour">
+      <header class="panelhead">
+        <h2>Workbench tour</h2>
+        <button data-close aria-label="Close">×</button>
+      </header>
+      <div class="body">
+        <small id="tour-position"></small>
+        <h3 id="tour-title"></h3>
+        <p id="tour-detail"></p>
+      </div>
+      <footer>
+        <button data-tour="-1">Back</button>
+        <button class="primary" data-tour="1">Next</button>
+      </footer>
+    </dialog>
+    <div role="status" class="toast" aria-live="polite"></div>
+  </body>
+</html>

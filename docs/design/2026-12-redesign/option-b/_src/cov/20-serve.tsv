@@ -1,0 +1,63 @@
+Serve · models list	/models Models list and its page header	Pages/Models.razor:12-18	481	serve.html	Serve home: state band and Do next above the table. Scenario designer and Model benchmarks header links move to the Evaluate sub-navigation.
+Serve · models list	Error callout, loading text, empty state "No models yet" (Add from a folder / Download from Hugging Face)	Pages/Models.razor:21-48	481	serve.html	Same, shown in a states strip; the error says what still works.
+Serve · models list	Find box with / shortcut, node filter, tag filter with Clear, count line	Pages/Models.razor:51-63; Ui/NodeFilter.razor; Ui/TagFilter.razor	481	serve.html	Same controls in one toolbar; / opens the palette when no find box has focus.
+Serve · models list	"No model matches" with clear actions	Pages/Models.razor:66-73, 407-431	481	serve.html	Same, with one button per filter to clear.
+Serve · models list	Table grouped Running / Stopped, columns Model, Where, State, Memory, Context, KV cache, Speculative, Tok/s, Requests	Pages/Models.razor:79-195	481	serve.html	Adds a "Needs attention" group on top; column meanings printed under the table instead of tooltips.
+Serve · models list	Failure summary cut to 140 characters with Logs link	Pages/Models.razor:170-176	481	serve.html model-failed.html#fix	Full cause in the row with a fix button.
+Serve · models list	Job chip, Restart pending + Apply, crash note, start progress, on-demand summary	Pages/Models.razor:147-187	481	serve.html	Same, as text under the state.
+Serve · models list	Start / Queued / Cancel queued start / Stop / Stopping…; disabled reason in a tooltip	Pages/Models.razor:200-226	481	serve.html	Same actions; disabled reasons printed.
+Serve · models list	Row ⋯ menu: Chat, Logs, Benchmark, Tune, Edit	Pages/Models.razor:227-251; Ui/RowMenu.razor	481	serve.html	Same, plus Restart, Move and Delete.
+Serve · models list	Pager (10/25/50/All) that cuts groups	Pages/Models.razor:78-99, 269; Ui/Pager.razor	1037	serve.html	Pages split after grouping.
+Serve · models list	Detail drawer (hero, throughput chart, placement and settings, router counters; Try in Playground, Readout, Start)	Pages/Models.razor:272-311	481	model.html	The model opens beside the list (split view); the drawer content merges into the model Overview.
+Serve · models list	"Start X anyway?" force-start dialog	Ui/ModelLifecycle.razor:8-18	519	model-failed.html#dlg-start-anyway	Names the models and processes that hold the memory; says the start will likely fail.
+Serve · models list	Apply changes dialog (also Restart anyway)	Ui/ApplyChangesDialog.razor	645	model-settings.html#dlg-apply	Running vs saved table plus a fit check.
+Serve · model	ModelHeader: back link, name, id, state, chips, tabs, Start/Cancel/Stop/Chat, Apply	Ui/ModelHeader.razor:15-204	667	model.html model-failed.html	Same; adds Restart and a ⋯ menu (Move, Unplace, Copy, Delete); the Chat reason is visible text.
+Serve · model	/models/{Id}/overview State panel, KPIs, footnotes	Pages/ModelOverview.razor:28-83	651	model.html model-failed.html#fix	Live panel with five figures and four charts; failure shows cause and the last log lines.
+Serve · model	Configuration panel with Copy served name	Pages/ModelOverview.razor:85-136	651	model.html	Same; shows node name, parsers, on-demand and source too.
+Serve · model	Capabilities panel and checks	Ui/ModelCapabilityPanel.razor	651	model.html	Same.
+Serve · model	Last benchmark panel	Pages/ModelOverview.razor:140-165	651	model.html model-failed.html	Same; empty state on a model with no run.
+Serve · model	Placement panel: Move, View progress, Unplace	Pages/ModelOverview.razor:167-212	651	model.html#placement model-failed.html#placement	Same; keep-serving checkbox shown here too.
+Serve · model	Crash note and automatic restart state	Pages/ModelOverview.razor:267-274	651	model-failed.html	A "Start attempts" table: time, who, result, cause.
+Serve · model	Restart (no plain action today)	Ui/ModelHeader.razor	667	model.html#dlg-restart	New action with its own fit check.
+Serve · model	Move dialog (setup, progress, paused force-commit, start anyway)	ModelEditor/MoveModelDialog.razor	636	model.html#dlg-move model-failed.html#dlg-move	Steps rail and fit check; each refused node shows its reason.
+Serve · model	Unplace dialog	ModelEditor/UnplaceModelDialog.razor	642	model-failed.html#dlg-unplace	Same; shows the folder path.
+Serve · settings	/models/{Id} and /settings: one long form	Pages/ModelEditor.razor:1436-1437	617	model-settings.html	Sticky section index; help text under every field; error section marked in the index.
+Serve · settings	Placement: node read-only, Move/Unplace, move status, GPUs, fit, keep serving	ModelEditor/PlacementSection.razor:43-173	559	model-settings.html#placement-s	Same; locked runtime shows the reason as text.
+Serve · settings	RuntimePicker (locked in edit mode)	ModelEditor/RuntimePicker.razor	569	model-settings.html#placement-s model-new.html	Same; before a node is chosen every runtime is listed with the nodes that offer it.
+Serve · settings	GpuPicker: free after reserve, mismatched GPUs, per-GPU budgets, tensor split	ModelEditor/GpuPicker.razor	573	model-settings.html#placement-s	Same, free memory inline.
+Serve · settings	Identity: id, served name, reasoning effort, family, advertised context, node, model path	Pages/ModelEditor.razor:492-547	591	model-settings.html#identity	Every field has visible help.
+Serve · settings	Tags: built-in, suggested, custom, at most 12	Pages/ModelEditor.razor:549-612	591	model-settings.html#identity	Count and rules visible.
+Serve · settings	Source: repo, revision, patterns, extra checkpoints	Pages/ModelEditor.razor:616-699	591	model-settings.html#source	Extra checkpoints as an inline table.
+Serve · settings	GGUF section and GgufPicker (variants, mmproj, read header, header summary, fit)	Pages/ModelEditor.razor:701-715; ModelEditor/GgufPicker.razor	587	model-settings.html#gguf	Header summary and fit table side by side.
+Serve · settings	vLLM memory and context (budget, fit, max model len, seqs, batched tokens, KV dtype, quantization)	Pages/ModelEditor.razor:875-1009	596	model-settings.html#memory	One name per concept, the vLLM flag as the hint.
+Serve · settings	llama.cpp settings and memory estimate	ModelEditor/LlamaCppSection.razor	596	model-settings.html#memory	Same fields; calibration note without lab names.
+Serve · settings	MLX settings and estimate, trust remote code warning	ModelEditor/MlxSection.razor	596	model-settings.html#memory	Same fields with visible help.
+Serve · settings	SGLang / NIM / TensorFold / Basalt section	Pages/ModelEditor.razor:748-871	596	model-settings.html#container	One section; fields switch by runtime.
+Serve · settings	Parsers (tool call, reasoning)	Pages/ModelEditor.razor:1011-1038	602	model-settings.html#parsers	Help says what breaks when the parser is wrong.
+Serve · settings	Performance (CUDA graph, prefix caching, async scheduling, mamba, compilation JSON, speculative, MTP advice)	Pages/ModelEditor.razor:1040-1159	602	model-settings.html#performance	MTP advice without hardware lab wording; JSON error inline.
+Serve · settings	Container (image override, digest, extra args lifted into fields, autostart); llama-server and mlx_lm.server versions and extra args	Pages/ModelEditor.razor:1161-1237; LlamaCppSection; MlxSection	602	model-settings.html#container	"Moves into its field" preview before save; refused flags listed.
+Serve · settings	On demand (start on request, idle stop, may be stopped)	Pages/ModelEditor.razor:1240-1276	607	model-settings.html#ondemand	Same.
+Serve · settings	FieldHelp ⓘ popover on every field	ModelEditor/FieldHelp.razor	614	model-settings.html	Help printed under the field; the popover keeps the long example.
+Serve · settings	Save changes / Cancel, save error at the top, navigation to the Overview after saving	Pages/ModelEditor.razor:63-80, 1313-1316, 3246-3307	617	model-settings.html	Save bar with change count and restart need; links to the bad field; stays on the model.
+Serve · settings	Danger zone and Delete dialog	Pages/ModelEditor.razor:1323-1358	649	model-settings.html#danger model-settings.html#dlg-delete	Disabled reason printed; served name in the title; delete is also in the ⋯ menus.
+Serve · logs	/models/{Id}/logs: follow, last 200 lines, 2,000 cap, Download	Pages/Logs.razor:22-44	471	model-logs.html	Adds filter, level filter and timestamps; header names the server and node.
+Serve · logs	Stream failure (never shown) and stopped model	Pages/Logs.razor:83-99	471	model-logs.html	New stream-error callout with Retry; distinct stopped and waiting texts.
+Serve · add model	/models/new wizard: stepper, footer blockers, locked steps	Pages/ModelEditor.razor:105-144, 1281-1309, 1549-1665	540	model-new.html	Guided flow with plan, fit and progress on one screen; blockers as text; finish offers Add or Add and start and lands on the model.
+Serve · add model	Step Placement / Runtime / GPUs	ModelEditor/PlacementSection.razor; Pages/ModelEditor.razor:166-189	559	model-new.html	"Where" step.
+Serve · add model	Step Runtime / GPUs on one node	Pages/ModelEditor.razor:166-189	566	model-new.html	Same step, node shown read-only.
+Serve · add model	Step Checkpoint: folder, Hugging Face download (inspect, progress, cancel, retry, dismiss)	Pages/ModelEditor.razor:191-481	579	model-new.html	Download keeps running while you continue; inspection result shown as a callout.
+Serve · add model	"Import a Model Almanac recipe" disclosure	Pages/ModelEditor.razor:90-102, 1380-1432	540	model-new.html	A third source in the Checkpoint step.
+Serve · add model	Steps Name and tags, Memory, Tuning, On demand	Pages/ModelEditor.razor:492-1276	591	model-new.html model-settings.html	Same fields as Settings (shown there in full).
+Serve · add model	Step Memory / runtime settings	Pages/ModelEditor.razor:875-1009; LlamaCppSection; MlxSection	596	model-new.html model-settings.html#memory	Same fields as Settings.
+Serve · add model	Step Tuning (vLLM)	Pages/ModelEditor.razor:1011-1237	602	model-new.html model-settings.html#performance	Same fields as Settings.
+Serve · add model	On demand step	Pages/ModelEditor.razor:1240-1276	607	model-new.html model-settings.html#ondemand	Same fields as Settings.
+Serve · add model	Step Review with Edit per row	Pages/ModelEditor.razor:1751-1880	610	model-new.html	Plan panel on the right is the running review; done steps are clickable.
+Serve · install	/models/install: recipe, target node, requirements report, Refresh inventory, Install and leave stopped	Pages/InstallModel.razor:12-37; ModelEditor/RecipeTargetReport.razor	523	install.html	Guided flow; blockers come with fix buttons; result offers Start.
+Serve · install	Silent jump to Settings, raw exception	Pages/InstallModel.razor:73-77	523	install.html	Result callout and a named failure.
+Serve · playground	/chat settings behind a collapse	Pages/Chat.razor:21-62	940	chat.html	Always visible; Max tokens bounded.
+Serve · playground	Model select (Ready, not Ready, non-chat dropped)	Pages/Chat.razor:66-107, 402	940	chat.html	Every model listed with its reason.
+Serve · playground	Messages: reasoning, code, stats line	Pages/Chat.razor:113-158	940	chat.html	Adds Copy and Regenerate per reply.
+Serve · playground	Send / Stop, stopped reply, image attach, send-blocked reasons	Pages/Chat.razor:191-237, 293-338, 496-499	940	chat.html	Stopped marker; reason next to the disabled Send.
+Serve · playground	Empty states and raw chat error	Pages/Chat.razor:161-184, 502	940	chat.html	Error names model, cause and next action.
+Serve · playground	Fleet tok/s next to reply tok/s; New chat keeps settings	Pages/Chat.razor:106, 412-419	940	chat.html	Labels say which is which; "kept on New chat" stated.
+Serve · shared	TagList "+N" chip with the rest in a tooltip	Ui/TagList.razor	673	serve.html	Tags wrap under the name instead of hiding behind "+N".

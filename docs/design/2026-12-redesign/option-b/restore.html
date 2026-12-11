@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Restore · MirbadLLM (option B)</title>
+<link rel="icon" href="../../../../src/MirbadLLM.Web/wwwroot/brand/favicon.png">
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="console.css">
+<script src="app.js"></script>
+</head>
+
+<body>
+<a class="sr" href="#main">Skip to content</a>
+<header class="topbar">
+  <a class="brand" href="overview.html" aria-label="MirbadLLM, Overview"><img src="../../../../src/MirbadLLM.Web/wwwroot/brand/mirbadllm-mark.png" alt=""><span>Mirbad<b>LLM</b></span></a>
+  <nav class="goals" aria-label="Goals"><a href="overview.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span class="lbl">Overview</span></a><a href="serve.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m12 3 9 5-9 5-9-5Z"/><path d="m3 13 9 5 9-5"/></svg><span class="lbl">Serve</span><span class="count bad" title="1 model failed">1</span></a><a href="evaluate.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 14l4-4"/><path d="M3.3 17a9 9 0 1 1 17.4 0"/><circle cx="12" cy="14" r="1.5"/></svg><span class="lbl">Evaluate</span><span class="count warn" title="1 job running">1</span></a><a href="operate.html" aria-current="page"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="9" y="2" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="16" y="16" width="6" height="6" rx="1"/><path d="M12 8v4M5 16v-2a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v2"/></svg><span class="lbl">Operate</span><span class="count warn" title="2 nodes need you">2</span></a><a href="access.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.8-9.8M16 7l3 3M18.5 4.5l2 2"/></svg><span class="lbl">Access</span></a></nav>
+  <div class="grow"></div>
+  <div class="readouts" aria-label="Fleet status">
+    <a class="readout" href="serve.html" style="text-decoration:none;color:inherit"><span>Ready</span><b>3 / 6</b></a>
+    <a class="readout" href="operate.html" style="text-decoration:none;color:inherit"><span>Nodes</span><b>3 / 4</b></a>
+    <span class="readout opt"><span>Gen</span><b>110 tok/s</b></span>
+  </div>
+  <button class="searchbtn" type="button" data-palette aria-label="Search or run a command"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="lbl">Find a model, node or action</span><kbd>Ctrl K</kbd></button>
+  <button class="btn btn--ghost btn--icon actbtn" type="button" data-drawer="activity" aria-label="Activity: 4 need you, 3 running"><svg class="icon icon--lg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg><span class="dot bad">4</span></button>
+  <div class="menu">
+    <button class="btn btn--ghost btn--icon" type="button" aria-label="Help" aria-expanded="false"><svg class="icon icon--lg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 4.9.8c0 1.7-2.4 2.2-2.4 3.7M12 17h.01"/></svg></button>
+    <div class="pop" role="menu">
+      <a href="system-states.html#tour"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5Z"/></svg>Take the tour</a>
+      <a href="system-states.html#shortcuts"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg>Keyboard shortcuts <kbd style="margin-left:auto">?</kbd></a>
+      <a href="system-states.html#whatsnew"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4.5M12 8h.01"/></svg>What's new in v1.0.0</a>
+      <a href="releases.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/></svg>Releases</a>
+      <a href="#" onclick="return false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14M13 5l7 7-7 7"/></svg>Docs and website (opens a new tab)</a>
+      <hr><button type="button" data-notes-toggle><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>Show design notes (review aid)</button>
+    </div>
+  </div>
+  <button class="btn btn--ghost btn--icon" type="button" data-theme-toggle aria-label="Switch light or dark theme"><svg class="icon icon--lg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg></button>
+  <div class="menu">
+    <button class="btn btn--ghost btn--icon" type="button" aria-label="Admin account" aria-expanded="false"><svg class="icon icon--lg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></button>
+    <div class="pop" role="menu">
+      <a href="profile.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Admin profile and password</a>
+      <hr><a href="login.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>Sign out</a>
+    </div>
+  </div>
+</header>
+<nav class="subnav" aria-label="Operate pages"><a href="operate.html">Nodes</a><a href="add-node.html">Add node</a><a href="services.html">Services</a><a href="backup.html">Backups</a><a href="restore.html" aria-current="page">Restore</a><a href="releases.html">Releases</a></nav>
+<main id="main"><div class="page">
+  <div class="pagehead">
+    <div class="t"><h1>Restore from a backup</h1><p>Read the file, compare it with this master, pick what to bring back, then watch it run. Nothing changes until you confirm step 3.</p></div>
+    <div class="btns"><a class="btn btn--ghost" href="backup.html">Back to backups</a></div>
+  </div>
+
+  <div class="banner banner--warn" style="border-radius:var(--ss-radius);margin-bottom:16px"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg><span><b>API paused while a backup is restored</b> · about 6 min left. Clients get 503 with Retry-After until it ends; the admin UI keeps working.</span></div>
+
+  <div class="flow">
+    <nav class="panel" aria-label="Steps">
+      <ol class="steps">
+        <li class="done"><b>Choose a file</b><span>…20261209-030000.json · configuration import</span></li>
+        <li class="done"><b>Preview</b><span>4 of 6 models · keys and Services list</span></li>
+        <li class="done"><b>Confirm the plan</b><span>confirmed 14:10</span></li>
+        <li class="run"><b>Progress</b><span>2 of 4 models done · 1 failed</span></li>
+        <li><b>Result</b><span>when every model is settled</span></li>
+      </ol>
+      <div class="pf">Steps 1 to 3 stay readable. Changing them starts a new restore; finished models stay restored.</div>
+    </nav>
+
+    <section class="stack" aria-label="Current step">
+      <section class="panel">
+        <div class="ph"><h2>4 · Progress</h2><span class="badge badge--busy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg>Running</span><span class="note">started 14:10 · about 6 min left</span><div class="btns"><button class="btn btn--sm btn--danger" data-dialog="dlg-cancel-restore">Cancel restore…</button></div></div>
+        <div class="pb pb--flush"><table class="tbl">
+          <thead><tr><th style="min-width:130px">Model</th><th style="min-width:150px">State</th><th>Progress</th><th>Next</th></tr></thead>
+          <tbody>
+            <tr><td><b>example-8b</b><span class="sub">replaced · node-a</span></td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Started</span></td><td class="small">Checkpoint on disk · Ready at 14:12</td><td class="small muted">—</td></tr>
+            <tr><td><b>coder-30b</b><span class="sub">identical · kept</span></td><td><span class="st st--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>Skipped</span></td><td class="small">Same as on this master</td><td class="small muted">—</td></tr>
+            <tr><td><b>vision-12b</b><span class="sub">new · node-b GPU 0</span></td><td><span class="st st--busy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Downloading</span></td><td><div class="memline"><div class="meter" style="width:160px"><i style="width:42%"></i></div><span class="num">42 % · 3.2 of 7.6 GB</span></div></td><td class="small muted">starts when the download ends</td></tr>
+            <tr><td><b>embed-large</b><span class="sub">new · node-c</span></td><td><span class="st st--failed"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg>Failed</span><span class="sub">Hugging Face refused the download (401): the repo is gated and no token was chosen in step 1.</span></td><td class="small">0 of 1.3 GB</td><td><button class="btn btn--sm">Retry with a token…</button></td></tr>
+            <tr><td><b>planner-legacy</b><span class="sub">new · unplaced</span></td><td><span class="st st--busy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg>Manual copy needed</span><span class="sub">No download source was saved for it.</span></td><td class="small mono">copy /models/planner-legacy from the old master</td><td><button class="btn btn--sm btn--ghost" data-copy><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2"/></svg>Copy path</button></td></tr>
+          </tbody></table></div>
+        <div class="pf">Downloads run one at a time. You can leave this page; progress stays in Activity and Restore opens here again while it runs.</div>
+      </section>
+
+      <section class="panel">
+        <div class="ph"><h2>2 · Preview you confirmed</h2><span class="note">mirbadllm-backup-node-a-20261209-030000.json · made 2026-12-09 03:00 on node-a · v1.0.0</span><div class="btns"><button class="btn btn--sm btn--ghost"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>Change</button></div></div>
+        <div class="pb stack" style="gap:12px">
+          <dl class="kv kv--2 small">
+            <dt>Models</dt><dd>3 new · 1 changed · 2 identical</dd><dt>API keys</dt><dd>2 new, 3 already here · 2 saved tokens</dd>
+            <dt>Services</dt><dd>4 Windows services on node-b</dd><dt>Running models</dt><dd>3 were running</dd>
+            <dt>History</dt><dd>12 benchmarks · 3 tuning runs · 40 older results left out</dd><dt>Backup destination</dt><dd>SMB //192.0.2.200/backups · <a href="backup.html#dest">Use these settings</a></dd>
+          </dl>
+          <table class="tbl tbl--dense">
+            <thead><tr><th></th><th>Model</th><th>Compared with this master</th><th>Node</th><th>Checkpoint</th><th>Auto-start</th></tr></thead>
+            <tbody>
+              <tr><td><input type="checkbox" checked disabled aria-label="selected"></td><td>example-8b</td><td>Changed: context 32,768 → 65,536</td><td>node-a <span class="tag">same node</span></td><td class="small">On disk</td><td class="small">Yes · was running</td></tr>
+              <tr><td><input type="checkbox" checked disabled aria-label="selected"></td><td>vision-12b</td><td>New</td><td><select class="input" style="width:170px" disabled aria-label="Node for vision-12b"><option>node-b · GPU auto-pick</option></select></td><td class="small">Download · 7.6 GB from owner/…-GGUF</td><td class="small">Yes</td></tr>
+              <tr><td><input type="checkbox" checked disabled aria-label="selected"></td><td>embed-large</td><td>New</td><td>node-c <span class="tag">name only</span></td><td class="small">Download · 1.3 GB</td><td class="small">No</td></tr>
+              <tr><td><input type="checkbox" checked disabled aria-label="selected"></td><td>planner-legacy</td><td>New</td><td class="small">Leave unplaced <span class="muted">(its node old-pc has no match here)</span></td><td class="small">Manual: no download source</td><td class="small">No</td></tr>
+              <tr><td><input type="checkbox" disabled aria-label="not selectable"></td><td>coder-30b</td><td>Identical</td><td>node-a</td><td class="small">On disk</td><td class="small">—</td></tr>
+            </tbody></table>
+          <div class="fields">
+            <label class="check small"><input type="checkbox" checked disabled><span><b>Replace models that exist here</b> · example-8b gets the backup's settings; choose "Keep what's here" to leave it.</span></label>
+            <label class="check small"><input type="checkbox" checked disabled><span><b>Import API keys and saved tokens</b> · 2 keys and 2 tokens are added; existing keys are untouched.</span></label>
+            <label class="check small"><input type="checkbox" checked disabled><span><b>Restore the Services list</b> · node-b manages Ollama, ComfyUI, Backup agent and Game stream host again.</span></label>
+            <label class="check small"><input type="checkbox" checked disabled><span><b>Start the models that were running</b> · example-8b and vision-12b start after their checkpoints are ready.</span></label>
+            <label class="check small"><input type="checkbox" disabled><span><b>Apply node settings</b> · off: node-b's reserves stay as they are here (backup has 2 GiB per GPU).</span></label>
+            <label class="check small"><input type="checkbox" checked disabled><span><b>Restore benchmark, tuning and scenario history</b> · 15 runs are added to Saved runs.</span></label>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="ph"><h2>1 · File</h2><span class="note">done</span></div>
+        <div class="pb">
+          <div class="option-cards" data-radio>
+            <button class="ocard" type="button" aria-pressed="true"><b><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m12 3 9 5-9 5-9-5Z"/><path d="m3 13 9 5 9-5"/></svg>Configuration import</b>Bring model definitions, keys and the Services list into this master.</button>
+            <button class="ocard" type="button" aria-pressed="false" aria-disabled="true"><b><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 21s7-3.2 7-9V5.5L12 3 5 5.5V12c0 5.8 7 9 7 9Z"/><path d="m9 12 2 2 4-4"/></svg>Fleet disaster recovery</b>Not available: this master is not in recovery mode. Start it with <code>MirbadLLM__Recovery__Mode=FleetRestore</code> on an empty data folder.</button>
+          </div>
+          <dl class="kv small" style="margin-top:10px"><dt>File</dt><dd class="mono">mirbadllm-backup-node-a-20261209-030000.json · 2.4 MB</dd><dt>Passphrase</dt><dd>entered · secrets section unlocked</dd><dt>Hugging Face token</dt><dd>none chosen</dd></dl>
+        </div>
+      </section>
+    </section>
+
+    <aside class="result stack">
+      <section class="panel">
+        <div class="ph"><h2>3 · Plan you confirmed</h2></div>
+        <div class="pb"><ul class="small" style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px">
+          <li>Writes 4 model definitions: 3 new, 1 replacing.</li>
+          <li>Adds 2 API keys and 2 saved tokens.</li>
+          <li>Places vision-12b on node-b, embed-large on node-c; leaves planner-legacy unplaced.</li>
+          <li>Restores the Services list of node-b.</li>
+          <li>Downloads 2 checkpoint folders from Hugging Face, one at a time: 8.9 GB in total.</li>
+          <li>Starts example-8b and vision-12b when ready.</li>
+          <li>1 model needs a manual copy.</li>
+        </ul></div>
+      </section>
+      <section class="panel">
+        <div class="ph"><h2>Timeline</h2></div>
+        <div class="pb"><ul class="timeline">
+          <li class="ok"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg><span>Definitions, keys and Services written</span><span class="t">14:10</span></li>
+          <li class="ok"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg><span>example-8b restarted with backup settings</span><span class="t">14:12</span></li>
+          <li class="bad"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg><span>embed-large download refused (401)</span><span class="t">14:13</span></li>
+          <li class="run"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg><span>vision-12b downloading</span><span class="t">42 %</span></li>
+          <li class="wait"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Start vision-12b</span><span class="t">next</span></li>
+        </ul></div>
+      </section>
+      <section class="panel">
+        <div class="ph"><h2>5 · Result</h2></div>
+        <div class="pb small muted">Shows here when every model is settled: what was restored, what failed with its fix, and buttons to open the models or restore another file.</div>
+      </section>
+    </aside>
+  </div>
+
+  <section class="panel" style="margin-top:16px" aria-labelledby="fleet-t">
+    <div class="ph"><h2 id="fleet-t">Variant: fleet disaster recovery</h2><span class="note">shown instead of steps 2 and 3 when this master runs in recovery mode</span></div>
+    <div class="pb grid g2">
+      <div class="stack" style="gap:10px">
+        <dl class="kv kv--2 small"><dt>Made</dt><dd>2026-12-09 03:00</dd><dt>Master</dt><dd class="mono">inst-4b1e · epoch 7</dd><dt>Models</dt><dd>6</dd><dt>API keys</dt><dd>5</dd><dt>CA</dt><dd>In the encrypted section</dd><dt>Running models</dt><dd>3</dd></dl>
+        <table class="tbl tbl--dense"><thead><tr><th>Node</th><th>State</th><th>Certificate</th></tr></thead><tbody>
+          <tr><td>node-a<span class="sub mono">uid 2f9c…</span></td><td>Approved</td><td>Valid until 2027-01-04</td></tr>
+          <tr><td>node-b<span class="sub mono">uid 5d0c…</span></td><td>Approved</td><td>Valid until 2026-12-31</td></tr>
+          <tr><td>old-pc<span class="sub mono">uid 91aa…</span></td><td>Approved</td><td><span class="st st--failed"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg>Expired</span> · re-pair with <code>join --rekey</code></td></tr>
+        </tbody></table>
+      </div>
+      <div class="stack" style="gap:10px">
+        <div class="callout callout--bad"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg><div class="ct">Fleet recovery refused: this master is not empty</div><div class="cb why">It already has 6 models and 3 nodes. Fleets are never merged. Start a fresh master with an empty data folder and recovery mode, then choose this file again.</div></div>
+        <label class="check"><input type="checkbox"> The previous master is stopped</label>
+        <p class="small muted" style="margin:0">Required. Two masters talking to the same nodes fence each other out.</p>
+        <div class="btns"><button class="btn btn--danger" disabled>Install backup and restart · master is not empty</button></div>
+      </div>
+    </div>
+  </section>
+
+  <dialog class="dlg" id="dlg-cancel-restore" aria-labelledby="dlg-cancel-restore-t">
+    <header><h2 id="dlg-cancel-restore-t">Cancel the restore?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
+    <div class="db"><p>The vision-12b download stops. example-8b, the keys and the Services list stay restored. vision-12b stays defined but unstarted; start it later from Models.</p></div>
+    <footer><button class="btn" data-close>Keep going</button><button class="btn btn--confirm-danger" data-close>Cancel restore</button></footer>
+  </dialog>
+
+  <div class="annos" style="margin-top:16px"><p class="anno"><b>WHY</b> The wizard indicator was not clickable and "Choose another file" reset everything, including the passphrase (Backup.razor:1636, 1783-1797). Each option's effect was only listed in the final dialog (Backup.razor:982-1042); here it is next to the checkbox. Fleet recovery was disabled with the reason only in hint text, and Install was disabled with no message when the CA was missing (Backup.razor:625, 495). Cancel restore had no confirmation (Backup.razor:598). "Compared with this box" becomes "Compared with this master" (Backup.razor:786).</p></div>
+</div>
+</main>
+<div class="scrim"></div>
+<aside class="drawer activity" id="activity" aria-hidden="true" aria-label="Activity and attention">
+  <header><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg><h2>Activity</h2><span class="muted small">every page, live</span><button class="btn btn--ghost btn--icon" type="button" data-close-drawer aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
+  <div class="db">
+    <section class="act-sec">
+      <h3><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg> Needs you · 4</h3>
+      <div class="act-item bad"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg><div><div class="what">vision-12b failed to start on node-b</div>
+        <div class="why">CUDA out of memory on GPU 1: needs 9.6 GiB, 1.4 GiB free after the reserve.</div></div>
+        <div class="btns"><a class="btn btn--sm" href="model-failed.html">Open model</a><a class="btn btn--sm btn--ghost" href="model-logs.html">Logs</a></div></div>
+      <div class="act-item bad"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg><div><div class="what">Game build suite: serving restoration needs recovery</div>
+        <div class="why">planner-3b did not return to Ready on node-a within 300 s. The other models were restored.</div></div>
+        <div class="btns"><a class="btn btn--sm" href="evidence-failed.html">Open job</a><a class="btn btn--sm btn--ghost" href="evidence-failed.html#recover">Retry restoration</a></div></div>
+      <div class="act-item warn"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg><div><div class="what">node-b agent is outdated (0.9.2, master 0.9.4)</div>
+        <div class="why">The node is Degraded until the agent reports the new build.</div></div>
+        <div class="btns"><a class="btn btn--sm" href="node.html">Update agent</a></div></div>
+      <div class="act-item warn"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg><div><div class="what">node-d waits for approval</div>
+        <div class="why">Enrolled 6 min ago from 192.0.2.41. Check the key fingerprint before approving.</div></div>
+        <div class="btns"><a class="btn btn--sm" href="add-node.html">Review and approve</a></div></div>
+    </section>
+    <section class="act-sec">
+      <h3><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg> Running · 3</h3>
+      <div class="act-item run"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg><div><div class="what">Invoice suite · 7 of 15 trials</div><div class="meta">3 deployments · about 9 min left</div></div>
+        <div class="progress"><i style="width:47%"></i></div><div class="btns"><a class="btn btn--sm" href="evidence.html">Watch</a></div></div>
+      <div class="act-item run"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg><div><div class="what">planner-3b is starting on node-a</div><div class="meta">1:42 elapsed · SGLang usually 2 to 5 min</div></div></div>
+      <div class="act-item run"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg><div><div class="what">Downloading Example-Vision-12B-GGUF to node-b</div><div class="meta">3.2 of 7.6 GB · 12 MB/s</div></div>
+        <div class="progress"><i style="width:42%"></i></div></div>
+    </section>
+    <section class="act-sec">
+      <h3><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg> Finished today</h3>
+      <div class="act-item ok"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg><div><div class="what">Backup succeeded at 03:00</div><div class="meta">mirbadllm-backup-node-a-20261210-030000.json · 2.4 MB</div></div></div>
+      <div class="act-item ok"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg><div><div class="what">Tuning of example-8b found MTP × 2 (+7.4 %)</div><div class="why">Saved, not applied yet.</div></div>
+        <div class="btns"><a class="btn btn--sm" href="model-tune.html">Review and apply</a></div></div>
+    </section>
+  </div>
+</aside>
+<div class="palette" role="dialog" aria-modal="true" aria-label="Command palette">
+  <div class="box"><input type="text" placeholder="Type a model, node, page or action" aria-label="Search">
+  <ul><li class="h">Go to</li><li><a href="overview.html">Overview<span class="k"></span></a></li><li><a href="serve.html">Models<span class="k"></span></a></li><li><a href="evaluate.html">Evaluate<span class="k"></span></a></li><li><a href="operate.html">Nodes<span class="k"></span></a></li><li><a href="access.html">Connect<span class="k"></span></a></li><li><a href="chat.html">Playground<span class="k"></span></a></li><li><a href="job-runner.html">Run a suite<span class="k"></span></a></li><li><a href="evidence.html">Evidence Board · running job<span class="k"></span></a></li><li><a href="benchmark-library.html">Results library<span class="k"></span></a></li><li><a href="scenarios.html">Scenarios<span class="k"></span></a></li><li><a href="reviews.html">Reviews<span class="k"></span></a></li><li><a href="saved-runs.html">Saved runs<span class="k"></span></a></li><li><a href="services.html">Services<span class="k"></span></a></li><li><a href="backup.html">Backups<span class="k"></span></a></li><li><a href="restore.html">Restore<span class="k"></span></a></li><li><a href="releases.html">Releases<span class="k"></span></a></li><li><a href="keys.html">API keys<span class="k"></span></a></li><li><a href="tokens.html">Tokens<span class="k"></span></a></li><li><a href="mcp.html">MCP<span class="k"></span></a></li><li><a href="profile.html">Admin profile<span class="k"></span></a></li><li><a href="system-states.html">System messages<span class="k"></span></a></li><li class="h">Models</li><li><a href="model.html">example-8b · example-8b-instruct<span class="k">Ready · node-a</span></a></li><li><a href="model.html">coder-30b · example-coder-30b<span class="k">Ready · node-a</span></a></li><li><a href="model.html">planner-3b · example-planner-3b<span class="k">Starting · node-a</span></a></li><li><a href="model.html">embed-small · example-embed-small<span class="k">Ready · node-b</span></a></li><li><a href="model-failed.html">vision-12b · example-vision-12b<span class="k">Failed · node-b</span></a></li><li><a href="model.html">chat-4b-mlx · example-4b-mlx<span class="k">Stopped · node-c</span></a></li><li class="h">Nodes</li><li><a href="operate.html">node-a · NVIDIA GB10<span class="k">Online</span></a></li><li><a href="node.html">node-b · 2 × RTX 4060 Ti<span class="k">Degraded</span></a></li><li><a href="operate.html">node-c · Apple M2 Max<span class="k">Online</span></a></li><li><a href="add-node.html">node-d<span class="k">Pending approval</span></a></li><li class="h">Actions</li><li><a href="model-new.html">Add a model<span class="k">A</span></a></li><li><a href="install.html">Install a model from a recipe<span class="k"></span></a></li><li><a href="add-node.html">Add a node<span class="k"></span></a></li><li><a href="job-runner.html">Run a scenario suite<span class="k"></span></a></li><li><a href="model-benchmark.html">Benchmark example-8b<span class="k">B</span></a></li><li><a href="model-tune.html">Tune example-8b<span class="k">T</span></a></li><li><a href="keys.html">Create an API key<span class="k"></span></a></li><li><a href="backup.html">Back up now<span class="k"></span></a></li><li><a href="restore.html">Restore from a backup file<span class="k"></span></a></li><li><a href="chat.html">Chat with example-8b-instruct<span class="k">N</span></a></li></ul>
+  <div class="foot"><span><kbd>↑</kbd> <kbd>↓</kbd> move</span><span><kbd>Enter</kbd> open</span><span><kbd>Esc</kbd> close</span><span style="margin-left:auto">Ctrl K or / from any page</span></div></div>
+</div>
+</body>
+</html>

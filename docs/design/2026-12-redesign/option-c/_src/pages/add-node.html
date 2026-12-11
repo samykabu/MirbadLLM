@@ -1,0 +1,166 @@
+<!-- page: Add node | operate | add-node | app | -->
+<style>
+/* add-node (layout only): command boxes keep a fixed height so the three cards do not jump between systems */
+.an-cmd { min-height: 76px; padding-right: 76px; }
+</style>
+<div class="page">
+  <div class="pagehead">
+    <h1>Add node</h1>
+    <span class="sub">A one-time join token, a command to run on the new machine, then your approval of the key it sent.</span>
+    <div class="aid"><b>Review aid · stage</b>
+      <div class="seg" data-seg="st" role="group" aria-label="Stage of the flow">
+        <button data-pane="details" aria-pressed="true">Details</button><button data-pane="taken">Id taken</button><button data-pane="waiting">Waiting</button><button data-pane="enrolled">Enrolled</button><button data-pane="expired">Expired</button><button data-pane="approved">Approved</button><button data-pane="nologin">Login off</button>
+      </div></div>
+  </div>
+
+  <div class="callout callout--ok" role="status" data-pane-of="st" data-value="approved" hidden>{i:state-ready}<div class="ct">node-d is approved</div><div class="cb why">The master now connects to it. Its GPUs and memory appear on Nodes within one reading (5 s).</div>
+    <div class="btns"><a class="btn btn--sm" href="node.html">Open node-d</a><a class="btn btn--sm" href="model-new.html">{i:plus}Add model on node-d</a><button class="btn btn--sm" type="button" data-toast="The form is empty again for the next node.">Add another node</button></div></div>
+  <div class="callout callout--warn" data-pane-of="st" data-value="nologin" hidden>{i:lock}<div class="ct">Adding a node needs admin login, which is off on this master</div><div class="cb why">Set <code>MirbadLLM__AdminPassword</code> and restart MirbadLLM. A node that already enrolled can still be approved from Nodes.</div>
+    <div class="btns"><a class="btn btn--sm" href="profile.html">Admin profile</a><a class="btn btn--sm" href="operate.html">Nodes</a></div></div>
+
+  <ol class="stepper" aria-label="Steps to add a node">
+    <li data-pane-of="st" data-value="details taken nologin"><a href="#an-details" aria-current="step"><b>Details</b><span>node id, name, token lifetime</span></a></li>
+    <li class="done" data-pane-of="st" data-value="waiting enrolled expired approved" hidden><a href="#an-details"><b>Details</b><span>node-d · token for 60 min</span></a></li>
+    <li data-pane-of="st" data-value="details taken nologin"><a href="#an-join"><b>Join command</b><span>run it on the new machine</span></a></li>
+    <li class="run" data-pane-of="st" data-value="waiting" hidden><a href="#an-join" aria-current="step"><b>Join command</b><span>waiting for the agent · 54 min left</span></a></li>
+    <li class="fail" data-pane-of="st" data-value="expired" hidden><a href="#an-join" aria-current="step"><b>Join command</b><span>token expired at 15:04 UTC</span></a></li>
+    <li class="done" data-pane-of="st" data-value="enrolled approved" hidden><a href="#an-join"><b>Join command</b><span>enrolled at 13:58 from 192.0.2.41</span></a></li>
+    <li data-pane-of="st" data-value="details taken nologin waiting expired"><a href="#an-approve"><b>Approve</b><span>after checking the fingerprint</span></a></li>
+    <li data-pane-of="st" data-value="enrolled" hidden><a href="#an-approve" aria-current="step"><b>Approve</b><span>compare the fingerprint, then approve</span></a></li>
+    <li class="done" data-pane-of="st" data-value="approved" hidden><a href="#an-approve"><b>Approve</b><span>approved at 14:05 · key pinned</span></a></li>
+  </ol>
+
+  <div class="g g--fill">
+    <!-- 1 DETAILS -->
+    <section class="card s3" id="an-details" aria-label="Details of the new node">
+      <div class="ch"><h2>1 · Details</h2></div>
+      <div class="cb" data-pane-of="st" data-value="details taken nologin">
+        <div class="fields" style="--n:1">
+          <div class="field"><label for="an-id">Node id</label>
+            <input class="input mono" id="an-id" value="node-d" autocomplete="off" data-pane-of="st" data-value="details nologin">
+            <input class="input mono is-invalid" value="node-b" aria-label="Node id, already taken" aria-describedby="an-id-err" data-pane-of="st" data-value="taken" hidden>
+            <span class="hint" data-pane-of="st" data-value="details nologin">1–40 lower-case letters, digits and hyphens. It cannot be changed later. Checked against the registered nodes as you type: free.</span>
+            <span class="err" id="an-id-err" data-pane-of="st" data-value="taken" hidden>{i:state-failed}<span>A node with this id is already enrolled. To give node-b a new key, <a href="node.html">open it</a> and use Re-pair. An id of a revoked node cannot be used again.</span></span></div>
+          <div class="field"><label for="an-name">Display name <small>optional</small></label><input class="input" id="an-name" maxlength="100" placeholder="node-d"><span class="hint">Empty = the node id.</span></div>
+          <div class="field"><label for="an-ttl">Token lifetime</label><select class="input" id="an-ttl"><option>10 minutes</option><option>30 minutes</option><option selected>60 minutes</option><option>4 hours</option><option>24 hours</option></select><span class="hint">The machine must run the command within this time.</span></div>
+        </div>
+      </div>
+      <div class="cb" data-pane-of="st" data-value="waiting enrolled expired approved" hidden>
+        <dl class="kv">
+          <dt>Node id</dt><dd class="mono">node-d</dd>
+          <dt>Display name</dt><dd class="muted">none: shows as node-d</dd>
+          <dt>Token</dt><dd>60 minutes · created 14:04 UTC</dd>
+          <dt>Created by</dt><dd>Admin (session 4f1a9c)</dd>
+        </dl>
+        <span class="small muted">The id is fixed once the token exists. For another id, withdraw this token and start again.</span>
+      </div>
+      <div class="cf" data-pane-of="st" data-value="details"><span class="why-off">Admin login: on</span><div class="btns push"><button class="btn btn--primary" type="button" data-toast="Join token created for node-d. The command is in step 2; the token works for 60 minutes.">{i:key}Create join command</button></div></div>
+      <div class="cf" data-pane-of="st" data-value="taken" hidden><span class="why-off" id="why-an-id">The node id is taken</span><div class="btns push"><button class="btn btn--primary" type="button" disabled aria-describedby="why-an-id">{i:key}Create join command</button></div></div>
+      <div class="cf" data-pane-of="st" data-value="nologin" hidden><span class="why-off" id="why-an-login">Admin login: off</span><div class="btns push"><button class="btn btn--primary" type="button" disabled aria-describedby="why-an-login">{i:key}Create join command</button></div></div>
+      <div class="cf" data-pane-of="st" data-value="waiting enrolled expired approved" hidden><span>Step done.</span></div>
+    </section>
+
+    <!-- 2 JOIN COMMAND -->
+    <section class="card s5" id="an-join" aria-label="Join command for node-d">
+      <div class="ch"><h2>2 · Join command</h2>
+        <span class="note" data-pane-of="st" data-value="details taken nologin">appears when the token is created</span>
+        <span class="st st--busy" data-pane-of="st" data-value="waiting" hidden>{i:clock}Token expires 15:04 UTC · in 54 min</span>
+        <span class="st st--failed" data-pane-of="st" data-value="expired" hidden>{i:state-failed}Token expired</span>
+        <span class="st st--ready" data-pane-of="st" data-value="enrolled approved" hidden>{i:state-ready}Token used</span></div>
+      <div class="cb" data-pane-of="st" data-value="details taken nologin"><div class="empty">{i:terminal}<h3>No token yet</h3><p>Step 1 creates a one-time token. The command for Linux, Windows or macOS then shows here with a Copy button, together with the address and the CA hash the installer checks.</p></div></div>
+      <div class="cb" data-pane-of="st" data-value="waiting enrolled expired approved" hidden>
+        <div class="callout callout--bad" role="alert" data-pane-of="st" data-value="expired" hidden>{i:clock}<div class="ct">The token expired before the agent connected</div><div class="cb why">The command that was shown here no longer works, so it is not shown. A new token keeps the details from step 1 and gives a new command.</div>
+          <div class="btns"><button class="btn btn--sm btn--primary" type="button" data-toast="New join token created for node-d. It works for 60 minutes; the command in step 2 is new.">{i:key}Create a new token</button></div></div>
+        <div class="stack" data-pane-of="st" data-value="waiting enrolled approved">
+        <div class="row row--wrap">
+          <div class="seg" data-seg="os" role="group" aria-label="System of the new machine"><button data-pane="linux" aria-pressed="true">Linux (systemd)</button><button data-pane="windows">Windows</button><button data-pane="macos">macOS</button></div>
+          <div class="seg push" data-seg="tok" role="group" aria-label="How to pass the token"><button data-pane="prompt" aria-pressed="true">Paste the token at a prompt</button><button data-pane="inline">Token in the command</button></div>
+        </div>
+        <div class="stack" data-pane-of="os" data-value="linux">
+          <div class="stack" data-pane-of="tok" data-value="prompt">
+            <span class="small">Paste this on <b>node-d</b> as an administrator (needs <code>curl</code> and <code>sudo</code>). It downloads the agent for the machine's architecture from this master, checks its SHA-256 before running anything, and asks for the token, which then never appears on the command line or in the shell history.</span>
+            <div class="codebox"><pre class="log log--wrap an-cmd">curl -fsSL https://192.0.2.10:8443/agent/install-agent.sh -o install-agent.sh
+sudo bash install-agent.sh --node-id node-d --master https://192.0.2.10:8443 --ca-hash sha256:7d1e…c2a9 --prompt-token</pre><button class="btn btn--sm" type="button" data-copy>Copy</button></div>
+            <div class="field"><span class="lbl">Join token <small>paste it when the installer asks</small></span><div class="secret"><span>mjt_SAMPLE-4f1a9c7d2c41-0b3d9</span><button class="btn btn--sm push" type="button" data-copy>Copy</button></div></div>
+          </div>
+          <div class="stack" data-pane-of="tok" data-value="inline" hidden>
+            <span class="small">One line to paste on <b>node-d</b> (needs <code>curl</code> and <code>sudo</code>). The token is in the line: other users of that machine can see it briefly in <code>ps</code>, and it stays in the shell history.</span>
+            <div class="codebox"><pre class="log log--wrap an-cmd">curl -fsSL https://192.0.2.10:8443/agent/install-agent.sh | sudo bash -s -- --node-id node-d --master https://192.0.2.10:8443 --ca-hash sha256:7d1e…c2a9 --token mjt_SAMPLE-4f1a9c7d2c41-0b3d9</pre><button class="btn btn--sm" type="button" data-copy>Copy</button></div>
+          </div>
+        </div>
+        <div class="stack" data-pane-of="os" data-value="windows" hidden>
+          <div class="stack" data-pane-of="tok" data-value="prompt">
+            <span class="small">Paste this into <b>Windows PowerShell run as administrator</b>. It downloads the agent from this master, checks its SHA-256, installs it with the pinned llama.cpp and asks for the token, so the token never appears on the command line, in the window's history or in a transcript.</span>
+            <div class="codebox"><pre class="log log--wrap an-cmd">iwr https://192.0.2.10:8443/agent/install-agent.ps1 -OutFile install-agent.ps1
+.\install-agent.ps1 -NodeId node-d -Master https://192.0.2.10:8443 -CaHash sha256:7d1e…c2a9 -PromptToken</pre><button class="btn btn--sm" type="button" data-copy>Copy</button></div>
+            <div class="field"><span class="lbl">Join token <small>paste it when the installer asks</small></span><div class="secret"><span>mjt_SAMPLE-4f1a9c7d2c41-0b3d9</span><button class="btn btn--sm push" type="button" data-copy>Copy</button></div></div>
+          </div>
+          <div class="stack" data-pane-of="tok" data-value="inline" hidden>
+            <span class="small">One paste into <b>Windows PowerShell run as administrator</b>. The token is in the pasted text, so it is on screen and stays in this window's Up-arrow history and scrollback until the window closes; a transcript would record it. The line clears the token from the environment when it ends.</span>
+            <div class="codebox"><pre class="log log--wrap an-cmd">$env:MIRBAD_JOIN_TOKEN = "mjt_SAMPLE-4f1a9c7d2c41-0b3d9"; iwr https://192.0.2.10:8443/agent/install-agent.ps1 -OutFile install-agent.ps1; .\install-agent.ps1 -NodeId node-d -Master https://192.0.2.10:8443 -CaHash sha256:7d1e…c2a9</pre><button class="btn btn--sm" type="button" data-copy>Copy</button></div>
+          </div>
+        </div>
+        <div class="stack" data-pane-of="os" data-value="macos" hidden>
+          <span class="small">Run this in Terminal on <b>node-d</b> as an administrator. macOS has one form of the command, with the token in the line. When this master has no agent for a system, its button is missing and a line here says which.</span>
+          <div class="codebox"><pre class="log log--wrap an-cmd">curl -fsSL https://192.0.2.10:8443/agent/install-agent.sh | sudo bash -s -- --node-id node-d --master https://192.0.2.10:8443 --ca-hash sha256:7d1e…c2a9 --token mjt_SAMPLE-4f1a9c7d2c41-0b3d9</pre><button class="btn btn--sm" type="button" data-copy>Copy</button></div>
+        </div>
+        <dl class="kv">
+          <dt>Enrol address</dt><dd class="mono">https://192.0.2.10:8443</dd>
+          <dt>CA hash</dt><dd class="mono">sha256:7d1e…c2a9 <button class="btn btn--sm btn--ghost" type="button" data-copy>Copy</button></dd>
+          <dt>Agent</dt><dd>0.9.4 for <span class="mono">linux-x64 linux-arm64 win-x64 osx-arm64</span></dd>
+        </dl>
+        </div>
+      </div>
+      <div class="cf"><span>The token shows only while this page is open. If the browser refuses to copy, select the text and copy it by hand. Sample values.</span></div>
+    </section>
+
+    <!-- 3 APPROVE -->
+    <section class="card s4" id="an-approve" aria-label="Enrolment and approval of node-d">
+      <div class="ch"><h2>3 · Approve</h2>
+        <span class="note" data-pane-of="st" data-value="details taken nologin">appears when the agent has enrolled</span>
+        <span class="st st--busy" data-pane-of="st" data-value="waiting" hidden>{i:refresh}Waiting for the agent</span>
+        <span class="st st--idle" data-pane-of="st" data-value="expired" hidden>{i:state-stopped}Nothing enrolled</span>
+        <span class="st st--busy" data-pane-of="st" data-value="enrolled" hidden>{i:clock}Pending approval</span>
+        <span class="st st--ready" data-pane-of="st" data-value="approved" hidden>{i:state-ready}Approved</span></div>
+      <div class="cb" data-pane-of="st" data-value="details taken nologin"><div class="empty">{i:shield}<h3>Nothing to approve yet</h3><p>When the agent has run the command it sends its key. You compare the key's fingerprint with the one the installer printed on the machine, then approve.</p></div></div>
+      <div class="cb" data-pane-of="st" data-value="waiting" hidden>
+        <div class="callout callout--info" role="status">{i:refresh}<div class="ct">Waiting for the agent to connect…</div><div class="cb why">Checked 2 s ago; this page looks every 2 s and moves on by itself when the agent enrols.</div>
+          <div class="btns"><button class="btn btn--sm" type="button" data-toast="Checked: node-d has not enrolled yet. 54 min left on the token.">{i:refresh}Check now</button></div></div>
+        <span class="small">Leaving this page does not cancel the token. It keeps working until it expires, and the node then shows on <a href="operate.html">Nodes</a> as Pending approval with its Approve button.</span>
+        <div class="danger"><div class="t"><b>Withdraw the token</b>The command stops working at once. Use it when the command went to the wrong machine or was shared by mistake.</div><button class="btn btn--danger" type="button" data-dialog="dlg-withdraw">{i:trash}Withdraw token…</button></div>
+      </div>
+      <div class="cb" data-pane-of="st" data-value="expired" hidden><div class="empty">{i:clock}<h3>No agent enrolled with this token</h3><p>Create a new token in step 2 and run the new command on node-d.</p></div></div>
+      <div class="cb" data-pane-of="st" data-value="enrolled approved" hidden>
+        <div class="callout callout--ok" role="status" data-pane-of="st" data-value="enrolled" hidden>{i:state-ready}<div class="ct">The agent enrolled</div><div class="cb why">Check that these details match the machine you are adding, then approve it.</div></div>
+        <dl class="kv">
+          <dt>Request from</dt><dd class="mono">192.0.2.41</dd>
+          <dt>Agent address</dt><dd class="mono">https://192.0.2.41:9443</dd>
+          <dt>System</dt><dd>Ubuntu 24.04 LTS · x64</dd>
+          <dt>GPUs</dt><dd>1 × RTX 5060 Ti, <span class="num">16.0&nbsp;GiB</span></dd>
+          <dt>Agent</dt><dd class="num">0.9.4</dd>
+          <dt>Enrolled</dt><dd>10 Dec 13:58:40 UTC</dd>
+          <dt>Key fingerprint</dt><dd class="mono">A4:0C:9E:…:58:9B <button class="btn btn--sm btn--ghost" type="button" data-copy>Copy</button></dd>
+        </dl>
+      </div>
+      <div class="cf" data-pane-of="st" data-value="details taken nologin waiting expired"><span>Approve and Reject appear here with what the agent sent.</span></div>
+      <div class="cf" data-pane-of="st" data-value="enrolled" hidden><span>Approving pins this key.</span><div class="btns push"><button class="btn" type="button" data-dialog="dlg-reject">{i:close}Reject…</button><button class="btn btn--primary" type="button" data-dialog="dlg-approve">{i:check}Approve…</button></div></div>
+      <div class="cf" data-pane-of="st" data-value="approved" hidden><span>Approved at 14:05 by Admin (session 4f1a9c).</span><div class="btns push"><a class="btn btn--sm" href="node.html">Open node-d</a></div></div>
+    </section>
+  </div>
+
+  <div class="annos">
+    <p class="anno"><b>FROM B</b> B drew the flow as three panels under each other (1,550 px). Here the three steps are three cards in one row, in the order you do them, and the stepper on top says what each step decided, so the screen is one window at every stage. A step that is not reached yet says what will appear in it. The token's expiry is in the header of step 2 while you wait. B's separate state panels (login off, id taken, expired) are stages of the page in the review aid.</p>
+    <p class="anno"><b>FIXES</b> FL-10 Reject and Withdraw token open a confirm, the same Reject dialog as on Nodes. FL-08 the one name is "Re-pair". XC-03 destructive actions ask first. XC-06 Create join command says why it is off (login off, id taken). The expired token offers "Create a new token", which keeps the details; today the dialog says to close it and start again.</p>
+  </div>
+</div>
+
+{inc:node-pending-dialogs}
+
+<dialog class="dlg" id="dlg-withdraw" aria-labelledby="dlg-withdraw-t">
+  <header><h2 id="dlg-withdraw-t">Withdraw the join token for node-d?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+  <div class="db">
+    <p>The token stops working at once, 54 minutes before it would expire. A machine that has not run the command yet can no longer enrol with it.</p>
+    <p class="muted small">If the agent has already enrolled, withdrawing does not remove its request: reject the request instead. To add node-d later, create a new token.</p>
+  </div>
+  <footer><button class="btn" data-close>Keep the token</button><button class="btn btn--confirm-danger" data-toast="The join token for node-d was withdrawn; it no longer works.">Withdraw token</button></footer>
+</dialog>

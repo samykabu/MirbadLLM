@@ -1,0 +1,114 @@
+<div class="page">
+  <div class="pagehead">
+    <div class="t"><h1>Evaluate</h1><p>How fast and how good each model is, measured on its own node. Running jobs, failures that need you and results waiting to be applied are on this screen.</p></div>
+    <div class="btns">
+      <a class="btn" href="scenarios.html">{i:edit}New scenario</a>
+      <a class="btn btn--primary" href="job-runner.html">{i:play}Run a suite</a>
+    </div>
+  </div>
+
+  <section class="band" aria-label="Evaluation state">
+    <div class="tile"><div class="k">Running</div><div class="v warn">1<small>job</small></div><div class="d">Invoice suite · 7 of 15 trials</div></div>
+    <div class="tile"><div class="k">Needs you</div><div class="v bad">1<small>job</small></div><div class="d">Game build suite · restoration</div></div>
+    <div class="tile"><div class="k">Never benchmarked</div><div class="v">2<small>of 6</small></div><div class="d">planner-3b, chat-4b-mlx</div></div>
+    <div class="tile"><div class="k">Winner not applied</div><div class="v amber">1</div><div class="d">example-8b · MTP × 2 · +7.4 %</div></div>
+    <div class="next"><div class="k">Do next</div>
+      <ul>
+        <li class="bad">{i:state-failed}<span><b>planner-3b</b> was not restored after Game build suite</span><a class="btn btn--sm" href="evidence-failed.html#recover">Retry restoration</a></li>
+        <li class="ok">{i:trophy}<span>Apply the tuning winner for <b>example-8b</b></span><a class="btn btn--sm" href="model-tune.html">Review</a></li>
+        <li>{i:gauge}<span><b>chat-4b-mlx</b> has no benchmark yet</span><a class="btn btn--sm btn--ghost" href="model-benchmark.html">Benchmark</a></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="panel" style="margin-bottom:16px" aria-label="How results flow">
+    <div class="pb" style="padding:10px 16px">
+      <div class="row" style="gap:6px;font-size:13px">
+        <span class="caps-sm" style="margin-right:6px">How results flow</span>
+        <a class="chip" href="scenarios.html"><i>1</i><b>Scenario</b></a>{i:chevron-right}
+        <a class="chip" href="job-runner.html"><i>2</i><b>Suite</b></a>{i:chevron-right}
+        <a class="chip" href="job-runner.html"><i>3</i><b>Job</b></a>{i:chevron-right}
+        <a class="chip" href="evidence.html"><i>4</i><b>Evidence Board</b></a>{i:chevron-right}
+        <a class="chip" href="reviews.html"><i>5</i><b>Reviews</b></a>{i:chevron-right}
+        <a class="chip" href="almanac.html"><i>6</i><b>Publishing</b></a>
+        <span class="muted small" style="margin-left:auto">Per-model benchmarks and tuning live on each model's Benchmark and Tune tabs; everything lands in <a href="saved-runs.html">Saved runs</a>.</span>
+      </div>
+    </div>
+  </section>
+
+  <div class="grid g2" style="margin-bottom:16px">
+    <section class="panel" aria-labelledby="ev-run">
+      <div class="ph"><h2 id="ev-run">Running now</h2><span class="note">updated 2 s ago</span><div class="btns"><a class="btn btn--sm" href="evidence.html">Watch on Evidence Board</a></div></div>
+      <div class="pb stack" style="gap:10px">
+        <div class="row"><span class="badge badge--busy">{i:state-starting}Running</span><b>Invoice suite · 10 Dec 14:05</b><span class="muted small">3 deployments · Extract invoice totals · 4K context · 5 trials each</span></div>
+        <div class="progress"><i style="width:47%"></i></div>
+        <table class="tbl tbl--dense">
+          <thead><tr><th>Deployment</th><th>Node</th><th>Trials at 4K</th><th class="r">Median decode</th></tr></thead>
+          <tbody>
+            <tr><td class="name">example-8b-instruct</td><td>node-a</td><td><span class="st st--ready">{i:state-ready}5/5 done</span></td><td class="r num">47.9 tok/s</td></tr>
+            <tr><td class="name">example-coder-30b</td><td>node-a</td><td><span class="st st--ready">{i:state-ready}2/5</span> <span class="st st--busy">{i:state-starting}trial 3 running</span></td><td class="r num">38.5 tok/s</td></tr>
+            <tr><td class="name">example-4b-mlx</td><td>node-c</td><td><span class="st st--idle">{i:clock}5 queued</span></td><td class="r num">—</td></tr>
+          </tbody>
+        </table>
+        <p class="muted small" style="margin:0">node-a pauses one model at a time for this job; clients of the paused model get 503 with Retry-After. About 9 min left.</p>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="ev-att">
+      <div class="ph"><h2 id="ev-att">Needs attention</h2><span class="note">1 job · 2 conditions</span></div>
+      <div class="pb stack" style="gap:10px">
+        <div class="callout callout--bad">{i:state-failed}<div class="ct">Game build suite: evaluation failed at trial 4K·2 on example-coder-30b</div>
+          <div class="cb why">The request timed out after 600 s. 11 of 15 trials finished; the job stopped there, so the 3 trials after it did not run.</div>
+          <div class="btns"><a class="btn btn--sm" href="evidence-failed.html">Open job</a></div></div>
+        <div class="callout callout--bad">{i:state-failed}<div class="ct">Serving restoration: recovery required on node-a</div>
+          <div class="cb why">planner-3b did not return to Ready within 300 s. example-8b and coder-30b were restored and verified.</div>
+          <div class="btns"><a class="btn btn--sm btn--primary" href="evidence-failed.html#recover">Retry restoration</a><a class="btn btn--sm btn--ghost" href="model-logs.html">planner-3b logs</a></div></div>
+      </div>
+    </section>
+  </div>
+
+  <section class="panel" style="margin-bottom:16px" aria-labelledby="ev-models">
+    <div class="ph"><h2 id="ev-models">Every model, latest measurements</h2><span class="note">per-model benchmark (fixed workload) and tuning, newest first</span>
+      <div class="btns"><a class="btn btn--sm" href="benchmark-library.html">Results library</a></div></div>
+    <div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>Model</th><th>Node · runtime</th><th>Last benchmark</th><th class="r">N=1 tok/s</th><th class="r">N=16 aggregate</th><th class="r">TTFT p95 N=16</th><th>Last tuning winner</th><th>Applied?</th><th class="r">Actions</th></tr></thead>
+      <tbody>
+        <tr><td><a class="name" href="model-benchmark.html"><span class="sw c1"></span>example-8b-instruct</a></td><td>node-a · vLLM</td><td>9 Dec 21:40 · Interactive chat</td><td class="r num">48.2</td><td class="r num">612</td><td class="r num">0.84 s</td><td>MTP × 2 <span class="delta-up num">+7.4 %</span></td><td><span class="st st--busy">{i:warning}Not yet</span></td><td class="r"><div class="btns" style="justify-content:flex-end"><a class="btn btn--sm btn--primary" href="model-tune.html">Apply</a><a class="btn btn--sm" href="model-benchmark.html">Benchmark</a></div></td></tr>
+        <tr><td><a class="name" href="model-benchmark.html"><span class="sw c2"></span>example-coder-30b</a></td><td>node-a · vLLM</td><td>8 Dec 10:12 · Agents and tools</td><td class="r num">61.7</td><td class="r num">540</td><td class="r num">1.12 s</td><td>KV FP8 <span class="delta-up num">+3.1 %</span></td><td><span class="st st--ready">{i:state-ready}Applied 8 Dec</span></td><td class="r"><div class="btns" style="justify-content:flex-end"><a class="btn btn--sm" href="model-benchmark.html">Benchmark</a><a class="btn btn--sm btn--ghost" href="model-tune.html">Tune</a></div></td></tr>
+        <tr><td><a class="name" href="model-benchmark.html"><span class="sw c5"></span>example-embed-small</a></td><td>node-b · llama.cpp</td><td>7 Dec 16:30 · Embeddings</td><td class="r num">1,820 <span class="muted small">in</span></td><td class="r num">9,400 <span class="muted small">in</span></td><td class="r num">0.06 s</td><td class="muted">no tuning run</td><td class="muted">—</td><td class="r"><div class="btns" style="justify-content:flex-end"><a class="btn btn--sm" href="model-benchmark.html">Benchmark</a><a class="btn btn--sm btn--ghost" href="model-tune.html">Tune</a></div></td></tr>
+        <tr><td><a class="name" href="model-failed.html"><span class="sw c3"></span>example-vision-12b</a></td><td>node-b · llama.cpp</td><td>5 Dec 11:02 · Interactive chat</td><td class="r num">29.4</td><td class="r num">88</td><td class="r num">2.40 s</td><td class="muted">no tuning run</td><td class="muted">—</td><td class="r"><span class="muted small">Failed: start it first</span></td></tr>
+        <tr><td><a class="name" href="model.html"><span class="sw c4"></span>example-planner-3b</a></td><td>node-a · SGLang</td><td class="muted">never</td><td class="r num">—</td><td class="r num">—</td><td class="r num">—</td><td class="muted">—</td><td class="muted">—</td><td class="r"><span class="muted small">Starting: available when Ready</span></td></tr>
+        <tr><td><a class="name" href="model.html"><span class="sw c6"></span>example-4b-mlx</a></td><td>node-c · MLX</td><td class="muted">never</td><td class="r num">—</td><td class="r num">—</td><td class="r num">—</td><td class="muted">—</td><td class="muted">—</td><td class="r"><div class="btns" style="justify-content:flex-end"><a class="btn btn--sm" href="model-benchmark.html">Start and benchmark</a></div></td></tr>
+      </tbody>
+    </table></div>
+    <div class="pf">A benchmark measures the settings the model runs with now and needs it Ready. Tuning restarts the model for each candidate. "—" means no measurement.</div>
+  </section>
+
+  <div class="grid g-main">
+    <section class="panel" aria-labelledby="ev-jobs">
+      <div class="ph"><h2 id="ev-jobs">Recent scenario jobs</h2><div class="btns"><a class="btn btn--sm" href="job-runner.html#recent">All jobs</a></div></div>
+      <div class="tbl-wrap"><table class="tbl">
+        <thead><tr><th>Job</th><th>Outcome</th><th>Restoration</th><th>Trials</th><th class="r"></th></tr></thead>
+        <tbody>
+          <tr><td><a class="name" href="evidence.html">Invoice suite</a><span class="sub">10 Dec 14:05 · 3 deployments</span></td><td><span class="st st--busy">{i:state-starting}Running</span></td><td><span class="st st--idle">{i:clock}Pending</span></td><td class="num">7 / 15</td><td class="r"><a class="btn btn--sm" href="evidence.html">Open</a></td></tr>
+          <tr><td><a class="name" href="evidence-failed.html">Game build suite</a><span class="sub">9 Dec 13:00 · 3 deployments</span></td><td><span class="st st--failed">{i:state-failed}Failed</span></td><td><span class="st st--failed">{i:state-failed}Recovery required</span></td><td class="num">11 / 15</td><td class="r"><a class="btn btn--sm" href="evidence-failed.html">Open</a></td></tr>
+          <tr><td><a class="name" href="evidence.html">Invoice suite</a><span class="sub">6 Dec 09:30 · 2 deployments</span></td><td><span class="st st--ready">{i:state-ready}Completed</span></td><td><span class="st st--ready">{i:state-ready}Verified</span></td><td class="num">12 / 12</td><td class="r"><a class="btn btn--sm" href="evidence.html">Open</a></td></tr>
+          <tr><td><a class="name" href="evidence.html">Technical baseline</a><span class="sub">4 Dec 18:15 · 4 deployments</span></td><td><span class="st st--ready">{i:state-ready}Completed</span></td><td><span class="st st--ready">{i:state-ready}No changes</span></td><td class="num">baseline</td><td class="r"><a class="btn btn--sm" href="evidence.html">Open</a></td></tr>
+        </tbody>
+      </table></div>
+    </section>
+    <section class="panel" aria-labelledby="ev-start">
+      <div class="ph"><h2 id="ev-start">Start something</h2></div>
+      <div class="pb">
+        <div class="option-cards" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+          <a class="ocard" href="job-runner.html" style="text-decoration:none"><b>{i:play}Run a suite</b>Same scenarios across deployments, one node at a time.</a>
+          <a class="ocard" href="model-benchmark.html" style="text-decoration:none"><b>{i:gauge}Benchmark a model</b>Fixed workload on a Ready model, no restart.</a>
+          <a class="ocard" href="model-tune.html" style="text-decoration:none"><b>{i:sliders}Tune a model</b>Search faster settings; you apply the winner.</a>
+          <a class="ocard" href="scenarios.html" style="text-decoration:none"><b>{i:edit}New scenario</b>Prompt, inputs and scoring for a repeatable test.</a>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="annos" style="margin-top:16px"><p class="anno"><b>WHY</b> Today results are spread over seven screens under five names, two of them missing from the menu (report NAV-01 to NAV-06; MainLayout.razor:92-95). This home gives one place that shows what runs, what failed and what is waiting, and the flow strip names every stage once. "Needs attention" is split into the named conditions; today one label covers Failed, Cancelled, Interrupted, Partial and Recovery required (BenchmarkJobResults.cs:146, EB-03).</p></div>
+</div>

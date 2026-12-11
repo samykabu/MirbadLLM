@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en" data-bs-theme="light">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>Request failed · MirbadLLM Workbench</title>
+    <link rel="icon" href="../../../../src/MirbadLLM.Web/wwwroot/brand/mirbadllm-mark.png">
+    <link rel="stylesheet" href="workbench.css">
+    <link rel="stylesheet" href="review.css">
+    <script defer src="workbench.js"></script>
+  </head>
+  <body data-page="error">
+    <a href="#main" class="skip">Skip to content</a>
+    <aside class="rail" id="console-navigation" aria-label="Console navigation">
+      <button class="nav-close" aria-label="Close navigation">×</button>
+      <a class="brand" href="dashboard.html"><img src="../../../../src/MirbadLLM.Web/wwwroot/brand/mirbadllm-mark.png" alt=""><span>Mirbad<b>LLM</b></span></a>
+      <nav>
+        <div class="rail-label">Workspaces</div>
+        <a class="navgroup " href="dashboard.html"><svg aria-hidden="true" width="18" height="18" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="6" rx="1"></rect><rect x="2" y="16" width="6" height="6" rx="1"></rect><rect x="16" y="16" width="6" height="6" rx="1"></rect><path d="M12 8v4M5 16v-2a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v2"></path></svg>Fleet<span class="end"><svg aria-hidden="true" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></span></a>
+        <a class="navgroup " href="models.html"><svg aria-hidden="true" width="18" height="18" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5Z"></path><path d="m3 13 9 5 9-5"></path></svg>Models<span class="end"><svg aria-hidden="true" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></span></a>
+        <a class="navgroup " href="benchmark-library.html"><svg aria-hidden="true" width="18" height="18" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14l4-4"></path><path d="M3.3 17a9 9 0 1 1 17.4 0"></path><circle cx="12" cy="14" r="1.5"></circle></svg>Benchmarks<span class="end"><svg aria-hidden="true" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></span></a>
+        <a class="navgroup " href="connect.html"><svg aria-hidden="true" width="18" height="18" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"></circle><path d="m10.7 12.3 9.8-9.8M16 7l3 3M18.5 4.5l2 2"></path></svg>Access<span class="end"><svg aria-hidden="true" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></span></a>
+        <a class="navgroup current" href="backup.html"><svg aria-hidden="true" width="18" height="18" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"></path></svg>System<span class="end"><svg aria-hidden="true" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg></span></a>
+        <div class="subnav">
+          <a class="sublink " href="backup.html">Backup</a>
+          <a class="sublink " href="restore.html">Restore</a>
+          <a class="sublink " href="releases.html">Releases</a>
+          <a class="sublink " href="almanac-settings.html">Publisher settings</a>
+          <a class="sublink " href="profile.html">Admin profile</a>
+          <a class="sublink " href="login.html">Sign in</a>
+          <a aria-current="page" class="sublink current" href="error.html">Request error</a>
+          <a class="sublink " href="not-found.html">Missing page</a>
+        </div>
+      </nav>
+      <div class="railfoot">
+        <a href="index.html" class="footlink "><svg aria-hidden="true" width="16" height="16" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="m15.5 8.5-2 5-5 2 2-5Z"></path></svg>Workbench concept</a>
+        <a href="coverage.html" class="footlink "><svg aria-hidden="true" width="16" height="16" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"></path><path d="M14 3v5h5M9 13h6M9 17h6M9 9h1"></path></svg>Coverage register</a>
+      </div>
+    </aside>
+    <div class="menu-scrim" hidden></div>
+    <div class="app">
+      <div class="chrome">
+        <div class="topline">
+          <div class="crumb">
+            <button class="mobile-menu" aria-controls="console-navigation" aria-expanded="false" aria-label="Open navigation"><svg aria-hidden="true" width="16" height="16" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"></path></svg></button>
+            <span class="product-name">Workbench</span>
+            <svg aria-hidden="true" width="12" height="12" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg>
+            <strong>System</strong>
+          </div>
+          <div class="util">
+            <button data-open="tour" aria-label="Take the tour" title="Take the tour"><svg aria-hidden="true" width="16" height="16" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="m15.5 8.5-2 5-5 2 2-5Z"></path></svg></button>
+            <button data-open="shortcuts" aria-label="Keyboard shortcuts" title="Keyboard shortcuts"><svg aria-hidden="true" width="16" height="16" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"></rect><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"></path></svg></button>
+            <button class="theme" aria-label="Switch to dark theme"><svg aria-hidden="true" width="16" height="16" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"></path></svg><span>Dark</span></button>
+            <a href="profile.html" class="button"><span class="avatar">A</span><span class="profile-label">Admin</span></a>
+          </div>
+        </div>
+        <div class="attention">
+          <svg aria-hidden="true" width="15" height="15" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"></path><path d="M12 9v4M12 17h.01"></path></svg>
+          <strong>Fleet attention</strong>
+          <span>Run 042 · serving restoration needs 4 GiB more on node-a.</span>
+          <a href="evidence-board.html#job-outcome">Inspect job ↗</a>
+        </div>
+      </div>
+      <main id="main" tabindex="-1">
+        <header class="pagehead">
+          <div>
+            <div class="kicker">System workspace</div>
+            <h1>Request failed</h1>
+            <p class="desc">The controller could not complete this request.</p>
+          </div>
+          <div class="toolstrip"></div>
+        </header>
+        <div class="workarea ">
+          <aside class="master" aria-label="Object browser">
+            <div class="masterhead">
+              <h2>System objects</h2>
+              <span class="count">5</span>
+            </div>
+            <label class="searchbox"><svg aria-hidden="true" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14l4-4"></path><path d="M3.3 17a9 9 0 1 1 17.4 0"></path><circle cx="12" cy="14" r="1.5"></circle></svg><input aria-label="Find object" type="search" placeholder="Find object…"></label>
+            <div class="objects">
+              <a href="backup.html" class="object active"><b>Daily backup</b><small>Local disk · 02:00 UTC</small></a>
+              <a href="restore.html" class="object "><b>Restore</b><small>Import or recover a fleet</small></a>
+              <a href="releases.html" class="object "><b>Release notes</b><small>Installed build</small></a>
+              <a href="almanac-settings.html" class="object "><b>Publisher</b><small>Almanac pairing</small></a>
+              <a href="profile.html" class="object "><b>Administrator</b><small>Profile and sign-in</small></a>
+              <p class="muted no-match" hidden>No matching objects.</p>
+            </div>
+            <div class="sectionlist">
+              <div class="object-label">On this screen</div>
+              <a class="" href="#request-details">Request details</a>
+            </div>
+            <div class="compact-index">
+              <label>Object<select data-jump><option value="backup.html" selected>Daily backup</option><option value="restore.html">Restore</option><option value="releases.html">Release notes</option><option value="almanac-settings.html">Publisher</option><option value="profile.html">Administrator</option></select></label>
+              <label>Section<select data-jump><option value="#workspace">Summary</option><option value="#request-details">Request details</option></select></label>
+            </div>
+          </aside>
+          <div class="detail" id="workspace">
+            <div class="detailhead">
+              <div>
+                <span class="object-title">Controller error</span>
+                <span class="object-meta">Request reference · demo-64a2</span>
+              </div>
+              <select class="state-switch" aria-label="Preview screen state"><option value="loaded">Sample data</option><option value="loading">Loading state</option><option value="empty">Empty state</option><option value="error">Error state</option></select>
+            </div>
+            <div class="sample-states" hidden>
+              <section class="panel" data-state-pane="loading" hidden>
+                <header class="panelhead">
+                  <h2>Controller error · loading</h2>
+                </header>
+                <div class="panelbody">
+                  <progress aria-label="Loading"></progress>
+                  <p>Reading Controller error from the sample controller.</p>
+                  <button data-reset-state>Show loaded sample</button>
+                </div>
+              </section>
+              <section class="panel" data-state-pane="empty" hidden>
+                <header class="panelhead">
+                  <h2>No controller error records</h2>
+                </header>
+                <div class="panelbody">
+                  <p>Choose an object or return to the system workspace.</p>
+                  <a class="button" href="backup.html">Choose an object</a>
+                  <button data-reset-state>Show loaded sample</button>
+                </div>
+              </section>
+              <section class="panel" data-state-pane="error" hidden>
+                <header class="panelhead">
+                  <h2>Request failed · error</h2>
+                </header>
+                <div class="panelbody">
+                  <div class="notice failed">
+                    <svg aria-hidden="true" width="16" height="16" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"></path><path d="M12 9v4M12 17h.01"></path></svg>
+                    <span>Controller error could not be loaded because the controller did not return its record.</span>
+                  </div>
+                  <a class="button" href="error.html">Retry this view</a>
+                  <button data-reset-state>Show loaded sample</button>
+                </div>
+              </section>
+            </div>
+            <div class="loaded-content">
+              <div class="grid">
+                <section class="panel wide" id="request-details">
+                  <header class="panelhead">
+                    <h2>Request details</h2>
+                    <a href="#request-details" aria-label="Link to Request details"><svg aria-hidden="true" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></a>
+                  </header>
+                  <div class="panelbody">
+                    <div class="notice failed">
+                      <svg aria-hidden="true" width="16" height="16" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"></path><path d="M12 9v4M12 17h.01"></path></svg>
+                      <span>The controller encountered an unexpected error while loading this view. The underlying cause is unavailable. Use the request reference to find the matching controller log.</span>
+                    </div>
+                    <dl>
+                      <div>
+                        <dt>Request reference</dt>
+                        <dd>demo-64a2</dd>
+                      </div>
+                    </dl>
+                    <div class="actions">
+                      <button id="request-details-action-1" type="button" data-message="Reference demo-64a2 copied.">Copy request reference</button>
+                      <a class="button" href="dashboard.html">Return to overview</a>
+                    </div>
+                  </div>
+                </section>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+    <dialog id="shortcuts" aria-label="Keyboard shortcuts">
+      <header class="panelhead">
+        <h2>Keyboard shortcuts</h2>
+        <button data-close aria-label="Close">×</button>
+      </header>
+      <div class="body">
+        <dl>
+          <div>
+            <dt>Go to a workspace</dt>
+            <dd>G then D overview · M models · N nodes · C chat · K connect · S services · B backup</dd>
+          </div>
+          <div>
+            <dt>Work with objects</dt>
+            <dd>A add model · N new chat · / find object</dd>
+          </div>
+          <div>
+            <dt>Model actions</dt>
+            <dd>B benchmark · T tune</dd>
+          </div>
+          <div>
+            <dt>Move and dismiss</dt>
+            <dd>Tab or arrows · Escape closes the topmost surface</dd>
+          </div>
+        </dl>
+      </div>
+    </dialog>
+    <dialog id="tour" aria-label="Workbench tour">
+      <header class="panelhead">
+        <h2>Workbench tour</h2>
+        <button data-close aria-label="Close">×</button>
+      </header>
+      <div class="body">
+        <small id="tour-position"></small>
+        <h3 id="tour-title"></h3>
+        <p id="tour-detail"></p>
+      </div>
+      <footer>
+        <button data-tour="-1">Back</button>
+        <button class="primary" data-tour="1">Next</button>
+      </footer>
+    </dialog>
+    <div role="status" class="toast" aria-live="polite"></div>
+  </body>
+</html>

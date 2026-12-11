@@ -1,0 +1,632 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Invoice suite · 10 Dec 14:05 · MirbadLLM (option C)</title>
+<link rel="icon" href="../../../../src/MirbadLLM.Web/wwwroot/brand/favicon.png">
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="c.css">
+<script src="app.js"></script>
+</head>
+
+<body class="app">
+<a class="sr" href="#main">Skip to content</a>
+<header class="topbar">
+  <a class="brand" href="overview.html" aria-label="MirbadLLM, Overview"><img src="../../../../src/MirbadLLM.Web/wwwroot/brand/mirbadllm-mark.png" alt=""><span>Mirbad<b>LLM</b></span></a>
+  <nav class="goals" aria-label="Goals"><a href="overview.html" aria-label="Overview"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span class="lbl">Overview</span></a><a href="serve.html" aria-label="Serve, 1 model failed"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m12 3 9 5-9 5-9-5Z"/><path d="m3 13 9 5 9-5"/></svg><span class="lbl">Serve</span><span class="count bad" title="1 model failed">1</span></a><a href="evaluate.html" aria-current="page" aria-label="Evaluate, 1 job running"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 14l4-4"/><path d="M3.3 17a9 9 0 1 1 17.4 0"/><circle cx="12" cy="14" r="1.5"/></svg><span class="lbl">Evaluate</span><span class="count warn" title="1 job running">1</span></a><a href="operate.html" aria-label="Operate, 2 nodes need you"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="9" y="2" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="16" y="16" width="6" height="6" rx="1"/><path d="M12 8v4M5 16v-2a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v2"/></svg><span class="lbl">Operate</span><span class="count warn" title="2 nodes need you">2</span></a><a href="access.html" aria-label="Access"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.8-9.8M16 7l3 3M18.5 4.5l2 2"/></svg><span class="lbl">Access</span></a></nav>
+  <div class="grow"></div>
+  <div class="readouts" aria-label="Fleet status">
+    <a class="readout" href="serve.html"><span>Ready</span><b>3 / 6</b></a>
+    <a class="readout" href="operate.html"><span>Nodes</span><b>3 / 4</b></a>
+    <span class="readout opt"><span>Gen</span><b>110 tok/s</b></span>
+  </div>
+  <button class="searchbtn" type="button" data-palette aria-label="Search or run a command"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="lbl">Find a model, node or action</span><kbd>Ctrl K</kbd></button>
+  <button class="btn btn--ghost btn--icon actbtn" type="button" data-drawer="activity" aria-label="Activity: 4 need you, 3 running"><svg class="icon icon--lg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg><span class="lbl">4 need you</span><span class="dot bad">4</span></button>
+  <div class="menu">
+    <button class="btn btn--ghost btn--icon" type="button" aria-label="Help" aria-expanded="false"><svg class="icon icon--lg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 4.9.8c0 1.7-2.4 2.2-2.4 3.7M12 17h.01"/></svg></button>
+    <div class="pop" role="menu">
+      <a href="system-states.html#tour"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5Z"/></svg>Take the tour</a>
+      <a href="system-states.html#shortcuts"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg>Keyboard shortcuts <kbd style="margin-left:auto">?</kbd></a>
+      <a href="system-states.html#whatsnew"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4.5M12 8h.01"/></svg>What's new in 0.9.4</a>
+      <a href="releases.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/></svg>Releases</a>
+      <a href="#" data-toast="Opens the documentation site in a new tab"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14M13 5l7 7-7 7"/></svg>Docs and website (opens a new tab)</a>
+      <hr><button type="button" data-notes-toggle><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>Show design notes (review aid)</button>
+    </div>
+  </div>
+  <button class="btn btn--ghost btn--icon" type="button" data-theme-toggle aria-label="Switch light or dark theme"><svg class="icon icon--lg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg></button>
+  <div class="menu">
+    <button class="btn btn--ghost btn--icon acctbtn" type="button" aria-label="Account: admin" aria-expanded="false"><svg class="icon icon--lg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span class="lbl">admin</span></button>
+    <div class="pop" role="menu">
+      <a href="profile.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Admin profile and password</a>
+      <hr><a href="login.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>Sign out</a>
+    </div>
+  </div>
+</header>
+<nav class="subnav" aria-label="Evaluate pages"><a href="evaluate.html">Summary</a><a href="job-runner.html">Run a suite</a><a href="evidence.html" aria-current="page">Evidence Board<span class="count warn" title="1 job running">1</span></a><a href="benchmark-library.html">Results library</a><a href="scenarios.html">Scenarios</a><a href="reviews.html">Reviews</a><a href="saved-runs.html">Saved runs</a><a href="almanac.html">Publishing</a><span class="here" aria-label="You are here">Evaluate / Evidence Board / <b>Invoice suite · 10 Dec 14:05</b></span></nav>
+<main id="main">
+<style>
+  /* layout only: the panels fill the window under the job bar; trial cells fill their column; column grids */
+  .eb-first { order: -1; }
+  .eb-wrap { flex: 1; display: flex; flex-direction: column; min-height: 0; } .eb-wrap[hidden] { display: none; } .eb-trials { grid-template-rows: auto 1fr; }
+  .eb-cells td { vertical-align: middle; } .eb-cells .ocard { width: 100%; text-align: left; padding: 4px 8px; } .eb-cells td { padding-left: 4px; padding-right: 4px; } .eb-cells td:first-child { padding-left: 12px; }
+  .eb-fit select { max-width: 100%; min-width: 0; } .eb-fit .mono { overflow-wrap: anywhere; } .eb-cells .c-dep { width: 19%; }
+  .eb-three { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+  .eb-out { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; flex: 1; }
+  .eb-out > * { min-width: 0; align-content: start; }
+  .eb-plot { height: 190px; } .eb-nw { white-space: nowrap; }
+  /* phone: each compared result is a block, so the name stays above its figures and nothing scrolls sideways */
+  @media (max-width: 700px) {
+    .eb-nw { white-space: normal; } .eb-cmp thead { display: none; }
+    .eb-cmp tr { display: grid; grid-template-columns: 24px minmax(0, 1fr) minmax(0, 1fr); gap: 2px 12px; padding: 8px 0 0; }
+    .tbl.eb-cmp td, .tbl.eb-cmp td.r { display: block; text-align: left; border-bottom-width: 0; padding: 0; height: auto; } .eb-cmp td .sub { text-align: left; } .eb-cmp td.p2 { display: none; }
+    .eb-cmp td:nth-child(2) { grid-column: 2 / -1; } .eb-cmp td:nth-child(4) { grid-column: 2; } .eb-cmp td:nth-child(5) { grid-column: 3; }
+    .tbl.eb-cmp td.act { grid-column: 1 / -1; border-bottom-width: 1px; padding: 4px 0 10px 36px; } .eb-cmp td[data-l]::before { content: attr(data-l); display: block; }
+  }
+  @media (max-width: 1100px) { .eb-three, .eb-out { grid-template-columns: minmax(0, 1fr); } }
+</style>
+<div class="page">
+  <div class="aid"><b>Review aid · job</b>
+    <div class="seg" data-seg="st" role="group" aria-label="Job and page state">
+      <button data-pane="stale">Interrupted</button><button data-pane="loading">Loading</button><button data-pane="empty">No jobs yet</button><button data-pane="notfound">Not found</button><button class="eb-first" data-pane="live" aria-pressed="true">Running</button>
+    </div></div>
+
+  <div data-pane-of="st" data-value="live stale loading">
+  <header class="obar">
+  <div class="o1">
+    <div class="menu"><button class="swbtn" type="button" aria-expanded="false" aria-label="Switch job, now Invoice suite, 10 Dec 14:05">Invoice suite · 10 Dec 14:05<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg></button><div class="pop sw" role="menu" aria-label="Jobs">
+  <div class="grp">Running · 1</div>
+  <a href="evidence.html" data-id="invoice-1210" aria-current="true"><span class="n">Invoice suite · 10 Dec 14:05</span><span class="st st--busy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg>Running</span><span class="m">7 of 15 trials · node-a now, node-c next</span></a>
+  <div class="grp">Needs you · 1</div>
+  <a href="evidence-failed.html" data-id="game-1209"><span class="n">Game build suite · 9 Dec 13:00</span><span class="st st--failed"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg>Failed</span><span class="m">7 of 15 trials · node-a needs recovery</span></a>
+  <div class="grp">Finished · 21, newest first</div>
+  <a href="evidence.html#p-history" data-id="invoice-1206"><span class="n">Invoice suite · 6 Dec 09:30</span><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Completed</span><span class="m">12 of 12 trials · restored</span></a>
+  <a href="evidence.html#p-history" data-id="baseline-1204"><span class="n">Technical baseline · 4 Dec 18:15</span><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Completed</span><span class="m">baseline only, no trials · restoration not needed</span></a>
+  <a href="evidence.html#p-history" data-id="invoice-1202"><span class="n">Invoice suite · 2 Dec 10:40</span><span class="st st--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>Cancelled</span><span class="m">4 of 12 trials · restored</span></a>
+  <div class="foot"><a class="btn btn--sm" href="evidence.html#p-history"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/></svg>All 23 jobs</a><a class="btn btn--sm btn--primary" href="job-runner.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 4v16l13-8Z"/></svg>Run a suite</a></div>
+</div>
+</div>
+    <span class="id">job 7c1e04a2</span>
+    <span class="badge badge--busy" data-pane-of="st" data-value="live loading"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg>Running</span>
+    <span class="badge badge--failed" data-pane-of="st" data-value="stale" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg>Interrupted</span>
+    <span class="badge badge--idle" data-pane-of="st" data-value="live loading"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Restoration: Pending</span>
+    <span class="badge badge--busy" data-pane-of="st" data-value="stale" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg>Restoration: Not verified</span>
+    <span class="stamp" role="status" aria-live="polite" data-pane-of="st" data-value="live loading">7 of 15 trials · read 2 s ago</span>
+    <span class="stamp" data-pane-of="st" data-value="stale" hidden>7 of 15 trials · no live runner since 14:31</span>
+    <div class="btns">
+      <span class="why-off" data-pane-of="st" data-value="stale" hidden>No Cancel: nothing runs this job.</span>
+      <a class="btn btn--sm" href="job-runner.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 4v16l13-8Z"/></svg>Run again…</a>
+      <button class="btn btn--sm" data-dialog="dlg-cancel-job" data-pane-of="st" data-value="live loading"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>Cancel remaining trials…</button>
+      <a class="btn btn--sm btn--primary" href="services.html?node=node-a" data-pane-of="st" data-value="stale" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.01M7 17.5h.01"/></svg>Check node-a</a>
+    </div>
+  </div>
+  <div class="o2">
+    <div class="tabs" role="tablist" data-tabs data-hash aria-label="Parts of this job">
+      <button role="tab" aria-selected="true" aria-controls="p-trials">Trials <span class="count warn">7/15</span></button>
+      <button role="tab" aria-selected="false" aria-controls="p-compare">Compare <span class="count">2 of 3</span></button>
+      <button role="tab" aria-selected="false" aria-controls="p-outputs">Outputs <span class="count">7</span></button>
+      <button role="tab" aria-selected="false" aria-controls="p-baseline">Baseline <span class="count">2/5</span></button>
+      <button role="tab" aria-selected="false" aria-controls="p-history">All jobs <span class="count">23</span></button>
+    </div>
+    <div class="facts">
+      <a class="chip" href="scenarios.html"><i>suite</i><b>Invoice suite · a41c09e2</b></a>
+      <span class="chip"><i>plan</i><b>4K, 8K × 3 · with baseline</b></span>
+      <a class="chip" href="operate.html"><i>nodes</i><b>node-a, node-c</b></a>
+    </div>
+  </div>
+</header>
+<dialog class="dlg" id="dlg-cancel-job" aria-labelledby="dlg-cancel-job-t">
+  <header><h2 id="dlg-cancel-job-t">Cancel the remaining trials of Invoice suite · 10 Dec 14:05?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
+  <div class="db">
+    <p>The trial running now (4K·2 on <code>example-coder-30b</code>) is stopped and recorded as Failed with the reason "cancelled". The 7 trials already done are kept. The 7 trials not yet started are recorded as <b>Not reached</b>.</p>
+    <dl class="kv"><dt>Then</dt><dd>node-a's serving set is restored and checked: example-8b-instruct, example-coder-30b and example-planner-3b come back as they were before the job</dd><dt>node-c</dt><dd>Not reached yet, so nothing changes there; example-4b-mlx stays Stopped</dd><dt>Cannot be undone</dt><dd>A cancelled job is not resumed. Run the suite again to measure the rest.</dd></dl>
+  </div>
+  <footer><button class="btn" data-close>Keep it running</button><button class="btn btn--confirm-danger" data-toast="Cancelling Invoice suite · 10 Dec 14:05. Remaining trials cancelled; restoring the serving set on node-a." data-toast-kind="warn">Cancel 8 trials</button></footer>
+</dialog>
+
+  </div>
+
+  <div class="eb-wrap" data-pane-of="st" data-value="live stale">
+  <!-- TRIALS -->
+  <div class="g g--fill eb-trials" id="p-trials" role="tabpanel" aria-label="Trials">
+    <section class="card s12 eb-cells" aria-label="Trials of every deployment">
+      <div class="ch"><h2>Trials</h2>
+        <span class="note" role="status" aria-live="polite" data-pane-of="st" data-value="live">Extract invoice totals · a41c09e2 · now 4K·2 on example-coder-30b, 38 s</span>
+        <span class="note" data-pane-of="st" data-value="stale" hidden>no live runner since 14:31 · 8 trials were not reached</span>
+        <div class="btns"><span class="small muted">plan: 2 windows × 3, suite protocol, baseline · pick a trial to read it</span></div></div>
+      <div class="cb cb--flush">
+        <table class="tbl" data-select aria-label="Trials by deployment, context window and repetition">
+          <thead><tr><th class="c-dep">Deployment</th><th>4K·1</th><th>4K·2</th><th>4K·3</th><th>8K·1</th><th>8K·2</th><th>8K·3</th><th class="r">Median<small>decode tok/s</small></th><th class="p2">Serving restoration</th><th class="p2">Published<small>trials</small></th></tr></thead>
+          <tbody>
+            <tr><td><a class="name" href="model.html">example-8b-instruct</a><span class="sub">node-a · vLLM 0.11.2 · MTP × 1</span></td><td><button type="button" class="ocard" data-row data-show="t-a-4k1" aria-pressed="true" aria-label="4K·1 on example-8b-instruct: Done, 48.6 tokens per second"><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Done</span><span class="num">48.6 tok/s</span></button></td><td><button type="button" class="ocard" data-row data-show="t-a-4k2" aria-pressed="false" aria-label="4K·2 on example-8b-instruct: Done, 48.3 tokens per second"><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Done</span><span class="num">48.3 tok/s</span></button></td><td><button type="button" class="ocard" data-row data-show="t-a-4k3" aria-pressed="false" aria-label="4K·3 on example-8b-instruct: Done, 47.9 tokens per second"><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Done</span><span class="num">47.9 tok/s</span></button></td><td><button type="button" class="ocard" data-row data-show="t-a-8k1" aria-pressed="false" aria-label="8K·1 on example-8b-instruct: Done, 47.9 tokens per second"><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Done</span><span class="num">47.9 tok/s</span></button></td><td><button type="button" class="ocard" data-row data-show="t-a-8k2" aria-pressed="false" aria-label="8K·2 on example-8b-instruct: Done, 47.5 tokens per second"><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Done</span><span class="num">47.5 tok/s</span></button></td><td><button type="button" class="ocard" data-row data-show="t-a-8k3" aria-pressed="false" aria-label="8K·3 on example-8b-instruct: Done, 47.2 tokens per second"><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Done</span><span class="num">47.2 tok/s</span></button></td><td class="r"><b class="num">47.9</b><span class="sub">4K 48.3 · 8K 47.5</span></td><td class="p2"><span data-pane-of="st" data-value="live"><span class="st st--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Pending</span><span class="sub">after node-a's trials</span></span><span data-pane-of="st" data-value="stale" hidden><span class="st st--busy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg>Not verified</span><span class="sub">check node-a</span></span></td><td class="p2"><a href="almanac.html">1 of 6</a><span class="sub">4K·2</span></td></tr>
+            <tr><td><a class="name" href="model.html">example-coder-30b</a><span class="sub">node-a · vLLM · no speculation</span></td><td><button type="button" class="ocard" data-row data-show="t-b-4k1" aria-pressed="false" aria-label="4K·1 on example-coder-30b: Done, 38.5 tokens per second"><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Done</span><span class="num">38.5 tok/s</span></button></td><td><button type="button" class="ocard" data-row data-show="t-b-4k2" aria-pressed="false" aria-label="4K·2 on example-coder-30b"><span data-pane-of="st" data-value="live"><span class="st st--busy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg>Running</span></span><span data-pane-of="st" data-value="stale" hidden><span class="st st--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>Not reached</span></span><span data-pane-of="st" data-value="live">38 s so far</span><span class="muted" data-pane-of="st" data-value="stale" hidden>4K·2</span></button></td><td><button type="button" class="ocard" data-row data-show="t-b-q" aria-pressed="false" aria-label="4K·3 on example-coder-30b"><span data-pane-of="st" data-value="live"><span class="st st--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Queued</span></span><span data-pane-of="st" data-value="stale" hidden><span class="st st--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>Not reached</span></span><span class="muted">4K·3</span></button></td><td><button type="button" class="ocard" data-row data-show="t-b-q" aria-pressed="false" aria-label="8K·1 on example-coder-30b"><span data-pane-of="st" data-value="live"><span class="st st--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Queued</span></span><span data-pane-of="st" data-value="stale" hidden><span class="st st--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>Not reached</span></span><span class="muted">8K·1</span></button></td><td><button type="button" class="ocard" data-row data-show="t-b-q" aria-pressed="false" aria-label="8K·2 on example-coder-30b"><span data-pane-of="st" data-value="live"><span class="st st--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Queued</span></span><span data-pane-of="st" data-value="stale" hidden><span class="st st--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>Not reached</span></span><span class="muted">8K·2</span></button></td><td><button type="button" class="ocard" data-row data-show="t-b-q" aria-pressed="false" aria-label="8K·3 on example-coder-30b"><span data-pane-of="st" data-value="live"><span class="st st--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Queued</span></span><span data-pane-of="st" data-value="stale" hidden><span class="st st--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>Not reached</span></span><span class="muted">8K·3</span></button></td><td class="r"><b class="num">38.5</b><span class="sub">1 trial so far</span></td><td class="p2"><span data-pane-of="st" data-value="live"><span class="st st--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Pending</span><span class="sub">after node-a's trials</span></span><span data-pane-of="st" data-value="stale" hidden><span class="st st--busy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg>Not verified</span><span class="sub">check node-a</span></span></td><td class="p2"><span class="muted">not yet</span></td></tr>
+            <tr><td><a class="name" href="model.html">example-4b-mlx</a><span class="sub">node-c · MLX · context 8,192</span></td><td><button type="button" class="ocard" data-row data-show="t-c-q" aria-pressed="false" aria-label="4K·1 on example-4b-mlx"><span data-pane-of="st" data-value="live"><span class="st st--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Queued</span></span><span data-pane-of="st" data-value="stale" hidden><span class="st st--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>Not reached</span></span><span class="muted">4K·1</span></button></td><td><button type="button" class="ocard" data-row data-show="t-c-q" aria-pressed="false" aria-label="4K·2 on example-4b-mlx"><span data-pane-of="st" data-value="live"><span class="st st--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Queued</span></span><span data-pane-of="st" data-value="stale" hidden><span class="st st--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>Not reached</span></span><span class="muted">4K·2</span></button></td><td><button type="button" class="ocard" data-row data-show="t-c-q" aria-pressed="false" aria-label="4K·3 on example-4b-mlx"><span data-pane-of="st" data-value="live"><span class="st st--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Queued</span></span><span data-pane-of="st" data-value="stale" hidden><span class="st st--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>Not reached</span></span><span class="muted">4K·3</span></button></td><td colspan="3"><button type="button" class="ocard" data-row data-show="t-c-skip" aria-pressed="false" aria-label="8K window on example-4b-mlx: Skipped"><span class="st st--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>Skipped</span><span>whole 8K window · context is 8,192</span></button></td><td class="r"><span class="muted">—</span></td><td class="p2"><span data-pane-of="st" data-value="live"><span class="st st--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Pending</span><span class="sub">after node-c's trials</span></span><span data-pane-of="st" data-value="stale" hidden><span class="st st--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>Not needed</span><span class="sub">never started</span></span></td><td class="p2"><span class="muted">not yet</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+    <section class="card s12" aria-label="Selected trial">
+      <div class="cb">
+        <div class="stack" data-detail id="t-a-4k1">
+          <div class="row row--wrap"><b>4K·1 on example-8b-instruct</b><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Done</span><span class="small muted">Not published here</span><span class="small muted">node-a · vLLM 0.11.2 · MTP × 1</span>
+            <div class="btns"><button class="btn btn--sm" type="button" data-dialog="dlg-share"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>Share this trial…</button><a class="btn btn--sm" href="reviews.html">Review this output</a></div></div>
+          <div class="eb-three">
+            <dl class="kv">
+              <dt>Decode</dt><dd><b class="num">48.6 tok/s</b> · elapsed <span class="num">6.8 s</span></dd>
+              <dt>First token</dt><dd><span class="num">0.21 s</span></dd>
+              <dt>Tokens</dt><dd><span class="num">3,412</span> in · <span class="num">318</span> out</dd>
+              <dt>Finish</dt><dd>stop</dd>
+              <dt>Contention</dt><dd>None observed</dd>
+              <dt>Quality</dt><dd>5 of 5 matched</dd>
+              <dt>Window 4K</dt><dd>3 of 3 done · median 48.3 tok/s (47.9–48.6)</dd>
+              <dt>Restoration</dt><dd><span data-pane-of="st" data-value="live">Pending · snapshot kept, restore and check to come</span><span data-pane-of="st" data-value="stale" hidden>Not verified: the runner was lost before the restore</span></dd>
+            </dl>
+            <div class="stack">
+              <h3 class="h3">Prompt <span class="muted">· base prompt, then this trial's input</span></h3>
+              <pre class="log log--wrap" tabindex="0" aria-label="Prompt of this trial">You are given the text of one invoice. Return a JSON object with invoice_number, subtotal, tax_total, total and currency. Use numbers for amounts.
+--- invoice_0142.txt (file, whole, 38 lines) ---</pre>
+              <h3 class="h3">Response</h3>
+              <pre class="log log--wrap" tabindex="0" aria-label="Response of this trial">{ "invoice_number": "INV-2041", "subtotal": 1840.00,
+  "tax_total": 147.20, "total": 1987.20, "currency": "EUR" }</pre>
+            </div>
+            <div class="tbl-wrap"><table class="tbl" aria-label="Expected fields of this trial">
+              <thead><tr><th>Field</th><th>Expected</th><th>Got</th><th>Check</th></tr></thead>
+              <tbody><tr><td class="mono small">invoice_number</td><td class="mono small">INV-2041</td><td class="mono small">INV-2041</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Match</span></td></tr><tr><td class="mono small">subtotal</td><td class="mono small">1840.00</td><td class="mono small">1840.00</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Match</span></td></tr><tr><td class="mono small">tax_total</td><td class="mono small">147.20</td><td class="mono small">147.20</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Match</span></td></tr><tr><td class="mono small">total</td><td class="mono small">1987.20</td><td class="mono small">1987.20</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Match</span></td></tr><tr><td class="mono small">currency</td><td class="mono small">EUR</td><td class="mono small">EUR</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Match</span></td></tr></tbody>
+            </table></div>
+          </div>
+        </div>
+        <div class="stack" data-detail id="t-a-4k2" hidden>
+          <div class="row row--wrap"><b>4K·2 on example-8b-instruct</b><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Done</span><span class="tag tag--on">Published</span><span class="small muted">node-a · vLLM 0.11.2 · MTP × 1</span>
+            <div class="btns"><button class="btn btn--sm" type="button" data-dialog="dlg-share"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>Share this trial…</button><a class="btn btn--sm" href="reviews.html">Review this output</a></div></div>
+          <div class="eb-three">
+            <dl class="kv">
+              <dt>Decode</dt><dd><b class="num">48.3 tok/s</b> · elapsed <span class="num">6.7 s</span></dd>
+              <dt>First token</dt><dd><span class="num">0.2 s</span></dd>
+              <dt>Tokens</dt><dd><span class="num">3,412</span> in · <span class="num">318</span> out</dd>
+              <dt>Finish</dt><dd>stop</dd>
+              <dt>Contention</dt><dd>None observed</dd>
+              <dt>Quality</dt><dd>5 of 5 matched</dd>
+              <dt>Window 4K</dt><dd>3 of 3 done · median 48.3 tok/s (47.9–48.6)</dd>
+              <dt>Restoration</dt><dd><span data-pane-of="st" data-value="live">Pending · snapshot kept, restore and check to come</span><span data-pane-of="st" data-value="stale" hidden>Not verified: the runner was lost before the restore</span></dd>
+            </dl>
+            <div class="stack">
+              <h3 class="h3">Prompt <span class="muted">· base prompt, then this trial's input</span></h3>
+              <pre class="log log--wrap" tabindex="0" aria-label="Prompt of this trial">You are given the text of one invoice. Return a JSON object with invoice_number, subtotal, tax_total, total and currency. Use numbers for amounts.
+--- invoice_0142.txt (file, whole, 38 lines) ---</pre>
+              <h3 class="h3">Response</h3>
+              <pre class="log log--wrap" tabindex="0" aria-label="Response of this trial">{ "invoice_number": "INV-2041", "subtotal": 1840.00,
+  "tax_total": 147.20, "total": 1987.20, "currency": "EUR" }</pre>
+            </div>
+            <div class="tbl-wrap"><table class="tbl" aria-label="Expected fields of this trial">
+              <thead><tr><th>Field</th><th>Expected</th><th>Got</th><th>Check</th></tr></thead>
+              <tbody><tr><td class="mono small">invoice_number</td><td class="mono small">INV-2041</td><td class="mono small">INV-2041</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Match</span></td></tr><tr><td class="mono small">subtotal</td><td class="mono small">1840.00</td><td class="mono small">1840.00</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Match</span></td></tr><tr><td class="mono small">tax_total</td><td class="mono small">147.20</td><td class="mono small">147.20</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Match</span></td></tr><tr><td class="mono small">total</td><td class="mono small">1987.20</td><td class="mono small">1987.20</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Match</span></td></tr><tr><td class="mono small">currency</td><td class="mono small">EUR</td><td class="mono small">EUR</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Match</span></td></tr></tbody>
+            </table></div>
+          </div>
+        </div>
+        <div class="stack" data-detail id="t-a-4k3" hidden>
+          <div class="row row--wrap"><b>4K·3 on example-8b-instruct</b><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Done</span><span class="small muted">Not published here</span><span class="small muted">node-a · vLLM 0.11.2 · MTP × 1</span>
+            <div class="btns"><button class="btn btn--sm" type="button" data-dialog="dlg-share"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>Share this trial…</button><a class="btn btn--sm" href="reviews.html">Review this output</a></div></div>
+          <div class="eb-three">
+            <dl class="kv">
+              <dt>Decode</dt><dd><b class="num">47.9 tok/s</b> · elapsed <span class="num">6.9 s</span></dd>
+              <dt>First token</dt><dd><span class="num">0.22 s</span></dd>
+              <dt>Tokens</dt><dd><span class="num">3,412</span> in · <span class="num">318</span> out</dd>
+              <dt>Finish</dt><dd>stop</dd>
+              <dt>Contention</dt><dd>None observed</dd>
+              <dt>Quality</dt><dd>5 of 5 matched</dd>
+              <dt>Window 4K</dt><dd>3 of 3 done · median 48.3 tok/s (47.9–48.6)</dd>
+              <dt>Restoration</dt><dd><span data-pane-of="st" data-value="live">Pending · snapshot kept, restore and check to come</span><span data-pane-of="st" data-value="stale" hidden>Not verified: the runner was lost before the restore</span></dd>
+            </dl>
+            <div class="stack">
+              <h3 class="h3">Prompt <span class="muted">· base prompt, then this trial's input</span></h3>
+              <pre class="log log--wrap" tabindex="0" aria-label="Prompt of this trial">You are given the text of one invoice. Return a JSON object with invoice_number, subtotal, tax_total, total and currency. Use numbers for amounts.
+--- invoice_0142.txt (file, whole, 38 lines) ---</pre>
+              <h3 class="h3">Response</h3>
+              <pre class="log log--wrap" tabindex="0" aria-label="Response of this trial">{ "invoice_number": "INV-2041", "subtotal": 1840.00,
+  "tax_total": 147.20, "total": 1987.20, "currency": "EUR" }</pre>
+            </div>
+            <div class="tbl-wrap"><table class="tbl" aria-label="Expected fields of this trial">
+              <thead><tr><th>Field</th><th>Expected</th><th>Got</th><th>Check</th></tr></thead>
+              <tbody><tr><td class="mono small">invoice_number</td><td class="mono small">INV-2041</td><td class="mono small">INV-2041</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Match</span></td></tr><tr><td class="mono small">subtotal</td><td class="mono small">1840.00</td><td class="mono small">1840.00</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Match</span></td></tr><tr><td class="mono small">tax_total</td><td class="mono small">147.20</td><td class="mono small">147.20</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Match</span></td></tr><tr><td class="mono small">total</td><td class="mono small">1987.20</td><td class="mono small">1987.20</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Match</span></td></tr><tr><td class="mono small">currency</td><td class="mono small">EUR</td><td class="mono small">EUR</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Match</span></td></tr></tbody>
+            </table></div>
+          </div>
+        </div>
+        <div class="stack" data-detail id="t-a-8k1" hidden>
+          <div class="row row--wrap"><b>8K·1 on example-8b-instruct</b><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Done</span><span class="small muted">Not published here</span><span class="small muted">node-a · vLLM 0.11.2 · MTP × 1</span>
+            <div class="btns"><button class="btn btn--sm" type="button" data-dialog="dlg-share"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>Share this trial…</button><a class="btn btn--sm" href="reviews.html">Review this output</a></div></div>
+          <div class="eb-three">
+            <dl class="kv">
+              <dt>Decode</dt><dd><b class="num">47.9 tok/s</b> · elapsed <span class="num">7.4 s</span></dd>
+              <dt>First token</dt><dd><span class="num">0.38 s</span></dd>
+              <dt>Tokens</dt><dd><span class="num">7,104</span> in · <span class="num">322</span> out</dd>
+              <dt>Finish</dt><dd>stop</dd>
+              <dt>Contention</dt><dd>None observed</dd>
+              <dt>Quality</dt><dd>5 of 5 matched</dd>
+              <dt>Window 8K</dt><dd>3 of 3 done · median 47.5 tok/s (47.2–47.9)</dd>
+              <dt>Restoration</dt><dd><span data-pane-of="st" data-value="live">Pending · snapshot kept, restore and check to come</span><span data-pane-of="st" data-value="stale" hidden>Not verified: the runner was lost before the restore</span></dd>
+            </dl>
+            <div class="stack">
+              <h3 class="h3">Prompt <span class="muted">· base prompt, then this trial's input</span></h3>
+              <pre class="log log--wrap" tabindex="0" aria-label="Prompt of this trial">You are given the text of one invoice. Return a JSON object with invoice_number, subtotal, tax_total, total and currency. Use numbers for amounts.
+--- invoice_0142.txt (file, whole, 38 lines) ---</pre>
+              <h3 class="h3">Response</h3>
+              <pre class="log log--wrap" tabindex="0" aria-label="Response of this trial">{ "invoice_number": "INV-2041", "subtotal": 1840.00,
+  "tax_total": 147.20, "total": 1987.20, "currency": "EUR" }</pre>
+            </div>
+            <div class="tbl-wrap"><table class="tbl" aria-label="Expected fields of this trial">
+              <thead><tr><th>Field</th><th>Expected</th><th>Got</th><th>Check</th></tr></thead>
+              <tbody><tr><td class="mono small">invoice_number</td><td class="mono small">INV-2041</td><td class="mono small">INV-2041</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Match</span></td></tr><tr><td class="mono small">subtotal</td><td class="mono small">1840.00</td><td class="mono small">1840.00</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Match</span></td></tr><tr><td class="mono small">tax_total</td><td class="mono small">147.20</td><td class="mono small">147.20</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Match</span></td></tr><tr><td class="mono small">total</td><td class="mono small">1987.20</td><td class="mono small">1987.20</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Match</span></td></tr><tr><td class="mono small">currency</td><td class="mono small">EUR</td><td class="mono small">EUR</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Match</span></td></tr></tbody>
+            </table></div>
+          </div>
+        </div>
+        <div class="stack" data-detail id="t-a-8k2" hidden>
+          <div class="row row--wrap"><b>8K·2 on example-8b-instruct</b><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Done</span><span class="small muted">Not published here</span><span class="small muted">node-a · vLLM 0.11.2 · MTP × 1</span>
+            <div class="btns"><button class="btn btn--sm" type="button" data-dialog="dlg-share"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>Share this trial…</button><a class="btn btn--sm" href="reviews.html">Review this output</a></div></div>
+          <div class="eb-three">
+            <dl class="kv">
+              <dt>Decode</dt><dd><b class="num">47.5 tok/s</b> · elapsed <span class="num">7.5 s</span></dd>
+              <dt>First token</dt><dd><span class="num">0.37 s</span></dd>
+              <dt>Tokens</dt><dd><span class="num">7,104</span> in · <span class="num">256</span> out</dd>
+              <dt>Finish</dt><dd>output token limit reached</dd>
+              <dt>Contention</dt><dd>None observed</dd>
+              <dt>Quality</dt><dd>4 of 5 matched</dd>
+              <dt>Window 8K</dt><dd>3 of 3 done · median 47.5 tok/s (47.2–47.9)</dd>
+              <dt>Restoration</dt><dd><span data-pane-of="st" data-value="live">Pending · snapshot kept, restore and check to come</span><span data-pane-of="st" data-value="stale" hidden>Not verified: the runner was lost before the restore</span></dd>
+            </dl>
+            <div class="stack">
+              <h3 class="h3">Prompt <span class="muted">· base prompt, then this trial's input</span></h3>
+              <pre class="log log--wrap" tabindex="0" aria-label="Prompt of this trial">You are given the text of one invoice. Return a JSON object with invoice_number, subtotal, tax_total, total and currency. Use numbers for amounts.
+--- invoice_0142.txt (file, whole, 38 lines) ---</pre>
+              <h3 class="h3">Response</h3>
+              <pre class="log log--wrap" tabindex="0" aria-label="Response of this trial">{ "invoice_number": "INV-2041", "subtotal": 1840.00,
+  "tax_total": 147.20, "total": 1987.20, "curr</pre>
+            </div>
+            <div class="tbl-wrap"><table class="tbl" aria-label="Expected fields of this trial">
+              <thead><tr><th>Field</th><th>Expected</th><th>Got</th><th>Check</th></tr></thead>
+              <tbody><tr><td class="mono small">invoice_number</td><td class="mono small">INV-2041</td><td class="mono small">INV-2041</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Match</span></td></tr><tr><td class="mono small">subtotal</td><td class="mono small">1840.00</td><td class="mono small">1840.00</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Match</span></td></tr><tr><td class="mono small">tax_total</td><td class="mono small">147.20</td><td class="mono small">147.20</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Match</span></td></tr><tr><td class="mono small">total</td><td class="mono small">1987.20</td><td class="mono small">1987.20</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Match</span></td></tr><tr><td class="mono small">currency</td><td class="mono small">EUR</td><td class="mono small">(missing)</td><td><span class="st st--failed"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg>Mismatch</span></td></tr></tbody>
+            </table></div>
+          </div>
+        </div>
+        <div class="stack" data-detail id="t-a-8k3" hidden>
+          <div class="row row--wrap"><b>8K·3 on example-8b-instruct</b><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Done</span><span class="small muted">Not published here</span><span class="small muted">node-a · vLLM 0.11.2 · MTP × 1</span>
+            <div class="btns"><button class="btn btn--sm" type="button" data-dialog="dlg-share"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>Share this trial…</button><a class="btn btn--sm" href="reviews.html">Review this output</a></div></div>
+          <div class="eb-three">
+            <dl class="kv">
+              <dt>Decode</dt><dd><b class="num">47.2 tok/s</b> · elapsed <span class="num">7.6 s</span></dd>
+              <dt>First token</dt><dd><span class="num">0.39 s</span></dd>
+              <dt>Tokens</dt><dd><span class="num">7,104</span> in · <span class="num">322</span> out</dd>
+              <dt>Finish</dt><dd>not reported</dd>
+              <dt>Contention</dt><dd>None observed</dd>
+              <dt>Quality</dt><dd>5 of 5 matched</dd>
+              <dt>Window 8K</dt><dd>3 of 3 done · median 47.5 tok/s (47.2–47.9)</dd>
+              <dt>Restoration</dt><dd><span data-pane-of="st" data-value="live">Pending · snapshot kept, restore and check to come</span><span data-pane-of="st" data-value="stale" hidden>Not verified: the runner was lost before the restore</span></dd>
+            </dl>
+            <div class="stack">
+              <h3 class="h3">Prompt <span class="muted">· base prompt, then this trial's input</span></h3>
+              <pre class="log log--wrap" tabindex="0" aria-label="Prompt of this trial">You are given the text of one invoice. Return a JSON object with invoice_number, subtotal, tax_total, total and currency. Use numbers for amounts.
+--- invoice_0142.txt (file, whole, 38 lines) ---</pre>
+              <h3 class="h3">Response</h3>
+              <pre class="log log--wrap" tabindex="0" aria-label="Response of this trial">{ "invoice_number": "INV-2041", "subtotal": 1840.00,
+  "tax_total": 147.20, "total": 1987.20, "currency": "EUR" }</pre>
+            </div>
+            <div class="tbl-wrap"><table class="tbl" aria-label="Expected fields of this trial">
+              <thead><tr><th>Field</th><th>Expected</th><th>Got</th><th>Check</th></tr></thead>
+              <tbody><tr><td class="mono small">invoice_number</td><td class="mono small">INV-2041</td><td class="mono small">INV-2041</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Match</span></td></tr><tr><td class="mono small">subtotal</td><td class="mono small">1840.00</td><td class="mono small">1840.00</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Match</span></td></tr><tr><td class="mono small">tax_total</td><td class="mono small">147.20</td><td class="mono small">147.20</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Match</span></td></tr><tr><td class="mono small">total</td><td class="mono small">1987.20</td><td class="mono small">1987.20</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Match</span></td></tr><tr><td class="mono small">currency</td><td class="mono small">EUR</td><td class="mono small">EUR</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Match</span></td></tr></tbody>
+            </table></div>
+          </div>
+        </div>
+        <div class="stack" data-detail id="t-b-4k1" hidden>
+          <div class="row row--wrap"><b>4K·1 on example-coder-30b</b><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Done</span><span class="small muted">Not published here</span><span class="small muted">node-a · vLLM · no speculation</span>
+            <div class="btns"><span class="why-off" id="why-share-b">Publishing opens once this execution has finished: 5 trials of example-coder-30b are still to run.</span><button class="btn btn--sm" type="button" disabled aria-describedby="why-share-b"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>Share this trial…</button><a class="btn btn--sm" href="reviews.html">Review this output</a></div></div>
+          <div class="eb-three">
+            <dl class="kv">
+              <dt>Decode</dt><dd><b class="num">38.5 tok/s</b> · elapsed <span class="num">11.2 s</span></dd>
+              <dt>First token</dt><dd><span class="num">0.41 s</span></dd>
+              <dt>Tokens</dt><dd><span class="num">3,412</span> in · <span class="num">318</span> out</dd>
+              <dt>Finish</dt><dd>stop</dd>
+              <dt>Contention</dt><dd>None observed</dd>
+              <dt>Quality</dt><dd>5 of 5 matched</dd>
+              <dt>Window 4K</dt><dd>1 of 3 done, 1 running · 38.5 tok/s</dd>
+              <dt>Restoration</dt><dd><span data-pane-of="st" data-value="live">Pending · snapshot kept, restore and check to come</span><span data-pane-of="st" data-value="stale" hidden>Not verified: the runner was lost before the restore</span></dd>
+            </dl>
+            <div class="stack">
+              <h3 class="h3">Prompt <span class="muted">· base prompt, then this trial's input</span></h3>
+              <pre class="log log--wrap" tabindex="0" aria-label="Prompt of this trial">You are given the text of one invoice. Return a JSON object with invoice_number, subtotal, tax_total, total and currency. Use numbers for amounts.
+--- invoice_0142.txt (file, whole, 38 lines) ---</pre>
+              <h3 class="h3">Response</h3>
+              <pre class="log log--wrap" tabindex="0" aria-label="Response of this trial">{ "invoice_number": "INV-2041", "subtotal": 1840.00,
+  "tax_total": 147.20, "total": 1987.20, "currency": "EUR" }</pre>
+            </div>
+            <div class="tbl-wrap"><table class="tbl" aria-label="Expected fields of this trial">
+              <thead><tr><th>Field</th><th>Expected</th><th>Got</th><th>Check</th></tr></thead>
+              <tbody><tr><td class="mono small">invoice_number</td><td class="mono small">INV-2041</td><td class="mono small">INV-2041</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Match</span></td></tr><tr><td class="mono small">subtotal</td><td class="mono small">1840.00</td><td class="mono small">1840.00</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Match</span></td></tr><tr><td class="mono small">tax_total</td><td class="mono small">147.20</td><td class="mono small">147.20</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Match</span></td></tr><tr><td class="mono small">total</td><td class="mono small">1987.20</td><td class="mono small">1987.20</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Match</span></td></tr><tr><td class="mono small">currency</td><td class="mono small">EUR</td><td class="mono small">EUR</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Match</span></td></tr></tbody>
+            </table></div>
+          </div>
+        </div>
+        <div class="stack" data-detail id="t-b-4k2" hidden>
+          <div class="row row--wrap"><b>4K·2 on example-coder-30b</b><span data-pane-of="st" data-value="live"><span class="st st--busy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg>Running</span></span><span data-pane-of="st" data-value="stale" hidden><span class="st st--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>Not reached</span></span><span class="small muted">node-a · vLLM · no speculation</span>
+            <div class="btns"><span class="why-off" id="why-share-r">Publishing opens once this execution has finished.</span><button class="btn btn--sm" type="button" disabled aria-describedby="why-share-r"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>Share this trial…</button></div></div>
+          <div class="eb-three">
+            <dl class="kv">
+              <dt>State</dt><dd><span data-pane-of="st" data-value="live">started 14:29:40, 38 s so far · first token after 0.42 s</span><span data-pane-of="st" data-value="stale" hidden>No live runner: the job was interrupted before this trial ended.</span></dd>
+              <dt>Tokens</dt><dd><span class="num">3,412</span> in · out counted when it ends</dd>
+              <dt>Window 4K</dt><dd>1 of 3 done, 1 running · 38.5 tok/s so far</dd>
+              <dt>Limit</dt><dd>the request is given up after 600 s and the trial is then recorded as Failed</dd>
+            </dl>
+            <div class="stack"><h3 class="h3">Prompt</h3><pre class="log log--wrap" tabindex="0" aria-label="Prompt of this trial">You are given the text of one invoice. Return a JSON object with invoice_number, subtotal, tax_total, total and currency. Use numbers for amounts.
+--- invoice_0142.txt (file, whole, 38 lines) ---</pre></div>
+            <div class="empty"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><h3>No response yet</h3><p>The response and the field checks appear here when the trial ends.</p></div>
+          </div>
+        </div>
+        <div class="stack" data-detail id="t-b-q" hidden>
+          <div class="row row--wrap"><b>4K·3 and the 8K window on example-coder-30b</b><span data-pane-of="st" data-value="live"><span class="st st--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Queued</span></span><span data-pane-of="st" data-value="stale" hidden><span class="st st--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>Not reached</span></span><span class="small muted">4 trials</span></div>
+          <p style="margin:0"><span data-pane-of="st" data-value="live">They run after 4K·2, in this order: 4K·3, 8K·1, 8K·2, 8K·3. About 1 min each.</span><span data-pane-of="st" data-value="stale" hidden>No live runner: the job was interrupted before these trials. Run the suite again to measure them.</span></p>
+        </div>
+        <div class="stack" data-detail id="t-c-q" hidden>
+          <div class="row row--wrap"><b>4K window on example-4b-mlx</b><span data-pane-of="st" data-value="live"><span class="st st--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Queued</span></span><span data-pane-of="st" data-value="stale" hidden><span class="st st--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>Not reached</span></span><span class="small muted">3 trials · node-c</span></div>
+          <p style="margin:0"><span data-pane-of="st" data-value="live">node-c is next, after node-a. The job starts example-4b-mlx (it is Stopped), runs the three trials and stops it again.</span><span data-pane-of="st" data-value="stale" hidden>No live runner: the job was interrupted before it reached node-c. example-4b-mlx was never started.</span></p>
+        </div>
+        <div class="stack" data-detail id="t-c-skip" hidden>
+          <div class="row row--wrap"><b>8K window on example-4b-mlx</b><span class="st st--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>Skipped</span><span class="small muted">counts as one skipped window, not as failed trials</span></div>
+          <p style="margin:0">Skipped: unsupported context or insufficient room for output. example-4b-mlx has a context of 8,192 tokens, so an 8K prompt leaves nothing for the answer. The plan says so before the job starts; the 15 trials of this job do not include it. A whole scenario is skipped for a deployment with "This scenario requires a vision model." or "The latest vision probe failed." and its reason; a deployment that cannot run fails with "Start the model before running a scenario." or "The running configuration differs from the saved model. Reconcile it before a context sweep."</p>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- COMPARE -->
+  <div class="g g--fill" id="p-compare" role="tabpanel" aria-label="Compare" hidden>
+    <section class="card s12" aria-label="Compare deployments">
+      <div class="tools eb-fit">
+        <label class="small" for="cmp-sc">Scenario</label><select class="input" id="cmp-sc"><option>Extract invoice totals · a41c09e2</option></select>
+        <label class="small" for="cmp-w">Window</label><select class="input jw" id="cmp-w" style="width:auto"><option>4K</option><option>8K</option><option>All windows</option></select>
+        <label class="small" for="cmp-n">Node</label><select class="input" id="cmp-n" style="width:auto"><option>All nodes</option><option>node-a</option><option>node-c</option></select>
+        <label class="small" for="cmp-j">Compare with</label><select class="input" id="cmp-j" style="width:auto"><option>Invoice suite · 6 Dec 09:30 · example-8b-instruct, example-coder-30b</option><option>Invoice suite · 2 Dec 10:40 · example-8b-instruct, example-vision-12b</option><option>This job only</option></select>
+        <div class="right"><span class="mono">?job=7c1e04a2&amp;compare=5b20e9f1&amp;scenario=a41c09e2&amp;window=4096</span><button class="btn btn--sm" type="button" data-copy="evidence?job=7c1e04a2&compare=5b20e9f1&scenario=a41c09e2&window=4096"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2"/></svg>Copy link</button></div>
+      </div>
+      <div class="cb">
+        <div class="g">
+          <div class="col s3">
+            <h3 class="h3">Generation speed and first-token delay</h3>
+            <div class="plot eb-plot"><div class="ax"><span>50</span><span>45</span><span>40</span><span>35</span></div>
+              <svg class="chart" viewBox="0 0 300 150" role="img" aria-label="Decode speed against first-token delay for four results: 1 and 3 are example-8b-instruct in the two jobs, 2 and 4 are example-coder-30b">
+                <line class="gl" x1="0" y1="1" x2="300" y2="1"/><line class="gl" x1="0" y1="50" x2="300" y2="50"/><line class="gl" x1="0" y1="100" x2="300" y2="100"/><line class="gl" x1="0" y1="149" x2="300" y2="149"/>
+                <a href="#p-trials"><circle class="a1 s1" cx="42" cy="18" r="9"/><text x="42" y="22" text-anchor="middle" font-size="10" fill="currentColor">1</text></a>
+                <a href="#p-trials"><circle class="a2 s2" cx="246" cy="115" r="9"/><text x="246" y="119" text-anchor="middle" font-size="10" fill="currentColor">2</text></a>
+                <a href="evidence.html?job=5b20e9f1#p-trials"><circle class="a1 s1 dash" cx="54" cy="60" r="9"/><text x="54" y="64" text-anchor="middle" font-size="10" fill="currentColor">3</text></a>
+                <a href="evidence.html?job=5b20e9f1#p-trials"><circle class="a2 s2 dash" cx="270" cy="119" r="9"/><text x="270" y="123" text-anchor="middle" font-size="10" fill="currentColor">4</text></a>
+              </svg>
+              <div class="xa"><span>0.2 s</span><span>first token</span><span>0.45 s</span></div></div>
+            <div class="legend"><span><i></i>example-8b-instruct</span><span><i style="background:var(--ss-cat-2)"></i>example-coder-30b</span><span>dashed ring: the 6 Dec job</span></div>
+          </div>
+          <div class="col s9">
+            <div class="tbl-wrap"><table class="tbl eb-cmp" aria-label="Results that can be compared at 4K, each from its own job">
+              <thead><tr><th class="min">#</th><th>Deployment<small>node, runtime, quantization, speculation</small></th><th class="p2">Job</th><th class="r">First token<small>median · spread</small></th><th class="r">Decode<small>tok/s · spread</small></th><th class="r p2">Elapsed<small>s · spread</small></th><th class="p2">Coverage<small>and contention</small></th><th class="min" aria-label="Inspect"></th></tr></thead>
+              <tbody>
+                <tr><td class="num">1</td><td><span class="eb-nw">example-8b-instruct</span><span class="sub">node-a · vLLM 0.11.2 · bf16 · MTP × 1</span></td><td class="p2"><span class="eb-nw">this job</span><span class="sub">10 Dec 14:05</span></td><td class="r" data-l="First token">0.21 s<span class="sub">n=3 · 0.20–0.22</span></td><td class="r" data-l="Decode tok/s">48.3<span class="sub">n=3 · 47.9–48.6</span></td><td class="r p2">6.8<span class="sub">6.7–6.9</span></td><td class="p2">3 of 3 trials<span class="sub">contention: None observed</span></td><td class="act"><a class="btn btn--sm" href="evidence.html?job=7c1e04a2&amp;trial=4K-1#p-trials">Inspect</a></td></tr>
+                <tr><td class="num">2</td><td><span class="eb-nw">example-coder-30b</span><span class="sub">node-a · vLLM · bf16 · no speculation</span></td><td class="p2"><span class="eb-nw">this job</span><span class="sub">10 Dec 14:05</span></td><td class="r" data-l="First token">0.41 s<span class="sub">n=1</span></td><td class="r" data-l="Decode tok/s">38.5<span class="sub">n=1</span></td><td class="r p2">11.2<span class="sub">n=1</span></td><td class="p2"><span class="st st--busy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg>1 of 3 so far</span><span class="sub">contention: None observed</span></td><td class="act"><a class="btn btn--sm" href="evidence.html?job=7c1e04a2&amp;trial=4K-1#p-trials">Inspect</a></td></tr>
+                <tr><td class="num">3</td><td><span class="eb-nw">example-8b-instruct</span><span class="sub">node-a · vLLM 0.11.2 · bf16 · no speculation</span></td><td class="p2"><a class="eb-nw" href="evidence.html?job=5b20e9f1">6 Dec 09:30</a><span class="sub">job 5b20e9f1</span></td><td class="r" data-l="First token">0.22 s<span class="sub">n=3 · 0.21–0.24</span></td><td class="r" data-l="Decode tok/s">44.1<span class="sub">n=3 · 43.6–44.5</span></td><td class="r p2">7.4<span class="sub">7.3–7.6</span></td><td class="p2">3 of 3 trials<span class="sub"><span class="warn-t">contention: Observed</span></span></td><td class="act"><a class="btn btn--sm" href="evidence.html?job=5b20e9f1&amp;trial=4K-1#p-trials">Inspect in 6 Dec</a></td></tr>
+                <tr><td class="num">4</td><td><span class="eb-nw">example-coder-30b</span><span class="sub">node-a · vLLM · bf16 · no speculation</span></td><td class="p2"><a class="eb-nw" href="evidence.html?job=5b20e9f1">6 Dec 09:30</a><span class="sub">job 5b20e9f1</span></td><td class="r" data-l="First token">0.43 s<span class="sub">n=3 · 0.41–0.47</span></td><td class="r" data-l="Decode tok/s">38.1<span class="sub">n=3 · 37.6–38.4</span></td><td class="r p2">11.4<span class="sub">11.2–11.9</span></td><td class="p2">3 of 3 trials<span class="sub">contention: Unknown</span></td><td class="act"><a class="btn btn--sm" href="evidence.html?job=5b20e9f1&amp;trial=4K-1#p-trials">Inspect in 6 Dec</a></td></tr>
+              </tbody>
+            </table></div>
+            <div class="callout callout--info"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4.5M12 8h.01"/></svg><div class="ct">Not in this comparison</div><div class="cb why">example-4b-mlx has no finished trial in this job yet (3 queued, 8K skipped) and was not part of the 6 Dec job. It appears here when its first trial ends.</div></div>
+            <p class="small muted" style="margin:0">Spread: number of trials, lowest to highest. Coverage reads "Outside plan" when a result comes from a window or a repetition count this job does not have. Contention: other GPU work seen while the trial ran (Observed), none seen, or no telemetry (Unknown). With "This job only" rows 3 and 4 leave; with nothing to compare at all, this card says which trials must finish first.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- OUTPUTS -->
+  <div class="g g--fill" id="p-outputs" role="tabpanel" aria-label="Outputs" hidden>
+    <section class="card s12" aria-label="Model outputs side by side">
+      <div class="tools">
+        <label class="small" for="out-t">Trial</label><select class="input" id="out-t" style="width:auto"><option>4K·1</option><option>4K·2</option><option>4K·3</option><option>8K·1</option><option>8K·2</option><option>8K·3</option></select>
+        <span class="small muted">Extract invoice totals · a41c09e2 · the same prompt went to every deployment</span>
+        <div class="right">7 outputs so far</div>
+      </div>
+      <div class="cb">
+        <pre class="log log--wrap" tabindex="0" aria-label="Prompt of trial 4K·1">You are given the text of one invoice. Return a JSON object with invoice_number, subtotal, tax_total, total and currency. Use numbers for amounts.
+--- invoice_0142.txt (file, whole, 38 lines) ---</pre>
+        <div class="eb-out">
+          <div class="stack">
+            <div class="row row--wrap"><b>example-8b-instruct</b><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Done</span><a class="btn btn--sm" href="evidence.html?job=7c1e04a2&amp;trial=4K-1#p-trials">Inspect trial and files</a></div>
+            <dl class="kv"><dt>Timing</dt><dd><span class="num">48.6 tok/s</span> decode · first token <span class="num">0.21 s</span></dd><dt>Tokens</dt><dd><span class="num">3,412</span> in · <span class="num">0</span> cached · <span class="num">318</span> out</dd><dt>Fields</dt><dd><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>5 of 5 matched</span></dd><dt>Review</dt><dd>2 reviewers · accuracy 4.5, format 5.0</dd></dl>
+            <pre class="log log--wrap" tabindex="0" aria-label="Output of example-8b-instruct">{ "invoice_number": "INV-2041", "subtotal": 1840.00,
+  "tax_total": 147.20, "total": 1987.20, "currency": "EUR" }</pre>
+          </div>
+          <div class="stack">
+            <div class="row row--wrap"><b>example-coder-30b</b><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Done</span><a class="btn btn--sm" href="evidence.html?job=7c1e04a2&amp;trial=4K-1#p-trials">Inspect trial and files</a></div>
+            <dl class="kv"><dt>Timing</dt><dd><span class="num">38.5 tok/s</span> decode · first token <span class="num">0.41 s</span></dd><dt>Tokens</dt><dd><span class="num">3,412</span> in · <span class="num">0</span> cached · <span class="num">344</span> out</dd><dt>Fields</dt><dd><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>5 of 5 matched</span></dd><dt>Review</dt><dd class="muted">Awaiting rubric review</dd></dl>
+            <pre class="log log--wrap" tabindex="0" aria-label="Output of example-coder-30b">Here is the extracted data:
+{ "invoice_number": "INV-2041", "subtotal": 1840.0,
+  "tax_total": 147.2, "total": 1987.2, "currency": "EUR" }</pre>
+          </div>
+          <div class="stack">
+            <div class="row row--wrap"><b>example-4b-mlx</b><span class="st st--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Queued</span></div>
+            <div class="empty"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><h3>No output yet</h3><p>4K·1 on example-4b-mlx is queued behind node-a. A trial that ended without text reads "No output recorded for this trial."; a failed one shows its reason here.</p></div>
+          </div>
+        </div>
+        <p class="small muted" style="margin:0">A result recorded before first-token timing existed says "Legacy timing through stream close" beside its figures.</p>
+      </div>
+    </section>
+  </div>
+
+  <!-- BASELINE -->
+  <div class="g g--fill" id="p-baseline" role="tabpanel" aria-label="Technical baseline" hidden>
+    <section class="card s7" aria-label="Technical baseline per deployment and window">
+      <div class="ch"><h2>Technical baseline</h2><span class="note">the model benchmark, once per window · 2 of 5 measured</span></div>
+      <div class="cb cb--flush">
+        <table class="tbl" aria-label="Baseline throughput per deployment, context window and client count">
+          <thead><tr><th>Deployment · window</th><th class="r">Clients</th><th class="r">Per stream<small>tok/s</small></th><th class="r">Total<small>tok/s</small></th><th class="r">First token<small>p50 s</small></th><th class="r">Errors</th></tr></thead>
+          <tbody>
+            <tr class="sel"><td rowspan="2">example-8b-instruct · 4K<span class="sub"><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Done</span> 14:07</span></td><td class="r">1</td><td class="r">48.4</td><td class="r">48.4</td><td class="r">0.16</td><td class="r">0</td></tr>
+            <tr class="sel"><td class="r">16</td><td class="r">38.6</td><td class="r">617</td><td class="r">0.44</td><td class="r">0</td></tr>
+            <tr><td rowspan="2">example-8b-instruct · 8K<span class="sub"><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Done</span> 14:16</span></td><td class="r">1</td><td class="r">47.6</td><td class="r">47.6</td><td class="r">0.17</td><td class="r">0</td></tr>
+            <tr><td class="r">16</td><td class="r">37.9</td><td class="r">606</td><td class="r">0.47</td><td class="r">0</td></tr>
+            <tr><td>example-coder-30b · 4K<span class="sub"><span class="st st--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Pending</span> after its 4K trials</span></td><td class="r" colspan="5"><span class="muted">no measurement yet</span></td></tr>
+            <tr><td>example-coder-30b · 8K<span class="sub"><span class="st st--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Pending</span></span></td><td class="r" colspan="5"><span class="muted">no measurement yet</span></td></tr>
+            <tr><td>example-4b-mlx · 4K<span class="sub"><span class="st st--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Pending</span> node-c is next</span></td><td class="r" colspan="5"><span class="muted">no measurement yet</span></td></tr>
+            <tr><td>example-4b-mlx · 8K<span class="sub"><span class="st st--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>Skipped</span></span></td><td class="r" colspan="5"><span class="muted">window skipped: no room for output in an 8,192 context</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="cf">A baseline that failed shows its error in the row; one that ended without figures reads "No measurement recorded".</div>
+    </section>
+    <section class="card s5" aria-label="Prompt-cache trials">
+      <div class="ch"><h2>Prompt-cache trials</h2><span class="note">example-8b-instruct · 4K</span></div>
+      <div class="cb cb--flush">
+        <table class="tbl" aria-label="Prefix-cache sweep of example-8b-instruct at 4K">
+          <thead><tr><th class="r">Input<small>tokens</small></th><th class="r">First request<small>first token s</small></th><th class="r">Repeat<small>first token s</small></th><th class="r">Cached<small>first · repeat</small></th><th>Status</th></tr></thead>
+          <tbody>
+            <tr><td class="r">1,024</td><td class="r">0.09</td><td class="r">0.05</td><td class="r">0 · 1,008</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Done</span></td></tr>
+            <tr><td class="r">2,048</td><td class="r">0.14</td><td class="r">0.05</td><td class="r">0 · 2,032</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Done</span></td></tr>
+            <tr><td class="r">3,072</td><td class="r">0.19</td><td class="r">0.06</td><td class="r">0 · 3,056</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Done</span></td></tr>
+            <tr><td class="r">3,840</td><td class="r">0.23</td><td class="r">0.06</td><td class="r">0 · 3,824</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Done</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="cf">Repeat: the same prompt sent again, so the prefix cache can answer. The selected row on the left chooses the sweep shown.</div>
+    </section>
+  </div>
+
+  <!-- ALL JOBS -->
+  <div class="g g--fill" id="p-history" role="tabpanel" aria-label="All jobs" hidden>
+    <section class="card s12" aria-label="All jobs">
+      <div class="tools">
+        <input class="input" type="search" placeholder="Suite, deployment or job id" aria-label="Search jobs">
+        <select class="input" style="width:auto" aria-label="State"><option>All states</option><option>Running or queued · 1</option><option>Failed · 2</option><option>Partial · 1</option><option>Interrupted · 1</option><option>Cancelled · 3</option><option>Completed · 15</option><option>Needs recovery · 1</option></select>
+        <select class="input" style="width:auto" aria-label="Suite"><option>All suites</option><option>Invoice suite</option><option>Game build suite</option><option>Policy suite</option><option>Technical baseline</option><option>Standalone records · 3</option></select>
+        <div class="right">23 jobs · newest first</div>
+      </div>
+      <div class="cb cb--flush">
+        <table class="tbl" aria-label="Every job, newest first">
+          <thead><tr><th>Job</th><th>State</th><th>Trials<small>and what stopped it</small></th><th>Serving restoration</th><th class="p2">Published<small>of done trials</small></th></tr></thead>
+          <tbody>
+            <tr class="sel"><td><a class="name" href="evidence.html">Invoice suite · 10 Dec 14:05</a><span class="sub">3 deployments · scenarios and baseline</span></td><td><span class="st st--busy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg>Running</span></td><td>7 of 15<span class="sub">4K·2 on example-coder-30b is running</span></td><td><span class="st st--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Pending</span><span class="sub">0 of 3 settled</span></td><td class="p2">1 of 7</td></tr>
+            <tr class="bad"><td><a class="name" href="evidence-failed.html">Game build suite · 9 Dec 13:00</a><span class="sub">3 deployments · scenarios only</span></td><td><span class="st st--failed"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg>Failed</span></td><td>7 of 15<span class="sub">failed at 4K·2 on example-coder-30b: request timed out after 600 s</span></td><td><span class="st st--failed"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg>Needs recovery</span><span class="sub">example-planner-3b is not back</span></td><td class="p2">0 of 7</td></tr>
+            <tr><td><a class="name" href="evidence.html#p-history">Invoice suite · 6 Dec 09:30</a><span class="sub">2 deployments · scenarios and baseline</span></td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Completed</span></td><td>12 of 12</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Restored</span><span class="sub">2 of 2 settled</span></td><td class="p2">2 of 12</td></tr>
+            <tr><td><a class="name" href="evidence.html#p-history">Technical baseline · 4 Dec 18:15</a><span class="sub">4 deployments · no scenarios</span></td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Completed</span></td><td>baseline only<span class="sub">8 measurements, no trials to count</span></td><td><span class="st st--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>Not needed</span><span class="sub">nothing was changed</span></td><td class="p2">0 of 8</td></tr>
+            <tr><td><a class="name" href="evidence.html#p-history">Invoice suite · 2 Dec 10:40</a><span class="sub">2 deployments · scenarios only</span></td><td><span class="st st--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>Cancelled</span></td><td>4 of 12<span class="sub">cancelled at 10:52 · 8 not reached</span></td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Restored</span><span class="sub">2 of 2 settled</span></td><td class="p2">0 of 4</td></tr>
+            <tr><td><a class="name" href="evidence.html#p-history">Game build suite · 30 Nov 16:20</a><span class="sub">3 deployments · scenarios only</span></td><td><span class="st st--busy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg>Partial</span></td><td>13 of 15<span class="sub">2 trials failed on example-4b-mlx; the job went on</span></td><td><span class="st st--busy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg>Settled, not verified</span><span class="sub">3 of 3 settled, check did not finish</span></td><td class="p2">0 of 13</td></tr>
+            <tr><td><a class="name" href="evidence.html#p-history">Invoice suite · 28 Nov 09:05</a><span class="sub">2 deployments · scenarios only</span></td><td><span class="st st--failed"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg>Interrupted</span></td><td>5 of 12<span class="sub">no live runner: MirbadLLM restarted at 09:19</span></td><td><span class="st st--busy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg>Not verified</span><span class="sub">0 of 2 settled</span></td><td class="p2">0 of 5</td></tr>
+            <tr><td><a class="name" href="evidence.html#p-history">Policy suite · 25 Nov 14:00</a><span class="sub">1 deployment · scenarios only</span></td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Completed</span></td><td>9 of 9</td><td><span class="st st--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>With the operator</span><span class="sub">taken over at 14:20</span></td><td class="p2">3 of 9</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="cf"><span><a href="evidence.html?suite=standalone#p-history">Standalone records · 3</a>: trials saved without a job, so they have no plan and no serving restoration.</span>
+        <div class="pager"><span>1–8 of 23</span><label>Rows <select class="input" aria-label="Rows per page"><option>8</option><option>16</option><option>25</option></select></label><button class="btn btn--sm btn--icon" type="button" aria-label="Next page" data-toast="Jobs 9–16 of 23."><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg></button></div></div>
+    </section>
+  </div>
+  </div>
+
+  <!-- LOADING -->
+  <div class="g g--fill" data-pane-of="st" data-value="loading" aria-busy="true" hidden>
+    <section class="card s12" aria-label="Loading"><div class="cb"><p class="small muted" style="margin:0">Loading saved results…</p><span class="skel" style="width:40%"></span><span class="skel"></span><span class="skel" style="width:85%"></span><span class="skel"></span><span class="skel" style="width:60%"></span></div></section>
+  </div>
+  <!-- NO JOBS YET -->
+  <div class="g g--fill" data-pane-of="st" data-value="empty" hidden>
+    <section class="card s12" aria-label="No jobs yet"><div class="cb"><div class="empty"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/></svg><h3>No job has run yet</h3><p>A job runs the scenarios of one suite on the deployments you tick and keeps every trial here: timings, tokens, the output and its checks.</p>
+      <div class="btns"><a class="btn btn--primary" href="job-runner.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 4v16l13-8Z"/></svg>Run a suite</a><a class="btn" href="scenarios.html">Scenarios</a></div></div></div></section>
+  </div>
+  <!-- NOT FOUND -->
+  <div class="g g--fill" data-pane-of="st" data-value="notfound" hidden>
+    <section class="card s12" aria-label="Job not found"><div class="cb"><div class="empty"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><h3>This job could not be found</h3><p>The link names job 7c1e04a2, which is not among the 23 saved jobs. It may have been deleted with its suite.</p>
+      <div class="btns"><a class="btn btn--primary" href="evidence.html#p-history"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/></svg>All jobs</a><a class="btn" href="evaluate.html">Summary</a></div></div></div></section>
+  </div>
+
+  <dialog class="dlg dlg--wide" id="dlg-share" aria-labelledby="dlg-share-t">
+    <header><h2 id="dlg-share-t">Share this trial · 4K·1 of example-8b-instruct</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
+    <div class="db">
+      <div class="aid"><b>Review aid · publication</b><div class="seg" data-seg="pub" role="group" aria-label="Publication state"><button data-pane="no" aria-pressed="true">Not published</button><button data-pane="yes">Published</button><button data-pane="nocred">No credential</button><button data-pane="big">Too large</button></div></div>
+      <div class="g">
+        <div class="col s6">
+          <p style="margin:0">The public record holds the model, its runtime and hardware, the scenario and its revision, the timings and token counts of this trial, and what you tick below. Nothing else leaves this installation.</p>
+          <div class="field"><label for="sh-c">Public conclusion <span class="muted">(optional, up to 512 characters)</span></label><textarea class="input" id="sh-c" rows="2" maxlength="512">All five fields extracted at 48 tok/s with MTP × 1.</textarea></div>
+          <div class="field"><label for="sh-f">Catalog family override <span class="muted">(optional, up to 120)</span></label><input class="input" id="sh-f" maxlength="120" placeholder="Example-8B"></div>
+          <label class="check"><input type="checkbox" checked> <span>Include the full response</span></label>
+          <label class="check"><input type="checkbox"> <span>Include downloadable files <span class="muted small">(none in this output)</span></span></label>
+          <label class="check"><input type="checkbox" checked> <span>Publish rubric, reviewer count, averages and blind counts</span></label>
+          <label class="check"><input type="checkbox"> <span>Include reviewer-approved anonymous comments</span></label>
+          <label class="check"><input type="checkbox" checked> <span>Include method and coverage</span></label>
+          <label class="check"><input type="checkbox" checked> <span>Include field names and match results</span></label>
+          <label class="check"><input type="checkbox"> <span>Share the entire original file · invoice_0142.txt</span></label>
+        </div>
+        <div class="col s6">
+          <h3 class="h3">Public snapshot <span class="muted">· goes to Model Almanac, almanac.example.org</span></h3>
+          <div class="codebox"><pre class="log" tabindex="0" aria-label="Public snapshot JSON">{ "model": "owner/Example-8B-Instruct",
+  "runtime": "vLLM 0.11.2", "hardware": "NVIDIA GB10",
+  "scenario": "Extract invoice totals", "revision": "a41c09e2",
+  "window": 4096, "repetition": 1,
+  "decodeTokS": 48.6, "firstTokenS": 0.21,
+  "fields": { "matched": 5, "of": 5 },
+  "response": "{ \"invoice_number\": … }" }</pre><button class="btn btn--sm" data-copy>Copy</button></div>
+          <div class="callout callout--warn" data-pane-of="pub" data-value="no"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg><div class="ct">Publishing makes this snapshot visible to everyone</div><div class="cb why">It gets a public link on Model Almanac. You can withdraw it later; the link then stops working.</div></div>
+          <div class="callout callout--ok" data-pane-of="pub" data-value="yes" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg><div class="ct">Published with the options selected now</div><div class="cb why">Checked just now. If you change a tick, this reads "No active publication for the options selected now" and you can publish a new revision; earlier versions remain available at their own links.</div><div class="btns"><a class="btn btn--sm" href="almanac.html">Open publication</a></div></div>
+          <div class="callout callout--warn" data-pane-of="pub" data-value="nocred" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.8-9.8M16 7l3 3M18.5 4.5l2 2"/></svg><div class="ct">No publisher credential on this installation</div><div class="cb why">Configure the publisher credential under Publishing to publish. You can still download the files and copy the snapshot.</div><div class="btns"><a class="btn btn--sm" href="almanac.html">Publishing</a></div></div>
+          <div class="callout callout--bad" role="alert" data-pane-of="pub" data-value="big" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg><div class="ct">Selected inputs exceed the public snapshot size limit</div><div class="cb why">Publish a smaller sample: untick "Share the entire original file", then try again. While large inputs are read this line says "Preparing selected inputs…".</div></div>
+        </div>
+      </div>
+    </div>
+    <footer><a class="left" href="#" data-toast="Download started: trial-4K-1-private-files.zip"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Download private files (.zip)</a><button class="btn" data-close>Close</button>
+      <span data-pane-of="pub" data-value="no"><button class="btn" data-toast="No active publication for the options selected now.">Check publication status</button> <button class="btn btn--primary" data-toast="Published trial 4K·1 of example-8b-instruct to Model Almanac. Its public link is in the Published column.">Publish to Model Almanac</button></span>
+      <span data-pane-of="pub" data-value="yes" hidden><button class="btn" data-toast="Published with the options selected now.">Check publication status</button> <button class="btn btn--danger" data-dialog="dlg-withdraw">Withdraw…</button> <button class="btn btn--primary" data-toast="Published as a new revision. Earlier versions remain available at their own links.">Publish as a new revision</button></span>
+      <span data-pane-of="pub" data-value="nocred" hidden><span class="why-off" id="why-pub-cred">Off: no publisher credential.</span> <button class="btn btn--primary" disabled aria-describedby="why-pub-cred">Publish to Model Almanac</button></span>
+      <span data-pane-of="pub" data-value="big" hidden><span class="why-off" id="why-pub-big">Off until the sample is smaller.</span> <button class="btn btn--primary" disabled aria-describedby="why-pub-big">Publish to Model Almanac</button></span></footer>
+  </dialog>
+  <dialog class="dlg" id="dlg-withdraw" aria-labelledby="dlg-withdraw-t">
+    <header><h2 id="dlg-withdraw-t">Withdraw every published revision of this trial?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
+    <div class="db"><p>All 2 revisions of this trial leave Model Almanac and their public links stop working for everyone. The trial and its files stay here. This cannot be undone; you can publish the trial again as a new record.</p>
+      <p class="muted small">If the publication changed while you were reading, this window says so and asks you to check its status again before withdrawing.</p></div>
+    <footer><button class="btn" data-close>Keep it public</button><button class="btn btn--confirm-danger" data-toast="Publication withdrawn.">Withdraw all revisions</button></footer>
+  </dialog>
+
+  <div class="annos">
+    <p class="anno"><b>FROM B</b> B drew the job as one long page (2,317 px at 1366): the job list, the job header, the compare panel, the outputs, the baseline and the trial records under each other. C gives the job an object bar (switch job, state, serving restoration, progress, Cancel) and five tabs with counts, each one window: Trials, Compare, Outputs, Baseline, All jobs. B's trial records sat in a collapsed block per deployment with a restoration and a publication track each; here every trial is a cell of one grid, and the selected trial opens under it with its prompt, response, timings and field checks. Added from the code: the whole-window Skipped cell with its reason, the per-window medians and ranges, finish reason, contention, the rubric review line, "Awaiting rubric review", the prompt-cache trials, every option of the share form, the three publication states and the size-limit error, standalone records, and the states interrupted (no live runner), loading, no jobs yet and not found.</p>
+    <p class="anno"><b>FIXES</b> EB-04 the job's state is in the bar on first load, in the same words as the job list. EB-03 Failed, Partial, Cancelled, Interrupted and Needs recovery are separate labels. EB-05, EB-07 Queued, Running, Done, Failed, Skipped and Not reached are written labels. EB-06 Compare lists what can be compared and says what is missing and why. EB-08 the reason of a cell is text in the cell or under the grid, never a tooltip. EB-09 title, restoration and publication appear once. EB-10 one word per restoration state. EB-11 the scenario is "title · id" once. EB-12, D-25 every comparison row names its job and its Inspect opens that job. EB-13 the comparison is in the URL, shown with Copy link. EB-14 a baseline-only job says "baseline only" where others count trials. EB-15 on a phone the comparison keeps the deployment name, first token, decode and Inspect; job, elapsed and coverage fold, and Inspect names the other job. EB-16 the selected trial is a pressed button with the accent frame. CC-01 Match and Mismatch for fields, "n of 5 matched" per trial. CC-04 the progress stamp and the Trials header are live regions. BT-11 publish states what becomes public; withdraw asks and says it cannot be undone. Cancel is offered while a runner is alive only and asks first, as on the runner (JR-04). NAV-01 All jobs is the one list of jobs.</p>
+  </div>
+</div>
+</main>
+<div class="scrim"></div>
+<aside class="drawer activity" id="activity" aria-hidden="true" aria-label="Activity and attention">
+  <header><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg><h2>Activity</h2><span class="muted small">every page, live</span><button class="btn btn--ghost btn--icon" type="button" data-close-drawer aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
+  <div class="db">
+    <section class="act-sec">
+      <h3><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg> Needs you · 4</h3>
+      <div class="act-item bad"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg><div><div class="what">vision-12b failed to start on node-b</div>
+        <div class="why">CUDA out of memory on GPU 1: needs 9.6 GiB, 1.4 GiB free after the reserve.</div></div>
+        <div class="btns"><a class="btn btn--sm" href="model-failed.html">Open model</a><a class="btn btn--sm btn--ghost" href="model-logs.html">Logs</a></div></div>
+      <div class="act-item bad"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg><div><div class="what">Game build suite stopped at its failed trial: serving restoration needs recovery</div>
+        <div class="why">7 of 15 trials done, 1 failed, 7 not reached. planner-3b did not return to Ready on node-a within 300 s; the other models were restored.</div></div>
+        <div class="btns"><a class="btn btn--sm" href="evidence-failed.html">Open job</a><a class="btn btn--sm btn--ghost" href="evidence-failed.html#recover">Retry restoration</a></div></div>
+      <div class="act-item warn"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg><div><div class="what">node-b agent is outdated (0.9.2, master 0.9.4)</div>
+        <div class="why">The node is Degraded until the agent reports the new build.</div></div>
+        <div class="btns"><a class="btn btn--sm" href="node.html">Update agent</a></div></div>
+      <div class="act-item warn"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg><div><div class="what">node-d waits for approval</div>
+        <div class="why">Enrolled 6 min ago from 192.0.2.41. Check the key fingerprint before approving.</div></div>
+        <div class="btns"><a class="btn btn--sm" href="add-node.html">Review and approve</a></div></div>
+    </section>
+    <section class="act-sec">
+      <h3><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg> Running · 3</h3>
+      <div class="act-item run"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg><div><div class="what">Invoice suite · 7 of 15 trials</div><div class="meta">3 deployments · about 9 min left</div></div>
+        <div class="progress"><i style="width:47%"></i></div><div class="btns"><a class="btn btn--sm" href="evidence.html">Watch</a></div></div>
+      <div class="act-item run"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg><div><div class="what">planner-3b is starting on node-a</div><div class="meta">1:42 elapsed · SGLang usually 2 to 5 min</div></div></div>
+      <div class="act-item run"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg><div><div class="what">Downloading Example-Vision-12B-GGUF to node-b</div><div class="meta">3.2 of 7.6 GB · 12 MB/s</div></div>
+        <div class="progress"><i style="width:42%"></i></div></div>
+    </section>
+    <section class="act-sec">
+      <h3><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg> Finished today</h3>
+      <div class="act-item ok"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg><div><div class="what">Backup succeeded at 03:00</div><div class="meta">mirbadllm-backup-node-a-20261210-030000.json · 2.4 MB</div></div></div>
+      <div class="act-item ok"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg><div><div class="what">Tuning of example-8b found MTP × 2 (+7.4 %)</div><div class="why">Saved, not applied yet.</div></div>
+        <div class="btns"><a class="btn btn--sm" href="model-tune.html">Review and apply</a></div></div>
+    </section>
+  </div>
+</aside>
+<div class="palette" role="dialog" aria-modal="true" aria-label="Command palette">
+  <div class="box"><input type="text" placeholder="Type a model, node, page or action" aria-label="Search">
+  <ul><li class="h">Go to</li><li><a href="overview.html">Overview<span class="k"></span></a></li><li><a href="serve.html">Models<span class="k"></span></a></li><li><a href="evaluate.html">Evaluate<span class="k"></span></a></li><li><a href="operate.html">Nodes<span class="k"></span></a></li><li><a href="access.html">Connect<span class="k"></span></a></li><li><a href="chat.html">Playground<span class="k"></span></a></li><li><a href="job-runner.html">Run a suite<span class="k"></span></a></li><li><a href="evidence.html">Invoice suite · 10 Dec 14:05<span class="k"></span></a></li><li><a href="benchmark-library.html">Results library<span class="k"></span></a></li><li><a href="scenarios.html">Scenarios<span class="k"></span></a></li><li><a href="reviews.html">Reviews<span class="k"></span></a></li><li><a href="saved-runs.html">Saved runs<span class="k"></span></a></li><li><a href="services.html">Services<span class="k"></span></a></li><li><a href="backup.html">Backups<span class="k"></span></a></li><li><a href="restore.html">Restore<span class="k"></span></a></li><li><a href="releases.html">Releases<span class="k"></span></a></li><li><a href="keys.html">API keys<span class="k"></span></a></li><li><a href="tokens.html">Tokens<span class="k"></span></a></li><li><a href="mcp.html">MCP<span class="k"></span></a></li><li><a href="profile.html">Admin profile<span class="k"></span></a></li><li><a href="system-states.html">System messages<span class="k"></span></a></li><li class="h">Models</li><li><a href="model.html">example-8b · example-8b-instruct<span class="k">Ready · node-a</span></a></li><li><a href="model.html">coder-30b · example-coder-30b<span class="k">Ready · node-a</span></a></li><li><a href="model.html">planner-3b · example-planner-3b<span class="k">Starting · node-a</span></a></li><li><a href="model.html">embed-small · example-embed-small<span class="k">Ready · node-b</span></a></li><li><a href="model-failed.html">vision-12b · example-vision-12b<span class="k">Failed · node-b</span></a></li><li><a href="model.html">chat-4b-mlx · example-4b-mlx<span class="k">Stopped · node-c</span></a></li><li class="h">Nodes</li><li><a href="operate.html">node-a · NVIDIA GB10<span class="k">Online</span></a></li><li><a href="node.html">node-b · 2 × RTX 4060 Ti<span class="k">Degraded</span></a></li><li><a href="operate.html">node-c · Apple M2 Max<span class="k">Online</span></a></li><li><a href="add-node.html">node-d<span class="k">Pending approval</span></a></li><li class="h">Actions</li><li><a href="model-new.html">Add a model<span class="k">A</span></a></li><li><a href="install.html">Install a model from a recipe<span class="k"></span></a></li><li><a href="add-node.html">Add a node<span class="k"></span></a></li><li><a href="job-runner.html">Run a scenario suite<span class="k"></span></a></li><li><a href="model-benchmark.html">Benchmark example-8b<span class="k">B</span></a></li><li><a href="model-tune.html">Tune example-8b<span class="k">T</span></a></li><li><a href="keys.html">Create an API key<span class="k"></span></a></li><li><a href="backup.html">Back up now<span class="k"></span></a></li><li><a href="restore.html">Restore from a backup file<span class="k"></span></a></li><li><a href="chat.html">Chat with example-8b-instruct<span class="k">N</span></a></li></ul>
+  <div class="foot"><span><kbd>↑</kbd> <kbd>↓</kbd> move</span><span><kbd>Enter</kbd> open</span><span><kbd>Esc</kbd> close</span><span style="margin-left:auto">Ctrl K or / from any page</span></div></div>
+</div>
+<div class="toasts" aria-live="polite"></div>
+</body>
+</html>

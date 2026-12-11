@@ -1,0 +1,14 @@
+Access · connect	/access and /connect: endpoint and Copy	Pages/Connect.razor:16-45	959	access.html	Visible "Copied" and a message when copy fails.
+Access · connect	Served models: Ready, start on request, not callable, no-think hint	Pages/Connect.razor:47-127	959	access.html	One "Manage on Models" link; each model that cannot be called says why.
+Access · connect	Client settings select and client tabs (VS Code, Cline, Continue, Ollama, curl)	Pages/Connect.razor:130-251, 312-369	959	access.html#c-vscode	Each tab has its own steps; the select's effect is stated.
+Access · connect	AccessHeader tabs and subtitle	Ui/AccessHeader.razor:7-28	959	access.html keys.html tokens.html mcp.html	Access sub-navigation; each screen has its own title.
+Access · MCP	/access/mcp: endpoint, scopes, keys, setup prompt	Pages/McpSetup.razor:14-69	982	mcp.html	Each key links to Edit scopes.
+Access · MCP	Client tabs Codex, Claude Code, Claude Desktop (bash and PowerShell)	Pages/McpSetup.razor:72-133	982	mcp.html#m-codex mcp.html#m-cc mcp.html#m-cd	bash and PowerShell in separate tabs.
+Access · MCP	Plain-HTTP warning	Pages/McpSetup.razor:131	982	mcp.html	At the top of the page.
+Access · MCP	Tools catalogue	Pages/McpSetup.razor:136-181	982	mcp.html	Adds filter and pager.
+Access · keys	/access/keys and /keys: list, pager, gate warning	Pages/ApiKeys.razor:24-166, 424-446	996	keys.html	State band and scope table; revoked date; meaning of "never used".
+Access · keys	Add key and Key created dialogs	Pages/ApiKeys.razor:24-166	996	keys.html#dlg-add keys.html#dlg-created	Same, with scopes explained.
+Access · keys	Edit scopes dialog	Pages/ApiKeys.razor:168-179	996	keys.html#dlg-edit	Success message; revoked key offers Add key.
+Access · keys	Revoke and Delete dialogs	Pages/ApiKeys.razor:181-194	996	keys.html#dlg-revoke keys.html#dlg-delete	Same.
+Access · tokens	/access/tokens list, Add, Edit, Delete	Pages/Tokens.razor:10-113	1017	tokens.html	Value required on add; "Used by" column and dependents warning proposed.
+Access · tokens	TokenPicker in download, move and restore forms	Ui/TokenPicker.razor:7-16	1032	tokens.html model-new.html restore.html	Proposed: the Add dialog opens in place instead of a new tab.

@@ -1,0 +1,182 @@
+<!-- page: Install from recipe | serve | install | app | -->
+<div class="page">
+  <div class="pagehead">
+    <h1>Install from recipe</h1>
+    <span class="stamp">2 bundled recipes</span>
+    <div class="aid"><b>Review aid · state</b>
+      <div class="seg" data-seg="ist" role="group" aria-label="Screen state">
+        <button data-pane="ok" aria-pressed="true">Can install</button><button data-pane="none">No target</button><button data-pane="checking">Checking</button><button data-pane="blocked">Blocked</button><button data-pane="noqual">No node fits</button><button data-pane="unread">Not read</button><button data-pane="installing">Installing</button><button data-pane="done">Installed</button><button data-pane="exists">Exists</button><button data-pane="failed">Failed</button>
+      </div></div>
+  </div>
+
+  <div class="g g--fill">
+    <!-- 1 · what and where -->
+    <section class="card s4" aria-label="Step 1, recipe and target node">
+      <div class="ch"><h2>1 · Recipe and target</h2></div>
+      <div class="cb">
+        <div class="fields" style="--n:1">
+          <div class="field"><label for="ins-rec">Recipe</label>
+            <select class="input" id="ins-rec" data-pane-of="ist" data-value="ok none checking blocked noqual unread done exists failed"><option>Example 35B FP8 · TensorFold + draft model</option><option>Example 12B Vision · TensorFold</option></select>
+            <select class="input" disabled aria-describedby="why-ins-lock" data-pane-of="ist" data-value="installing" hidden><option>Example 35B FP8 · TensorFold + draft model</option></select>
+            <span class="hint">A bundled recipe: a model, its runtime image and settings that were measured together. <a href="https://example.com/recipes/example-35b-fp8" rel="noopener">Recipe source</a> (external page).</span></div>
+          <div class="field"><label for="ins-node">Target node</label>
+            <select class="input" id="ins-node" data-pane-of="ist" data-value="ok done exists failed"><option>Choose a node</option><option selected>node-a (node-a)</option><option>node-b (node-b)</option><option>node-c (node-c)</option></select>
+            <select class="input" data-pane-of="ist" data-value="none noqual" hidden aria-label="Target node"><option selected>Choose a node</option><option>node-a (node-a)</option><option>node-b (node-b)</option><option>node-c (node-c)</option></select>
+            <select class="input" data-pane-of="ist" data-value="checking unread" hidden aria-label="Target node"><option selected>node-a (node-a)</option></select>
+            <select class="input" data-pane-of="ist" data-value="blocked" hidden aria-label="Target node"><option selected>node-b (node-b)</option></select>
+            <select class="input" disabled aria-describedby="why-ins-lock" data-pane-of="ist" data-value="installing" hidden aria-label="Target node"><option>node-a (node-a)</option></select>
+            <span class="hint" data-pane-of="ist" data-value="ok none checking blocked noqual unread done exists failed">Approved nodes only. node-d waits for approval, so it is not listed: <a href="operate.html">approve it on Nodes</a>.</span>
+            <span class="why-off" id="why-ins-lock" data-pane-of="ist" data-value="installing" hidden>Recipe and target are locked while the install runs.</span></div>
+        </div>
+        <h3 class="h3">What this recipe installs</h3>
+        <dl class="kv">
+          <dt>Model</dt><dd><span class="mono">example-35b</span> · served as <span class="mono">example-35b-fp8</span></dd>
+          <dt>Runtime</dt><dd>TensorFold · image <span class="mono">tensorfold:source</span></dd>
+          <dt>Needs</dt><dd>Linux arm64 · unified memory · CUDA 12.1</dd>
+          <dt>Checkpoints</dt><dd><span class="mono">owner/Example-35B-FP8</span> 56.1 GiB<br><span class="mono">owner/Example-35B-Draft</span> 0.7 GiB</dd>
+          <dt>Budget</dt><dd class="num">103.0 GiB</dd>
+          <dt>Speculative</dt><dd>dflash2 with the draft model</dd>
+          <dt>Tags</dt><dd><span class="tags"><span class="tag">chat</span><span class="tag">reasoning</span><span class="tag">vision</span></span></dd>
+          <dt>Afterwards</dt><dd>Stopped. You start it when the memory is free.</dd>
+        </dl>
+      </div>
+      <div class="cf"><span>A published recipe file is imported under <a href="model-new.html">Add model</a>.</span></div>
+    </section>
+
+    <!-- 2 · the check -->
+    <section class="card s5" aria-label="Step 2, requirements on the target">
+      <div class="ch"><h2>2 · Requirements</h2>
+        <span class="badge badge--ready" data-pane-of="ist" data-value="ok installing done exists failed">{i:state-ready}Can install</span>
+        <span class="badge badge--failed" data-pane-of="ist" data-value="blocked noqual" hidden>{i:state-failed}Blocked</span>
+        <span class="badge badge--busy" data-pane-of="ist" data-value="checking" hidden>{i:state-starting}Checking</span>
+        <span class="badge badge--idle" data-pane-of="ist" data-value="none unread" hidden>{i:info}Not checked</span>
+        <span class="note" data-pane-of="ist" data-value="ok done exists failed">20 s ago</span>
+        <span class="note" data-pane-of="ist" data-value="blocked" hidden>5 s ago</span>
+        <div class="btns">
+          <button class="btn btn--sm" type="button" data-pane-of="ist" data-value="ok blocked unread done exists failed" data-toast="Read node-a again: nothing changed.">{i:refresh}Refresh inventory</button>
+          <span class="row" data-pane-of="ist" data-value="none noqual checking installing" hidden><span class="why-off" id="why-ins-ref">no idle target</span><button class="btn btn--sm" type="button" disabled aria-describedby="why-ins-ref">{i:refresh}Refresh inventory</button></span></div></div>
+
+      <div class="cb cb--flush" data-pane-of="ist" data-value="ok installing done exists failed">
+        <table class="tbl">
+          <thead><tr><th>Requirement</th><th>State on node-a</th><th>Detail</th></tr></thead>
+          <tbody>
+            <tr><td>Platform</td><td><span class="st st--ready">{i:state-ready}Compatible</span></td><td class="txt small">Linux arm64, unified memory, CUDA compute capability 12.1</td></tr>
+            <tr><td>Runtime</td><td><span class="st st--ready">{i:state-ready}Available</span></td><td class="txt small">TensorFold</td></tr>
+            <tr><td>Checkpoint verification</td><td><span class="st st--ready">{i:state-ready}Available</span></td><td class="txt small">the agent supports verified checkpoint downloads</td></tr>
+            <tr><td>Engine image</td><td><span class="st st--busy">{i:clock}Build on target</span></td><td class="txt small"><span class="mono">tensorfold:source</span> is built on node-a from the recipe source, about 12 min</td></tr>
+            <tr><td class="mono">Example-35B-FP8</td><td><span class="st st--busy">{i:download}Download required</span></td><td class="txt small">owner/Example-35B-FP8 @ 4d35041 · 56.1 GiB</td></tr>
+            <tr><td class="mono">Example-35B-Draft</td><td><span class="st st--busy">{i:download}Download required</span></td><td class="txt small">owner/Example-35B-Draft @ cb9d9b2 · 0.7 GiB</td></tr>
+            <tr><td>Model storage</td><td><span class="st st--ready">{i:state-ready}Available</span></td><td class="txt small">812.4 GiB free; at least 56.8 GiB needed. Verification may need more.</td></tr>
+            <tr><td>Serving memory</td><td><span class="st st--busy">{i:warning}Busy</span></td><td class="txt small">103.0 GiB budget, 119.7 GiB total, 38.2 GiB free now. Does not block: the install leaves the model stopped.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="cb cb--flush" data-pane-of="ist" data-value="blocked" hidden>
+        <table class="tbl">
+          <thead><tr><th>Requirement</th><th>State on node-b</th><th>Detail</th></tr></thead>
+          <tbody>
+            <tr class="bad"><td>Platform</td><td><span class="st st--failed">{i:state-failed}Incompatible</span></td><td class="txt small">Needs Linux arm64 with unified memory and CUDA compute capability 12.1. node-b is Windows x64 with separate GPUs.</td></tr>
+            <tr class="bad"><td>Runtime</td><td><span class="st st--failed">{i:state-failed}Missing</span></td><td class="txt small">TensorFold is not offered on node-b</td></tr>
+            <tr class="bad"><td>Checkpoint verification</td><td><span class="st st--failed">{i:state-failed}Agent upgrade required</span></td><td class="txt small">agent 0.9.2 cannot verify checkpoint downloads; <a href="node.html#t-services">update the agent</a></td></tr>
+            <tr class="bad"><td>Engine image</td><td><span class="st st--failed">{i:state-failed}Unsupported</span></td><td class="txt small">the node needs the recipe's image builder and must permit <span class="mono">tensorfold:source</span></td></tr>
+            <tr><td class="mono">Example-35B-FP8</td><td><span class="st st--busy">{i:download}Download required</span></td><td class="txt small">owner/Example-35B-FP8 @ 4d35041</td></tr>
+            <tr><td class="mono">Example-35B-Draft</td><td><span class="st st--busy">{i:download}Download required</span></td><td class="txt small">owner/Example-35B-Draft @ cb9d9b2</td></tr>
+            <tr class="bad"><td>Model storage</td><td><span class="st st--failed">{i:state-failed}Insufficient</span></td><td class="txt small">3.1 GiB free; at least 56.8 GiB needed</td></tr>
+            <tr class="bad"><td>Serving memory</td><td><span class="st st--failed">{i:state-failed}Insufficient capacity</span></td><td class="txt small">103.0 GiB budget, 64.0 GiB total</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="cb" data-pane-of="ist" data-value="none" hidden>
+        <div class="empty">{i:server}<h3>Choose a target node</h3><p>The check reads the node's platform, runtimes, images, model folders, disk and memory. Nothing changes on a node until you press Install.</p></div>
+      </div>
+      <div class="cb" data-pane-of="ist" data-value="checking" hidden aria-busy="true">
+        <p class="muted" style="margin:0" role="status">Checking node-a… reading its platform, images, model folders and downloads (up to 10 s).</p>
+        <span class="skel" style="width:60%"></span><span class="skel"></span><span class="skel" style="width:80%"></span><span class="skel"></span><span class="skel" style="width:45%"></span>
+      </div>
+      <div class="cb" data-pane-of="ist" data-value="unread" hidden>
+        <div class="callout callout--bad" role="alert">{i:wifi-off}<div class="ct">node-a's inventory could not be read</div><div class="cb why">The node did not answer within 10 s, so nothing was compared. Install stays off until a check succeeds. The same notice names a node that is draining, not connected or no longer approved.</div><div class="btns"><button class="btn btn--sm" type="button" data-toast="Read node-a again: 8 requirements checked, can install.">{i:refresh}Check again</button><a class="btn btn--sm" href="operate.html">Open node-a</a></div></div>
+        <div class="empty">{i:server}<h3>No requirements to show yet</h3><p>They appear when node-a answers.</p></div>
+      </div>
+      <div class="cb cb--flush" data-pane-of="ist" data-value="noqual" hidden>
+        <table class="tbl">
+          <thead><tr><th>Node</th><th>Can take this recipe</th><th>Why not</th></tr></thead>
+          <tbody>
+            <tr><td><a href="operate.html">node-a</a></td><td><span class="st st--failed">{i:state-failed}No</span></td><td class="txt small">Draining since 14:02: a draining node takes no new model. <a href="operate.html">Resume it on Nodes</a>.</td></tr>
+            <tr><td><a href="node.html">node-b</a></td><td><span class="st st--failed">{i:state-failed}No</span></td><td class="txt small">Platform: Windows x64 with separate GPUs; the recipe needs Linux arm64 with unified memory.</td></tr>
+            <tr><td><a href="operate.html">node-c</a></td><td><span class="st st--failed">{i:state-failed}No</span></td><td class="txt small">Platform: macOS; no TensorFold runtime.</td></tr>
+            <tr><td><a href="operate.html">node-d</a></td><td><span class="st st--idle">{i:clock}Pending approval</span></td><td class="txt small">Linux x64, 16 GiB GPU: the wrong platform for this recipe even when approved.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="cf">
+        <span data-pane-of="ist" data-value="ok installing done exists failed">8 of 8 checked · 0 block · 1 note: 103.0 GiB will not fit until other models on node-a stop.</span>
+        <span data-pane-of="ist" data-value="blocked" hidden><b class="bad-t">6 of 8 block.</b> node-b cannot take this recipe; node-a can.</span>
+        <span data-pane-of="ist" data-value="none checking unread" hidden>Requirements are read from the node each time; nothing is cached.</span>
+        <span data-pane-of="ist" data-value="noqual" hidden><b class="bad-t">No node can take this recipe now.</b> The quickest way: resume node-a.</span>
+        <div class="btns" data-pane-of="ist" data-value="blocked" hidden><button class="btn btn--sm" type="button" data-toast="Target set to node-a. Checking… can install.">Use node-a</button></div>
+        <div class="btns" data-pane-of="ist" data-value="noqual" hidden><a class="btn btn--sm" href="add-node.html">Add node</a></div>
+      </div>
+    </section>
+
+    <!-- 3 · install and result -->
+    <section class="card s3" aria-label="Step 3, install and result">
+      <div class="ch"><h2>3 · Install</h2>
+        <span class="badge badge--idle" data-pane-of="ist" data-value="ok none checking blocked noqual unread">{i:state-stopped}Not started</span>
+        <span class="badge badge--busy" data-pane-of="ist" data-value="installing" hidden>{i:state-starting}Running 4:12</span>
+        <span class="badge badge--ready" data-pane-of="ist" data-value="done" hidden>{i:state-ready}Installed</span>
+        <span class="badge badge--failed" data-pane-of="ist" data-value="exists failed" hidden>{i:state-failed}Failed</span></div>
+      <div class="cb">
+        <!-- the plan / progress -->
+        <ul class="timeline" data-pane-of="ist" data-value="ok none checking blocked noqual unread">
+          <li class="wait">{i:state-stopped}<span>Add the model, stopped and on no node</span><span class="t">1</span></li>
+          <li class="wait">{i:state-stopped}<span>Download and verify 2 checkpoints on the node<br><span class="small muted">56.8 GiB</span></span><span class="t">2</span></li>
+          <li class="wait">{i:state-stopped}<span>Build the engine image on the node</span><span class="t">3</span></li>
+          <li class="wait">{i:state-stopped}<span>Place the model on the node, leave it stopped</span><span class="t">4</span></li></ul>
+        <ul class="timeline" data-pane-of="ist" data-value="installing" hidden>
+          <li class="ok">{i:state-ready}<span>Added example-35b, stopped</span><span class="t">0:01</span></li>
+          <li class="run">{i:state-starting}<span><b>Downloading on node-a</b><br><span class="small muted">Example-35B-FP8 · 21.4 of 56.1 GiB · 142 MB/s · about 4 min left</span><span class="progress" style="display:block"><i style="width:38%"></i></span></span><span class="t">4:11</span></li>
+          <li class="wait">{i:state-stopped}<span>Build the engine image on node-a</span><span class="t">to do</span></li>
+          <li class="wait">{i:state-stopped}<span>Place it on node-a, leave it stopped</span><span class="t">to do</span></li></ul>
+        <ul class="timeline" data-pane-of="ist" data-value="done" hidden>
+          <li class="ok">{i:state-ready}<span>Added example-35b</span><span class="t">0:01</span></li>
+          <li class="ok">{i:state-ready}<span>Downloaded and verified 56.8 GiB</span><span class="t">7:02</span></li>
+          <li class="ok">{i:state-ready}<span>Built <span class="mono">tensorfold:source</span></span><span class="t">11:40</span></li>
+          <li class="ok">{i:state-ready}<span>Placed on node-a, stopped</span><span class="t">0:02</span></li></ul>
+        <ul class="timeline" data-pane-of="ist" data-value="failed" hidden>
+          <li class="ok">{i:state-ready}<span>Added example-35b</span><span class="t">0:01</span></li>
+          <li class="bad">{i:state-failed}<span><b>Download stopped at 21.4 of 56.1 GiB</b></span><span class="t">4:11</span></li>
+          <li class="wait">{i:state-stopped}<span>Build the engine image on node-a</span><span class="t">not reached</span></li>
+          <li class="wait">{i:state-stopped}<span>Place it on node-a</span><span class="t">not reached</span></li></ul>
+
+        <!-- the outcome, in the place where Install was pressed -->
+        <div class="fitcheck warn" data-pane-of="ist" data-value="ok">{i:warning}<span><b>It installs, and it will not start yet.</b> It needs 103.0 GiB on node-a; 38.2 GiB is free after the 8.0 GiB reserve. Stop other models there before you start it.</span></div>
+        <p class="small muted" style="margin:0" data-pane-of="ist" data-value="installing" hidden>You can leave this page: the install goes on and is listed under Activity and on the model's page.</p>
+        <div class="callout callout--ok" role="status" data-pane-of="ist" data-value="done" hidden>{i:state-ready}<div class="ct">example-35b-fp8 is installed on node-a and stopped</div><div class="cb why">18:45 in all. It needs 103.0 GiB to start; 38.2 GiB is free now.</div></div>
+        <div class="callout callout--bad" role="alert" data-pane-of="ist" data-value="exists" hidden>{i:state-failed}<div class="ct">Not installed: a model with the id example-35b already exists</div><div class="cb why">It was added before and is placed on node-a. Nothing was changed. Open it to manage its placement or settings.</div></div>
+        <div class="callout callout--bad" role="alert" data-pane-of="ist" data-value="failed" hidden>{i:state-failed}<div class="ct">Install of example-35b stopped: node-a lost its connection to Hugging Face</div><div class="cb why">The 21.4 GiB already on node-a are kept and reused. The model exists, stopped and on no node; Retry continues from the download.</div></div>
+      </div>
+      <div class="cf">
+        <span class="why-off" id="why-ins-none" data-pane-of="ist" data-value="none" hidden>Choose a target node first</span>
+        <span class="why-off" id="why-ins-chk" data-pane-of="ist" data-value="checking unread" hidden>Needs a finished check</span>
+        <span class="why-off" id="why-ins-blk" data-pane-of="ist" data-value="blocked noqual" hidden>Blocked by the requirements</span>
+        <span class="why-off" id="why-ins-run" data-pane-of="ist" data-value="installing" hidden>Running: it cannot be sent twice</span>
+        <div class="btns">
+          <button class="btn btn--primary" type="button" data-pane-of="ist" data-value="ok" data-toast="Install started on node-a. This page shows each step.">{i:download}Install and leave stopped</button>
+          <button class="btn btn--primary" type="button" disabled aria-describedby="why-ins-none" data-pane-of="ist" data-value="none" hidden>{i:download}Install and leave stopped</button>
+          <button class="btn btn--primary" type="button" disabled aria-describedby="why-ins-chk" data-pane-of="ist" data-value="checking unread" hidden>{i:download}Install and leave stopped</button>
+          <button class="btn btn--primary" type="button" disabled aria-describedby="why-ins-blk" data-pane-of="ist" data-value="blocked noqual" hidden>{i:download}Install and leave stopped</button>
+          <button class="btn btn--primary" type="button" disabled aria-describedby="why-ins-run" data-pane-of="ist" data-value="installing" hidden>{i:download}Installing…</button>
+          <span class="row" data-pane-of="ist" data-value="done" hidden><a class="btn btn--primary" href="model.html">Open the model</a><a class="btn" href="model-settings.html">Settings</a></span>
+          <span class="row" data-pane-of="ist" data-value="exists" hidden><a class="btn btn--primary" href="model-settings.html">Open its settings</a></span>
+          <span class="row" data-pane-of="ist" data-value="failed" hidden><button class="btn btn--primary" type="button" data-toast="Install resumed on node-a from 21.4 GiB.">{i:refresh}Retry</button><a class="btn" href="model.html">Open the model</a></span>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="annos">
+    <p class="anno"><b>FROM B</b> B drew a five-step wizard with a side column and put the result and the error under the page (1,290 px). Here the flow is three cards in one row, numbered in the order they are used: what the recipe installs and where, the requirements on that node, and the install with its progress and result. Every step and what it decided is on screen at once and the page is one window. B's requirement rows were invented (runtime version, served name); the rows here are the ones the product computes: Platform, Runtime, Checkpoint verification, Engine image, one row per checkpoint folder, Model storage and Serving memory, with the product's state words. The review aid replaces B's two stacked callouts with ten states of the same three cards.</p>
+    <p class="anno"><b>FIXES</b> MO-07 the page says what a recipe is and what this one installs, shows progress and a result, and tells the two recipe features apart. XC-06 Install and Refresh inventory say why they are off; when no node fits, each node is listed with its reason. XC-04, XC-05 the outcome is reported on this page in plain words; today the page jumps to Settings and shows the exception text. XC-01 the page has its own item in the Serve sub-menu. XC-09 the form uses the kit's field pattern.</p>
+  </div>
+</div>

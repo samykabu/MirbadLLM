@@ -1,0 +1,17 @@
+<!-- page: Coverage | - | - | doc | -->
+<div class="doc">
+  <h1>Coverage: where every current function lives in option C</h1>
+  <p class="muted">{{COUNT}} rows. Each row is one function, field, state, message or figure of the application as it is today, with
+    its code location, the line of its section in <a href="../current-functions.md">current-functions.md</a>, the option C screen
+    that holds it and what changed. {{FOUND}} rows are marked "found in source": the function map does not list them and option B
+    does not show them; they were found by reading the code again and are also listed in <a href="missed.md">missed.md</a>.
+    Nothing is removed: the build fails when a row says so, and it prints every map section that has no row.</p>
+  <div class="card"><div class="cb cb--flush">
+    <table class="tbl">
+      <thead><tr><th style="width:30%">Current function</th><th style="width:18%">Code · map</th><th style="width:16%">Option C</th><th>Where it is and what changed</th></tr></thead>
+      <tbody>
+{{ROWS}}
+      </tbody>
+    </table>
+  </div></div>
+</div>

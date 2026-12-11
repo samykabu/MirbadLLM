@@ -1,0 +1,107 @@
+<!-- page: Admin profile | account | profile | app | -->
+<style>
+/* profile (layout only) */
+.pf-form { display: flex; flex-direction: column; gap: 10px; }
+.pf-steps { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+</style>
+<div class="page">
+  <div class="pagehead">
+    <h1>Admin profile</h1>
+    <span class="stamp">Signed in as <b>admin</b> · the only console account</span>
+    <div class="aid"><b>Review aid · state</b>
+      <div class="seg" data-seg="st" role="group" aria-label="Form state">
+        <button data-pane="normal" aria-pressed="true">Empty</button><button data-pane="wrong">Wrong current</button><button data-pane="short">Too short</button><button data-pane="same">Same</button><button data-pane="nomatch">No match</button><button data-pane="limit">Rate limit</button><button data-pane="expired">Expired</button><button data-pane="off">Login off</button>
+      </div></div>
+    <div class="btns"><a class="btn" href="login.html">{i:logout}Sign out</a></div>
+  </div>
+
+  <div class="g g--fill">
+    <section class="card s5 w4" aria-labelledby="pf-h">
+      <div class="ch"><h2 id="pf-h">Change admin password</h2><span class="note">signs out every session</span></div>
+
+      <div class="cb" data-pane-of="st" data-value="off" hidden>
+        <div class="callout callout--bad" role="alert">{i:lock}<div class="ct">Admin login is off on this master</div><div class="cb why">No admin password is set, so anyone who reaches this console can use it and there is no password to change here. Set <code>MirbadLLM__AdminPassword</code> (12 to 256 characters) on the master and restart MirbadLLM.</div><div class="btns"><a class="btn btn--sm" href="system-states.html#chips">What the top bar shows</a></div></div>
+      </div>
+
+      <form class="cb pf-form" action="login.html" data-pane-of="st" data-value="normal wrong short same nomatch limit expired">
+        <div class="callout callout--bad" role="alert" data-pane-of="st" data-value="limit" hidden>{i:clock}<div class="ct">Too many tries from this address</div><div class="cb why">Password checks pause after 5 tries within a minute. Nothing changed. Try again in <b class="num">48 s</b>.</div></div>
+        <div class="callout callout--warn" role="alert" data-pane-of="st" data-value="expired" hidden>{i:refresh}<div class="ct">This form expired</div><div class="cb why">The page was open too long or in another tab. Nothing changed. Reload and enter the passwords again.</div><div class="btns"><button class="btn btn--sm" type="button" data-toast="The page reloads with a fresh form.">Reload</button></div></div>
+
+        <div class="field">
+          <label for="pf-cur">Current password</label>
+          <input class="input" id="pf-cur" type="password" autocomplete="current-password" required data-pane-of="st" data-value="normal short same nomatch limit expired">
+          <input class="input is-invalid" type="password" autocomplete="current-password" aria-label="Current password" aria-invalid="true" aria-describedby="pf-e1" value="xxxxxxxxxxxx" data-pane-of="st" data-value="wrong" hidden>
+          <span class="err" id="pf-e1" role="alert" data-pane-of="st" data-value="wrong" hidden>{i:state-failed}The current password is wrong. Nothing changed.</span>
+        </div>
+        <div class="field">
+          <label for="pf-new">New password</label>
+          <input class="input" id="pf-new" type="password" autocomplete="new-password" minlength="12" maxlength="256" required aria-describedby="pf-h1" data-pane-of="st" data-value="normal wrong nomatch limit expired">
+          <input class="input is-invalid" type="password" autocomplete="new-password" aria-label="New password" aria-invalid="true" aria-describedby="pf-e2" value="xxxxxxxxx" data-pane-of="st" data-value="short" hidden>
+          <input class="input is-invalid" type="password" autocomplete="new-password" aria-label="New password" aria-invalid="true" aria-describedby="pf-e3" value="xxxxxxxxxxxxxx" data-pane-of="st" data-value="same" hidden>
+          <span class="hint" id="pf-h1" data-pane-of="st" data-value="normal wrong nomatch limit expired">12 to 256 characters, and different from the current one. A long phrase is easier to type than symbols.</span>
+          <span class="err" id="pf-e2" role="alert" data-pane-of="st" data-value="short" hidden>{i:state-failed}9 characters. Use at least 12.</span>
+          <span class="err" id="pf-e3" role="alert" data-pane-of="st" data-value="same" hidden>{i:state-failed}This is the current password. Choose a different one.</span>
+        </div>
+        <div class="field">
+          <label for="pf-conf">Confirm new password</label>
+          <input class="input" id="pf-conf" type="password" autocomplete="new-password" required data-pane-of="st" data-value="normal wrong short same limit expired">
+          <input class="input is-invalid" type="password" autocomplete="new-password" aria-label="Confirm new password" aria-invalid="true" aria-describedby="pf-e4" value="xxxxxxxxxxxxx" data-pane-of="st" data-value="nomatch" hidden>
+          <span class="err" id="pf-e4" role="alert" data-pane-of="st" data-value="nomatch" hidden>{i:state-failed}Does not match the new password. Checked as you type, before anything is sent.</span>
+        </div>
+      </form>
+
+      <div class="cf" data-pane-of="st" data-value="normal wrong short same nomatch">
+        <span>You sign in again with the new password.</span>
+        <div class="btns"><button class="btn btn--primary" type="button" data-dialog="pf-confirm">Change password and sign out…</button></div>
+      </div>
+      <div class="cf" data-pane-of="st" data-value="limit expired" hidden>
+        <span class="why-off" id="pf-why">Off until the pause ends or the page is reloaded.</span>
+        <div class="btns"><button class="btn" type="button" disabled aria-describedby="pf-why">Change password and sign out…</button></div>
+      </div>
+      <div class="cf" data-pane-of="st" data-value="off" hidden>
+        <span>The form returns when a password is set.</span>
+      </div>
+    </section>
+
+    <section class="card s4 w4" aria-labelledby="pf-a">
+      <div class="ch"><h2 id="pf-a">This account</h2></div>
+      <div class="cb">
+        <dl class="kv">
+          <dt>Account</dt><dd><b>admin</b> · one account for the whole console; there are no user names or roles</dd>
+          <dt>Used for</dt><dd>Signing in here, and confirming Add node, Re-pair, Revoke, takeover and service changes</dd>
+          <dt>In the audit log</dt><dd>Your actions are recorded as <span class="mono">admin:</span> plus a short code for this session, never the password or the cookie</dd>
+          <dt>Session</dt><dd>Ends on Sign out, or when the admin password changes anywhere</dd>
+          <dt>Tries</dt><dd>5 password tries a minute per address, counted together for sign-in and the checks inside the console</dd>
+          <dt>API clients</dt><dd>Do not use this password. They call <span class="mono">/v1</span> with a key from <a href="keys.html">API keys</a></dd>
+        </dl>
+      </div>
+    </section>
+
+    <section class="card s3 w4" aria-labelledby="pf-r">
+      <div class="ch"><h2 id="pf-r">Forgot the password?</h2><span class="note">done on the master</span></div>
+      <div class="cb">
+        <ol class="pf-steps small">
+          <li>Stop MirbadLLM on the master.</li>
+          <li>Set <code>MirbadLLM__AdminPassword</code> to the new password.</li>
+          <li>Delete <code>admin-password.hash</code> from the master's data folder if it is there. It holds a password changed on this page and wins over the setting.</li>
+          <li>Start MirbadLLM and sign in with the new password.</li>
+        </ol>
+      </div>
+      <div class="cf"><span>Also on the <a href="login.html">Sign in page</a>, where they are needed.</span></div>
+    </section>
+  </div>
+
+  <div class="annos">
+    <p class="anno"><b>FROM B</b> Same form, reset steps and login-off notice as option B. B shows every error at once as examples under the form; here the review aid shows one case at a time on the field it concerns, so the page reads as the admin sees it. Added against B: the "same as current" refusal, the rate limit, what the account is used for and how it appears in the audit log, the step that deletes the saved password file, and a Sign out button in the page head.</p>
+    <p class="anno"><b>FIXES</b> AC-13 the account has a labelled entry in the top bar menu and its own place in the sub-menu; every refusal is printed on its field; the page uses the shared form and card styles. XC-03 changing the password asks first, because it signs out every session.</p>
+  </div>
+</div>
+
+<dialog class="dlg" id="pf-confirm" aria-labelledby="pf-ct">
+  <header><h2 id="pf-ct">Change the admin password?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+  <div class="db">
+    <p>Every signed-in session ends, this one too. You sign in again with the new password.</p>
+    <dl class="kv"><dt>Not affected</dt><dd>API keys, node pairing and running models</dd><dt>If it is refused</dt><dd>This dialog closes and the reason is printed on its field; the old password keeps working</dd></dl>
+  </div>
+  <footer><button class="btn" data-close>Cancel</button><a class="btn btn--primary" href="login.html">Change password and sign out</a></footer>
+</dialog>

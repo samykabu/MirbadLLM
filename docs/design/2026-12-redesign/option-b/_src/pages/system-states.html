@@ -1,0 +1,143 @@
+<style>
+  .sysbox { border: 1px solid var(--ss-border); border-radius: var(--ss-radius-lg); overflow: hidden; background: var(--ss-panel); }
+  .sysbox > .statelabel { margin: 10px 12px 0; }
+  .sysbox .banner { border-top: 1px solid var(--ss-border); }
+  .sysbox > .pb { padding: 16px; }
+  .static-dlg { position: static; display: block; box-shadow: var(--ss-shadow-2); margin: 0; width: 100%; }
+  .tourcard { background: var(--ss-elevated); border-radius: var(--ss-radius); padding: 16px; box-shadow: 0 12px 32px -8px rgb(0 0 0 / .45); }
+  .keys { display: grid; grid-template-columns: max-content minmax(0,1fr); gap: 6px 14px; font-size: 13px; margin: 0; }
+  .keys dt { white-space: nowrap; }
+  .errbar { display: flex; gap: 12px; align-items: center; padding: 10px 16px; background: var(--ss-failed-subtle); font-size: 13px; }
+  .errbar .btns { margin-left: auto; }
+</style>
+<div class="page">
+  <div class="pagehead">
+    <div class="t"><h1>System messages</h1><p>Every message the shell can show, in the place it appears. Banners sit under the sub-navigation on every page; dialogs open over the page.</p></div>
+  </div>
+
+  <div class="grid g2">
+    <div class="stack">
+      <div class="sysbox" id="recovery"><span class="statelabel">Recovery banner · RecoveryBanner</span>
+        <div class="banner banner--bad">{i:shield}<span><b>Recovery mode.</b> This master started from a fleet backup and only accepts a restore. Models do not start until the restore finishes.</span><div class="btns"><a class="btn btn--sm" href="restore.html">Open restore</a></div></div>
+        <div class="banner banner--warn">{i:warning}<span><b>MirbadLLM__Recovery__Mode is still set.</b> The restore finished. Remove the variable and restart MirbadLLM, or the next restart enters recovery again.</span></div>
+      </div>
+
+      <div class="sysbox" id="takeover"><span class="statelabel">Takeover · TakeoverBanner</span>
+        <div class="banner banner--bad">{i:warning}<span><b>A node follows another master: a takeover is needed.</b> node-b answers to epoch 6; this master runs epoch 7. Until you take over, this master cannot start or stop models on node-b.</span><div class="btns"><button class="btn btn--sm btn--primary" data-dialog="dlg-takeover">Take over…</button><button class="btn btn--sm" data-dialog="dlg-continue">Continue takeover for node-b…</button></div></div>
+        <div class="banner banner--warn">{i:warning}<span><b>MirbadLLM__Fencing__Takeover is still set.</b> The takeover finished. Remove the variable and restart, so a later restart does not take the nodes again.</span></div>
+        <div class="banner banner--info">{i:state-ready}<span><b>Takeover 3f2a done:</b> this master now runs epoch 7 and controls node-a, node-b and node-c.</span><div class="btns"><button class="btn btn--sm btn--ghost btn--icon" aria-label="Dismiss">{i:close}</button></div></div>
+      </div>
+
+      <div class="sysbox" id="maintenance"><span class="statelabel">Maintenance · MaintenanceBanner, one per open window</span>
+        <div class="banner banner--warn">{i:pause}<span><b>API paused for tuning of example-8b</b> on every node: clients get 503 with Retry-After. About 18 min left.</span><div class="btns"><a class="btn btn--sm" href="model-tune.html">View progress</a><button class="btn btn--sm btn--danger" data-dialog="dlg-stopjob">Stop tuning…</button></div></div>
+        <div class="banner banner--warn">{i:pause}<span><b>node-a paused for the Invoice suite.</b> Still serving: example-embed-small (node-b), example-4b-mlx (node-c). About 9 min left.</span><div class="btns"><a class="btn btn--sm" href="evidence.html">View progress</a><button class="btn btn--sm btn--danger" data-dialog="dlg-stopjob">Stop job…</button></div></div>
+        <div class="banner banner--warn">{i:pause}<span><b>API paused while a backup is restored.</b> About 6 min left. This one cannot be stopped from the banner; cancel it on Restore.</span><div class="btns"><a class="btn btn--sm" href="restore.html">Open restore</a></div></div>
+      </div>
+
+      <div class="sysbox" id="reconnect"><span class="statelabel">Connection · ReconnectModal</span>
+        <div class="banner banner--warn">{i:wifi-off}<span><b>Connection lost, reconnecting…</b> Figures on this page are from 14:02:11 and do not update until the connection is back.</span></div>
+        <div class="pb grid g2" style="padding:12px;gap:12px">
+          <div class="dlg static-dlg"><header><h2>Connection to the server lost</h2></header><div class="db"><p class="row" style="margin:0">{i:state-starting}Reconnecting… attempt 2</p></div></div>
+          <div class="dlg static-dlg"><header><h2>Connection to the server lost</h2></header><div class="db"><p style="margin:0">Couldn't reconnect. Trying again in <b class="num">8 s</b>.</p></div><footer><button class="btn btn--primary">Retry now</button></footer></div>
+          <div class="dlg static-dlg"><header><h2>Couldn't reconnect</h2></header><div class="db"><p style="margin:0">The server did not answer after 8 attempts. MirbadLLM may be restarting or the network is down. Your unsaved form changes on this page are kept until you reload.</p></div><footer><button class="btn">Reload page</button><button class="btn btn--primary">Retry</button></footer></div>
+          <div class="dlg static-dlg"><header><h2>Session paused</h2></header><div class="db"><p style="margin:0">The server paused this session to save memory. Resume picks up where you were; if it cannot, reload the page.</p></div><footer><button class="btn btn--primary">Resume</button></footer></div>
+        </div>
+      </div>
+
+      <div class="sysbox" id="errorbar"><span class="statelabel">Page error bar · MainLayout blazor-error-ui</span>
+        <div class="errbar" style="margin-top:10px">{i:state-failed}<span><b>This page stopped responding after an error.</b> Nothing you saved is lost. Reload to continue; the error is in the server log with request id 0HN7QK3P.</span><div class="btns"><button class="btn btn--sm btn--primary">Reload</button><button class="btn btn--sm btn--ghost">Dismiss</button></div></div>
+      </div>
+    </div>
+
+    <div class="stack">
+      <div class="sysbox" id="whatsnew"><span class="statelabel">What's New · shown once per browser after an update</span>
+        <div class="pb stack" style="gap:8px">
+          <h2>MirbadLLM was updated to v1.0.0</h2>
+          <p class="muted small" style="margin:0">14 changes since this browser last opened the console. The latest are below; the full list is on Releases.</p>
+          <div class="small"><b style="color:var(--ss-ready)">Added</b><ul style="margin:4px 0 8px;padding-left:18px"><li>Basalt runtime for Windows and DGX Spark</li><li>Saved scenario suites and output comparison</li></ul>
+            <b style="color:var(--ss-cat-2)">Fixed</b><ul style="margin:4px 0 8px;padding-left:18px"><li>Suite settings are captured as typed</li></ul>
+            <b style="color:var(--ss-accent-text)">Changed</b><ul style="margin:4px 0 0;padding-left:18px"><li>Image cleanup is offered on unified-memory agents</li></ul></div>
+          <div class="btns"><a class="btn" href="releases.html">All releases</a><button class="btn btn--primary">Got it</button></div>
+        </div>
+      </div>
+
+      <div class="sysbox" id="shortcuts"><span class="statelabel">Keyboard shortcuts · ? from any page</span>
+        <div class="pb grid g2" style="gap:16px">
+          <dl class="keys"><dt class="caps-sm" style="grid-column:1/-1">Anywhere</dt>
+            <dt><kbd>Ctrl</kbd> <kbd>K</kbd> or <kbd>/</kbd></dt><dd>Find a model, node, page or action</dd>
+            <dt><kbd>.</kbd></dt><dd>Open Activity</dd>
+            <dt><kbd>g</kbd> <kbd>o</kbd></dt><dd>Overview</dd>
+            <dt><kbd>g</kbd> <kbd>s</kbd></dt><dd>Serve · Models</dd>
+            <dt><kbd>g</kbd> <kbd>e</kbd></dt><dd>Evaluate</dd>
+            <dt><kbd>g</kbd> <kbd>p</kbd></dt><dd>Operate · Nodes</dd>
+            <dt><kbd>g</kbd> <kbd>a</kbd></dt><dd>Access</dd>
+            <dt><kbd>g</kbd> <kbd>c</kbd></dt><dd>Playground</dd>
+            <dt><kbd>a</kbd></dt><dd>Add a model</dd>
+            <dt><kbd>?</kbd></dt><dd>This list</dd></dl>
+          <dl class="keys"><dt class="caps-sm" style="grid-column:1/-1">On a model</dt>
+            <dt><kbd>n</kbd></dt><dd>New chat with it</dd>
+            <dt><kbd>b</kbd></dt><dd>Benchmark</dd>
+            <dt><kbd>t</kbd></dt><dd>Tune</dd>
+            <dt class="caps-sm" style="grid-column:1/-1;margin-top:8px">In lists</dt>
+            <dt><kbd>f</kbd></dt><dd>Focus the page's filter box</dd>
+            <dt><kbd>Esc</kbd></dt><dd>Close a panel, dialog or palette</dd></dl>
+        </div>
+        <div class="pf" style="padding:10px 16px;border-top:1px solid var(--ss-border)">Shortcuts are ignored while you type in a field. <kbd>/</kbd> moves from "focus filter" to the palette; the filter gets <kbd>f</kbd>.</div>
+      </div>
+
+      <div class="sysbox" id="tour"><span class="statelabel">Guided tour · Help menu, or first visit</span>
+        <div class="pb grid g2" style="gap:16px">
+          <ol class="small" style="margin:0;padding-left:18px;line-height:1.8">
+            <li>Five goals: Overview, Serve, Evaluate, Operate, Access</li>
+            <li>The state band: what is up, what needs you</li>
+            <li>Activity: every running job and failure</li>
+            <li>Find anything with Ctrl K</li>
+            <li>Serve: start, stop and open a model</li>
+            <li>Add a model, step by step</li>
+            <li>Operate: nodes and their memory headroom</li>
+            <li>Access: one endpoint for every model</li>
+            <li>That is the tour</li>
+          </ol>
+          <div class="tourcard"><div class="caps-sm">Step 3 of 9</div><h3 style="margin:6px 0">Activity: every running job and failure</h3><p class="small" style="margin:0 0 12px">The pulse button opens a panel with what needs you, what is running and what finished today. Each failure has its fix button.</p><div class="btns"><button class="btn btn--sm btn--ghost">Skip tour</button><button class="btn btn--sm" style="margin-left:auto">Back</button><button class="btn btn--sm btn--primary">Next</button></div></div>
+        </div>
+      </div>
+
+      <div class="sysbox" id="tips"><span class="statelabel">One-time tip · shown once per page, then gone</span>
+        <div class="pb"><div class="callout callout--info">{i:info}<div class="ct">The window applies to every chart on this page</div><div class="cb why">Pick 5, 15 or 60 min. Counters marked "since controller start" do not follow it.</div><div class="btns"><button class="btn btn--sm">Got it</button></div></div></div>
+      </div>
+
+      <div class="sysbox" id="attention"><span class="statelabel">Security attention items · in Activity and on the Overview band</span>
+        <div class="pb stack" style="gap:10px">
+          <div class="callout callout--bad">{i:lock}<div class="ct">Admin login is disabled</div><div class="cb why">MirbadLLM__AdminPassword is not set, so anyone who reaches port 8080 can use this console. Set it and restart MirbadLLM. Adding nodes, revoking and changing the backup share stay locked until then.</div><div class="btns"><a class="btn btn--sm" href="profile.html">How to set it</a></div></div>
+          <div class="callout callout--warn">{i:key}<div class="ct">/v1 is open: no API keys exist</div><div class="cb why">Anyone who can reach this address can call every Ready model. The first Inference key makes a key required on /v1.</div><div class="btns"><a class="btn btn--sm" href="keys.html">Create a key</a></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <dialog class="dlg" id="dlg-takeover" aria-labelledby="tk-t">
+    <header><h2 id="tk-t">Take over the nodes?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+    <div class="db">
+      <div class="callout callout--warn">{i:warning}<div class="ct">Only if the previous master is stopped</div><div class="cb why">Two masters giving orders to the same nodes start and stop models against each other.</div></div>
+      <ul class="small" style="margin:0;padding-left:18px"><li>This master moves to epoch 7.</li><li>node-a, node-b and node-c then accept only this master.</li><li>A master still running on epoch 6 loses control of them.</li></ul>
+      <div class="field"><label for="tk-c">Type <code>PreviousMasterStopped</code> to confirm</label><input class="input mono" id="tk-c" placeholder="PreviousMasterStopped"></div>
+      <p class="small muted" style="margin:0">With admin login disabled, create the flag file <code>/var/lib/mirbadllm/takeover</code> on this master instead and restart it.</p>
+    </div>
+    <footer><button class="btn" data-close>Cancel</button><button class="btn btn--confirm-danger" data-close>Take over</button></footer>
+  </dialog>
+  <dialog class="dlg" id="dlg-continue" aria-labelledby="ct-t">
+    <header><h2 id="ct-t">Continue the takeover for node-b?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+    <div class="db"><p style="margin:0">node-b came back still following epoch 6. Continuing moves it to this master. Only do this if every other master is stopped.</p>
+      <div class="field"><label for="ct-c">Type the node id <code>node-b</code> to confirm</label><input class="input mono" id="ct-c"></div>
+      <div class="callout callout--bad">{i:state-failed}<div class="ct">Example error: nothing to continue</div><div class="cb why">No takeover has run on this master yet. Use Take over first.</div></div></div>
+    <footer><button class="btn" data-close>Cancel</button><button class="btn btn--confirm-danger" data-close>Continue takeover</button></footer>
+  </dialog>
+  <dialog class="dlg" id="dlg-stopjob" aria-labelledby="sj-t">
+    <header><h2 id="sj-t">Stop tuning of example-8b?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+    <div class="db"><p style="margin:0">The current candidate is cancelled, the saved settings are restored, and example-8b restarts with them (about 3 min of 503). Candidates measured so far are kept.</p>
+      <p class="small muted" style="margin:0">If the stop fails, this dialog stays open and says why, for example "node-a did not confirm the cancel within 30 s; try again or open the job".</p></div>
+    <footer><button class="btn" data-close>Keep running</button><button class="btn btn--confirm-danger" data-close>Stop tuning</button></footer>
+  </dialog>
+
+  <div class="annos" style="margin-top:16px"><p class="anno"><b>WHY</b> The takeover dialog printed the literal text <code>{DataPath}/takeover</code> (TakeoverBanner.razor:168-170); here the real path is shown. Maintenance "Stop" had no confirmation and no failure message (MaintenanceBanner.razor:51,135-141). The "Admin login disabled" chip explained itself only in a tooltip (MainLayout.razor:30-31). The shortcuts list showed "a" under "On this page" though it is global (MainLayout.razor:176 vs shell.js:760). Tour and shortcuts lived twice, in the status strip and rail footer (MainLayout.razor:46-53,114,124); they now live once, in the Help menu.</p></div>
+</div>

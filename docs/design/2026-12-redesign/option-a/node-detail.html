@@ -1,0 +1,866 @@
+<!doctype html>
+<html lang="en" data-bs-theme="light">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>Node detail · MirbadLLM Workbench</title>
+    <link rel="icon" href="../../../../src/MirbadLLM.Web/wwwroot/brand/mirbadllm-mark.png">
+    <link rel="stylesheet" href="workbench.css">
+    <link rel="stylesheet" href="review.css">
+    <script defer src="workbench.js"></script>
+  </head>
+  <body data-page="node-detail">
+    <a href="#main" class="skip">Skip to content</a>
+    <aside class="rail" id="console-navigation" aria-label="Console navigation">
+      <button class="nav-close" aria-label="Close navigation">×</button>
+      <a class="brand" href="dashboard.html"><img src="../../../../src/MirbadLLM.Web/wwwroot/brand/mirbadllm-mark.png" alt=""><span>Mirbad<b>LLM</b></span></a>
+      <nav>
+        <div class="rail-label">Workspaces</div>
+        <a class="navgroup current" href="dashboard.html"><svg aria-hidden="true" width="18" height="18" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="6" rx="1"></rect><rect x="2" y="16" width="6" height="6" rx="1"></rect><rect x="16" y="16" width="6" height="6" rx="1"></rect><path d="M12 8v4M5 16v-2a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v2"></path></svg>Fleet<span class="end"><svg aria-hidden="true" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg></span></a>
+        <div class="subnav">
+          <a class="sublink " href="dashboard.html">Overview</a>
+          <a class="sublink " href="nodes.html">Nodes</a>
+          <a aria-current="page" class="sublink current" href="node-detail.html">Node detail</a>
+          <a class="sublink " href="monitoring.html">Monitoring</a>
+          <a class="sublink " href="services.html">Services</a>
+        </div>
+        <a class="navgroup " href="models.html"><svg aria-hidden="true" width="18" height="18" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5Z"></path><path d="m3 13 9 5 9-5"></path></svg>Models<span class="end"><svg aria-hidden="true" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></span></a>
+        <a class="navgroup " href="benchmark-library.html"><svg aria-hidden="true" width="18" height="18" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14l4-4"></path><path d="M3.3 17a9 9 0 1 1 17.4 0"></path><circle cx="12" cy="14" r="1.5"></circle></svg>Benchmarks<span class="end"><svg aria-hidden="true" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></span></a>
+        <a class="navgroup " href="connect.html"><svg aria-hidden="true" width="18" height="18" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"></circle><path d="m10.7 12.3 9.8-9.8M16 7l3 3M18.5 4.5l2 2"></path></svg>Access<span class="end"><svg aria-hidden="true" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></span></a>
+        <a class="navgroup " href="backup.html"><svg aria-hidden="true" width="18" height="18" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"></path></svg>System<span class="end"><svg aria-hidden="true" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></span></a>
+      </nav>
+      <div class="railfoot">
+        <a href="index.html" class="footlink "><svg aria-hidden="true" width="16" height="16" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="m15.5 8.5-2 5-5 2 2-5Z"></path></svg>Workbench concept</a>
+        <a href="coverage.html" class="footlink "><svg aria-hidden="true" width="16" height="16" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"></path><path d="M14 3v5h5M9 13h6M9 17h6M9 9h1"></path></svg>Coverage register</a>
+      </div>
+    </aside>
+    <div class="menu-scrim" hidden></div>
+    <div class="app">
+      <div class="chrome">
+        <div class="topline">
+          <div class="crumb">
+            <button class="mobile-menu" aria-controls="console-navigation" aria-expanded="false" aria-label="Open navigation"><svg aria-hidden="true" width="16" height="16" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"></path></svg></button>
+            <span class="product-name">Workbench</span>
+            <svg aria-hidden="true" width="12" height="12" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg>
+            <strong>Fleet</strong>
+          </div>
+          <div class="util">
+            <button data-open="tour" aria-label="Take the tour" title="Take the tour"><svg aria-hidden="true" width="16" height="16" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="m15.5 8.5-2 5-5 2 2-5Z"></path></svg></button>
+            <button data-open="shortcuts" aria-label="Keyboard shortcuts" title="Keyboard shortcuts"><svg aria-hidden="true" width="16" height="16" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"></rect><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"></path></svg></button>
+            <button class="theme" aria-label="Switch to dark theme"><svg aria-hidden="true" width="16" height="16" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"></path></svg><span>Dark</span></button>
+            <a href="profile.html" class="button"><span class="avatar">A</span><span class="profile-label">Admin</span></a>
+          </div>
+        </div>
+        <div class="attention">
+          <svg aria-hidden="true" width="15" height="15" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"></path><path d="M12 9v4M12 17h.01"></path></svg>
+          <strong>Fleet attention</strong>
+          <span>Run 042 · serving restoration needs 4 GiB more on node-a.</span>
+          <a href="evidence-board.html#job-outcome">Inspect job ↗</a>
+        </div>
+      </div>
+      <main id="main" tabindex="-1">
+        <header class="pagehead">
+          <div>
+            <div class="kicker">Fleet workspace</div>
+            <h1>Node detail</h1>
+            <p class="desc">Capacity, running work and configuration for the selected agent.</p>
+          </div>
+          <div class="toolstrip">
+            <a class="button" href="nodes.html">All nodes</a>
+            <button type="button" id="action-node-actions-10" data-open="action-node-actions-10-panel" class="">Node actions</button>
+          </div>
+        </header>
+        <div class="workarea ">
+          <aside class="master" aria-label="Object browser">
+            <div class="masterhead">
+              <h2>Nodes</h2>
+              <span class="count">3</span>
+            </div>
+            <label class="searchbox"><svg aria-hidden="true" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14l4-4"></path><path d="M3.3 17a9 9 0 1 1 17.4 0"></path><circle cx="12" cy="14" r="1.5"></circle></svg><input aria-label="Find object" type="search" placeholder="Find object…"></label>
+            <div class="objects">
+              <a href="node-detail.html" class="object active"><b>node-a</b><small>Linux · 24 GiB GPU</small></a>
+              <a href="node-detail.html?node=b" class="object "><b>node-b</b><small>Linux · 48 GiB GPU</small></a>
+              <a href="node-detail.html?node=c" class="object "><b>node-c</b><small>macOS · unified memory</small></a>
+              <p class="muted no-match" hidden>No matching objects.</p>
+            </div>
+            <div class="sectionlist">
+              <div class="object-label">On this screen</div>
+              <a class="" href="#overview">Overview</a>
+              <a class="" href="#gpus">GPUs</a>
+              <a class="" href="#placed-models">Placed models</a>
+              <a class="" href="#services">Services</a>
+              <a class="" href="#operations">Operations</a>
+              <a class="" href="#downloads">Downloads</a>
+              <a class="" href="#storage-cleanup">Storage cleanup</a>
+              <a class="" href="#settings">Settings</a>
+              <a class="" href="#agent-certificate">Agent certificate</a>
+              <a class="" href="#ca-rotation">CA rotation</a>
+              <a class="" href="#hardware-and-agent">Hardware and agent</a>
+            </div>
+            <div class="compact-index">
+              <label>Object<select data-jump><option value="node-detail.html" selected>node-a</option><option value="node-detail.html?node=b">node-b</option><option value="node-detail.html?node=c">node-c</option></select></label>
+              <label>Section<select data-jump><option value="#workspace">Summary</option><option value="#overview">Overview</option><option value="#gpus">GPUs</option><option value="#placed-models">Placed models</option><option value="#services">Services</option><option value="#operations">Operations</option><option value="#downloads">Downloads</option><option value="#storage-cleanup">Storage cleanup</option><option value="#settings">Settings</option><option value="#agent-certificate">Agent certificate</option><option value="#ca-rotation">CA rotation</option><option value="#hardware-and-agent">Hardware and agent</option></select></label>
+            </div>
+          </aside>
+          <div class="detail" id="workspace">
+            <div class="detailhead">
+              <div>
+                <span class="object-title">node-a</span>
+                <span class="object-meta">Linux · discrete GPU · agent online</span>
+              </div>
+              <select class="state-switch" aria-label="Preview screen state"><option value="loaded">Sample data</option><option value="loading">Loading state</option><option value="empty">Empty state</option><option value="error">Error state</option></select>
+            </div>
+            <div class="sample-states" hidden>
+              <section class="panel" data-state-pane="loading" hidden>
+                <header class="panelhead">
+                  <h2>node-a · loading</h2>
+                </header>
+                <div class="panelbody">
+                  <progress aria-label="Loading"></progress>
+                  <p>Reading node-a from the sample controller.</p>
+                  <button data-reset-state>Show loaded sample</button>
+                </div>
+              </section>
+              <section class="panel" data-state-pane="empty" hidden>
+                <header class="panelhead">
+                  <h2>Node is unavailable</h2>
+                </header>
+                <div class="panelbody">
+                  <p>The saved id has no enrolled agent.</p>
+                  <a class="button" href="nodes.html">Choose another node</a>
+                  <button data-reset-state>Show loaded sample</button>
+                </div>
+              </section>
+              <section class="panel" data-state-pane="error" hidden>
+                <header class="panelhead">
+                  <h2>Node detail · error</h2>
+                </header>
+                <div class="panelbody">
+                  <div class="notice failed">
+                    <svg aria-hidden="true" width="16" height="16" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"></path><path d="M12 9v4M12 17h.01"></path></svg>
+                    <span>node-a did not return its inventory before the timeout.</span>
+                  </div>
+                  <a class="button" href="nodes.html">Inspect enrollment</a>
+                  <button data-reset-state>Show loaded sample</button>
+                </div>
+              </section>
+            </div>
+            <div class="loaded-content">
+              <div class="stats">
+                <div>
+                  <small>GPU memory free</small>
+                  <b>10 GiB</b>
+                  <span>24 GiB installed</span>
+                </div>
+                <div>
+                  <small>Active models</small>
+                  <b>1</b>
+                  <span>Example 8B</span>
+                </div>
+                <div>
+                  <small>GPU load</small>
+                  <b>62%</b>
+                  <span>Latest sample</span>
+                </div>
+                <div>
+                  <small>Heartbeat</small>
+                  <b>5 s</b>
+                  <span>Agent online</span>
+                </div>
+              </div>
+              <div class="grid">
+                <section class="panel " id="overview">
+                  <header class="panelhead">
+                    <h2>Overview</h2>
+                    <a href="#overview" aria-label="Link to Overview"><svg aria-hidden="true" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></a>
+                  </header>
+                  <div class="panelbody">
+                    <div class="bar">
+                      <div>
+                        <span>GPU memory used</span>
+                        <b>14 / 24 GiB</b>
+                      </div>
+                      <meter min="0" max="24" value="14"></meter>
+                    </div>
+                    <dl>
+                      <div>
+                        <dt>Host RAM free</dt>
+                        <dd>32 / 64 GiB</dd>
+                      </div>
+                      <div>
+                        <dt>Disk free</dt>
+                        <dd>126 GiB</dd>
+                      </div>
+                      <div>
+                        <dt>Attention</dt>
+                        <dd>Checkpoint download needs a token.</dd>
+                      </div>
+                    </dl>
+                    <a class="" href="model-editor.html#checkpoint">Inspect checkpoint download</a>
+                    <div class="notice info">
+                      <svg aria-hidden="true" width="16" height="16" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 16v-4.5M12 8h.01"></path></svg>
+                      <span>When disk space is low, inspect the checkpoint cache and scan unused model folders. <a class="" href="node-detail.html#storage-cleanup">Scan storage</a></span>
+                    </div>
+                  </div>
+                </section>
+                <section class="panel " id="gpus">
+                  <header class="panelhead">
+                    <h2>GPUs</h2>
+                    <a href="#gpus" aria-label="Link to GPUs"><svg aria-hidden="true" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></a>
+                  </header>
+                  <div class="panelbody">
+                    <div class="tablewrap">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th scope="col"><button class="sort" type="button">Device <span aria-hidden="true">↕</span></button></th>
+                            <th scope="col"><button class="sort" type="button">Total <span aria-hidden="true">↕</span></button></th>
+                            <th scope="col"><button class="sort" type="button">Used <span aria-hidden="true">↕</span></button></th>
+                            <th scope="col"><button class="sort" type="button">Reserve <span aria-hidden="true">↕</span></button></th>
+                            <th scope="col"><button class="sort" type="button">Free <span aria-hidden="true">↕</span></button></th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr>
+                            <td data-label="Device">GPU 0</td>
+                            <td data-label="Total">24 GiB</td>
+                            <td data-label="Used">14 GiB</td>
+                            <td data-label="Reserve">2 GiB</td>
+                            <td data-label="Free">10 GiB</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                    <p>Utilization 62% · Discrete memory · Device UUID ending 08f2</p>
+                  </div>
+                </section>
+                <section class="panel " id="placed-models">
+                  <header class="panelhead">
+                    <h2>Placed models</h2>
+                    <a href="#placed-models" aria-label="Link to Placed models"><svg aria-hidden="true" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></a>
+                  </header>
+                  <div class="panelbody">
+                    <div class="tablewrap">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th scope="col"><button class="sort" type="button">Served name <span aria-hidden="true">↕</span></button></th>
+                            <th scope="col"><button class="sort" type="button">Runtime <span aria-hidden="true">↕</span></button></th>
+                            <th scope="col"><button class="sort" type="button">Budget <span aria-hidden="true">↕</span></button></th>
+                            <th scope="col"><button class="sort" type="button">At start <span aria-hidden="true">↕</span></button></th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr>
+                            <td data-label="Served name"><a class="" href="model-overview.html">Example 8B</a></td>
+                            <td data-label="Runtime">vLLM</td>
+                            <td data-label="Budget">14 GiB</td>
+                            <td data-label="At start">13.2 GiB</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </section>
+                <section class="panel " id="services">
+                  <header class="panelhead">
+                    <h2>Services</h2>
+                    <a href="#services" aria-label="Link to Services"><svg aria-hidden="true" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></a>
+                  </header>
+                  <div class="panelbody">
+                    <dl>
+                      <div>
+                        <dt>metrics-agent</dt>
+                        <dd><span class="badge ready"><svg aria-hidden="true" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="m8.5 12 2.5 2.5 4.5-5"></path></svg>Active</span></dd>
+                      </div>
+                      <div>
+                        <dt>Memory</dt>
+                        <dd>184 MiB</dd>
+                      </div>
+                      <div>
+                        <dt>Autostart</dt>
+                        <dd>Enabled</dd>
+                      </div>
+                    </dl>
+                    <a class="button" href="services.html">Manage or discover services</a>
+                  </div>
+                </section>
+                <section class="panel " id="operations">
+                  <header class="panelhead">
+                    <h2>Operations</h2>
+                    <a href="#operations" aria-label="Link to Operations"><svg aria-hidden="true" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></a>
+                  </header>
+                  <div class="panelbody">
+                    <div class="tablewrap">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th scope="col"><button class="sort" type="button">Operation <span aria-hidden="true">↕</span></button></th>
+                            <th scope="col"><button class="sort" type="button">Stage <span aria-hidden="true">↕</span></button></th>
+                            <th scope="col"><button class="sort" type="button">Started <span aria-hidden="true">↕</span></button></th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr>
+                            <td data-label="Operation">Health check</td>
+                            <td data-label="Stage">Completed</td>
+                            <td data-label="Started">14:26</td>
+                          </tr>
+                          <tr>
+                            <td data-label="Operation">Checkpoint download</td>
+                            <td data-label="Stage"><span class="badge failed"><svg aria-hidden="true" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"></path><path d="M12 8v4.5M12 16h.01"></path></svg>Failed</span></td>
+                            <td data-label="Started">14:20</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                    <button type="button" id="action-clear-visible-command-history-11" data-open="action-clear-visible-command-history-11-panel" class="danger">Clear visible command history</button>
+                    <div class="tablewrap">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th scope="col"><button class="sort" type="button">Recent command <span aria-hidden="true">↕</span></button></th>
+                            <th scope="col"><button class="sort" type="button">Target <span aria-hidden="true">↕</span></button></th>
+                            <th scope="col"><button class="sort" type="button">When UTC <span aria-hidden="true">↕</span></button></th>
+                            <th scope="col"><button class="sort" type="button">Actor <span aria-hidden="true">↕</span></button></th>
+                            <th scope="col"><button class="sort" type="button">Result <span aria-hidden="true">↕</span></button></th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr>
+                            <td data-label="Recent command">inventory.read</td>
+                            <td data-label="Target">GPU 0</td>
+                            <td data-label="When UTC">14:26</td>
+                            <td data-label="Actor">Controller</td>
+                            <td data-label="Result"><span class="badge ready"><svg aria-hidden="true" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="m8.5 12 2.5 2.5 4.5-5"></path></svg>Succeeded</span></td>
+                          </tr>
+                          <tr>
+                            <td data-label="Recent command">download.start</td>
+                            <td data-label="Target">example/draft</td>
+                            <td data-label="When UTC">14:20</td>
+                            <td data-label="Actor">Admin</td>
+                            <td data-label="Result"><span class="badge failed"><svg aria-hidden="true" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"></path><path d="M12 8v4.5M12 16h.01"></path></svg>Failed</span></td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </section>
+                <section class="panel " id="downloads">
+                  <header class="panelhead">
+                    <h2>Downloads</h2>
+                    <a href="#downloads" aria-label="Link to Downloads"><svg aria-hidden="true" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></a>
+                  </header>
+                  <div class="panelbody">
+                    <div class="notice failed">
+                      <svg aria-hidden="true" width="16" height="16" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"></path><path d="M12 9v4M12 17h.01"></path></svg>
+                      <span>Example 8B auxiliary checkpoint · repository access denied. Choose a saved token and retry the download.</span>
+                    </div>
+                    <a class="button" href="model-editor.html">Open model settings</a>
+                  </div>
+                </section>
+                <section class="panel " id="storage-cleanup">
+                  <header class="panelhead">
+                    <h2>Storage cleanup</h2>
+                    <a href="#storage-cleanup" aria-label="Link to Storage cleanup"><svg aria-hidden="true" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></a>
+                  </header>
+                  <div class="panelbody">
+                    <button id="storage-cleanup-action-12" type="button" data-message="Found one unused checkpoint folder.">Scan unused folders</button>
+                    <label id="storage-cleanup-check-13" class="check"><input type="checkbox">sample-old · 2.1 GiB</label>
+                    <button type="button" id="action-remove-selected-folders-14" data-open="action-remove-selected-folders-14-panel" class="danger">Remove selected folders</button>
+                  </div>
+                </section>
+                <section class="panel " id="settings">
+                  <header class="panelhead">
+                    <h2>Settings</h2>
+                    <a href="#settings" aria-label="Link to Settings"><svg aria-hidden="true" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></a>
+                  </header>
+                  <div class="panelbody">
+                    <div class="fields">
+                      <label id="settings-field-15" class="field" for="settings-field-15-input">Display name<input type="text" value="Compute A" aria-label="Display name" id="settings-field-15-input"></label>
+                      <label id="settings-field-16" class="field" for="settings-field-16-input">Labels<input type="text" value="gpu linux" aria-label="Labels" id="settings-field-16-input"></label>
+                      <label id="settings-field-17" class="field" for="settings-field-17-input">Agent address<input type="text" value="https://node-a.example.test:9443" aria-label="Agent address" id="settings-field-17-input"></label>
+                      <label id="settings-field-18" class="field" for="settings-field-18-input">Alternate addresses<input type="text" value="" aria-label="Alternate addresses" id="settings-field-18-input"></label>
+                      <label id="settings-field-19" class="field" for="settings-field-19-input">Host reserve (GiB)<input type="number" value="4" aria-label="Host reserve (GiB)" id="settings-field-19-input"></label>
+                      <label id="settings-field-20" class="field" for="settings-field-20-input">GPU reserve (GiB)<input type="number" value="2" aria-label="GPU reserve (GiB)" id="settings-field-20-input"></label>
+                      <label id="settings-field-21" class="field" for="settings-field-21-input">Concurrent starts<input type="number" value="1" aria-label="Concurrent starts" id="settings-field-21-input"></label>
+                      <label id="settings-field-22" class="field" for="settings-field-22-input">Default vLLM image<input type="text" value="vllm-runtime" aria-label="Default vLLM image" id="settings-field-22-input"></label>
+                      <label id="settings-field-23" class="field" for="settings-field-23-input">Approved vLLM digest<input type="text" value="sha256:&lt;approved digest&gt;" aria-label="Approved vLLM digest" id="settings-field-23-input"></label>
+                      <label id="settings-field-24" class="field" for="settings-field-24-input">Default llama.cpp image<input type="text" value="llama-runtime" aria-label="Default llama.cpp image" id="settings-field-24-input"></label>
+                      <label id="settings-field-25" class="field" for="settings-field-25-input">Approved llama.cpp digest<input type="text" value="sha256:&lt;approved digest&gt;" aria-label="Approved llama.cpp digest" id="settings-field-25-input"></label>
+                    </div>
+                    <div class="actions">
+                      <button id="settings-action-26" type="button" data-message="Node settings saved in this preview.">Save node settings</button>
+                      <button id="settings-action-27" type="button" data-message="Node settings restored.">Discard changes</button>
+                    </div>
+                  </div>
+                </section>
+                <section class="panel " id="agent-certificate">
+                  <header class="panelhead">
+                    <h2>Agent certificate</h2>
+                    <a href="#agent-certificate" aria-label="Link to Agent certificate"><svg aria-hidden="true" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></a>
+                  </header>
+                  <div class="panelbody">
+                    <dl>
+                      <div>
+                        <dt>Expires</dt>
+                        <dd>2027-02-18</dd>
+                      </div>
+                      <div>
+                        <dt>Renewal due</dt>
+                        <dd>2027-02-11</dd>
+                      </div>
+                      <div>
+                        <dt>Key fingerprint</dt>
+                        <dd>SHA-256 · sample … 08f2</dd>
+                      </div>
+                      <div>
+                        <dt>Pending key</dt>
+                        <dd>None</dd>
+                      </div>
+                    </dl>
+                    <div class="actions">
+                      <button type="button" id="action-approve-node-28" data-open="action-approve-node-28-panel" class="">Approve node</button>
+                      <button type="button" id="action-reject-request-29" data-open="action-reject-request-29-panel" class="danger">Reject request</button>
+                      <button type="button" id="action-drain-node-30" data-open="action-drain-node-30-panel" class="">Drain node</button>
+                      <button type="button" id="action-undrain-node-31" data-open="action-undrain-node-31-panel" class="">Undrain node</button>
+                      <button type="button" id="action-rotate-certificate-32" data-open="action-rotate-certificate-32-panel" class="">Rotate certificate</button>
+                      <button type="button" id="action-create-rekey-command-33" data-open="action-create-rekey-command-33-panel" class="">Create rekey command</button>
+                      <button type="button" id="action-revoke-node-36" data-open="action-revoke-node-36-panel" class="danger">Revoke node</button>
+                    </div>
+                  </div>
+                </section>
+                <section class="panel " id="ca-rotation">
+                  <header class="panelhead">
+                    <h2>CA rotation</h2>
+                    <a href="#ca-rotation" aria-label="Link to CA rotation"><svg aria-hidden="true" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></a>
+                  </header>
+                  <div class="panelbody">
+                    <dl>
+                      <div>
+                        <dt>Rotation</dt>
+                        <dd>No active rotation</dd>
+                      </div>
+                      <div>
+                        <dt>Last step</dt>
+                        <dd>Trust bundle installed</dd>
+                      </div>
+                      <div>
+                        <dt>Last error</dt>
+                        <dd>None</dd>
+                      </div>
+                    </dl>
+                    <button id="ca-rotation-action-38" type="button" data-message="All enrolled agents have the current bundle.">Refresh rotation</button>
+                    <p>Trust is current. When rotation closes, review backups that still contain the retired CA key.</p>
+                  </div>
+                </section>
+                <section class="panel " id="hardware-and-agent">
+                  <header class="panelhead">
+                    <h2>Hardware and agent</h2>
+                    <a href="#hardware-and-agent" aria-label="Link to Hardware and agent"><svg aria-hidden="true" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></a>
+                  </header>
+                  <div class="panelbody">
+                    <dl>
+                      <div>
+                        <dt>CPU / OS</dt>
+                        <dd>16 cores · Linux</dd>
+                      </div>
+                      <div>
+                        <dt>Runtime inventory</dt>
+                        <dd>vLLM, llama.cpp, SGLang</dd>
+                      </div>
+                      <div>
+                        <dt>Protocol</dt>
+                        <dd>Compatible</dd>
+                      </div>
+                      <div>
+                        <dt>Cache / clock</dt>
+                        <dd>126 GiB free · synchronized</dd>
+                      </div>
+                    </dl>
+                    <div class="actions">
+                      <button type="button" id="action-agent-update-plan-39" data-open="action-agent-update-plan-39-panel" class="">Agent update plan</button>
+                      <button id="hardware-and-agent-action-40" type="button" data-message="Agent protocol and clock are healthy.">Check agent health</button>
+                      <a class="button" href="node-detail.html">View operations</a>
+                    </div>
+                    <div class="fields">
+                      <label id="hardware-and-agent-field-5052" class="field" for="hardware-and-agent-field-5052-input">Update delivery<select aria-label="Update delivery" id="hardware-and-agent-field-5052-input"><option>Controller bundle</option><option>Manual host upgrade</option></select></label>
+                    </div>
+                    <button id="hardware-and-agent-action-5053" type="button" data-message="Sample update plan copied.">Copy update commands</button>
+                    <p>Check staged health, agent version, update channel, elapsed time and operation history.</p>
+                    <dl>
+                      <div>
+                        <dt>Bundle SHA-256</dt>
+                        <dd>Sample … 3c10</dd>
+                      </div>
+                      <div>
+                        <dt>Update stages</dt>
+                        <dd>Download → verify → install → reconnect</dd>
+                      </div>
+                      <div>
+                        <dt>Latest operation</dt>
+                        <dd>No update active</dd>
+                      </div>
+                    </dl>
+                    <div class="actions">
+                      <button id="hardware-and-agent-action-5055" type="button" data-message="Update queued for the selected compatible agent.">Retry agent update</button>
+                      <a class="button" href="releases.html">Read update changes</a>
+                    </div>
+                  </div>
+                </section>
+              </div>
+            </div>
+          </div>
+        </div>
+        <dialog id="action-approve-node-1-panel" aria-label="Approve node" class="">
+          <header class="panelhead">
+            <h2>Approve node</h2>
+            <button data-close aria-label="Close">×</button>
+          </header>
+          <div class="body">
+            <p>Verify the presented certificate fingerprint before approving node-d.</p>
+            <dl>
+              <div>
+                <dt>Request from</dt>
+                <dd>node-d.example.test</dd>
+              </div>
+              <div>
+                <dt>Agent address</dt>
+                <dd>https://node-d.example.test:9443</dd>
+              </div>
+              <div>
+                <dt>OS / arch</dt>
+                <dd>Linux / x64</dd>
+              </div>
+              <div>
+                <dt>GPUs / agent</dt>
+                <dd>1 GPU · compatible build</dd>
+              </div>
+              <div>
+                <dt>Fingerprint</dt>
+                <dd>SHA-256 · sample … 9c42</dd>
+              </div>
+            </dl>
+            <p>Approve only after matching the fingerprint on the enrolling agent.</p>
+          </div>
+          <footer>
+            <button data-close>Cancel</button>
+            <button class="primary" data-confirm="Approve node">Approve node</button>
+          </footer>
+        </dialog>
+        <dialog id="action-reject-request-2-panel" aria-label="Reject request" class="">
+          <header class="panelhead">
+            <h2>Reject request</h2>
+            <button data-close aria-label="Close">×</button>
+          </header>
+          <div class="body">
+            <p>Reject the pending request from node-d.</p>
+          </div>
+          <footer>
+            <button data-close>Cancel</button>
+            <button class="dangerfill" data-confirm="Reject request">Reject request</button>
+          </footer>
+        </dialog>
+        <dialog id="action-drain-node-3-panel" aria-label="Drain node" class="">
+          <header class="panelhead">
+            <h2>Drain node</h2>
+            <button data-close aria-label="Close">×</button>
+          </header>
+          <div class="body">
+            <p>Prevent new starts on this node. Existing requests can finish.</p>
+          </div>
+          <footer>
+            <button data-close>Cancel</button>
+            <button class="primary" data-confirm="Drain node">Drain node</button>
+          </footer>
+        </dialog>
+        <dialog id="action-undrain-node-4-panel" aria-label="Undrain node" class="">
+          <header class="panelhead">
+            <h2>Undrain node</h2>
+            <button data-close aria-label="Close">×</button>
+          </header>
+          <div class="body">
+            <p>Allow new placements to start again.</p>
+          </div>
+          <footer>
+            <button data-close>Cancel</button>
+            <button class="primary" data-confirm="Undrain node">Undrain node</button>
+          </footer>
+        </dialog>
+        <dialog id="action-rotate-certificate-5-panel" aria-label="Rotate certificate" class="">
+          <header class="panelhead">
+            <h2>Rotate certificate</h2>
+            <button data-close aria-label="Close">×</button>
+          </header>
+          <div class="body">
+            <p>Issue a replacement certificate for this agent.</p>
+          </div>
+          <footer>
+            <button data-close>Cancel</button>
+            <button class="primary" data-confirm="Rotate certificate">Rotate certificate</button>
+          </footer>
+        </dialog>
+        <dialog id="action-create-rekey-command-6-panel" aria-label="Create rekey command" class="">
+          <header class="panelhead">
+            <h2>Create rekey command</h2>
+            <button data-close aria-label="Close">×</button>
+          </header>
+          <div class="body">
+            <p>Issue a one-use command to replace the agent identity.</p>
+            <div class="fields">
+              <label id="workspace-field-5053" class="field" for="workspace-field-5053-input">Rekey token lifetime<select aria-label="Rekey token lifetime" id="workspace-field-5053-input"><option>10 minutes</option><option>30 minutes</option><option>1 hour</option><option>4 hours</option><option>24 hours</option></select></label>
+            </div>
+            <pre><code>mirbadllm-agent join --rekey --enroll-url https://controller.example.test:8443 --token &lt;token&gt; --ca-hash &lt;pinned-hash&gt;</code></pre>
+          </div>
+          <footer>
+            <button data-close>Cancel</button>
+            <button class="primary" data-confirm="Create rekey command">Create rekey command</button>
+          </footer>
+        </dialog>
+        <dialog id="action-revoke-node-9-panel" aria-label="Revoke node" class="">
+          <header class="panelhead">
+            <h2>Revoke node</h2>
+            <button data-close aria-label="Close">×</button>
+          </header>
+          <div class="body">
+            <p>Revocation disconnects this agent. Review the one registered placement.</p>
+            <label id="workspace-check-7" class="check"><input type="checkbox">Leave models unplaced</label>
+            <div class="fields">
+              <label id="workspace-field-8" class="field" for="workspace-field-8-input">Type node-a to confirm<input type="text" value="" aria-label="Type node-a to confirm" id="workspace-field-8-input"></label>
+            </div>
+          </div>
+          <footer>
+            <button data-close>Cancel</button>
+            <button class="dangerfill" data-confirm="Revoke node" data-typed="node-a" data-required-check>Revoke node</button>
+          </footer>
+        </dialog>
+        <dialog id="action-node-actions-10-panel" aria-label="Node actions" class="drawer">
+          <header class="panelhead">
+            <h2>Node actions</h2>
+            <button data-close aria-label="Close">×</button>
+          </header>
+          <div class="body">
+            <p>Choose a lifecycle operation for this agent. Each confirmation shows its impact.</p>
+            <div class="actions">
+              <button type="button" id="action-approve-node-1" data-open="action-approve-node-1-panel" class="">Approve node</button>
+              <button type="button" id="action-reject-request-2" data-open="action-reject-request-2-panel" class="danger">Reject request</button>
+              <button type="button" id="action-drain-node-3" data-open="action-drain-node-3-panel" class="">Drain node</button>
+              <button type="button" id="action-undrain-node-4" data-open="action-undrain-node-4-panel" class="">Undrain node</button>
+              <button type="button" id="action-rotate-certificate-5" data-open="action-rotate-certificate-5-panel" class="">Rotate certificate</button>
+              <button type="button" id="action-create-rekey-command-6" data-open="action-create-rekey-command-6-panel" class="">Create rekey command</button>
+              <button type="button" id="action-revoke-node-9" data-open="action-revoke-node-9-panel" class="danger">Revoke node</button>
+            </div>
+          </div>
+          <footer>
+            <button data-close>Cancel</button>
+            <button class="primary" data-confirm="Done">Done</button>
+          </footer>
+        </dialog>
+        <dialog id="action-clear-visible-command-history-11-panel" aria-label="Clear visible command history" class="">
+          <header class="panelhead">
+            <h2>Clear visible command history</h2>
+            <button data-close aria-label="Close">×</button>
+          </header>
+          <div class="body">
+            <p>Clear this node’s recent commands from the view. The audit log retains the records.</p>
+          </div>
+          <footer>
+            <button data-close>Cancel</button>
+            <button class="dangerfill" data-confirm="Clear history">Clear history</button>
+          </footer>
+        </dialog>
+        <dialog id="action-remove-selected-folders-14-panel" aria-label="Remove selected folders" class="">
+          <header class="panelhead">
+            <h2>Remove selected folders</h2>
+            <button data-close aria-label="Close">×</button>
+          </header>
+          <div class="body">
+            <p>Delete the selected unused checkpoint folder from node-a.</p>
+          </div>
+          <footer>
+            <button data-close>Cancel</button>
+            <button class="dangerfill" data-confirm="Remove folder">Remove folder</button>
+          </footer>
+        </dialog>
+        <dialog id="action-approve-node-28-panel" aria-label="Approve node" class="">
+          <header class="panelhead">
+            <h2>Approve node</h2>
+            <button data-close aria-label="Close">×</button>
+          </header>
+          <div class="body">
+            <p>Verify the presented certificate fingerprint before approving node-d.</p>
+            <dl>
+              <div>
+                <dt>Request from</dt>
+                <dd>node-d.example.test</dd>
+              </div>
+              <div>
+                <dt>Agent address</dt>
+                <dd>https://node-d.example.test:9443</dd>
+              </div>
+              <div>
+                <dt>OS / arch</dt>
+                <dd>Linux / x64</dd>
+              </div>
+              <div>
+                <dt>GPUs / agent</dt>
+                <dd>1 GPU · compatible build</dd>
+              </div>
+              <div>
+                <dt>Fingerprint</dt>
+                <dd>SHA-256 · sample … 9c42</dd>
+              </div>
+            </dl>
+            <p>Approve only after matching the fingerprint on the enrolling agent.</p>
+          </div>
+          <footer>
+            <button data-close>Cancel</button>
+            <button class="primary" data-confirm="Approve node">Approve node</button>
+          </footer>
+        </dialog>
+        <dialog id="action-reject-request-29-panel" aria-label="Reject request" class="">
+          <header class="panelhead">
+            <h2>Reject request</h2>
+            <button data-close aria-label="Close">×</button>
+          </header>
+          <div class="body">
+            <p>Reject the pending request from node-d.</p>
+          </div>
+          <footer>
+            <button data-close>Cancel</button>
+            <button class="dangerfill" data-confirm="Reject request">Reject request</button>
+          </footer>
+        </dialog>
+        <dialog id="action-drain-node-30-panel" aria-label="Drain node" class="">
+          <header class="panelhead">
+            <h2>Drain node</h2>
+            <button data-close aria-label="Close">×</button>
+          </header>
+          <div class="body">
+            <p>Prevent new starts on this node. Existing requests can finish.</p>
+          </div>
+          <footer>
+            <button data-close>Cancel</button>
+            <button class="primary" data-confirm="Drain node">Drain node</button>
+          </footer>
+        </dialog>
+        <dialog id="action-undrain-node-31-panel" aria-label="Undrain node" class="">
+          <header class="panelhead">
+            <h2>Undrain node</h2>
+            <button data-close aria-label="Close">×</button>
+          </header>
+          <div class="body">
+            <p>Allow new placements to start again.</p>
+          </div>
+          <footer>
+            <button data-close>Cancel</button>
+            <button class="primary" data-confirm="Undrain node">Undrain node</button>
+          </footer>
+        </dialog>
+        <dialog id="action-rotate-certificate-32-panel" aria-label="Rotate certificate" class="">
+          <header class="panelhead">
+            <h2>Rotate certificate</h2>
+            <button data-close aria-label="Close">×</button>
+          </header>
+          <div class="body">
+            <p>Issue a replacement certificate for this agent.</p>
+          </div>
+          <footer>
+            <button data-close>Cancel</button>
+            <button class="primary" data-confirm="Rotate certificate">Rotate certificate</button>
+          </footer>
+        </dialog>
+        <dialog id="action-create-rekey-command-33-panel" aria-label="Create rekey command" class="">
+          <header class="panelhead">
+            <h2>Create rekey command</h2>
+            <button data-close aria-label="Close">×</button>
+          </header>
+          <div class="body">
+            <p>Issue a one-use command to replace the agent identity.</p>
+            <div class="fields">
+              <label id="workspace-field-5054" class="field" for="workspace-field-5054-input">Rekey token lifetime<select aria-label="Rekey token lifetime" id="workspace-field-5054-input"><option>10 minutes</option><option>30 minutes</option><option>1 hour</option><option>4 hours</option><option>24 hours</option></select></label>
+            </div>
+            <pre><code>mirbadllm-agent join --rekey --enroll-url https://controller.example.test:8443 --token &lt;token&gt; --ca-hash &lt;pinned-hash&gt;</code></pre>
+          </div>
+          <footer>
+            <button data-close>Cancel</button>
+            <button class="primary" data-confirm="Create rekey command">Create rekey command</button>
+          </footer>
+        </dialog>
+        <dialog id="action-revoke-node-36-panel" aria-label="Revoke node" class="">
+          <header class="panelhead">
+            <h2>Revoke node</h2>
+            <button data-close aria-label="Close">×</button>
+          </header>
+          <div class="body">
+            <p>Revocation disconnects this agent. Review the one registered placement.</p>
+            <label id="agent-certificate-check-34" class="check"><input type="checkbox">Leave models unplaced</label>
+            <div class="fields">
+              <label id="agent-certificate-field-35" class="field" for="agent-certificate-field-35-input">Type node-a to confirm<input type="text" value="" aria-label="Type node-a to confirm" id="agent-certificate-field-35-input"></label>
+            </div>
+          </div>
+          <footer>
+            <button data-close>Cancel</button>
+            <button class="dangerfill" data-confirm="Revoke node" data-typed="node-a" data-required-check>Revoke node</button>
+          </footer>
+        </dialog>
+        <dialog id="action-agent-update-plan-39-panel" aria-label="Agent update plan" class="">
+          <header class="panelhead">
+            <h2>Agent update plan</h2>
+            <button data-close aria-label="Close">×</button>
+          </header>
+          <div class="body">
+            <p>Verify runtime health and use the approved agent bundle for node-a.</p>
+          </div>
+          <footer>
+            <button data-close>Cancel</button>
+            <button class="primary" data-confirm="Queue update">Queue update</button>
+          </footer>
+        </dialog>
+      </main>
+    </div>
+    <dialog id="shortcuts" aria-label="Keyboard shortcuts">
+      <header class="panelhead">
+        <h2>Keyboard shortcuts</h2>
+        <button data-close aria-label="Close">×</button>
+      </header>
+      <div class="body">
+        <dl>
+          <div>
+            <dt>Go to a workspace</dt>
+            <dd>G then D overview · M models · N nodes · C chat · K connect · S services · B backup</dd>
+          </div>
+          <div>
+            <dt>Work with objects</dt>
+            <dd>A add model · N new chat · / find object</dd>
+          </div>
+          <div>
+            <dt>Model actions</dt>
+            <dd>B benchmark · T tune</dd>
+          </div>
+          <div>
+            <dt>Move and dismiss</dt>
+            <dd>Tab or arrows · Escape closes the topmost surface</dd>
+          </div>
+        </dl>
+      </div>
+    </dialog>
+    <dialog id="tour" aria-label="Workbench tour">
+      <header class="panelhead">
+        <h2>Workbench tour</h2>
+        <button data-close aria-label="Close">×</button>
+      </header>
+      <div class="body">
+        <small id="tour-position"></small>
+        <h3 id="tour-title"></h3>
+        <p id="tour-detail"></p>
+      </div>
+      <footer>
+        <button data-tour="-1">Back</button>
+        <button class="primary" data-tour="1">Next</button>
+      </footer>
+    </dialog>
+    <div role="status" class="toast" aria-live="polite"></div>
+  </body>
+</html>

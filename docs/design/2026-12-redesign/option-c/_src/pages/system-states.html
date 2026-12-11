@@ -1,0 +1,290 @@
+<!-- page: System messages | overview | states | app | -->
+<style>
+/* system-states (layout only) */
+.ss-panes { display: flex; flex-direction: column; min-width: 0; }
+.ss-panes > .card { flex: 1; }
+.ss-lbl { padding: 8px var(--c-pad) 4px; }
+.ss-frame { display: flex; flex-direction: column; flex: 0 0 auto; }
+.ss-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--c-gap); }
+.ss-three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--c-gap); }
+.ss-keys { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 5px 12px; margin: 0; align-items: baseline; }
+.ss-keys dd { margin: 0; }
+.ss-bar { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; max-width: 400px; }
+.ss-bar a { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px; text-decoration: none; }
+.ss-steps { margin: 0; padding-left: 20px; display: grid; gap: 3px; }
+@media (max-width: 760px) { .ss-two, .ss-three { grid-template-columns: minmax(0, 1fr); } }
+</style>
+<div class="page">
+  <div class="pagehead">
+    <h1>System messages</h1>
+    <span class="stamp">10 shell messages and states · each shown as it appears</span>
+  </div>
+
+  <div class="g g--fill">
+    <section class="card s3" aria-label="Messages">
+      <div class="ch"><h2>Messages</h2><span class="note">pick one</span></div>
+      <ul class="secnav" data-tabs data-hash role="tablist" aria-label="System messages">
+        <li class="grp">Banners · under the sub-menu, on every page</li>
+        <li><button type="button" role="tab" aria-selected="true" aria-controls="recovery"><span>Recovery mode<small>2 notices · only Restore works</small></span><span class="st st--failed">{i:state-failed}2</span></button></li>
+        <li><button type="button" role="tab" aria-selected="false" aria-controls="takeover"><span>Takeover<small>3 notices · 2 dialogs</small></span><span class="st st--failed">{i:state-failed}3</span></button></li>
+        <li><button type="button" role="tab" aria-selected="false" aria-controls="paused"><span>API paused<small>3 notices · Stop asks first</small></span><span class="st st--busy">{i:pause}3</span></button></li>
+        <li><button type="button" role="tab" aria-selected="false" aria-controls="whatsnew"><span>What's new<small>once per browser after an update</small></span><span class="st st--idle">{i:info}1</span></button></li>
+        <li><button type="button" role="tab" aria-selected="false" aria-controls="connection"><span>Connection lost<small>banner, then a dialog with 5 states</small></span><span class="st st--busy">{i:wifi-off}6</span></button></li>
+        <li><button type="button" role="tab" aria-selected="false" aria-controls="pageerror"><span>Page error<small>bar at the foot of the window</small></span><span class="st st--failed">{i:state-failed}1</span></button></li>
+        <li class="grp">Top bar</li>
+        <li><button type="button" role="tab" aria-selected="false" aria-controls="chips"><span>Status chips<small>login off · /v1 open · paused · need you</small></span><span class="st st--busy">{i:warning}5</span></button></li>
+        <li><button type="button" role="tab" aria-selected="false" aria-controls="phonebar"><span>Phone bar<small>the five goals, under 640 px</small></span><span class="st st--idle">{i:menu}1</span></button></li>
+        <li class="grp">Help menu</li>
+        <li><button type="button" role="tab" aria-selected="false" aria-controls="tour"><span>Guided tour<small>9 steps · 2 one-time tips</small></span><span class="st st--idle">{i:compass}11</span></button></li>
+        <li><button type="button" role="tab" aria-selected="false" aria-controls="shortcuts"><span>Keyboard shortcuts<small>? from any page</small></span><span class="st st--idle">{i:keyboard}18</span></button></li>
+      </ul>
+      <div class="cf"><span>Order on a page: recovery, takeover, API paused, What's new, tip. A banner pushes the page down and never covers it.</span></div>
+    </section>
+
+    <div class="ss-panes s9">
+      <!-- RECOVERY -->
+      <section class="card tabpane" id="recovery" role="tabpanel" aria-label="Recovery mode">
+        <div class="ch"><h2>Recovery mode</h2><span class="badge badge--failed">{i:state-failed}Blocks every page but Restore</span><span class="note">decided when the master starts</span></div>
+        <div class="cb cb--flush ss-frame">
+          <div class="ss-lbl h3">1 · The master started in recovery mode</div>
+          <div class="banner banner--bad" role="alert">{i:warning}<span><b>Recovery mode.</b> MirbadLLM serves only Restore and answers /v1 with 503 until a fleet backup is installed; then it restarts in normal mode.</span><div class="btns"><a class="btn btn--sm btn--primary" href="restore.html">Open Restore</a></div></div>
+          <div class="ss-lbl h3">2 · The recovery finished and the option was left in the configuration</div>
+          <div class="banner banner--warn" role="status">{i:warning}<span><b>MirbadLLM__Recovery__Mode is still set.</b> The fleet recovery on this volume finished, so the option is ignored. Remove it from the master's configuration.</span><div class="btns"><a class="btn btn--sm" href="restore.html">What Restore did</a></div></div>
+        </div>
+        <div class="cb">
+          <div class="ss-two">
+            <dl class="kv"><dt>Shows</dt><dd>On every page, first of all banners, until the cause is gone. Neither notice can be dismissed.</dd><dt>While it shows</dt><dd>The menu stays, and every page except Restore says "Not available in recovery mode" with the same button.</dd></dl>
+            <dl class="kv"><dt>Announced</dt><dd>Notice 1 once as an alert when it first appears; notice 2 as a status line, so a screen reader does not repeat it on every page.</dd><dt>Changed</dt><dd>It has its own warning look and a button to Restore.</dd></dl>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAKEOVER -->
+      <section class="card tabpane" id="takeover" role="tabpanel" aria-label="Takeover" hidden>
+        <div class="ch"><h2>Takeover</h2><span class="badge badge--failed">{i:state-failed}Nodes refuse this master</span><span class="note">only when a node follows another master</span></div>
+        <div class="cb cb--flush ss-frame">
+          <div class="ss-lbl h3">1 · Action needed: one line per node with its reason</div>
+          <div class="banner banner--bad" role="alert">{i:state-failed}<span><b>Nodes refuse this master: a takeover or continuation is needed.</b> This master runs epoch <span class="num">7</span>. Those nodes run nothing for it and their models stay unreachable until you act.<br><a href="node.html">node-b</a>: follows a master on epoch 6 that is older than this one. <a href="operate.html">node-c</a>: returned holding epoch 8 after takeover 3f2a.</span><div class="btns"><button class="btn btn--sm btn--danger" type="button" data-dialog="dlg-takeover">Take over…</button><button class="btn btn--sm btn--danger" type="button" data-dialog="dlg-continue">Continue for node-c…</button></div></div>
+          <div class="ss-lbl h3">2 · The takeover option was left in the configuration</div>
+          <div class="banner banner--warn" role="status">{i:warning}<span><b>MirbadLLM__Fencing__Takeover is still set.</b> Without MirbadLLM__Fencing__TakeoverId every restart of MirbadLLM takes over the nodes again. If another master runs on a copy of this data, the two keep taking the nodes from each other. Remove the option once the takeover is done.</span></div>
+          <div class="ss-lbl h3">3 · Done</div>
+          <div class="banner banner--ok" role="status">{i:state-ready}<span><b>Takeover 3f2a is done.</b> This master runs epoch 7; node-a and node-b accept commands only from it. node-c did not answer within 5 s and is Pending takeover.</span><div class="btns"><button class="btn btn--sm btn--ghost btn--icon" type="button" aria-label="Dismiss" data-toast="Notice dismissed. The takeover stays in the audit log.">{i:close}</button></div></div>
+        </div>
+        <div class="cb">
+          <dl class="kv kv--2"><dt>Headlines</dt><dd>"A node follows another master: a takeover is needed" · "A node returned holding a higher epoch: continue the takeover for it" · the plural of each · the mixed one above.</dd><dt>No action</dt><dd>A node that is only Pending takeover, or Unknown right after a takeover, shows nothing here; its state is on Nodes.</dd></dl>
+        </div>
+      </section>
+
+      <!-- API PAUSED -->
+      <section class="card tabpane" id="paused" role="tabpanel" aria-label="API paused" hidden>
+        <div class="ch"><h2>API paused</h2><span class="badge badge--busy">{i:pause}Clients get 503 with a Retry-After</span><span class="note">one notice per open window · read every 2 s</span></div>
+        <div class="cb cb--flush ss-frame">
+          <div class="ss-lbl h3">1 · A job pauses the whole API</div>
+          <div class="banner banner--warn" role="status">{i:pause}<span><b>API paused for tuning: 18 min left.</b> MirbadLLM is running a tuning run on <a href="model-tune.html">example-8b</a>; the API is paused until about 14:25.</span><div class="btns"><a class="btn btn--sm" href="model-tune.html">View progress</a><button class="btn btn--sm" type="button" data-dialog="dlg-stopjob">{i:stop}Stop tuning…</button></div></div>
+          <div class="ss-lbl h3">2 · A job pauses one node</div>
+          <div class="banner banner--warn" role="status">{i:pause}<span><b>node-a paused for benchmarking: 9 min left.</b> MirbadLLM is running a benchmark on <a href="model-benchmark.html">example-8b</a> on node-a; its models are paused until about 14:16. Still serving on node-a: example-coder-30b. Models on other nodes keep serving.</span><div class="btns"><a class="btn btn--sm" href="model-benchmark.html">View progress</a><button class="btn btn--sm" type="button" data-dialog="dlg-stopjob">{i:stop}Stop benchmark…</button></div></div>
+          <div class="ss-lbl h3">3 · A backup is being restored</div>
+          <div class="banner banner--warn" role="status">{i:pause}<span><b>API paused while a backup is restored: 6 min left.</b> The API is paused until about 14:13. A restore is stopped on Restore, where its steps are listed.</span><div class="btns"><a class="btn btn--sm" href="restore.html">Open Restore</a></div></div>
+        </div>
+        <div class="cb">
+          <dl class="kv kv--2"><dt>Stop</dt><dd>Asks first and names what is cancelled and what restarts. While it stops the button reads "Stopping…"; a refusal is shown in the dialog.</dd><dt>Top bar</dt><dd>The same windows show as one chip: "API paused", "node-a paused" or "2 nodes paused". See <a href="#chips">Status chips</a>.</dd></dl>
+        </div>
+      </section>
+
+      <!-- WHAT'S NEW -->
+      <section class="card tabpane" id="whatsnew" role="tabpanel" aria-label="What's new" hidden>
+        <div class="ch"><h2>What's new</h2><span class="badge badge--idle">{i:info}Once per browser</span><span class="note">after the master's build changes</span></div>
+        <div class="cb">
+          <div class="callout callout--info" role="status">{i:info}<div class="ct">MirbadLLM was updated to <span class="num">0.9.4</span> <span class="why">· 14 changes since this browser last saw it. The 6 latest are below; the full list is on Releases.</span></div>
+            <div class="cb"><div class="ss-three small">
+              <div><b class="ok-t">Added · 3 of 6</b><ul><li>Basalt runtime for Windows and DGX Spark</li><li>Saved scenario suites, and model answers compared side by side</li><li>Benchmark throughput beside each scenario result</li></ul></div>
+              <div><b class="warn-t">Fixed · 2 of 5</b><ul><li>Suite settings are captured as typed</li><li>JSON answers inside a code fence are graded</li></ul></div>
+              <div><b>Changed · 1 of 3</b><ul><li>Image cleanup is offered on unified-memory agents</li></ul></div>
+            </div></div>
+            <div class="btns"><a class="btn btn--sm" href="releases.html">All releases</a><button class="btn btn--sm btn--primary" type="button" data-toast="Dismissed. This browser will not show 0.9.4 again; Help › What's new opens it any time.">Got it</button></div></div>
+          <div class="ss-two">
+            <dl class="kv"><dt>Shows</dt><dd>On the first page opened after an update, under the other banners. A first visit ever shows nothing and only remembers the build.</dd><dt>Length</dt><dd>6 lines in total, newest first, with "n of m" per group. The rest is one click away on Releases.</dd></dl>
+            <dl class="kv"><dt>Got it</dt><dd>Remembers the build in this browser. If the browser cannot store it, the notice is not shown at all.</dd><dt>Again</dt><dd>Help › What's new in 0.9.4 opens this notice at any time.</dd></dl>
+          </div>
+        </div>
+      </section>
+
+      <!-- CONNECTION -->
+      <section class="card tabpane" id="connection" role="tabpanel" aria-label="Connection lost" hidden>
+        <div class="ch"><h2>Connection lost</h2><span class="badge badge--busy">{i:wifi-off}Figures stop updating</span><span class="note">banner first, dialog if the first retry fails</span></div>
+        <div class="cb cb--flush ss-frame">
+          <div class="ss-lbl h3">Step 1 · banner, the page stays readable</div>
+          <div class="banner banner--warn" role="status">{i:wifi-off}<span><b>Connection lost, reconnecting…</b> The figures on this page are from 12 s ago.</span></div>
+          <div class="ss-lbl h3">Step 2 · dialog "Connection to the server lost". It cannot be closed with Esc while the connection is down.</div>
+          <div class="tbl-wrap"><table class="tbl">
+            <thead><tr><th>State</th><th>Message</th><th class="r">Actions</th></tr></thead>
+            <tbody>
+              <tr><td><span class="st st--busy">{i:state-starting}Reconnecting</span></td><td>Reconnecting…</td><td class="act muted">none; it retries by itself</td></tr>
+              <tr><td><span class="st st--busy">{i:clock}Waiting</span></td><td>Couldn't reconnect. Trying again in <span class="num">8</span> s.</td><td class="act"><div class="btns"><button class="btn btn--sm" type="button" data-toast="Trying now… reconnected. Figures are live again.">Try now</button></div></td></tr>
+              <tr><td><span class="st st--failed">{i:state-failed}Gave up</span></td><td>Couldn't reconnect. MirbadLLM may be restarting, or the network is down.</td><td class="act"><div class="btns"><button class="btn btn--sm" type="button" data-toast="Retrying… still no answer from the server." data-toast-kind="bad">Retry</button><button class="btn btn--sm" type="button" data-toast="The page reloads and signs in again if the session ended.">Reload page</button></div></td></tr>
+              <tr><td><span class="st st--idle">{i:pause}Paused</span></td><td>The server paused this session.</td><td class="act"><div class="btns"><button class="btn btn--sm" type="button" data-toast="Session resumed where you were.">Resume</button></div></td></tr>
+              <tr><td><span class="st st--failed">{i:state-failed}Not resumed</span></td><td>Couldn't resume the session. What you typed on this page and did not save is lost on reload.</td><td class="act"><div class="btns"><button class="btn btn--sm" type="button" data-toast="Resuming… the session could not be resumed." data-toast-kind="bad">Resume</button><button class="btn btn--sm" type="button" data-toast="The page reloads and signs in again if the session ended.">Reload page</button></div></td></tr>
+            </tbody></table></div>
+        </div>
+        <div class="cf"><span>The banner shows on the first failed attempt, and at once when the browser reports that the network is gone. Every dead-end state offers Reload page next to the retry.</span></div>
+      </section>
+
+      <!-- PAGE ERROR -->
+      <section class="card tabpane" id="pageerror" role="tabpanel" aria-label="Page error" hidden>
+        <div class="ch"><h2>Page error</h2><span class="badge badge--failed">{i:state-failed}The page stopped responding</span><span class="note">an error the page did not handle</span></div>
+        <div class="cb cb--flush ss-frame">
+          <div class="ss-lbl h3">Bar at the foot of the window, over the page</div>
+          <div class="banner banner--bad" role="alert">{i:state-failed}<span><b>Something went wrong on this page.</b> Reload to continue. If it happens again, open Overview and check Activity for what failed.</span><div class="btns"><button class="btn btn--sm btn--primary" type="button" data-toast="The page reloads.">Reload</button><a class="btn btn--sm" href="overview.html">Overview</a><button class="btn btn--sm btn--ghost btn--icon" type="button" aria-label="Dismiss" data-toast="Bar dismissed. The page may not respond until it is reloaded." data-toast-kind="warn">{i:close}</button></div></div>
+        </div>
+        <div class="cb">
+          <div class="ss-two">
+            <dl class="kv"><dt>Shows</dt><dd>When a page throws an error it did not handle. The page keeps its last content but no longer reacts.</dd><dt>Other errors</dt><dd>A request that fails outright opens the <a href="error.html">Error</a> page; an unknown address opens <a href="not-found.html">Not found</a>.</dd></dl>
+            <dl class="kv"><dt>Dismiss</dt><dd>Hides the bar only. It says so, because the page still needs a reload.</dd><dt>Changed</dt><dd>A second way out (Overview) beside Reload.</dd></dl>
+          </div>
+        </div>
+      </section>
+
+      <!-- STATUS CHIPS -->
+      <section class="card tabpane" id="chips" role="tabpanel" aria-label="Status chips" hidden>
+        <div class="ch"><h2>Status chips</h2><span class="badge badge--busy">{i:warning}Top bar, left of Find</span><span class="note">each says what it means and is a link</span></div>
+        <div class="cb cb--flush tbl-wrap"><table class="tbl">
+          <thead><tr><th>In the top bar</th><th>Shows when</th><th>What it says to do</th><th class="r">Opens</th></tr></thead>
+          <tbody>
+            <tr><td><a class="badge badge--failed" href="profile.html">{i:lock}Admin login is off</a></td><td>No admin password is set, so anyone who reaches this console can use it.</td><td>Set <code>MirbadLLM__AdminPassword</code> and restart MirbadLLM. Add node, Re-pair, Revoke and takeover need it.</td><td class="act"><a href="profile.html">Admin profile</a></td></tr>
+            <tr><td><a class="badge badge--busy" href="keys.html">{i:key}/v1 open: no API key</a></td><td>No inference key exists and none is required. It goes away when the first key is created, without a reload.</td><td>Create a key; from then on /v1 asks for one.</td><td class="act"><a href="keys.html">API keys</a></td></tr>
+            <tr><td><a class="badge badge--busy" href="model-tune.html">{i:pause}API paused · 18 min</a><span class="sub">or "node-a paused", "2 nodes paused"</span></td><td>A maintenance window is open. The chip names what is paused and the time left; several windows are listed in Activity.</td><td>Wait, or stop the job from its page.</td><td class="act"><a href="model-tune.html">The job</a><span class="sub">a restore: <a href="restore.html">Restore</a></span></td></tr>
+            <tr><td><button class="btn btn--sm" type="button" data-drawer="activity">{i:activity}4 need you</button><span class="sub">a count on the icon under 1,580 px</span></td><td>A model failed or is stalled, a node is Offline, Degraded, draining or waits for approval, or a job needs recovery.</td><td>Open Activity: each item names the model, node or job, the cause, and has its own button.</td><td class="act"><span class="muted">Activity panel</span></td></tr>
+            <tr><td><a href="serve.html">Ready <b class="num">3 / 6</b></a> · <a href="operate.html">Nodes <b class="num">3 / 4</b></a></td><td>Always. Ready counts models in the Ready state; Nodes counts nodes that are Online.</td><td>The same two numbers are on Overview, on Serve and on Operate.</td><td class="act"><a href="serve.html">Models</a> · <a href="operate.html">Nodes</a></td></tr>
+          </tbody></table></div>
+        <div class="cf"><span>The sample fleet shows the last two rows: login is on, 4 keys are active and nothing is paused. A node that is offline or degraded has no chip of its own; it is an item in "need you" and in the Operate count.</span></div>
+      </section>
+
+      <!-- PHONE BAR -->
+      <section class="card tabpane" id="phonebar" role="tabpanel" aria-label="Phone bar" hidden>
+        <div class="ch"><h2>Phone bar</h2><span class="badge badge--idle">{i:menu}Under 640 px</span><span class="note">the same five goals as the top menu, as its second row</span></div>
+        <div class="cb stack">
+          <nav class="ss-bar card" aria-label="Goals on a phone">
+            <a href="overview.html">{i:dashboard}<span class="small">Overview</span></a>
+            <a href="serve.html">{i:layers}<span class="small">Serve <span class="count bad">1</span></span></a>
+            <a href="evaluate.html">{i:gauge}<span class="small">Evaluate <span class="count warn">1</span></span></a>
+            <a href="operate.html">{i:nodes}<span class="small">Operate <span class="count warn">2</span></span></a>
+            <a href="access.html">{i:key}<span class="small">Access</span></a>
+          </nav>
+          <div class="ss-two">
+            <dl class="kv"><dt>Holds</dt><dd>Overview, Serve, Evaluate, Operate and Access, with the same counts as on a wide screen. The goal's pages follow in the sub-menu.</dd><dt>Where</dt><dd>At the top, under the row with Find, Activity, Help, theme and the account. There is no side menu to open.</dd></dl>
+            <dl class="kv"><dt>Between</dt><dd>From 640 to 1,000 px the goals show as icons with their counts, and each keeps its name for screen readers. The fleet counts leave the bar under 1,240 px; they are on Overview.</dd><dt>Changed</dt><dd>Operate is on the bar, so a chip or count that points to a node is one tap away.</dd></dl>
+          </div>
+        </div>
+      </section>
+
+      <!-- TOUR -->
+      <section class="card tabpane" id="tour" role="tabpanel" aria-label="Guided tour" hidden>
+        <div class="ch"><h2>Guided tour</h2><span class="badge badge--idle">{i:compass}Help › Take the tour</span><span class="note">9 steps · moves between pages</span>
+          <div class="btns"><button class="btn btn--sm btn--primary" type="button" data-dialog="dlg-tour">{i:play}Show a step</button></div></div>
+        <div class="cb">
+          <div class="ss-two">
+            <ol class="ss-steps small">
+              <li><b>Find your way by goal.</b> Overview, Serve, Evaluate, Operate, Access; each goal's pages are in the row under it.</li>
+              <li><b>What needs you.</b> The counts in the menu and the Activity panel name every failure and running job.</li>
+              <li><b>Memory a new model can get.</b> Overview › Nodes: free memory minus the reserve, per node or GPU.</li>
+              <li><b>Service level at a glance.</b> Availability, error budget and latency, each with a word for where it stands.</li>
+              <li><b>Run a model.</b> Serve › Models: state, node, runtime and budget on every row, Start and Stop in place.</li>
+              <li><b>Add a model.</b> Pick the node first, then the checkpoint; the fit check says by how much it does not fit.</li>
+              <li><b>Grow the fleet.</b> Operate › Add node gives a one-line install command; a new node waits for approval.</li>
+              <li><b>One endpoint for every model.</b> Access › Connect: the base URL and a ready-made client config.</li>
+              <li><b>That is the tour.</b> Replay it from Help. Press ? for the keyboard shortcuts.</li>
+            </ol>
+            <div class="stack">
+              <dl class="kv"><dt>Starts</dt><dd>From Help, or from the first-run card on Overview. It no longer opens by itself over the first page.</dd><dt>Banners</dt><dd>The tour card sits beside what it explains and never over a banner; while a banner needs action the tour waits.</dd><dt>Keys</dt><dd>Enter or → next, ← back, Esc closes. Progress is remembered in this browser.</dd></dl>
+              <div class="h3">One-time tips · shown once, above the page</div>
+              <div class="callout callout--info">{i:info}<div class="ct">Overview</div><div class="cb why">Pick the time window here and a node under Scope; press Readout on a leaderboard row. History is kept for one hour.</div><div class="btns"><button class="btn btn--sm" type="button" data-toast="Tip dismissed. It will not show again in this browser.">Got it</button></div></div>
+              <div class="callout callout--info">{i:info}<div class="ct">Tune</div><div class="cb why">New to tuning? Pick a goal: the search finds a faster setting and never applies anything without asking.</div><div class="btns"><button class="btn btn--sm" type="button" data-toast="Tip dismissed. It will not show again in this browser.">Got it</button></div></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SHORTCUTS -->
+      <section class="card tabpane" id="shortcuts" role="tabpanel" aria-label="Keyboard shortcuts" hidden>
+        <div class="ch"><h2>Keyboard shortcuts</h2><span class="badge badge--idle">{i:keyboard}? opens and closes the list</span><span class="note">off while you type in a field or a dialog is open</span></div>
+        <div class="cb">
+          <div class="ss-three">
+            <div class="stack"><div class="h3">Go to · g, then a letter</div>
+              <dl class="ss-keys">
+                <dt><kbd>g</kbd> <kbd>o</kbd></dt><dd>Overview <span class="muted small">(g d still works)</span></dd>
+                <dt><kbd>g</kbd> <kbd>m</kbd></dt><dd>Serve › Models</dd>
+                <dt><kbd>g</kbd> <kbd>c</kbd></dt><dd>Serve › Playground</dd>
+                <dt><kbd>g</kbd> <kbd>e</kbd></dt><dd>Evaluate</dd>
+                <dt><kbd>g</kbd> <kbd>n</kbd></dt><dd>Operate › Nodes</dd>
+                <dt><kbd>g</kbd> <kbd>s</kbd></dt><dd>Operate › Services</dd>
+                <dt><kbd>g</kbd> <kbd>b</kbd></dt><dd>Operate › Backups</dd>
+                <dt><kbd>g</kbd> <kbd>k</kbd></dt><dd>Access › Connect and API keys</dd>
+              </dl></div>
+            <div class="stack"><div class="h3">Anywhere</div>
+              <dl class="ss-keys">
+                <dt><kbd>Ctrl</kbd> <kbd>K</kbd></dt><dd>Find a model, node, page or action</dd>
+                <dt><kbd>a</kbd></dt><dd>Add a model</dd>
+                <dt><kbd>n</kbd></dt><dd>New chat in the Playground; asks first when a chat is open</dd>
+                <dt><kbd>.</kbd></dt><dd>Open Activity</dd>
+                <dt><kbd>?</kbd></dt><dd>This list</dd>
+                <dt><kbd>Esc</kbd></dt><dd>Close a dialog, a panel, the tour or this list</dd>
+              </dl></div>
+            <div class="stack"><div class="h3">On this page</div>
+              <dl class="ss-keys">
+                <dt><kbd>/</kbd></dt><dd>Focus the filter where the page has one; on other pages it opens Find</dd>
+                <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Move between tabs or options once one has focus</dd>
+              </dl>
+              <div class="h3">On a model's pages</div>
+              <dl class="ss-keys">
+                <dt><kbd>b</kbd></dt><dd>Run a benchmark; opens its confirmation first</dd>
+                <dt><kbd>t</kbd></dt><dd>Tune it; opens its confirmation first</dd>
+              </dl></div>
+          </div>
+        </div>
+        <div class="cf"><span>18 keys in 4 groups. "Add a model" and "New chat" are listed under Anywhere because they work on every page. New here: g o, g e, Ctrl K and the Activity key.</span></div>
+      </section>
+    </div>
+  </div>
+
+  <div class="annos">
+    <p class="anno"><b>FROM B</b> Same messages as option B's page, which stacks eight boxes in two columns and is 1,659 px tall at 1366. Here the list on the left names every message with its count and tone, and one message shows at a time at full width, as it appears on a page. Help › tour, shortcuts and What's new open their part of this page by address. Added against B: the node-scoped and restore wording of the pause notice as the product words them, the five states of the reconnect dialog as a table with a Reload on each dead end, the phone bar, the "nodes not serving" and "degraded" chips, and the one-time Tune tip.</p>
+    <p class="anno"><b>FIXES</b> SH-01 the tour no longer opens over the first page and never covers a banner. SH-02 the tour steps follow the five goals. SH-05 "need you" opens the Activity panel, which names each model, node and job and closes with Esc. SH-06 every chip says what to do and is a link. SH-07 tour and shortcuts have one entry point, the Help menu. SH-08 Operate is on the phone bar. SH-10, D-15 the /v1 chip follows the live key count. SH-11, D-14 the paused chip opens the job, and Restore for a restore. SH-12 What's new holds six lines in total. SH-14 the recovery banner has a button to Restore. SH-15 "a" is listed under Anywhere. D-13, XC-13 the recovery banner uses the shared banner styles. XC-03 Stop in the pause banner asks first. XC-12 a banner that stays is a status line, not an alert on every page.</p>
+  </div>
+</div>
+
+<dialog class="dlg" id="dlg-takeover" aria-labelledby="tk-t">
+  <header><h2 id="tk-t">Take over the nodes?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+  <div class="db">
+    <div class="callout callout--warn">{i:warning}<div class="ct">Only if the previous master is stopped</div><div class="cb why">A master that still runs elsewhere loses these nodes. If it is not stopped, both masters keep taking the nodes from each other and models restart under both.</div></div>
+    <ul class="small"><li>This master's epoch moves from <span class="num">7</span> to at least <span class="num">8</span>, above every agent that answers, and is saved before any agent sees it.</li><li>From then on node-a, node-b and node-c accept commands only from this master.</li><li>A node that does not answer within <span class="num">5 s</span> becomes Pending takeover and serves nothing until it returns.</li></ul>
+    <div class="field"><label for="tk-c">Type <code>PreviousMasterStopped</code> to confirm</label><input class="input mono" id="tk-c" autocomplete="off" placeholder="PreviousMasterStopped"><span class="hint">The button turns on when the text matches.</span></div>
+    <div class="callout callout--bad">{i:lock}<div class="ct">When admin login is off</div><div class="cb why">The field is replaced by this note: set an admin password and restart MirbadLLM, or create the flag file <code>/var/lib/mirbadllm/takeover</code> on this master after confirming the previous master is stopped.</div></div>
+  </div>
+  <footer><span class="left">A refusal is shown here and nothing is changed.</span><button class="btn" data-close>Cancel</button><button class="btn btn--confirm-danger" data-toast="Takeover 3f2a started… done. This master runs epoch 8; 2 of 3 nodes answered.">Take over</button></footer>
+</dialog>
+<dialog class="dlg" id="dlg-continue" aria-labelledby="ct-t">
+  <header><h2 id="ct-t">Continue the takeover for node-c?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+  <div class="db">
+    <div class="callout callout--warn">{i:warning}<div class="ct">Only if every other master is stopped</div><div class="cb why">node-c was unreachable during takeover 3f2a and returned holding epoch 8, not below this master's 7: another master drove it after this master's data was saved.</div></div>
+    <ul class="small"><li>Continuing raises this master's epoch to <span class="num">9</span>; node-c then accepts commands only from this master.</li><li>If that other master still runs, it loses node-c and the two take it from each other.</li></ul>
+    <div class="field"><label for="ct-c">Type the node id <code>node-c</code> to confirm</label><input class="input mono" id="ct-c" autocomplete="off"></div>
+  </div>
+  <footer><span class="left">A refusal is shown here and nothing is changed.</span><button class="btn" data-close>Cancel</button><button class="btn btn--confirm-danger" data-toast="Takeover continued for node-c. This master runs epoch 9.">Continue takeover</button></footer>
+</dialog>
+<dialog class="dlg" id="dlg-stopjob" aria-labelledby="sj-t">
+  <header><h2 id="sj-t">Stop the tuning run on example-8b?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+  <div class="db">
+    <p>The candidate being measured is cancelled and example-8b restarts with its saved settings. Clients keep getting 503 until it is Ready again, about 3 min.</p>
+    <dl class="kv"><dt>Kept</dt><dd>The 4 candidates measured so far, on the Tune page</dd><dt>API</dt><dd>Open again when example-8b is Ready</dd></dl>
+    <p class="muted small">If the stop is refused, this dialog stays open and says why; the banner keeps its Stop button.</p>
+  </div>
+  <footer><button class="btn" data-close>Keep it running</button><button class="btn btn--confirm-danger" data-toast="Stopping the tuning run… stopped. example-8b is Starting with its saved settings.">Stop tuning</button></footer>
+</dialog>
+<dialog class="dlg" id="dlg-tour" aria-labelledby="tr-t">
+  <header><span class="caps">Step 3 of 9</span><h2 id="tr-t">Memory a new model can get</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close the tour">{i:close}</button></header>
+  <div class="db">
+    <p>Memory is the scarce resource. Each node row splits what MirbadLLM models hold, what other programs use and what is left. "For a new model" is free memory minus the reserve: the number the fit check uses before a start.</p>
+    <p class="muted small">On the page this card sits beside the Nodes card and the rest of the page stays visible.</p>
+  </div>
+  <footer><span class="left"><kbd>←</kbd> <kbd>→</kbd> move · <kbd>Esc</kbd> closes</span><button class="btn" data-close>Skip the tour</button><button class="btn" data-toast="Step 2 of 9: What needs you.">Back</button><button class="btn btn--primary" data-toast="Step 4 of 9: Service level at a glance.">Next</button></footer>
+</dialog>

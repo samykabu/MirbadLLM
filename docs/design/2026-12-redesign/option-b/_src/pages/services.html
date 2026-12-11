@@ -1,0 +1,30 @@
+<div class="page">
+  <div class="pagehead">
+    <div class="t"><h1>Services</h1><p>Daemons, containers and Windows services that share each node's memory with the models. The same view is the Services tab of every node.</p></div>
+    <div class="btns">
+      <div class="seg" role="group" aria-label="Node">
+        <a href="services.html" aria-pressed="false">node-a</a>
+        <a href="services.html" aria-pressed="true">node-b · 4 managed</a>
+        <a href="services.html" aria-pressed="false">node-c · host agent missing</a>
+      </div>
+      <a class="btn" href="node.html#t-services">Open node-b{i:chevron-right}</a>
+    </div>
+  </div>
+
+  <section class="band" aria-label="Services on node-b">
+    <div class="tile"><div class="k">Managed</div><div class="v">4</div><div class="d">3 running · 1 failed</div></div>
+    <div class="tile"><div class="k">Held by services</div><div class="v">6.7<small>GiB RAM</small></div><div class="d">5.8 GiB on GPUs</div></div>
+    <div class="tile"><div class="k">Discovered</div><div class="v">61</div><div class="d">38 system, not manageable</div></div>
+    <div class="next"><div class="k">Do next</div>
+      <ul>
+        <li class="bad">{i:state-failed}<span>Ollama holds 4.2 GiB on GPU 1, the GPU vision-12b needs</span><button class="btn btn--sm" data-dialog="dlg-svc-stop">Stop Ollama…</button></li>
+        <li class="bad">{i:state-failed}<span>Game stream host exited with code 1067 at 09:14</span><button class="btn btn--sm">Start</button></li>
+      </ul>
+    </div>
+  </section>
+
+  {inc:op-services}
+
+  <div class="annos" style="margin-top:16px"><p class="anno"><b>WHY</b> /services was reachable only by the <kbd>g</kbd> <kbd>s</kbd> shortcut and a link in StartJobDialog (shell.js:597, StartJobDialog.razor:38), and duplicated the node tab (Services.razor:8-9). It is now in the Operate menu, shares one component with the node tab, and leads with what blocks a model. The Discovered view opens here; the "Matches rule" reason is printed instead of a hover title (NodeServices.razor:531). Discovered keeps its refresh every 6 live ticks (30 s, NodeServices.razor:1032) and prints when it last refreshed.</p></div>
+</div>
+<script>document.addEventListener("DOMContentLoaded", function () { setTimeout(function () { var b = document.querySelector('[data-id="svc-discovered"]'); if (b) b.click(); }, 0); });</script>

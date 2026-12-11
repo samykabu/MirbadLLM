@@ -1,0 +1,50 @@
+<!-- page: Something went wrong | - | - | plain | -->
+<div class="page">
+  <div class="pagehead">
+    <h1>Something went wrong</h1>
+    <span class="badge badge--failed">{i:state-failed}Server error</span>
+    <span class="stamp">10 Dec 14:06 · <span class="mono">/models/example-coder-30b/settings</span></span>
+    <div class="aid"><b>Review aid · state</b>
+      <div class="seg" data-seg="st" role="group" aria-label="Error page state">
+        <button data-pane="id" aria-pressed="true">With request ID</button><button data-pane="noid">No request ID</button>
+      </div></div>
+  </div>
+
+  <div class="g g--fill">
+    <section class="card s7 w6" aria-label="What happened">
+      <div class="ch"><h2>What happened</h2></div>
+      <div class="cb stack">
+        <div class="callout callout--bad" role="alert">{i:state-failed}<div class="ct">The server hit an error while handling this request</div><div class="cb why">The page could not be built. What you typed on it and did not save is lost; what was saved before is kept.</div></div>
+        <dl class="kv" data-pane-of="st" data-value="id">
+          <dt>Request ID</dt><dd><span class="mono">0HN7QK3P8M2LV:00000004</span> <button class="btn btn--sm btn--ghost" type="button" data-copy="0HN7QK3P8M2LV:00000004">{i:copy}Copy</button></dd>
+          <dt>Where to look</dt><dd>Search the master's log for this ID; the line holds the cause</dd>
+          <dt>Address</dt><dd class="mono">/models/example-coder-30b/settings</dd>
+        </dl>
+        <dl class="kv" data-pane-of="st" data-value="noid" hidden>
+          <dt>Request ID</dt><dd>not reported for this request</dd>
+          <dt>Where to look</dt><dd>The master's log around 10 Dec 14:06</dd>
+          <dt>Address</dt><dd class="mono">/models/example-coder-30b/settings</dd>
+        </dl>
+      </div>
+      <div class="cf"><span>Reload tries the same address again.</span>
+        <div class="btns"><a class="btn" href="overview.html">{i:dashboard}Overview</a><button class="btn" type="button" data-drawer="activity">{i:activity}Activity</button><button class="btn btn--primary" type="button" data-toast="The page reloads at the same address.">{i:refresh}Reload the page</button></div></div>
+    </section>
+
+    <section class="card s5 w6" aria-label="Ways out">
+      <div class="ch"><h2>Ways out</h2><span class="note">the menu above works as usual</span></div>
+      <ul class="todo">
+        <li>{i:refresh}<span class="t">Reload the page<small>enough when the error was a one-off</small></span><button class="btn btn--sm" type="button" data-toast="The page reloads at the same address.">Reload</button></li>
+        <li>{i:back}<span class="t">Go back one page<small>to where you came from: Serve › Models</small></span><a class="btn btn--sm" href="serve.html">Back</a></li>
+        <li>{i:layers}<span class="t">Open the model another way<small>example-coder-30b › Overview, then Settings</small></span><a class="btn btn--sm" href="model.html">Model</a></li>
+        <li>{i:activity}<span class="t">See what failed or is running<small>Activity lists failures and jobs with their links</small></span><button class="btn btn--sm" type="button" data-drawer="activity">Activity</button></li>
+        <li>{i:search}<span class="t">Find a model, node or page<small>Ctrl K from anywhere</small></span><button class="btn btn--sm" type="button" data-palette>Find</button></li>
+      </ul>
+      <div class="cf"><span>If the same page fails again, keep the request ID: it is the one thing that ties this page to a line in the log.</span></div>
+    </section>
+  </div>
+
+  <div class="annos">
+    <p class="anno"><b>FROM B</b> Same content as option B's page: the message, the request ID with Copy, Reload, Overview and Activity. B puts it in a narrow column with two side notes. Here it is two cards across the width, and the second one lists five ways out with what each is for. Added against B: the state without a request ID, a Back link that names where it goes, and a link to the object the failed address belongs to. Not carried over: B's sentence that the fleet is not affected, which the page cannot know.</p>
+    <p class="anno"><b>FIXES</b> SH-13 the page has Reload, Overview, Back, Activity and Find; today it has no button or link (Error.razor:6-16). OP-10 it says Overview, the menu's name.</p>
+  </div>
+</div>

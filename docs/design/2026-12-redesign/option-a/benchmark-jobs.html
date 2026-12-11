@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="en" data-bs-theme="light">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>Job runner · MirbadLLM Workbench</title>
+    <link rel="icon" href="../../../../src/MirbadLLM.Web/wwwroot/brand/mirbadllm-mark.png">
+    <link rel="stylesheet" href="workbench.css">
+    <link rel="stylesheet" href="review.css">
+    <script defer src="workbench.js"></script>
+  </head>
+  <body data-page="benchmark-jobs">
+    <a href="#main" class="skip">Skip to content</a>
+    <aside class="rail" id="console-navigation" aria-label="Console navigation">
+      <button class="nav-close" aria-label="Close navigation">×</button>
+      <a class="brand" href="dashboard.html"><img src="../../../../src/MirbadLLM.Web/wwwroot/brand/mirbadllm-mark.png" alt=""><span>Mirbad<b>LLM</b></span></a>
+      <nav>
+        <div class="rail-label">Workspaces</div>
+        <a class="navgroup " href="dashboard.html"><svg aria-hidden="true" width="18" height="18" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="6" rx="1"></rect><rect x="2" y="16" width="6" height="6" rx="1"></rect><rect x="16" y="16" width="6" height="6" rx="1"></rect><path d="M12 8v4M5 16v-2a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v2"></path></svg>Fleet<span class="end"><svg aria-hidden="true" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></span></a>
+        <a class="navgroup " href="models.html"><svg aria-hidden="true" width="18" height="18" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5Z"></path><path d="m3 13 9 5 9-5"></path></svg>Models<span class="end"><svg aria-hidden="true" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></span></a>
+        <a class="navgroup current" href="benchmark-library.html"><svg aria-hidden="true" width="18" height="18" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14l4-4"></path><path d="M3.3 17a9 9 0 1 1 17.4 0"></path><circle cx="12" cy="14" r="1.5"></circle></svg>Benchmarks<span class="end"><svg aria-hidden="true" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg></span></a>
+        <div class="subnav">
+          <a class="sublink " href="benchmark-library.html">Benchmark library</a>
+          <a aria-current="page" class="sublink current" href="benchmark-jobs.html">Job runner</a>
+          <a class="sublink " href="evidence-board.html">Evidence Board</a>
+          <a class="sublink " href="evidence-running.html">Running job</a>
+          <a class="sublink " href="model-benchmark.html">Model benchmark</a>
+          <a class="sublink " href="model-tune.html">Tune model</a>
+          <a class="sublink " href="scenarios.html">Scenario designer</a>
+          <a class="sublink " href="scenario-reviews.html">Review outputs</a>
+          <a class="sublink " href="saved-runs.html">Saved runs</a>
+        </div>
+        <a class="navgroup " href="connect.html"><svg aria-hidden="true" width="18" height="18" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"></circle><path d="m10.7 12.3 9.8-9.8M16 7l3 3M18.5 4.5l2 2"></path></svg>Access<span class="end"><svg aria-hidden="true" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></span></a>
+        <a class="navgroup " href="backup.html"><svg aria-hidden="true" width="18" height="18" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"></path></svg>System<span class="end"><svg aria-hidden="true" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></span></a>
+      </nav>
+      <div class="railfoot">
+        <a href="index.html" class="footlink "><svg aria-hidden="true" width="16" height="16" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="m15.5 8.5-2 5-5 2 2-5Z"></path></svg>Workbench concept</a>
+        <a href="coverage.html" class="footlink "><svg aria-hidden="true" width="16" height="16" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"></path><path d="M14 3v5h5M9 13h6M9 17h6M9 9h1"></path></svg>Coverage register</a>
+      </div>
+    </aside>
+    <div class="menu-scrim" hidden></div>
+    <div class="app">
+      <div class="chrome">
+        <div class="topline">
+          <div class="crumb">
+            <button class="mobile-menu" aria-controls="console-navigation" aria-expanded="false" aria-label="Open navigation"><svg aria-hidden="true" width="16" height="16" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"></path></svg></button>
+            <span class="product-name">Workbench</span>
+            <svg aria-hidden="true" width="12" height="12" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg>
+            <strong>Benchmarks</strong>
+          </div>
+          <div class="util">
+            <button data-open="tour" aria-label="Take the tour" title="Take the tour"><svg aria-hidden="true" width="16" height="16" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="m15.5 8.5-2 5-5 2 2-5Z"></path></svg></button>
+            <button data-open="shortcuts" aria-label="Keyboard shortcuts" title="Keyboard shortcuts"><svg aria-hidden="true" width="16" height="16" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"></rect><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"></path></svg></button>
+            <button class="theme" aria-label="Switch to dark theme"><svg aria-hidden="true" width="16" height="16" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"></path></svg><span>Dark</span></button>
+            <a href="profile.html" class="button"><span class="avatar">A</span><span class="profile-label">Admin</span></a>
+          </div>
+        </div>
+        <div class="attention">
+          <svg aria-hidden="true" width="15" height="15" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"></path><path d="M12 9v4M12 17h.01"></path></svg>
+          <strong>Fleet attention</strong>
+          <span>Run 042 · serving restoration needs 4 GiB more on node-a.</span>
+          <a href="evidence-board.html#job-outcome">Inspect job ↗</a>
+        </div>
+      </div>
+      <main id="main" tabindex="-1">
+        <header class="pagehead">
+          <div>
+            <div class="kicker">Benchmarks workspace</div>
+            <h1>Job runner</h1>
+            <p class="desc">Build a plan, check who will pause, and queue the selected measurements.</p>
+          </div>
+          <div class="toolstrip">
+            <a class="button" href="evidence-board.html">Evidence Board</a>
+            <button type="button" id="action-queue-benchmark-job-2" data-open="action-queue-benchmark-job-2-panel" class="primary">Queue benchmark job</button>
+          </div>
+        </header>
+        <div class="workarea ">
+          <aside class="master" aria-label="Object browser">
+            <div class="masterhead">
+              <h2>Recent jobs</h2>
+              <span class="count">3</span>
+            </div>
+            <label class="searchbox"><svg aria-hidden="true" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14l4-4"></path><path d="M3.3 17a9 9 0 1 1 17.4 0"></path><circle cx="12" cy="14" r="1.5"></circle></svg><input aria-label="Find object" type="search" placeholder="Find object…"></label>
+            <div class="objects">
+              <a href="evidence-board.html" class="object active"><b>Run 042</b><small>Invoice suite · Failed</small></a>
+              <a href="evidence-running.html" class="object "><b>Run 043</b><small>Invoice suite · Running</small></a>
+              <a href="saved-runs.html" class="object "><b>Run 041</b><small>Invoice suite · Complete</small></a>
+              <p class="muted no-match" hidden>No matching objects.</p>
+            </div>
+            <div class="sectionlist">
+              <div class="object-label">On this screen</div>
+              <a class="" href="#workload-and-suite">Workload and suite</a>
+              <a class="" href="#targets-and-protocol">Targets and protocol</a>
+              <a class="" href="#serving-impact">Serving impact</a>
+              <a class="" href="#current-jobs">Current jobs</a>
+            </div>
+            <div class="compact-index">
+              <label>Object<select data-jump><option value="evidence-board.html" selected>Run 042</option><option value="evidence-running.html">Run 043</option><option value="saved-runs.html">Run 041</option></select></label>
+              <label>Section<select data-jump><option value="#workspace">Summary</option><option value="#workload-and-suite">Workload and suite</option><option value="#targets-and-protocol">Targets and protocol</option><option value="#serving-impact">Serving impact</option><option value="#current-jobs">Current jobs</option></select></label>
+            </div>
+          </aside>
+          <div class="detail" id="workspace">
+            <div class="detailhead">
+              <div>
+                <span class="object-title">Invoice suite</span>
+                <span class="object-meta">Revision 03 · Private workspace</span>
+              </div>
+              <select class="state-switch" aria-label="Preview screen state"><option value="loaded">Sample data</option><option value="loading">Loading state</option><option value="empty">Empty state</option><option value="error">Error state</option></select>
+            </div>
+            <div class="sample-states" hidden>
+              <section class="panel" data-state-pane="loading" hidden>
+                <header class="panelhead">
+                  <h2>Invoice suite · loading</h2>
+                </header>
+                <div class="panelbody">
+                  <progress aria-label="Loading"></progress>
+                  <p>Reading Invoice suite from the sample controller.</p>
+                  <button data-reset-state>Show loaded sample</button>
+                </div>
+              </section>
+              <section class="panel" data-state-pane="empty" hidden>
+                <header class="panelhead">
+                  <h2>No jobs queued</h2>
+                </header>
+                <div class="panelbody">
+                  <p>Choose a suite and target, then check serving impact.</p>
+                  <a class="button" href="benchmark-jobs.html">Prepare a plan</a>
+                  <button data-reset-state>Show loaded sample</button>
+                </div>
+              </section>
+              <section class="panel" data-state-pane="error" hidden>
+                <header class="panelhead">
+                  <h2>Job runner · error</h2>
+                </header>
+                <div class="panelbody">
+                  <div class="notice failed">
+                    <svg aria-hidden="true" width="16" height="16" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"></path><path d="M12 9v4M12 17h.01"></path></svg>
+                    <span>The selected deployment cannot fit after the node reserve.</span>
+                  </div>
+                  <a class="button" href="node-detail.html">Inspect headroom</a>
+                  <button data-reset-state>Show loaded sample</button>
+                </div>
+              </section>
+            </div>
+            <div class="loaded-content">
+              <div class="grid">
+                <section class="panel " id="workload-and-suite">
+                  <header class="panelhead">
+                    <h2>Workload and suite</h2>
+                    <a href="#workload-and-suite" aria-label="Link to Workload and suite"><svg aria-hidden="true" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></a>
+                  </header>
+                  <div class="panelbody">
+                    <div class="fields">
+                      <label id="workload-and-suite-field-3" class="field" for="workload-and-suite-field-3-input">Workload<select aria-label="Workload" id="workload-and-suite-field-3-input"><option>Scenarios and technical baseline</option><option>Scenarios only</option><option>Technical baseline only</option></select></label>
+                      <label id="workload-and-suite-field-4" class="field" for="workload-and-suite-field-4-input">Scenario suite<select aria-label="Scenario suite" id="workload-and-suite-field-4-input"><option>Invoice suite · rev 03</option><option>Choose scenarios manually</option></select></label>
+                      <label id="workload-and-suite-field-5" class="field" for="workload-and-suite-field-5-input">Suite name<input type="text" value="Invoice suite" aria-label="Suite name" id="workload-and-suite-field-5-input"></label>
+                    </div>
+                    <label id="workload-and-suite-check-6" class="check"><input type="checkbox" checked>Invoice extraction · rev 03</label>
+                    <label id="workload-and-suite-check-7" class="check"><input type="checkbox">Policy summary · rev 02</label>
+                    <div class="actions">
+                      <button id="workload-and-suite-action-8" type="button" data-message="Pinned revisions and run settings saved.">Save suite</button>
+                      <a class="button" href="scenarios.html">Edit scenarios</a>
+                    </div>
+                  </div>
+                </section>
+                <section class="panel " id="targets-and-protocol">
+                  <header class="panelhead">
+                    <h2>Targets and protocol</h2>
+                    <a href="#targets-and-protocol" aria-label="Link to Targets and protocol"><svg aria-hidden="true" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></a>
+                  </header>
+                  <div class="panelbody">
+                    <label id="targets-and-protocol-check-9" class="check"><input type="checkbox" checked>node-a · Example 8B</label>
+                    <label id="targets-and-protocol-check-10" class="check"><input type="checkbox">node-c · Draft 3B</label>
+                    <div class="fields">
+                      <label id="targets-and-protocol-field-11" class="field" for="targets-and-protocol-field-11-input">Context windows<input type="text" value="4096, 16384" aria-label="Context windows" id="targets-and-protocol-field-11-input"></label>
+                      <label id="targets-and-protocol-field-12" class="field" for="targets-and-protocol-field-12-input">Repetitions per window<input type="number" value="3" aria-label="Repetitions per window" id="targets-and-protocol-field-12-input"></label>
+                    </div>
+                    <label id="targets-and-protocol-check-13" class="check"><input type="checkbox">Use suite protocol for built-in scenarios</label>
+                    <label id="targets-and-protocol-check-14" class="check"><input type="checkbox">Allow use of node memory reserve</label>
+                  </div>
+                </section>
+                <section class="panel " id="serving-impact">
+                  <header class="panelhead">
+                    <h2>Serving impact</h2>
+                    <a href="#serving-impact" aria-label="Link to Serving impact"><svg aria-hidden="true" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></a>
+                  </header>
+                  <div class="panelbody">
+                    <dl>
+                      <div>
+                        <dt>Currently serving</dt>
+                        <dd>Example 8B</dd>
+                      </div>
+                      <div>
+                        <dt>Continues serving</dt>
+                        <dd>Vector 1B · node-b</dd>
+                      </div>
+                      <div>
+                        <dt>Proposed pause</dt>
+                        <dd>Example 8B · node-a</dd>
+                      </div>
+                      <div>
+                        <dt>Free after reserve</dt>
+                        <dd>8 GiB</dd>
+                      </div>
+                    </dl>
+                    <button id="serving-impact-action-15" type="button" data-message="Plan checked. One deployment needs to pause.">Check serving impact</button>
+                    <label id="serving-impact-check-16" class="check"><input type="checkbox">Allow listed pause</label>
+                  </div>
+                </section>
+                <section class="panel " id="current-jobs">
+                  <header class="panelhead">
+                    <h2>Current jobs</h2>
+                    <a href="#current-jobs" aria-label="Link to Current jobs"><svg aria-hidden="true" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></a>
+                  </header>
+                  <div class="panelbody">
+                    <div class="tablewrap">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th scope="col"><button class="sort" type="button">Job <span aria-hidden="true">↕</span></button></th>
+                            <th scope="col"><button class="sort" type="button">Phase <span aria-hidden="true">↕</span></button></th>
+                            <th scope="col"><button class="sort" type="button">Progress <span aria-hidden="true">↕</span></button></th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr>
+                            <td data-label="Job"><a class="" href="evidence-running.html">Run 043</a></td>
+                            <td data-label="Phase">Measuring</td>
+                            <td data-label="Progress">2 / 6</td>
+                          </tr>
+                          <tr>
+                            <td data-label="Job"><a class="" href="evidence-board.html">Run 042</a></td>
+                            <td data-label="Phase">Restoration</td>
+                            <td data-label="Progress">1 blocked</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                    <div class="actions">
+                      <button id="current-jobs-action-17" type="button" data-message="Job records refreshed.">Refresh results</button>
+                      <a class="button" href="evidence-board.html">Inspect trial prompts</a>
+                    </div>
+                    <button type="button" id="action-inspect-execution-5022" data-open="action-inspect-execution-5022-panel" class="">Inspect execution</button>
+                  </div>
+                </section>
+              </div>
+            </div>
+          </div>
+        </div>
+        <dialog id="action-queue-benchmark-job-2-panel" aria-label="Queue benchmark job" class="">
+          <header class="panelhead">
+            <h2>Queue benchmark job</h2>
+            <button data-close aria-label="Close">×</button>
+          </header>
+          <div class="body">
+            <p>6 trials across 2 context windows on node-a. Resume paused deployments after the run.</p>
+            <label id="workspace-check-1" class="check"><input type="checkbox" checked>Allow only the listed deployments to pause</label>
+          </div>
+          <footer>
+            <button data-close>Cancel</button>
+            <button class="primary" data-confirm="Queue sample job" data-next="evidence-running.html">Queue sample job</button>
+          </footer>
+        </dialog>
+        <dialog id="action-inspect-execution-5022-panel" aria-label="Inspect execution" class="drawer">
+          <header class="panelhead">
+            <h2>Inspect execution</h2>
+            <button data-close aria-label="Close">×</button>
+          </header>
+          <div class="body">
+            <dl>
+              <div>
+                <dt>Scenario</dt>
+                <dd>Invoice extraction · rev 03</dd>
+              </div>
+              <div>
+                <dt>Trial</dt>
+                <dd>4K · repetition 1</dd>
+              </div>
+              <div>
+                <dt>Output</dt>
+                <dd>{"total":42,"currency":"USD"}</dd>
+              </div>
+            </dl>
+            <a class="button" href="evidence-board.html">Inspect files and share trial</a>
+          </div>
+          <footer>
+            <button data-close>Cancel</button>
+            <button class="primary" data-confirm="Close">Close</button>
+          </footer>
+        </dialog>
+      </main>
+    </div>
+    <dialog id="shortcuts" aria-label="Keyboard shortcuts">
+      <header class="panelhead">
+        <h2>Keyboard shortcuts</h2>
+        <button data-close aria-label="Close">×</button>
+      </header>
+      <div class="body">
+        <dl>
+          <div>
+            <dt>Go to a workspace</dt>
+            <dd>G then D overview · M models · N nodes · C chat · K connect · S services · B backup</dd>
+          </div>
+          <div>
+            <dt>Work with objects</dt>
+            <dd>A add model · N new chat · / find object</dd>
+          </div>
+          <div>
+            <dt>Model actions</dt>
+            <dd>B benchmark · T tune</dd>
+          </div>
+          <div>
+            <dt>Move and dismiss</dt>
+            <dd>Tab or arrows · Escape closes the topmost surface</dd>
+          </div>
+        </dl>
+      </div>
+    </dialog>
+    <dialog id="tour" aria-label="Workbench tour">
+      <header class="panelhead">
+        <h2>Workbench tour</h2>
+        <button data-close aria-label="Close">×</button>
+      </header>
+      <div class="body">
+        <small id="tour-position"></small>
+        <h3 id="tour-title"></h3>
+        <p id="tour-detail"></p>
+      </div>
+      <footer>
+        <button data-tour="-1">Back</button>
+        <button class="primary" data-tour="1">Next</button>
+      </footer>
+    </dialog>
+    <div role="status" class="toast" aria-live="polite"></div>
+  </body>
+</html>

@@ -1,0 +1,123 @@
+<!-- page: example-vision-12b · Overview | serve | models | app | example-vision-12b -->
+<style>
+/* model-failed only: the log card takes the height that is left, the tabbed card under it keeps its own height; three label-value pairs per row */
+.mf-right > .card:first-child { flex: 1 1 auto; }
+.mf-right > .card:last-child { flex: none; }
+.mf-right .mf-log { flex: 1 1 0; min-height: 190px; }
+.mf-kv3 { grid-template-columns: max-content minmax(0, 1.9fr) max-content minmax(0, 1fr) max-content minmax(0, 1fr); }
+.mf-pane { min-height: 112px; }
+@media (max-width: 760px) { .mf-kv3 { grid-template-columns: max-content minmax(0, 1fr); } }
+</style>
+<script>addEventListener("load", function () { document.querySelectorAll("[role=log]").forEach(function (e) { e.scrollTop = e.scrollHeight; }); });</script>
+<div class="page">
+  <div class="row"><div class="aid"><b>Review aid · model state</b>
+    <div class="seg" data-seg="vst" role="group" aria-label="Model state">
+      <button data-pane="failed" aria-pressed="true">Failed</button><button data-pane="restarting">Crashed, restarting</button><button data-pane="nodetail">Failed, no details</button>
+    </div></div></div>
+
+  {inc:model-head-vision|overview}
+
+  <div class="g g--fill">
+    <div class="col s5">
+      <div class="callout callout--bad" role="alert" data-pane-of="vst" data-value="failed">{i:state-failed}
+        <div class="ct">example-vision-12b did not start on node-b: CUDA out of memory on GPU 1</div>
+        <div class="cb why">llama.cpp needs 9.6 GiB on GPU 1; 1.4 GiB is free after the 1.0 GiB reserve. It crashed 3 times, so automatic restarts are paused until you start it.</div>
+</div>
+      <div class="callout callout--warn" role="status" data-pane-of="vst" data-value="restarting" hidden>{i:state-starting}
+        <div class="ct">example-vision-12b crashed on node-b and is starting again (attempt 2 of 2)</div>
+        <div class="cb why">The last start failed with CUDA out of memory on GPU 1. If this one fails too, automatic restarts pause and the model reads Failed. The fixes below already apply.</div>
+        <div class="btns"><button class="btn btn--sm" type="button" data-dialog="dlg-vstop">Stop…</button></div></div>
+      <div class="callout callout--bad" role="alert" data-pane-of="vst" data-value="nodetail" hidden>{i:state-failed}
+        <div class="ct">example-vision-12b did not start or stopped unexpectedly on node-b</div>
+        <div class="cb why">No details were reported: the process ended before it wrote a line. The fit check below still holds. Start it again to get a log, or check node-b first.</div>
+        <div class="btns"><a class="btn btn--sm" href="node.html">Open node-b</a></div></div>
+
+      <section class="card" id="fix" aria-label="Ways to fix it">
+        <div class="ch"><h2>Ways to fix it</h2><span class="note">checked against node-b's report, 3 s old</span></div>
+        <div class="cb cb--flush">
+          <table class="tbl tbl--nw">
+            <thead><tr><th>Fix</th><th>Needs 9.6 GiB</th><th class="r">Action</th></tr></thead>
+            <tbody>
+              <tr><td>Move it to node-a<span class="sub">copies the 7.6 GB checkpoint first</span></td><td><span class="st st--ready">{i:state-ready}Fits</span><span class="sub">38.2 GiB free there</span></td><td class="act"><button class="btn btn--sm btn--primary" type="button" data-dialog="dlg-vmove">Move…</button></td></tr>
+              <tr><td>Close the programs that hold GPU 1<span class="sub">13.6 GiB is used outside MirbadLLM</span></td><td><span class="st st--ready">{i:state-ready}Fits</span><span class="sub">15.0 GiB free then</span></td><td class="act"><a class="btn btn--sm" href="node.html#t-gpus">node-b GPUs</a></td></tr>
+              <tr><td>Use GPU 0 in place of GPU 1<span class="sub">example-embed-small and others hold it</span></td><td><span class="st st--failed">{i:state-failed}4.5 short</span><span class="sub">5.1 GiB free there</span></td><td class="act"><a class="btn btn--sm" href="model-settings.html#g-where">GPUs</a></td></tr>
+              <tr><td>Stop example-embed-small, use GPU 0<span class="sub">frees 2.5 GiB; its clients get 503</span></td><td><span class="st st--failed">{i:state-failed}2.0 short</span><span class="sub">7.6 GiB free then</span></td><td class="act"><button class="btn btn--sm" type="button" data-toast="Asks first: Stop example-embed-small? Its clients get 503 until it is started again.">Stop…</button></td></tr>
+              <tr><td>Lower the context to 8,192<span class="sub">budget 9.6 → 7.9 GiB, still on GPU 1</span></td><td><span class="st st--failed">{i:state-failed}6.5 short</span><span class="sub">1.4 GiB free</span></td><td class="act"><a class="btn btn--sm" href="model-settings.html#g-run">Context</a></td></tr>
+              <tr><td>Start it again as it is<span class="sub">nothing changed since the failure</span></td><td><span class="st st--failed">{i:state-failed}8.2 short</span><span class="sub">1.4 GiB free</span></td><td class="act"><button class="btn btn--sm" type="button" data-dialog="dlg-vstart">Start…</button></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <div class="col s7 mf-right">
+      <section class="card" aria-label="Last log lines">
+        <div class="ch"><h2>Last log lines</h2>
+          <span class="note" data-pane-of="vst" data-value="failed">12 lines kept at the failure, 14:21 · node-b's clock</span>
+          <span class="note" data-pane-of="vst" data-value="restarting" hidden>live · the start that is running now</span>
+          <span class="note" data-pane-of="vst" data-value="nodetail" hidden>nothing was captured</span>
+          <div class="btns"><a class="btn btn--sm" href="model-logs.html">{i:logs}Full log</a><button class="btn btn--sm btn--ghost" type="button" data-toast="Copied 12 lines">{i:copy}Copy</button></div></div>
+        <div class="cb cb--flush scroll mf-log" data-pane-of="vst" data-value="failed" tabindex="0" role="log" aria-label="Last log lines of example-vision-12b">
+<pre class="log log--wrap"><span class="d">14:21:07</span> load_tensors: offloading 48 repeating layers to GPU
+<span class="d">14:21:07</span> load_tensors: offloaded 49/49 layers to GPU
+<span class="d">14:21:08</span> load_tensors:        CUDA1 model buffer size =  6912.44 MiB
+<span class="d">14:21:08</span> load_tensors:   CPU_Mapped model buffer size =   525.00 MiB
+<span class="d">14:21:09</span> llama_context: n_ctx_per_seq = 16384, n_seq_max = 2
+<span class="d">14:21:09</span> llama_kv_cache: size = 3072.00 MiB (32768 cells, 48 layers)
+<span class="e">14:21:09 ggml_backend_cuda_buffer_type_alloc_buffer: allocating 3072.00 MiB on device 1: cudaMalloc failed: out of memory</span>
+<span class="e">14:21:09 alloc_tensor_range: failed to allocate CUDA1 buffer of size 3221225472</span>
+<span class="e">14:21:09 llama_init_from_model: failed to initialize the context: failed to allocate buffer for kv cache</span>
+<span class="w">14:21:09 common_init_from_params: failed to create context with model '/models/example-vision-12b/model-Q4_K_M.gguf'</span>
+<span class="e">14:21:09 srv  load_model: failed to load model</span>
+<span class="d">14:21:09</span> main: exiting due to model loading error</pre>
+        </div>
+        <div class="cb cb--flush scroll mf-log" data-pane-of="vst" data-value="restarting" hidden tabindex="0" role="log" aria-label="Log of the running start">
+<pre class="log log--wrap"><span class="d">14:25:31</span> build: 5200 with MSVC 19.41 for x64
+<span class="d">14:25:31</span> main: loading model '/models/example-vision-12b/model-Q4_K_M.gguf'
+<span class="d">14:25:33</span> llama_model_loader: loaded meta data with 41 key-value pairs and 626 tensors
+<span class="d">14:25:36</span> load_tensors: offloading 48 repeating layers to GPU</pre>
+        </div>
+        <div class="cb mf-log" data-pane-of="vst" data-value="nodetail" hidden>
+          <div class="empty">{i:logs}<h3>No output was captured</h3><p>The process on node-b ended before it wrote anything. The full log keeps what earlier starts wrote.</p><div class="btns"><a class="btn btn--sm" href="model-logs.html">{i:logs}Open the full log</a></div></div>
+        </div>
+      </section>
+
+      <section class="card" aria-label="About this model">
+        <div class="ch"><div class="tabs" data-tabs role="tablist" aria-label="About this model">
+          <button type="button" role="tab" aria-selected="true" aria-controls="mf-config">Configuration</button>
+          <button type="button" role="tab" aria-selected="false" aria-controls="mf-cap">Capabilities <span class="count">3 work</span></button>
+          <button type="button" role="tab" aria-selected="false" aria-controls="placement">Placement</button>
+          <button type="button" role="tab" aria-selected="false" aria-controls="mf-results">Results <span class="count">0</span></button></div>
+          <div class="btns"><a class="btn btn--sm" href="model-settings.html">{i:edit}Change settings</a></div></div>
+        <div class="cb tabpane mf-pane" id="mf-config" role="tabpanel">
+          <dl class="kv mf-kv3">
+            <dt>Served name</dt><dd><span class="mono">example-vision-12b</span> <button class="btn btn--sm btn--ghost" type="button" data-copy>Copy</button></dd><dt>Node</dt><dd><a href="node.html">node-b</a> · Windows 11</dd><dt>GPUs</dt><dd><a href="node.html#t-gpus">GPU 1</a> <span class="muted small">(node-b's report)</span></dd>
+            <dt>Runtime</dt><dd>llama.cpp b5200</dd><dt>Budget</dt><dd class="num">9.6 GiB</dd><dt>Context</dt><dd class="num">16,384 tok</dd>
+            <dt>On demand</dt><dd>Always on</dd><dt>At once</dt><dd class="num">2 requests</dd><dt>Speculative</dt><dd>Off</dd>
+            <dt>Source</dt><dd class="mono" style="grid-column:2 / span 3">owner/Example-Vision-12B-GGUF @ main · Q4_K_M</dd><dt>Tags</dt><dd><span class="tags"><span class="tag">vision</span><span class="tag">chat</span></span></dd>
+          </dl>
+        </div>
+        <div class="cb tabpane mf-pane" id="mf-cap" role="tabpanel" hidden>
+          <dl class="kv">
+            <dt><span class="st st--ready">{i:state-ready}Works</span></dt><dd>Chat · Vision (PNG) · Vision (JPEG) <span class="muted small">checked 9 Dec 08:03, automatic, 1 of 3</span></dd>
+            <dt><span class="st st--idle">{i:info}Not checked</span></dt><dd>Tool calling · Coding exercise <span class="muted small">automatic check stopped after 3 of 3 attempts: the model was not Ready</span></dd>
+            <dt><span class="st st--idle">{i:state-stopped}Not offered</span></dt><dd>Embedding · Reranking <span class="muted small">not tagged, so not a failure</span></dd>
+          </dl>
+          <div class="row"><button class="btn btn--sm" type="button" disabled aria-describedby="why-vcap">{i:refresh}Check…</button><span class="why-off" id="why-vcap">Start the model to check. Tagged vision.</span></div>
+        </div>
+        <div class="cb tabpane mf-pane" id="placement" role="tabpanel" hidden>
+          <dl class="kv"><dt>Runs on</dt><dd><a href="node.html">node-b</a> · <a href="node.html#t-gpus">GPU 1</a> since 6 Dec</dd><dt>node-b</dt><dd><span class="st st--busy">{i:warning}Degraded</span> its agent is outdated (0.9.2, master 0.9.4). That does not cause this failure.</dd><dt>During jobs</dt><dd>API pauses with node-b · <a href="model-settings.html#g-server">change</a></dd></dl>
+          <div class="btns"><button class="btn btn--sm" type="button" data-dialog="dlg-vmove">{i:arrow-right}Move to another node…</button><button class="btn btn--sm" type="button" data-dialog="dlg-vunplace">Unplace…</button></div>
+        </div>
+        <div class="cb tabpane mf-pane" id="mf-results" role="tabpanel" hidden>
+          <dl class="kv"><dt>Last benchmark</dt><dd>No benchmark yet. A run measures the current settings without restarting the model; it needs the model Ready. <a href="model-benchmark.html">Go to Benchmark</a></dd><dt>Tuning</dt><dd>No tuning run yet. <a href="model-tune.html">Open Tune</a></dd><dt>Scenario jobs</dt><dd>None names this model. <a href="evidence.html">Evidence Board</a></dd></dl>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div class="annos">
+    <p class="anno"><b>FROM B</b> B stacked the failure, four fix cards, the error output, a start-attempts table and four side panels in a page of 1,800 px beside the model list. Here the failed model keeps the Overview skeleton: the failure and its fixes take the place of the Live figures on the left, the log lines are open on the right, and Configuration, Capabilities, Placement and Results are four tabs of one card under the log, each one click away with its name and count always in view: with them stacked the page was 1.2 windows. The fix cards became one table, so the free memory after each fix and the shortfall line up in columns and every fix has its action in the same place. B's numbers for GPU 1 did not add up with the fleet (it named example-embed-small on GPU 1); here GPU 1 holds 13.6 GiB of programs outside MirbadLLM and GPU 0 holds example-embed-small (2.5 GiB) and 7.4 GiB of other programs, as on the node page. B's start-attempts table has no source in the product (it keeps a crash count, UiFormat.cs:214-219), so the count is in the header and the callout. The review aid adds the two other shapes of this state in the source: crashed and restarting, and a failure with no details.</p>
+    <p class="anno"><b>FIXES</b> XC-02 a failed model opens on this page from every link, and the cause is on it. XC-05 the cause is in plain words with the numbers; the raw lines are shown as a log, labelled as such. XC-07 the error output is open, not behind "Full error output". XC-04 the result of each fix is reported where it is pressed. XC-06 Chat and Check say why they are off. MO-18 the GPU line comes from the node's report. MO-17, MO-29 capabilities are grouped by state word.</p>
+  </div>
+</div>

@@ -1,0 +1,806 @@
+<!doctype html>
+<html lang="en" data-bs-theme="light">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>Fleet overview · MirbadLLM Workbench</title>
+    <link rel="icon" href="../../../../src/MirbadLLM.Web/wwwroot/brand/mirbadllm-mark.png">
+    <link rel="stylesheet" href="workbench.css">
+    <link rel="stylesheet" href="review.css">
+    <script defer src="workbench.js"></script>
+  </head>
+  <body data-page="dashboard">
+    <a href="#main" class="skip">Skip to content</a>
+    <aside class="rail" id="console-navigation" aria-label="Console navigation">
+      <button class="nav-close" aria-label="Close navigation">×</button>
+      <a class="brand" href="dashboard.html"><img src="../../../../src/MirbadLLM.Web/wwwroot/brand/mirbadllm-mark.png" alt=""><span>Mirbad<b>LLM</b></span></a>
+      <nav>
+        <div class="rail-label">Workspaces</div>
+        <a class="navgroup current" href="dashboard.html"><svg aria-hidden="true" width="18" height="18" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="6" rx="1"></rect><rect x="2" y="16" width="6" height="6" rx="1"></rect><rect x="16" y="16" width="6" height="6" rx="1"></rect><path d="M12 8v4M5 16v-2a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v2"></path></svg>Fleet<span class="end"><svg aria-hidden="true" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg></span></a>
+        <div class="subnav">
+          <a aria-current="page" class="sublink current" href="dashboard.html">Overview</a>
+          <a class="sublink " href="nodes.html">Nodes</a>
+          <a class="sublink " href="node-detail.html">Node detail</a>
+          <a class="sublink " href="monitoring.html">Monitoring</a>
+          <a class="sublink " href="services.html">Services</a>
+        </div>
+        <a class="navgroup " href="models.html"><svg aria-hidden="true" width="18" height="18" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5Z"></path><path d="m3 13 9 5 9-5"></path></svg>Models<span class="end"><svg aria-hidden="true" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></span></a>
+        <a class="navgroup " href="benchmark-library.html"><svg aria-hidden="true" width="18" height="18" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14l4-4"></path><path d="M3.3 17a9 9 0 1 1 17.4 0"></path><circle cx="12" cy="14" r="1.5"></circle></svg>Benchmarks<span class="end"><svg aria-hidden="true" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></span></a>
+        <a class="navgroup " href="connect.html"><svg aria-hidden="true" width="18" height="18" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"></circle><path d="m10.7 12.3 9.8-9.8M16 7l3 3M18.5 4.5l2 2"></path></svg>Access<span class="end"><svg aria-hidden="true" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></span></a>
+        <a class="navgroup " href="backup.html"><svg aria-hidden="true" width="18" height="18" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"></path></svg>System<span class="end"><svg aria-hidden="true" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></span></a>
+      </nav>
+      <div class="railfoot">
+        <a href="index.html" class="footlink "><svg aria-hidden="true" width="16" height="16" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="m15.5 8.5-2 5-5 2 2-5Z"></path></svg>Workbench concept</a>
+        <a href="coverage.html" class="footlink "><svg aria-hidden="true" width="16" height="16" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"></path><path d="M14 3v5h5M9 13h6M9 17h6M9 9h1"></path></svg>Coverage register</a>
+      </div>
+    </aside>
+    <div class="menu-scrim" hidden></div>
+    <div class="app">
+      <div class="chrome">
+        <div class="topline">
+          <div class="crumb">
+            <button class="mobile-menu" aria-controls="console-navigation" aria-expanded="false" aria-label="Open navigation"><svg aria-hidden="true" width="16" height="16" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"></path></svg></button>
+            <span class="product-name">Workbench</span>
+            <svg aria-hidden="true" width="12" height="12" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg>
+            <strong>Fleet</strong>
+          </div>
+          <div class="util">
+            <button data-open="tour" aria-label="Take the tour" title="Take the tour"><svg aria-hidden="true" width="16" height="16" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="m15.5 8.5-2 5-5 2 2-5Z"></path></svg></button>
+            <button data-open="shortcuts" aria-label="Keyboard shortcuts" title="Keyboard shortcuts"><svg aria-hidden="true" width="16" height="16" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"></rect><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"></path></svg></button>
+            <button class="theme" aria-label="Switch to dark theme"><svg aria-hidden="true" width="16" height="16" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"></path></svg><span>Dark</span></button>
+            <a href="profile.html" class="button"><span class="avatar">A</span><span class="profile-label">Admin</span></a>
+          </div>
+        </div>
+        <div class="attention">
+          <svg aria-hidden="true" width="15" height="15" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"></path><path d="M12 9v4M12 17h.01"></path></svg>
+          <strong>Fleet attention</strong>
+          <span>Run 042 · serving restoration needs 4 GiB more on node-a.</span>
+          <a href="evidence-board.html#job-outcome">Inspect job ↗</a>
+        </div>
+      </div>
+      <main id="main" tabindex="-1">
+        <header class="pagehead">
+          <div>
+            <div class="kicker">Fleet workspace</div>
+            <h1>Fleet overview</h1>
+            <p class="desc">Throughput, capacity and the deployments using them.</p>
+          </div>
+          <div class="toolstrip">
+            <a class="button" href="monitoring.html">View monitoring</a>
+            <button type="button" id="action-add-node-4" data-open="action-add-node-4-panel" class="primary"><svg aria-hidden="true" width="16" height="16" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"></path></svg>Add node</button>
+          </div>
+        </header>
+        <div class="workarea ">
+          <aside class="master" aria-label="Object browser">
+            <div class="masterhead">
+              <h2>Fleet scope</h2>
+              <span class="count">4</span>
+            </div>
+            <label class="searchbox"><svg aria-hidden="true" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14l4-4"></path><path d="M3.3 17a9 9 0 1 1 17.4 0"></path><circle cx="12" cy="14" r="1.5"></circle></svg><input aria-label="Find object" type="search" placeholder="Find object…"></label>
+            <div class="objects">
+              <a href="dashboard.html" class="object active"><b>All nodes</b><small>Fleet aggregate</small></a>
+              <a href="dashboard.html?node=node-a" class="object "><b>node-a</b><small>Linux · 24 GiB GPU</small></a>
+              <a href="dashboard.html?node=node-b" class="object "><b>node-b</b><small>Linux · 48 GiB GPU</small></a>
+              <a href="dashboard.html?node=node-c" class="object "><b>node-c</b><small>macOS · unified memory</small></a>
+              <p class="muted no-match" hidden>No matching objects.</p>
+            </div>
+            <div class="sectionlist">
+              <div class="object-label">On this screen</div>
+              <a class="" href="#fleet-signal">Fleet signal</a>
+              <a class="" href="#memory-headroom">Memory headroom</a>
+              <a class="" href="#deployments">Deployments</a>
+              <a class="" href="#service-levels">Service levels</a>
+              <a class="" href="#fleet-statistics">Fleet statistics</a>
+              <a class="" href="#node-inventory">Node inventory</a>
+              <a class="" href="#controller-notices">Controller notices</a>
+              <a class="" href="#fleet-attention">Fleet attention</a>
+              <a class="" href="#console-shortcuts">Console shortcuts</a>
+              <a class="" href="#model-readout">Model readout</a>
+              <a class="" href="#scoped-history">Scoped history</a>
+            </div>
+            <div class="compact-index">
+              <label>Object<select data-jump><option value="dashboard.html" selected>All nodes</option><option value="dashboard.html?node=node-a">node-a</option><option value="dashboard.html?node=node-b">node-b</option><option value="dashboard.html?node=node-c">node-c</option></select></label>
+              <label>Section<select data-jump><option value="#workspace">Summary</option><option value="#fleet-signal">Fleet signal</option><option value="#memory-headroom">Memory headroom</option><option value="#deployments">Deployments</option><option value="#service-levels">Service levels</option><option value="#fleet-statistics">Fleet statistics</option><option value="#node-inventory">Node inventory</option><option value="#controller-notices">Controller notices</option><option value="#fleet-attention">Fleet attention</option><option value="#console-shortcuts">Console shortcuts</option><option value="#model-readout">Model readout</option><option value="#scoped-history">Scoped history</option></select></label>
+            </div>
+          </aside>
+          <div class="detail" id="workspace">
+            <div class="detailhead">
+              <div>
+                <span class="object-title">All nodes</span>
+                <span class="object-meta">3 nodes · 3 deployments</span>
+              </div>
+              <select class="state-switch" aria-label="Preview screen state"><option value="loaded">Sample data</option><option value="loading">Loading state</option><option value="empty">Empty state</option><option value="error">Error state</option></select>
+            </div>
+            <div class="sample-states" hidden>
+              <section class="panel" data-state-pane="loading" hidden>
+                <header class="panelhead">
+                  <h2>All nodes · loading</h2>
+                </header>
+                <div class="panelbody">
+                  <progress aria-label="Loading"></progress>
+                  <p>Reading All nodes from the sample controller.</p>
+                  <button data-reset-state>Show loaded sample</button>
+                </div>
+              </section>
+              <section class="panel" data-state-pane="empty" hidden>
+                <header class="panelhead">
+                  <h2>No registered deployments</h2>
+                </header>
+                <div class="panelbody">
+                  <p>Register the first model to start measuring fleet traffic.</p>
+                  <a class="button" href="new-model.html">Register a model</a>
+                  <button data-reset-state>Show loaded sample</button>
+                </div>
+              </section>
+              <section class="panel" data-state-pane="error" hidden>
+                <header class="panelhead">
+                  <h2>Fleet overview · error</h2>
+                </header>
+                <div class="panelbody">
+                  <div class="notice failed">
+                    <svg aria-hidden="true" width="16" height="16" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"></path><path d="M12 9v4M12 17h.01"></path></svg>
+                    <span>Telemetry is unavailable because the agent heartbeat timed out.</span>
+                  </div>
+                  <a class="button" href="nodes.html">Check node health</a>
+                  <button data-reset-state>Show loaded sample</button>
+                </div>
+              </section>
+            </div>
+            <div class="loaded-content">
+              <div class="stats">
+                <div>
+                  <small>Ready models</small>
+                  <b>2 / 3</b>
+                  <span>1 stopped</span>
+                </div>
+                <div>
+                  <small>Generation</small>
+                  <b>42 tok/s</b>
+                  <span>Example 8B</span>
+                </div>
+                <div>
+                  <small>First token · p95</small>
+                  <b>0.84 s</b>
+                  <span>15-minute window</span>
+                </div>
+                <div>
+                  <small>Free memory</small>
+                  <b>70 GiB</b>
+                  <span>Across three nodes</span>
+                </div>
+              </div>
+              <div class="grid">
+                <section class="panel " id="fleet-signal">
+                  <header class="panelhead">
+                    <h2>Fleet signal</h2>
+                    <a href="#fleet-signal" aria-label="Link to Fleet signal"><svg aria-hidden="true" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></a>
+                  </header>
+                  <div class="panelbody">
+                    <figure class="plot"><div class="plothead"><b>Decode throughput</b><small>tok/s</small></div><svg role="img" aria-label="Sample throughput rose from 28 to 42 tokens per second over fifteen minutes" viewbox="0 0 520 108" preserveaspectratio="none"><path class="gridline" d="M0 15H520M0 47H520M0 79H520"></path><path class="area" d="M0 82 28 78 51 87 72 65 98 68 120 60 145 70 168 48 193 56 216 47 239 51 262 34 286 39 309 50 333 37 356 39 379 23 403 28 427 18 451 29 475 25 499 15 520 18V108H0Z"></path><path class="trend" d="M0 82 28 78 51 87 72 65 98 68 120 60 145 70 168 48 193 56 216 47 239 51 262 34 286 39 309 50 333 37 356 39 379 23 403 28 427 18 451 29 475 25 499 15 520 18"></path></svg><figcaption><span>14:15</span><span>14:20</span><span>14:25</span><span>14:30 UTC</span></figcaption></figure>
+                    <div class="fields">
+                      <label id="fleet-signal-field-5" class="field" for="fleet-signal-field-5-input">Time window<select aria-label="Time window" id="fleet-signal-field-5-input"><option>15 minutes</option><option>5 minutes</option><option>1 hour</option></select></label>
+                    </div>
+                    <p>Requests 12/min · Error rate 0.0% · GPU utilization 46%.</p>
+                  </div>
+                </section>
+                <section class="panel " id="memory-headroom">
+                  <header class="panelhead">
+                    <h2>Memory headroom</h2>
+                    <a href="#memory-headroom" aria-label="Link to Memory headroom"><svg aria-hidden="true" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></a>
+                  </header>
+                  <div class="panelbody">
+                    <div class="bar">
+                      <div>
+                        <span>node-a · GPU 0</span>
+                        <b>14 / 24 GiB</b>
+                      </div>
+                      <meter min="0" max="24" value="14"></meter>
+                    </div>
+                    <div class="bar">
+                      <div>
+                        <span>node-b · GPU 0</span>
+                        <b>12 / 48 GiB</b>
+                      </div>
+                      <meter min="0" max="48" value="12"></meter>
+                    </div>
+                    <div class="bar">
+                      <div>
+                        <span>node-c · unified</span>
+                        <b>8 / 32 GiB</b>
+                      </div>
+                      <meter min="0" max="32" value="8"></meter>
+                    </div>
+                    <p>Bars show memory in use. Each node keeps a separate reserve for other work.</p>
+                  </div>
+                </section>
+                <section class="panel wide" id="deployments">
+                  <header class="panelhead">
+                    <h2>Deployments</h2>
+                    <a href="#deployments" aria-label="Link to Deployments"><svg aria-hidden="true" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></a>
+                  </header>
+                  <div class="panelbody">
+                    <div class="tablewrap">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th scope="col"><button class="sort" type="button">Served name <span aria-hidden="true">↕</span></button></th>
+                            <th scope="col"><button class="sort" type="button">Node <span aria-hidden="true">↕</span></button></th>
+                            <th scope="col"><button class="sort" type="button">Runtime <span aria-hidden="true">↕</span></button></th>
+                            <th scope="col"><button class="sort" type="button">State <span aria-hidden="true">↕</span></button></th>
+                            <th scope="col"><button class="sort" type="button">Rate <span aria-hidden="true">↕</span></button></th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr>
+                            <td data-label="Served name"><a class="" href="model-overview.html">Example 8B</a></td>
+                            <td data-label="Node">node-a</td>
+                            <td data-label="Runtime">vLLM</td>
+                            <td data-label="State"><span class="badge ready"><svg aria-hidden="true" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="m8.5 12 2.5 2.5 4.5-5"></path></svg>Ready</span></td>
+                            <td data-label="Rate">42 tok/s</td>
+                          </tr>
+                          <tr>
+                            <td data-label="Served name"><a class="" href="model-overview.html?model=vector">Vector 1B</a></td>
+                            <td data-label="Node">node-b</td>
+                            <td data-label="Runtime">llama.cpp</td>
+                            <td data-label="State"><span class="badge ready"><svg aria-hidden="true" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="m8.5 12 2.5 2.5 4.5-5"></path></svg>Ready</span></td>
+                            <td data-label="Rate">186 input tok/s</td>
+                          </tr>
+                          <tr>
+                            <td data-label="Served name"><a class="" href="model-overview.html?model=draft">Draft 3B</a></td>
+                            <td data-label="Node">node-c</td>
+                            <td data-label="Runtime">MLX</td>
+                            <td data-label="State"><span class="badge idle"><svg aria-hidden="true" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M8 12h8"></path></svg>Stopped</span></td>
+                            <td data-label="Rate">—</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                    <a class="button" href="models.html">Model registry</a>
+                    <label id="deployments-check-5019" class="check"><input type="checkbox" checked>Show stopped models</label>
+                    <button type="button" id="action-inspect-model-measurements-5020" data-open="action-inspect-model-measurements-5020-panel" class="">Inspect model measurements</button>
+                  </div>
+                </section>
+                <section class="panel " id="service-levels">
+                  <header class="panelhead">
+                    <h2>Service levels</h2>
+                    <a href="#service-levels" aria-label="Link to Service levels"><svg aria-hidden="true" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></a>
+                  </header>
+                  <div class="panelbody">
+                    <dl>
+                      <div>
+                        <dt>Requests</dt>
+                        <dd>180</dd>
+                      </div>
+                      <div>
+                        <dt>Failures</dt>
+                        <dd>0</dd>
+                      </div>
+                      <div>
+                        <dt>First token p50 / p95</dt>
+                        <dd>0.42 / 0.84 s</dd>
+                      </div>
+                      <div>
+                        <dt>Longest queue</dt>
+                        <dd>2 requests</dd>
+                      </div>
+                    </dl>
+                    <div class="bar">
+                      <div>
+                        <span>Availability</span>
+                        <b>99.8 / 100 %</b>
+                      </div>
+                      <meter min="0" max="100" value="99.8"></meter>
+                    </div>
+                    <div class="bar">
+                      <div>
+                        <span>Error budget remaining</span>
+                        <b>99.2 / 100 %</b>
+                      </div>
+                      <meter min="0" max="100" value="99.2"></meter>
+                    </div>
+                    <div class="bar">
+                      <div>
+                        <span>Latency budget remaining</span>
+                        <b>58 / 100 %</b>
+                      </div>
+                      <meter min="0" max="100" value="58"></meter>
+                    </div>
+                  </div>
+                </section>
+                <section class="panel " id="fleet-statistics">
+                  <header class="panelhead">
+                    <h2>Fleet statistics</h2>
+                    <a href="#fleet-statistics" aria-label="Link to Fleet statistics"><svg aria-hidden="true" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></a>
+                  </header>
+                  <div class="panelbody">
+                    <dl>
+                      <div>
+                        <dt>Active requests</dt>
+                        <dd>3</dd>
+                      </div>
+                      <div>
+                        <dt>Prompt input</dt>
+                        <dd>186 tok/s</dd>
+                      </div>
+                      <div>
+                        <dt>Leaderboard</dt>
+                        <dd>Example 8B · 42 tok/s</dd>
+                      </div>
+                      <div>
+                        <dt>Highest GPU load</dt>
+                        <dd>node-a · 62%</dd>
+                      </div>
+                    </dl>
+                    <dl>
+                      <div>
+                        <dt>Requests served</dt>
+                        <dd>2,140</dd>
+                      </div>
+                      <div>
+                        <dt>Tokens today</dt>
+                        <dd>84,620</dd>
+                      </div>
+                      <div>
+                        <dt>Crash-free streak</dt>
+                        <dd>3 days</dd>
+                      </div>
+                      <div>
+                        <dt>Error budget remaining</dt>
+                        <dd>99.2%</dd>
+                      </div>
+                    </dl>
+                  </div>
+                </section>
+                <section class="panel wide" id="node-inventory">
+                  <header class="panelhead">
+                    <h2>Node inventory</h2>
+                    <a href="#node-inventory" aria-label="Link to Node inventory"><svg aria-hidden="true" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></a>
+                  </header>
+                  <div class="panelbody">
+                    <div class="tablewrap">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th scope="col"><button class="sort" type="button">Node <span aria-hidden="true">↕</span></button></th>
+                            <th scope="col"><button class="sort" type="button">State <span aria-hidden="true">↕</span></button></th>
+                            <th scope="col"><button class="sort" type="button">Models placed <span aria-hidden="true">↕</span></button></th>
+                            <th scope="col"><button class="sort" type="button">GPU free <span aria-hidden="true">↕</span></button></th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr>
+                            <td data-label="Node"><a class="" href="node-detail.html">node-a</a></td>
+                            <td data-label="State"><span class="badge ready"><svg aria-hidden="true" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="m8.5 12 2.5 2.5 4.5-5"></path></svg>Online</span></td>
+                            <td data-label="Models placed">1</td>
+                            <td data-label="GPU free">10 GiB</td>
+                          </tr>
+                          <tr>
+                            <td data-label="Node"><a class="" href="node-detail.html?node=b">node-b</a></td>
+                            <td data-label="State"><span class="badge ready"><svg aria-hidden="true" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="m8.5 12 2.5 2.5 4.5-5"></path></svg>Online</span></td>
+                            <td data-label="Models placed">1</td>
+                            <td data-label="GPU free">36 GiB</td>
+                          </tr>
+                          <tr>
+                            <td data-label="Node"><a class="" href="node-detail.html?node=c">node-c</a></td>
+                            <td data-label="State"><span class="badge ready"><svg aria-hidden="true" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="m8.5 12 2.5 2.5 4.5-5"></path></svg>Online</span></td>
+                            <td data-label="Models placed">1</td>
+                            <td data-label="GPU free">24 GiB shared</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </section>
+                <section class="panel wide" id="controller-notices">
+                  <header class="panelhead">
+                    <h2>Controller notices</h2>
+                    <a href="#controller-notices" aria-label="Link to Controller notices"><svg aria-hidden="true" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></a>
+                  </header>
+                  <div class="panelbody">
+                    <div class="actions">
+                      <button type="button" id="action-fleet-takeover-7" data-open="action-fleet-takeover-7-panel" class="">Fleet takeover</button>
+                      <button type="button" id="action-continue-node-recovery-8" data-open="action-continue-node-recovery-8-panel" class="">Continue node recovery</button>
+                      <button type="button" id="action-maintenance-window-9" data-open="action-maintenance-window-9-panel" class="">Maintenance window</button>
+                      <button type="button" id="action-reconnect-10" data-open="action-reconnect-10-panel" class="">Reconnect</button>
+                      <a class="button" href="backup.html">Recovery mode</a>
+                      <a class="button" href="releases.html">What’s new</a>
+                      <a class="button" href="api-keys.html">Review open API access</a>
+                    </div>
+                    <div class="actions">
+                      <button type="button" id="action-stop-benchmark-5027" data-open="action-stop-benchmark-5027-panel" class="danger">Stop benchmark</button>
+                      <button type="button" id="action-resume-paused-session-5028" data-open="action-resume-paused-session-5028-panel" class="">Resume paused session</button>
+                      <button id="controller-notices-action-5029" type="button" data-message="Client error notice dismissed.">Dismiss controller error</button>
+                    </div>
+                  </div>
+                </section>
+                <section class="panel wide" id="fleet-attention">
+                  <header class="panelhead">
+                    <h2>Fleet attention</h2>
+                    <a href="#fleet-attention" aria-label="Link to Fleet attention"><svg aria-hidden="true" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></a>
+                  </header>
+                  <div class="panelbody">
+                    <div class="tablewrap">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th scope="col"><button class="sort" type="button">Object <span aria-hidden="true">↕</span></button></th>
+                            <th scope="col"><button class="sort" type="button">Cause <span aria-hidden="true">↕</span></button></th>
+                            <th scope="col"><button class="sort" type="button">Action <span aria-hidden="true">↕</span></button></th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr>
+                            <td data-label="Object">Run 042</td>
+                            <td data-label="Cause">Serving restoration needs 4 GiB more GPU memory</td>
+                            <td data-label="Action"><a class="" href="evidence-board.html">Inspect recovery</a></td>
+                          </tr>
+                          <tr>
+                            <td data-label="Object">node-d</td>
+                            <td data-label="Cause">A new agent is waiting for certificate approval</td>
+                            <td data-label="Action"><a class="" href="nodes.html#pending-enrollment">Verify fingerprint</a></td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                    <dl>
+                      <div>
+                        <dt>Models ready</dt>
+                        <dd>2</dd>
+                      </div>
+                      <div>
+                        <dt>Nodes online</dt>
+                        <dd>3</dd>
+                      </div>
+                      <div>
+                        <dt>Free memory</dt>
+                        <dd>70 GiB</dd>
+                      </div>
+                      <div>
+                        <dt>GPU utilization</dt>
+                        <dd>46%</dd>
+                      </div>
+                    </dl>
+                  </div>
+                </section>
+                <section class="panel " id="console-shortcuts">
+                  <header class="panelhead">
+                    <h2>Console shortcuts</h2>
+                    <a href="#console-shortcuts" aria-label="Link to Console shortcuts"><svg aria-hidden="true" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></a>
+                  </header>
+                  <div class="panelbody">
+                    <div class="actions">
+                      <button type="button" id="action-keyboard-shortcuts-5021" data-open="action-keyboard-shortcuts-5021-panel" class="">Keyboard shortcuts</button>
+                      <a class="button" href="https://mirbadllm.vektragrid.com/docs/">Product documentation</a>
+                      <a class="button" href="profile.html">Administrator profile</a>
+                      <a class="button" href="login.html">Sign out</a>
+                    </div>
+                  </div>
+                </section>
+                <section class="panel " id="model-readout">
+                  <header class="panelhead">
+                    <h2>Model readout</h2>
+                    <a href="#model-readout" aria-label="Link to Model readout"><svg aria-hidden="true" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></a>
+                  </header>
+                  <div class="panelbody">
+                    <dl>
+                      <div>
+                        <dt>Throughput · input / generation</dt>
+                        <dd>186 / 42 tok/s</dd>
+                      </div>
+                      <div>
+                        <dt>Requests / running / waiting</dt>
+                        <dd>12 per min · 3 / 1</dd>
+                      </div>
+                      <div>
+                        <dt>TTFT p50 / p95</dt>
+                        <dd>0.42 / 0.84 s</dd>
+                      </div>
+                      <div>
+                        <dt>Inter-token p50 / p95</dt>
+                        <dd>24 / 32 ms</dd>
+                      </div>
+                      <div>
+                        <dt>End-to-end p50 / p95</dt>
+                        <dd>1.4 / 2.1 s</dd>
+                      </div>
+                      <div>
+                        <dt>Queue p50 / p95</dt>
+                        <dd>16 / 24 ms</dd>
+                      </div>
+                      <div>
+                        <dt>Prefix cache hits</dt>
+                        <dd>72%</dd>
+                      </div>
+                      <div>
+                        <dt>Speculative acceptance</dt>
+                        <dd>Unmeasured</dd>
+                      </div>
+                      <div>
+                        <dt>Preemptions / tool calls</dt>
+                        <dd>0 / 3 per min</dd>
+                      </div>
+                      <div>
+                        <dt>Finish reason</dt>
+                        <dd>Stop 11/min · length 1/min</dd>
+                      </div>
+                      <div>
+                        <dt>Router requests / failures</dt>
+                        <dd>2,140 / 0</dd>
+                      </div>
+                    </dl>
+                    <div class="actions">
+                      <a class="button" href="logs.html">Logs</a>
+                      <a class="button" href="model-tune.html">Tune</a>
+                      <a class="button" href="model-benchmark.html">Benchmark</a>
+                    </div>
+                  </div>
+                </section>
+                <section class="panel " id="scoped-history">
+                  <header class="panelhead">
+                    <h2>Scoped history</h2>
+                    <a href="#scoped-history" aria-label="Link to Scoped history"><svg aria-hidden="true" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></a>
+                  </header>
+                  <div class="panelbody">
+                    <div class="tablewrap">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th scope="col"><button class="sort" type="button">Time · UTC <span aria-hidden="true">↕</span></button></th>
+                            <th scope="col"><button class="sort" type="button">Generation <span aria-hidden="true">↕</span></button></th>
+                            <th scope="col"><button class="sort" type="button">GPU load <span aria-hidden="true">↕</span></button></th>
+                            <th scope="col"><button class="sort" type="button">KV cache <span aria-hidden="true">↕</span></button></th>
+                            <th scope="col"><button class="sort" type="button">TTFT p95 <span aria-hidden="true">↕</span></button></th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr>
+                            <td data-label="Time · UTC">14:15</td>
+                            <td data-label="Generation">28 tok/s</td>
+                            <td data-label="GPU load">41%</td>
+                            <td data-label="KV cache">23%</td>
+                            <td data-label="TTFT p95">0.91 s</td>
+                          </tr>
+                          <tr>
+                            <td data-label="Time · UTC">14:20</td>
+                            <td data-label="Generation">36 tok/s</td>
+                            <td data-label="GPU load">58%</td>
+                            <td data-label="KV cache">25%</td>
+                            <td data-label="TTFT p95">0.89 s</td>
+                          </tr>
+                          <tr>
+                            <td data-label="Time · UTC">14:30</td>
+                            <td data-label="Generation">42 tok/s</td>
+                            <td data-label="GPU load">62%</td>
+                            <td data-label="KV cache">28%</td>
+                            <td data-label="TTFT p95">0.84 s</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                    <dl>
+                      <div>
+                        <dt>GPU temperature / power</dt>
+                        <dd>57 °C / 118 W</dd>
+                      </div>
+                      <div>
+                        <dt>Peak GPU memory used</dt>
+                        <dd>14 GiB</dd>
+                      </div>
+                      <div>
+                        <dt>Free model disk</dt>
+                        <dd>126 GiB · 3 folders</dd>
+                      </div>
+                    </dl>
+                  </div>
+                </section>
+              </div>
+            </div>
+          </div>
+        </div>
+        <dialog id="action-add-node-4-panel" aria-label="Add node" class="">
+          <header class="panelhead">
+            <h2>Add node</h2>
+            <button data-close aria-label="Close">×</button>
+          </header>
+          <div class="body">
+            <div class="fields">
+              <label id="workspace-field-1" class="field" for="workspace-field-1-input">Node id<input type="text" value="node-d" aria-label="Node id" id="workspace-field-1-input"></label>
+              <label id="workspace-field-2" class="field" for="workspace-field-2-input">Display name<input type="text" value="Compute D" aria-label="Display name" id="workspace-field-2-input"></label>
+              <label id="workspace-field-3" class="field" for="workspace-field-3-input">Token lifetime<select aria-label="Token lifetime" id="workspace-field-3-input"><option>15 minutes</option><option>30 minutes</option><option>1 hour</option></select></label>
+            </div>
+            <p>Issue a single-use join command, then approve the matching key fingerprint.</p>
+          </div>
+          <footer>
+            <button data-close>Cancel</button>
+            <button class="primary" data-confirm="Create join command" data-next="nodes.html#join-command">Create join command</button>
+          </footer>
+        </dialog>
+        <dialog id="action-fleet-takeover-7-panel" aria-label="Fleet takeover" class="">
+          <header class="panelhead">
+            <h2>Fleet takeover</h2>
+            <button data-close aria-label="Close">×</button>
+          </header>
+          <div class="body">
+            <p>The restored master needs the agents to trust its new epoch. Verify the previous master has stopped.</p>
+            <label id="controller-notices-check-6" class="check"><input type="checkbox">Previous master is stopped</label>
+            <div class="fields">
+              <label id="workspace-field-5025" class="field" for="workspace-field-5025-input">Type “the previous master is stopped”<input type="text" value="" aria-label="Type “the previous master is stopped”" id="workspace-field-5025-input"></label>
+            </div>
+          </div>
+          <footer>
+            <button data-close>Cancel</button>
+            <button class="dangerfill" data-confirm="Take over" data-typed="the previous master is stopped" data-required-check data-next="backup.html#fleet-recovery">Take over</button>
+          </footer>
+        </dialog>
+        <dialog id="action-continue-node-recovery-8-panel" aria-label="Continue node recovery" class="">
+          <header class="panelhead">
+            <h2>Continue node recovery</h2>
+            <button data-close aria-label="Close">×</button>
+          </header>
+          <div class="body">
+            <p>node-b has an older master epoch. Continue its recovery against the restored master.</p>
+            <div class="fields">
+              <label id="workspace-field-5026" class="field" for="workspace-field-5026-input">Type node-b to continue<input type="text" value="" aria-label="Type node-b to continue" id="workspace-field-5026-input"></label>
+            </div>
+          </div>
+          <footer>
+            <button data-close>Cancel</button>
+            <button class="dangerfill" data-confirm="Continue" data-typed="node-b">Continue</button>
+          </footer>
+        </dialog>
+        <dialog id="action-maintenance-window-9-panel" aria-label="Maintenance window" class="">
+          <header class="panelhead">
+            <h2>Maintenance window</h2>
+            <button data-close aria-label="Close">×</button>
+          </header>
+          <div class="body">
+            <p>A measurement on node-b pauses serving until the job finishes.</p>
+          </div>
+          <footer>
+            <button data-close>Cancel</button>
+            <button class="primary" data-confirm="View run" data-next="evidence-running.html">View run</button>
+          </footer>
+        </dialog>
+        <dialog id="action-reconnect-10-panel" aria-label="Reconnect" class="">
+          <header class="panelhead">
+            <h2>Reconnect</h2>
+            <button data-close aria-label="Close">×</button>
+          </header>
+          <div class="body">
+            <p>The controller connection was interrupted. Local selections are retained while reconnecting.</p>
+          </div>
+          <footer>
+            <button data-close>Cancel</button>
+            <button class="primary" data-confirm="Reconnect">Reconnect</button>
+          </footer>
+        </dialog>
+        <dialog id="action-inspect-model-measurements-5020-panel" aria-label="Inspect model measurements" class="drawer">
+          <header class="panelhead">
+            <h2>Inspect model measurements</h2>
+            <button data-close aria-label="Close">×</button>
+          </header>
+          <div class="body">
+            <dl>
+              <div>
+                <dt>Requests running / waiting</dt>
+                <dd>3 / 1</dd>
+              </div>
+              <div>
+                <dt>Tokens / second</dt>
+                <dd>42</dd>
+              </div>
+              <div>
+                <dt>Time to first token p95</dt>
+                <dd>0.84 s</dd>
+              </div>
+              <div>
+                <dt>KV cache</dt>
+                <dd>28%</dd>
+              </div>
+            </dl>
+            <a class="button" href="model-overview.html">Open model</a>
+          </div>
+          <footer>
+            <button data-close>Cancel</button>
+            <button class="primary" data-confirm="Close">Close</button>
+          </footer>
+        </dialog>
+        <dialog id="action-keyboard-shortcuts-5021-panel" aria-label="Keyboard shortcuts" class="drawer">
+          <header class="panelhead">
+            <h2>Keyboard shortcuts</h2>
+            <button data-close aria-label="Close">×</button>
+          </header>
+          <div class="body">
+            <dl>
+              <div>
+                <dt>Tab / Shift+Tab</dt>
+                <dd>Move between controls</dd>
+              </div>
+              <div>
+                <dt>Enter</dt>
+                <dd>Open the selected object</dd>
+              </div>
+              <div>
+                <dt>Escape</dt>
+                <dd>Close the active dialog or menu</dd>
+              </div>
+            </dl>
+          </div>
+          <footer>
+            <button data-close>Cancel</button>
+            <button class="primary" data-confirm="Close">Close</button>
+          </footer>
+        </dialog>
+        <dialog id="action-stop-benchmark-5027-panel" aria-label="Stop benchmark" class="">
+          <header class="panelhead">
+            <h2>Stop benchmark</h2>
+            <button data-close aria-label="Close">×</button>
+          </header>
+          <div class="body">
+            <p>Cancel remaining measurements on node-b and begin restoring serving.</p>
+          </div>
+          <footer>
+            <button data-close>Cancel</button>
+            <button class="dangerfill" data-confirm="Stop benchmark" data-next="evidence-running.html">Stop benchmark</button>
+          </footer>
+        </dialog>
+        <dialog id="action-resume-paused-session-5028-panel" aria-label="Resume paused session" class="">
+          <header class="panelhead">
+            <h2>Resume paused session</h2>
+            <button data-close aria-label="Close">×</button>
+          </header>
+          <div class="body">
+            <p>Reconnect the controller session and refresh its last-known readings.</p>
+          </div>
+          <footer>
+            <button data-close>Cancel</button>
+            <button class="primary" data-confirm="Resume">Resume</button>
+          </footer>
+        </dialog>
+      </main>
+    </div>
+    <dialog id="shortcuts" aria-label="Keyboard shortcuts">
+      <header class="panelhead">
+        <h2>Keyboard shortcuts</h2>
+        <button data-close aria-label="Close">×</button>
+      </header>
+      <div class="body">
+        <dl>
+          <div>
+            <dt>Go to a workspace</dt>
+            <dd>G then D overview · M models · N nodes · C chat · K connect · S services · B backup</dd>
+          </div>
+          <div>
+            <dt>Work with objects</dt>
+            <dd>A add model · N new chat · / find object</dd>
+          </div>
+          <div>
+            <dt>Model actions</dt>
+            <dd>B benchmark · T tune</dd>
+          </div>
+          <div>
+            <dt>Move and dismiss</dt>
+            <dd>Tab or arrows · Escape closes the topmost surface</dd>
+          </div>
+        </dl>
+      </div>
+    </dialog>
+    <dialog id="tour" aria-label="Workbench tour">
+      <header class="panelhead">
+        <h2>Workbench tour</h2>
+        <button data-close aria-label="Close">×</button>
+      </header>
+      <div class="body">
+        <small id="tour-position"></small>
+        <h3 id="tour-title"></h3>
+        <p id="tour-detail"></p>
+      </div>
+      <footer>
+        <button data-tour="-1">Back</button>
+        <button class="primary" data-tour="1">Next</button>
+      </footer>
+    </dialog>
+    <div role="status" class="toast" aria-live="polite"></div>
+  </body>
+</html>

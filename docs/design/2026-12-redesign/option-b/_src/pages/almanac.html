@@ -1,0 +1,104 @@
+<div class="page">
+  <div class="pagehead">
+    <div class="t"><h1>Publishing</h1><p>Pair this installation with Model Almanac to publish benchmark, tuning and scenario results. Nothing is published until you press Publish on a run.</p></div>
+    <div class="btns"><a class="btn" href="saved-runs.html">{i:archive}Saved runs</a><a class="btn" href="benchmark-library.html">{i:layers}Results library</a></div>
+  </div>
+
+  <section class="band" aria-label="Publishing state">
+    <div class="tile"><div class="k">Publisher</div><div class="v ok" style="font-size:20px">Paired</div><div class="d">since 2 Dec 10:40</div></div>
+    <div class="tile"><div class="k">Published records</div><div class="v">3</div><div class="d">2 benchmarks · 1 scenario trial</div></div>
+    <div class="tile"><div class="k">Withdrawn</div><div class="v">1</div><div class="d">stays withdrawn</div></div>
+    <div class="tile"><div class="k">Last check</div><div class="v" style="font-size:20px">1 min</div><div class="d">all statuses read</div></div>
+    <div class="next"><div class="k">Do next</div><ul>
+      <li class="ok">{i:trophy}<span>Tuning of example-8b (MTP × 2) is private</span><a class="btn btn--sm" href="saved-runs.html">Review and publish</a></li>
+      <li>{i:info}<span>Policy Q&amp;A trial status was unavailable on the last check</span><button class="btn btn--sm btn--ghost">Check again</button></li>
+    </ul></div>
+  </section>
+
+  <div class="grid g-main">
+    <div class="stack">
+      <section class="panel">
+        <div class="ph"><h2>Published records</h2><span class="note">what is public now, from this installation</span></div>
+        <div class="tbl-wrap"><table class="tbl">
+          <thead><tr><th style="min-width:170px">Record</th><th>Kind</th><th>Family</th><th>Revision</th><th>Status</th><th class="r">Actions</th></tr></thead>
+          <tbody>
+            <tr><td><a class="name" href="saved-runs.html">example-8b · 9 Dec 21:40</a><span class="sub">Interactive chat · NVIDIA GB10</span></td><td><span class="tag">benchmark</span></td><td>Example 8B</td><td class="num">2 of 2</td><td><span class="st st--ready">{i:state-ready}Published</span><span class="sub">revision 1 still at its own link</span></td><td class="r"><div class="btns" style="justify-content:flex-end"><a class="btn btn--sm" href="#" onclick="return false" title="External page; not part of this mockup">Open public page</a><a class="btn btn--sm btn--danger" href="saved-runs.html#sr-publish">Withdraw…</a></div></td></tr>
+            <tr><td><a class="name" href="saved-runs.html">coder-30b · 8 Dec 18:30</a><span class="sub">Agents and tools · NVIDIA GB10</span></td><td><span class="tag">benchmark</span></td><td>Example Coder 30B</td><td class="num">1 of 1</td><td><span class="st st--ready">{i:state-ready}Published</span></td><td class="r"><div class="btns" style="justify-content:flex-end"><a class="btn btn--sm" href="#" onclick="return false" title="External page; not part of this mockup">Open public page</a><a class="btn btn--sm btn--danger" href="saved-runs.html#sr-publish">Withdraw…</a></div></td></tr>
+            <tr><td><a class="name" href="evidence.html">Policy Q&amp;A · 4K · trial 2</a><span class="sub">example-4b-mlx · Apple M2 Max</span></td><td><span class="tag">scenario</span></td><td>Example 4B</td><td class="num">1 of 1</td><td><span class="st st--busy">{i:warning}Status unavailable</span><span class="sub">the portal did not answer the check</span></td><td class="r"><button class="btn btn--sm">{i:refresh}Check again</button></td></tr>
+            <tr><td><span class="name">example-8b · 28 Nov 09:15</span><span class="sub">Classic suite v1</span></td><td><span class="tag">benchmark</span></td><td>Example 8B</td><td class="num">all</td><td><span class="st st--idle">{i:state-stopped}Withdrawn</span><span class="sub">2 Dec, every revision</span></td><td class="r muted small">Publish it again from Saved runs</td></tr>
+          </tbody></table></div>
+      </section>
+
+      <section class="panel">
+        <div class="ph"><h2>What leaves this master</h2></div>
+        <div class="pb grid g2">
+          <div><h3 style="margin-bottom:6px">{i:upload} Published, when you choose a run</h3>
+            <ul class="small" style="margin:0;padding-left:18px">
+              <li>Model family, repository and revision, served model name</li>
+              <li>Hardware, runtime and version, the settings measured</li>
+              <li>The measured numbers, and the evidence you tick: protocol, prefill sweep, coverage</li>
+              <li>For a scenario trial: the exact prompt and context; the response, files, rubric scores and comments only when ticked</li>
+            </ul></div>
+          <div><h3 style="margin-bottom:6px">{i:lock} Not in a public snapshot</h3>
+            <ul class="small" style="margin:0;padding-left:18px">
+              <li>Node names, addresses and the master's identity</li>
+              <li>API keys, saved tokens and the publisher credential</li>
+              <li>Reviewer names; comments unless the reviewer allowed anonymous use</li>
+              <li>Runs you did not publish</li>
+            </ul><p class="muted small" style="margin:6px 0 0">The preview JSON on each run shows the exact fields before you publish.</p></div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="ph"><h2>Sharing a scenario trial</h2><span class="note">options in the Share panel of a trial on the Evidence Board</span><div class="btns"><a class="btn btn--sm" href="evidence.html">Open Evidence Board</a></div></div>
+        <div class="pb"><table class="tbl tbl--dense"><thead><tr><th>Option</th><th>Default</th><th>Includes</th></tr></thead><tbody>
+          <tr><td>Public conclusion</td><td>empty</td><td>Your own text, up to 512 characters</td></tr>
+          <tr><td>Full response</td><td>off</td><td>The model's whole answer</td></tr>
+          <tr><td>Downloadable files</td><td>off</td><td>Files the model returned, e.g. index.html</td></tr>
+          <tr><td>Rubric and reviews</td><td>off</td><td>Criteria, reviewer count, average scores, blind preference counts</td></tr>
+          <tr><td>Anonymous comments</td><td>off</td><td>Only comments whose reviewer allowed it</td></tr>
+          <tr><td>Method and coverage</td><td>off</td><td>Windows, repetitions, trials completed</td></tr>
+          <tr><td>Field checks</td><td>off</td><td>Expected field names and match results</td></tr>
+          <tr><td>Original input file</td><td>off</td><td>The whole attached file, e.g. invoices-dec.pdf</td></tr>
+        </tbody></table>
+        <p class="muted small" style="margin:8px 0 0">A snapshot over the size limit is refused before sending: "Selected inputs exceed the public snapshot size limit. Publish a smaller sample." Private files can always be downloaded as a .zip from the same panel.</p></div>
+      </section>
+    </div>
+
+    <div class="stack">
+      <section class="panel" id="pair">
+        <div class="ph"><h2>Publisher</h2><span class="badge badge--ready">{i:state-ready}Paired</span></div>
+        <div class="pb stack" style="gap:10px">
+          <dl class="kv"><dt>Portal</dt><dd>Model Almanac, set by the master's configuration</dd><dt>Credential</dt><dd>Stored on this master · paired 2 Dec 10:40</dd></dl>
+          <div class="btns"><button class="btn" type="button" data-dialog="dlg-repair">{i:refresh}Re-pair…</button><button class="btn btn--danger" type="button" data-dialog="dlg-unpair">Unpair…</button></div>
+          <p class="statelabel" style="margin:0;width:max-content">new behaviour</p>
+          <p class="muted small" style="margin:0">Re-pair and Unpair do not exist today: once paired, the page only says a credential exists (AlmanacSettings.razor:9).</p>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="ph"><h2>Pair this installation</h2><span class="note">shown while not paired</span></div>
+        <div class="pb stack" style="gap:10px">
+          <p class="small" style="margin:0">Ask the portal for a single-use invitation, paste it here, then pair. The invitation is used once and not stored.</p>
+          <div class="field"><label for="al-inv">Single-use invitation</label><input class="input mono is-invalid" id="al-inv" type="password" value=""><span class="err">{i:state-failed}Paste the invitation first: the field is empty.</span></div>
+          <div class="btns"><button class="btn btn--primary">Pair installation</button></div>
+          <div class="callout callout--bad">{i:state-failed}<div class="ct">Pairing failed: the portal rejected the invitation</div><div class="cb why">It was already used or has expired. Ask the portal for a new invitation and paste it again.</div></div>
+          <div class="callout callout--bad">{i:state-failed}<div class="ct">Pairing failed: the portal could not be reached</div><div class="cb why">This master has no route to the portal address in its configuration. Check its internet access or proxy, then try again.</div></div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <dialog class="dlg" id="dlg-unpair" aria-labelledby="dlg-unpair-t">
+    <header><h2 id="dlg-unpair-t">Unpair this installation?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+    <div class="db"><p>The publisher credential is deleted from this master. The 3 published records stay public; to remove them, withdraw them first. You can pair again with a new invitation.</p></div>
+    <footer><button class="btn" data-close>Cancel</button><button class="btn btn--confirm-danger" data-close>Unpair</button></footer>
+  </dialog>
+  <dialog class="dlg" id="dlg-repair" aria-labelledby="dlg-repair-t">
+    <header><h2 id="dlg-repair-t">Re-pair with a new invitation</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+    <div class="db"><div class="field"><label for="al-inv2">Single-use invitation</label><input class="input mono" id="al-inv2" type="password"></div><p class="muted small" style="margin:0">The old credential is replaced only after the portal accepts the new one.</p></div>
+    <footer><button class="btn" data-close>Cancel</button><button class="btn btn--primary" data-close>Re-pair</button></footer>
+  </dialog>
+
+  <div class="annos" style="margin-top:16px"><p class="anno"><b>WHY</b> Today the publisher page shows raw exception text on failure (AlmanacSettings.razor:26), accepts an empty invitation (AlmanacSettings.razor:13), offers no way to unpair or re-pair once paired (AlmanacSettings.razor:9), and is reachable only from links on two other pages (BenchmarkLibrary.razor:67, SavedRuns.razor:15). Here it is a named page in Evaluate, lists what is public, and states what never leaves the master.</p></div>
+</div>

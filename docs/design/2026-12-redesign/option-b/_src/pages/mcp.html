@@ -1,0 +1,102 @@
+<div class="page">
+  <div class="pagehead">
+    <div class="t"><h1>MCP</h1><p>Let a coding agent look at the fleet, or run it, through the MCP server at /mcp. It takes an API key with an MCP scope.</p></div>
+    <div class="btns"><a class="btn btn--primary" href="keys.html">{i:key}Create a key with MCP access</a></div>
+  </div>
+
+  <div class="callout callout--warn" style="margin-bottom:16px">{i:warning}<div class="ct">This address is plain HTTP</div><div class="cb why">MCP keys travel readable on the network. Put a TLS reverse proxy in front before an agent connects from outside this LAN.</div></div>
+
+  <div class="grid g-side g-side--wide" style="margin-bottom:16px">
+    <div class="stack">
+      <section class="panel">
+        <div class="ph"><h2>Endpoint</h2></div>
+        <div class="pb"><dl class="kv">
+          <dt>URL</dt><dd><span class="mono">http://192.0.2.10:8080/mcp</span> <button class="btn btn--sm btn--ghost" data-copy>{i:copy}Copy</button></dd>
+          <dt>Transport</dt><dd>Streamable HTTP, stateless</dd>
+          <dt>Sign-in</dt><dd>Bearer API key with MCP Read or MCP Operator. Other keys and the admin login do not work here.</dd>
+          <dt>Limits</dt><dd class="num">256 KiB per request · 120 requests/min · 100 items per page</dd>
+        </dl></div>
+      </section>
+      <section class="panel">
+        <div class="ph"><h2>Keys with MCP access</h2><span class="note">1 of 4 active keys</span></div>
+        <table class="tbl tbl--dense"><tbody>
+          <tr><td class="name">agent-ops</td><td class="num">ssk_5c4b3a2d…</td><td><span class="tag tag--on">MCP Operator</span></td><td class="r"><a class="btn btn--sm" href="keys.html#dlg-edit">Edit scopes</a></td></tr>
+        </tbody></table>
+        <div class="pf"><b>MCP Read</b> looks only. <b>MCP Operator</b> also deploys, changes, starts, stops and deletes models, reads logs, benchmarks and tunes. An Operator can choose any container image unless the node allows only approved digests.</div>
+      </section>
+      <section class="panel">
+        <div class="ph"><h2>Ask your agent to set it up</h2><div class="btns"><button class="btn btn--sm" data-copy>{i:copy}Copy prompt</button></div></div>
+        <div class="pb"><pre class="log" style="white-space:pre-wrap">Add an MCP server named "mirbad" for Codex, Claude Code or Claude Desktop.
+URL: http://192.0.2.10:8080/mcp (Streamable HTTP).
+Send the header "Authorization: Bearer $MIRBAD_MCP_KEY"; read the key
+from that environment variable, never write it into a file.
+To check, call only mirbad_list_nodes and show me the result.</pre></div>
+      </section>
+    </div>
+
+    <section class="panel">
+      <div class="ph"><h2>Set up a client</h2></div>
+      <div class="tabs" role="tablist" data-tabs data-hash>
+        <button role="tab" aria-selected="true" aria-controls="m-codex">Codex</button>
+        <button role="tab" aria-selected="false" aria-controls="m-cc">Claude Code</button>
+        <button role="tab" aria-selected="false" aria-controls="m-cd">Claude Desktop</button>
+      </div>
+      <div class="pb">
+        <div class="tabpane stack" id="m-codex" style="gap:12px">
+          <h3>1. Put the key in an environment variable</h3>
+          <div class="tabs" role="tablist" data-tabs style="margin:0;padding:0"><button role="tab" aria-selected="true" aria-controls="env-sh">bash / zsh</button><button role="tab" aria-selected="false" aria-controls="env-ps">PowerShell</button></div>
+          <div class="tabpane codebox" id="env-sh"><pre class="log">export MIRBAD_MCP_KEY="ssk_…"</pre><button class="btn btn--sm" data-copy>{i:copy}Copy</button></div>
+          <div class="tabpane codebox" id="env-ps" hidden><pre class="log">[Environment]::SetEnvironmentVariable("MIRBAD_MCP_KEY", "ssk_…", "User")</pre><button class="btn btn--sm" data-copy>{i:copy}Copy</button></div>
+          <h3>2. Add the server to <code>~/.codex/config.toml</code></h3>
+          <div class="codebox"><pre class="log">[mcp_servers.mirbad]
+url = "http://192.0.2.10:8080/mcp"
+bearer_token_env_var = "MIRBAD_MCP_KEY"</pre><button class="btn btn--sm" data-copy>{i:copy}Copy</button></div>
+          <h3>3. Check it</h3>
+          <div class="codebox"><pre class="log">codex mcp list</pre><button class="btn btn--sm" data-copy>{i:copy}Copy</button></div>
+        </div>
+        <div class="tabpane stack" id="m-cc" hidden style="gap:12px">
+          <h3>1. Environment variable</h3><p class="small muted" style="margin:0">Same as Codex, step 1.</p>
+          <h3>2. Add the server</h3>
+          <div class="codebox"><pre class="log">claude mcp add --transport http --scope user mirbad http://192.0.2.10:8080/mcp \
+  --header 'Authorization: Bearer ${MIRBAD_MCP_KEY}'</pre><button class="btn btn--sm" data-copy>{i:copy}Copy</button></div>
+          <h3>3. Check it</h3><div class="codebox"><pre class="log">claude mcp list</pre><button class="btn btn--sm" data-copy>{i:copy}Copy</button></div>
+        </div>
+        <div class="tabpane stack" id="m-cd" hidden style="gap:12px">
+          <div class="callout callout--info">{i:info}<div class="ct">Custom connectors run from Anthropic's cloud</div><div class="cb why">A connector cannot reach a LAN address. On a private network use the local bridge; on a public HTTPS address use a connector.</div></div>
+          <div class="seg" role="group" data-seg="cdpath"><button aria-pressed="true" data-pane="lan">On a private network</button><button aria-pressed="false" data-pane="pub">On a public HTTPS address</button></div>
+          <div data-pane-of="cdpath" data-value="lan" class="stack" style="gap:10px">
+            <ol class="small" style="margin:0;padding-left:18px;line-height:1.8"><li>Install Node.js.</li><li>Open <code>claude_desktop_config.json</code> (macOS: <code>~/Library/Application Support/Claude/</code>, Windows: <code>%APPDATA%\Claude\</code>).</li><li>Add the entry below and restart Claude Desktop. The key is stored as plain text in that file.</li></ol>
+            <div class="codebox"><pre class="log">"mcpServers": {
+  "mirbad": {
+    "command": "npx",
+    "args": ["mcp-remote@0.1.38", "http://192.0.2.10:8080/mcp", "--allow-http",
+             "--header", "Authorization: Bearer ssk_…"]
+  }
+}</pre><button class="btn btn--sm" data-copy>{i:copy}Copy</button></div>
+          </div>
+          <div data-pane-of="cdpath" data-value="pub" hidden><ol class="small" style="margin:0;padding-left:18px;line-height:1.8"><li>Put a TLS proxy in front of MirbadLLM.</li><li>Customize → Connectors → Add custom connector, URL <span class="mono">https://…/mcp</span>, no sign-in.</li><li>Add the request header <code>authorization: Bearer ssk_…</code> (request headers are in beta).</li></ol></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <section class="panel">
+    <div class="ph"><h2>Tools</h2><span class="note">26 tools · any MCP key can list them all; an Operator tool called with MCP Read returns an error</span></div>
+    <div class="tbl-tools"><input class="input" type="search" placeholder="Find a tool" aria-label="Find a tool"><div class="seg" role="group" aria-label="Scope"><button aria-pressed="true">All · 26</button><button>MCP Read</button><button>MCP Operator</button><button>Destructive</button></div></div>
+    <div class="tbl-wrap"><table class="tbl tbl--dense">
+      <thead><tr><th>Tool</th><th>What it does</th><th>Arguments</th><th>Scope</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">mirbad_list_nodes</td><td>Lists nodes with state, memory and runtimes</td><td class="mono small">—</td><td><span class="tag">MCP Read</span></td></tr>
+        <tr><td class="mono">mirbad_list_models</td><td>Lists models with placement and state</td><td class="mono small">node?, cursor?</td><td><span class="tag">MCP Read</span></td></tr>
+        <tr><td class="mono">mirbad_get_fleet_health</td><td>Attention items across the fleet</td><td class="mono small">—</td><td><span class="tag">MCP Read</span></td></tr>
+        <tr><td class="mono">mirbad_deploy_model</td><td>Adds a model definition</td><td class="mono small">id, servedName, runtime, node, …</td><td><span class="tag tag--on">MCP Operator</span></td></tr>
+        <tr><td class="mono">mirbad_start_model</td><td>Starts a model, with the memory check</td><td class="mono small">id</td><td><span class="tag tag--on">MCP Operator</span></td></tr>
+        <tr><td class="mono">mirbad_get_model_logs</td><td>Reads the model's container or process log</td><td class="mono small">id, lines?</td><td><span class="tag tag--on">MCP Operator</span></td></tr>
+        <tr><td class="mono">mirbad_delete_model</td><td>Deletes a model and queues file cleanup</td><td class="mono small">id</td><td><span class="tag tag--on">MCP Operator</span> <span class="badge badge--failed" style="height:20px">Destructive</span></td></tr>
+      </tbody>
+    </table></div>
+    <div class="pager">1–7 of 26 · <button class="btn btn--sm">Next {i:chevron-right}</button></div>
+  </section>
+
+  <div class="annos" style="margin-top:16px"><p class="anno"><b>WHY</b> The env-var snippet mixed bash and PowerShell in one block, so Copy copied both (McpSetup.razor:187-193). The key list was read-only with no link to change a key (McpSetup.razor:51-59). The 26-tool table had no filter or pager and made the page long (McpSetup.razor:136-181).</p></div>
+</div>

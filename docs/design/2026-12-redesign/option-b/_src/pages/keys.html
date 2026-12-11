@@ -1,0 +1,98 @@
+<div class="page">
+  <div class="pagehead">
+    <div class="t"><h1>API keys</h1><p>Keys that clients send to MirbadLLM on /v1, /metrics and /mcp. A key is shown once, when it is created.</p></div>
+    <div class="btns"><button class="btn btn--primary" data-dialog="dlg-add">{i:plus}Add key</button></div>
+  </div>
+
+  <section class="band" aria-label="Key state">
+    <div class="tile"><div class="k">Active keys</div><div class="v">4<small>of 5</small></div><div class="d">1 revoked</div></div>
+    <div class="tile"><div class="k">/v1</div><div class="v ok">Required</div><div class="d">since the first Inference key, 3 Nov</div></div>
+    <div class="tile"><div class="k">/mcp</div><div class="v">1<small>key</small></div><div class="d">agent-ops · MCP Operator</div></div>
+    <div class="tile"><div class="k">Last used</div><div class="v">12<small>s ago</small></div><div class="d">laptop-cline</div></div>
+    <div class="next"><div class="k">Worth a look</div><ul>
+      <li>{i:clock}<span><b>grafana</b> has never been used in 21 days. Revoke it if nothing reads /metrics with it.</span><button class="btn btn--sm" data-dialog="dlg-revoke">Revoke…</button></li>
+    </ul></div>
+  </section>
+
+  <div class="stack">
+    <section class="panel">
+      <div class="tbl-tools"><input class="input" type="search" placeholder="Find a key by name or prefix" aria-label="Find a key"><div class="seg" role="group" aria-label="Status"><button aria-pressed="true">Active · 4</button><button>Revoked · 1</button><button>All</button></div></div>
+      <div class="tbl-wrap"><table class="tbl">
+        <thead><tr><th style="min-width:110px">Name</th><th>Scopes</th><th>Key</th><th>Created</th><th>Last used</th><th>Status</th><th class="r">Actions</th></tr></thead>
+        <tbody>
+          <tr><td class="name">laptop-cline</td><td><div class="tags"><span class="tag">Inference</span></div></td><td class="num">ssk_a1b2c3d4…</td><td class="num">2026-11-03</td><td class="num">12 s ago</td><td><span class="st st--ready">{i:state-ready}Active</span></td><td class="r"><div class="btns" style="justify-content:flex-end"><button class="btn btn--sm" data-dialog="dlg-edit">Edit scopes</button><button class="btn btn--sm btn--danger" data-dialog="dlg-revoke">Revoke…</button></div></td></tr>
+          <tr><td class="name">ci-runner</td><td><div class="tags"><span class="tag">Inference</span><span class="tag">Metrics</span></div></td><td class="num">ssk_9f8e7d6c…</td><td class="num">2026-11-12</td><td class="num">3 h ago</td><td><span class="st st--ready">{i:state-ready}Active</span></td><td class="r"><div class="btns" style="justify-content:flex-end"><button class="btn btn--sm" data-dialog="dlg-edit">Edit scopes</button><button class="btn btn--sm btn--danger" data-dialog="dlg-revoke">Revoke…</button></div></td></tr>
+          <tr><td class="name">agent-ops</td><td><div class="tags"><span class="tag tag--on">MCP Operator</span></div></td><td class="num">ssk_5c4b3a2d…</td><td class="num">2026-11-20</td><td class="num">yesterday 18:31</td><td><span class="st st--ready">{i:state-ready}Active</span></td><td class="r"><div class="btns" style="justify-content:flex-end"><button class="btn btn--sm" data-dialog="dlg-edit">Edit scopes</button><button class="btn btn--sm btn--danger" data-dialog="dlg-revoke">Revoke…</button></div></td></tr>
+          <tr><td class="name">grafana</td><td><div class="tags"><span class="tag">Metrics</span></div></td><td class="num">ssk_1e2f3a4b…</td><td class="num">2026-11-19</td><td>Never used <span class="sub">valid; no request has sent it yet</span></td><td><span class="st st--ready">{i:state-ready}Active</span></td><td class="r"><div class="btns" style="justify-content:flex-end"><button class="btn btn--sm" data-dialog="dlg-edit">Edit scopes</button><button class="btn btn--sm btn--danger" data-dialog="dlg-revoke">Revoke…</button></div></td></tr>
+          <tr><td class="name muted">old-laptop</td><td><div class="tags"><span class="tag">Inference</span></div></td><td class="num muted">ssk_77aa88bb…</td><td class="num muted">2026-10-02 10:10</td><td class="num muted">2026-11-02</td><td><span class="st st--idle">{i:state-stopped}Revoked 2026-11-03</span></td><td class="r"><button class="btn btn--sm btn--ghost" data-dialog="dlg-delete">{i:trash}Delete</button></td></tr>
+        </tbody>
+      </table></div>
+      <div class="pager">1–5 of 5 · Rows per page <select class="input" style="width:auto;min-height:28px"><option>25</option><option>50</option><option>All</option></select></div>
+    </section>
+
+    <aside class="stack">
+      <section class="panel">
+        <div class="ph"><h2>What each scope opens</h2></div>
+        <table class="tbl tbl--dense"><tbody>
+          <tr><td class="name">Inference</td><td class="small">Call models on /v1. Also reads /metrics.</td></tr>
+          <tr><td class="name">Metrics</td><td class="small">Read /metrics only.</td></tr>
+          <tr><td class="name">MCP Read</td><td class="small">Look at nodes, models, downloads, jobs and results through /mcp. Cannot change anything.</td></tr>
+          <tr><td class="name">MCP Operator</td><td class="small">MCP Read plus deploy, change, start, stop and delete models, read logs, benchmark and tune.</td></tr>
+        </tbody></table>
+        <div class="pf">The admin password never works on /v1 or /mcp. <a href="mcp.html">Set up an MCP client</a></div>
+      </section>
+      <section class="panel">
+        <div class="ph"><h2>Empty state</h2><span class="note">before the first key</span></div>
+        <div class="pb"><div class="empty">{i:key}<h3>No API keys yet</h3><p>Until the first Inference key exists, anyone who can reach this address can call /v1. Creating one makes a key required from then on, and deleting it later does not reopen the endpoint.</p><button class="btn btn--primary" data-dialog="dlg-add">{i:plus}Add key</button></div></div>
+      </section>
+    </aside>
+  </div>
+
+  <dialog class="dlg" id="dlg-add" aria-labelledby="add-t">
+    <header><h2 id="add-t">Add an API key</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+    <div class="db">
+      <div class="field"><label for="k-name">Name</label><input class="input" id="k-name" value="laptop-cline" aria-invalid="true"><span class="err">{i:state-failed}An active key is already named laptop-cline. Pick another name, or revoke the old key first.</span><span class="hint">Who or what uses it, so you know what breaks when you revoke it.</span></div>
+      <fieldset class="field" style="border:0;padding:0;margin:0"><legend class="lbl" style="margin-bottom:6px">Scopes</legend>
+        <label class="check"><input type="checkbox" checked><span><b>Inference</b> <span class="muted small">Call models on /v1. Also reads /metrics.</span></span></label>
+        <label class="check"><input type="checkbox"><span><b>Metrics</b> <span class="muted small">Read /metrics.</span></span></label>
+        <label class="check"><input type="checkbox"><span><b>MCP Read</b> <span class="muted small">Look at the fleet through /mcp.</span></span></label>
+        <label class="check"><input type="checkbox"><span><b>MCP Operator</b> <span class="muted small">MCP Read plus changes, starts, stops and deletes.</span></span></label>
+      </fieldset>
+      <div class="callout callout--warn">{i:warning}<div class="ct">This is the first key for /v1 and /metrics</div><div class="cb why">From then on every client there needs a key, and deleting this key later does not undo that. Shown only before the first Inference or Metrics key.</div></div>
+    </div>
+    <footer><button class="btn" data-close>Cancel</button><button class="btn btn--primary" data-dialog="dlg-created">Create key</button></footer>
+  </dialog>
+  <dialog class="dlg" id="dlg-created" aria-labelledby="cr-t">
+    <header><h2 id="cr-t">Key created: laptop-2</h2></header>
+    <div class="db">
+      <div class="callout callout--warn">{i:warning}<div class="ct">Copy it now</div><div class="cb why">It is shown once. After you close this window only its prefix ssk_3d9a1f0c… is kept.</div></div>
+      <div class="secret">ssk_3d9a1f0c7b2e4a6d8c0f1e3b5a7d9c2e<button class="btn btn--sm" data-copy style="margin-left:auto">{i:copy}Copy</button></div>
+    </div>
+    <footer><button class="btn btn--primary" data-close>Done, I copied it</button></footer>
+  </dialog>
+  <dialog class="dlg" id="dlg-edit" aria-labelledby="ed-t">
+    <header><h2 id="ed-t">Edit scopes of ci-runner</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+    <div class="db">
+      <label class="check"><input type="checkbox" checked><span><b>Inference</b></span></label>
+      <label class="check"><input type="checkbox" checked><span><b>Metrics</b></span></label>
+      <label class="check"><input type="checkbox"><span><b>MCP Read</b></span></label>
+      <label class="check"><input type="checkbox"><span><b>MCP Operator</b></span></label>
+      <p class="small muted" style="margin:0">The key value stays the same. Clients using it gain what you tick and lose what you untick, on their next request.</p>
+      <div class="callout callout--ok">{i:state-ready}<div class="ct">Example result: Saved. ci-runner now holds Inference and Metrics.</div></div>
+      <div class="callout callout--bad">{i:state-failed}<div class="ct">Example error: ci-runner was revoked meanwhile</div><div class="cb why">Its scopes can no longer change. Create a new key instead.</div><div class="btns"><button class="btn btn--sm" data-dialog="dlg-add">Add key</button></div></div>
+    </div>
+    <footer><span class="left">Save stays off until something changes and at least one scope is ticked.</span><button class="btn" data-close>Cancel</button><button class="btn btn--primary" data-close>Save scopes</button></footer>
+  </dialog>
+  <dialog class="dlg" id="dlg-revoke" aria-labelledby="rv-t">
+    <header><h2 id="rv-t">Revoke grafana?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+    <div class="db"><p style="margin:0">Clients using <span class="mono">ssk_1e2f3a4b…</span> get <b>401 Unauthorized</b> on /metrics right away. This cannot be undone; create a new key to restore access. The revoked key stays in the list until you delete it.</p></div>
+    <footer><button class="btn" data-close>Cancel</button><button class="btn btn--confirm-danger" data-close>Revoke key</button></footer>
+  </dialog>
+  <dialog class="dlg" id="dlg-delete" aria-labelledby="dl-t">
+    <header><h2 id="dl-t">Delete old-laptop?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+    <div class="db"><p style="margin:0">Removes the revoked key ssk_77aa88bb… from the list for good. It already does not work.</p></div>
+    <footer><button class="btn" data-close>Cancel</button><button class="btn btn--confirm-danger" data-close>Delete key</button></footer>
+  </dialog>
+
+  <div class="annos" style="margin-top:16px"><p class="anno"><b>WHY</b> The intro packed four scopes and three endpoints into one paragraph (ApiKeys.razor:11-14); the scope table sits beside the list. "Never" in Last used did not say whether the key works (ApiKeys.razor:73); it now does. The revoked date was stored but not shown (ApiKeys.cs:39). Edit scopes gave no success message (ApiKeys.razor:332-334). The duplicate-name error is shown on the field.</p></div>
+</div>

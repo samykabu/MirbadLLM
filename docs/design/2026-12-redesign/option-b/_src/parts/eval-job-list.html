@@ -1,0 +1,30 @@
+<style>
+  .trials { display: flex; gap: 4px; flex-wrap: wrap; }
+  .trial { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 8px; border-radius: var(--ss-radius-sm); font: 500 12px/1 var(--ss-font-mono); border: 1px solid transparent; white-space: nowrap; text-decoration: none; }
+  .trial .icon { width: 13px; height: 13px; }
+  .trial.ok { background: var(--ss-ready-subtle); color: var(--ss-ready); }
+  .trial.run { background: var(--ss-busy-subtle); color: var(--ss-busy); }
+  .trial.bad { background: var(--ss-failed-subtle); color: var(--ss-failed); }
+  .trial.q { background: var(--ss-sunken); color: var(--ss-text-muted); }
+  .trial.sel { box-shadow: 0 0 0 2px var(--ss-accent); }
+  .trackrow { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; font-size: 12px; }
+  .trackrow .seg-step { padding: 3px 8px; border-radius: var(--ss-radius-sm); background: var(--ss-sunken); color: var(--ss-text-muted); }
+  .trackrow .seg-step.ok { background: var(--ss-ready-subtle); color: var(--ss-ready); }
+  .trackrow .seg-step.bad { background: var(--ss-failed-subtle); color: var(--ss-failed); }
+  .trackrow .seg-step.run { background: var(--ss-busy-subtle); color: var(--ss-busy); }
+</style>
+<aside class="list panel" aria-label="Jobs">
+  <div class="tbl-tools"><input class="input" style="width:100%" type="search" placeholder="Find a job, suite or model" aria-label="Find a job"></div>
+  <ul class="mlist">
+    <li class="grp">Running · 1</li>
+    <li><a href="evidence.html" data-id="running"><span class="n">Invoice suite · 10 Dec 14:05</span><span class="st st--busy">{i:state-starting}Running</span><span class="m"><span>3 deployments · 7 of 15 trials</span><span>about 9 min left</span></span></a></li>
+    <li class="grp">Needs you · 1</li>
+    <li><a href="evidence-failed.html" data-id="failed"><span class="n">Game build suite · 9 Dec 13:00</span><span class="st st--failed">{i:state-failed}Failed</span><span class="m"><span>trial timed out · planner-3b not restored</span></span></a></li>
+    <li class="grp">Finished</li>
+    <li><a href="evidence.html" data-id="inv-6"><span class="n">Invoice suite · 6 Dec 09:30</span><span class="st st--ready">{i:state-ready}Completed</span><span class="m"><span>2 deployments · 12 of 12 · restored, verified</span></span></a></li>
+    <li><a href="evidence.html" data-id="base-4"><span class="n">Technical baseline · 4 Dec 18:15</span><span class="st st--ready">{i:state-ready}Completed</span><span class="m"><span>4 deployments · no scenarios</span></span></a></li>
+    <li><a href="evidence.html" data-id="inv-2"><span class="n">Invoice suite · 2 Dec 10:40</span><span class="st st--idle">{i:state-stopped}Cancelled</span><span class="m"><span>4 of 12 · cancelled by admin</span></span></a></li>
+    <li><a href="evidence.html" data-id="standalone"><span class="n">Standalone records</span><span class="st st--idle">{i:archive}History</span><span class="m"><span>scenario sweeps recorded outside a job</span></span></a></li>
+  </ul>
+  <div class="pf btns"><a class="btn btn--sm btn--primary" href="job-runner.html">{i:play}Run a suite</a><a class="btn btn--sm btn--ghost" style="margin-left:auto" href="reviews.html">Reviews</a></div>
+</aside>

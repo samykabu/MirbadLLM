@@ -1,0 +1,142 @@
+<div class="page">
+  <div class="pagehead">
+    <div class="t"><h1>Run a suite</h1><p>Run the same saved scenarios across deployments, one node at a time. Plan, serving impact and the queued job stay on this screen.</p></div>
+    <div class="btns"><a class="btn" href="scenarios.html">{i:edit}Create or edit scenarios</a><a class="btn btn--ghost" href="evidence.html">Evidence Board</a></div>
+  </div>
+
+  <div class="flow">
+    <nav class="panel" aria-label="Steps">
+      <ol class="steps">
+        <li class="done"><b>What to run</b><span>Invoice suite · scenarios only</span></li>
+        <li class="done"><b>Targets</b><span>3 deployments on 2 nodes</span></li>
+        <li class="cur"><b>Settings</b><span>context, repetitions, memory</span></li>
+        <li><b>Serving impact</b><span>checked per node before queuing</span></li>
+        <li><b>Queue</b><span>runs in the background</span></li>
+      </ol>
+      <div class="pf">Changing an earlier step clears the serving-impact check, so it always matches the plan.</div>
+    </nav>
+
+    <div class="stack">
+      <section class="panel" aria-labelledby="jr-1">
+        <div class="ph"><h2 id="jr-1">1 · What to run</h2><span class="note">done</span><div class="btns"><button class="btn btn--sm btn--ghost">{i:edit}Change</button></div></div>
+        <div class="pb stack" style="gap:12px">
+          <div class="option-cards" data-radio role="radiogroup" aria-label="Workload">
+            <button class="ocard" aria-pressed="true"><b>Scenarios only</b>Your saved scenarios, scored per trial.</button>
+            <button class="ocard" aria-pressed="false"><b>Scenarios and technical baseline</b>Adds throughput and prompt-cache trials per model.</button>
+            <button class="ocard" aria-pressed="false"><b>Technical baseline only</b>No scenarios; throughput, first token, errors.</button>
+          </div>
+          <div class="fields">
+            <div class="field"><label for="jr-suite">Scenario suite</label><select class="input" id="jr-suite"><option>Invoice suite · 3f9a1c2e</option><option>Game build suite · 7b20d4aa</option><option>Choose scenarios by hand</option></select>
+              <span class="hint">1 pinned scenario revision · 4096 context · 5 repetitions. Settings below override it for this run.</span></div>
+            <div class="field"><span class="lbl">Pinned revisions</span>
+              <ul class="small" style="margin:0;padding-left:16px"><li>Extract invoice totals · <span class="mono">a17c03d2</span></li></ul></div>
+          </div>
+          <details class="small"><summary>Choose scenarios by hand and save them as a suite</summary>
+            <div class="fields" style="margin-top:8px">
+              <label class="check"><input type="checkbox" checked> Extract invoice totals · 8 Dec 11:20</label>
+              <label class="check"><input type="checkbox"> Build a browser game · 5 Dec 16:02</label>
+              <label class="check"><input type="checkbox"> Policy answer with citations · 3 Dec 09:40</label>
+              <div class="field"><label for="jr-sname">Suite name</label><input class="input" id="jr-sname" maxlength="90" placeholder="e.g. Invoice suite"><span class="hint">Save needs at least one scenario and a name.</span></div>
+            </div>
+            <button class="btn btn--sm" style="margin-top:8px">Save scenarios and settings as a suite</button>
+          </details>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="jr-2">
+        <div class="ph"><h2 id="jr-2">2 · Targets</h2><span class="note">3 of 4 eligible deployments ticked</span></div>
+        <div class="pb">
+          <div class="grid g3">
+            <fieldset style="border:0;padding:0;margin:0"><legend class="caps-sm">node-a · NVIDIA GB10</legend>
+              <label class="check"><input type="checkbox" checked> example-8b-instruct · vLLM</label><br>
+              <label class="check"><input type="checkbox" checked> example-coder-30b · vLLM</label><br>
+              <label class="check"><input type="checkbox"> example-planner-3b · SGLang</label></fieldset>
+            <fieldset style="border:0;padding:0;margin:0"><legend class="caps-sm">node-c · Apple M2 Max</legend>
+              <label class="check"><input type="checkbox" checked> example-4b-mlx · MLX</label>
+              <p class="muted small" style="margin:4px 0 0">Stopped now: the job starts it for its trials and stops it again.</p></fieldset>
+            <div><div class="caps-sm">Not listed, and why</div>
+              <ul class="small muted" style="margin:4px 0 0;padding-left:16px">
+                <li>example-embed-small: embedding model, cannot answer scenario prompts</li>
+                <li>example-vision-12b: Failed on node-b; <a href="model-failed.html">fix it</a> to include it</li>
+                <li>node-d: pending approval, no models placed</li></ul></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="jr-3">
+        <div class="ph"><h2 id="jr-3">3 · Settings</h2><span class="note">current step</span></div>
+        <div class="pb stack" style="gap:12px">
+          <label class="check"><input type="checkbox"> Use the suite protocol for built-in scenarios <span class="muted small">(3 trials, 4K context; 8K for game; 4K/16K/64K for policy)</span></label>
+          <div class="fields">
+            <div class="field"><label for="jr-ctx">Context windows (tokens)</label><input class="input mono is-invalid" id="jr-ctx" value="4096, 16384, 65k" aria-invalid="true" aria-describedby="jr-ctx-e"><span class="err" id="jr-ctx-e">{i:state-failed}65k is not a number: use 65536</span><span class="hint">Comma-separated. Each must fit the model's context.</span></div>
+            <div class="field"><label for="jr-rep">Repetitions per window</label><div class="unit"><input class="input num" id="jr-rep" type="number" min="1" max="10" value="5" style="width:90px"><span>1 to 10</span></div></div>
+            <div class="field"><span class="lbl">Memory reserve</span><label class="check"><input type="checkbox"> Allow this job to use the node's memory reserve</label><span class="hint">Off: a model that only fits inside the reserve is skipped with a reason.</span></div>
+          </div>
+        </div>
+        <div class="savebar"><span class="muted small">Fix the context windows to continue.</span><div class="btns"><button class="btn btn--primary" aria-disabled="true">Check serving impact{i:chevron-right}</button></div></div>
+      </section>
+
+      <section class="panel" aria-labelledby="jr-4">
+        <div class="ph"><h2 id="jr-4">4 · Serving impact</h2><span class="note">example from the last check, per node</span></div>
+        <div class="pb stack" style="gap:12px">
+          <div class="grid g2">
+            <div class="stack" style="gap:6px"><b>node-a</b>
+              <dl class="kv small"><dt>Serving now</dt><dd>example-8b, coder-30b, planner-3b</dd><dt>Keeps serving</dt><dd>planner-3b (set to keep serving during jobs)</dd><dt>Proposed pauses</dt><dd>example-8b and coder-30b, one at a time while the other is measured</dd><dt>Capacity</dt><dd class="num">38.2 GiB free after reserve</dd></dl></div>
+            <div class="stack" style="gap:6px"><b>node-c</b>
+              <dl class="kv small"><dt>Serving now</dt><dd class="muted">nothing</dd><dt>Keeps serving</dt><dd class="muted">—</dd><dt>Proposed pauses</dt><dd class="muted">none</dd><dt>Capacity</dt><dd class="num">21.5 GiB free after reserve</dd></dl>
+              <div class="callout callout--bad">{i:state-failed}<div class="ct">Blocked: example-4b-mlx needs 6.0 GiB at 64K context on node-c</div><div class="cb why">It fits at 4K and 16K. Remove 65536 from the windows, or untick example-4b-mlx.</div></div></div>
+          </div>
+          <label class="check"><input type="checkbox"> Allow only the listed deployments to pause for this run</label>
+        </div>
+      </section>
+    </div>
+
+    <aside class="result stack">
+      <section class="panel">
+        <div class="ph"><h2>Plan</h2></div>
+        <div class="pb"><dl class="kv">
+          <dt>Suite</dt><dd>Invoice suite</dd>
+          <dt>Workload</dt><dd>Scenarios only</dd>
+          <dt>Targets</dt><dd>3 on node-a, node-c</dd>
+          <dt>Windows</dt><dd class="num">4,096 · 16,384</dd>
+          <dt>Trials</dt><dd class="num">1 scenario × 3 deployments × 2 windows × 5 = 30</dd>
+          <dt>Takes</dt><dd>about 40 min</dd>
+          <dt>Pauses</dt><dd>node-a models one at a time</dd>
+        </dl></div>
+        <div class="savebar"><div class="btns"><button class="btn btn--primary" aria-disabled="true">Queue job</button></div><span class="muted small">Needs the serving-impact check.</span></div>
+      </section>
+      <section class="panel">
+        <div class="ph"><h2>After you queue</h2></div>
+        <div class="pb"><ul class="timeline">
+          <li class="wait">{i:clock}<span>Snapshot what each node serves</span></li>
+          <li class="wait">{i:clock}<span>Run trials, one node at a time</span></li>
+          <li class="wait">{i:clock}<span>Restore the serving set and verify it</span></li>
+          <li class="wait">{i:clock}<span>Results on the Evidence Board as they arrive</span></li>
+        </ul><p class="muted small" style="margin:8px 0 0">You can leave this page; the job and its progress show under Activity.</p></div>
+      </section>
+    </aside>
+  </div>
+
+  <section class="panel" id="recent" style="margin-top:16px" aria-labelledby="jr-recent">
+    <div class="ph"><h2 id="jr-recent">Recent jobs</h2><span class="note">newest first</span></div>
+    <div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>Job</th><th>Evaluation</th><th>Serving restoration</th><th>Targets</th><th class="r">Trials</th><th class="r">Actions</th></tr></thead>
+      <tbody>
+        <tr><td><a class="name" href="evidence.html">Invoice suite · 10 Dec 14:05</a></td><td><span class="st st--busy">{i:state-starting}Running</span></td><td><span class="st st--idle">{i:clock}Pending</span></td><td class="small">node-a: example-8b, coder-30b · node-c: example-4b-mlx</td><td class="r num">7 / 15</td><td class="r"><div class="btns" style="justify-content:flex-end"><a class="btn btn--sm" href="evidence.html">Evidence Board</a><button class="btn btn--sm btn--danger" data-dialog="dlg-cancel">Cancel remaining…</button></div></td></tr>
+        <tr><td><a class="name" href="evidence-failed.html">Game build suite · 9 Dec 13:00</a></td><td><span class="st st--failed">{i:state-failed}Failed</span><span class="sub">trial 4K·2 on coder-30b timed out after 600 s</span></td><td><span class="st st--failed">{i:state-failed}Recovery required</span><span class="sub">planner-3b not Ready within 300 s</span></td><td class="small">node-a: example-8b, coder-30b, planner-3b</td><td class="r num">11 / 15</td><td class="r"><div class="btns" style="justify-content:flex-end"><a class="btn btn--sm" href="evidence-failed.html">Evidence Board</a><a class="btn btn--sm btn--primary" href="evidence-failed.html#recover">Retry restoration</a></div></td></tr>
+        <tr><td><a class="name" href="evidence.html">Invoice suite · 6 Dec 09:30</a></td><td><span class="st st--ready">{i:state-ready}Completed</span></td><td><span class="st st--ready">{i:state-ready}Verified</span></td><td class="small">node-a: example-8b, coder-30b</td><td class="r num">12 / 12</td><td class="r"><a class="btn btn--sm" href="evidence.html">Evidence Board</a></td></tr>
+        <tr><td><a class="name" href="evidence.html">Technical baseline · 4 Dec 18:15</a></td><td><span class="st st--ready">{i:state-ready}Completed</span></td><td><span class="st st--ready">{i:state-ready}No changes</span></td><td class="small">4 deployments on 2 nodes</td><td class="r num">baseline</td><td class="r"><a class="btn btn--sm" href="evidence.html">Evidence Board</a></td></tr>
+        <tr><td><a class="name" href="evidence.html">Invoice suite · 2 Dec 10:40</a></td><td><span class="st st--idle">{i:state-stopped}Cancelled</span><span class="sub">cancelled by admin after 4 trials</span></td><td><span class="st st--ready">{i:state-ready}Verified</span></td><td class="small">node-a: example-8b</td><td class="r num">4 / 12</td><td class="r"><a class="btn btn--sm" href="evidence.html">Evidence Board</a></td></tr>
+      </tbody>
+    </table></div>
+    <div class="pager">1–5 of 23 <button class="btn btn--sm btn--ghost btn--icon" aria-label="Next page">{i:chevron-right}</button></div>
+  </section>
+
+  <dialog class="dlg" id="dlg-cancel" aria-labelledby="dlg-cancel-t">
+    <header><h2 id="dlg-cancel-t">Cancel the remaining trials of Invoice suite?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+    <div class="db"><p style="margin:0">7 trials are done and stay recorded. The 8 trials not yet run are skipped. Then the serving set is restored: example-8b and coder-30b start again on node-a, which takes about 3 min.</p></div>
+    <footer><button class="btn" data-close autofocus>Keep running</button><button class="btn btn--confirm-danger" data-close>Cancel remaining trials</button></footer>
+  </dialog>
+
+  <div class="annos" style="margin-top:16px"><p class="anno"><b>WHY</b> One flow from plan to queued job. A bad context value is a field error; today it reaches the user as a raw .NET FormatException (BenchmarkJobs.razor:198, :250). The empty target list explains which models are missing and why (BenchmarkJobs.razor:49-58; JR-03). Disabled buttons say why (JR-06). Job history is paged instead of an unbounded list (BenchmarkJobs.razor:102-120; JR-01), the target line is labelled (:108) and Cancel asks first (:111-114).</p></div>
+</div>

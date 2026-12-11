@@ -1,0 +1,135 @@
+<style>
+  .doc { max-width: 1280px; }
+  .doc h2.big { font-size: 20px; margin: 32px 0 10px; }
+  .doc p.lead { font-size: 15px; max-width: 110ch; }
+  .sitemap { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+  .sitemap .panel .pb { padding: 12px 14px; }
+  .sitemap ul { list-style: none; margin: 0; padding: 0; font-size: 13px; }
+  .sitemap li { padding: 3px 0; }
+  .sitemap li.sub { padding-left: 14px; color: var(--ss-text-muted); }
+  .sitemap h3 { display: flex; gap: 6px; align-items: center; margin-bottom: 4px; }
+  .sitemap .q { font-size: 12px; color: var(--ss-text-muted); margin-bottom: 8px; }
+  .pat { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--ss-border); }
+  .pat > div:first-child h3 { margin-bottom: 4px; }
+  .pat > div:first-child p { font-size: 12px; color: var(--ss-text-muted); }
+  .minibar { display: flex; align-items: center; gap: 14px; padding: 8px 12px; border: 1px solid var(--ss-border); border-radius: var(--ss-radius); background: var(--ss-panel); font-size: 13px; flex-wrap: wrap; }
+  .minibar b { font-weight: 600; }
+  @media (max-width: 1100px) { .sitemap { grid-template-columns: repeat(2, minmax(0, 1fr)); } .pat { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 640px) { .sitemap { grid-template-columns: minmax(0, 1fr); } }
+</style>
+<div class="page doc">
+  <div class="pagehead"><div class="t"><h1>Option B · Console</h1><p>A redesign of the whole MirbadLLM console, organised around what the operator is doing.</p></div>
+    <div class="btns"><a class="btn" href="coverage.html">Coverage table</a><a class="btn" href="changes.md">Functional changes (changes.md)</a><a class="btn btn--primary" href="overview.html">Open the console</a></div></div>
+
+  <p class="lead">Today the console grew one page at a time. Twelve rail entries in four groups, seven routes that the menu cannot reach, and the same model shown in three places with three sets of numbers. When something fails, the reason sits in a tooltip, a collapsed block or a raw exception.</p>
+  <p class="lead">Option B starts from the job the operator came to do. The top bar names four goals: <b>Serve</b> (put models on the fleet and use them), <b>Evaluate</b> (measure and compare them), <b>Operate</b> (keep nodes, services and backups healthy) and <b>Access</b> (let clients in). <b>Overview</b> sits before them and shows the whole fleet live. Each goal opens on a screen that answers two questions before anything else: what is the state, and what should I do now. Work that has steps runs as one guided flow on one screen, with the plan, the progress and the result side by side. An <b>activity panel</b> on every page lists what needs the operator, what is running and what finished, each with its next action. A <b>command palette</b> (Ctrl K) reaches any model, node, page or action by name.</p>
+  <p class="lead">Identity stays as it is: the cube mark, graphite and amber, Plus Jakarta Sans, Inter and Azeret Mono, light and dark. <a href="theme.css">theme.css</a> copies the token values from <code>wwwroot/app.css</code>, and <a href="console.css">console.css</a> holds one component per job.</p>
+
+  <h2 class="big">Navigation model</h2>
+  <div class="minibar" aria-label="Top bar, schematic">
+    <b>MirbadLLM</b><span>Overview</span><span>Serve <span class="tag">1</span></span><span>Evaluate <span class="tag">1</span></span><span>Operate <span class="tag">2</span></span><span>Access</span>
+    <span style="margin-left:auto" class="muted">Ready 3/6 · Nodes 3/4</span><span class="chip">{i:search}Find… <kbd>Ctrl K</kbd></span><span class="chip">{i:activity}Activity 4</span><span class="muted">Help · Theme · Account</span>
+  </div>
+  <div class="grid g3" style="margin-top:12px">
+    <div class="panel"><div class="pb"><h3>Two levels, always visible</h3><p class="small muted" style="margin:6px 0 0">The goal bar (48 px) and the goal's own pages (40 px line tabs) stay on screen. There is no hidden rail and no third level, except tabs inside one object (a model or a node).</p></div></div>
+    <div class="panel"><div class="pb"><h3>Objects open beside their list</h3><p class="small muted" style="margin:6px 0 0">A model, a node, a job or a scenario opens in a wide panel next to a narrow list. Switching objects is one click and the list keeps its place. The full table is one click back.</p></div></div>
+    <div class="panel"><div class="pb"><h3>Counts carry meaning</h3><p class="small muted" style="margin:6px 0 0">A count on a goal is the number of items there that need the operator, in the state colour. The activity panel lists the same items with their next action.</p></div></div>
+  </div>
+
+  <h2 class="big">Sitemap</h2>
+  <div class="sitemap">
+    <section class="panel"><div class="pb"><h3>{i:dashboard}Overview</h3><div class="q">How is the fleet doing right now?</div><ul>
+      <li><a href="overview.html">Fleet now</a> (today /, /monitoring)</li>
+      <li><a href="system-states.html">System messages</a> (banners, reconnect, tour, shortcuts)</li></ul></div></section>
+    <section class="panel"><div class="pb"><h3>{i:layers}Serve</h3><div class="q">Which models run, and how do I add or use one?</div><ul>
+      <li><a href="serve.html">Models</a></li>
+      <li class="sub"><a href="model.html">Overview</a> · <a href="model-failed.html">failed</a></li>
+      <li class="sub"><a href="model-settings.html">Settings, every runtime</a></li>
+      <li class="sub"><a href="model-logs.html">Logs</a></li>
+      <li class="sub"><a href="model-benchmark.html">Benchmark</a> · <a href="model-tune.html">Tune</a></li>
+      <li><a href="model-new.html">Add model</a> (flow)</li>
+      <li><a href="install.html">Install from recipe</a> (flow)</li>
+      <li><a href="chat.html">Playground</a></li></ul></div></section>
+    <section class="panel"><div class="pb"><h3>{i:gauge}Evaluate</h3><div class="q">How good and how fast is each model?</div><ul>
+      <li><a href="evaluate.html">Evaluate</a> (home)</li>
+      <li><a href="job-runner.html">Run a suite</a> (flow)</li>
+      <li><a href="evidence.html">Evidence Board</a> · <a href="evidence-failed.html">failed job</a></li>
+      <li><a href="benchmark-library.html">Results library</a></li>
+      <li><a href="scenarios.html">Scenarios</a></li>
+      <li><a href="reviews.html">Reviews</a></li>
+      <li><a href="saved-runs.html">Saved runs</a></li>
+      <li><a href="almanac.html">Publishing</a></li></ul></div></section>
+    <section class="panel"><div class="pb"><h3>{i:nodes}Operate</h3><div class="q">Are the machines, services and backups healthy?</div><ul>
+      <li><a href="operate.html">Nodes</a></li>
+      <li class="sub"><a href="node.html">Node: Overview, GPUs, Services, Operations, Settings</a></li>
+      <li><a href="add-node.html">Add node</a> (flow)</li>
+      <li><a href="services.html">Services</a></li>
+      <li><a href="backup.html">Backups</a></li>
+      <li><a href="restore.html">Restore</a> (flow)</li>
+      <li><a href="releases.html">Releases</a></li></ul></div></section>
+    <section class="panel"><div class="pb"><h3>{i:key}Access</h3><div class="q">How do clients and agents reach the models?</div><ul>
+      <li><a href="access.html">Connect</a></li>
+      <li><a href="keys.html">API keys</a> (inbound)</li>
+      <li><a href="tokens.html">Tokens</a> (outbound)</li>
+      <li><a href="mcp.html">MCP</a></li></ul>
+      <h3 style="margin-top:12px">{i:user}Account and system</h3><ul>
+      <li><a href="profile.html">Admin profile</a></li><li><a href="login.html">Sign in</a></li>
+      <li><a href="error.html">Error</a> · <a href="not-found.html">Not found</a></li></ul></div></section>
+  </div>
+
+  <h2 class="big">One pattern per job</h2>
+  <p class="muted" style="max-width:80ch">Every screen is built from these. Where the current product has two versions of one thing (two tab styles, bare paragraphs next to panels, inline confirms next to dialogs), option B keeps one.</p>
+
+  <div class="pat"><div><h3>Page header</h3><p>Title, one-line purpose, actions on the right. One primary action per view.</p></div>
+    <div class="pagehead" style="margin:0"><div class="t"><h1 style="font-size:20px">Models</h1><p>Every model on the fleet, where it runs and what it is doing.</p></div><div class="btns"><button class="btn">{i:download}Install from recipe</button><button class="btn btn--primary">{i:plus}Add model</button></div></div></div>
+
+  <div class="pat"><div><h3>State band</h3><p>The first thing on every goal home: measured state as tiles, then "Do next" with one button per item.</p></div>
+    <div class="band" style="margin:0"><div class="tile"><div class="k">Ready</div><div class="v ok">3<small>of 6</small></div><div class="d">serving on /v1</div></div><div class="tile"><div class="k">Failed</div><div class="v bad">1</div><div class="d">vision-12b</div></div><div class="tile"><div class="k">Free</div><div class="v">38.2<small>GiB</small></div><div class="d">node-a</div></div>
+      <div class="next"><div class="k">Do next</div><ul><li class="bad">{i:state-failed}<span>vision-12b did not fit on GPU 1</span><button class="btn btn--sm">Fix</button></li></ul></div></div></div>
+
+  <div class="pat"><div><h3>Status</h3><p>Icon, word and tint, never colour alone. Full badge in headers, compact in tables. "—" for a missing value.</p></div>
+    <div class="row"><span class="badge badge--ready">{i:state-ready}Ready</span><span class="badge badge--busy">{i:state-starting}Starting 1:42</span><span class="badge badge--failed">{i:state-failed}Failed</span><span class="badge badge--idle">{i:state-stopped}Stopped</span><span class="st st--busy">{i:warning}Degraded</span><span class="st st--idle">{i:state-stopped}Pending approval</span><span class="num">—</span></div></div>
+
+  <div class="pat"><div><h3>Failure</h3><p>What failed, why, and the next action as buttons. No raw exception without a cause line above it.</p></div>
+    <div class="callout callout--bad">{i:state-failed}<div class="ct">vision-12b failed to start on node-b: CUDA out of memory on GPU 1</div><div class="cb why">Needs 9.6 GiB, 1.4 GiB free after the reserve. node-a has 38.2 GiB free.</div><div class="btns"><button class="btn btn--sm">Move to node-a</button><button class="btn btn--sm btn--ghost">Logs</button></div></div></div>
+
+  <div class="pat"><div><h3>Empty, loading, error</h3><p>Empty says what goes here and how to add it. Loading keeps the layout. Error uses the failure pattern.</p></div>
+    <div class="grid g3"><div class="empty">{i:key}<h3>No API keys yet</h3><p>Until the first key exists, anyone who can reach this host can call /v1.</p><button class="btn btn--primary btn--sm">{i:plus}Add key</button></div>
+      <div class="panel"><div class="pb stack" style="gap:10px"><span class="skel" style="width:60%"></span><span class="skel"></span><span class="skel" style="width:80%"></span><span class="skel" style="width:40%"></span></div></div>
+      <div class="callout callout--bad">{i:wifi-off}<div class="ct">Could not read the nodes</div><div class="cb why">The node registry did not answer within 5 s.</div><div class="btns"><button class="btn btn--sm">Retry</button></div></div></div></div>
+
+  <div class="pat"><div><h3>Tables</h3><p>One table style: caps column heads, group rows, numbers right-aligned in mono, row actions at the end, meanings in the footer.</p></div>
+    <div class="panel"><table class="tbl"><thead><tr><th>Model</th><th>State</th><th class="r">Budget</th><th class="r">Tok/s</th><th class="r">Actions</th></tr></thead><tbody><tr class="group"><td colspan="5">Running · 1</td></tr><tr><td><span class="name">example-8b-instruct</span><span class="sub">node-a · vLLM</span></td><td><span class="st st--ready">{i:state-ready}Ready</span></td><td class="r num">24.0 GiB</td><td class="r num">48.2</td><td class="r"><button class="btn btn--sm">{i:stop}Stop</button></td></tr></tbody></table></div></div>
+
+  <div class="pat"><div><h3>Forms</h3><p>Sections with a short intro on the left and fields on the right; help text visible under each field; a save bar that appears only when something changed.</p></div>
+    <div class="panel"><div class="fsec"><div class="intro"><h2>Memory and context</h2><p>Checked against free memory before the model starts.</p></div><div class="fields"><div class="field"><label>Memory budget</label><div class="unit"><input class="input mono" value="24.0"><span>GiB</span></div><span class="hint">Weights 16.1 + runtime 7.0 + KV cache.</span></div><div class="field"><label>Context per request</label><input class="input mono is-invalid" value="262144"><span class="err">{i:state-failed}Needs 31.4 GiB: raise the budget or lower the context.</span></div></div></div>
+      <div class="savebar" style="position:static"><span class="muted small">2 unsaved changes · restart needed</span><div class="btns"><button class="btn btn--ghost">Discard</button><button class="btn">Save</button><button class="btn btn--primary">Save and restart</button></div></div></div></div>
+
+  <div class="pat"><div><h3>Guided flow</h3><p>Install a model, add a node, run a suite, restore a backup: steps on the left, the current step in the middle, plan and progress on the right.</p></div>
+    <div class="panel"><ol class="steps" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr))"><li class="done"><b>Details</b><span>node-d</span></li><li class="done"><b>Join command</b><span>Linux</span></li><li class="done"><b>Wait</b><span>enrolled</span></li><li class="cur"><b>Approve</b><span>check the key</span></li></ol></div></div>
+
+  <div class="pat"><div><h3>Dialog and side panel</h3><p>Dialogs only to confirm or for a short form. Destructive confirms use the red fill and say what is lost. Side panels hold reading material and stay non-modal.</p></div>
+    <div class="row"><button class="btn" data-dialog="demo-dlg">Open a confirm dialog</button><button class="btn" data-drawer="activity">Open the activity panel</button><button class="btn" data-palette>Open the command palette</button></div></div>
+
+  <h2 class="big">Where the direction bends</h2>
+  <div class="grid g2">
+    <div class="panel"><div class="pb"><h3>Big objects get a wide panel, not a drawer</h3><p class="small" style="margin:6px 0 0">The model editor has more than 80 fields across seven runtimes, and a node has five tabs. A drawer would hide them in a narrow column. Here the list narrows to 380 px and the object takes the rest of the width, with its own tabs. Reading-only detail (a trial, a run, an Overview readout) does use a side drawer.</p></div></div>
+    <div class="panel"><div class="pb"><h3>Benchmark and Tune live with the model</h3><p class="small" style="margin:6px 0 0">They measure one model, so they stay as tabs of the model in Serve. The Evaluate home lists every model's latest run and winner and links into those tabs, so Evaluate still answers "how good is each model" from one screen.</p></div></div>
+    <div class="panel"><div class="pb"><h3>Overview keeps its live panels</h3><p class="small" style="margin:6px 0 0">The Command Deck is already status-first. It keeps the signal chart, service level, leaderboard and node panels, loses the duplicated counters and Next cards, and its "Do next" list comes from the same source as the activity panel.</p></div></div>
+    <div class="panel"><div class="pb"><h3>Phones</h3><p class="small" style="margin:6px 0 0">Below 960 px the goal labels shrink to icons, the list stacks above the detail and flows stack their columns. Below 640 px controls rise to 44 px. Every screen holds at 400 px wide.</p></div></div>
+  </div>
+
+  <h2 class="big">How to read these files</h2>
+  <ul class="small" style="max-width:90ch">
+    <li>Every screen opens from disk. The menu, the activity panel ({i:activity}, or <kbd>.</kbd>), the palette (<kbd>Ctrl K</kbd>) and the theme toggle work on every page.</li>
+    <li>Help menu → "Show design notes" reveals a short note on each screen: what changed and the current code location it fixes.</li>
+    <li>Sample data is invented and neutral (node-a to node-d, "example-8b"). Numbers are consistent across screens.</li>
+    <li>The screens are generated: fragments live in <code>_src/pages/</code>, the shared menu in <code>_src/build.py</code>. Run <code>python _src/build.py</code> after editing a fragment; it also checks every internal link.</li>
+  </ul>
+
+  <dialog class="dlg" id="demo-dlg" aria-labelledby="demo-dlg-t">
+    <header><h2 id="demo-dlg-t">Revoke laptop-cline?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+    <div class="db"><p>Clients that use <code>ssk_a1b2c3d4…</code> get <b>401 Unauthorized</b> on /v1 and /metrics immediately. This cannot be undone; create a new key to restore access.</p></div>
+    <footer><button class="btn" data-close>Cancel</button><button class="btn btn--confirm-danger" data-close>Revoke key</button></footer>
+  </dialog>
+</div>

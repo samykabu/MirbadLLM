@@ -1,0 +1,194 @@
+<!-- page: Playground | serve | chat | lock | -->
+<style>
+/* Playground only: the transcript is a two-column list (who, what said) and takes the height left; the composer keeps its own height */
+.pg-log { row-gap: 14px; align-content: start; }
+.pg-log dd { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; max-width: 92ch; }
+.pg-log dd > .callout { align-self: stretch; }
+.card > .pg-compose { flex: none; }
+.pg-compose textarea { flex: 1; min-height: 56px; }
+.pg-range { width: 100%; }
+</style>
+<script>addEventListener("load", function () { document.querySelectorAll("[role=log]").forEach(function (e) { e.scrollTop = e.scrollHeight; }); });</script>
+<div class="page">
+  <div class="pagehead">
+    <h1>Playground</h1>
+    <span class="stamp">sent through /v1</span>
+    <div class="aid"><b>Review aid · state</b>
+      <div class="seg" data-seg="pst" role="group" aria-label="Screen state">
+        <button data-pane="chat" aria-pressed="true">Replied</button><button data-pane="streaming">Replying</button><button data-pane="failed">Reply failed</button><button data-pane="images">Images</button><button data-pane="became">Became Ready</button><button data-pane="empty">New chat</button><button data-pane="noready">No Ready model</button>
+      </div></div>
+    <div class="btns">
+      <a class="btn" href="access.html">{i:plug}Use it from a client</a>
+      <button class="btn" type="button" data-dialog="dlg-newchat" data-pane-of="pst" data-value="chat streaming failed images became">{i:plus}New chat…</button>
+      <span class="row" data-pane-of="pst" data-value="empty noready" hidden><span class="why-off" id="why-new">the chat is empty</span><button class="btn" type="button" disabled aria-describedby="why-new">{i:plus}New chat…</button></span>
+    </div>
+  </div>
+
+  <div class="g g--fill">
+    <!-- the picker: every model, with why it can or cannot be chosen -->
+    <section class="card s3" aria-label="Model">
+      <div class="ch"><h2>Model</h2><span class="note" data-pane-of="pst" data-value="chat streaming failed empty">2 of 6 can chat now</span><span class="note" data-pane-of="pst" data-value="images" hidden>shown with vision-12b Ready on node-a</span><span class="note" data-pane-of="pst" data-value="became" hidden>3 of 6 can chat now</span><span class="note" data-pane-of="pst" data-value="noready" hidden>0 of 6 can chat now</span></div>
+      <div class="cb scroll">
+        <div class="callout callout--ok" role="status" data-pane-of="pst" data-value="became" hidden>{i:state-ready}<div class="ct">example-planner-3b is Ready</div><div class="cb why">Added to the list 4 s ago, without a reload. Your chat stays on example-8b-instruct.</div></div>
+        <div class="option-cards" style="--n:1" data-radio role="group" aria-label="Ready chat models" data-pane-of="pst" data-value="chat streaming failed empty became">
+          <button class="ocard" type="button" aria-pressed="true"><b>example-8b-instruct</b><span>node-a · vLLM · text only</span><span>48.2 tok/s now, all its clients</span></button>
+          <button class="ocard" type="button" aria-pressed="false"><b>example-coder-30b</b><span>node-a · vLLM · text only</span><span>61.7 tok/s now, all its clients</span></button>
+          <button class="ocard" type="button" aria-pressed="false" data-pane-of="pst" data-value="became" hidden><b>example-planner-3b <span class="tag">new</span></b><span>node-a · SGLang · text only</span><span>no requests yet</span></button>
+        </div>
+        <div class="option-cards" style="--n:1" data-radio role="group" aria-label="Ready chat models" data-pane-of="pst" data-value="images" hidden>
+          <button class="ocard" type="button" aria-pressed="true"><b>example-vision-12b</b><span>node-a · llama.cpp · text and images</span><span>22.4 tok/s now, all its clients</span></button>
+          <button class="ocard" type="button" aria-pressed="false"><b>example-8b-instruct</b><span>node-a · vLLM · text only</span><span>48.2 tok/s now, all its clients</span></button>
+        </div>
+        <div class="empty" data-pane-of="pst" data-value="noready" hidden>{i:chat}<h3>No model can chat now</h3><p>1 model is Ready and cannot chat (below). Start a chat model; vLLM takes 2–5 min, llama.cpp and MLX take seconds.</p><div class="btns"><a class="btn btn--sm btn--primary" href="serve.html">Go to Models</a></div></div>
+        <table class="tbl">
+          <tbody>
+            <tr class="group"><td colspan="2">Ready, cannot chat · 1</td></tr>
+            <tr><td><a class="name" href="model.html">example-embed-small</a><span class="sub">embedding model, takes no chat</span></td><td class="act"><a class="btn btn--sm" href="access.html">Connect</a></td></tr>
+            <tr class="group" data-pane-of="pst" data-value="chat streaming failed empty"><td colspan="2">Not Ready · 3</td></tr>
+            <tr class="group" data-pane-of="pst" data-value="became images" hidden><td colspan="2">Not Ready · 2</td></tr>
+            <tr class="group" data-pane-of="pst" data-value="noready" hidden><td colspan="2">Not Ready · 5</td></tr>
+            <tr data-pane-of="pst" data-value="chat streaming failed images empty noready"><td><a class="name" href="model.html">example-planner-3b</a><span class="sub"><span class="st st--busy">{i:state-starting}Starting 1:42</span></span></td><td class="act"><a class="btn btn--sm" href="model-logs.html">Log</a></td></tr>
+            <tr data-pane-of="pst" data-value="chat streaming failed empty became noready"><td><a class="name" href="model-failed.html">example-vision-12b</a><span class="sub"><span class="st st--failed">{i:state-failed}Failed</span> · out of memory</span></td><td class="act"><a class="btn btn--sm" href="model-failed.html#fix">Fix</a></td></tr>
+            <tr><td><a class="name" href="model.html">example-4b-mlx</a><span class="sub"><span class="st st--idle">{i:state-stopped}Stopped</span> · start it to chat</span></td><td class="act"><a class="btn btn--sm" href="serve.html">Start</a></td></tr>
+            <tr data-pane-of="pst" data-value="noready" hidden><td><a class="name" href="model.html">example-8b-instruct</a><span class="sub"><span class="st st--idle">{i:state-stopped}Stopped</span> · since 14:02</span></td><td class="act"><a class="btn btn--sm" href="serve.html">Start</a></td></tr>
+            <tr data-pane-of="pst" data-value="noready" hidden><td><a class="name" href="model.html">example-coder-30b</a><span class="sub"><span class="st st--busy">{i:state-stopping}Stopping 0:12</span></span></td><td class="act"><a class="btn btn--sm" href="model.html">Open</a></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="cf"><span>Live list. Speed is the model's total for all clients; each reply shows its own.</span></div>
+    </section>
+
+    <!-- the conversation -->
+    <section class="card s6" aria-label="Conversation">
+      <div class="ch"><h2>Conversation</h2>
+        <span class="note" data-pane-of="pst" data-value="chat failed became">4 messages · kept until New chat</span>
+        <span class="note" data-pane-of="pst" data-value="streaming" hidden>replying…</span>
+        <span class="note" data-pane-of="pst" data-value="images" hidden>2 messages · kept until New chat</span>
+        <span class="note" data-pane-of="pst" data-value="empty noready" hidden>empty</span></div>
+
+      <div class="cb scroll" role="log" aria-label="Conversation" tabindex="0" data-pane-of="pst" data-value="chat streaming failed became">
+        <dl class="kv pg-log">
+          <dt>You</dt>
+          <dd><span>Write a Python function that returns the median of a list.</span></dd>
+          <dt>example-8b-instruct</dt>
+          <dd>
+            <button class="btn btn--sm btn--ghost" type="button" data-toggle aria-pressed="true">Reasoning · 214 tokens</button>
+            <span class="small muted">The list may be empty; sort a copy, then take the middle element or the mean of the two middle ones.</span>
+            <span>Here is a version that does not change the input:</span>
+<pre class="log">def median(values):
+    if not values:
+        raise ValueError("median of empty list")
+    s = sorted(values)
+    mid = len(s) // 2
+    return s[mid] if len(s) % 2 else (s[mid - 1] + s[mid]) / 2</pre>
+            <span class="row row--wrap"><span class="small muted">first token 312 ms · 42.5 tok/s · prompt 25 / completion 180 tok · finish: stop</span><button class="btn btn--sm btn--ghost" type="button" data-toast="Reply copied">{i:copy}Copy</button><button class="btn btn--sm btn--ghost" type="button" data-toast="Asking example-8b-instruct again for this message. The first reply is replaced when the new one ends.">{i:refresh}Regenerate</button></span>
+          </dd>
+          <dt>You</dt>
+          <dd><span>Now explain the time complexity in detail, with examples for each case.</span></dd>
+
+          <!-- the last reply, by state -->
+          <dt data-pane-of="pst" data-value="chat became">example-8b-instruct</dt>
+          <dd data-pane-of="pst" data-value="chat became">
+            <span>Sorting dominates: O(n log n) time for the copy and the sort, O(n) extra memory. Picking the middle is O(1). For a list of 1,000 values</span>
+            <span class="st st--idle">{i:stop}Stopped by you</span>
+            <span class="row row--wrap"><span class="small muted">first token 298 ms · 44.1 tok/s · prompt 231 / completion 64 tok · finish: stopped</span><button class="btn btn--sm btn--ghost" type="button" data-toast="Reply copied">{i:copy}Copy</button><button class="btn btn--sm btn--ghost" type="button" data-toast="Asking example-8b-instruct again for this message.">{i:refresh}Regenerate</button></span>
+          </dd>
+          <dt data-pane-of="pst" data-value="streaming" hidden>example-8b-instruct</dt>
+          <dd data-pane-of="pst" data-value="streaming" hidden aria-busy="true">
+            <span>Sorting dominates: O(n log n) time for the copy and the sort, O(n) extra</span>
+            <span class="st st--busy">{i:state-starting}Replying</span>
+            <span class="small muted">first token 298 ms · 44.1 tok/s so far · prompt 231 / completion 19 tok · finish: …</span>
+          </dd>
+          <dt data-pane-of="pst" data-value="failed" hidden>example-8b-instruct</dt>
+          <dd data-pane-of="pst" data-value="failed" hidden>
+            <div class="callout callout--bad" role="alert">{i:state-failed}<div class="ct">example-8b-instruct did not reply: node-a has paused the API for a job</div><div class="cb why">The job "Invoice suite · 10 Dec 14:05" holds node-a and has 8 of 15 trials left; until it ends every model there answers 503. Your message is kept. Nothing was generated.</div><div class="btns"><button class="btn btn--sm" type="button" data-toast="Sent again to example-8b-instruct.">{i:refresh}Retry</button><a class="btn btn--sm" href="evidence.html">See the job</a></div></div>
+            <span class="small muted">first token — · — tok/s · prompt — / completion — tok · finish: —</span>
+          </dd>
+        </dl>
+      </div>
+
+      <div class="cb scroll" role="log" aria-label="Conversation with images" tabindex="0" data-pane-of="pst" data-value="images" hidden>
+        <dl class="kv pg-log">
+          <dt>You</dt>
+          <dd><span class="tags"><span class="tag">chart-q3.png · 312 KB</span></span><span>What does this chart show?</span></dd>
+          <dt>example-vision-12b</dt>
+          <dd><span>A bar chart of monthly requests, rising from about 40,000 in July to 61,000 in September.</span>
+            <span class="row row--wrap"><span class="small muted">first token 840 ms · 22.4 tok/s · prompt 1,312 / completion 31 tok · finish: stop</span><button class="btn btn--sm btn--ghost" type="button" data-toast="Reply copied">{i:copy}Copy</button><button class="btn btn--sm btn--ghost" type="button" data-toast="Asking example-vision-12b again for this message.">{i:refresh}Regenerate</button></span></dd>
+        </dl>
+      </div>
+
+      <div class="cb" data-pane-of="pst" data-value="empty" hidden>
+        <div class="empty">{i:compass}<h3>Check a model before you hand it out</h3><p>Messages go to the chosen model through the router, exactly as an API client's would. Use it to see that a model answers, to compare speed (first-token time and tokens per second under each reply) or to try a system prompt.</p>
+          <p><b>A first prompt:</b> "In three sentences, say which model you are and what you are good at."</p>
+          <div class="btns"><button class="btn btn--sm" type="button" data-toast="Put in the message box: In three sentences, say which model you are and what you are good at.">{i:edit}Use this prompt</button></div></div>
+      </div>
+      <div class="cb" data-pane-of="pst" data-value="noready" hidden>
+        <div class="empty">{i:chat}<h3>No model is Ready for chat</h3><p>The Playground sends messages to a Ready chat model through the router. example-embed-small is Ready and takes no chat messages. Start a chat model on Models; it appears in the list on the left as soon as it is Ready.</p>
+          <div class="btns"><a class="btn btn--sm btn--primary" href="serve.html">Go to Models</a></div></div>
+      </div>
+
+      <!-- composer -->
+      <div class="cb pg-compose">
+        <div class="row row--wrap" data-pane-of="pst" data-value="images" hidden aria-label="Images to send">
+          <span class="tags"><span class="tag">scan-1.png · 1.2 MB</span><span class="tag">scan-2.png · 1.1 MB</span><span class="tag">scan-3.png · 0.9 MB</span><span class="tag">scan-4.png · 1.4 MB</span></span>
+          <button class="btn btn--sm btn--ghost" type="button" data-toast="scan-4.png removed. 3 images attached.">{i:close}Remove last</button><span class="small muted">4 of 4 images · each has its own remove button in the product</span></div>
+        <div class="callout callout--warn" role="alert" data-pane-of="pst" data-value="images" hidden>{i:warning}<div class="ct">2 of 6 files were not attached</div><div class="cb why">scan-5.png: a message takes up to 4 images. photo.tiff (11.2 MB): only PNG, JPEG, WebP or GIF up to 8 MB can be sent. The 4 above are attached.</div></div>
+        <div class="row">
+          <button class="btn" type="button" data-pane-of="pst" data-value="images" hidden data-toast="Opens the file picker: PNG, JPEG, WebP or GIF, up to 4 images of 8 MB each.">{i:upload}Image</button>
+          <span class="stack" data-pane-of="pst" data-value="chat streaming failed became empty noready"><button class="btn" type="button" disabled aria-describedby="why-img">{i:upload}Image</button></span>
+          <textarea class="input" rows="2" aria-label="Message" placeholder="Message example-8b-instruct" data-pane-of="pst" data-value="chat streaming failed became empty"></textarea>
+          <textarea class="input" rows="2" aria-label="Message" data-pane-of="pst" data-value="images" hidden>Read the totals from these four scans.</textarea>
+          <textarea class="input" rows="2" aria-label="Message" placeholder="Message" disabled aria-describedby="why-send-none" data-pane-of="pst" data-value="noready" hidden></textarea>
+          <button class="btn btn--primary" type="button" disabled aria-describedby="why-send" data-pane-of="pst" data-value="chat failed became empty">{i:send}Send</button>
+          <button class="btn btn--primary" type="button" data-pane-of="pst" data-value="images" hidden data-toast="Sent to example-vision-12b with 4 images.">{i:send}Send</button>
+          <button class="btn" type="button" data-pane-of="pst" data-value="streaming" hidden data-toast="Stopped. The reply keeps what arrived and is marked Stopped by you.">{i:stop}Stop</button>
+          <button class="btn btn--primary" type="button" disabled aria-describedby="why-send-none" data-pane-of="pst" data-value="noready" hidden>{i:send}Send</button>
+        </div>
+      </div>
+      <div class="cf">
+        <span>Enter sends · Shift+Enter adds a line</span>
+        <span class="why-off" id="why-send" data-pane-of="pst" data-value="chat failed became empty">Type a message to send.</span>
+        <span class="why-off" id="why-send-none" data-pane-of="pst" data-value="noready" hidden>Send needs a Ready chat model; none is Ready.</span>
+        <span class="why-off" id="why-img" data-pane-of="pst" data-value="chat streaming failed became empty noready">No images: text-only model</span>
+        <span data-pane-of="pst" data-value="images" hidden>This model reads images: up to 4, 8 MB each.</span>
+      </div>
+    </section>
+
+    <!-- settings, always visible -->
+    <section class="card s3" aria-label="Settings">
+      <div class="ch"><h2>Settings</h2><span class="note">sent with every message</span></div>
+      <div class="cb">
+        <div class="fields" style="--n:1">
+          <div class="field"><label for="pg-temp">Temperature <small>0.70</small></label>
+            <input class="pg-range" id="pg-temp" type="range" min="0" max="2" step="0.05" value="0.7">
+            <span class="hint">0 to 2. At 0 the model repeats its likeliest answer.</span></div>
+          <div class="field"><label for="pg-max">Max tokens</label>
+            <input class="input input--num" id="pg-max" type="number" min="1" max="32768" value="1024" inputmode="numeric">
+            <span class="hint">1 to 32,768, the context of the chosen model.</span></div>
+          <div class="field"><span class="lbl">Thinking</span>
+            <button class="switch" type="button" role="switch" aria-checked="true"><i></i>Ask the model to reason first</button></div>
+          <div class="field"><label for="pg-effort">Reasoning effort</label>
+            <select class="input" id="pg-effort"><option>Model default (medium)</option><option>low</option><option>medium</option><option>high</option></select>
+            <span class="hint">Offered while Thinking is on and the model has a default effort.</span></div>
+          <div class="field"><label for="pg-sys">System prompt <small>optional</small></label>
+            <textarea class="input" id="pg-sys" rows="4" placeholder="Optional instructions sent before every message">You answer briefly and show code when asked.</textarea></div>
+        </div>
+      </div>
+      <div class="cf"><span>Settings and the chosen model stay when you start a new chat.</span></div>
+    </section>
+  </div>
+
+  <div class="annos">
+    <p class="anno"><b>FROM B</b> B put the picker and the settings in one side panel of a page 1,470 px tall and printed the other states as three panels under it. Here the page is exactly one window: the model list left, the conversation in the middle with the composer fixed at its bottom, the settings right, and only the transcript scrolls. The picker is a list, so every model is on screen with the reason it can or cannot be chosen; B's select showed that only after a click. The transcript is a two-column list (who, what was said) on the kit's grid in place of B's bubbles. The review aid replaces B's stacked state panels: replying with Stop, reply failed, images with the limit reached, a model that became Ready, an empty chat with the first prompt, and no Ready chat model.</p>
+    <p class="anno"><b>FIXES</b> MO-23, D-27 a Ready embedding model is listed under "Ready, cannot chat" with the reason, and the empty state says "No model is Ready for chat". D-01 a link that names a model that cannot chat lands on this list with that model marked, and no other model is chosen in its place. MO-24 the live speed says whose it is. MO-25 a model that becomes Ready joins the list without a reload. MO-26, XC-03 New chat asks first, also on the n key, and the conversation is kept when you leave the page. MO-27, XC-11 the chat fills the height the shell leaves (lock layout); the settings are always visible. D-03 picking more files than the limit keeps the first four and names the rest. XC-05 a failed reply names the model, the cause and the next step. XC-06 Send and Image say why they are off. XC-02 the page is called Playground everywhere.</p>
+  </div>
+</div>
+
+<dialog class="dlg" id="dlg-newchat" aria-labelledby="dlg-newchat-t">
+  <header><h2 id="dlg-newchat-t">Start a new chat?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+  <div class="db">
+    <p>The 4 messages of this conversation are cleared and cannot be brought back. A reply that is still arriving is stopped.</p>
+    <p class="muted small">The chosen model and the settings stay. The <kbd>n</kbd> key opens this question too; it no longer clears the chat by itself.</p>
+  </div>
+  <footer><button class="btn" data-close>Keep this chat</button><button class="btn btn--confirm-danger" data-toast="New chat started. The model and the settings are unchanged.">Clear and start new</button></footer>
+</dialog>

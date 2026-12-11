@@ -1,0 +1,299 @@
+<style>
+/* node detail: four-step progress used by the agent update panel */
+.prog4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; list-style: none; margin: 0; padding: 0; }
+.prog4 li { font-size: 12px; padding-top: 8px; border-top: 3px solid var(--ss-sunken); color: var(--ss-text-muted); }
+.prog4 li.done { border-color: var(--ss-ready); color: var(--ss-text); }
+.prog4 li.cur { border-color: var(--ss-accent); color: var(--ss-text); font-weight: 600; }
+.reasons { margin: 0; padding-left: 18px; font-size: 13px; }
+</style>
+<div class="page">
+  <div class="split">
+    {inc:op-node-list|node-b}
+    <section class="detail panel" aria-label="node-b">
+      <div class="dh">
+        <h1 class="mono" style="font-size:22px">node-b</h1>
+        <span class="idline"><span class="muted">office PC</span><span class="badge badge--busy">{i:warning}Degraded</span><span class="muted small">last report 3 s ago</span></span>
+        <div class="btns">
+          <button class="btn" data-dialog="dlg-drain">{i:pause}Drain…</button>
+          <button class="btn" data-dialog="dlg-rotate">{i:refresh}Rotate certificate…</button>
+          <button class="btn" data-dialog="dlg-repair">{i:key}Re-pair…</button>
+          <div class="menu"><button class="btn btn--icon" aria-label="More node actions" aria-expanded="false">{i:more}</button>
+            <div class="pop"><a href="services.html">{i:server}Open in Services</a><button disabled>{i:close}Reject · only for pending nodes</button><hr><button class="danger-item" data-dialog="dlg-revoke">{i:trash}Revoke…</button></div></div>
+        </div>
+      </div>
+      <div class="dchips">
+        <span class="chip"><i>OS</i><b>Windows 11 Pro · x64</b></span>
+        <span class="chip"><i>GPUs</i><b>2 × RTX 4060 Ti 16 GiB</b></span>
+        <span class="chip"><i>runtime</i><b>llama.cpp b6512 (process)</b></span>
+        <span class="chip"><i>agent</i><b>0.9.2</b></span>
+        <span class="chip"><i>address</i><b>https://192.0.2.22:9443</b></span>
+      </div>
+      <div class="pb" style="padding:10px 16px 0">
+        <div class="callout callout--warn">{i:warning}<div class="ct">Degraded for 2 reasons</div>
+          <div class="cb"><ul class="reasons"><li>Agent outdated: runs 0.9.2, this master ships 0.9.4. <a href="#t-overview">Update below</a>.</li><li>GPU 1 is 91 % used by processes outside MirbadLLM (Ollama 4.2 GiB, ComfyUI 1.6 GiB). <a href="#t-services">See services</a>.</li></ul></div></div>
+      </div>
+
+      <div class="tabs" role="tablist" data-tabs data-hash aria-label="Node sections">
+        <button role="tab" aria-selected="true" aria-controls="t-overview">Overview</button>
+        <button role="tab" aria-selected="false" aria-controls="t-gpus">GPUs <span class="cnt">2</span></button>
+        <button role="tab" aria-selected="false" aria-controls="t-services">Services <span class="cnt">4</span></button>
+        <button role="tab" aria-selected="false" aria-controls="t-operations">Operations <span class="cnt">1 open</span></button>
+        <button role="tab" aria-selected="false" aria-controls="t-settings">Settings</button>
+      </div>
+
+      <!-- ===== Overview ===== -->
+      <div class="dbody tabpane" id="t-overview" role="tabpanel">
+        <div class="grid g-main">
+          <div class="stack">
+            <section class="panel" aria-labelledby="upd-t">
+              <div class="ph"><h2 id="upd-t">Agent update</h2><span class="note mono">0.9.2 → 0.9.4</span><div class="btns"><button class="btn btn--sm btn--primary">{i:download}Update now</button></div></div>
+              <div class="pb stack" style="gap:12px">
+                <ol class="prog4" aria-label="Update steps"><li class="cur">1 · Download bundle</li><li>2 · Install</li><li>3 · Reconnect</li><li>4 · Build verified</li></ol>
+                <p class="small muted" style="margin:0">node-b disconnects for about 20 s while its agent restarts. Running models keep serving; the Degraded warning for the build clears when the agent reports 0.9.4. The GPU warning stays until GPU 1 has room.</p>
+                <div class="grid g2">
+                  <div><div class="caps-sm" style="margin-bottom:6px">What changes in 0.9.4</div>
+                    <ul class="small" style="margin:0;padding-left:18px"><li><b class="c2">Added</b> Per-GPU reserve read from the master's node settings</li><li><b class="c2">Fixed</b> Windows services with spaces in their name could not be stopped</li><li><b class="c1">Changed</b> llama.cpp version list includes the install manifest hash</li></ul></div>
+                  <div><div class="caps-sm" style="margin-bottom:6px">Update by hand (when Update now is refused)</div>
+                    <div class="codebox"><pre class="log">irm https://192.0.2.10:8080/agent/windows-x64 -OutFile agent.zip
+# SHA-256 3f9c…a11e
+.\install-agent.ps1 -Update agent.zip</pre><button class="btn btn--sm" data-copy>{i:copy}Copy</button></div></div>
+                </div>
+              </div>
+            </section>
+
+            <section class="panel" aria-labelledby="hr-t">
+              <div class="ph"><h2 id="hr-t">Headroom</h2><span class="note">per GPU: what a new model can still get, after each GPU's reserve</span></div>
+              <div class="pb stack" style="gap:14px">
+                <div><div class="row small" style="justify-content:space-between"><b>GPU 0 · RTX 4060 Ti · 16.0 GiB</b><span><b class="num">5.1 GiB</b> can go to a new model (free 6.1 minus the 1.0 reserve)</span></div>
+                  <div class="meter meter--lg" style="margin-top:6px"><i style="width:56%"></i><i class="other" style="width:6%"></i><i class="reserve" style="width:6%"></i></div></div>
+                <div><div class="row small" style="justify-content:space-between"><b>GPU 1 · RTX 4060 Ti · 16.0 GiB</b><span><b class="num">1.4 GiB</b> can go to a new model (free 2.4 minus the 1.0 reserve)</span></div>
+                  <div class="meter meter--lg" style="margin-top:6px"><i class="other" style="width:85%"></i><i class="reserve" style="width:6%"></i></div></div>
+                <div><div class="row small" style="justify-content:space-between"><b>Host RAM · 64.0 GiB</b><span><b class="num">27.6 GiB</b> free after the 8.0 reserve</span></div>
+                  <div class="meter meter--lg" style="margin-top:6px"><i style="width:4%"></i><i class="other" style="width:40%"></i><i class="reserve" style="width:12%"></i></div></div>
+                <div class="legend"><span><i></i>MirbadLLM models</span><span><i class="sw-other"></i>Other processes</span><span><i class="sw-reserve"></i>Reserve (inside free)</span><span><i class="sw-free"></i>Free</span></div>
+              </div>
+            </section>
+
+            <section class="panel" aria-labelledby="mod-t">
+              <div class="ph"><h2 id="mod-t">Models on this node</h2><span class="note">1 Ready · 2 placed</span></div>
+              <div class="pb pb--flush"><table class="tbl">
+                <thead><tr><th>Served name</th><th>State</th><th>Runtime</th><th class="r">Budget</th><th>GPUs</th></tr></thead>
+                <tbody>
+                  <tr><td><a class="name" href="model.html">example-embed-small</a><span class="sub">embed-small</span></td><td><span class="st st--ready">{i:state-ready}Ready</span></td><td>llama.cpp</td><td class="r num">2.5 GiB<span class="sub">measured at start 2.2</span></td><td class="num">0</td></tr>
+                  <tr><td><a class="name" href="model-failed.html">example-vision-12b</a><span class="sub">vision-12b</span></td><td><span class="st st--failed">{i:state-failed}Failed</span><span class="sub">CUDA out of memory on GPU 1: needs 9.6 GiB, 1.4 free</span></td><td>llama.cpp</td><td class="r num">9.6 GiB</td><td class="num">1</td></tr>
+                </tbody></table></div>
+            </section>
+          </div>
+
+          <div class="stack">
+            <section class="panel" aria-labelledby="att-t">
+              <div class="ph"><h2 id="att-t">Attention</h2><span class="note">2 items</span></div>
+              <div class="pb stack" style="gap:10px">
+                <div class="callout callout--warn">{i:warning}<div class="ct">Agent from an older build</div><div class="cb why">0.9.2 lacks the per-GPU reserve fix. Use Update now in Agent update; Update by hand is shown next to it.</div></div>
+                <div class="callout callout--warn">{i:warning}<div class="ct">GPU 1 is used outside MirbadLLM</div>
+                  <div class="cb why"><ol style="margin:4px 0 0;padding-left:18px"><li>Open Services and find what holds GPU 1 (Ollama, 4.2 GiB).</li><li>Stop it, or turn its autostart off so it stays stopped.</li><li>Start vision-12b again, or move it to GPU 0.</li></ol></div>
+                  <div class="btns"><a class="btn btn--sm" href="#t-services">Open services</a></div></div>
+              </div>
+            </section>
+            <section class="panel" aria-labelledby="glance-t">
+              <div class="ph"><h2 id="glance-t">At a glance</h2><div class="btns"><a class="btn btn--sm btn--ghost" href="#t-settings">All facts</a></div></div>
+              <div class="pb"><dl class="kv">
+                <dt>CPU</dt><dd>Intel Core i7-13700 · 24 logical cores</dd>
+                <dt>Memory</dt><dd>Discrete · 64.0 GiB RAM</dd>
+                <dt>Clock</dt><dd>In step with the master (under 1 s apart)</dd>
+                <dt>Cache</dt><dd class="mono">D:\models · 412 GiB free</dd>
+                <dt>Certificate</dt><dd>Expires 2026-12-31 (in 21 days) · renews on its own</dd>
+                <dt>Downloads</dt><dd>1 running · <a href="#t-operations">see Operations</a></dd>
+              </dl></div>
+            </section>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== GPUs ===== -->
+      <div class="dbody tabpane" id="t-gpus" role="tabpanel" hidden>
+        <section class="panel">
+          <div class="ph"><h2>GPUs</h2><span class="note">read every 5 s from nvidia-smi</span></div>
+          <div class="pb pb--flush"><table class="tbl">
+            <thead><tr><th>GPU</th><th class="r">VRAM total</th><th class="r">Used</th><th class="r">Free</th><th class="r">Reserve</th><th class="r">Utilization</th><th class="r">Temp</th><th class="r">Power</th><th>Models</th></tr></thead>
+            <tbody>
+              <tr><td><b>0 · NVIDIA GeForce RTX 4060 Ti</b><span class="sub mono">GPU-6a1f…e902 · compute 8.9 · driver 581.15</span></td><td class="r num">16.0 GiB</td><td class="r num">9.9 GiB</td><td class="r num">6.1 GiB</td><td class="r num">1.0 GiB</td><td class="r num">34 %</td><td class="r num">63 °C</td><td class="r num">71 W</td><td>embed-small</td></tr>
+              <tr><td><b>1 · NVIDIA GeForce RTX 4060 Ti</b><span class="sub mono">GPU-0c77…41bd · compute 8.9 · driver 581.15</span></td><td class="r num">16.0 GiB</td><td class="r num">13.6 GiB</td><td class="r num">2.4 GiB</td><td class="r num">1.0 GiB</td><td class="r num">88 %</td><td class="r num">74 °C</td><td class="r num">139 W</td><td><span class="st st--failed">{i:state-failed}vision-12b failed</span></td></tr>
+            </tbody></table></div>
+          <div class="pf">Reserve is kept free for other work and set per GPU in Settings. On a unified-memory node (node-a, node-c) this table shows one GPU row with "Shares host memory" in the memory columns; its memory is under Headroom on Overview. Apple GPUs report utilisation through IOKit; temperature and power are not reported there.</div>
+        </section>
+        <div class="statesgrid" style="margin-top:16px">
+          <div class="panel pb"><span class="statelabel">No GPU reported yet</span><div class="empty" style="padding:16px">{i:clock}<p>node-d has not reported its GPUs yet. They appear here within 5 s of approval.</p></div></div>
+          <div class="panel pb"><span class="statelabel">CPU only</span><div class="empty" style="padding:16px">{i:server}<p>This node has no supported GPU. Its models run on the CPU and use host RAM.</p></div></div>
+        </div>
+      </div>
+
+      <!-- ===== Services ===== -->
+      <div class="dbody tabpane" id="t-services" role="tabpanel" hidden>
+        {inc:op-services}
+      </div>
+
+      <!-- ===== Operations ===== -->
+      <div class="dbody tabpane stack" id="t-operations" role="tabpanel" hidden>
+        <section class="panel">
+          <div class="ph"><h2>Running now</h2><span class="note">1 open</span></div>
+          <div class="pb pb--flush"><table class="tbl">
+            <thead><tr><th>Operation</th><th>Target</th><th>State</th><th>Stage</th><th>Running for</th></tr></thead>
+            <tbody><tr><td><b>Download checkpoint</b><span class="sub mono">op 7c2e19</span></td><td class="mono">Example-Vision-12B-GGUF</td><td><span class="st st--busy">{i:state-starting}Running</span></td><td>Fetching files · 3.2 of 7.6 GB</td><td class="num">4 min 10 s</td></tr></tbody></table></div>
+          <div class="pf">No benchmark or tuning job is running on node-b. When one runs it shows here with its phase, time left and a link to the job.</div>
+        </section>
+        <section class="panel">
+          <div class="ph"><h2>Downloads</h2><span class="note">1 running · 1 paused</span></div>
+          <div class="pb pb--flush"><table class="tbl">
+            <thead><tr><th>Folder</th><th>State</th><th>Progress</th><th class="r">Actions</th></tr></thead>
+            <tbody>
+              <tr><td class="mono">example-vision-12b-gguf<span class="sub">owner/Example-Vision-12B-GGUF · Q4_K_M</span></td><td><span class="st st--busy">{i:download}Downloading</span></td><td><div class="memline"><div class="meter" style="width:160px"><i style="width:42%"></i></div><span class="num">3.2 of 7.6 GB · 12 MB/s</span></div></td><td class="r"><button class="btn btn--sm btn--danger">Cancel</button></td></tr>
+              <tr><td class="mono">gated-example-3b<span class="sub">owner/Gated-Example-3B</span></td><td><span class="st st--failed">{i:pause}Paused</span><span class="sub">Hugging Face refused the token (401): it was deleted or expired.</span></td><td><span class="num">0.4 of 6.1 GB</span></td><td class="r"><div class="btns" style="justify-content:flex-end"><select class="input" style="width:160px" aria-label="Token"><option>hf-personal (…k3Qz)</option></select><button class="btn btn--sm">Resume with token</button></div></td></tr>
+            </tbody></table></div>
+        </section>
+        <section class="panel">
+          <div class="ph"><h2>Unused model files</h2><span class="note">scanned 2 min ago · 3 folders no model refers to · 41.8 GiB</span><div class="btns"><button class="btn btn--sm">{i:refresh}Scan again</button><button class="btn btn--sm btn--danger" data-dialog="dlg-cleanup">{i:trash}Delete 2 selected…</button></div></div>
+          <div class="pb pb--flush"><table class="tbl tbl--dense">
+            <thead><tr><th></th><th>Folder</th><th class="r">Size</th><th>Last used by</th></tr></thead>
+            <tbody>
+              <tr><td><input type="checkbox" checked aria-label="Select"></td><td class="mono">D:\models\old-example-7b</td><td class="r num">14.2 GiB</td><td class="small muted">model deleted 2026-11-02</td></tr>
+              <tr><td><input type="checkbox" checked aria-label="Select"></td><td class="mono">D:\models\example-7b-q8</td><td class="r num">8.1 GiB</td><td class="small muted">never registered</td></tr>
+              <tr><td><input type="checkbox" aria-label="Select"></td><td class="mono">D:\models\scratch-gguf</td><td class="r num">19.5 GiB</td><td class="small muted">never registered</td></tr>
+            </tbody></table></div>
+        </section>
+        <section class="panel">
+          <div class="ph"><h2>Recent commands</h2><span class="note">audit log · last 200 lines for node-b</span><div class="btns"><button class="btn btn--sm btn--ghost" data-dialog="dlg-clear">Clear this list…</button></div></div>
+          <div class="pb pb--flush"><table class="tbl tbl--dense">
+            <thead><tr><th>Command</th><th>Result</th><th>When</th><th>Who</th><th>Detail</th></tr></thead>
+            <tbody>
+              <tr><td>Start model<span class="sub mono">vision-12b</span></td><td><span class="st st--failed">{i:state-failed}Failed</span></td><td>4 min ago<span class="sub mono">2026-12-10 14:02:11</span></td><td>Admin (session 1a2b3c)</td><td class="small">CUDA out of memory on GPU 1 <span class="mono muted">(gpu-oom)</span></td></tr>
+              <tr><td>Download checkpoint<span class="sub mono">example-vision-12b-gguf</span></td><td><span class="st st--ready">{i:state-ready}Accepted</span></td><td>5 min ago<span class="sub mono">2026-12-10 14:01:30</span></td><td>Admin (session 1a2b3c)</td><td class="small">—</td></tr>
+              <tr><td>Update agent<span class="sub mono">node-b</span></td><td><span class="st st--failed">{i:state-failed}Refused</span></td><td>2 h ago<span class="sub mono">2026-12-10 12:10:47</span></td><td>System (automatic agent updates)</td><td class="small">Automatic updates are off <span class="mono muted">(auto-update-off)</span></td></tr>
+              <tr><td>Rotate certificate<span class="sub mono">node-b</span></td><td><span class="st st--ready">{i:state-ready}Succeeded</span></td><td>12 d ago<span class="sub mono">2026-11-28 03:00:02</span></td><td>System (certificate renewal)</td><td class="small">New expiry 2026-12-31</td></tr>
+              <tr><td>Stop model<span class="sub mono">embed-small</span></td><td><span class="st st--ready">{i:state-ready}Succeeded</span></td><td>12 d ago<span class="sub mono">2026-11-28 02:58:40</span></td><td>API key agent-ops from 192.0.2.10</td><td class="small">—</td></tr>
+            </tbody></table></div>
+          <div class="pager">1–5 of 87 <button class="btn btn--sm btn--ghost">Next</button></div>
+        </section>
+      </div>
+
+      <!-- ===== Settings ===== -->
+      <div class="dbody tabpane" id="t-settings" role="tabpanel" hidden>
+        <div class="form">
+          <nav class="secnav" aria-label="Settings sections">
+            <a href="#s-general" aria-current="true">General</a><a href="#s-cert">Agent certificate</a><a href="#s-ca">CA rotation</a><a href="#s-hw">Hardware and agent</a><a href="#danger">Revoke</a>
+          </nav>
+          <div class="panel">
+            <section class="fsec" id="s-general"><div class="intro"><h2>Identity</h2><p>How this node is named in lists. The id <code>node-b</code> cannot change.</p></div>
+              <div class="fields"><div class="field"><label for="g-name">Display name</label><input class="input" id="g-name" value="office PC"><span class="hint">Empty = the node id. Up to 100 characters.</span></div>
+                <div class="field"><label for="g-lab">Labels</label><input class="input mono" id="g-lab" value="gpu-small office"><span class="hint">Separated by spaces.</span></div></div></section>
+            <section class="fsec"><div class="intro"><h2>Network</h2><p>Where the master reaches the agent.</p></div>
+              <div class="fields"><div class="field"><label for="g-addr">Agent address</label><input class="input mono" id="g-addr" value="https://192.0.2.22:9443"></div>
+                <div class="field"><label for="g-alt">Other addresses</label><textarea class="input mono" id="g-alt" rows="2">https://office-pc.lan:9443</textarea><span class="hint">One per line, tried in order when the address fails.</span></div></div></section>
+            <section class="fsec"><div class="intro"><h2>Memory</h2><p>Kept free for other work. A model that would cut into a reserve is refused at start unless you confirm.</p></div>
+              <div class="fields">
+                <div class="field"><label for="g-ram">Host RAM reserve (GiB)</label><input class="input num" id="g-ram" value="8"><span class="hint">0 for none.</span></div>
+                <div class="field"><label for="g-g0">GPU 0 reserve (GiB)</label><input class="input num" id="g-g0" value="1"><span class="hint">RTX 4060 Ti. Empty = no reserve.</span></div>
+                <div class="field"><label for="g-g1">GPU 1 reserve (GiB)</label><input class="input num" id="g-g1" value="1"><span class="hint">RTX 4060 Ti. Empty = no reserve.</span></div>
+                <div class="field"><label for="g-cs">Concurrent starts</label><input class="input num" id="g-cs" value="2"><span class="err" style="color:var(--ss-busy)">{i:warning}Saved with the node but not applied yet: the agent still uses its own <code>Agent:MaxConcurrentStarts</code> (1).</span></div>
+              </div></section>
+            <section class="fsec"><div class="intro"><h2>Images</h2><p>Container images this node uses when a model does not name one. An approved digest pins the image.</p></div>
+              <div class="fields">
+                <div class="field"><label for="g-vi">Default vLLM image</label><input class="input mono" id="g-vi" placeholder="Empty = the master's default"></div>
+                <div class="field"><label for="g-vd">Approved vLLM image digest</label><input class="input mono is-invalid" id="g-vd" value="sha256:4f1e9c"><span class="err">{i:state-failed}A digest is <code>sha256:</code> and 64 hex digits; this one has 6.</span></div>
+                <div class="field"><label for="g-li">Default llama.cpp image</label><input class="input mono" id="g-li" placeholder="Empty = the master's default"><span class="hint">Used only when llama.cpp runs as a container on this node.</span></div>
+                <div class="field"><label for="g-ld">Approved llama.cpp image digest</label><input class="input mono" id="g-ld" placeholder="sha256:…"><span class="hint"><code>sha256:</code> and 64 hex digits.</span></div>
+              </div></section>
+            <section class="fsec" id="s-cert"><div class="intro"><h2>Agent certificate</h2><p>The master renews it on its own 14 days before expiry. Rotate by hand after a suspected key leak; re-pair when the node's key is lost.</p></div>
+              <div><dl class="kv kv--2">
+                <dt>Expires</dt><dd>2026-12-31 (in 21 days)</dd><dt>Renewal due</dt><dd>2026-12-17</dd>
+                <dt>Key fingerprint</dt><dd class="mono">SHA256:Lq8v…0aZk</dd><dt>Pending key</dt><dd>—</dd>
+                <dt>Rotation</dt><dd>Last rotation committed</dd><dt>Rotation id</dt><dd class="mono">rot-41c9</dd>
+                <dt>Last step</dt><dd>2026-11-28 03:00</dd><dt>Last error</dt><dd>—</dd></dl>
+                <div class="btns" style="margin-top:10px"><button class="btn btn--sm" data-dialog="dlg-rotate">{i:refresh}Rotate certificate…</button><button class="btn btn--sm" data-dialog="dlg-repair">{i:key}Re-pair (rekey)…</button></div></div></section>
+            <section class="fsec" id="s-ca"><div class="intro"><h2>CA rotation</h2><p>Replaces the master's certificate authority across the fleet.</p></div>
+              <div><dl class="kv kv--2"><dt>Rotation</dt><dd>ca-2026-10 · Closed</dd><dt>Started</dt><dd>2026-10-04 09:12</dd><dt>This node</dt><dd>Trusts the new CA; certificate rotated</dd><dt>Last error</dt><dd>—</dd></dl>
+                <div class="callout callout--warn" style="margin-top:10px">{i:warning}<div class="ct">Backups made before 2026-10-04 hold the old CA key</div><div class="cb why">Delete them in Backups so the old key cannot be restored.</div><div class="btns"><a class="btn btn--sm" href="backup.html">Open backups</a></div></div></div></section>
+            <section class="fsec" id="s-hw"><div class="intro"><h2>Hardware and agent</h2><p>As the agent reported it 3 s ago.</p></div>
+              <dl class="kv kv--2">
+                <dt>Address</dt><dd class="mono">https://192.0.2.22:9443</dd><dt>Other addresses</dt><dd class="mono">https://office-pc.lan:9443</dd>
+                <dt>Operating system</dt><dd>Windows 11 Pro 24H2 · x64</dd><dt>CPU</dt><dd>Intel Core i7-13700 · 24 logical cores</dd>
+                <dt>Memory</dt><dd>Discrete · 64.0 GiB RAM</dd><dt>GPUs</dt><dd>2 × NVIDIA GeForce RTX 4060 Ti 16 GiB</dd>
+                <dt>Runtimes</dt><dd>llama.cpp (process); vLLM, SGLang need a Linux agent in WSL2</dd><dt>llama.cpp versions</dt><dd class="mono">b6512 · CUDA 12.8 · default; b6390 · not verified, launches refused</dd>
+                <dt>Clock</dt><dd>In step with the master (under 1 s apart)</dd><dt>Cache</dt><dd class="mono">D:\models · 412 GiB free</dd>
+                <dt>UID</dt><dd class="mono">5d0c8e1a-77b2-4f0e-9c1d-2b6f3a9e0c41</dd><dt>Agent version</dt><dd class="mono">0.9.2+3f1a9c2 · master is 0.9.4: <a href="#t-overview">update</a></dd>
+                <dt>Protocol</dt><dd>protocol 1 (agent 1–2)</dd>
+              </dl></section>
+            <section class="fsec" id="danger"><div class="intro"><h2>Revoke</h2><p>The only destructive action on this page.</p></div>
+              <div class="danger"><div class="t"><b>Revoke node-b</b>The agent keeps running, but the master stops talking to it, and the id <code>node-b</code> can never be used again. 2 models placed there become unplaced.</div><button class="btn btn--danger" data-dialog="dlg-revoke">{i:trash}Revoke…</button></div></section>
+            <div class="savebar"><span class="small"><b>2 unsaved changes</b> · Concurrent starts, Approved vLLM image digest</span><div class="btns"><button class="btn btn--ghost">Discard changes</button><button class="btn btn--primary" disabled>Save · fix the digest first</button></div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <dialog class="dlg" id="dlg-drain" aria-labelledby="dlg-drain-t">
+    <header><h2 id="dlg-drain-t">Drain node-b?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+    <div class="db"><p>No new model starts or placements go to node-b. <b>embed-small</b> keeps serving until you stop or move it. Undrain from the same menu.</p></div>
+    <footer><button class="btn" data-close>Cancel</button><button class="btn btn--primary" data-close>Drain</button></footer>
+  </dialog>
+  <dialog class="dlg" id="dlg-rotate" aria-labelledby="dlg-rotate-t">
+    <header><h2 id="dlg-rotate-t">Rotate the certificate of node-b?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+    <div class="db">
+      <p>The agent makes a new key, the master signs it, and the old certificate stops working. Current certificate expires 2026-12-31.</p>
+      <ul class="timeline"><li class="ok">{i:state-ready}<span>CSR received</span><span class="t">14:06:02</span></li><li class="run">{i:state-starting}<span>Signing and sending the new certificate</span><span class="t">now</span></li><li class="wait">{i:clock}<span>Agent confirms, old certificate retired</span><span class="t">next</span></li></ul>
+      <p class="small muted" style="margin:0">If it stops part way, it resumes from the last step on its own. Closing this window does not cancel it.</p>
+    </div>
+    <footer><button class="btn" data-close>Close</button><button class="btn btn--primary" disabled>Rotating…</button></footer>
+  </dialog>
+  <dialog class="dlg dlg--wide" id="dlg-repair" aria-labelledby="dlg-repair-t">
+    <header><h2 id="dlg-repair-t">Re-pair node-b</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+    <div class="db">
+      <div class="flow flow--2">
+        <ol class="steps"><li class="done"><b>Token lifetime</b><span>1 hour</span></li><li class="cur"><b>Run the rekey command</b><span>on node-b</span></li></ol>
+        <div class="stack" style="gap:10px">
+          <p style="margin:0">Use this when node-b lost its key. It keeps its approval and its models; Windows models keep running while the agent restarts.</p>
+          <div class="seg" role="group" aria-label="Operating system"><button aria-pressed="false">Linux</button><button aria-pressed="true">Windows</button><button aria-pressed="false">macOS</button></div>
+          <div class="codebox"><pre class="log">.\install-agent.ps1 -Rekey -Enroll https://192.0.2.10:8080/enroll -CaHash sha256:9e1b…77fa
+# Paste the rekey token when asked</pre><button class="btn btn--sm" data-copy>{i:copy}Copy</button></div>
+          <div class="secret">rk_4Fq…(shown once)…Zt8 <button class="btn btn--sm" data-copy style="margin-left:auto">{i:copy}Copy token</button></div>
+          <dl class="kv small"><dt>Node uid</dt><dd class="mono">5d0c8e1a-…-2b6f3a9e0c41</dd><dt>Expires</dt><dd>2026-12-10 15:06 UTC (in 59 min)</dd></dl>
+        </div>
+      </div>
+    </div>
+    <footer><span class="left">Needs admin login. The token stops working after one use or at expiry.</span><button class="btn" data-close>Close</button><button class="btn btn--primary" data-close>Done</button></footer>
+  </dialog>
+  <dialog class="dlg" id="dlg-revoke" aria-labelledby="dlg-revoke-t">
+    <header><h2 id="dlg-revoke-t">Revoke node-b?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+    <div class="db">
+      <p>2 models placed there become unplaced and stop serving: <b>embed-small</b> (Ready) and <b>vision-12b</b> (Failed). The id node-b can never be used again.</p>
+      <label class="check"><input type="checkbox" checked> Stop and unplace embed-small and vision-12b (required)</label>
+      <p class="small muted" style="margin:0">While the revoke runs, node-b is drained. If the master refuses the revoke, the drain is lifted again.</p>
+      <div class="field"><label for="rv-id">Type <code>node-b</code> to confirm</label><input class="input mono" id="rv-id" autocomplete="off"></div>
+    </div>
+    <footer><button class="btn" data-close>Cancel</button><button class="btn btn--confirm-danger" disabled>Revoke node-b</button></footer>
+  </dialog>
+  <dialog class="dlg" id="dlg-cleanup" aria-labelledby="dlg-cleanup-t">
+    <header><h2 id="dlg-cleanup-t">Delete 2 folders on node-b?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+    <div class="db">
+      <ul style="margin:0;padding-left:18px" class="mono small"><li>D:\models\old-example-7b · 14.2 GiB</li><li>D:\models\example-7b-q8 · 8.1 GiB</li></ul>
+      <p style="margin:0">No model refers to these folders. Deleting frees 22.3 GiB and cannot be undone. Progress shows under Running now and in Activity.</p>
+      <div class="field"><label for="cl-id">Type <code>node-b</code> to confirm</label><input class="input mono" id="cl-id" autocomplete="off"></div>
+    </div>
+    <footer><button class="btn" data-close>Cancel</button><button class="btn btn--confirm-danger" disabled>Delete 2 folders</button></footer>
+  </dialog>
+  <dialog class="dlg" id="dlg-clear" aria-labelledby="dlg-clear-t">
+    <header><h2 id="dlg-clear-t">Clear the recent commands of node-b?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+    <div class="db"><p>This empties the list on this page. The audit log on the master keeps every entry.</p></div>
+    <footer><button class="btn" data-close>Cancel</button><button class="btn btn--primary" data-close>Clear the list</button></footer>
+  </dialog>
+
+  <section class="statesgrid" id="states" style="margin-top:16px" aria-label="Other states of this screen">
+    <div class="panel"><div class="pb"><span class="statelabel">Reading the node</span><div class="stack" style="gap:8px"><span class="skel" style="width:40%"></span><span class="skel"></span><span class="skel" style="width:70%"></span></div></div></div>
+    <div class="panel"><div class="pb"><span class="statelabel">Node not found</span><div class="empty">{i:search}<h3>No node has the id node-x</h3><p>It may have been revoked. Revoked ids stay listed under Recent commands on the master.</p><div class="btns"><a class="btn btn--sm" href="operate.html">{i:back}All nodes</a></div></div></div></div>
+    <div class="panel"><div class="pb"><span class="statelabel">Node monitoring not running</span><div class="empty">{i:server}<h3>Node monitoring is not running</h3><p>This master has no node registry or status cache yet, so there is nothing to show for this node.</p></div></div></div>
+    <div class="panel"><div class="pb"><span class="statelabel">Error</span><div class="callout callout--bad">{i:wifi-off}<div class="ct">The node could not be read</div><div class="cb why">The master did not answer within 10 s. The last reading is from 14:02.</div><div class="btns"><button class="btn btn--sm">{i:refresh}Try again</button></div></div></div></div>
+  </section>
+  <div class="annos" style="margin-top:16px"><p class="anno"><b>WHY</b> The header showed only the first reason with "(+N more on Overview)" and hid it when Online (NodeDetail.razor:47-49); here every reason shows with a link to its fix. The hardware panel rendered twice (NodeDetail.razor:830, 1616); Overview now has a short glance with a link to the full facts. "What changes" and "Update by hand" were collapsed (AgentUpdatePanel.razor:114,132) and are visible. Certificate text said the actions are "at the top of this page" (NodeDetail.razor:1441); the buttons are now in the section. Storage cleanup gets a typed-confirm dialog like other destructive actions (NodeStorageCleanup.razor:7-22). Concurrent starts warns at the field (NodeDetail.razor:1784). Digests are validated in the form (NodeDetail.razor:1795-1808).</p></div>
+</div>
+<script>/* in-page links like #t-services switch the tab */ addEventListener("hashchange", function () { var b = document.querySelector('[role=tab][aria-controls="' + location.hash.slice(1) + '"]'); if (b) b.click(); });</script>

@@ -1,0 +1,230 @@
+<!-- page: Connect | access | connect | lock | -->
+<style>
+/* access: the endpoint lines keep the address and its Copy button on one line; the snippet model select uses the card width (layout only) */
+.ac-url { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.ac-steps { margin: 0; padding-left: 18px; }
+.ac-pick { display: flex; flex-direction: column; gap: 8px; } .ac-pick > * { flex: none; } /* the tab bar and the snippet keep their height; the card body scrolls */
+</style>
+<div class="page">
+  <div class="pagehead">
+    <h1>Connect</h1>
+    <span class="stamp">one OpenAI-compatible endpoint for every model</span>
+    <div class="aid"><b>Review aid · state</b>
+      <div class="seg" data-seg="st" role="group" aria-label="Screen state"><button data-pane="normal" aria-pressed="true">Normal</button><button data-pane="noready">None ready</button><button data-pane="none">Nothing callable</button><button data-pane="nokey">No key required</button></div>
+      <b>snippet model</b><div class="seg" data-seg="kind" role="group" aria-label="Kind of the snippet model"><button data-pane="chat" aria-pressed="true">Chat</button><button data-pane="embed">Embedding</button></div>
+      <b>copy</b><div class="seg" data-seg="cp" role="group" aria-label="Copy result"><button data-pane="ok" aria-pressed="true">Works</button><button data-pane="refused">Refused</button></div></div>
+  </div>
+
+  <div class="g g--fill">
+    <div class="col s5">
+      <section class="card" aria-label="Endpoint">
+        <div class="ch"><h2>Endpoint</h2>
+          <span class="badge badge--ready" data-pane-of="st" data-value="normal noready none">{i:lock}Key required</span><span class="badge badge--busy" data-pane-of="st" data-value="nokey" hidden>{i:warning}Open: no key required</span>
+          <div class="btns"><a class="btn btn--sm" href="keys.html" data-pane-of="st" data-value="normal noready none">{i:key}API keys</a><a class="btn btn--sm" href="keys.html" data-pane-of="st" data-value="nokey" hidden>{i:key}Create a key</a></div></div>
+        <div class="cb"><dl class="kv">
+          <dt>Base URL</dt><dd class="ac-url"><code>https://192.0.2.10:8443/<wbr>v1</code><span class="row"><button class="btn btn--sm" type="button" data-copy aria-label="Copy base URL">Copy</button></span></dd>
+          <dt>Metrics</dt><dd class="ac-url"><code>https://192.0.2.10:8443/<wbr>metrics</code><span class="row"><button class="btn btn--sm" type="button" data-copy aria-label="Copy metrics URL">Copy</button></span></dd>
+          <dt>API key</dt><dd><span data-pane-of="st" data-value="normal noready none">Required. Send <code>Authorization: Bearer &lt;key&gt;</code>.</span><span data-pane-of="st" data-value="nokey" hidden>Not required yet: anyone who can reach this address can call it.</span></dd>
+        </dl></div>
+        <div class="cf" data-pane-of="cp" data-value="refused" hidden><span class="result bad">{i:state-failed}Not copied: the browser refused. Select the address and press Ctrl+C.</span></div>
+      </section>
+      <section class="card" aria-label="Models clients can call">
+        <div class="ch"><h2>Models</h2>
+          <span class="note" data-pane-of="st" data-value="normal nokey">3 ready · 1 starts on request · 2 not callable</span>
+          <span class="note" data-pane-of="st" data-value="noready" hidden>0 ready · 1 starts on request · 5 not callable</span>
+          <span class="note" data-pane-of="st" data-value="none" hidden>0 ready · 0 start on request · 6 not callable</span>
+          <div class="btns"><a class="btn btn--sm" href="serve.html">Manage on Models</a></div></div>
+        <div class="callout callout--warn" data-pane-of="st" data-value="noready" hidden>{i:warning}<div class="ct">No model is Ready. 1 model starts when a request names it</div><div class="cb why">A client can call example-4b-mlx now; the first answer waits for the model to load, a few minutes. The others cannot be called until they are started.</div></div>
+        <div class="callout callout--bad" data-pane-of="st" data-value="none" hidden>{i:state-failed}<div class="ct">Clients have nothing to call: no model is Ready and none starts on request</div><div class="cb why">Start a model on Models; loading takes a few minutes. The settings on the right use the placeholder &lt;served-name&gt; until then.</div><div class="btns"><a class="btn btn--sm" href="serve.html">Start one on Models</a></div></div>
+        <div class="cb cb--flush tbl-wrap scroll">
+          <table class="tbl">
+            <thead><tr><th>Served name <small>sent as model · called at</small></th><th class="p2">Where</th><th>State</th><th><span class="sr">Copy</span></th></tr></thead>
+            <tbody data-pane-of="st" data-value="normal nokey">
+              <tr class="group"><td colspan="4">Ready · 3</td></tr>
+              <tr><td><a class="name mono" href="model.html">example-8b-instruct</a><span class="sub">chat · reasoning · <span class="mono">/v1/chat/completions</span></span></td><td class="p2 small"><a href="node.html">node-a</a> · vLLM</td><td><span class="st st--ready">{i:state-ready}Ready</span></td><td class="act"><button class="btn btn--sm" type="button" data-copy aria-label="Copy served name example-8b-instruct">Copy</button></td></tr>
+              <tr><td><a class="name mono" href="serve.html">example-coder-30b</a><span class="sub">chat · <span class="mono">/v1/chat/completions</span></span></td><td class="p2 small"><a href="node.html">node-a</a> · vLLM</td><td><span class="st st--ready">{i:state-ready}Ready</span></td><td class="act"><button class="btn btn--sm" type="button" data-copy aria-label="Copy served name example-coder-30b">Copy</button></td></tr>
+              <tr><td><a class="name mono" href="serve.html">example-embed-small</a><span class="sub">embeddings · <span class="mono">/v1/embeddings</span></span></td><td class="p2 small"><a href="node.html">node-b</a> GPU 0 · llama.cpp</td><td><span class="st st--ready">{i:state-ready}Ready</span></td><td class="act"><button class="btn btn--sm" type="button" data-copy aria-label="Copy served name example-embed-small">Copy</button></td></tr>
+              <tr class="group"><td colspan="4">Start when a request names them · 1</td></tr>
+              <tr><td><a class="name mono" href="serve.html">example-4b-mlx</a><span class="sub">chat · <span class="mono">/v1/chat/completions</span></span></td><td class="p2 small"><a href="node.html">node-c</a> · MLX</td><td><span class="st st--idle">{i:state-stopped}Stopped</span><span class="sub">starts on request</span></td><td class="act"><button class="btn btn--sm" type="button" data-copy aria-label="Copy served name example-4b-mlx">Copy</button></td></tr>
+              <tr class="group"><td colspan="4">Not callable right now · 2</td></tr>
+              <tr><td><a class="name mono" href="serve.html">example-planner-3b</a><span class="sub">chat · <span class="mono">/v1/chat/completions</span></span></td><td class="p2 small"><a href="node.html">node-a</a> · SGLang</td><td><span class="st st--busy">{i:state-starting}Starting</span><span class="sub">1:42 so far</span></td><td class="act"><button class="btn btn--sm" type="button" data-copy aria-label="Copy served name example-planner-3b">Copy</button></td></tr>
+              <tr><td><a class="name mono" href="model-failed.html">example-vision-12b</a><span class="sub">chat · vision · <span class="mono">/v1/chat/completions</span></span></td><td class="p2 small"><a href="node.html">node-b</a> GPU 1 · llama.cpp</td><td><span class="st st--failed">{i:state-failed}Failed</span><span class="sub">4 min ago</span></td><td class="act"><button class="btn btn--sm" type="button" data-copy aria-label="Copy served name example-vision-12b">Copy</button></td></tr>
+            </tbody>
+            <tbody data-pane-of="st" data-value="noready" hidden>
+              <tr class="group"><td colspan="4">Ready · 0</td></tr>
+              <tr class="group"><td colspan="4">Start when a request names them · 1</td></tr>
+              <tr><td><a class="name mono" href="serve.html">example-4b-mlx</a><span class="sub">chat · <span class="mono">/v1/chat/completions</span></span></td><td class="p2 small"><a href="node.html">node-c</a> · MLX</td><td><span class="st st--idle">{i:state-stopped}Stopped</span><span class="sub">starts on request</span></td><td class="act"><button class="btn btn--sm" type="button" data-copy aria-label="Copy served name example-4b-mlx">Copy</button></td></tr>
+              <tr class="group"><td colspan="4">Not callable right now · 5</td></tr>
+              <tr><td><a class="name mono" href="model.html">example-8b-instruct</a><span class="sub">chat · reasoning · <span class="mono">/v1/chat/completions</span></span></td><td class="p2 small"><a href="node.html">node-a</a> · vLLM</td><td><span class="st st--idle">{i:state-stopped}Stopped</span></td><td class="act"><button class="btn btn--sm" type="button" data-copy aria-label="Copy served name example-8b-instruct">Copy</button></td></tr>
+              <tr><td><a class="name mono" href="serve.html">example-coder-30b</a><span class="sub">chat · <span class="mono">/v1/chat/completions</span></span></td><td class="p2 small"><a href="node.html">node-a</a> · vLLM</td><td><span class="st st--idle">{i:state-stopped}Stopped</span></td><td class="act"><button class="btn btn--sm" type="button" data-copy aria-label="Copy served name example-coder-30b">Copy</button></td></tr>
+              <tr><td><a class="name mono" href="serve.html">example-planner-3b</a><span class="sub">chat · <span class="mono">/v1/chat/completions</span></span></td><td class="p2 small"><a href="node.html">node-a</a> · SGLang</td><td><span class="st st--busy">{i:state-starting}Starting</span></td><td class="act"><button class="btn btn--sm" type="button" data-copy aria-label="Copy served name example-planner-3b">Copy</button></td></tr>
+              <tr><td colspan="4" class="small muted">and example-embed-small (Stopped), example-vision-12b (Failed)</td></tr>
+            </tbody>
+            <tbody data-pane-of="st" data-value="none" hidden>
+              <tr class="group"><td colspan="4">Ready · 0</td></tr>
+              <tr class="group"><td colspan="4">Start when a request names them · 0</td></tr>
+              <tr class="group"><td colspan="4">Not callable right now · 6</td></tr>
+              <tr><td><a class="name mono" href="model.html">example-8b-instruct</a><span class="sub">chat · reasoning · <span class="mono">/v1/chat/completions</span></span></td><td class="p2 small"><a href="node.html">node-a</a> · vLLM</td><td><span class="st st--idle">{i:state-stopped}Stopped</span></td><td class="act"><button class="btn btn--sm" type="button" data-copy aria-label="Copy served name example-8b-instruct">Copy</button></td></tr>
+              <tr><td><a class="name mono" href="model-failed.html">example-vision-12b</a><span class="sub">chat · vision · <span class="mono">/v1/chat/completions</span></span></td><td class="p2 small"><a href="node.html">node-b</a> GPU 1 · llama.cpp</td><td><span class="st st--failed">{i:state-failed}Failed</span></td><td class="act"><button class="btn btn--sm" type="button" data-copy aria-label="Copy served name example-vision-12b">Copy</button></td></tr>
+              <tr><td colspan="4" class="small muted">and 4 more Stopped models: example-coder-30b, example-planner-3b, example-embed-small, example-4b-mlx</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="cf" data-pane-of="cp" data-value="refused" hidden><span class="result bad">{i:state-failed}Not copied: the browser refused. Select the name and press Ctrl+C.</span></div>
+      </section>
+    </div>
+
+    <section class="card s7" aria-label="Client settings">
+      <div class="ch"><h2>Client settings</h2><span class="note">what to paste into a client</span></div>
+      <div class="cb scroll ac-pick">
+        <div class="field" data-pane-of="st" data-value="normal noready nokey"><label for="ac-model">Model in the snippets</label>
+          <select class="input" id="ac-model" data-pane-of="kind" data-value="chat"><option selected>example-8b-instruct · chat · node-a · vLLM</option><option>example-coder-30b · chat · node-a · vLLM</option><option>example-embed-small · embeddings · node-b GPU 0 · llama.cpp</option><option>example-4b-mlx · chat · node-c · MLX · starts on request</option></select><select class="input" aria-label="Model in the snippets" data-pane-of="kind" data-value="embed" hidden><option>example-8b-instruct · chat · node-a · vLLM</option><option>example-coder-30b · chat · node-a · vLLM</option><option selected>example-embed-small · embeddings · node-b GPU 0 · llama.cpp</option><option>example-4b-mlx · chat · node-c · MLX · starts on request</option></select>
+          <span class="hint">Cline, Continue, Ollama and curl are filled in with this model. The VS Code entry lists every chat model that is Ready or starts on request. A Reasoning model also answers under a <code style="white-space:nowrap">-nothink</code> name with thinking off, for clients that can't send <code>chat_template_kwargs</code>.</span></div>
+        <div class="field" data-pane-of="st" data-value="none" hidden><span class="lbl">Model in the snippets</span>
+          <span class="hint">No model is Ready or starts on request, so the snippets use the placeholder <code>&lt;served-name&gt;</code>. Replace it with a served name once a model can be called.</span></div>
+        <nav class="tabs" data-tabs data-hash role="tablist" aria-label="Client">
+          <button type="button" role="tab" aria-selected="true" aria-controls="c-vscode">VS Code</button><button type="button" role="tab" aria-selected="false" aria-controls="c-cline">Cline / Roo Code</button><button type="button" role="tab" aria-selected="false" aria-controls="c-continue">Continue</button><button type="button" role="tab" aria-selected="false" aria-controls="c-ollama">Ollama</button><button type="button" role="tab" aria-selected="false" aria-controls="c-curl">curl</button>
+        </nav>
+
+        <div class="tabpane stack" id="c-vscode" role="tabpanel">
+          <ol class="ac-steps small">
+            <li>In VS Code, run <b>Chat: Manage Language Models</b>, choose <b>Add Models</b>, then <b>Custom Endpoint</b>.</li>
+            <li>VS Code opens <code>chatLanguageModels.json</code>. Replace its new entry with the one below and save.</li>
+            <li data-pane-of="st" data-value="normal noready none">When VS Code asks for <code>mirbadApiKey</code>, paste a key with the Inference scope from <a href="keys.html">API keys</a>. The file keeps only the reference.</li>
+            <li>Pick a model in the chat model picker. If none appears, restart VS Code.</li>
+          </ol>
+          <div class="row"><b class="small">GitHub Copilot Chat, Custom Endpoint</b><span class="push row"><span class="result bad" data-pane-of="cp" data-value="refused" hidden>{i:state-failed}Not copied: the browser refused. Select the text and press Ctrl+C.</span><button class="btn btn--sm" type="button" data-copy aria-label="Copy VS Code models configuration">Copy</button></span></div>
+          <pre class="log" tabindex="0" aria-label="VS Code models configuration" data-pane-of="st" data-value="normal noready nokey">[
+    {
+        "name": "MirbadLLM",
+        "vendor": "customendpoint",
+        "apiKey": "<span data-pane-of="st" data-value="normal noready none">${input:mirbadApiKey}</span><span data-pane-of="st" data-value="nokey" hidden>not-required</span>",
+        "apiType": "chat-completions",
+        "models": [
+            {
+                "id": "example-8b-instruct",
+                "name": "example-8b-instruct (node-a · vLLM)",
+                "url": "https://192.0.2.10:8443/v1/chat/completions",
+                "toolCalling": true,
+                "vision": false,
+                "thinking": true,
+                "maxInputTokens": 16384,
+                "maxOutputTokens": 16384
+            },
+            {
+                "id": "example-8b-instruct-nothink",
+                "name": "example-8b-instruct, no thinking (node-a · vLLM)",
+                "url": "https://192.0.2.10:8443/v1/chat/completions",
+                "toolCalling": true,
+                "vision": false,
+                "thinking": false,
+                "maxInputTokens": 16384,
+                "maxOutputTokens": 16384
+            },
+            {
+                "id": "example-coder-30b",
+                "name": "example-coder-30b (node-a · vLLM)",
+                "url": "https://192.0.2.10:8443/v1/chat/completions",
+                "toolCalling": true,
+                "vision": false,
+                "thinking": false,
+                "maxInputTokens": 49152,
+                "maxOutputTokens": 16384
+            },
+            {
+                "id": "example-4b-mlx",
+                "name": "example-4b-mlx (node-c · MLX)",
+                "url": "https://192.0.2.10:8443/v1/chat/completions",
+                "toolCalling": true,
+                "vision": false,
+                "thinking": false,
+                "maxInputTokens": 6144,
+                "maxOutputTokens": 2048
+            }
+        ]
+    }
+]</pre>
+          <pre class="log" tabindex="0" aria-label="VS Code models configuration, placeholder" data-pane-of="st" data-value="none" hidden>[
+    {
+        "name": "MirbadLLM",
+        "vendor": "customendpoint",
+        "apiKey": "${input:mirbadApiKey}",
+        "apiType": "chat-completions",
+        "models": [
+            {
+                "id": "&lt;served-name&gt;",
+                "name": "&lt;served-name&gt;",
+                "url": "https://192.0.2.10:8443/v1/chat/completions",
+                "toolCalling": true,
+                "vision": false,
+                "thinking": false,
+                "maxInputTokens": 24576,
+                "maxOutputTokens": 8192
+            }
+        ]
+    }
+]</pre>
+          <p class="hint small muted">Output is capped at 16,384 tokens, or a quarter of a short context, and input gets the rest. <code>vision</code> follows the model's Vision tag. example-embed-small is left out: it is an embedding model and this file lists chat models.</p>
+        </div>
+
+        <div class="tabpane stack" id="c-cline" role="tabpanel" hidden>
+          <ol class="ac-steps small"><li>Choose the OpenAI Compatible provider in your client.</li><li>Copy the settings below and use the served name you selected.</li><li><span data-pane-of="st" data-value="normal noready none">Use your API key from <a href="keys.html">API keys</a>.</span><span data-pane-of="st" data-value="nokey" hidden>No API key is required yet.</span></li></ol>
+          <div class="callout callout--info" data-pane-of="kind" data-value="embed" hidden>{i:info}<div class="ct">example-embed-small is an embedding model: Cline needs a chat model</div><div class="cb why">Choose a chat model above for these settings. To call this model, use <code>/v1/embeddings</code>: the curl tab shows the request.</div></div>
+          <div class="stack" data-pane-of="kind" data-value="chat"><div class="row"><b class="small">OpenAI Compatible provider</b><span class="push row"><span class="result bad" data-pane-of="cp" data-value="refused" hidden>{i:state-failed}Not copied: the browser refused. Select the text and press Ctrl+C.</span><button class="btn btn--sm" type="button" data-copy aria-label="Copy Cline and Roo Code settings">Copy</button></span></div>
+          <pre class="log log--wrap" tabindex="0" aria-label="Cline and Roo Code settings">Base URL: https://192.0.2.10:8443/v1
+API Key: <span data-pane-of="st" data-value="normal noready none">Bearer &lt;your key&gt;</span><span data-pane-of="st" data-value="nokey" hidden>(not required)</span>
+Model: <span data-pane-of="st" data-value="normal noready nokey"><span data-pane-of="kind" data-value="chat">example-8b-instruct</span><span data-pane-of="kind" data-value="embed" hidden>example-embed-small</span></span><span data-pane-of="st" data-value="none" hidden>&lt;served-name&gt;</span>
+<span data-pane-of="st" data-value="normal noready nokey">Model without thinking: example-8b-instruct-nothink</span></pre></div>
+        </div>
+
+        <div class="tabpane stack" id="c-continue" role="tabpanel" hidden>
+          <ol class="ac-steps small"><li>Choose the OpenAI Compatible provider in your client.</li><li>Copy the settings below and use the served name you selected.</li><li><span data-pane-of="st" data-value="normal noready none">Use your API key from <a href="keys.html">API keys</a>.</span><span data-pane-of="st" data-value="nokey" hidden>No API key is required yet.</span></li></ol>
+          <div class="callout callout--info" data-pane-of="kind" data-value="embed" hidden>{i:info}<div class="ct">example-embed-small is an embedding model: Continue needs a chat model</div><div class="cb why">Choose a chat model above for these settings. To call this model, use <code>/v1/embeddings</code>: the curl tab shows the request.</div></div>
+          <div class="stack" data-pane-of="kind" data-value="chat"><div class="row"><b class="small">config.yaml</b><span class="push row"><span class="result bad" data-pane-of="cp" data-value="refused" hidden>{i:state-failed}Not copied: the browser refused. Select the text and press Ctrl+C.</span><button class="btn btn--sm" type="button" data-copy aria-label="Copy Continue configuration">Copy</button></span></div>
+          <pre class="log log--wrap" tabindex="0" aria-label="Continue configuration">models:
+  - name: <span data-pane-of="st" data-value="normal noready nokey"><span data-pane-of="kind" data-value="chat">example-8b-instruct</span><span data-pane-of="kind" data-value="embed" hidden>example-embed-small</span></span><span data-pane-of="st" data-value="none" hidden>&lt;served-name&gt;</span>
+    provider: openai
+    apiBase: https://192.0.2.10:8443/v1
+    model: <span data-pane-of="st" data-value="normal noready nokey"><span data-pane-of="kind" data-value="chat">example-8b-instruct</span><span data-pane-of="kind" data-value="embed" hidden>example-embed-small</span></span><span data-pane-of="st" data-value="none" hidden>&lt;served-name&gt;</span><span data-pane-of="st" data-value="normal noready none">
+    apiKey: &lt;your key&gt;</span><span data-pane-of="st" data-value="nokey" hidden></span>
+<span data-pane-of="st" data-value="normal noready nokey">  - name: example-8b-instruct (no thinking)
+    provider: openai
+    apiBase: https://192.0.2.10:8443/v1
+    model: example-8b-instruct-nothink<span data-pane-of="st" data-value="normal noready none">
+    apiKey: &lt;your key&gt;</span><span data-pane-of="st" data-value="nokey" hidden></span></span></pre></div>
+        </div>
+
+        <div class="tabpane stack" id="c-ollama" role="tabpanel" hidden>
+          <ol class="ac-steps small"><li>Choose the Ollama provider in your client.</li><li>Copy the settings below and use the served name you selected.</li><li><span data-pane-of="st" data-value="normal noready none">Use your API key from <a href="keys.html">API keys</a>.</span><span data-pane-of="st" data-value="nokey" hidden>No API key is required yet.</span></li></ol>
+          <div class="callout callout--info" data-pane-of="kind" data-value="embed" hidden>{i:info}<div class="ct">example-embed-small is an embedding model: an Ollama chat client needs a chat model</div><div class="cb why">Choose a chat model above for these settings. To call this model, use <code>/v1/embeddings</code>: the curl tab shows the request.</div></div>
+          <div class="stack" data-pane-of="kind" data-value="chat"><div class="row"><b class="small">Clients that only speak the Ollama API</b><span class="push row"><span class="result bad" data-pane-of="cp" data-value="refused" hidden>{i:state-failed}Not copied: the browser refused. Select the text and press Ctrl+C.</span><button class="btn btn--sm" type="button" data-copy aria-label="Copy Ollama settings">Copy</button></span></div>
+          <pre class="log log--wrap" tabindex="0" aria-label="Ollama settings">Base URL: https://192.0.2.10:8443
+API key: <span data-pane-of="st" data-value="normal noready none">Authorization: Bearer &lt;your key&gt;</span><span data-pane-of="st" data-value="nokey" hidden>(not required)</span>
+Model: <span data-pane-of="st" data-value="normal noready nokey"><span data-pane-of="kind" data-value="chat">example-8b-instruct</span><span data-pane-of="kind" data-value="embed" hidden>example-embed-small</span></span><span data-pane-of="st" data-value="none" hidden>&lt;served-name&gt;</span>
+<span data-pane-of="st" data-value="normal noready nokey">Model without thinking: example-8b-instruct-nothink
+</span>Environment: OLLAMA_HOST=https://192.0.2.10:8443</pre></div>
+          <p class="hint small muted">The address is this server without <code>/v1</code>; the model names are the served names, and <code>&lt;name&gt;:latest</code> is accepted too. <span data-pane-of="st" data-value="normal noready none">A client that cannot send the <code>Authorization</code> header is refused while a key is required. The <code>ollama</code> command line is one of them.</span><span data-pane-of="st" data-value="nokey" hidden>No key is required yet, so clients that cannot send one work, the <code>ollama</code> command line among them. They are refused once a key is required.</span> Models are not pulled, created or deleted through these routes; manage them on <a href="serve.html">Models</a>.</p>
+        </div>
+
+        <div class="tabpane stack" id="c-curl" role="tabpanel" hidden>
+          <ol class="ac-steps small"><li>Open a terminal on the client machine.</li><li>Copy the command below and use the served name you selected.</li><li><span data-pane-of="st" data-value="normal noready none">Use your API key from <a href="keys.html">API keys</a>.</span><span data-pane-of="st" data-value="nokey" hidden>No API key is required yet.</span></li></ol>
+          <div class="row"><b class="small" data-pane-of="kind" data-value="chat">Chat model: POST /v1/chat/completions</b><b class="small" data-pane-of="kind" data-value="embed" hidden>Embedding model: POST /v1/embeddings</b><span class="push row"><span class="result bad" data-pane-of="cp" data-value="refused" hidden>{i:state-failed}Not copied: the browser refused. Select the text and press Ctrl+C.</span><button class="btn btn--sm" type="button" data-copy aria-label="Copy curl command">Copy</button></span></div>
+          <pre class="log log--wrap" tabindex="0" aria-label="curl command for a chat model" data-pane-of="kind" data-value="chat">curl https://192.0.2.10:8443/v1/chat/completions \
+  -H "Content-Type: application/json"<span data-pane-of="st" data-value="normal noready none"> \
+  -H "Authorization: Bearer &lt;your key&gt;"</span><span data-pane-of="st" data-value="nokey" hidden></span> \
+  -d '{"model":"<span data-pane-of="st" data-value="normal noready nokey">example-8b-instruct</span><span data-pane-of="st" data-value="none" hidden>&lt;served-name&gt;</span>","messages":[{"role":"user","content":"hello"}]}'</pre>
+          <pre class="log log--wrap" tabindex="0" aria-label="curl command for an embedding model" data-pane-of="kind" data-value="embed" hidden>curl https://192.0.2.10:8443/v1/embeddings \
+  -H "Content-Type: application/json"<span data-pane-of="st" data-value="normal noready none"> \
+  -H "Authorization: Bearer &lt;your key&gt;"</span><span data-pane-of="st" data-value="nokey" hidden></span> \
+  -d '{"model":"example-embed-small","input":"hello"}'</pre>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <p class="sr" role="status" data-pane-of="cp" data-value="ok">Copied to the clipboard</p>
+  <div class="annos">
+    <p class="anno"><b>FROM B</b> B had the endpoint, three model lists and the snippets under each other (1,249 px). Here the endpoint and one models table are the left column and the client settings the right, in one window; a long VS Code entry scrolls inside its card as it does in the product. The three lists are one table with three group rows and one row style: every served name is a link, has its state as icon and word and a Copy button, and says which path it is called at.</p>
+    <p class="anno"><b>FIXES</b> AC-06 the snippet model select keeps its label and hint at every width. AC-07 with no Ready model and one that starts on request the page says so and does not say "nothing to call" (state None ready); "nothing to call" appears only when it is true (Nothing callable). AC-08 one row style for Ready, on-request and not-callable models. D-04 an embedding model is called at /v1/embeddings: its row says so, the curl tab sends <code>input</code> to that path, and the chat clients say they need a chat model. XC-04 a refused copy prints a message beside the button (review aid copy). XC-09 states use the shared state component.</p>
+  </div>
+</div>

@@ -1,0 +1,48 @@
+<div class="page">
+  <div class="pagehead">
+    <div class="t"><h1>Tokens</h1><p>Credentials MirbadLLM sends to outside services, such as a Hugging Face token for gated repos. API keys go the other way: clients send those to MirbadLLM.</p></div>
+    <div class="btns"><button class="btn btn--primary" data-dialog="dlg-tok">{i:plus}Add token</button></div>
+  </div>
+
+  <div class="grid g-main">
+    <section class="panel">
+      <div class="ph"><h2>Saved tokens</h2><span class="note">2 saved · encrypted on the master, never shown again</span></div>
+      <div class="tbl-wrap"><table class="tbl">
+        <thead><tr><th>Name</th><th>Token</th><th>Updated</th><th>Used by</th><th class="r">Actions</th></tr></thead>
+        <tbody>
+          <tr><td class="name">hf-personal</td><td class="num">…k3Qz</td><td class="num">2026-11-04 10:22</td><td class="small">Download source of <a href="model.html">example-8b</a>, <a href="model-failed.html">vision-12b</a></td><td class="r"><div class="btns" style="justify-content:flex-end"><button class="btn btn--sm" data-dialog="dlg-tok">Edit</button><button class="btn btn--sm btn--danger" data-dialog="dlg-tokdel">Delete…</button></div></td></tr>
+          <tr><td class="name">ngc-team</td><td class="num">…9fA1</td><td class="num">2026-11-21 15:05</td><td class="small">Secret variable <code>NGC_API_KEY</code> of no model yet</td><td class="r"><div class="btns" style="justify-content:flex-end"><button class="btn btn--sm" data-dialog="dlg-tok">Edit</button><button class="btn btn--sm btn--danger" data-dialog="dlg-tokdel">Delete…</button></div></td></tr>
+        </tbody>
+      </table></div>
+      <div class="pager">1–2 of 2</div>
+    </section>
+    <aside class="stack">
+      <section class="panel">
+        <div class="ph"><h2>Where tokens are picked</h2></div>
+        <div class="pb small"><ul style="margin:0;padding-left:18px;line-height:1.8"><li>Add model → Checkpoint → Access token</li><li>Move a model → Hugging Face token</li><li>Restore → Hugging Face token</li><li>Container runtimes → Secret variables and registry login</li></ul>
+          <p class="muted" style="margin:8px 0 0">Adding a token from those places opens this dialog over the page, so you do not lose the form.</p></div>
+      </section>
+      <section class="panel">
+        <div class="ph"><h2>Empty state</h2></div>
+        <div class="pb"><div class="empty">{i:lock}<h3>No tokens yet</h3><p>Public repos download without one. Add a Hugging Face token to download gated or private repos.</p><button class="btn btn--primary" data-dialog="dlg-tok">{i:plus}Add token</button></div></div>
+      </section>
+    </aside>
+  </div>
+
+  <dialog class="dlg" id="dlg-tok" aria-labelledby="tk-t">
+    <header><h2 id="tk-t">Add a token</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+    <div class="db">
+      <div class="field"><label for="t-name">Name</label><input class="input" id="t-name" placeholder="e.g. hf-personal"><span class="hint">What you pick it by elsewhere, so name the account or the purpose.</span></div>
+      <div class="field"><label for="t-val">Token</label><input class="input mono is-invalid" id="t-val" type="password" placeholder="hf_…"><span class="err">{i:state-failed}Paste the token value. It is required when adding.</span><span class="hint">Pasted once; only its last four characters are shown after this. When editing, leave it empty to keep the current value.</span></div>
+    </div>
+    <footer><button class="btn" data-close>Cancel</button><button class="btn btn--primary" data-close>Save token</button></footer>
+  </dialog>
+  <dialog class="dlg" id="dlg-tokdel" aria-labelledby="td-t">
+    <header><h2 id="td-t">Delete hf-personal?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+    <div class="db"><p style="margin:0">The value is removed from this master. Downloads already running keep going.</p>
+      <div class="callout callout--warn">{i:warning}<div class="ct">2 models use it as their download token</div><div class="cb why">example-8b and vision-12b re-download with it after a restore or move. Pick another token for them, or their next download of a gated repo fails with 401.</div></div></div>
+    <footer><button class="btn" data-close>Cancel</button><button class="btn btn--confirm-danger" data-close>Delete token</button></footer>
+  </dialog>
+
+  <div class="annos" style="margin-top:16px"><p class="anno"><b>WHY</b> The table did not say where a token is used, so the delete dialog could not warn (Tokens.razor:112). The token value was not required and relied on a store exception (Tokens.razor:236). TokenPicker opened this page in a new tab and refreshed only on focus (TokenPicker.razor:7,14); the proposal opens this dialog in place. "Used by" needs a lookup the product does not have yet (see changes.md).</p></div>
+</div>

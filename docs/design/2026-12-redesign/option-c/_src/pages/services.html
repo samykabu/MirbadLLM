@@ -1,0 +1,127 @@
+<!-- page: Services | operate | services | app | -->
+<div class="page">
+  <div class="pagehead">
+    <h1>Services</h1>
+    <label class="row small">Node <select class="input" aria-label="Node whose services show"><option>node-b · Windows · Degraded</option><option>node-a · Linux · Online</option><option>node-c · macOS · Online</option><option disabled>node-d · pending approval</option></select></label>
+    <a class="small" href="node.html">Open node-b</a>
+    <span class="stamp" data-pane-of="st" data-value="normal none nologin unsupported noagent scm">read 3 s ago</span>
+    <span class="stamp" data-pane-of="st" data-value="error" hidden><span class="warn-t">{i:clock}</span> reading from 14:02:11 · 2 min old</span>
+    <div class="aid"><b>Review aid · state</b>
+      <div class="seg" data-seg="st" role="group" aria-label="Screen state">
+        <button data-pane="normal" aria-pressed="true">Normal</button><button data-pane="loading">Loading</button><button data-pane="none">Empty</button><button data-pane="unsupported">Unsupported</button><button data-pane="noagent">No agent</button><button data-pane="scm">Not listed</button><button data-pane="error">Not read</button><button data-pane="nologin">Login off</button>
+      </div></div>
+  </div>
+
+  <div class="callout callout--bad" role="alert" data-pane-of="st" data-value="error" hidden>{i:wifi-off}<div class="ct">The services of node-b were not read: its agent did not answer within 5 s</div>
+    <div class="cb why">The table shows the reading from 14:02:11; the stamp gives its age. Start and Stop still go to the agent when you confirm them and report what it answered.</div>
+    <div class="btns"><button class="btn btn--sm" type="button" data-toast="Reading again… 4 managed services read. The stamp is back to 0 s.">{i:refresh}Read again</button></div></div>
+  <div class="callout callout--warn" data-pane-of="st" data-value="nologin" hidden>{i:lock}<div class="ct">Admin login is off on this master</div>
+    <div class="cb why">Start, Stop, Restart and Start at boot work as usual. Adding a service to Managed, Unprotect and Stop managing need a signed-in admin: set <code>MirbadLLM__AdminPassword</code> and restart MirbadLLM.</div>
+    <div class="btns"><a class="btn btn--sm" href="profile.html">Admin profile</a></div></div>
+  <div class="callout callout--warn" role="status" data-pane-of="st" data-value="scm" hidden>{i:warning}<div class="ct">Windows services cannot be read right now</div>
+    <div class="cb why">The agent on node-b could not read the Windows Service Control Manager, so its services cannot be listed or controlled until it answers again. Detail from the agent: access denied.</div>
+    <div class="btns"><button class="btn btn--sm" type="button" data-toast="Reading again… Windows services are still not readable on node-b." data-toast-kind="warn">{i:refresh}Read again</button></div></div>
+
+  <section class="kpis" aria-label="Services and memory on node-b" data-pane-of="st" data-value="normal error nologin">
+    <div class="kpi"><span class="k">Managed</span><span class="v">4</span><span class="d">3 running · 1 failed · 1 protected</span></div>
+    <div class="kpi"><span class="k">Need you</span><span class="v bad">1</span><span class="d">Game stream host failed at 09:14</span></div>
+    <div class="kpi"><span class="k">RAM they hold</span><span class="v">6.7<small>GiB</small></span><span class="d">of 64.0 · 27.6 free · 8.0 reserve</span></div>
+    <div class="kpi"><span class="k">GPU memory they hold</span><span class="v warn">9.4<small>GiB</small></span><span class="d">Image Studio · GPU 1 has 1.4 for a model</span></div>
+    <div class="kpi"><span class="k">Found, not managed</span><span class="v">2</span><span class="d">Render Queue holds 3.9 GiB GPU</span></div>
+  </section>
+
+  <div class="row row--wrap" data-pane-of="st" data-value="normal error nologin">
+    <div class="seg" data-seg="svc" role="group" aria-label="Which services"><button data-pane="managed" aria-pressed="true">Managed · 4</button><button data-pane="found">Discovered · 9 found</button></div>
+    <span class="small muted" data-pane-of="svc" data-value="managed">Services MirbadLLM may start and stop on node-b, to free memory for models.</span>
+    <span class="small muted" data-pane-of="svc" data-value="found" hidden>Every Windows service the agent on node-b can see. Add one to Managed to control it from here.</span>
+  </div>
+
+  <div class="g g--fill" data-pane-of="st" data-value="normal error nologin">
+    {inc:svc-managed-b}
+    <section class="card s12" id="svc-found" aria-label="Discovered services on node-b" data-pane-of="svc" data-value="found" hidden>
+      <div class="tools">
+        <input class="input" type="search" placeholder="Find: name or unit" aria-label="Find discovered services">
+        <span class="small muted">9 of 9</span>
+        <span class="small"><b>9 found</b> · 4 managed · 3 system</span>
+        <div class="right"><span>listed 3 s ago · listed again by itself while this is open</span><button class="btn btn--sm" type="button" data-toast="Listing every service on node-b… 9 found.">{i:refresh}List again</button></div>
+      </div>
+      <div class="cb cb--flush tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>Service</th><th>State</th><th class="r p2">RAM <small>GiB</small></th><th class="r p2">GPU <small>GiB</small></th><th class="p2">Start at boot</th><th class="r">Manage</th></tr></thead>
+          <tbody>
+            <tr><td><span class="name">Render Queue</span><span class="sub mono">RenderQueue</span></td><td><span class="st st--ready">{i:state-ready}Running</span></td><td class="r p2">1.2</td><td class="r p2">3.9</td><td class="p2">Automatic</td><td class="act"><button class="btn btn--sm" type="button" data-dialog="dlg-svc-manage" aria-label="Add Render Queue to managed…">{i:plus}Add to managed…</button></td></tr>
+            <tr><td><span class="name">Search Indexer</span><span class="sub mono">SearchIdx</span></td><td><span class="st st--ready">{i:state-ready}Running</span></td><td class="r p2">0.6</td><td class="r p2 muted">—</td><td class="p2">Automatic</td><td class="act"><button class="btn btn--sm" type="button" data-dialog="dlg-svc-manage" aria-label="Add Search Indexer to managed…">{i:plus}Add to managed…</button></td></tr>
+            <tr><td><span class="name">Image Studio</span><span class="sub mono">ImageStudio</span></td><td><span class="st st--ready">{i:state-ready}Running</span></td><td class="r p2">2.1</td><td class="r p2">9.4</td><td class="p2">Automatic</td><td class="act"><span class="tag tag--on">Managed</span></td></tr>
+            <tr><td><span class="name">Notebook Server</span><span class="sub mono">NotebookSrv</span></td><td><span class="st st--ready">{i:state-ready}Running</span></td><td class="r p2">0.8</td><td class="r p2 muted">—</td><td class="p2">Automatic</td><td class="act"><span class="tag tag--on">Managed</span></td></tr>
+            <tr><td><span class="name">Backup agent</span><span class="sub mono">BkAgent</span></td><td><span class="st st--ready">{i:state-ready}Running</span></td><td class="r p2">3.8</td><td class="r p2 muted">—</td><td class="p2">Automatic · fixed by policy</td><td class="act"><span class="tag tag--on">Managed</span></td></tr>
+            <tr class="bad"><td><span class="name">Game stream host</span><span class="sub mono">StreamHost</span></td><td><span class="st st--failed">{i:state-failed}Failed</span></td><td class="r p2 muted">—</td><td class="r p2 muted">—</td><td class="p2">Manual</td><td class="act"><span class="tag tag--on">Managed</span></td></tr>
+            <tr><td><span class="name">Print Spooler</span><span class="sub mono">Spooler</span></td><td><span class="st st--ready">{i:state-ready}Running</span></td><td class="r p2">0.1</td><td class="r p2 muted">—</td><td class="p2">Automatic</td><td class="act"><span class="small muted">System: cannot be managed</span></td></tr>
+            <tr><td><span class="name">Remote Desktop Services</span><span class="sub mono">TermService</span></td><td><span class="st st--ready">{i:state-ready}Running</span></td><td class="r p2">0.2</td><td class="r p2 muted">—</td><td class="p2">Manual</td><td class="act"><span class="small muted">System: cannot be managed</span></td></tr>
+            <tr><td><span class="name">Windows Update</span><span class="sub mono">wuauserv</span></td><td><span class="st st--idle">{i:state-stopped}Stopped</span></td><td class="r p2 muted">—</td><td class="r p2 muted">—</td><td class="p2">Manual</td><td class="act"><span class="small muted">System: cannot be managed</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="cf"><span>System services match a rule of the agent and cannot be added. On Linux and macOS a Kind filter shows here (system services, user services, containers), and containers have no GPU figure.</span>
+        <div class="pager"><span>1–9 of 9</span><label>Rows <select class="input" aria-label="Rows per page"><option>25</option><option>10</option><option>50</option></select></label></div></div>
+    </section>
+  </div>
+
+  <!-- LOADING -->
+  <div class="g g--fill" data-pane-of="st" data-value="loading" hidden>
+    <section class="card s12" aria-label="Services, loading" aria-busy="true">
+      <div class="ch"><h2>Managed services</h2><span class="note">Reading services…</span></div>
+      <div class="cb"><span class="skel" style="width:40%"></span><span class="skel"></span><span class="skel"></span><span class="skel" style="width:70%"></span></div>
+    </section>
+  </div>
+  <!-- NONE MANAGED -->
+  <div class="g g--fill" data-pane-of="st" data-value="none" hidden>
+    <section class="card s12" aria-label="No managed services">
+      <div class="cb"><div class="empty">{i:server}<h3>No services to manage on node-b yet</h3>
+        <p>MirbadLLM starts and stops only the Windows services you add. The agent on node-b sees 9 services; 2 of them hold memory a model could use. Adding one needs admin login, which is on, and on Windows one line run on node-b that the dialog gives.</p>
+        <div class="btns"><button class="btn btn--primary" type="button" data-dialog="dlg-svc-manage">{i:plus}Add Render Queue…</button><a class="btn" href="node.html">Open node-b</a></div></div></div>
+    </section>
+  </div>
+  <!-- NODE CANNOT MANAGE SERVICES -->
+  <div class="g g--fill" data-pane-of="st" data-value="unsupported" hidden>
+    <section class="card s12" aria-label="This node cannot manage services">
+      <div class="cb"><div class="empty">{i:info}<h3>node-b cannot manage services</h3>
+        <p>Its agent does not offer Windows service control: it is older than that feature or has it turned off. Update the agent on node-b to start, stop and restart its Windows services from here. Its models are still managed from Models. A Linux or macOS node says here that it has no host agent, with the line that installs it.</p>
+        <div class="btns"><a class="btn btn--primary" href="node.html">Agent update on node-b</a><button class="btn" type="button" data-toast="Showing node-a: 3 managed services.">Services on node-a</button><button class="btn" type="button" data-toast="Showing node-c: 2 managed services.">Services on node-c</button></div></div></div>
+    </section>
+  </div>
+  <!-- HOST AGENT MISSING (Linux, macOS) -->
+  <div class="g g--fill" data-pane-of="st" data-value="noagent" hidden>
+    <section class="card s7" aria-label="Host agent not installed">
+      <div class="ch"><h2>Host agent not installed on node-a</h2><span class="st st--busy">{i:warning}System services not controlled</span></div>
+      <div class="cb">
+        <span>System services on node-a are controlled through <code>mirbadllm-hostd</code>, a small root service that listens only on its own local socket and touches only the services you add to Managed. Install it on node-a:</span>
+        <div class="codebox"><pre class="log">sudo bash deploy/hostd/install-hostd.sh          # Linux, from the repo checkout
+sudo bash install-agent.sh install-hostd         # macOS, from the agent's bundle folder</pre><button class="btn btn--sm" type="button" data-copy>Copy</button></div>
+        <span class="small muted">Detail from the agent: socket not found. This shows for a Linux or macOS node; node-b is Windows and needs no host agent.</span>
+      </div>
+    </section>
+    <section class="card s5" aria-label="What still works">
+      <div class="ch"><h2>Works without it</h2></div>
+      <div class="cb"><div class="empty">{i:layers}<h3>Containers</h3><p>Containers on node-a are listed and can be started, stopped and added to Managed without the host agent. System and user services appear once it is installed.</p><div class="btns"><button class="btn" type="button" data-toast="Reading again… the host agent is still not installed on node-a." data-toast-kind="warn">{i:refresh}Read again</button></div></div></div>
+    </section>
+  </div>
+
+  <div class="annos">
+    <p class="anno"><b>FROM B</b> B kept Services as a page of the Operate menu with a node choice and put its two lists in tabs under a headroom bar (880 px). C keeps that home and one switch, Managed or Discovered, and puts the memory the services hold in the figures on top. The node page's Services tab shows the same Managed table for that node (one part, written once) and links here for Discovered, so there is one level of tabs in each place. Row actions are one group at the end of the row: Start or Restart and Stop as buttons, Protect and Stop managing in the row menu. Sample names are neutral.</p>
+    <p class="anno"><b>FIXES</b> FL-18 one action area per row; a button's spoken label is its visible label plus the service name ("Stop Image Studio…", "Stop managing…" is the visible text too). FL-19 Services has one home, this page; the node tab is the same table filtered to the node. XC-01 Services is in the Operate sub-menu. XC-03 Stop, Restart, Start, group actions, Unprotect and Stop managing ask first. XC-06 the group Start and the protected row's checkbox say why they are off. XC-12 state is an icon and a word.</p>
+  </div>
+</div>
+
+{inc:svc-dialogs}
+
+<dialog class="dlg" id="dlg-svc-manage" aria-labelledby="dlg-svc-manage-t">
+  <header><h2 id="dlg-svc-manage-t">Manage Render Queue from MirbadLLM?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+  <div class="db">
+    <p>Anyone signed in here can then start, stop and restart <b>Render Queue</b> on node-b and turn its start at boot on or off.</p>
+    <div class="callout callout--info">{i:terminal}<div class="ct">On Windows the agent must allow it too</div><div class="cb why">Run this once on node-b, in the agent's folder, in PowerShell as administrator: <code>.\install-agent.ps1 -AllowService RenderQueue</code></div></div>
+    <div class="field"><label for="svc-dn">Display name</label><input class="input" id="svc-dn" value="Render Queue"></div>
+    <button class="switch" type="button" role="switch" aria-checked="false" aria-label="Protected"><i></i><span>Protected <span class="small muted">· Stop, Restart and turning start at boot off then need its name typed first.</span></span></button>
+    <p class="muted small">Needs admin login, which is on. When it is off, this dialog says so and the button stays off.</p>
+  </div>
+  <footer><button class="btn" data-close>Cancel</button><button class="btn btn--primary" data-toast="Render Queue is now managed on node-b. It is in the Managed list.">Add to managed</button></footer>
+</dialog>

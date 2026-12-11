@@ -1,0 +1,35 @@
+<div class="dh">
+  <h1>example-8b-instruct</h1>
+  <span class="idline"><span class="id">example-8b</span><span class="badge badge--ready">{i:state-ready}Ready</span><span class="muted small">up 2 d 4 h</span></span>
+  <div class="btns">
+    <a class="btn" href="chat.html">{i:chat}Chat</a>
+    <button class="btn" type="button" data-dialog="dlg-restart">{i:restart}Restart</button>
+    <button class="btn" type="button">{i:stop}Stop</button>
+    <div class="menu"><button class="btn btn--icon" aria-label="More actions" aria-expanded="false">{i:more}</button>
+      <div class="pop"><a href="model.html#placement">{i:arrow-right}Move to another node…</a><a href="model.html#placement">{i:close}Unplace…</a><button type="button">{i:copy}Copy served name</button><hr><a class="danger-item" href="model-settings.html#danger">{i:trash}Delete… · stop it first</a></div></div>
+  </div>
+</div>
+<div class="dchips">
+  <a class="chip" href="operate.html"><i>node</i><b>node-a</b></a>
+  <span class="chip"><i>runtime</i><b>vLLM 0.11.2</b></span>
+  <span class="chip"><i>budget</i><b>24.0 GiB</b></span>
+  <span class="chip"><i>context</i><b>32,768</b></span>
+  <span class="chip"><i>GPUs</i><b>all (unified)</b></span>
+  <span class="chip"><i>endpoint</i><b>/v1 · example-8b-instruct</b></span>
+</div>
+<nav class="tabs" aria-label="Model sections">
+  <a href="model.html" data-id="overview">Overview</a>
+  <a href="model-settings.html" data-id="settings">Settings</a>
+  <a href="model-logs.html" data-id="logs">Logs</a>
+  <a href="model-benchmark.html" data-id="benchmark">Benchmark <span class="cnt">12</span></a>
+  <a href="model-tune.html" data-id="tune">Tune <span class="cnt">1 new</span></a>
+</nav>
+<dialog class="dlg" id="dlg-restart" aria-labelledby="dlg-restart-t">
+  <header><h2 id="dlg-restart-t">Restart example-8b-instruct?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+  <div class="db">
+    <p>The model stops and starts again with its saved settings. Clients get <b>503</b> until it is Ready again, about 2 to 4 minutes on vLLM.</p>
+    <div class="fitcheck ok">{i:state-ready}<div>Fits: needs 24.0 GiB, 38.2 GiB free on node-a after the 8 GiB reserve, counting the memory this model releases.</div></div>
+    <p class="muted small">Nothing changes in the saved settings. No settings are waiting to be applied.</p>
+  </div>
+  <footer><button class="btn" data-close>Cancel</button><button class="btn btn--primary" data-close>Restart now</button></footer>
+</dialog>

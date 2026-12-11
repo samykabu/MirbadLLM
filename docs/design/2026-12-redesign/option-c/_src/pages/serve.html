@@ -1,0 +1,236 @@
+<!-- page: Models | serve | models | app | -->
+<div class="page">
+  <div class="pagehead">
+    <h1>Models</h1>
+    <span class="stamp">6 models · 3 nodes · figures 3 s old</span>
+    <div class="aid"><b>Review aid · state</b>
+      <div class="seg" data-seg="st" role="group" aria-label="Screen state">
+        <button data-pane="normal" aria-pressed="true">Normal</button><button data-pane="loading">Loading</button><button data-pane="empty">Empty fleet</button><button data-pane="nomatch">No match</button><button data-pane="error">Status not read</button><button data-pane="rows">Other row states</button>
+      </div></div>
+    <div class="btns">
+      <a class="btn" href="install.html">{i:download}Install from recipe</a>
+      <a class="btn btn--primary" href="model-new.html">{i:plus}Add model</a>
+    </div>
+  </div>
+
+  <section class="kpis" aria-label="Model state, whole fleet">
+    <div class="kpi"><span class="k">Ready</span><span class="v ok">3<small>of 6</small></span><span class="d">answering on /v1 now</span></div>
+    <div class="kpi"><span class="k">Starting</span><span class="v warn">1</span><span class="d">planner-3b · 1:42 elapsed</span></div>
+    <div class="kpi"><span class="k">Failed</span><span class="v bad">1</span><span class="d">vision-12b on node-b</span></div>
+    <div class="kpi"><span class="k">Stopped</span><span class="v">1</span><span class="d">chat-4b-mlx · starts on request</span></div>
+    <div class="kpi"><span class="k">Generation</span><span class="v amber">110<small>tok/s</small></span><span class="d">all Ready models, last 3 min</span></div>
+    <div class="kpi"><span class="k">Free for a new model</span><span class="v">38.2<small>GiB</small></span><span class="d">largest: node-a, after its reserve</span></div>
+  </section>
+
+  <div class="g g--fill">
+    <!-- NORMAL -->
+    <section class="card s12" data-pane-of="st" data-value="normal" aria-label="Models">
+      <div class="tools">
+        <input class="input" type="search" placeholder="Find name, id, node ( / )" aria-label="Find models">
+        <div class="seg" role="group" aria-label="Node">
+          <button data-toggle aria-pressed="true">All nodes · 6</button><button data-toggle aria-pressed="false">node-a · 3</button><button data-toggle aria-pressed="false">node-b · 2</button><button data-toggle aria-pressed="false">node-c · 1</button><button data-toggle aria-pressed="false">Not placed · 0</button>
+        </div>
+        <div class="tags" role="group" aria-label="Tags">
+          <button class="tag tag--on" data-toggle aria-pressed="true">chat · 4</button><button class="tag" data-toggle aria-pressed="false">reasoning · 2</button><button class="tag" data-toggle aria-pressed="false">code · 1</button><button class="tag" data-toggle aria-pressed="false">vision · 1</button><button class="tag" data-toggle aria-pressed="false">embedding · 1</button><button class="tag" data-toggle aria-pressed="false">tool calling · 2</button>
+        </div>
+        <div class="right">Showing 6 of 6</div>
+      </div>
+      <div class="cb cb--flush tbl-wrap">
+        <table class="tbl tbl--nw">
+          <thead><tr>
+            <th>Model</th><th class="p2">Node · runtime</th><th>State</th>
+            <th class="r p2">Budget <small>GiB</small></th><th class="r p2">Context <small>tokens</small></th><th class="r p2">KV cache <small>in use</small></th>
+            <th class="p2">Speculative</th><th class="r p2">Speed <small>3 min</small></th><th class="r p2">Requests</th><th class="r p2">Failed</th><th class="r">Actions</th>
+          </tr></thead>
+          <tbody>
+            <tr class="group"><td colspan="11">Needs attention · 1</td></tr>
+            <tr class="bad">
+              <td><a class="name" href="model-failed.html"><span class="dot8 c3"></span> example-vision-12b</a><span class="sub">vision-12b · vision, chat</span></td>
+              <td class="p2"><a href="node.html">node-b</a> · GPU 1<span class="sub">llama.cpp · <span class="warn-t">Degraded</span></span></td>
+              <td><span class="st st--failed">{i:state-failed}Failed</span><span class="sub">4 min ago</span></td>
+              <td class="p2 r">9.6</td><td class="p2 r">16,384</td>
+              <td colspan="5" class="wrap txt p2"><b>CUDA out of memory on GPU 1.</b> Needs 9.6 GiB; 1.4 GiB is free after the 1.0 GiB reserve. GPU 0 has 5.1 GiB free, node-a has 38.2 GiB.</td>
+              <td class="act"><div class="btns"><a class="btn btn--sm btn--primary" href="model-failed.html#fix">Fix</a>
+                <div class="menu"><button class="btn btn--sm btn--ghost btn--icon" aria-label="More actions for example-vision-12b" aria-expanded="false">{i:more}</button><div class="pop"><a href="model-logs.html">{i:logs}Logs</a><button data-dialog="start-fit">{i:play}Start again as it is</button><a href="model-settings.html">{i:sliders}Settings</a><a href="model-benchmark.html">{i:gauge}Benchmark</a><a href="model-tune.html">{i:sliders}Tune</a><span class="off">{i:chat}Chat: start it first</span><hr><button class="danger-item" data-dialog="delete-model">{i:trash}Delete…</button></div></div></div></td>
+            </tr>
+            <tr class="group"><td colspan="11">Running · 4</td></tr>
+            <tr>
+              <td><a class="name" href="model.html"><span class="dot8 c1"></span> example-8b-instruct</a><span class="sub">example-8b · chat, reasoning, tool calling</span></td>
+              <td class="p2"><a href="operate.html">node-a</a><span class="sub">vLLM · unified</span></td>
+              <td><span class="st st--ready">{i:state-ready}Ready</span><span class="sub">up 2 d 4 h · <a href="model-tune.html">tuning found +7.4 %</a></span></td>
+              <td class="p2 r">24.0</td><td class="p2 r">32,768</td>
+              <td class="p2 r"><span class="meter" style="display:inline-flex;width:36px;min-width:36px;vertical-align:middle;margin-right:6px"><i style="width:31%"></i></span>31 %</td>
+              <td class="p2">MTP × 1</td>
+              <td class="p2 r"><svg class="spark" viewBox="0 0 100 28" preserveAspectRatio="none" role="img" aria-label="Speed, last 3 minutes"><path d="M0 18 L10 16 L20 17 L30 12 L40 14 L50 9 L60 11 L70 8 L80 10 L90 7 L100 9"/></svg> 48.2 <span class="sub">tok/s</span></td>
+              <td class="p2 r">12,408</td><td class="p2 r">0.4 %</td>
+              <td class="act"><div class="btns"><button class="btn btn--sm" data-dialog="stop-model">{i:stop}Stop</button>
+                <div class="menu"><button class="btn btn--sm btn--ghost btn--icon" aria-label="More actions for example-8b-instruct" aria-expanded="false">{i:more}</button><div class="pop"><a href="chat.html">{i:chat}Chat in the Playground</a><button data-dialog="restart-model">{i:restart}Restart…</button><a href="model-logs.html">{i:logs}Logs</a><a href="model-benchmark.html">{i:gauge}Benchmark</a><a href="model-tune.html">{i:sliders}Tune</a><a href="model-settings.html">{i:edit}Settings</a><a href="model.html#placement">{i:arrow-right}Move or unplace</a><hr><span class="off">{i:trash}Delete: stop it first</span></div></div></div></td>
+            </tr>
+            <tr>
+              <td><a class="name" href="model.html"><span class="dot8 c2"></span> example-coder-30b</a><span class="sub">coder-30b · code, tool calling</span></td>
+              <td class="p2"><a href="operate.html">node-a</a><span class="sub">vLLM · unified</span></td>
+              <td><span class="st st--ready">{i:state-ready}Ready</span><span class="sub">up 9 h · restart pending · <a href="#apply-model" data-dialog="apply-model">Apply…</a></span></td>
+              <td class="p2 r">42.0</td><td class="p2 r">65,536</td>
+              <td class="p2 r"><span class="meter" style="display:inline-flex;width:36px;min-width:36px;vertical-align:middle;margin-right:6px"><i style="width:64%"></i></span>64 %</td>
+              <td class="p2">Off</td>
+              <td class="p2 r"><svg class="spark" viewBox="0 0 100 28" preserveAspectRatio="none" role="img" aria-label="Speed, last 3 minutes"><path d="M0 12 L10 14 L20 10 L30 9 L40 13 L50 8 L60 7 L70 9 L80 6 L90 8 L100 5"/></svg> 61.7 <span class="sub">tok/s</span></td>
+              <td class="p2 r">31,092</td><td class="p2 r warn-t">6.0 %</td>
+              <td class="act"><div class="btns"><button class="btn btn--sm" data-dialog="stop-model">{i:stop}Stop</button>
+                <div class="menu"><button class="btn btn--sm btn--ghost btn--icon" aria-label="More actions for example-coder-30b" aria-expanded="false">{i:more}</button><div class="pop"><a href="chat.html">{i:chat}Chat in the Playground</a><button data-dialog="restart-model">{i:restart}Restart…</button><a href="model-logs.html">{i:logs}Logs</a><a href="model-benchmark.html">{i:gauge}Benchmark</a><a href="model-tune.html">{i:sliders}Tune</a><a href="model-settings.html">{i:edit}Settings</a><a href="model.html#placement">{i:arrow-right}Move or unplace</a><hr><span class="off">{i:trash}Delete: stop it first</span></div></div></div></td>
+            </tr>
+            <tr>
+              <td><a class="name" href="model.html"><span class="dot8 c4"></span> example-planner-3b</a><span class="sub">planner-3b · planner</span></td>
+              <td class="p2"><a href="operate.html">node-a</a><span class="sub">SGLang · unified</span></td>
+              <td><span class="st st--busy">{i:state-starting}Starting 1:42</span><span class="sub">loading weights · 2–5 min</span></td>
+              <td class="p2 r">10.0</td><td class="p2 r">16,384</td>
+              <td class="p2 r muted txt" colspan="5">Figures appear when the model is Ready.</td>
+              <td class="act"><div class="btns"><button class="btn btn--sm" data-dialog="stop-model">{i:stop}Stop</button>
+                <div class="menu"><button class="btn btn--sm btn--ghost btn--icon" aria-label="More actions for example-planner-3b" aria-expanded="false">{i:more}</button><div class="pop"><a href="model-logs.html">{i:logs}Logs</a><a href="model-settings.html">{i:edit}Settings</a><a href="model-benchmark.html">{i:gauge}Benchmark</a><span class="off">{i:chat}Chat: wait until it is Ready</span><hr><span class="off">{i:trash}Delete: stop it first</span></div></div></div></td>
+            </tr>
+            <tr>
+              <td><a class="name" href="model.html"><span class="dot8 c5"></span> example-embed-small</a><span class="sub">embed-small · embedding</span></td>
+              <td class="p2"><a href="node.html">node-b</a> · GPU 0<span class="sub">llama.cpp · <span class="warn-t">Degraded</span></span></td>
+              <td><span class="st st--ready">{i:state-ready}Ready</span><span class="sub">up 6 h</span></td>
+              <td class="p2 r">2.5</td><td class="p2 r">8,192</td>
+              <td class="p2 r muted txt">not reported</td>
+              <td class="p2">Off</td>
+              <td class="p2 r"><svg class="spark" viewBox="0 0 100 28" preserveAspectRatio="none" role="img" aria-label="Speed, last 3 minutes"><path d="M0 22 L10 20 L20 21 L30 15 L40 18 L50 20 L60 14 L70 16 L80 19 L90 15 L100 17"/></svg> 1,840 <span class="sub">input tok/s</span></td>
+              <td class="p2 r">88,210</td><td class="p2 r">0.1 %</td>
+              <td class="act"><div class="btns"><button class="btn btn--sm" data-dialog="stop-model">{i:stop}Stop</button>
+                <div class="menu"><button class="btn btn--sm btn--ghost btn--icon" aria-label="More actions for example-embed-small" aria-expanded="false">{i:more}</button><div class="pop"><span class="off">{i:chat}Chat: an embedding model cannot chat</span><a href="access.html">{i:plug}Connect: embeddings snippet</a><button data-dialog="restart-model">{i:restart}Restart…</button><a href="model-logs.html">{i:logs}Logs</a><a href="model-benchmark.html">{i:gauge}Benchmark</a><a href="model-settings.html">{i:edit}Settings</a><hr><span class="off">{i:trash}Delete: stop it first</span></div></div></div></td>
+            </tr>
+            <tr class="group"><td colspan="11">Stopped · 1</td></tr>
+            <tr>
+              <td><a class="name" href="model.html"><span class="dot8 c6"></span> example-4b-mlx</a><span class="sub">chat-4b-mlx · chat</span></td>
+              <td class="p2"><a href="operate.html">node-c</a><span class="sub">MLX · unified</span></td>
+              <td><span class="st st--idle">{i:state-stopped}Stopped</span><span class="sub">on request · idle stop 30 min</span></td>
+              <td class="p2 r">6.0</td><td class="p2 r">8,192</td>
+              <td class="p2 r muted">—</td><td class="p2">Off</td><td class="p2 r muted">—</td>
+              <td class="p2 r">2,113</td><td class="p2 r">0.0 %</td>
+              <td class="act"><div class="btns"><button class="btn btn--sm" data-dialog="start-fit">{i:play}Start</button>
+                <div class="menu"><button class="btn btn--sm btn--ghost btn--icon" aria-label="More actions for example-4b-mlx" aria-expanded="false">{i:more}</button><div class="pop"><a href="model-settings.html">{i:edit}Settings</a><a href="model-logs.html">{i:logs}Logs of the last run</a><a href="model-benchmark.html">{i:gauge}Benchmark</a><a href="model.html#placement">{i:arrow-right}Move or unplace</a><span class="off">{i:chat}Chat: start it first</span><hr><button class="danger-item" data-dialog="delete-model">{i:trash}Delete…</button></div></div></div></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="cf">
+        <span>Budget is the memory reserved before start. Requests and Failed count since the controller started (2 d 4 h). A dash means the runtime does not report the figure.</span>
+        <div class="pager"><span>1–6 of 6</span><label>Rows <select class="input" aria-label="Rows per page"><option>25</option><option>10</option><option>50</option><option>All</option></select></label><span>Groups are never split across pages.</span></div>
+      </div>
+    </section>
+
+    <!-- LOADING -->
+    <section class="card s12" data-pane-of="st" data-value="loading" hidden aria-label="Models, loading" aria-busy="true">
+      <div class="ch"><h2>Models</h2><span class="note">Reading models and their live state…</span></div>
+      <div class="cb"><span class="skel" style="width:40%"></span><span class="skel"></span><span class="skel"></span><span class="skel" style="width:70%"></span><span class="skel"></span></div>
+    </section>
+
+    <!-- EMPTY FLEET -->
+    <section class="card s12" data-pane-of="st" data-value="empty" hidden aria-label="No models">
+      <div class="cb"><div class="empty">{i:layers}<h3>No models yet</h3>
+        <p>A model is a checkpoint plus the settings to serve it on one node. Add one from a folder already on a node, download it from Hugging Face, or install a ready-made recipe.</p>
+        <div class="btns"><a class="btn btn--primary" href="model-new.html">{i:plus}Add model</a><a class="btn" href="install.html">{i:download}Install from recipe</a></div></div></div>
+    </section>
+
+    <!-- NO MATCH -->
+    <section class="card s12" data-pane-of="st" data-value="nomatch" hidden aria-label="No model matches">
+      <div class="tools"><input class="input" type="search" value="coder" aria-label="Find models"><div class="right">Showing 0 of 6</div></div>
+      <div class="cb"><div class="empty">{i:search}<h3>No model matches</h3>
+        <p>Nothing matches "coder" on node-c with the tag vision. The filters hide 6 models.</p>
+        <div class="btns"><button class="btn" data-toast="Find box cleared: 1 model shown">Clear the find box</button><button class="btn" data-toast="Showing all nodes">All nodes</button><button class="btn" data-toast="Tags turned off">Turn tags off</button></div></div></div>
+    </section>
+
+    <!-- STATUS NOT READ -->
+    <section class="card s12" data-pane-of="st" data-value="error" hidden aria-label="Models, live state not read">
+      <div class="cb">
+        <div class="callout callout--bad">{i:wifi-off}<div class="ct">Live state was not read: the status service did not answer within 5 s</div>
+          <div class="cb why">The list below is the saved configuration. State shows "Unknown", and Start and Stop are off until a reading arrives, so a running model is never offered Start by mistake. Last good reading 14:02:11.</div>
+          <div class="btns"><button class="btn btn--sm" data-toast="Reading again… state is back, 3 of 6 Ready">{i:refresh}Read again</button></div></div>
+        <div class="tbl-wrap"><table class="tbl">
+          <thead><tr><th>Model</th><th>Node · runtime</th><th>State</th><th class="r">Budget <small>GiB</small></th><th class="r">Context <small>tokens</small></th><th class="r">Actions</th></tr></thead>
+          <tbody>
+            <tr><td><a class="name" href="model.html">example-8b-instruct</a><span class="sub">example-8b</span></td><td>node-a<span class="sub">unified · vLLM</span></td><td><span class="st st--idle">{i:info}Unknown</span><span class="sub">Ready at 14:02</span></td><td class="r">24.0</td><td class="r">32,768</td>
+              <td class="act"><div class="btns"><span class="why-off" id="why-nostate">Needs a state reading</span><button class="btn btn--sm" disabled aria-describedby="why-nostate">{i:play}Start</button><a class="btn btn--sm" href="model-settings.html">Settings</a></div></td></tr>
+            <tr><td><a class="name" href="model.html">example-coder-30b</a><span class="sub">coder-30b</span></td><td>node-a<span class="sub">unified · vLLM</span></td><td><span class="st st--idle">{i:info}Unknown</span><span class="sub">Ready at 14:02</span></td><td class="r">42.0</td><td class="r">65,536</td>
+              <td class="act"><div class="btns"><span class="why-off">Needs a state reading</span><button class="btn btn--sm" disabled aria-describedby="why-nostate">{i:play}Start</button><a class="btn btn--sm" href="model-settings.html">Settings</a></div></td></tr>
+          </tbody></table></div>
+        <div class="callout callout--warn">{i:clock}<div class="ct">Start queued: example-coder-30b waits for example-planner-3b on node-a</div>
+          <div class="cb why">Two models loading on one node at the same time can both fail, so starts on node-a run one after the other. This notice shows in the Normal state too, above the table.</div>
+          <div class="btns"><button class="btn btn--sm" data-toast="Queued start of example-coder-30b cancelled">Cancel the queued start</button></div></div>
+      </div>
+    </section>
+
+    <!-- OTHER ROW STATES: a job on a model, a queued start, a crash restart, an unknown node, not placed -->
+    <section class="card s12" data-pane-of="st" data-value="rows" hidden aria-label="Models, other row states">
+      <div class="ch"><h2>Row states the sample fleet does not show</h2><span class="note">same table, same columns</span></div>
+      <div class="cb cb--flush tbl-wrap"><table class="tbl">
+        <thead><tr><th>Model</th><th>Node · runtime</th><th>State</th><th>What the row says</th><th class="r">Actions</th></tr></thead>
+        <tbody>
+          <tr><td><a class="name" href="model.html">example-8b-instruct</a><span class="sub">a job measures it</span></td><td><a href="operate.html">node-a</a><span class="sub">vLLM · unified</span></td><td><span class="st st--ready">{i:state-ready}Ready</span><span class="sub"><a href="model-benchmark.html">Benchmarking</a> · API paused</span></td><td class="wrap txt">The chip reads Benchmarking or Tuning and opens that page. Start, Stop and Restart are off until the job ends.</td>
+            <td class="act"><div class="btns"><span class="why-off" id="why-job">a benchmark is measuring it</span><button class="btn btn--sm" disabled aria-describedby="why-job">{i:stop}Stop</button></div></td></tr>
+          <tr><td><a class="name" href="model.html">example-8b-instruct</a><span class="sub">answers nothing</span></td><td><a href="operate.html">node-a</a><span class="sub">vLLM · unified</span></td><td><span class="st st--ready">{i:state-ready}Ready</span><span class="sub warn-t">stalled: 3 running, no tokens for 5 min</span></td><td class="wrap txt">Its health check passes, so it stays Ready and in Running; only a restart helps. A model that crawls reads "slow: 3.2 tokens/s for 5 min".</td>
+            <td class="act"><div class="btns"><button class="btn btn--sm" data-dialog="restart-model">{i:restart}Restart…</button></div></td></tr>
+          <tr><td><a class="name" href="model.html">example-coder-30b</a><span class="sub">start waits its turn</span></td><td><a href="operate.html">node-a</a><span class="sub">vLLM · unified</span></td><td><span class="st st--idle">{i:state-stopped}Stopped</span><span class="sub">start queued behind example-planner-3b</span></td><td class="wrap txt">Starts on one node run one after the other. The queued start can be cancelled.</td>
+            <td class="act"><div class="btns"><span class="why-off" id="why-q">queued</span><button class="btn btn--sm" disabled aria-describedby="why-q">{i:clock}Queued</button><button class="btn btn--sm" data-toast="Queued start of example-coder-30b cancelled. It stays Stopped.">Cancel</button></div></td></tr>
+          <tr><td><a class="name" href="model-failed.html">example-vision-12b</a><span class="sub">crashed, starting again</span></td><td><a href="node.html">node-b</a> · GPU 1<span class="sub">llama.cpp</span></td><td><span class="st st--busy">{i:state-starting}Starting 0:07</span><span class="sub">crashed, restarting (attempt 2 of 2)</span></td><td class="wrap txt">After the last attempt the row reads Failed with "crashed 3 times, automatic restarts paused" and moves to Needs attention.</td>
+            <td class="act"><div class="btns"><button class="btn btn--sm" data-dialog="stop-model">{i:stop}Stop</button></div></td></tr>
+          <tr><td><a class="name" href="model.html">example-4b-mlx</a><span class="sub">stopping</span></td><td><a href="operate.html">node-c</a><span class="sub">MLX · unified</span></td><td><span class="st st--busy">{i:state-stopping}Stopping 0:12</span><span class="sub">releasing 6.0 GiB</span></td><td class="wrap txt">No action is offered until it reads Stopped.</td>
+            <td class="act"><div class="btns"><span class="why-off" id="why-stp">wait until it is Stopped</span><button class="btn btn--sm" disabled aria-describedby="why-stp">{i:play}Start</button></div></td></tr>
+          <tr><td><a class="name" href="model.html">example-embed-small</a><span class="sub">its node is gone</span></td><td>node-x<span class="sub bad-t">the master has no such node</span></td><td><span class="st st--idle">{i:state-stopped}Stopped</span><span class="sub">cannot start there</span></td><td class="wrap txt">The node was removed while the model still pointed at it. Move the model to a node that exists.</td>
+            <td class="act"><div class="btns"><a class="btn btn--sm" href="model.html#placement">Move…</a></div></td></tr>
+          <tr><td><a class="name" href="model.html">example-planner-3b</a><span class="sub">on no node</span></td><td>Not placed<span class="sub">SGLang</span></td><td><span class="st st--idle">{i:state-stopped}Stopped</span><span class="sub">not placed</span></td><td class="wrap txt">Listed under the "Not placed" filter. It cannot start until it is placed on a node.</td>
+            <td class="act"><div class="btns"><a class="btn btn--sm" href="model.html#placement">Place…</a></div></td></tr>
+        </tbody></table></div>
+      <div class="cf"><span>A refused start or stop is reported in a dialog on this page, with the cause in plain words; the row keeps its state.</span></div>
+    </section>
+  </div>
+
+  <div class="annos">
+    <p class="anno"><b>FROM B</b> Same content as option B's Models. The "Do next" box is gone because each item already sits on its row (failure cause and Fix, tuning result, start progress), so nothing is printed twice. Loading, empty, no-match and error states replace the table instead of adding four panels under it: B is 1,728 px tall at 1366, this is one window.</p>
+    <p class="anno"><b>FIXES</b> MO-01, D-05 Failed has its own group and tile and is never counted as Stopped. D-06 a failed status read shows "Unknown" and turns Start off with the reason. D-07 groups are built before paging. D-08, MO-04 each count once. MO-02, MO-06 one detail page per model; rows hold links and buttons only. XC-03 Stop, Restart, Apply and Delete ask first. XC-11 no column is dropped at 1366. XC-06 every action that is off says why in its place.</p>
+  </div>
+</div>
+
+<dialog class="dlg" id="stop-model" aria-labelledby="stop-model-t">
+  <header><h2 id="stop-model-t">Stop example-8b-instruct?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+  <div class="db">
+    <p>Clients that call <code>example-8b-instruct</code> get <b>503</b> until it is started again. 2 requests are in flight and will be allowed to finish (up to 30 s).</p>
+    <dl class="kv"><dt>Frees</dt><dd class="num">24.0 GiB on node-a</dd><dt>Start again</dt><dd>about 3 min (vLLM)</dd><dt>On demand</dt><dd>Off: it will not start by itself</dd></dl>
+  </div>
+  <footer><button class="btn" data-close>Keep it running</button><button class="btn btn--confirm-danger" data-toast="Stopping example-8b-instruct… Stopped. 24.0 GiB freed on node-a.">Stop model</button></footer>
+</dialog>
+<dialog class="dlg" id="restart-model" aria-labelledby="restart-model-t">
+  <header><h2 id="restart-model-t">Restart example-8b-instruct?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+  <div class="db">
+    <p>The model stops and starts with its saved settings. Clients get <b>503</b> for about 3 min.</p>
+    <div class="fitcheck ok">{i:state-ready}<span><b>Fits on node-a.</b> Needs 24.0 GiB; 62.2 GiB will be free once it stops, after the 8.0 GiB reserve.</span></div>
+  </div>
+  <footer><button class="btn" data-close>Cancel</button><button class="btn btn--confirm-danger" data-toast="Restart sent. example-8b-instruct is Starting; the row shows the elapsed time.">Restart now</button></footer>
+</dialog>
+<dialog class="dlg" id="start-fit" aria-labelledby="start-fit-t">
+  <header><h2 id="start-fit-t">Start example-4b-mlx on node-c</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+  <div class="db">
+    <div class="fitcheck ok">{i:state-ready}<span><b>Fits.</b> Needs 6.0 GiB; node-c has 21.5 GiB free after the 4.0 GiB reserve. MLX starts in about 20 s.</span></div>
+    <p class="muted small">When a model does not fit, this dialog lists what holds the memory and offers to stop a model that is marked "may be stopped to make room", to start anyway into the reserve, or to move the model.</p>
+  </div>
+  <footer><button class="btn" data-close>Cancel</button><button class="btn btn--primary" data-toast="Start sent. example-4b-mlx is Starting on node-c.">Start</button></footer>
+</dialog>
+<dialog class="dlg" id="delete-model" aria-labelledby="delete-model-t">
+  <header><h2 id="delete-model-t">Delete example-4b-mlx?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+  <div class="db">
+    <p>This removes the model from MirbadLLM and queues cleanup of its checkpoint folder <code>/models/example-4b-mlx</code> (4.1 GiB) on node-c. Files shared with another model are kept. It cannot be undone.</p>
+    <p class="muted small">Clients that call <code>example-4b-mlx</code> get <b>404</b>. Saved benchmark and tuning runs stay in the results library. The cleanup is listed under node-c › Operations.</p>
+  </div>
+  <footer><button class="btn" data-close>Cancel</button><button class="btn btn--confirm-danger" data-toast="example-4b-mlx deleted. Cleanup of 4.1 GiB on node-c is queued; see node-c › Operations.">Delete model</button></footer>
+</dialog>
+<dialog class="dlg" id="apply-model" aria-labelledby="apply-model-t">
+  <header><h2 id="apply-model-t">Apply changes to example-coder-30b now?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+  <div class="db">
+    <p><b>example-coder-30b</b> is running with other settings than the saved ones. A restart applies:</p>
+    <table class="tbl"><thead><tr><th>Setting</th><th class="r">Running</th><th class="r">Saved</th></tr></thead>
+      <tbody><tr><td>Context</td><td class="r">65,536</td><td class="r">131,072</td></tr></tbody></table>
+    <div class="fitcheck ok">{i:state-ready}<span><b>Fits on node-a.</b> Needs 46.0 GiB with the new context; 80.2 GiB is free once it stops, after the 8.0 GiB reserve. Clients get 503 for about 4 min.</span></div>
+    <p class="muted small">After Restart now the dialog shows what was sent and turns both buttons off; a refusal (a job, memory, no answer from node-a) is shown here. The model page shows each of these states.</p>
+  </div>
+  <footer><span class="left">Later keeps serving with the old settings; "restart pending" stays on the row.</span><button class="btn" data-close>Later</button><button class="btn btn--confirm-danger" data-toast="Restart sent. example-coder-30b is Starting with the saved settings.">Restart now</button></footer>
+</dialog>

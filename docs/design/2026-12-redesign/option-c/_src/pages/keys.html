@@ -1,0 +1,145 @@
+<!-- page: API keys | access | keys | app | -->
+<style>
+/* keys: the scope picker is one column of ticks with their meaning under the name (layout only) */
+.ky-scopes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+@media (max-width: 700px) { .ky-tbl td.act { white-space: normal; } .ky-tbl td.act .btns { flex-wrap: wrap; } } /* on a phone the row actions stack, so Revoke stays in view */
+</style>
+<div class="page">
+  <div class="pagehead">
+    <h1>API keys</h1>
+    <span class="stamp" data-pane-of="st" data-value="normal error">4 active · 1 revoked · times in UTC</span><span class="stamp" data-pane-of="st" data-value="empty" hidden>no keys yet</span>
+    <div class="aid"><b>Review aid · state</b>
+      <div class="seg" data-seg="st" role="group" aria-label="Screen state"><button data-pane="normal" aria-pressed="true">Normal</button><button data-pane="empty">No keys</button><button data-pane="error">Refused change</button></div></div>
+    <div class="btns"><button class="btn btn--primary" type="button" data-dialog="dlg-addkey">{i:key}Add key…</button></div>
+  </div>
+
+  <div class="callout callout--bad" data-pane-of="st" data-value="error" hidden>{i:state-failed}<div class="ct">The scopes of old-laptop were not changed: the key has been revoked</div>
+    <div class="cb why">Another admin revoked it at 14:19 UTC while the dialog was open. A revoked key keeps its scopes as they were. Create a new key if this client needs access again.</div>
+    <div class="btns"><button class="btn btn--sm" type="button" data-dialog="dlg-addkey">{i:key}Add key…</button></div></div>
+
+  <div class="g g--fill">
+    <section class="card s9" aria-label="Keys" data-pane-of="st" data-value="normal error">
+      <div class="ch"><h2>Keys</h2><span class="note">active first, then revoked</span></div>
+      <div class="cb cb--flush tbl-wrap">
+        <table class="tbl tbl--nw ky-tbl">
+          <thead><tr><th>Name</th><th>Scopes</th><th class="p2">Key</th><th class="p2">Created <small>UTC</small></th><th class="p2">Last used <small>UTC</small></th><th>State</th><th class="r">Actions</th></tr></thead>
+          <tbody>
+            <tr class="group"><td colspan="7">Active · 4</td></tr>
+            <tr><td><span class="name">laptop-cline</span></td><td><span class="tag">Inference</span></td><td class="p2 mono small">ssk_7Qm2…</td><td class="p2">2 Dec 09:14</td><td class="p2">10 Dec 14:02</td><td><span class="st st--ready">{i:state-ready}Active</span></td>
+              <td class="act"><div class="btns"><button class="btn btn--sm" type="button" data-dialog="dlg-scopes" aria-label="Edit scopes of laptop-cline…">Edit scopes…</button><button class="btn btn--sm btn--danger" type="button" data-dialog="dlg-revoke" aria-label="Revoke laptop-cline…">Revoke…</button></div></td></tr>
+            <tr><td><span class="name">ci-runner</span></td><td><span class="tag">Inference</span> <span class="tag">Metrics</span></td><td class="p2 mono small">ssk_Bd91…</td><td class="p2">28 Nov 16:40</td><td class="p2">10 Dec 13:58</td><td><span class="st st--ready">{i:state-ready}Active</span></td>
+              <td class="act"><div class="btns"><button class="btn btn--sm" type="button" data-dialog="dlg-scopes" aria-label="Edit scopes of ci-runner…">Edit scopes…</button><button class="btn btn--sm btn--danger" type="button" data-dialog="dlg-revoke" aria-label="Revoke ci-runner…">Revoke…</button></div></td></tr>
+            <tr><td><span class="name">agent-ops</span></td><td><span class="tag tag--warn">MCP Operator</span></td><td class="p2 mono small">ssk_x40K…</td><td class="p2">20 Nov 11:05</td><td class="p2">9 Dec 22:31</td><td><span class="st st--ready">{i:state-ready}Active</span></td>
+              <td class="act"><div class="btns"><button class="btn btn--sm" type="button" data-dialog="dlg-scopes" aria-label="Edit scopes of agent-ops…">Edit scopes…</button><button class="btn btn--sm btn--danger" type="button" data-dialog="dlg-revoke" aria-label="Revoke agent-ops…">Revoke…</button></div></td></tr>
+            <tr><td><span class="name">grafana</span></td><td><span class="tag">Metrics</span></td><td class="p2 mono small">ssk_Lp3e…</td><td class="p2">14 Nov 08:22</td><td class="p2">Never</td><td><span class="st st--ready">{i:state-ready}Active</span></td>
+              <td class="act"><div class="btns"><button class="btn btn--sm" type="button" data-dialog="dlg-scopes" aria-label="Edit scopes of grafana…">Edit scopes…</button><button class="btn btn--sm btn--danger" type="button" data-dialog="dlg-revoke" aria-label="Revoke grafana…">Revoke…</button></div></td></tr>
+            <tr class="group"><td colspan="7">Revoked · 1</td></tr>
+            <tr><td><span class="name">old-laptop</span></td><td><span class="tag">Inference</span></td><td class="p2 mono small">ssk_Zt6w…</td><td class="p2">3 Oct 10:11</td><td class="p2">27 Nov 19:45</td><td><span class="st st--idle">{i:state-stopped}Revoked</span><span class="sub">28 Nov 16:20</span></td>
+              <td class="act"><div class="btns"><button class="btn btn--sm btn--danger" type="button" data-dialog="dlg-delkey" aria-label="Delete old-laptop…">{i:trash}Delete…</button></div></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="cf"><span>A key is shown once, when it is created. The list keeps its first characters.</span>
+        <div class="pager"><span>1–5 of 5</span><label>Rows <select class="input" aria-label="Rows per page"><option>10</option><option selected>25</option><option>50</option><option>All</option></select></label></div></div>
+    </section>
+    <section class="card s9" aria-label="No API keys" data-pane-of="st" data-value="empty" hidden>
+      <div class="cb"><div class="empty">{i:key}<h3>No API keys yet</h3>
+        <p>Until the first Inference key exists, anyone who can reach this host can call <code>/v1</code>. Creating one makes a key required from then on, so every client needs a key after that.</p>
+        <div class="btns"><button class="btn" type="button" data-dialog="dlg-addkey">{i:key}Add key…</button><a class="btn" href="access.html">Connect a client</a></div></div></div>
+    </section>
+
+    <section class="card s3" aria-label="What a scope reaches">
+      <div class="ch"><h2>Scopes</h2><span class="note">a key holds one or more</span></div>
+      <div class="cb"><dl class="kv">
+        <dt>Inference</dt><dd>Calls models on <code>/v1</code>. Also reads <code>/metrics</code>.</dd>
+        <dt>Metrics</dt><dd>Reads <code>/metrics</code>.</dd>
+        <dt>MCP Read</dt><dd>Looks at nodes, models, downloads, jobs and results through <code>/mcp</code>. Cannot change anything.</dd>
+        <dt>MCP Operator</dt><dd>Everything in MCP Read, and also deploys, changes, starts, stops and deletes models, reads their logs, benchmarks and tunes.</dd>
+      </dl></div>
+      <div class="cf"><span data-pane-of="st" data-value="normal error"><code>/v1</code> and <code>/metrics</code> require a key. Scopes can be changed later; the key stays the same.</span><span data-pane-of="st" data-value="empty" hidden><code>/v1</code> and <code>/metrics</code> are open until their first key exists. <a href="mcp.html">MCP setup</a></span></div>
+    </section>
+  </div>
+
+  <div class="annos">
+    <p class="anno"><b>FROM B</b> B kept the table, a column of explanations and the one-time key panel on the page (1,235 px). Here the table and the scope reference share one row and one height; Add key and the one-time key are a dialog, as in the product, and the dialog keeps the key until the user says it is copied. Created and Last used are separate columns in one format.</p>
+    <p class="anno"><b>FIXES</b> AC-01 the new key stays until "I have copied it" is ticked; Esc and a click outside do not close that view, and Done is off with the reason until then. AC-02 active keys first, revoked under their own group row with the revoked date; state as icon and word; one date format with UTC in the column head. XC-03 Edit scopes says what the client loses and asks; Revoke and Delete ask. XC-04 a refused copy says so beside the key; a refused scope change is a message that names the key. XC-06 Save scopes says why it is off. XC-09 one dialog component.</p>
+  </div>
+</div>
+
+<dialog class="dlg" id="dlg-addkey" aria-labelledby="dlg-addkey-t">
+  <header><h2 id="dlg-addkey-t" data-pane-of="ak" data-value="form taken noscope first">Add an API key</h2><h2 data-pane-of="ak" data-value="created refused copied" hidden>Key created: ci-staging</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close" data-pane-of="ak" data-value="form taken noscope first copied">{i:close}</button></header>
+  <div class="db">
+    <div class="aid"><b>Review aid · step</b><div class="seg" data-seg="ak" role="group" aria-label="Dialog state"><button data-pane="form" aria-pressed="true">Form</button><button data-pane="taken">Name taken</button><button data-pane="noscope">No scope</button><button data-pane="first">First key</button><button data-pane="created">Created</button><button data-pane="refused">Copy refused</button><button data-pane="copied">Copied</button></div></div>
+    <div class="stack" data-pane-of="ak" data-value="form taken noscope first">
+      <div class="field"><label for="ak-name">Name</label>
+        <input class="input" id="ak-name" value="ci-staging" placeholder="e.g. laptop-cline" data-pane-of="ak" data-value="form noscope first"><input class="input is-invalid" aria-label="Name" value="ci-runner" data-pane-of="ak" data-value="taken" hidden>
+        <span class="hint" data-pane-of="ak" data-value="form noscope first">Who or what uses it, so you know what breaks when you revoke it.</span>
+        <span class="err" data-pane-of="ak" data-value="taken" hidden>{i:state-failed}An active key is already named ci-runner. Pick another name, so each client's key can be told apart.</span></div>
+      <div class="field"><span class="lbl" id="ak-sc-l">Scopes</span>
+        <div class="ky-scopes" role="group" aria-labelledby="ak-sc-l">
+          <label class="check small"><input type="checkbox" checked data-pane-of="ak" data-value="form taken first"><input type="checkbox" data-pane-of="ak" data-value="noscope" hidden> <span><b>Inference</b><br><span class="muted">Call models on /v1. Also reads /metrics.</span></span></label>
+          <label class="check small"><input type="checkbox"> <span><b>Metrics</b><br><span class="muted">Read /metrics.</span></span></label>
+          <label class="check small"><input type="checkbox"> <span><b>MCP Read</b><br><span class="muted">Look at nodes, models, downloads, jobs and results through /mcp.</span></span></label>
+          <label class="check small"><input type="checkbox"> <span><b>MCP Operator</b><br><span class="muted">Everything in MCP Read, and also deploy, change, start, stop and delete models, read their logs, benchmark and tune.</span></span></label>
+        </div>
+        <span class="hint" data-pane-of="ak" data-value="form taken first">Pick everything this key may reach. You can change it later with Edit scopes.</span>
+        <span class="err" data-pane-of="ak" data-value="noscope" hidden>{i:state-failed}Pick at least one scope.</span></div>
+      <div class="callout callout--warn" data-pane-of="ak" data-value="first" hidden>{i:warning}<div class="ct">This is the first key for /v1</div><div class="cb why">From then on, every client there needs a key, and deleting this key doesn't undo that.</div></div>
+    </div>
+    <div class="stack" data-pane-of="ak" data-value="created refused copied" hidden>
+      <div class="callout callout--ok">{i:state-ready}<div class="ct">Copy it now: it is shown once and won't be shown again</div><div class="cb why">Scope Inference. Paste it into the client as <code>Authorization: Bearer &lt;key&gt;</code>. Esc and a click outside leave this open.</div></div>
+      <div class="secret"><span>ssk_SAMPLE-not-a-real-key-0000000000000000</span><button class="btn btn--sm" type="button" data-copy aria-label="Copy the new API key">Copy</button></div>
+      <span class="result bad" data-pane-of="ak" data-value="refused" hidden>{i:state-failed}Not copied: the browser refused. Select the key above and press Ctrl+C.</span>
+      <label class="check"><input type="checkbox" data-pane-of="ak" data-value="created refused"><input type="checkbox" checked data-pane-of="ak" data-value="copied" hidden> <span>I have copied it</span></label>
+    </div>
+  </div>
+  <footer>
+    <span class="left" data-pane-of="ak" data-value="form first">The key is made when you press Create key.</span>
+    <span class="why-off left" id="why-ak-taken" data-pane-of="ak" data-value="taken" hidden>Create is off: the name is in use by an active key.</span>
+    <span class="why-off left" id="why-ak-noscope" data-pane-of="ak" data-value="noscope" hidden>Create is off: no scope is ticked.</span>
+    <span class="why-off left" id="why-ak-done" data-pane-of="ak" data-value="created refused" hidden>Done is off until "I have copied it" is ticked.</span>
+    <span class="left" data-pane-of="ak" data-value="copied" hidden>After Done the key cannot be shown again.</span>
+    <button class="btn" data-close data-pane-of="ak" data-value="form taken noscope first">Cancel</button>
+    <button class="btn btn--primary" type="button" data-pane-of="ak" data-value="form first" data-toast="Key ci-staging created. Copy it from the dialog: it is shown once.">{i:key}Create key</button>
+    <button class="btn btn--primary" type="button" disabled aria-describedby="why-ak-taken" data-pane-of="ak" data-value="taken" hidden>{i:key}Create key</button>
+    <button class="btn btn--primary" type="button" disabled aria-describedby="why-ak-noscope" data-pane-of="ak" data-value="noscope" hidden>{i:key}Create key</button>
+    <button class="btn btn--primary" type="button" disabled aria-describedby="why-ak-done" data-pane-of="ak" data-value="created refused" hidden>Done</button>
+    <button class="btn btn--primary" type="button" data-pane-of="ak" data-value="copied" hidden data-toast="ci-staging is first in the list: Active, Inference, created 10 Dec 14:20 UTC.">Done</button>
+  </footer>
+</dialog>
+
+<dialog class="dlg" id="dlg-scopes" aria-labelledby="dlg-scopes-t">
+  <header><h2 id="dlg-scopes-t">Edit scopes of ci-runner</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+  <div class="db">
+    <div class="aid"><b>Review aid · change</b><div class="seg" data-seg="es" role="group" aria-label="Dialog state"><button data-pane="changed" aria-pressed="true">Changed</button><button data-pane="same">Unchanged</button><button data-pane="none">None ticked</button></div></div>
+    <div class="ky-scopes" role="group" aria-label="Scopes">
+      <label class="check small"><input type="checkbox" checked data-pane-of="es" data-value="changed same"><input type="checkbox" data-pane-of="es" data-value="none" hidden> <span><b>Inference</b><br><span class="muted">Call models on /v1. Also reads /metrics.</span></span></label>
+      <label class="check small"><input type="checkbox" data-pane-of="es" data-value="changed none"><input type="checkbox" checked data-pane-of="es" data-value="same" hidden> <span><b>Metrics</b><br><span class="muted">Read /metrics.</span></span></label>
+      <label class="check small"><input type="checkbox"> <span><b>MCP Read</b><br><span class="muted">Look at nodes, models, downloads, jobs and results through /mcp.</span></span></label>
+      <label class="check small"><input type="checkbox"> <span><b>MCP Operator</b><br><span class="muted">Everything in MCP Read, and also deploy, change, start, stop and delete models, read their logs, benchmark and tune.</span></span></label>
+    </div>
+    <div class="callout callout--warn" data-pane-of="es" data-value="changed">{i:warning}<div class="ct">ci-runner loses Metrics</div><div class="cb why">The key stays the same, so the client needs no new setup. The change applies from its next request. It can still read <code>/metrics</code>, because Inference also reads it.</div></div>
+    <p class="muted small" data-pane-of="es" data-value="same none" hidden>The key stays the same, so clients need no new setup. A change applies from their next request, and they lose whatever you untick.</p>
+  </div>
+  <footer>
+    <span class="left" data-pane-of="es" data-value="changed">Inference, Metrics → Inference</span>
+    <span class="why-off left" id="why-es-same" data-pane-of="es" data-value="same" hidden>Save is off: nothing changed.</span>
+    <span class="why-off left" id="why-es-none" data-pane-of="es" data-value="none" hidden>Save is off: a key needs at least one scope. To end its access, revoke it.</span>
+    <button class="btn" data-close>Cancel</button>
+    <button class="btn btn--primary" type="button" data-pane-of="es" data-value="changed" data-toast="Scopes of ci-runner saved: Inference. Applies from its next request.">Save scopes</button>
+    <button class="btn btn--primary" type="button" disabled aria-describedby="why-es-same" data-pane-of="es" data-value="same" hidden>Save scopes</button>
+    <button class="btn btn--primary" type="button" disabled aria-describedby="why-es-none" data-pane-of="es" data-value="none" hidden>Save scopes</button>
+  </footer>
+</dialog>
+
+<dialog class="dlg" id="dlg-revoke" aria-labelledby="dlg-revoke-t">
+  <header><h2 id="dlg-revoke-t">Revoke laptop-cline?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+  <div class="db"><p>Clients using <code>ssk_7Qm2…</code> start getting <b>401 Unauthorized</b> on <code>/v1</code> immediately. It was last used today at 14:02 UTC. This can't be undone; create a new key to restore access.</p></div>
+  <footer><button class="btn" data-close>Keep the key</button><button class="btn btn--confirm-danger" type="button" data-toast="laptop-cline revoked at 14:20 UTC. It is listed under Revoked with that date." data-toast-kind="warn">Revoke key</button></footer>
+</dialog>
+
+<dialog class="dlg" id="dlg-delkey" aria-labelledby="dlg-delkey-t">
+  <header><h2 id="dlg-delkey-t">Delete old-laptop?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+  <div class="db"><p>Delete the revoked key old-laptop (<code>ssk_Zt6w…</code>, revoked 28 Nov 16:20 UTC)? This takes it off the list for good. <code>/v1</code> keeps requiring a key.</p></div>
+  <footer><button class="btn" data-close>Keep it listed</button><button class="btn btn--confirm-danger" type="button" data-toast="old-laptop deleted from the list.">Delete key</button></footer>
+</dialog>

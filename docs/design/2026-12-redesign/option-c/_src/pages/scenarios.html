@@ -1,0 +1,257 @@
+<!-- page: Scenarios | evaluate | scenarios | app | -->
+<style>
+  /* layout only: the scenario list rows, text area heights, the rubric's column shares, the add-file block */
+  .sc-list a { grid-template-columns: minmax(0, 1fr); }
+  .sc-revs td, .sc-revs th { white-space: nowrap; }
+  textarea.sc-desc { min-height: 50px; height: 50px; } textarea.sc-prompt { min-height: 80px; flex: 1; } textarea.sc-exp { min-height: 50px; height: 50px; }
+  .sc-rubric .c-name { width: 19%; } .sc-rubric td { padding-top: 3px; padding-bottom: 3px; }
+  @media (max-width: 760px) { .sc-rubric thead { display: none; } .sc-rubric, .sc-rubric tbody, .sc-rubric tr, .sc-rubric td { display: block; width: auto; } .sc-rubric td { height: auto; border: 0; } .sc-rubric tr { border-bottom: 1px solid var(--ss-border); padding: 4px 0; } }
+  .card > .cb.sc-add, .card > .cb.sc-fix { flex: 0 0 auto; } .card > .cb.sc-add, .card > .cb.sc-revwrap { border-top: 1px solid var(--ss-border); }
+  .sc-top { flex: 1; } /* a tall window gives the extra height to the brief and its prompt */
+  .sc-nofiles { margin: 0; padding: 10px var(--c-pad); }
+</style>
+<div class="page">
+  <div class="pagehead">
+    <h1>Scenarios</h1>
+    <span class="stamp" data-pane-of="st" data-value="edited clean picked invalid saved new">4 scenarios · 11 revisions</span>
+    <div class="aid"><b>Review aid · state</b>
+      <div class="seg" data-seg="st" role="group" aria-label="Screen state">
+        <button data-pane="edited" aria-pressed="true">Edited</button><button data-pane="clean">No changes</button><button data-pane="picked">File picked</button><button data-pane="invalid">Save refused</button><button data-pane="saved">Saved</button><button data-pane="new">New scenario</button><button data-pane="empty">First use</button><button data-pane="loading">Loading</button><button data-pane="error">Not read</button>
+      </div></div>
+    <div class="btns"><button class="btn" type="button" data-dialog="dlg-leave">{i:plus}New scenario</button></div>
+  </div>
+
+  <div class="g g--fill" data-pane-of="st" data-value="edited clean picked invalid saved new">
+    <!-- LIST -->
+    <section class="card s3" aria-label="Scenarios">
+      <div class="ch"><h2>Scenarios</h2><span class="count">4</span><span class="note">last saved first</span></div>
+      <div class="cb cb--flush sc-fix">
+        <nav class="secnav sc-list" aria-label="Scenarios">
+          <a href="#" data-dialog="dlg-leave" data-pane-of="st" data-value="new" hidden aria-current="true">New scenario<small>not saved yet</small></a>
+          <a href="#" data-toast="Extract invoice totals is open." data-pane-of="st" data-value="edited clean picked invalid saved" aria-current="true">Extract invoice totals<small>3 revisions · fields, 2 criteria, 1 file · last run 10 Dec</small></a>
+          <a href="#" data-dialog="dlg-leave" data-pane-of="st" data-value="new" hidden>Extract invoice totals<small>3 revisions · fields, 2 criteria, 1 file · last run 10 Dec</small></a>
+          <a href="#" data-dialog="dlg-leave">Build a small game<small>5 revisions · 3 criteria · last run 9 Dec</small></a>
+          <a href="#" data-dialog="dlg-leave">Answer policy questions<small>2 revisions · fields, 1 file · last run 5 Dec</small></a>
+          <a href="#" data-dialog="dlg-leave">Summarise a worksheet<small>1 revision · 1 file · never run</small></a>
+        </nav>
+      </div>
+      <div class="cb cb--flush sc-revwrap" data-pane-of="st" data-value="edited clean picked invalid saved">
+        <table class="tbl sc-revs" aria-label="Revisions of Extract invoice totals">
+          <thead><tr><th>Revision<small>of Extract invoice totals</small></th><th>Saved</th><th>Used by</th></tr></thead>
+          <tbody>
+            <tr class="sel"><td><b>3</b> <span class="small muted">open</span></td><td>8 Dec 11:20</td><td><a href="evidence.html">1 job</a></td></tr>
+            <tr><td><button class="btn btn--sm" type="button" data-dialog="dlg-leave" aria-label="Open revision 2">2</button></td><td>4 Dec 09:02</td><td><a href="evidence.html#p-history">1 job</a></td></tr>
+            <tr><td><button class="btn btn--sm" type="button" data-dialog="dlg-leave" aria-label="Open revision 1">1</button></td><td>1 Dec 15:40</td><td><a href="evidence.html#p-history">1 job</a></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="cf">Saving never changes a revision. It adds one.</div>
+    </section>
+
+    <div class="col s9" data-pane-of="st" data-value="edited clean picked invalid saved">
+      <header class="obar">
+        <div class="o1">
+          <h2>Extract invoice totals</h2>
+          <span class="id">revision 3 · a41c09e2</span>
+          <span class="badge badge--busy" data-pane-of="st" data-value="edited picked invalid">{i:edit}Unsaved changes</span><span class="badge badge--ready" data-pane-of="st" data-value="clean" hidden>{i:state-ready}Saved 8 Dec 11:20</span><span class="badge badge--ready" data-pane-of="st" data-value="saved" hidden>{i:state-ready}Saved 10 Dec 14:22</span>
+          <div class="btns"><a class="btn btn--sm" href="evidence.html#p-history">3 jobs used it</a><a class="btn btn--sm" href="job-runner.html">{i:play}Run in a suite</a><button class="btn btn--sm btn--danger" type="button" data-dialog="dlg-archive">{i:archive}Archive…</button></div>
+        </div>
+      </header>
+
+      <div class="g sc-top">
+        <!-- BRIEF -->
+        <section class="card s6" aria-label="Brief">
+          <div class="ch"><h2>Brief</h2><span class="note">what the model is asked to do · all three are required</span></div>
+          <div class="cb">
+            <div class="field"><label for="sc-title">Title <small>22 of 90 characters</small></label>
+              <input class="input" id="sc-title" maxlength="90" value="Extract invoice totals" data-pane-of="st" data-value="edited clean picked saved"><input class="input is-invalid" id="sc-title-bad" maxlength="90" value="" aria-label="Title" aria-describedby="sc-title-err" data-pane-of="st" data-value="invalid" hidden><span class="err" id="sc-title-err" data-pane-of="st" data-value="invalid" hidden>{i:state-failed}Enter a title. It names the scenario in suites, jobs and reviews.</span></div>
+            <div class="field"><label for="sc-desc">Description <small>45 of 400 characters</small></label>
+              <textarea class="input sc-desc" id="sc-desc" maxlength="400" rows="2">Convert two invoice totals into a sorted CSV.</textarea></div>
+            <div class="field grow"><label for="sc-prompt">Test prompt <small>213 of 7,000 characters</small></label>
+              <textarea class="input sc-prompt" id="sc-prompt" maxlength="7000" rows="4">Read the attached invoices. Return a JSON object with two fields: invoice, the id of the invoice with the highest total, and total, that total in SAR with two decimal places. Return only the JSON object.</textarea></div>
+          </div>
+          <div class="cf"><span>File outputs: ask for <code>{"files":[{"name":"invoices.csv","content":"CSV text"}]}</code> · <code>base64</code> in place of <code>content</code> for a binary file.</span></div>
+        </section>
+
+        <div class="col s6">
+          <!-- INPUT FILES -->
+          <section class="card" aria-label="Input files">
+            <div class="ch"><h2>Input files</h2><span class="count"><span data-pane-of="st" data-value="edited clean picked invalid saved">1</span> of 4</span><span class="note">4 MiB each · distinct names</span></div>
+            <div class="cb cb--flush">
+              <table class="tbl" aria-label="Input files of this scenario">
+              <thead><tr><th>File<small>kept private with the revision</small></th><th>Read as</th><th>Selection</th><th class="min"><span class="sr">Remove</span></th></tr></thead>
+              <tbody><tr><td class="name">invoices-dec.pdf</td><td>Document text</td><td>page 1</td><td class="act"><button class="btn btn--sm" type="button" data-toast="invoices-dec.pdf taken out of the form. Revision 3 keeps it; it is gone from revision 4 when you save.">Remove</button></td></tr></tbody>
+            </table>
+            </div>
+            <div class="cb sc-add">
+              <div class="field" data-pane-of="st" data-value="edited clean invalid saved"><label for="sc-file">Add a file <small>PNG, JPG, JPEG, WEBP, PDF, DOCX or XLSX</small></label>
+              <input class="input" id="sc-file" type="file" accept=".png,.jpg,.jpeg,.webp,.pdf,.docx,.xlsx"></div>
+            <div class="stack" data-pane-of="st" data-value="picked" hidden>
+              <div class="row row--wrap"><b data-pane-of="pk" data-value="pdf">invoices-jan.pdf</b><b data-pane-of="pk" data-value="xlsx" hidden>totals-2026.xlsx</b><b data-pane-of="pk" data-value="other" hidden>receipt-b04.png</b><span class="small muted">picked, not added yet</span>
+                <div class="aid push"><b>Review aid · picked file</b><div class="seg" data-seg="pk" role="group" aria-label="Kind of picked file"><button data-pane="pdf" aria-pressed="true">PDF</button><button data-pane="xlsx">XLSX</button><button data-pane="other">Image, DOCX</button></div></div></div>
+              <div class="fields" style="--n:2" data-pane-of="pk" data-value="pdf">
+                <div class="field"><label for="sc-pdf">Read PDF as</label><select class="input" id="sc-pdf"><option>Document text</option><option>Rendered image (vision models)</option></select></div>
+                <div class="field"><label for="sc-page">Page <small>1 to 10,000</small></label><input class="input input--num" id="sc-page" type="number" min="1" max="10000" value="1"></div>
+              </div>
+              <div class="field" data-pane-of="pk" data-value="xlsx" hidden><label for="sc-range">Worksheet and range <small>up to 4,096 cells</small></label><input class="input mono" id="sc-range" placeholder="Sheet1!A1:D20" maxlength="150"></div>
+              <p class="small muted" style="margin:0" data-pane-of="pk" data-value="other" hidden>An image is sent as an image; a DOCX file is sent as its text. Nothing more to choose.</p>
+              <div class="btns"><button class="btn btn--sm" type="button" data-toast="Input added. Save a revision to use it.">{i:plus}Add input</button><button class="btn btn--sm btn--ghost" type="button" data-toast="Picked file cleared. Nothing was added.">Clear</button></div>
+            </div>
+            </div>
+          </section>
+          <!-- EXPECTED FIELDS -->
+          <section class="card" aria-label="Expected answer fields">
+            <div class="ch"><h2>Expected answer fields</h2><span class="note">optional · checked automatically</span></div>
+            <div class="cb">
+              <div class="field"><label for="sc-exp">JSON object <small>1 to 32 named fields · 4,096 characters at most</small></label>
+                <textarea class="input mono sc-exp" id="sc-exp" rows="2" maxlength="4096" placeholder='{"invoice":"A17","total":120.50}' data-pane-of="st" data-value="edited clean picked saved">{"invoice":"A17","total":120.50}</textarea><textarea class="input mono sc-exp is-invalid" id="sc-exp-bad" rows="2" maxlength="4096" aria-label="Expected answer fields" aria-describedby="sc-exp-err" data-pane-of="st" data-value="invalid" hidden>{"invoice":"A17","total":120.50,}</textarea><span class="err" id="sc-exp-err" data-pane-of="st" data-value="invalid" hidden>{i:state-failed}Not a JSON object: there is a comma before the closing brace. Example: {"invoice":"A17","total":120.50}</span>
+                <span class="hint">Ask the model for a JSON object. Each named field is scored against its expected value. The model never sees this answer key.</span></div>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <!-- HUMAN REVIEW -->
+      <section class="card" aria-label="Human review criteria">
+        <div class="ch"><h2>Human review criteria</h2><span class="count">2 of 8</span><span class="note">rated 1 to 5 on Reviews · ratings stay with their revision</span>
+          <div class="btns"><button class="btn btn--sm" type="button" data-toast="Criterion 3 added, empty. Give it a name and the three descriptions.">{i:plus}Add criterion</button></div></div>
+        <div class="cb cb--flush">
+          <table class="tbl sc-rubric" aria-label="Human review criteria">
+                <thead><tr><th class="c-name">Criterion<small>80 characters</small></th><th>1 · Needs work<small>200 characters</small></th><th>3 · Meets expectations<small>200 characters</small></th><th>5 · Excellent<small>200 characters</small></th><th class="min"><span class="sr">Remove</span></th></tr></thead>
+                <tbody>
+              <tr><td><input class="input" maxlength="80" value="Totals correct" placeholder="Criterion" aria-label="Criterion 1: name"></td><td><input class="input" maxlength="200" value="A total is wrong or missing" placeholder="1 · Needs work" aria-label="Criterion 1: what a score of 1 means"></td><td><input class="input" maxlength="200" value="Totals right, decimals off" placeholder="3 · Meets expectations" aria-label="Criterion 1: what a score of 3 means"></td><td><input class="input" maxlength="200" value="Both totals right with two decimals" placeholder="5 · Excellent" aria-label="Criterion 1: what a score of 5 means"></td><td class="act"><button class="btn btn--sm btn--icon" type="button" aria-label="Remove criterion 1: Totals correct" data-toast="Criterion Totals correct taken out of the form. It is gone for good only when you save.">{i:trash}</button></td></tr>
+              <tr><td><input class="input" maxlength="80" value="Follows the format" placeholder="Criterion" aria-label="Criterion 2: name"></td><td><input class="input" maxlength="200" value="Text around the JSON object" placeholder="1 · Needs work" aria-label="Criterion 2: what a score of 1 means"></td><td><input class="input" maxlength="200" value="Valid JSON with extra fields" placeholder="3 · Meets expectations" aria-label="Criterion 2: what a score of 3 means"></td><td><input class="input" maxlength="200" value="Only the requested JSON object" placeholder="5 · Excellent" aria-label="Criterion 2: what a score of 5 means"></td><td class="act"><button class="btn btn--sm btn--icon" type="button" aria-label="Remove criterion 2: Follows the format" data-toast="Criterion Follows the format taken out of the form. It is gone for good only when you save.">{i:trash}</button></td></tr>
+                </tbody>
+              </table>
+        </div>
+      </section>
+      <div class="savebar" role="region" aria-label="Unsaved changes" data-pane-of="st" data-value="edited">{i:edit}<span><b>2 unsaved changes:</b> Test prompt, Expected answer fields. Saving adds revision 4.</span>
+        <div class="btns"><button class="btn" type="button" data-toast="Changes discarded. The form shows revision 3.">Discard</button><button class="btn btn--primary" type="button" data-toast="Revision 4 of Extract invoice totals saved. You stay on this scenario.">Save as revision 4</button></div></div>
+      <div class="savebar" role="region" aria-label="Unsaved changes" data-pane-of="st" data-value="picked" hidden>{i:warning}<span class="why-off" id="why-sc-pick"><b>Save is off while a picked file is not added.</b> Add invoices-jan.pdf under Input files, or clear it.</span>
+        <div class="btns"><button class="btn" type="button" data-toast="Changes discarded. The form shows revision 3.">Discard</button><button class="btn btn--primary" type="button" disabled aria-describedby="why-sc-pick">Save as revision 4</button></div></div>
+      <div class="savebar" role="alert" data-pane-of="st" data-value="invalid" hidden>{i:state-failed}<span><b class="bad-t">Not saved: 2 fields need a fix.</b> <a href="#sc-title-bad">Title</a> is empty. <a href="#sc-exp-bad">Expected answer fields</a> is not a JSON object. Your changes are kept.</span>
+        <div class="btns"><button class="btn" type="button" data-toast="Changes discarded. The form shows revision 3.">Discard</button><button class="btn btn--primary" type="button" data-toast="Not saved: 2 fields still need a fix." data-toast-kind="bad">Save as revision 4</button></div></div>
+      <div class="savebar" data-pane-of="st" data-value="saved" hidden><span class="result ok" role="status">{i:state-ready}Revision 4 saved at 14:22 · e03b77c1. Jobs that already ran keep revision 3.</span>
+        <div class="btns"><a class="btn" href="job-runner.html">{i:play}Run in a suite</a></div></div>
+    </div>
+
+    <div class="col s9" data-pane-of="st" data-value="new" hidden>
+      <header class="obar">
+        <div class="o1">
+          <h2>New scenario</h2>
+          
+          <span class="badge badge--idle">{i:state-stopped}Not saved yet</span>
+          <div class="btns"><button class="btn btn--sm" type="button" data-dialog="dlg-example">Load the invoice example…</button></div>
+        </div>
+      </header>
+
+      <div class="g sc-top">
+        <!-- BRIEF -->
+        <section class="card s6" aria-label="Brief">
+          <div class="ch"><h2>Brief</h2><span class="note">what the model is asked to do · all three are required</span></div>
+          <div class="cb">
+            <div class="field"><label for="sc-title-n">Title <small>0 of 90 characters</small></label>
+              <input class="input" id="sc-title-n" maxlength="90" value=""></div>
+            <div class="field"><label for="sc-desc-n">Description <small>0 of 400 characters</small></label>
+              <textarea class="input sc-desc" id="sc-desc-n" maxlength="400" rows="2"></textarea></div>
+            <div class="field grow"><label for="sc-prompt-n">Test prompt <small>0 of 7,000 characters</small></label>
+              <textarea class="input sc-prompt" id="sc-prompt-n" maxlength="7000" rows="4"></textarea></div>
+          </div>
+          <div class="cf"><span>File outputs: ask for <code>{"files":[{"name":"invoices.csv","content":"CSV text"}]}</code> · <code>base64</code> in place of <code>content</code> for a binary file.</span></div>
+        </section>
+
+        <div class="col s6">
+          <!-- INPUT FILES -->
+          <section class="card" aria-label="Input files">
+            <div class="ch"><h2>Input files</h2><span class="count">0 of 4</span><span class="note">4 MiB each · distinct names</span></div>
+            <div class="cb cb--flush">
+              <p class="small muted sc-nofiles">No input files. A scenario can run on its prompt alone. Each saved revision keeps its input files private.</p>
+            </div>
+            <div class="cb sc-add">
+              <div class="field"><label for="sc-file-n">Add a file <small>PNG, JPG, JPEG, WEBP, PDF, DOCX or XLSX</small></label>
+              <input class="input" id="sc-file-n" type="file" accept=".png,.jpg,.jpeg,.webp,.pdf,.docx,.xlsx"></div>
+            </div>
+          </section>
+          <!-- EXPECTED FIELDS -->
+          <section class="card" aria-label="Expected answer fields">
+            <div class="ch"><h2>Expected answer fields</h2><span class="note">optional · checked automatically</span></div>
+            <div class="cb">
+              <div class="field"><label for="sc-exp-n">JSON object <small>1 to 32 named fields · 4,096 characters at most</small></label>
+                <textarea class="input mono sc-exp" id="sc-exp-n" rows="2" maxlength="4096" placeholder='{"invoice":"A17","total":120.50}'></textarea>
+                <span class="hint">Ask the model for a JSON object. Each named field is scored against its expected value. The model never sees this answer key.</span></div>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <!-- HUMAN REVIEW -->
+      <section class="card" aria-label="Human review criteria">
+        <div class="ch"><h2>Human review criteria</h2><span class="count">0 of 8</span><span class="note">rated 1 to 5 on Reviews · ratings stay with their revision</span>
+          <div class="btns"><button class="btn btn--sm" type="button" data-toast="Three criteria filled in: Playability, UI clarity, Visual design.">Use game review rubric</button><button class="btn btn--sm" type="button" data-toast="Criterion 1 added, empty. Give it a name and the three descriptions.">{i:plus}Add criterion</button></div></div>
+        <div class="cb cb--flush">
+          <p class="small muted sc-nofiles">No review criteria. Without one, the outputs of this scenario are not offered on Reviews. Add a criterion, or start from the game review rubric: Playability, UI clarity and Visual design.</p>
+        </div>
+      </section>
+      <div class="savebar" role="region" aria-label="Not saved yet">{i:info}<span class="why-off" id="why-sc-new"><b>Save is off until the brief is filled in:</b> a title, a description and a test prompt.</span>
+        <div class="btns"><button class="btn btn--primary" type="button" disabled aria-describedby="why-sc-new">Save as revision 1</button></div></div>
+    </div>
+
+  </div>
+
+  <!-- FIRST USE -->
+  <div class="g g--fill" data-pane-of="st" data-value="empty" hidden>
+    <section class="card s12" aria-label="Scenarios, none yet">
+      <div class="ch"><h2>Scenarios</h2><span class="count">0</span></div>
+      <div class="cb"><div class="empty">{i:edit}<h3>No scenario yet</h3><p>A scenario is a repeatable test: a prompt, up to four input files, and how the answers are scored. A suite runs one or more scenarios on the models you pick.</p>
+        <div class="btns"><button class="btn btn--sm btn--primary" type="button" data-toast="Blank form opened: New scenario.">{i:plus}New scenario</button><button class="btn btn--sm" type="button" data-toast="Form filled with the invoice example. Nothing is saved until you press Save.">Start from the invoice example</button></div></div></div>
+    </section>
+  </div>
+  <!-- LOADING -->
+  <div class="g g--fill" data-pane-of="st" data-value="loading" hidden>
+    <section class="card s3" aria-label="Scenarios, loading" aria-busy="true"><div class="ch"><h2>Scenarios</h2><span class="note">reading…</span></div>
+      <div class="cb"><span class="skel"></span><span class="skel" style="width:70%"></span><span class="skel"></span><span class="skel" style="width:60%"></span></div></section>
+    <section class="card s9" aria-label="Editor, loading" aria-busy="true"><div class="ch"><h2>Brief</h2><span class="note">the form opens when the list is read</span></div>
+      <div class="cb"><span class="skel" style="width:40%"></span><span class="skel"></span><span class="skel" style="width:85%"></span><span class="skel"></span></div></section>
+  </div>
+  <!-- NOT READ -->
+  <div class="g g--fill" data-pane-of="st" data-value="error" hidden>
+    <section class="card s12" aria-label="Scenarios, not read">
+      <div class="ch"><h2>Scenarios</h2></div>
+      <div class="cb"><div class="callout callout--bad" role="alert">{i:wifi-off}<div class="ct">Scenarios were not read: the result store did not answer within 5 s</div>
+        <div class="cb why">Nothing is lost. Saved revisions are files on the master's disk; this page could not list them just now.</div>
+        <div class="btns"><button class="btn btn--sm" type="button" data-toast="Reading again… 4 scenarios read.">{i:refresh}Read again</button><a class="btn btn--sm" href="services.html">Services</a></div></div></div>
+    </section>
+  </div>
+
+  <dialog class="dlg" id="dlg-archive" aria-labelledby="dlg-archive-t">
+    <header><h2 id="dlg-archive-t">Archive "Extract invoice totals" with all 3 revisions?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+    <div class="db">
+      <p>Archiving hides the whole scenario: revisions 1, 2 and 3, the one open now included. It leaves this list and can no longer be added to a suite.</p>
+      <dl class="kv"><dt>Kept</dt><dd>The 3 jobs that used it keep their prompt, outputs, scores and reviews. A saved suite that already contains it keeps running the revision it holds.</dd>
+        <dt>Lost</dt><dd>The 2 unsaved changes in the form.</dd>
+        <dt>Cannot be undone here</dt><dd>This screen has no way to bring an archived scenario back.</dd></dl>
+    </div>
+    <footer><button class="btn" data-close>Keep the scenario</button><button class="btn btn--confirm-danger" data-toast="Extract invoice totals archived with 3 revisions. Jobs that used it keep their prompt.">Archive all 3 revisions</button></footer>
+  </dialog>
+  <dialog class="dlg" id="dlg-example" aria-labelledby="dlg-example-t">
+    <header><h2 id="dlg-example-t">Start a new scenario from the invoice example?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+    <div class="db">
+      <p>The form becomes a new scenario with the example's title, description and test prompt. Input files, expected fields and review criteria start empty.</p>
+      <p>Nothing is saved until you press Save. What is typed in the form now is replaced.</p>
+    </div>
+    <footer><button class="btn" data-close>Keep the form</button><button class="btn btn--primary" data-toast="Form filled with the invoice example as a new scenario. Not saved yet.">Load the example</button></footer>
+  </dialog>
+  <dialog class="dlg" id="dlg-leave" aria-labelledby="dlg-leave-t">
+    <header><h2 id="dlg-leave-t">"Extract invoice totals" has 2 unsaved changes</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+    <div class="db">
+      <p>Changed since revision 3: Test prompt, Expected answer fields. Opening another scenario, another revision or a new form replaces what is in the form.</p>
+      <p class="small muted">This question appears only when the form has unsaved changes. The same question appears when you leave the page.</p>
+    </div>
+    <footer><button class="btn" data-close>Stay and keep editing</button><button class="btn btn--confirm-danger" data-toast="Changes discarded. The form shows what you opened." data-toast-kind="warn">Discard and open</button><button class="btn btn--primary" data-toast="Revision 4 saved, then the other one opened.">Save as revision 4, then open</button></footer>
+  </dialog>
+
+  <div class="annos">
+    <p class="anno"><b>FROM B</b> B's designer was 1,877 px at 1366: a list, then Brief, Input files, Scoring and Archive stacked in one column. C keeps the list beside the editor and lays the editor out in two rows: Brief beside Input files and Expected answer fields, the review criteria as a table under them, the save bar at the bottom. The revisions of the open scenario are a table under the list, each with the jobs that used it; today all revisions of all scenarios share one dropdown, labelled by title and save time (Scenarios.razor:15-21). Archive sits in the scenario's own bar and asks first. C does not keep B's "Archived" group with a restore action: the product has no way to bring an archived scenario back (Orchestration/Benchmarking/Scenarios.cs:52-59 writes a marker and nothing clears it), so the dialog says so. Loading the example is "New scenario from the invoice example", because today it resets the form to a new scenario and clears files, expected fields and criteria (Scenarios.razor:127-133, 109-114). States: edited, no changes, file picked (PDF, XLSX, image or DOCX), save refused, saved, new scenario, first use, loading, not read.</p>
+    <p class="anno"><b>FIXES</b> BT-09 scenarios are a list; opening another scenario, another revision or a new form asks first when the form has unsaved changes. SD-01 Archive names the scenario and the number of revisions on its button and in the dialog, and says what is kept. XC-03 Archive and loading the example confirm. XC-04 the outcome of Save is printed in the save bar, beside the button, and the user stays on the scenario; a refused save lists the fields with links and the fields carry their own message. XC-05 no raw exception text: an empty title reads "Enter a title", bad JSON says what is wrong. XC-06 Save is off with its reason while a picked file is not added, and on a blank form. XC-09 the form uses the kit's fields, table and dialogs. NAV-02, NAV-03 the screen is in the sub-menu and is called Scenarios; "preset" is not used for a scenario.</p>
+  </div>
+</div>

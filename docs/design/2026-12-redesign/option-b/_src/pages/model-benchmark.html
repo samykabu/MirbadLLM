@@ -1,0 +1,133 @@
+<div class="page">
+  <div class="split">
+    {inc:model-list|example-8b}
+    <section class="detail panel" aria-label="example-8b benchmark">
+      {inc:model-head-8b|benchmark}
+      <div class="dbody stack">
+
+        <div class="grid g-main">
+          <section class="panel" id="run" aria-labelledby="bm-run">
+            <div class="ph"><h2 id="bm-run">Run a benchmark</h2><span class="note">measures the settings example-8b runs with now, without a restart</span></div>
+            <div class="pb stack" style="gap:12px">
+              <div class="fields">
+                <div class="field"><label for="bm-wl">Workload</label>
+                  <select class="input" id="bm-wl"><option selected>Interactive chat</option><option>Agents and tools</option><option>Throughput / batch</option><option>Long documents</option><option>Classic suite (v1: N = 1/4/8/16 × 256 tokens)</option></select>
+                  <span class="hint">Short prompts, streamed answers; N = 1, 4, 8 and 16 parallel users, plus tool calls and 8 objective questions.</span></div>
+                <div class="field"><span class="lbl">Prefill sweep</span>
+                  <label class="check"><input type="checkbox"> Add a cold and warm prefill sweep, 4K to 256K-token prompts</label>
+                  <span class="hint">Adds about 6 min. Off by default.</span></div>
+              </div>
+              <dl class="kv">
+                <dt>Settings measured</dt><dd class="mono small">MTP × 1 · graphs PIECEWISE · seqs 16 · KV fp8 · ctx 32,768</dd>
+                <dt>Takes</dt><dd>about 7 min <span class="muted">(the last run took 6 min 40 s)</span></dd>
+              </dl>
+              <div class="callout callout--warn">{i:warning}<div class="ct">While it runs, clients of node-a models get 503</div>
+                <div class="cb why">example-8b, coder-30b and planner-3b answer 503 with Retry-After until it ends. node-b and node-c keep serving. The admin UI keeps working.</div></div>
+              <div class="btns"><button class="btn btn--primary" data-dialog="dlg-bm-start">{i:play}Run benchmark</button><a class="btn btn--ghost" href="job-runner.html">Run a scenario suite with this model</a></div>
+            </div>
+          </section>
+
+          <section class="panel" id="running" aria-labelledby="bm-prog">
+            <div class="ph"><h2 id="bm-prog">In progress</h2><span class="statelabel" style="margin:0">state shown while a run is active</span></div>
+            <div class="pb stack" style="gap:10px">
+              <div class="row"><span class="badge badge--busy">{i:state-starting}Benchmarking example-8b-instruct</span><button class="btn btn--sm btn--danger" style="margin-left:auto">Cancel benchmark</button></div>
+              <p style="margin:0">Phase: N = 8 parallel users, 256-token answers</p>
+              <div class="progress"><i style="width:55%"></i></div>
+              <dl class="kv">
+                <dt>Step</dt><dd class="num">6 of 11</dd><dt>Elapsed</dt><dd class="num">3 min 40 s</dd>
+                <dt>Left</dt><dd class="num">about 3 min (until ~14:32)</dd><dt>API</dt><dd>node-a models paused (503) until it ends</dd>
+              </dl>
+            </div>
+          </section>
+        </div>
+
+        <section class="panel" id="latest" aria-labelledby="bm-res">
+          <div class="ph"><h2 id="bm-res">Latest result</h2><span class="note">9 Dec 21:40 · Interactive chat · MTP × 1 · seqs 16 · KV fp8</span>
+            <div class="btns"><a class="btn btn--sm" href="evidence.html">Scenario results for this model</a><a class="btn btn--sm btn--ghost" href="saved-runs.html">Saved runs · publish</a></div></div>
+          <div class="pb">
+            <div class="stack" style="gap:16px">
+              <div class="stack" style="gap:12px">
+                <div class="callout callout--ok">{i:state-ready}<div class="ct">Quiet box: no other requests ran during the measurements</div><div class="cb why">The GPU was 3 % busy with other work. Speculative decoding accepted 62 % of drafted tokens.</div></div>
+                <table class="tbl tbl--dense">
+                  <thead><tr><th>Concurrent</th><th class="r">Per request tok/s</th><th class="r">Aggregate tok/s</th><th class="r">TTFT p50</th><th class="r">TTFT p95</th><th class="r">Errors</th></tr></thead>
+                  <tbody>
+                    <tr><td>N = 1</td><td class="r num">48.2</td><td class="r num">48.2</td><td class="r num">0.16 s</td><td class="r num">0.19 s</td><td class="r num">0</td></tr>
+                    <tr><td>N = 4</td><td class="r num">44.0</td><td class="r num">176</td><td class="r num">0.21 s</td><td class="r num">0.30 s</td><td class="r num">0</td></tr>
+                    <tr><td>N = 8</td><td class="r num">41.3</td><td class="r num">330</td><td class="r num">0.29 s</td><td class="r num">0.47 s</td><td class="r num">0</td></tr>
+                    <tr><td>N = 16</td><td class="r num">38.3</td><td class="r num">612</td><td class="r num">0.44 s</td><td class="r num">0.84 s</td><td class="r num">0</td></tr>
+                  </tbody>
+                </table>
+                <div>
+                  <div class="caps-sm" style="margin-bottom:6px">Aggregate tok/s by concurrency (median)</div>
+                  <div class="stack" style="gap:6px">
+                    <div class="memline"><span class="num" style="width:44px">N=1</span><div class="meter meter--lg"><i style="width:8%"></i></div><b class="num" style="width:44px;text-align:right">48</b></div>
+                    <div class="memline"><span class="num" style="width:44px">N=4</span><div class="meter meter--lg"><i style="width:29%"></i></div><b class="num" style="width:44px;text-align:right">176</b></div>
+                    <div class="memline"><span class="num" style="width:44px">N=8</span><div class="meter meter--lg"><i style="width:54%"></i></div><b class="num" style="width:44px;text-align:right">330</b></div>
+                    <div class="memline"><span class="num" style="width:44px">N=16</span><div class="meter meter--lg"><i style="width:100%"></i></div><b class="num" style="width:44px;text-align:right">612</b></div>
+                  </div>
+                </div>
+              </div>
+              <dl class="kv kv--2" style="align-content:start">
+                <dt>Protocol</dt><dd>3 repetitions per level, median shown</dd>
+                <dt>Prefill sweep</dt><dd class="muted">not run</dd>
+                <dt>Cold long prompt</dt><dd class="num">16K tokens: TTFT 2.1 s</dd>
+                <dt>Shared prefix</dt><dd class="num">TTFT 0.22 s (cached 15,872)</dd>
+                <dt>Mixed workload</dt><dd class="num">short TTFT under a long request: 0.61 s</dd>
+                <dt>KV pool pressure</dt><dd>0 preemptions, KV cache peaked at 71 %</dd>
+                <dt>Tool calls</dt><dd>6 of 6 valid · <a href="#calls">show calls</a></dd>
+                <dt>Objective answers</dt><dd>8 of 8 correct · <a href="#answers">show answers</a></dd>
+                <dt>With thinking on</dt><dd>no (model default)</dd>
+              </dl>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel" id="history" aria-labelledby="bm-hist">
+          <div class="ph"><h2 id="bm-hist">History</h2><span class="note">12 runs · tick two to compare</span></div>
+          <div class="tbl-wrap"><table class="tbl">
+            <thead><tr><th>Compare</th><th>When</th><th>Settings measured</th><th class="r">N=1</th><th class="r">N=16 aggregate</th><th class="r">TTFT p95 N=16</th><th>Answers</th><th class="r"></th></tr></thead>
+            <tbody>
+              <tr class="sel"><td><input type="checkbox" checked aria-label="Compare run of 9 Dec 21:40"></td><td>9 Dec 21:40<span class="sub">Interactive chat</span></td><td class="mono small">MTP × 1 · seqs 16 · KV fp8</td><td class="r num">48.2</td><td class="r num">612</td><td class="r num">0.84 s</td><td class="num">8/8</td><td class="r"><button class="btn btn--sm">View</button></td></tr>
+              <tr class="sel"><td><input type="checkbox" checked aria-label="Compare run of 2 Dec 10:05"></td><td>2 Dec 10:05<span class="sub">Interactive chat</span></td><td class="mono small">no speculation · seqs 16 · KV fp8</td><td class="r num">39.6</td><td class="r num">571</td><td class="r num">0.80 s</td><td class="num">8/8</td><td class="r"><button class="btn btn--sm">View</button></td></tr>
+              <tr><td><input type="checkbox" disabled aria-describedby="why-1"></td><td>1 Dec 18:20<span class="sub">Agents and tools</span></td><td class="mono small">no speculation · seqs 16 · KV auto</td><td class="r num">39.1</td><td class="r num">540</td><td class="r num">0.92 s</td><td class="num">7/8 <span class="badge badge--busy" style="height:20px">Noisy</span></td><td class="r"><span class="muted small" id="why-1">Two runs ticked: untick one to pick this</span></td></tr>
+              <tr><td><input type="checkbox" disabled aria-describedby="why-2"></td><td>28 Nov 09:12<span class="sub">Interactive chat</span></td><td class="mono small">no speculation · seqs 8</td><td class="r num">—</td><td class="r num">—</td><td class="r num">—</td><td><span class="st st--failed">{i:state-failed}Failed</span></td><td class="r"><span class="muted small" id="why-2">Failed runs have no numbers to compare: model stopped at N=8</span></td></tr>
+            </tbody>
+          </table></div>
+          <div class="pager">1–4 of 12 <button class="btn btn--sm btn--ghost btn--icon" aria-label="Next page">{i:chevron-right}</button></div>
+        </section>
+
+        <section class="panel" id="compare" aria-labelledby="bm-cmp">
+          <div class="ph"><h2 id="bm-cmp">Compare runs</h2><span class="note">A = 2 Dec 10:05 (earlier) · B = 9 Dec 21:40</span></div>
+          <div class="pb stack" style="gap:10px">
+            <p style="margin:0"><b>Settings changed:</b> <span class="mono small">speculative: none → MTP × 1</span>. Same hardware (node-a, NVIDIA GB10), both runs quiet.</p>
+            <table class="tbl tbl--dense">
+              <thead><tr><th>Metric</th><th class="r">A</th><th class="r">B</th><th class="r">Change</th></tr></thead>
+              <tbody>
+                <tr><td>Per request, N=1</td><td class="r num">39.6</td><td class="r num">48.2</td><td class="r num delta-up">+22 % better</td></tr>
+                <tr><td>Aggregate, N=16</td><td class="r num">571</td><td class="r num">612</td><td class="r num delta-up">+7 % better</td></tr>
+                <tr><td>TTFT p50 at N=1</td><td class="r num">0.15 s</td><td class="r num">0.16 s</td><td class="r num delta-down">7 % worse</td></tr>
+                <tr><td>TTFT p95 at N=16</td><td class="r num">0.80 s</td><td class="r num">0.84 s</td><td class="r num delta-down">5 % worse</td></tr>
+                <tr><td>Cold long prompt (16K)</td><td class="r num">2.0 s</td><td class="r num">2.1 s</td><td class="r num delta-down">5 % worse</td></tr>
+                <tr><td>Valid tool calls</td><td class="r num">6/6</td><td class="r num">6/6</td><td class="r num">same</td></tr>
+                <tr><td>Objective answers</td><td class="r num">8/8</td><td class="r num">8/8</td><td class="r num">same</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </section>
+  </div>
+
+  <dialog class="dlg" id="dlg-bm-start" aria-labelledby="dlg-bm-start-t">
+    <header><h2 id="dlg-bm-start-t">Benchmark example-8b-instruct?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+    <div class="db">
+      <p style="margin:0">Measures the current settings (MTP × 1 · seqs 16 · KV fp8) without restarting the model, with the <b>Interactive chat</b> workload. About 7 min.</p>
+      <div class="callout callout--warn">{i:warning}<div class="ct">Pause scope: node-a</div><div class="cb why">External API calls to example-8b, coder-30b and planner-3b get 503 until it finishes. Models set to keep serving during jobs are not paused. Other nodes keep serving.</div></div>
+      <div class="fitcheck warn">{i:warning}<div><b>Other GPU work is active:</b> the GPU is 37 % busy with work outside MirbadLLM (checked for 5 s). Results will be marked noisy. Stop that work on <a href="services.html">Services</a>, or run anyway.</div></div>
+      <p class="muted small" style="margin:0">The idle check runs once when this window opens; Run stays available during it and the result is saved with the run.</p>
+    </div>
+    <footer><button class="btn" data-close autofocus>Cancel</button><button class="btn btn--primary" data-close>Run anyway, marked noisy</button></footer>
+  </dialog>
+
+  <div class="annos" style="margin-top:16px"><p class="anno"><b>WHY</b> The progress panel says "Cancel benchmark" and cancels the benchmark; today it can read "Cancel tuning" and do nothing (ModelBenchmark.razor:40-42, :456; MB-01). The pause scope names the node instead of always the global wording (JobProgressPanel.razor:51; MB-03). Disabled compare boxes print their reason (ModelBenchmark.razor:206). The start dialog no longer blocks Confirm for 5 s (StartJobDialog.razor:10, :26). TTFT p95 is visible at 1366 (MB-02).</p></div>
+</div>
