@@ -1,0 +1,334 @@
+@namespace MirbadLLM.Web.Components.Widgets
+@using System.Globalization
+@using MirbadLLM.Web.Components.Ui
+@* The Overview's Nodes card: one row per node with its state as a word, its models by state (a failed one is named
+   and linked, never folded into "stopped"), the memory a new model can get (one bar for a unified node, one per GPU
+   for a discrete one), GPU use with temperature and power, the peak memory of the window, the model disk and a
+   running download. A node that is not serving says when it was last seen: its figures are the last known, not live.
+   With one row (a scoped node, or a one-node install) the bar's parts are printed under it, and ChildContent, the
+   node's history, follows the table in the same card. *@
+<Card Span="0" Title="@Title" Note="@Note" Table="true" Label="@Label" TestId="node-groups">
+    <Actions>@Actions</Actions>
+    <ChildContent>
+        <table class="c-tbl c-ov-nodes">
+            <caption class="c-sr">@(Label ?? Title)</caption>
+            <thead>
+                <tr>
+                    <th scope="col" class="c-ov-node">Node <small>state · models · download</small></th>
+                    <th scope="col" class="c-ov-memcol">For a new model <small>GiB after the reserve</small></th>
+                    <th scope="col" class="c-r c-p2">GPU use <small>temp · power</small></th>
+                    <th scope="col" class="c-r c-p2">Peak <small>GiB used</small></th>
+                    <th scope="col" class="c-r c-p2">Disk <small>GiB free</small></th>
+                </tr>
+            </thead>
+            <tbody>
+                @for (int i = 0; i < Lines.Count; i++)
+                {
+                    var line = Lines[i];
+                    var view = line.View;
+                    string key = view.Id ?? "host";
+                    <tr data-testid="@($"node-group-{key}")" data-state="@(view.State is { } s ? StateBadge.NodeLook(s, view.Draining).Slug : "none")"
+                        data-stale="@(view.IsStale ? "true" : null)" @key="key">
+                        <td>
+                            @if (view.Known)
+                            {
+                                <a class="c-name" href="@ObjectLinks.Node(view.Id!)" data-testid="@($"node-group-link-{key}")">@view.Name</a>
+                            }
+                            else
+                            {
+                                <span class="c-name">@view.Name</span>
+                            }
+                            @if (view.State is { } state)
+                            {
+                                <text> </text><StateBadge Node="state" Draining="view.Draining" TestId="@($"node-group-state-{key}")" />
+                                @if (view.Draining && view.IsStale)
+                                {
+                                    <text> </text><StateBadge Text="Draining" Tone="Tone.Busy" Icon="state-stopping" TestId="@($"node-group-draining-{key}")" />
+                                }
+                            }
+                            <span class="c-sub" data-testid="@($"node-group-summary-{key}")">
+                                @if (view.ModelCount == 0)
+                                {
+                                    <text>no model placed</text>
+                                }
+                                else
+                                {
+                                    <text>@view.ReadyCount Ready of @view.ModelCount</text>
+                                    @if (view.Counts.Failed > 0)
+                                    {
+                                        <text> · </text><a class="c-bad-t" href="@(line.FailedHref ?? "models")" data-testid="@($"node-group-failed-{key}")">@view.Counts.Failed failed</a>
+                                    }
+                                    @foreach (string part in OtherStates(view.Counts))
+                                    {
+                                        <text> · @part</text>
+                                    }
+                                }
+                                @if (line.Download is not null)
+                                {
+                                    <text> · </text><a href="@(view.Known ? ObjectLinks.Node(view.Id!) : "nodes")" data-testid="@($"node-downloads-{key}")"><Icon Name="download" /> @line.Download</a>
+                                }
+                                else if (!line.DownloadsKnown)
+                                {
+                                    <text> · </text><span data-testid="@($"node-downloads-{key}")">downloads not read</span>
+                                }
+                            </span>
+                            @if (view.IsStale)
+                            {
+                                <span class="c-sub" data-testid="@($"node-group-seen-{key}")">@(view.LastContact is { } seen ? $"Last seen {UiFormat.Elapsed(seen, Now)} ago" : "Never seen") · figures are the last known, not live</span>
+                            }
+                            @if (view.Reasons.Count > 0)
+                            {
+                                <span class="c-sub" data-testid="@($"node-group-reasons-{key}")">@string.Join("; ", view.Reasons)</span>
+                            }
+                        </td>
+                        <td data-tour="@(i == 0 ? "overview-headroom" : null)">@Memory(line, key)</td>
+                        <td class="c-r c-p2" data-testid="@($"node-facts-{key}")">
+                            @if (UiFormat.HasValue(line.GpuPercent))
+                            {
+                                @($"{UiFormat.Number(line.GpuPercent)} %")
+                            }
+                            else
+                            {
+                                <span class="c-muted">@UiFormat.Missing</span>
+                            }
+                            <span class="c-sub">@TempPower(line)</span>
+                        </td>
+                        <td class="c-r c-p2" data-testid="@($"node-peak-{key}")">@UiFormat.Decimal1(line.PeakUsedGiB)</td>
+                        <td class="c-r c-p2" data-testid="@($"node-disk-{key}")">
+                            @if (line.DiskTotalBytes is > 0 && line.DiskFreeBytes is { } free)
+                            {
+                                @GiB(free)<span class="c-sub">of @GiB(line.DiskTotalBytes.Value)@(line.DiskFolders is { } folders ? $" · {UiFormat.Whole(folders)} folders" : "")</span>
+                            }
+                            else
+                            {
+                                <span class="c-muted">@UiFormat.Missing</span>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        @ChildContent
+    </ChildContent>
+</Card>
+
+@code {
+    /// <summary>One node's row: its head line and headroom (<see cref="NodeGroupView"/>) plus the facts of the window.</summary>
+    public sealed record Line(NodeGroupView View)
+    {
+        /// <summary>The node waits for approval: it holds no model and sends no reading yet.</summary>
+        public bool Pending { get; init; }
+
+        /// <summary>Where "n failed" leads: the failed model, or the Models list when there are several.</summary>
+        public string? FailedHref { get; init; }
+
+        /// <summary>The running download in words ("Downloading org/x · 42% · 12 MiB/s"); null when none runs.</summary>
+        public string? Download { get; init; }
+
+        /// <summary>False when the node's downloads could not be read.</summary>
+        public bool DownloadsKnown { get; init; } = true;
+
+        public double? GpuPercent { get; init; }
+
+        public double? TemperatureC { get; init; }
+
+        public double? PowerWatts { get; init; }
+
+        /// <summary>The highest memory in use in the window.</summary>
+        public double? PeakUsedGiB { get; init; }
+
+        public long? DiskFreeBytes { get; init; }
+
+        public long? DiskTotalBytes { get; init; }
+
+        /// <summary>Checkpoint folders on the model disk.</summary>
+        public int? DiskFolders { get; init; }
+    }
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<Line> Lines { get; set; } = [];
+
+    [Parameter]
+    public string Title { get; set; } = "Nodes";
+
+    [Parameter]
+    public string? Note { get; set; }
+
+    /// <summary>The card's accessible name when the title is a node's name ("node-a and its history").</summary>
+    [Parameter]
+    public string? Label { get; set; }
+
+    [Parameter]
+    public RenderFragment? Actions { get; set; }
+
+    /// <summary>The node's history, under the table (one row only).</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Print the parts of each bar (models, other, free, reserve) under it. For a card with one row.</summary>
+    [Parameter]
+    public bool Full { get; set; }
+
+    /// <summary>Clock for "last seen".</summary>
+    [Parameter]
+    public DateTimeOffset Now { get; set; } = DateTimeOffset.UtcNow;
+
+    /// <summary>Below this (GiB) two readings count as agreeing: rounding, not a disagreement.</summary>
+    private const double Tolerance = 0.05;
+
+    private static IEnumerable<string> OtherStates(ModelCounts counts)
+    {
+        if (counts.Starting > 0) { yield return $"{counts.Starting} starting"; }
+        if (counts.Stopping > 0) { yield return $"{counts.Stopping} stopping"; }
+        if (counts.Unknown > 0) { yield return $"{counts.Unknown} not reported"; }
+        if (counts.Stopped > 0) { yield return $"{counts.Stopped} stopped"; }
+    }
+
+    private static string TempPower(Line line)
+    {
+        bool temp = UiFormat.HasValue(line.TemperatureC);
+        bool power = UiFormat.HasValue(line.PowerWatts);
+        return !temp && !power
+            ? "not reported"
+            : $"{(temp ? UiFormat.Whole(line.TemperatureC) + " °C" : UiFormat.Missing)} · {(power ? UiFormat.Whole(line.PowerWatts) + " W" : UiFormat.Missing)}";
+    }
+
+    private static string GiB(long bytes)
+    {
+        double gib = bytes / 1073741824.0;
+        return gib >= 100 ? UiFormat.Whole(gib) : UiFormat.Decimal1(gib);
+    }
+
+    /// <summary>The "for a new model" cell: one bar for a unified node, one per GPU for a discrete one, or why there is none.</summary>
+    private RenderFragment Memory(Line line, string key) => __builder =>
+    {
+        var view = line.View;
+        string prefix = view.Id is null ? "" : $"node-{view.Id}-";
+        if (view.Gpus.Count > 0)
+        {
+            <div class="c-ov-mem c-small" data-testid="@($"{prefix}memory-bar")">
+                @foreach (var gpu in view.Gpus)
+                {
+                    var bar = new BarMath(gpu.TotalGiB ?? 0, gpu.AvailableGiB ?? 0, gpu.ModelsGiB, gpu.ReserveGiB);
+                    bool known = gpu.TotalGiB is > 0 && gpu.AvailableGiB is not null;
+                    string gpuId = $"{prefix}memory-gpu-{gpu.Index}";
+                    <span class="c-mono" data-testid="@gpuId" data-uuid="@gpu.Uuid" title="@(gpu.Name is null ? null : $"{gpu.Name} · {UiFormat.GiB(gpu.TotalGiB)} total")">GPU @gpu.Index</span>
+                    <span class="c-meter" role="img" aria-label="@GpuAriaLabel(gpu, bar, known)" data-testid="@($"{gpuId}-track")">
+                        @if (known)
+                        {
+                            <i style="width:@bar.Pct(bar.ModelsShown)"></i><i class="c-other" style="width:@bar.Pct(bar.Other)"></i>
+                        }
+                    </span>
+                    <b class="@(known && bar.Admittable <= 0 ? "c-num c-warn-t" : "c-num")" data-testid="@($"{gpuId}-admittable")">@(known ? UiFormat.Decimal1(bar.Admittable) : UiFormat.Missing)</b>
+                    @if (Full)
+                    {
+                        <span class="c-ov-wide c-muted" data-testid="@($"{gpuId}-legend")">@(gpu.Name is null ? "" : $"{gpu.Name} · ")@UiFormat.GiB(gpu.TotalGiB) total · models @(known ? ModelsText(gpu.ModelsGiB, bar) : UiFormat.Decimal1(gpu.ModelsGiB)) · other @UiFormat.Decimal1(known ? bar.Other : null) · free @UiFormat.Decimal1(known ? bar.FreeShown : gpu.AvailableGiB) − @UiFormat.Decimal1(gpu.ReserveGiB) reserve</span>
+                    }
+                    @if (known && Disagreement(bar) is { } gpuNote)
+                    {
+                        <span class="c-ov-wide c-muted" data-testid="@($"{gpuId}-mismatch")">@gpuNote</span>
+                    }
+                }
+            </div>
+            @if (view.AvailableGiB is not null || view.TotalGiB is not null)
+            {
+                <span class="c-sub" data-testid="@($"{prefix}memory-host")">host RAM @UiFormat.Decimal1(view.AvailableGiB) free of @UiFormat.Decimal1(view.TotalGiB)</span>
+            }
+        }
+        else if (view.TotalGiB is > 0 && view.AvailableGiB is { } available)
+        {
+            var bar = new BarMath(view.TotalGiB.Value, available, view.ModelsGiB, view.ReserveGiB);
+            <div class="c-ov-mem c-small" data-testid="@($"{prefix}memory-bar")">
+                <span class="c-mono">@(view.MemoryModel == MemoryModel.Discrete ? "Host RAM" : "Unified")</span>
+                <span class="c-meter" role="img" aria-label="@AriaLabel(view, bar)" data-testid="@($"{prefix}memory-bar-track")">
+                    <i style="width:@bar.Pct(bar.ModelsShown)"></i><i class="c-other" style="width:@bar.Pct(bar.Other)"></i>
+                </span>
+                <b class="@(bar.Admittable <= 0 ? "c-num c-warn-t" : "c-num")" data-testid="@($"{prefix}memory-admittable")">@UiFormat.Decimal1(bar.Admittable)</b>
+            </div>
+            @if (Full)
+            {
+                <div class="c-legend" data-testid="@($"{prefix}memory-legend")">
+                    <span><i></i>Models @ModelsText(view.ModelsGiB, bar)</span><span><i class="c-sw-other"></i>Other @UiFormat.Decimal1(bar.Other)</span><span><i class="c-sw-free"></i>Free @UiFormat.Decimal1(bar.FreeShown)</span><span><i class="c-sw-reserve"></i>Reserve @UiFormat.Decimal1(view.ReserveGiB)</span><span>of @UiFormat.Decimal1(view.TotalGiB) total</span>
+                </div>
+            }
+            else
+            {
+                <span class="c-sub" data-testid="@($"{prefix}memory-legend")">@UiFormat.Decimal1(bar.FreeShown) free − @UiFormat.Decimal1(view.ReserveGiB) reserve</span>
+            }
+            @if (Disagreement(bar) is { } note)
+            {
+                <span class="c-sub" data-testid="@($"{prefix}memory-mismatch")">@note</span>
+            }
+        }
+        else
+        {
+            <span class="c-muted">@UiFormat.Missing</span>
+            <span class="c-sub" data-testid="@($"node-group-no-memory-{key}")">@(line.Pending ? "no reading yet" : "the node has sent no memory reading")</span>
+        }
+    };
+
+    private static string AriaLabel(NodeGroupView view, BarMath bar) =>
+        $"Memory of {UiFormat.GiB(view.TotalGiB)}: MirbadLLM models {ModelsTextGiB(view.ModelsGiB, bar)}, other processes {UiFormat.GiB(bar.Other)}, " +
+        $"free {UiFormat.GiB(bar.FreeShown)}, of which {UiFormat.GiB(bar.ReserveShown)} is kept in reserve; {UiFormat.GiB(bar.Admittable)} can be given to a new model.";
+
+    private static string GpuAriaLabel(GpuHeadroom gpu, BarMath bar, bool known) => known
+        ? $"GPU {gpu.Index} memory of {UiFormat.GiB(gpu.TotalGiB)}: MirbadLLM models {ModelsTextGiB(gpu.ModelsGiB, bar)}, other processes {UiFormat.GiB(bar.Other)}, " +
+          $"free {UiFormat.GiB(bar.FreeShown)}, of which {UiFormat.GiB(bar.ReserveShown)} is kept in reserve; {UiFormat.GiB(bar.Admittable)} can be given to a new model."
+        : $"GPU {gpu.Index} memory: not reported.";
+
+    /// <summary>The models figure: the budget when the node's reading agrees, else measured and budgeted side by side.</summary>
+    private static string ModelsText(double models, BarMath bar) => bar.BudgetsExceedMeasured
+        ? $"{UiFormat.Decimal1(bar.ModelsShown)} · budget {UiFormat.Decimal1(models)}"
+        : UiFormat.Decimal1(models);
+
+    private static string ModelsTextGiB(double models, BarMath bar) => bar.BudgetsExceedMeasured
+        ? $"{UiFormat.GiB(bar.ModelsShown)} measured, budget {UiFormat.GiB(models)}"
+        : UiFormat.GiB(models);
+
+    /// <summary>Why the bar does not draw a reading as given; null when the readings agree.</summary>
+    private static string? Disagreement(BarMath bar)
+    {
+        var parts = new List<string>(2);
+        if (bar.FreeExceedsTotal)
+        {
+            parts.Add($"The node reports {UiFormat.GiB(bar.Available)} free of {UiFormat.GiB(bar.Total)} total; the bar caps free at the total.");
+        }
+
+        if (bar.BudgetsExceedMeasured)
+        {
+            parts.Add($"Budgets total {UiFormat.GiB(bar.Models)}, but {UiFormat.GiB(bar.ModelsShown)} is measured in use; the bar draws the measured figure. " +
+                "A model still loading, or holding less than its budget, reads this way.");
+        }
+
+        return parts.Count == 0 ? null : string.Join(" ", parts);
+    }
+
+    /// <summary>
+    /// How one bar splits (the rules of Ui/MemoryHeadroom): models (capped at what is measured in use), other processes,
+    /// free (capped at the total), and the reserve inside free. The drawn segments always sum to at most the total.
+    /// </summary>
+    private readonly record struct BarMath(double Total, double Available, double Models, double Reserve)
+    {
+        /// <summary>Free as drawn: never below zero, never above the total.</summary>
+        public double FreeShown => Math.Clamp(Available, 0, Math.Max(0, Total));
+
+        private double Used => Math.Max(0, Total - FreeShown);
+
+        public double ModelsShown => Math.Min(Models, Used);
+
+        public double Other => Math.Max(0, Used - ModelsShown);
+
+        public double ReserveShown => Math.Min(Reserve, FreeShown);
+
+        public double Admittable => Math.Max(0, FreeShown - Reserve);
+
+        /// <summary>Model budgets add up to more than the node measures in use.</summary>
+        public bool BudgetsExceedMeasured => Models - ModelsShown > Tolerance;
+
+        /// <summary>The free reading is above the total (two readings taken at different instants, or a bad probe).</summary>
+        public bool FreeExceedsTotal => Total > 0 && Available - Total > Tolerance;
+
+        public string Pct(double gib) =>
+            Total <= 0 ? "0%" : FormattableString.Invariant($"{Math.Clamp(gib / Total * 100, 0, 100):0.##}%");
+    }
+}

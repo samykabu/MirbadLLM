@@ -1,156 +1,186 @@
 @namespace MirbadLLM.Web.Components.Widgets
+@using System.Globalization
 @using MirbadLLM.Web.Components.Ui
-@using MirbadLLM.Orchestration
-@* The Overview's leaderboard: one row per Ready model with its live figures and its rank in the current order, models
-   that are not running folded into one row. Rows keep their order between refreshes, so a live number
-   never makes a row jump; they re-sort only when a header is clicked. A row (or its name button, for the keyboard)
-   opens the model's readout; Esc closes it. *@
-<section class="panel models" aria-labelledby="models-title" data-testid="model-table" @onkeydown="OnKeyDown">
-    <div class="models-head">
-        <h2 id="models-title" class="models-cap">@Title</h2>
-        <span class="muted models-note" data-testid="model-table-note">@Note · select a row for the full readout</span>
-        @if (OnClear.HasDelegate)
-        {
-            <button type="button" class="btn btn-ghost btn-sm models-clear" data-testid="model-table-clear" @onclick="OnClear">Show all nodes</button>
-        }
-    </div>
-    <div class="models-scroll">
-        <table class="data-table models-table">
-            <caption class="visually-hidden">Models, @Note</caption>
+@* The Overview's leaderboard: one row per Ready model with its live figures and its rank in the current order, then
+   the group "Not running" with every other model of the scope, each a link to the model with why it is not running
+   and its action (Fix for Failed, Logs for Starting or Stopping, Start for Stopped). Rows keep their order between
+   refreshes, so a live number never makes a row jump; they re-sort only when the Sort select changes. The Readout
+   button of a row opens the model's readout as a side panel. *@
+<Card Span="0" Title="@Title" Note="@Note" Table="true" Label="@($"{Title}, {Note}")" TestId="model-table">
+    <Actions>
+        <label class="c-pager">Sort
+            <select class="c-input" aria-label="Sort the leaderboard" data-testid="model-sort" @onchange="OnSortChanged">
+                @foreach (var sort in Sorts)
+                {
+                    <option value="@sort.Key" selected="@(sort.Key == _sortKey)">@sort.Label</option>
+                }
+            </select>
+        </label>
+        <ActionButton Small="true" Href="models" Icon="layers" TestId="model-table-all">All models</ActionButton>
+    </Actions>
+    <ChildContent>
+        <table class="c-tbl c-ov-lb">
+            <caption class="c-sr">Models, @Note</caption>
             <thead>
                 <tr>
-                    @foreach (var column in Columns)
-                    {
-                        <th scope="col" class="@(column.Right ? "r" : null)" aria-sort="@AriaSort(column.Key)">
-                            <button type="button" data-testid="@($"model-sort-{column.Key}")" @onclick="() => SortBy(column.Key)">
-                                @column.Label@(column.Key == _sortKey ? (_ascending ? " ▲" : " ▼") : "")
-                            </button>
-                        </th>
-                    }
+                    <th scope="col">Model <small>rank by @SortWord · @(ShowNode ? "node · " : "")runtime</small></th>
+                    <th scope="col">State</th>
+                    <th scope="col" class="c-r">Speed <small>tok/s</small></th>
+                    <th scope="col" class="c-r c-p2">Run · wait <small>requests</small></th>
+                    <th scope="col" class="c-r c-p2">KV cache <small>in use</small></th>
+                    <th scope="col" class="c-r">TTFT <small>p95 · s</small></th>
+                    <th scope="col" class="c-r c-p2">Requests <small>since start</small></th>
+                    <th scope="col" class="c-r">Action</th>
                 </tr>
             </thead>
             <tbody>
                 @if (Rows.Count == 0)
                 {
-                    <tr class="models-empty"><td colspan="@Columns.Length" data-testid="monitoring-no-models">@EmptyText</td></tr>
+                    <tr><td colspan="8" class="c-txt c-muted" data-testid="monitoring-no-models">@EmptyText @(NotRunning.Count > 0 ? "Start one below or on " : "Start one on ")<a href="models">Models</a>.</td></tr>
                 }
                 @foreach (var (row, rank) in OrderedRows().Select((r, i) => (r, i + 1)))
                 {
                     bool selected = row.Id == SelectedId;
-                    <tr class="m @(selected ? "is-selected" : null)" data-testid="@($"model-row-{row.Id}")" @onclick="() => ToggleAsync(row.Id)">
-                        <td class="col-primary">
-                            <div class="mn">
-                                <span class="sw" style="@($"background:{row.Color}")"></span>
-                                <span class="rk num" data-testid="@($"model-rank-{row.Id}")" aria-label="@($"Rank {rank}")">#@rank</span>
-                                <button type="button" class="mn-name" aria-expanded="@(selected ? "true" : "false")" @ref="_rowButtons[row.Id]"
-                                        data-testid="@($"model-row-open-{row.Id}")" @onclick="() => ToggleAsync(row.Id)" @onclick:stopPropagation="true">
-                                    @row.Name
-                                </button>
-                                @if (row.Where is { } where)
-                                {
-                                    <span class="mn-where"><Icon Name="server" /> @where</span>
-                                }
+                    <tr class="@(selected ? "c-sel" : null)" data-testid="@($"model-row-{row.Id}")" @key="row.Id">
+                        <td>
+                            <span class="c-nowrap"><span class="c-num c-muted c-ov-rank" data-testid="@($"model-rank-{row.Id}")" aria-label="@($"Rank {rank}")">@rank</span><a class="c-name" href="@ObjectLinks.Model(row.Id)"><span class="c-dot8" style="@($"color:{row.Color}")"></span> @row.Name</a></span>
+                            @if (row.Where is { } where)
+                            {
+                                <span class="c-sub c-ov-where">@where</span>
+                            }
+                        </td>
+                        <td><StateBadge Text="@row.StateText" Tone="@StateBadge.ToneOf(row.StateTone)" Icon="@row.StateIcon" TestId="@($"model-row-state-{row.Id}")" /></td>
+                        <td class="c-r">
+                            <TrendLine Values="row.Trend" Color="@row.Color" Label="@($"{row.Name}, {(row.Pooling ? "input " : "")}tok/s, {WindowLabel}")" />
+                            <span data-testid="@($"model-tps-{row.Id}")">@UiFormat.Number(row.TokensPerSecond)</span>
+                            @if (row.Pooling)
+                            {
+                                <span class="c-sub" title="Embedding and reranking models generate no tokens; this is their input rate">input tok/s</span>
+                            }
+                            else if (!UiFormat.HasValue(row.TokensPerSecond))
+                            {
+                                <span class="c-sub">not reported</span>
+                            }
+                        </td>
+                        <td class="c-r c-p2" data-testid="@($"model-load-{row.Id}")">
+                            @if (UiFormat.HasValue(row.Running) || UiFormat.HasValue(row.Waiting))
+                            {
+                                @($"{UiFormat.Whole(row.Running)} · {UiFormat.Whole(row.Waiting)}")
+                            }
+                            else
+                            {
+                                <span class="c-muted">@UiFormat.Missing</span><span class="c-sub">not reported</span>
+                            }
+                        </td>
+                        <td class="c-r c-p2" data-testid="@($"model-kv-{row.Id}")">
+                            @if (UiFormat.HasValue(row.KvPercent))
+                            {
+                                @($"{UiFormat.Number(row.KvPercent)} %")
+                            }
+                            else
+                            {
+                                <span class="c-muted">@UiFormat.Missing</span><span class="c-sub">not reported</span>
+                            }
+                        </td>
+                        <td class="c-r" data-testid="@($"model-ttft-{row.Id}")">@Seconds(row.TtftP95Seconds)</td>
+                        <td class="c-r c-p2" data-testid="@($"model-req-{row.Id}")">
+                            @UiFormat.Whole(row.Requests)
+                            @if (row.ErrorPercent > ErrorWarnPercent)
+                            {
+                                <span class="c-sub c-warn-t" title="More than 5 % of its routed requests failed"><Icon Name="warning" /> @Share(row.ErrorPercent) failed</span>
+                            }
+                            else if (row.ErrorPercent is not null)
+                            {
+                                <span class="c-sub">@Share(row.ErrorPercent) failed</span>
+                            }
+                            else
+                            {
+                                <span class="c-sub">none routed yet</span>
+                            }
+                        </td>
+                        <td class="c-act">
+                            <div class="c-btns">
+                                <button type="button" class="c-btn c-btn--sm" aria-haspopup="dialog" aria-expanded="@(selected ? "true" : "false")"
+                                        aria-label="@($"Readout of {row.Name}")" @ref="_rowButtons[row.Id]"
+                                        data-testid="@($"model-row-open-{row.Id}")" @onclick="() => ToggleAsync(row.Id)">Readout</button>
                             </div>
-                        </td>
-                        <td data-label="State">
-                            <span class="state state--@row.StateTone" data-testid="@($"model-row-state-{row.Id}")"><Icon Name="@row.StateIcon" /> <span>@row.StateText</span></span>
-                        </td>
-                        <td data-label="@(row.Pooling ? "Input tok/s" : "Tok/s")" class="r">
-                            <div class="tk">
-                                <b class="num" data-testid="@($"model-tps-{row.Id}")">
-                                    <span @key="UiFormat.Number(row.TokensPerSecond)" class="tick">@UiFormat.Number(row.TokensPerSecond)</span>@if (row.Pooling)
-                                    {
-                                        <span class="tk-in" title="Input (prompt) tokens: embedding and reranking models generate none">in</span>
-                                    }
-                                </b>
-                                <span class="tk-spark"><Sparkline Values="row.Trend" Color="@row.Color" Label="@($"{row.Name} tok/s")" EmptyText="" /></span>
-                            </div>
-                        </td>
-                        <td data-label="Run · wait"><LoadPips Running="row.Running" Waiting="row.Waiting" TestId="@($"model-load-{row.Id}")" /></td>
-                        <td data-label="KV cache" class="r">
-                            <span class="kvr">
-                                <RingGauge Percent="row.KvPercent" Label="KV cache" Size="22" Stroke="5.7" />
-                                <span class="num" data-testid="@($"model-kv-{row.Id}")">@UiFormat.Percent(row.KvPercent)</span>
-                            </span>
-                        </td>
-                        <td data-label="TTFT p95" class="r num" data-testid="@($"model-ttft-{row.Id}")">@Ms(row.TtftP95Seconds)</td>
-                        <td data-label="Req · err" class="r num rq" data-testid="@($"model-req-{row.Id}")">
-                            <span>
-                                @UiFormat.Whole(row.Requests)
-                                <small>
-                                    @if (row.ErrorPercent > ModelTable.ErrorWarnPercent)
-                                    {
-                                        <span class="warn" title="Error rate above 5%"><Icon Name="warning" /> @UiFormat.Percent(row.ErrorPercent) err</span>
-                                    }
-                                    else if (row.ErrorPercent is not null)
-                                    {
-                                        @($"{UiFormat.Percent(row.ErrorPercent)} err")
-                                    }
-                                    else
-                                    {
-                                        <span title="The router has no requests for this model since controller start">no data</span>
-                                    }
-                                </small>
-                            </span>
                         </td>
                     </tr>
                 }
                 @if (NotRunning.Count > 0)
                 {
-                    <tr class="fold @(_showOff ? "is-open" : null)">
-                        <td class="col-primary" colspan="@Columns.Length">
-                            <button type="button" aria-expanded="@(_showOff ? "true" : "false")" data-testid="model-table-fold" @onclick="() => _showOff = !_showOff">
-                                <Icon Name="chevron-right" /> @NotRunning.Count not running
-                            </button>
-                        </td>
-                    </tr>
-                    @if (_showOff)
+                    <tr class="c-group"><td colspan="8" data-testid="model-table-off">Not running · @NotRunning.Count</td></tr>
+                    @foreach (var off in NotRunning)
                     {
-                        @foreach (var off in NotRunning)
-                        {
-                            <tr class="off" data-testid="@($"model-off-{off.Id}")">
-                                <td class="col-primary">
-                                    <div class="mn">
-                                        <span class="sw sw--off"></span>
-                                        <span class="mn-label">@off.Name</span>
-                                    </div>
-                                </td>
-                                <td data-label="State"><StateBadge State="off.State" /></td>
-                                <td colspan="5" data-label="Where">
-                                    @if (off.Where is { } where)
+                        <tr class="@(off.State == ModelState.Failed ? "c-bad" : null)" data-testid="@($"model-off-{off.Id}")" @key="off.Id">
+                            <td>
+                                <span class="c-nowrap"><span class="c-num c-muted c-ov-rank"></span><a class="c-name" href="@ObjectLinks.Model(off.Id)"><span class="c-dot8" style="@($"color:{off.Color}")"></span> @off.Name</a></span>
+                            </td>
+                            <td><StateBadge State="off.State" Since="off.Since" Now="Now" TestId="@($"model-off-state-{off.Id}")" /></td>
+                            <td colspan="5" class="c-txt c-wrap c-p2" data-testid="@($"model-off-why-{off.Id}")">
+                                @(off.Where is { } where ? $"{where} · " : "")@if (off.Cause is not null)
+                                {
+                                    <b>@off.Cause</b>@(off.Detail is null ? "" : " · ")
+                                }@off.Detail
+                            </td>
+                            <td class="c-act">
+                                <div class="c-btns">
+                                    @switch (off.State)
                                     {
-                                        <span class="mn-where"><Icon Name="server" /> @where</span>
+                                        case ModelState.Failed:
+                                            <ActionButton Small="true" Href="@ObjectLinks.Model(off.Id)" Label="@($"Fix {off.Name}")" TestId="@($"model-off-fix-{off.Id}")">Fix</ActionButton>
+                                            break;
+                                        case ModelState.Starting or ModelState.Stopping:
+                                            <ActionButton Small="true" Href="@ObjectLinks.ModelLogs(off.Id)" Label="@($"Logs of {off.Name}")" TestId="@($"model-off-logs-{off.Id}")">Logs</ActionButton>
+                                            break;
+                                        default:
+                                            if (off.Queued)
+                                            {
+                                                <StateBadge Text="Queued" Tone="Tone.Busy" Icon="clock" />
+                                                <ActionButton Small="true" OnClick="@(() => OnCancelStart.InvokeAsync(off.Id))" Label="@($"Cancel the queued start of {off.Name}")" TestId="@($"cancel-start-{off.Id}")">Cancel</ActionButton>
+                                            }
+                                            else if (off.Busy)
+                                            {
+                                                <StateBadge Text="Start sent" Tone="Tone.Busy" Icon="state-starting" />
+                                            }
+                                            else
+                                            {
+                                                <ActionButton Small="true" OnClick="@(() => OnStart.InvokeAsync(off.Id))" DisabledReason="@off.StartBlocked" Label="@($"Start {off.Name}")"
+                                                              aria-haspopup="dialog" TestId="@($"start-{off.Id}")">Start</ActionButton>
+                                            }
+
+                                            break;
                                     }
-                                </td>
-                            </tr>
-                        }
+                                </div>
+                            </td>
+                        </tr>
                     }
                 }
             </tbody>
         </table>
-    </div>
-</section>
+    </ChildContent>
+</Card>
 
 @code {
-    /// <summary>Router error share above which a row's errors turn orange with a warning icon.</summary>
+    /// <summary>Router error share above which a row's failed share turns orange with a warning icon.</summary>
     public const double ErrorWarnPercent = 5;
 
     /// <summary>One Ready model's live figures; every value already in its display unit.</summary>
     /// <param name="Id">Model id.</param>
     /// <param name="Name">Served name.</param>
-    /// <param name="Color">The model's colour (swatch, sparkline, the river and the node beads).</param>
+    /// <param name="Color">The model's colour (dot, trend line, the Signal chart).</param>
     /// <param name="Where">"dgx · vLLM", or the runtime alone on a one-node install.</param>
     /// <param name="StateText">"Ready", "Busy", "Benchmarking"…</param>
     /// <param name="StateIcon">Its icon.</param>
-    /// <param name="StateTone">Its <c>.state--*</c> tone.</param>
-    /// <param name="Pooling">Embedding or reranking: the rate is input tokens, marked "in".</param>
+    /// <param name="StateTone">Its tone, as one of app.css's state names (ready, starting, failed, stopped).</param>
+    /// <param name="Pooling">Embedding or reranking: the rate is input tokens, and the cell says so.</param>
     /// <param name="TokensPerSecond">Generated (or, pooling, input) tokens per second now; NaN when not known.</param>
     /// <param name="Trend">That rate over the window, null for gaps.</param>
     /// <param name="Running">Running requests.</param>
     /// <param name="Waiting">Waiting requests.</param>
     /// <param name="KvPercent">KV cache use, 0–100.</param>
     /// <param name="TtftP95Seconds">Time to first token, p95.</param>
-    /// <param name="Requests">Router requests since controller start.</param>
+    /// <param name="Requests">Router requests since the master started.</param>
     /// <param name="ErrorPercent">Their failed share.</param>
     public sealed record Row(
         string Id,
@@ -170,28 +200,58 @@
         double? Requests,
         double? ErrorPercent);
 
-    /// <summary>A registered model in the scope that is not Ready.</summary>
-    public sealed record Off(string Id, string Name, ModelState State, string? Where);
+    /// <summary>A registered model in the scope that is not on the board: why, and what to do about it.</summary>
+    /// <param name="Id">Model id.</param>
+    /// <param name="Name">Served name.</param>
+    /// <param name="State">Its state (a model with no reading is drawn Stopped).</param>
+    /// <param name="Where">"dgx · vLLM".</param>
+    public sealed record Off(string Id, string Name, ModelState State, string? Where)
+    {
+        /// <summary>The model's colour.</summary>
+        public string Color { get; init; } = "var(--ss-series-other)";
 
-    private sealed record Column(string Key, string Label, bool Right, Func<Row, IComparable> Value);
+        /// <summary>When the state began (the running clock of Starting and Stopping).</summary>
+        public DateTimeOffset? Since { get; init; }
 
-    private static readonly Column[] Columns =
+        /// <summary>The cause of a failure, in a few words; drawn bold.</summary>
+        public string? Cause { get; init; }
+
+        /// <summary>What else explains the row: "starts on request", the router's counts.</summary>
+        public string? Detail { get; init; }
+
+        /// <summary>Why Start is off ("A job is measuring it"); null when it can be pressed.</summary>
+        public string? StartBlocked { get; init; }
+
+        /// <summary>A start was sent and has not answered yet.</summary>
+        public bool Busy { get; init; }
+
+        /// <summary>A start waits behind another start on the same node; it can be cancelled.</summary>
+        public bool Queued { get; init; }
+    }
+
+    private sealed record Sort(string Key, string Label, string Word, bool Ascending, Func<Row, IComparable> Value);
+
+    // The keys of the old column headers (name, state, tps, load, kv, ttft, req), each in the direction it is read in,
+    // plus speed in both directions and the failed share, which shared the Requests column.
+    private static readonly Sort[] Sorts =
     [
-        new("name", "Model", false, r => r.Name.ToLowerInvariant()),
-        new("state", "State", false, r => r.StateText),
-        new("tps", "Tok/s", true, r => Or(r.TokensPerSecond)),
-        new("load", "Run · wait", false, r => Or(r.Running) + (Or(r.Waiting) / 1000)),
-        new("kv", "KV cache", true, r => Or(r.KvPercent)),
-        new("ttft", "TTFT p95", true, r => Or(r.TtftP95Seconds)),
-        new("req", "Req · err", true, r => Or(r.Requests)),
+        new("tps", "Speed, fastest first", "speed", false, r => Or(r.TokensPerSecond)),
+        new("tps-asc", "Speed, slowest first", "speed", true, r => Or(r.TokensPerSecond)),
+        new("name", "Model name", "name", true, r => r.Name.ToLowerInvariant()),
+        new("state", "State", "state", true, r => r.StateText),
+        new("load", "Run · wait", "load", false, r => Or(r.Running) + (Or(r.Waiting) / 1000)),
+        new("kv", "KV cache", "KV cache", false, r => Or(r.KvPercent)),
+        new("ttft", "TTFT p95, slowest first", "TTFT", false, r => Or(r.TtftP95Seconds)),
+        new("req", "Requests", "requests", false, r => Or(r.Requests)),
+        new("err", "Failed", "failed share", false, r => Or(r.ErrorPercent)),
     ];
 
     [Parameter]
     public IReadOnlyList<Row> Rows { get; set; } = [];
 
-    /// <summary>The panel's caps heading.</summary>
+    /// <summary>The card's title.</summary>
     [Parameter]
-    public string Title { get; set; } = "Running models";
+    public string Title { get; set; } = "Leaderboard";
 
     [Parameter]
     public IReadOnlyList<Off> NotRunning { get; set; } = [];
@@ -200,28 +260,47 @@
     [Parameter]
     public string? SelectedId { get; set; }
 
-    /// <summary>Raised with the model to open, or null to close.</summary>
+    /// <summary>Raised with the model whose readout to open, or null to close it.</summary>
     [Parameter]
     public EventCallback<string?> SelectedIdChanged { get; set; }
 
-    /// <summary>Where the rows come from: "on every node", "on dgx".</summary>
+    /// <summary>Raised with the model to start (the page shows the fit check first).</summary>
+    [Parameter]
+    public EventCallback<string> OnStart { get; set; }
+
+    /// <summary>Raised with the model whose queued start to cancel.</summary>
+    [Parameter]
+    public EventCallback<string> OnCancelStart { get; set; }
+
+    /// <summary>Where the rows come from and the window: "every node · last 15 min".</summary>
     [Parameter]
     public string Note { get; set; } = "";
 
+    /// <summary>"last 15 min", for the trend lines' labels.</summary>
     [Parameter]
-    public string EmptyText { get; set; } = "No model is Ready";
+    public string WindowLabel { get; set; } = "";
 
-    /// <summary>When set, a "Show all nodes" button clears the node filter.</summary>
+    /// <summary>The first sentence of the row shown when no model is Ready: "No model is Ready on node-c."</summary>
     [Parameter]
-    public EventCallback OnClear { get; set; }
+    public string EmptyText { get; set; } = "No model is Ready.";
+
+    /// <summary>The rows say which node a model is on (several nodes).</summary>
+    [Parameter]
+    public bool ShowNode { get; set; }
+
+    /// <summary>Clock for the running clocks of Starting and Stopping.</summary>
+    [Parameter]
+    public DateTimeOffset? Now { get; set; }
 
     private readonly Dictionary<string, ElementReference> _rowButtons = new(StringComparer.Ordinal);
     private List<string>? _order;
     private string _sortKey = "tps";
-    private bool _ascending;
-    private bool _showOff;
 
-    /// <summary>Moves focus to a row's name button (after its readout closes).</summary>
+    private Sort Current => Sorts.First(s => s.Key == _sortKey);
+
+    private string SortWord => Current.Word;
+
+    /// <summary>Moves focus to a row's Readout button (after its readout closes).</summary>
     public async Task FocusRowAsync(string id)
     {
         if (_rowButtons.TryGetValue(id, out var button))
@@ -250,33 +329,30 @@
         return (_order ?? []).Where(byId.ContainsKey).Select(id => byId[id]);
     }
 
-    private void SortBy(string key)
+    private void OnSortChanged(ChangeEventArgs e)
     {
-        _ascending = key == _sortKey ? !_ascending : key is "name" or "state";
-        _sortKey = key;
-        _order = Sorted(Rows);
+        string? key = e.Value?.ToString();
+        if (Sorts.Any(s => s.Key == key))
+        {
+            _sortKey = key!;
+            _order = Sorted(Rows);
+        }
     }
 
     private List<string> Sorted(IEnumerable<Row> rows)
     {
-        var value = Columns.First(c => c.Key == _sortKey).Value;
-        var sorted = _ascending ? rows.OrderBy(value) : rows.OrderByDescending(value);
+        var sort = Current;
+        var sorted = sort.Ascending ? rows.OrderBy(sort.Value) : rows.OrderByDescending(sort.Value);
         return [.. sorted.ThenBy(r => r.Id, StringComparer.Ordinal).Select(r => r.Id)];
     }
 
-    private string? AriaSort(string key) => key != _sortKey ? null : _ascending ? "ascending" : "descending";
-
     private Task ToggleAsync(string id) => SelectedIdChanged.InvokeAsync(id == SelectedId ? null : id);
-
-    private async Task OnKeyDown(KeyboardEventArgs e)
-    {
-        if (e.Key == "Escape" && SelectedId is not null)
-        {
-            await SelectedIdChanged.InvokeAsync(null);
-        }
-    }
 
     private static double Or(double? value) => UiFormat.HasValue(value) ? value!.Value : -1;
 
-    private static string Ms(double? seconds) => UiFormat.HasValue(seconds) ? $"{UiFormat.Whole(seconds * 1000)} ms" : UiFormat.Missing;
+    private static string Seconds(double? seconds) =>
+        UiFormat.HasValue(seconds) ? seconds!.Value.ToString("0.00", CultureInfo.InvariantCulture) : UiFormat.Missing;
+
+    private static string Share(double? percent) =>
+        UiFormat.HasValue(percent) ? percent!.Value.ToString("0.0", CultureInfo.InvariantCulture) + " %" : UiFormat.Missing;
 }

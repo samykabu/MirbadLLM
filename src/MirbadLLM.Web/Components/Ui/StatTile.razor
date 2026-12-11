@@ -61,9 +61,19 @@ else
     [Parameter]
     public string? Href { get; set; }
 
+    /// <summary>
+    /// Option C: a small trend line drawn after the value, inside it (the Overview's figures). The line is second
+    /// priority: it is left out on a phone. Classic tiles use <see cref="Trend"/>.
+    /// </summary>
+    [Parameter]
+    public RenderFragment? Spark { get; set; }
+
     private RenderFragment Figure => @<text><span class="c-k" id="@LabelId">@Label</span><span class="@CClass.Join("c-v", Accent ? "c-amber" : CClass.ToneClass(Tone))"><span data-testid="@($"{TestId}-value")">@(HasValue ? Value : UiFormat.Missing)</span>@if (HasValue && !string.IsNullOrEmpty(Unit))
         {
             <small data-testid="@($"{TestId}-unit")">@Unit</small>
+        }@if (Spark is not null)
+        {
+            <span class="c-p2">@Spark</span>
         }</span>@if (!string.IsNullOrEmpty(Detail))
         {
             <span class="c-d" data-testid="@($"{TestId}-detail")">@Detail</span>

@@ -1,0 +1,36 @@
+@namespace MirbadLLM.Web.Components.Widgets
+@* The design's "(i)" help: a small button whose text opens beside it and stays until it is pressed again or Esc.
+   The text is always in the page, so a screen reader reaches it through aria-describedby without opening anything. *@
+<span class="@(_open ? "c-help c-open" : "c-help")@(Right ? " c-help--r" : "")" @onkeydown="OnKeyDown">
+    <button type="button" aria-label="@($"Help: {Topic}")" aria-expanded="@(_open ? "true" : "false")" aria-describedby="@_tipId"
+            data-testid="@TestId" @onclick="() => _open = !_open">i</button>
+    <span class="c-tip" role="note" id="@_tipId" data-testid="@(TestId is null ? null : $"{TestId}-panel")">@ChildContent</span>
+</span>
+
+@code {
+    private static int _nextId;
+    private readonly string _tipId = $"help-tip-{Interlocked.Increment(ref _nextId)}";
+    private bool _open;
+
+    /// <summary>What the help is about; the button is named "Help: {Topic}".</summary>
+    [Parameter, EditorRequired]
+    public string Topic { get; set; } = "";
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>The text opens to the left of the button (a button at the right end of a card head).</summary>
+    [Parameter]
+    public bool Right { get; set; }
+
+    [Parameter]
+    public string? TestId { get; set; }
+
+    private void OnKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape")
+        {
+            _open = false;
+        }
+    }
+}

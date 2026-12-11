@@ -1,34 +1,23 @@
 @namespace MirbadLLM.Web.Components.Widgets
 @using System.Globalization
-@* The Overview's fleet counters: requests served, tokens today, the crash-free streak and the error budget left. Every
-   figure is counted or measured; what is not known reads "—". *@
-<aside class="panel fleet-stats" aria-labelledby="fleet-stats-title" data-testid="fleet-stats">
-    <h2 class="fleet-stats-title" id="fleet-stats-title">Fleet today</h2>
-    <dl class="fleet-counters">
-        <div>
-            <dt>Requests served</dt>
-            <dd class="num" data-testid="fleet-requests">@UiFormat.Whole(Requests)</dd>
-            <span class="muted">@CountedSince</span>
-        </div>
-        <div>
-            <dt>Tokens today</dt>
-            <dd class="num" data-testid="fleet-tokens-today">@Compact(TokensToday)</dd>
-            <span class="muted">Generated since local midnight</span>
-        </div>
-        <div>
-            <dt>Crash-free streak</dt>
-            <dd class="num" data-testid="fleet-crash-free">@(CrashFree is { } streak ? Streak(streak) : UiFormat.Missing)</dd>
-            <span class="muted">@(CrashedEver ? "Since the last model crash" : "No crash since counting began")</span>
-        </div>
-        <div>
-            <dt>Error budget</dt>
-            <dd class="num" data-testid="fleet-error-budget">@(ErrorBudgetLeft is double left ? $"{UiFormat.Whole(left * 100)}% left" : UiFormat.Missing)</dd>
-            <span class="muted">Target under @UiFormat.Number(BudgetPercent)% failed</span>
-        </div>
-    </dl>
-</aside>
+@using MirbadLLM.Web.Components.Ui
+@* The Overview's fleet totals: requests served since counting began, tokens generated today, the failed share of
+   what the router has routed since the master started, and the crash-free streak. They are counted for the whole
+   fleet and never follow the page's node scope, and the card says so. Every figure is counted or measured; what is
+   not known reads "—" with the reason under it. The error budget is in Service level only. *@
+<Card Span="0" Title="Fleet totals" Note="@Note" Flush="true" Class="c-ov-fix" TestId="fleet-stats">
+    <Kpis Inline="true" Columns="4" Label="Fleet totals, whole fleet">
+        <StatTile Label="Served" TestId="fleet-requests" Value="@Parts(Requests).Value" Unit="@($"{Parts(Requests).Suffix} req".Trim())" Detail="@CountedSince" />
+        <StatTile Label="Tokens" TestId="fleet-tokens-today" Value="@Parts(TokensToday).Value" Unit="@Parts(TokensToday).Suffix" Detail="today" />
+        <StatTile Label="Failed" TestId="fleet-failed" Value="@(Routed > 0 ? UiFormat.Number(100.0 * Failed / Routed) : null)" Unit="%"
+                  Detail="@(Routed > 0 ? $"of {UiFormat.Whole(Routed)} routed" : "nothing routed yet")" />
+        <StatTile Label="Crash-free" TestId="fleet-crash-free" Value="@StreakValue" Unit="@StreakUnit"
+                  Detail="@(CrashFree is null ? "not counted here" : CrashedEver ? "since the last crash" : "no crash counted")" />
+    </Kpis>
+</Card>
 
 @code {
+    /// <summary>Requests served since counting began; null when this host does not count.</summary>
     [Parameter]
     public long? Requests { get; set; }
 
@@ -44,13 +33,32 @@
     [Parameter]
     public DateTimeOffset? CountingSince { get; set; }
 
+    /// <summary>Requests the router has routed since the master started (every model).</summary>
     [Parameter]
-    public double? ErrorBudgetLeft { get; set; }
+    public long Routed { get; set; }
 
+    /// <summary>Of <see cref="Routed"/>, the ones that failed.</summary>
     [Parameter]
-    public double BudgetPercent { get; set; } = 2;
+    public long Failed { get; set; }
 
-    private string CountedSince => CountingSince is { } since ? $"Since {since.UtcDateTime.ToString("d MMM yyyy", CultureInfo.InvariantCulture)}" : "Not counted on this host";
+    /// <summary>The card's note: "whole fleet · never scoped" where the page has a node scope.</summary>
+    [Parameter]
+    public string Note { get; set; } = "whole fleet · never scoped";
+
+    /// <summary>Clock for "since 3 Nov" (the year shows only when it differs).</summary>
+    [Parameter]
+    public DateTimeOffset Now { get; set; } = DateTimeOffset.UtcNow;
+
+    private string CountedSince => CountingSince is { } since
+        ? $"since {since.UtcDateTime.ToString(since.UtcDateTime.Year == Now.UtcDateTime.Year ? "d MMM" : "d MMM yyyy", CultureInfo.InvariantCulture)}"
+        : "not counted here";
+
+    private string[] StreakParts => CrashFree is { } streak ? Streak(streak).Split(' ', 2) : [];
+
+    // "11 days" is value 11, unit days; "< 1 min" is value "< 1", unit min.
+    private string? StreakValue => StreakParts.Length == 0 ? null : StreakParts[0] == "<" ? "< 1" : StreakParts[0];
+
+    private string? StreakUnit => StreakParts.Length < 2 ? null : StreakParts[0] == "<" ? StreakParts[1][2..] : StreakParts[1];
 
     /// <summary>A streak's length, whole units only: "11 days", "5 h", "42 min", "&lt; 1 min".</summary>
     public static string Streak(TimeSpan span) => span switch
@@ -61,6 +69,13 @@
         { TotalMinutes: >= 1 } => $"{(int)span.TotalMinutes} min",
         _ => "< 1 min",
     };
+
+    /// <summary><see cref="Compact"/> as a number and its magnitude ("1.24", "M"), so the magnitude reads as the unit.</summary>
+    private static (string Value, string Suffix) Parts(double? value)
+    {
+        string[] parts = Compact(value).Split(' ', 2);
+        return (parts[0], parts.Length > 1 ? parts[1] : "");
+    }
 
     /// <summary>"1.24 M", "18.4 k", "512"; "—" when unknown.</summary>
     public static string Compact(double? value) => value switch

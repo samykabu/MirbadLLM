@@ -1,0 +1,229 @@
+@namespace MirbadLLM.Web.Components.Widgets
+@using System.Globalization
+@using MirbadLLM.Orchestration
+@using MirbadLLM.Web.Components.Ui
+@* A Ready model's readout, as a side panel opened by the Readout button of its leaderboard row: the three head
+   figures, the stamina bars (KV headroom, latency budget), throughput, latency, cache and decoding, the router's
+   counters and the history of the window, with links to the model's logs, benchmark, tune and its own page. A model
+   whose runtime reports no engine figures gets the reason in place of them, and the reason stays as long as the
+   panel is open; the router's counters are shown either way. Esc, the close button or a press outside closes it. *@
+<Drawer Open="@(Model is not null)" TitleId="@TitleId" OnClose="OnClose" TestId="model-readout" aria-label="@(Model is null ? null : $"{Model.Name} readout")">
+    <Header>
+        @if (Model is { } head)
+        {
+            <span class="c-dot8" style="@($"color:{head.Color}")"></span>
+            <h2 id="@TitleId" tabindex="-1">@head.Name</h2>
+            <StateBadge Badge="true" Text="@head.StateText" Tone="@StateBadge.ToneOf(head.StateTone)" Icon="@head.StateIcon" TestId="@($"model-state-{head.Id}")" />
+        }
+    </Header>
+    <ChildContent>
+        @if (Model is { } m)
+        {
+            var kpis = m.Kpis;
+            <div class="c-stack" data-testid="@($"model-kpis-{m.Id}")">
+                <div class="c-row c-row--wrap c-small c-muted">
+                    <span><span class="c-mono">@m.Id</span>@if (m.Where is { } where)
+                    {
+                        <span data-testid="@($"model-where-{m.Id}")"> · @where</span>
+                    } · last @WindowLabel</span>
+                    @if (m.Job is { } job)
+                    {
+                        bool tuning = job.JobKind == "tuning";
+                        <a class="c-chip" href="@ObjectLinks.Paused(job)" data-testid="@($"model-job-link-{m.Id}")">
+                            <Icon Name="@(tuning ? "sliders" : "gauge")" />@(tuning ? "Tuning" : "Benchmarking") · view progress<Icon Name="arrow-right" />
+                        </a>
+                    }
+                </div>
+                @if (kpis is null)
+                {
+                    <Callout Tone="Tone.Idle" Title="@($"{m.Name} is Ready, but its engine figures are not reported")" TestId="readout-no-metrics">
+                        @m.NoMetricsReason Request counts and errors below come from the router. This note stays until you close the panel.
+                    </Callout>
+                }
+                else
+                {
+                    double? kvLeft = UiFormat.HasValue(kpis.Load.KvCacheUsage) ? Math.Clamp(1 - kpis.Load.KvCacheUsage, 0, 1) : null;
+                    double? latencyLeft = ServiceLevels.LatencyBudgetLeft(kpis.TimeToFirstToken?.P95, TtftTargetMs);
+                    <Kpis Inline="true" Columns="3" Label="@($"{m.Name} now")">
+                        <StatTile Label="@(m.Pooling ? "Input" : "Generation")" Accent="true" TestId="readout-rate" Unit="tok/s"
+                                  Value="@UiFormat.Number(m.Pooling ? kpis.Load.PromptTokensPerSecond : kpis.Load.GenerationTokensPerSecond)" />
+                        <StatTile Label="Running · waiting" TestId="readout-load" Unit="requests"
+                                  Value="@(UiFormat.HasValue(kpis.Load.RunningRequests) ? $"{UiFormat.Whole(kpis.Load.RunningRequests)} · {UiFormat.Whole(kpis.Load.WaitingRequests)}" : null)" />
+                        <StatTile Label="KV cache" TestId="readout-kv" Unit="% in use" Value="@UiFormat.Number(kpis.Load.KvCacheUsage * 100)" />
+                    </Kpis>
+                    <div data-testid="@($"stamina-{m.Id}")">
+                        <div class="c-h3">Stamina</div>
+                        <div class="c-bars">
+                            <span>KV headroom</span>
+                            <span class="c-meter" role="img" aria-label="@($"KV headroom {(kvLeft is double k1 ? $"{UiFormat.Whole(k1 * 100)} % left" : "not reported")}")">@Fill(kvLeft)</span>
+                            <b>@(kvLeft is double kl ? $"{UiFormat.Whole(kl * 100)} % left" : "not reported")</b>
+                            <span>Latency budget · TTFT p95 against @TtftTargetText</span>
+                            <span class="c-meter" role="img" aria-label="@($"Latency budget {(latencyLeft is double l1 ? $"{UiFormat.Whole(l1 * 100)} % left" : "not measured")}")">@Fill(latencyLeft)</span>
+                            <b>@(latencyLeft is double ll ? $"{UiFormat.Whole(ll * 100)} % left" : "not measured")</b>
+                        </div>
+                    </div>
+                }
+                @if (ErrorPercent > ModelTable.ErrorWarnPercent)
+                {
+                    <Callout Tone="Tone.Busy" Title="@($"{ErrorPercent!.Value.ToString("0.0", CultureInfo.InvariantCulture)} % of its requests failed since the master started")" TestId="readout-errors">
+                        <ChildContent>Above the @UiFormat.Number(ModelTable.ErrorWarnPercent) % mark. A request fails when the model's server answers with an error or cannot be reached, or when the client disconnects before the answer ends.</ChildContent>
+                        <Actions><ActionButton Small="true" Href="@ObjectLinks.ModelLogs(m.Id)">Logs</ActionButton></Actions>
+                    </Callout>
+                }
+                @if (m.RestartPending)
+                {
+                    <Callout Tone="Tone.Idle" Title="A restart is pending" TestId="readout-restart-pending">
+                        <ChildContent>Saved settings differ from the ones it runs with; they take effect after a restart.</ChildContent>
+                        <Actions><ActionButton Small="true" Href="@ObjectLinks.Model(m.Id)">Open model</ActionButton></Actions>
+                    </Callout>
+                }
+                <div class="c-ov-ro">
+                    @if (kpis is not null)
+                    {
+                        <div>
+                            <div class="c-h3">Throughput</div>
+                            <KeyValues AlignRight="true" Class="c-small">
+                                <KeyValue Label="Generation" Numeric="true" TestId="@($"kpi-gen-tps-{m.Id}")">@(m.Pooling && !(kpis.Load.GenerationTokensPerSecond > 0) ? "none: embedding model" : Rate(kpis.Load.GenerationTokensPerSecond, "tok/s"))</KeyValue>
+                                <KeyValue Label="Prompt" Numeric="true">@Rate(kpis.Load.PromptTokensPerSecond, "tok/s")</KeyValue>
+                                <KeyValue Label="Requests" Numeric="true">@Rate(kpis.RequestsPerMinute, "req/min")</KeyValue>
+                                <KeyValue Label="Running · waiting" Numeric="true" TestId="@($"kpi-running-waiting-{m.Id}")">@(UiFormat.HasValue(kpis.Load.RunningRequests) ? $"{Fmt0(kpis.Load.RunningRequests)} · {Fmt0(kpis.Load.WaitingRequests)}" : NotReported)</KeyValue>
+                                <KeyValue Label="KV cache" Numeric="true">@PercentOr(kpis.Load.KvCacheUsage * 100)</KeyValue>
+                            </KeyValues>
+                        </div>
+                        <div>
+                            <div class="c-h3">Latency p50 / p95</div>
+                            <KeyValues AlignRight="true" Class="c-small">
+                                <KeyValue Label="TTFT" Numeric="true" TestId="@($"kpi-ttft-{m.Id}")">@Latency(kpis.TimeToFirstToken)</KeyValue>
+                                <KeyValue Label="Inter-token" Numeric="true">@Latency(kpis.InterTokenLatency)</KeyValue>
+                                <KeyValue Label="End to end" Numeric="true">@Latency(kpis.EndToEndLatency)</KeyValue>
+                                <KeyValue Label="Queue" Numeric="true">@Latency(kpis.QueueTime)</KeyValue>
+                            </KeyValues>
+                        </div>
+                        <div>
+                            <div class="c-h3">Cache and decoding</div>
+                            <KeyValues AlignRight="true" Class="c-small">
+                                <KeyValue Label="Prefix cache hits" Numeric="true">@PercentOr(kpis.PrefixCacheHitRate * 100)</KeyValue>
+                                @if (kpis.SpecDecodeAcceptanceRate is not null)
+                                {
+                                    <KeyValue Label="Speculative accepted" Numeric="true" TestId="@($"kpi-spec-decode-{m.Id}")">@PercentOr(kpis.SpecDecodeAcceptanceRate * 100)</KeyValue>
+                                }
+                                <KeyValue Label="Preemptions" Numeric="true">@Rate(kpis.PreemptionsPerMinute, "/min")</KeyValue>
+                                <KeyValue Label="Tool calls" Numeric="true">@Rate(kpis.ToolCallsPerMinute, "/min")</KeyValue>
+                                <KeyValue Label="Finished, by reason" Numeric="true" TestId="@($"kpi-finish-{m.Id}")">@Finished(kpis)</KeyValue>
+                            </KeyValues>
+                        </div>
+                    }
+                    <div data-testid="@($"kpi-router-{m.Id}")">
+                        <div class="c-h3">Router, since the master started</div>
+                        <KeyValues AlignRight="true" Class="c-small">
+                            <KeyValue Label="Requests" Numeric="true">@(m.Router is null ? UiFormat.Missing : UiFormat.Whole(m.Router.TotalRequests))</KeyValue>
+                            <KeyValue Label="Failed" Numeric="true">@(m.Router is null ? UiFormat.Missing : UiFormat.Whole(m.Router.FailedRequests))</KeyValue>
+                            <KeyValue Label="Error rate" Numeric="true">@(ErrorPercent is double e ? $"{UiFormat.Number(e)} %" : UiFormat.Missing)</KeyValue>
+                            <KeyValue Label="In flight" Numeric="true">@(m.Router is null ? UiFormat.Missing : UiFormat.Whole(m.Router.InFlight))</KeyValue>
+                        </KeyValues>
+                        @if (m.Router is null)
+                        {
+                            <p class="c-small c-muted">The router has routed no request to this model since the master started.</p>
+                        }
+                    </div>
+                </div>
+                @if (kpis is not null)
+                {
+                    <div class="c-ov-hist" data-testid="readout-charts">@Charts</div>
+                }
+            </div>
+        }
+    </ChildContent>
+    <Footer>
+        @if (Model is { } foot)
+        {
+            <ActionButton Href="@ObjectLinks.ModelLogs(foot.Id)" Icon="logs">Logs</ActionButton>
+            <ActionButton Href="@ObjectLinks.ModelBenchmark(foot.Id)" Icon="gauge">Benchmark</ActionButton>
+            <ActionButton Href="@ObjectLinks.ModelTune(foot.Id)" Icon="sliders">Tune</ActionButton>
+            <ActionButton Href="@ObjectLinks.Model(foot.Id)" Kind="ButtonKind.Primary" TestId="readout-open-model">Open model</ActionButton>
+        }
+    </Footer>
+</Drawer>
+
+@code {
+    private const string NotReported = "not reported";
+
+    /// <summary>The model whose readout is open.</summary>
+    /// <param name="Id">Model id.</param>
+    /// <param name="Name">Served name.</param>
+    /// <param name="Color">The model's colour on the page.</param>
+    /// <param name="Where">"node-a · vLLM".</param>
+    /// <param name="StateText">"Ready", "Busy", "Benchmarking", "Restart pending".</param>
+    /// <param name="StateIcon">Its icon.</param>
+    /// <param name="StateTone">Its tone, as one of app.css's state names.</param>
+    /// <param name="Pooling">Embedding or reranking: the head figure is its input rate.</param>
+    /// <param name="Kpis">The engine's latest figures; null when the runtime reports none.</param>
+    /// <param name="NoMetricsReason">Why <paramref name="Kpis"/> is null.</param>
+    /// <param name="Router">The router's counters for the served name since the master started; null when it routed nothing.</param>
+    /// <param name="Job">The benchmark or tuning job measuring the model, when one runs.</param>
+    /// <param name="RestartPending">The model runs with settings that differ from the saved ones.</param>
+    public sealed record View(
+        string Id,
+        string Name,
+        string Color,
+        string? Where,
+        string StateText,
+        string StateIcon,
+        string StateTone,
+        bool Pooling,
+        ModelKpis? Kpis,
+        string? NoMetricsReason,
+        RouterModelStats? Router,
+        MaintenanceState? Job,
+        bool RestartPending);
+
+    /// <summary>Null: the panel is closed.</summary>
+    [Parameter]
+    public View? Model { get; set; }
+
+    /// <summary>"15 min".</summary>
+    [Parameter]
+    public string WindowLabel { get; set; } = "";
+
+    [Parameter]
+    public double TtftTargetMs { get; set; } = 1000;
+
+    /// <summary>The TTFT target as people say it: "1 s".</summary>
+    [Parameter]
+    public string TtftTargetText { get; set; } = "1 s";
+
+    /// <summary>The model's history charts (LineChart).</summary>
+    [Parameter]
+    public RenderFragment? Charts { get; set; }
+
+    /// <summary>Raised by Esc, the close button and a press outside.</summary>
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    private string? TitleId => Model is null ? null : $"mon-{Model.Id}";
+
+    private double? ErrorPercent => Model?.Router is { TotalRequests: > 0 } router ? (double)router.FailedRequests / router.TotalRequests * 100 : null;
+
+    private static RenderFragment Fill(double? share) => __builder =>
+    {
+        if (share is double s)
+        {
+            <i class="@(s >= 0.5 ? "c-ok" : s >= 0.2 ? "c-busy" : "c-bad")" style="@($"width:{(s * 100).ToString("0.#", CultureInfo.InvariantCulture)}%")"></i>
+        }
+    };
+
+    private static string Rate(double value, string unit) =>
+        double.IsFinite(value) ? $"{value.ToString("0.#", CultureInfo.InvariantCulture)} {unit}" : NotReported;
+
+    private static string Fmt0(double value) => double.IsFinite(value) ? value.ToString("0", CultureInfo.InvariantCulture) : UiFormat.Missing;
+
+    private static string PercentOr(double? value) =>
+        value is double v && double.IsFinite(v) ? v.ToString("0.#", CultureInfo.InvariantCulture) + " %" : NotReported;
+
+    private static string Latency(LatencyStats? stats) =>
+        stats is null ? "— / —" : string.Create(CultureInfo.InvariantCulture, $"{stats.P50 * 1000:0} / {stats.P95 * 1000:0} ms");
+
+    private static string Finished(ModelKpis kpis) => kpis.FinishedByReasonPerMinute.Count == 0
+        ? UiFormat.Missing
+        : string.Join(" · ", kpis.FinishedByReasonPerMinute.Select(r => $"{r.Key} {(double.IsFinite(r.Value) ? r.Value.ToString("0.#", CultureInfo.InvariantCulture) : UiFormat.Missing)}")) + " /min";
+}
