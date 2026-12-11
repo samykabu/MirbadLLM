@@ -584,14 +584,18 @@ dialog.c-dlg::backdrop { background: var(--ss-overlay); }
 /* A page that is not rebuilt keeps app.css's ".main" padding inside <main>. The room app.css leaves under it for the
    phone's bottom bar is not needed any more: the goals are in the top bar. */
 @media (max-width: 639.98px) { .c-oldframe { padding-bottom: var(--ss-sp-6); } }
+/* Beside the rail the old page was 1,440 px wide at most. It gets the rail's width at every window width, so on a wide
+   screen the room left at its right is what it was, not a rail wider. */
+.c-oldframe > * { max-width: calc(1440px + var(--ss-sidenav-w)); }
 /* The system messages above the page. A notice that is not rebuilt yet (no "c-ui" on it) gets the side padding of the
    page under it, and that page gives up its own top padding, so the notice sits where it sat inside the old frame.
-   A rebuilt notice is a full-width c-banner and needs none of this. */
-.c-notices:has(> :not(:empty):not(.c-ui)) { padding: var(--ss-sp-4) var(--ss-sp-5) 0; }
-.c-notices--c:has(> :not(:empty):not(.c-ui)) { padding: var(--c-gap) var(--ss-sp-4) 0; }
-.c-notices:has(> :not(:empty):not(.c-ui)) + main > .c-oldframe, .c-notices--c:has(> :not(:empty):not(.c-ui)) + main > .c-page { padding-top: 0; }
-@media (max-width: 959.98px) { .c-notices:has(> :not(:empty):not(.c-ui)) { padding: var(--ss-sp-5) var(--ss-sp-4) 0; } }
-@media (max-width: 639.98px) { .c-notices:has(> :not(:empty):not(.c-ui)) { padding: var(--ss-sp-4) var(--ss-sp-4) 0; } .c-notices--c:has(> :not(:empty):not(.c-ui)) { padding: 12px 12px 0; } }
+   A rebuilt notice is a full-width c-banner and needs none of this, and neither does a dialog a notice keeps closed
+   in the page (the takeover notice has two). */
+.c-notices:has(> :not(:empty):not(.c-ui):not(dialog)) { padding: var(--ss-sp-4) var(--ss-sp-5) 0; }
+.c-notices--c:has(> :not(:empty):not(.c-ui):not(dialog)) { padding: var(--c-gap) var(--ss-sp-4) 0; }
+.c-notices:has(> :not(:empty):not(.c-ui):not(dialog)) + main > .c-oldframe, .c-notices--c:has(> :not(:empty):not(.c-ui):not(dialog)) + main > .c-page { padding-top: 0; }
+@media (max-width: 959.98px) { .c-notices:has(> :not(:empty):not(.c-ui):not(dialog)) { padding: var(--ss-sp-5) var(--ss-sp-4) 0; } }
+@media (max-width: 639.98px) { .c-notices:has(> :not(:empty):not(.c-ui):not(dialog)) { padding: var(--ss-sp-4) var(--ss-sp-4) 0; } .c-notices--c:has(> :not(:empty):not(.c-ui):not(dialog)) { padding: 12px 12px 0; } }
 
 /* ---------- top bar and second bar (product additions, phase 1) ---------- */
 /* Status chips, left of Find: each is a link drawn as a state badge (Components/Layout/TopBarLive.razor). */
@@ -606,9 +610,11 @@ dialog.c-dlg::backdrop { background: var(--ss-overlay); }
 .c-subnav .c-here { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* The top bar gives up content before it scrolls. The breakpoints of "area 10 shell" cover the bar as the design drew
    it. Status chips, a two-digit count or a long Activity label need more room than that, so js/frame.js measures the
-   bar after every change and names in data-fit what else has to go, in this order: the generation figure, the Find
-   label, the readouts, the Ctrl K hint, the Activity words, the account name, the goal names, the brand word and,
-   last, the words on the chips. Everything given up keeps its name for a screen reader and is one click away. */
+   bar after every change and names in data-fit what else has to go, in the order of those breakpoints: the Find
+   label, the Activity words, the generation figure, the Ctrl K hint, the account name, the readouts, the words on
+   the chips (one chip at a time, the first chip first), the goal names, the brand word and, last, the room between
+   the parts (the phone's spacing; three chips and a two-digit count need it just above 640 px). Everything given up
+   keeps its name for a screen reader and is one click away. */
 .c-topbar { overflow-x: clip; }
 .c-topbar > *, .c-goals a { flex-shrink: 0; white-space: nowrap; } /* nothing is squeezed: what does not fit is given up whole */
 .c-topbar > .c-grow { flex-shrink: 1; }
@@ -618,13 +624,17 @@ dialog.c-dlg::backdrop { background: var(--ss-overlay); }
 .c-topbar[data-fit~=kbd] .c-searchbtn kbd,
 .c-topbar[data-fit~=activity] .c-actbtn .c-lbl,
 .c-topbar[data-fit~=account] .c-acctbtn .c-lbl,
+.c-topbar[data-fit~=chip1] .c-chips a:nth-child(1) .c-lbl,
+.c-topbar[data-fit~=chip2] .c-chips a:nth-child(2) .c-lbl,
+.c-topbar[data-fit~=chip3] .c-chips a:nth-child(3) .c-lbl,
 .c-topbar[data-fit~=goals] .c-goals a .c-lbl,
-.c-topbar[data-fit~=brand] .c-brand span,
-.c-topbar[data-fit~=chips] .c-chips .c-lbl { display: none; }
+.c-topbar[data-fit~=brand] .c-brand span { display: none; }
 .c-topbar[data-fit~=find] .c-searchbtn { min-width: 0; }
 .c-topbar[data-fit~=activity] .c-actbtn, .c-topbar[data-fit~=account] .c-acctbtn { width: var(--ss-control-h); padding: 0; }
 .c-topbar[data-fit~=activity] .c-actbtn .c-dot { display: block; }
 .c-topbar[data-fit~=goals] .c-goals a { padding: 0 8px; }
-.c-topbar[data-fit~=chips] .c-chips .c-badge { padding: 2px 6px; }
+.c-topbar[data-fit~=chip1] .c-chips a:nth-child(1), .c-topbar[data-fit~=chip2] .c-chips a:nth-child(2), .c-topbar[data-fit~=chip3] .c-chips a:nth-child(3) { padding: 2px 6px; }
+.c-topbar[data-fit~=tight] { gap: 4px; padding: 0 8px; }
+.c-topbar[data-fit~=tight] .c-goals a { padding: 0 6px; }
 /* Phones: the chips are a row of their own between the buttons and the goals, with their words. */
 @media (max-width: 640px) { .c-chips { order: 8; flex: 1 0 100%; flex-wrap: wrap; padding: 2px 0 6px; } .c-chips .c-badge { min-height: 28px; } }

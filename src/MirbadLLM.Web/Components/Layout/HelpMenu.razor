@@ -13,7 +13,8 @@
         <button type="button" role="menuitem" tabindex="-1" data-shortcuts-open aria-haspopup="dialog" aria-controls="shortcuts-dialog"
                 data-testid="shortcuts-toggle"><Icon Name="keyboard" />Keyboard shortcuts <kbd>?</kbd></button>
         <button type="button" role="menuitem" tabindex="-1" data-whatsnew-open data-testid="whatsnew-open">
-            <Icon Name="info" />What's new in v<span data-testid="controller-version">@Number</span>
+            @* One span: the menu's row is a flex box, and its gap would split "v" from the number. *@
+            <Icon Name="info" /><span>What's new in v<span data-testid="controller-version">@Number</span></span>
         </button>
         <a role="menuitem" tabindex="-1" href="releases" title="@($"MirbadLLM {ProductVersion.Display(ProductVersion.Controller)}: release notes")"
            data-testid="controller-version-link"><Icon Name="archive" />Releases</a>

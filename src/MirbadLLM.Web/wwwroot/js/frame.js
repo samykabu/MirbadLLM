@@ -3,12 +3,17 @@
 //     breakpoints of c.css cover the bar as the design drew it. Status chips, a two-digit count or a long label need
 //     more room, so the bar is measured after every change and data-fit names what else has to go; c.css holds the
 //     rule for each name. With several rows (under 640 px) nothing overflows and nothing is given up.
+//     Checked in a browser by tools/ui-check/shellwidth.py, every 10 px from 320 to 1920.
 //  2. On a narrow window the second bar scrolls sideways; the current page is brought into view.
 (function () {
     'use strict';
 
-    // What the top bar gives up, first to last (the same order as the rules in c.css).
-    var ORDER = ['gen', 'find', 'readouts', 'kbd', 'activity', 'account', 'goals', 'brand', 'chips'];
+    // What the top bar gives up, first to last: the order of the design's breakpoints (Find label 1,760 px, Activity
+    // words 1,580, Gen 1,500, Ctrl K and the account name 1,360, readouts 1,240, goal names 1,000, brand word 700).
+    // The words on the chips go one chip at a time, the first chip first, after the readouts (a chip's message is
+    // nowhere else; the readouts are on Overview) and before the goal names: the menu keeps its names down to
+    // 1,000 px whatever the chips say, and a chip keeps its name in its title and for a screen reader.
+    var ORDER = ['find', 'activity', 'gen', 'kbd', 'account', 'readouts', 'chip1', 'chip2', 'chip3', 'goals', 'brand', 'tight'];
     var fitted = '';
     var frame = 0;
 
@@ -50,6 +55,18 @@
         for (var i = 0; i < ORDER.length && overflows(bar); i++) {
             given.push(ORDER[i]);
             write(bar, given.join(' '));
+        }
+
+        // The last thing given up made the room. What went before it and is not needed comes back, the later in the
+        // order first (two chips at 1366 px: the readouts go, and "admin" stays).
+        for (var j = given.length - 2; j >= 0; j--) {
+            var kept = given.slice(0, j).concat(given.slice(j + 1));
+            write(bar, kept.join(' '));
+            if (overflows(bar)) {
+                write(bar, given.join(' '));
+            } else {
+                given = kept;
+            }
         }
     }
 
@@ -108,8 +125,33 @@
         }
     }
 
+    // The second bar is an interactive island: the circuit replaces the server's markup when it attaches, and marks
+    // another page a moment after an enhanced navigation. Both are followed, or the bar would stay scrolled to its start.
+    var watchedNav = null;
+    var navObserver = new MutationObserver(showCurrentPage);
+    var appObserver = new MutationObserver(function () {
+        watchNav();
+        showCurrentPage();
+    });
+
+    function watchNav() {
+        var nav = document.querySelector('.c-subnav');
+        if (nav === watchedNav) {
+            return;
+        }
+
+        navObserver.disconnect();
+        appObserver.disconnect();
+        watchedNav = nav;
+        if (nav) {
+            navObserver.observe(nav, { subtree: true, attributes: true, attributeFilter: ['aria-current'] });
+            appObserver.observe(nav.parentNode, { childList: true });
+        }
+    }
+
     function refresh() {
         watch();
+        watchNav();
         fit();
         showCurrentPage();
     }
