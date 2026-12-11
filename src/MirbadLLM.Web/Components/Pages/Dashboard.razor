@@ -172,11 +172,11 @@
                     <StatTile Label="Generation" TestId="kpi-gen" Value="@UiFormat.Number(_fleetGen)" Unit="tok/s" Accent="true" Detail="@GenerationDetail">
                         <Spark><TrendLine Values="_genTrend" Label="@($"Generation trend, {TrendLabel}")" TestId="kpi-gen-trend" /></Spark>
                     </StatTile>
-                    <StatTile Label="Requests" TestId="kpi-req" Value="@UiFormat.Number(_fleetReq)" Unit="req/min" Detail="finished · engines">
+                    <StatTile Label="Requests" TestId="kpi-req" Value="@UiFormat.Number(_fleetReq)" Unit="req/min" Detail="finished · engine counters">
                         <Spark><TrendLine Values="_reqTrend" Label="@($"Requests trend, {TrendLabel}")" TestId="kpi-req-trend" /></Spark>
                     </StatTile>
                     <StatTile Label="TTFT p95" TestId="kpi-ttft" Value="@UiFormat.Latency(_fleetTtft).Value" Unit="@UiFormat.Latency(_fleetTtft).Unit"
-                              Detail="@(UiFormat.HasValue(_fleetTtft) ? $"slowest Ready: {_slowestName}" : "nothing finished yet")">
+                              Detail="@(UiFormat.HasValue(_fleetTtft) ? $"slowest Ready: {_slowestName}" : "nothing finished yet")" DetailIsName="@UiFormat.HasValue(_fleetTtft)">
                         <Spark><TrendLine Values="_ttftTrend" Label="@($"TTFT trend, {TrendLabel}")" TestId="kpi-ttft-trend" /></Spark>
                     </StatTile>
                     <StatTile Label="Failed requests" TestId="kpi-errors" Value="@UiFormat.Number(FailedPercent)" Unit="%" Detail="@FailedDetail"
@@ -195,7 +195,7 @@
                 <StatTile Label="Memory free" TestId="kpi-memory" Value="@MemoryFreeValue" Unit="GiB" Detail="@MemoryDetail">
                     <Spark><TrendLine Values="_freeTrend" Label="@($"Free memory trend, {TrendLabel}")" TestId="kpi-memory-trend" /></Spark>
                 </StatTile>
-                <StatTile Label="GPU use" TestId="kpi-gpu" Value="@UiFormat.Number(GpuValue)" Unit="%" Detail="@GpuDetail">
+                <StatTile Label="GPU use" TestId="kpi-gpu" Value="@UiFormat.Number(GpuValue)" Unit="%" Detail="@GpuDetail" DetailIsName="@(_nodeTiles && !Scoped && _busiestNode is not null)">
                     <Spark><TrendLine Values="_gpuTrend" Label="@($"GPU use trend, {TrendLabel}")" TestId="kpi-gpu-trend" /></Spark>
                 </StatTile>
             </Kpis>
@@ -566,15 +566,36 @@
         : $"{_scopeReady} Ready {(_scopeReady == 1 ? "model has" : "models have")} served nothing in the last {FormatWindow(_window)}; generation, requests, TTFT and failures show once requests arrive.";
 
     /// <summary>The models of the scope that are not Ready, each state named apart (never "stopped" for a failed one).</summary>
-    private string ReadyDetail => _scopeCounts.Total == 0 ? (Scoped ? "no model placed" : "no model added")
-        : _scopeCounts.Ready == _scopeCounts.Total ? "every model is Ready"
-        : _scopeCounts.NotReadyText();
+    private string ReadyDetail
+    {
+        get
+        {
+            var counts = _scopeCounts;
+            if (counts.Total == 0)
+            {
+                return Scoped ? "no model placed" : "no model added";
+            }
+
+            if (counts.Ready == counts.Total)
+            {
+                return "every model is Ready";
+            }
+
+            // The tile has one short line: what needs a look is named; "stopped" is said only when it is all there is.
+            var parts = new List<string>(4);
+            if (counts.Failed > 0) { parts.Add($"{counts.Failed} failed"); }
+            if (counts.Starting > 0) { parts.Add($"{counts.Starting} starting"); }
+            if (counts.Stopping > 0) { parts.Add($"{counts.Stopping} stopping"); }
+            if (counts.Unknown > 0) { parts.Add($"{counts.Unknown} not reported"); }
+            return parts.Count > 0 ? string.Join(" · ", parts) : $"{counts.Stopped} stopped";
+        }
+    }
 
     private string GenerationDetail => _scopeReady == 0
         ? "no model is Ready"
         : _generationCount == 0
             ? "no generation model here"
-            : $"{_generationCount} {(_generationCount == 1 ? "model" : "models")} · {FormatSeconds(_bucketWidth)} sample";
+            : $"{_generationCount} {(_generationCount == 1 ? "model" : "models")} · last {FormatSeconds(_bucketWidth)} sample";
 
     /// <summary>
     /// The failed share of the requests that finished in the window, as the router counted them. While the router has
@@ -2083,10 +2104,13 @@
             @foreach (var gpu in gpus)
             {
                 <LineChart Title="@($"{gpu.Label} memory by model")" Unit="GiB" Stacked="true"
-                           Series="MonitoringSeries.GpuMemory(_hostSamples, gpu.Uuid, _modelColors, ServedNameFor)" Help="@GpuMemoryHelp"
-                           Note="@MonitoringSeries.MemorySourceNote(_hostSamples)" />
+                           Series="MonitoringSeries.GpuMemory(_hostSamples, gpu.Uuid, _modelColors, ServedNameFor)" Help="@GpuMemoryHelp" />
             }
         </div>
+        @if (MonitoringSeries.MemorySourceNote(_hostSamples) is { } source)
+        {
+            <p class="c-small c-muted" data-testid="host-memory-source">@source</p>
+        }
     };
 
     /// <summary>The tile detail for a reading this node does not report (no GPU readout, e.g. no nvidia-smi).</summary>

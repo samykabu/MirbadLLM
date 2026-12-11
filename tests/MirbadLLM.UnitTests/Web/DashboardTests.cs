@@ -128,8 +128,10 @@ public sealed class DashboardTests
         Assert.Equal("none finished in 15 min", cut.Find("[data-testid=kpi-errors-detail]").TextContent);
         Assert.Empty(cut.FindAll("[data-testid=kpi-traffic]"));
         // Each request figure says what it counts, and the slowest model is named.
-        Assert.Equal("finished · engines", cut.Find("[data-testid=kpi-req-detail]").TextContent);
-        Assert.Equal("slowest Ready: ready-model", cut.Find("[data-testid=kpi-ttft-detail]").TextContent);
+        Assert.Equal("finished · engine counters", cut.Find("[data-testid=kpi-req-detail]").TextContent);
+        var slowest = cut.Find("[data-testid=kpi-ttft-detail]");
+        Assert.Equal("slowest Ready: ready-model", slowest.TextContent);
+        Assert.Equal(slowest.TextContent, slowest.GetAttribute("title")); // a name may be cut; its full text is the title
     }
 
     [Fact]

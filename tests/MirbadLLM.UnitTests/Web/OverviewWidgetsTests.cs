@@ -182,7 +182,7 @@ public sealed class OverviewWidgetsTests
         Assert.DoesNotContain("c-dash", paths[0].ClassList);
         Assert.Contains("c-dash", paths[1].ClassList);
         var key = chart.QuerySelectorAll(".c-legend > span");
-        Assert.Equal(["Running 3 requests", "Waiting 1 requests"], key.Select(k => string.Join(' ', k.TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))));
+        Assert.Equal(["Running 3", "Waiting 1"], key.Select(k => string.Join(' ', k.TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))));
         Assert.Contains("c-dash", key[1].QuerySelector("line")!.ClassList);
         // Help is the (i) button; the note is a line under the plot; the table repeats the numbers.
         Assert.Equal("Help: Running · waiting", chart.QuerySelector(".c-help button")!.GetAttribute("aria-label"));

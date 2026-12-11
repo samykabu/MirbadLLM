@@ -244,9 +244,9 @@ public sealed class MonitoringHostChartsTests
         Assert.NotNull(memory.QuerySelector(".c-plot svg.c-chart"));
         string memoryLegend = memory.QuerySelector("[data-testid=line-chart-memory-by-model-legend]")!.TextContent;
         Assert.Contains("Qwen3.6-35B", memoryLegend, StringComparison.Ordinal);
-        Assert.Contains("48 GiB", memoryLegend, StringComparison.Ordinal);
+        Assert.Contains("Qwen3.6-35B 48", memoryLegend, StringComparison.Ordinal); // the unit is in the title row
         Assert.Contains("Other processes", memoryLegend, StringComparison.Ordinal);
-        Assert.Contains("45 GiB", memoryLegend, StringComparison.Ordinal); // 121 − 18 − 58
+        Assert.Contains("Other processes 45", memoryLegend, StringComparison.Ordinal); // 121 − 18 − 58
         Assert.Contains("Free", memoryLegend, StringComparison.Ordinal);
         Assert.Contains("budget", cut.Find("[data-testid=line-chart-memory-by-model-help-panel]").TextContent, StringComparison.Ordinal);
         // These samples carry no measurement, so the chart says it shows budgets.
@@ -265,7 +265,7 @@ public sealed class MonitoringHostChartsTests
         // The signal stacks generation only: the embedding model shows its input rate in the leaderboard, and the cell says so.
         Assert.DoesNotContain("Qwen3-Embedding-4B", signalLegend, StringComparison.Ordinal);
         Assert.Equal("80", cut.Find("[data-testid=kpi-gen-value]").TextContent.Trim());
-        Assert.Equal("1 model · 2 s sample", cut.Find("[data-testid=kpi-gen-detail]").TextContent);
+        Assert.Equal("1 model · last 2 s sample", cut.Find("[data-testid=kpi-gen-detail]").TextContent);
         var embedRate = cut.Find("[data-testid=model-tps-embed-4b]");
         Assert.Equal("500", embedRate.TextContent.Trim());
         Assert.Contains("input tok/s", embedRate.ParentElement!.TextContent, StringComparison.Ordinal);

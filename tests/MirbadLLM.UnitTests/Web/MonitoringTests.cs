@@ -405,9 +405,9 @@ public sealed class MonitoringTests
         // Ready is the first tile, counted by state, and names the rest.
         Assert.Equal("1", cut.Find("[data-testid=kpi-ready-value]").TextContent);
         Assert.Equal("of 2", cut.Find("[data-testid=kpi-ready-unit]").TextContent);
-        Assert.Equal("1 stopped model", cut.Find("[data-testid=kpi-ready-detail]").TextContent);
+        Assert.Equal("1 stopped", cut.Find("[data-testid=kpi-ready-detail]").TextContent);
         // The generation rate is the last sample interval, not the chart window, and the tile says so.
-        Assert.Equal("1 model · 2 s sample", cut.Find("[data-testid=kpi-gen-detail]").TextContent);
+        Assert.Equal("1 model · last 2 s sample", cut.Find("[data-testid=kpi-gen-detail]").TextContent);
     }
 
     private sealed class FixedMaintenance(MaintenanceState? state) : IMaintenanceMode

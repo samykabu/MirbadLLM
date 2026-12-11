@@ -5,8 +5,9 @@
    and linked, never folded into "stopped"), the memory a new model can get (one bar for a unified node, one per GPU
    for a discrete one), GPU use with temperature and power, the peak memory of the window, the model disk and a
    running download. A node that is not serving says when it was last seen: its figures are the last known, not live.
-   With one row (a scoped node, or a one-node install) the bar's parts are printed under it, and ChildContent, the
-   node's history, follows the table in the same card. *@
+   With one row (a scoped node, or a one-node install) the parts of each bar, why a reading is not drawn as given
+   and the runtimes the node offers are printed under the table, at the card's width, and ChildContent, the node's
+   history, follows in the same card. *@
 <Card Span="0" Title="@Title" Note="@Note" Table="true" Label="@Label" TestId="node-groups">
     <Actions>@Actions</Actions>
     <ChildContent>
@@ -80,10 +81,6 @@
                             {
                                 <span class="c-sub" data-testid="@($"node-group-reasons-{key}")">@string.Join("; ", view.Reasons)</span>
                             }
-                            @if (Full && view.Runtimes.Count > 0)
-                            {
-                                <span class="c-sub" data-testid="@($"node-group-runtimes-{key}")">runs @string.Join(", ", view.Runtimes)</span>
-                            }
                         </td>
                         <td data-tour="@(i == TourRow ? "overview-headroom" : null)">@Memory(line, key)</td>
                         <td class="c-r c-p2" data-testid="@($"node-facts-{key}")">
@@ -112,6 +109,10 @@
                 }
             </tbody>
         </table>
+        @if (Full && Lines.Count == 1)
+        {
+            @Parts(Lines[0])
+        }
         @ChildContent
     </ChildContent>
 </Card>
@@ -227,11 +228,7 @@
                         }
                     </span>
                     <b class="@(known && bar.Admittable <= 0 ? "c-num c-warn-t" : "c-num")" data-testid="@($"{gpuId}-admittable")">@(known ? UiFormat.Decimal1(bar.Admittable) : UiFormat.Missing)</b>
-                    @if (Full)
-                    {
-                        <span class="c-ov-wide c-muted" data-testid="@($"{gpuId}-legend")">@(gpu.Name is null ? "" : $"{gpu.Name} · ")@UiFormat.GiB(gpu.TotalGiB) total · models @(known ? ModelsText(gpu.ModelsGiB, bar) : UiFormat.Decimal1(gpu.ModelsGiB)) · other @UiFormat.Decimal1(known ? bar.Other : null) · free @UiFormat.Decimal1(known ? bar.FreeShown : gpu.AvailableGiB) − @UiFormat.Decimal1(gpu.ReserveGiB) reserve</span>
-                    }
-                    @if (known && Disagreement(bar, Full) is { } gpuNote)
+                    @if (!Full && known && Disagreement(bar, false) is { } gpuNote)
                     {
                         <span class="c-ov-wide c-muted" data-testid="@($"{gpuId}-mismatch")">@gpuNote</span>
                     }
@@ -252,17 +249,8 @@
                 </span>
                 <b class="@(bar.Admittable <= 0 ? "c-num c-warn-t" : "c-num")" data-testid="@($"{prefix}memory-admittable")">@UiFormat.Decimal1(bar.Admittable)</b>
             </div>
-            @if (Full)
-            {
-                <div class="c-legend" data-testid="@($"{prefix}memory-legend")">
-                    <span><i></i>Models @ModelsText(view.ModelsGiB, bar)</span><span><i class="c-sw-other"></i>Other @UiFormat.Decimal1(bar.Other)</span><span><i class="c-sw-free"></i>Free @UiFormat.Decimal1(bar.FreeShown)</span><span><i class="c-sw-reserve"></i>Reserve @UiFormat.Decimal1(view.ReserveGiB)</span><span>of @UiFormat.Decimal1(view.TotalGiB) total</span>
-                </div>
-            }
-            else
-            {
-                <span class="c-sub" data-testid="@($"{prefix}memory-legend")">@UiFormat.Decimal1(bar.FreeShown) free − @UiFormat.Decimal1(view.ReserveGiB) reserve</span>
-            }
-            @if (Disagreement(bar, Full) is { } note)
+            <span class="c-sub" data-testid="@(Full ? null : $"{prefix}memory-legend")">@UiFormat.Decimal1(bar.FreeShown) free − @UiFormat.Decimal1(view.ReserveGiB) reserve</span>
+            @if (!Full && Disagreement(bar, false) is { } note)
             {
                 <span class="c-sub" data-testid="@($"{prefix}memory-mismatch")">@note</span>
             }
@@ -272,6 +260,44 @@
             <span class="c-muted">@UiFormat.Missing</span>
             <span class="c-sub" data-testid="@($"node-group-no-memory-{key}")">@(line.Pending ? "no reading yet" : "the node has sent no memory reading")</span>
         }
+    };
+
+    /// <summary>Under the table of one node: what each bar is made of, a reading that is not drawn as given, the runtimes.</summary>
+    private static RenderFragment Parts(Line line) => __builder =>
+    {
+        var view = line.View;
+        string prefix = view.Id is null ? "" : $"node-{view.Id}-";
+        <div class="c-ov-parts c-small" data-testid="@($"{prefix}memory-parts")">
+            @if (view.Gpus.Count > 0)
+            {
+                foreach (var gpu in view.Gpus)
+                {
+                    var bar = new BarMath(gpu.TotalGiB ?? 0, gpu.AvailableGiB ?? 0, gpu.ModelsGiB, gpu.ReserveGiB);
+                    bool known = gpu.TotalGiB is > 0 && gpu.AvailableGiB is not null;
+                    string gpuId = $"{prefix}memory-gpu-{gpu.Index}";
+                    <span class="c-muted" data-testid="@($"{gpuId}-legend")"><span class="c-mono">GPU @gpu.Index</span> · @(gpu.Name is null ? "" : $"{gpu.Name} · ")@UiFormat.GiB(gpu.TotalGiB) total · models @(known ? ModelsText(gpu.ModelsGiB, bar) : UiFormat.Decimal1(gpu.ModelsGiB)) · other @UiFormat.Decimal1(known ? bar.Other : null) · free @UiFormat.Decimal1(known ? bar.FreeShown : gpu.AvailableGiB) − @UiFormat.Decimal1(gpu.ReserveGiB) reserve</span>
+                    @if (known && Disagreement(bar, true) is { } gpuNote)
+                    {
+                        <span class="c-muted" data-testid="@($"{gpuId}-mismatch")">@gpuNote</span>
+                    }
+                }
+            }
+            else if (view.TotalGiB is > 0 && view.AvailableGiB is { } available)
+            {
+                var bar = new BarMath(view.TotalGiB.Value, available, view.ModelsGiB, view.ReserveGiB);
+                <div class="c-legend" data-testid="@($"{prefix}memory-legend")">
+                    <span><i></i>Models @ModelsText(view.ModelsGiB, bar)</span><span><i class="c-sw-other"></i>Other @UiFormat.Decimal1(bar.Other)</span><span><i class="c-sw-free"></i>Free @UiFormat.Decimal1(bar.FreeShown)</span><span><i class="c-sw-reserve"></i>Reserve @UiFormat.Decimal1(view.ReserveGiB)</span><span>of @UiFormat.Decimal1(view.TotalGiB) total</span>
+                </div>
+                @if (Disagreement(bar, true) is { } note)
+                {
+                    <span class="c-muted" data-testid="@($"{prefix}memory-mismatch")">@note</span>
+                }
+            }
+            @if (view.Runtimes.Count > 0)
+            {
+                <span class="c-muted" data-testid="@($"node-group-runtimes-{view.Id ?? "host"}")">Runs @string.Join(", ", view.Runtimes)</span>
+            }
+        </div>
     };
 
     private static string AriaLabel(NodeGroupView view, BarMath bar) =>

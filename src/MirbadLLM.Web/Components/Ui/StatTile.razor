@@ -68,6 +68,13 @@ else
     [Parameter]
     public RenderFragment? Spark { get; set; }
 
+    /// <summary>
+    /// Option C: the detail line ends in an object's name ("busiest: node-a"). A name may be cut with an ellipsis,
+    /// and then its full text is the title; a state or a figure is never cut (KIT rule 3).
+    /// </summary>
+    [Parameter]
+    public bool DetailIsName { get; set; }
+
     private RenderFragment Figure => @<text><span class="c-k" id="@LabelId">@Label</span><span class="@CClass.Join("c-v", Accent ? "c-amber" : CClass.ToneClass(Tone))"><span data-testid="@($"{TestId}-value")">@(HasValue ? Value : UiFormat.Missing)</span>@if (HasValue && !string.IsNullOrEmpty(Unit))
         {
             <small data-testid="@($"{TestId}-unit")">@Unit</small>
@@ -76,7 +83,7 @@ else
             <span class="c-p2">@Spark</span>
         }</span>@if (!string.IsNullOrEmpty(Detail))
         {
-            <span class="c-d" data-testid="@($"{TestId}-detail")">@Detail</span>
+            <span class="@(DetailIsName ? "c-d c-clip" : "c-d")" title="@(DetailIsName ? Detail : null)" data-testid="@($"{TestId}-detail")">@Detail</span>
         }</text>;
 
     /// <summary>The formatted number. Null, empty or "—" renders the missing-value dash and hides the unit.</summary>

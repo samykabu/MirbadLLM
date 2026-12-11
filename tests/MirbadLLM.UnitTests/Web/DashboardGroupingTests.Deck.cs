@@ -151,7 +151,7 @@ public sealed partial class DashboardGroupingTests
         Assert.DoesNotContain("Ready · 1/2", cut.Find("[data-testid=service-level]").TextContent, StringComparison.Ordinal);
         Assert.DoesNotContain("Crash-free", cut.Find("[data-testid=service-level]").TextContent, StringComparison.Ordinal);
         Assert.Equal("1", cut.Find("[data-testid=kpi-ready-value]").TextContent);
-        Assert.Equal("1 failed · 0 stopped models", cut.Find("[data-testid=kpi-ready-detail]").TextContent);
+        Assert.Equal("1 failed", cut.Find("[data-testid=kpi-ready-detail]").TextContent);
         // No health ring, level, XP or quests anywhere on the page.
         Assert.Empty(cut.FindAll("[data-testid=health-ring], [data-testid=fleet-level], [data-testid=attention], [data-testid=next-level]"));
         Assert.Empty(cut.FindAll("[data-testid^=model-level-], [data-testid^=quest-]"));

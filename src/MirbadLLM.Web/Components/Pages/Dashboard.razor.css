@@ -36,11 +36,14 @@
 .c-ov ::deep .c-ov-nodes td { vertical-align: top; padding-top: 5px; padding-bottom: 5px; }
 .c-ov ::deep .c-ov-mem { display: grid; grid-template-columns: max-content minmax(36px, 1fr) max-content; gap: 3px 8px; align-items: center; }
 .c-ov ::deep .c-ov-mem .c-ov-wide { grid-column: 1 / -1; }
+.c-ov ::deep .c-ov-parts { display: flex; flex-direction: column; gap: 2px; padding: 6px var(--c-pad) 0; }
 
 /* A node's history under its row, and a model's history in the readout: small charts side by side. */
 .c-ov ::deep .c-ov-histcb { flex: 1; display: flex; flex-direction: column; gap: var(--ss-sp-2); padding: var(--c-pad); min-width: 0; }
 .c-ov ::deep .c-ov-hist { display: grid; grid-template-columns: repeat(var(--n, 2), minmax(0, 1fr)); gap: 8px 16px; }
 .c-ov ::deep .c-ov-ch { min-width: 0; }
+.c-ov ::deep .c-ov-chh { gap: 2px 8px; }
+.c-ov ::deep .c-ov-ch .c-legend { flex-direction: column; gap: 1px; }
 .c-ov ::deep .c-ov-ch .c-plot { min-height: 44px; height: 44px; flex: none; }
 .c-ov ::deep .c-ov-key { width: 14px; height: 6px; margin-right: 5px; vertical-align: middle; }
 

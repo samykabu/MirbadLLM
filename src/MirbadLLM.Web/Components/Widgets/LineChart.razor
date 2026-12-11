@@ -11,8 +11,8 @@
 @if (Kit == UiKit.C)
 {
 <div class="c-stack c-ov-ch" role="group" aria-label="@(Title ?? "Chart")" data-testid="@TestId">
-    <div class="c-row c-small">
-        <b data-testid="@($"{TestId}-title")">@Title</b>
+    <div class="c-row c-row--wrap c-small c-ov-chh">
+        <b class="c-nowrap" data-testid="@($"{TestId}-title")">@Title</b>
         @if (!string.IsNullOrEmpty(Unit) || Stacked)
         {
             <span class="c-muted">@(string.IsNullOrEmpty(Unit) ? "stacked" : Stacked ? $"{Unit}, stacked" : Unit)</span>
@@ -83,7 +83,7 @@
                     else
                     {
                         <svg class="c-ov-key" viewBox="0 0 14 6" aria-hidden="true"><line class="@(EffectiveStyle(series, i) == LineStyle.Dashed ? "c-dash" : null)" x1="0" y1="3" x2="14" y2="3" style="@($"stroke:{series.Color};stroke-width:2" + Dots(series, i))" /></svg>
-                    }@series.Name <span class="c-num">@WithUnit(Latest(series))</span>
+                    }@series.Name <span class="c-num">@UiFormat.Number(Latest(series))</span>
                 </span>
             }
         </div>
