@@ -1,0 +1,16 @@
+<dialog class="dlg" id="dlg-approve" aria-labelledby="dlg-approve-t">
+  <header><h2 id="dlg-approve-t">Approve node-d?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+  <div class="db">
+    <p>Approve <b>node-d</b> so this master starts sending it commands? Check that these details match the machine you are adding.</p>
+    <dl class="kv"><dt>Node</dt><dd>node-d</dd><dt>Request from</dt><dd class="mono">192.0.2.41</dd><dt>Agent address</dt><dd class="mono">https://192.0.2.41:9443</dd><dt>System</dt><dd>Ubuntu 24.04 LTS · x64</dd><dt>GPUs</dt><dd>1 × NVIDIA GeForce RTX 5060 Ti 16&nbsp;GiB</dd><dt>Agent version</dt><dd>0.9.4</dd><dt>Enrolled</dt><dd>10&nbsp;Dec 13:58:40 UTC (6 min ago)</dd><dt>Key fingerprint</dt><dd class="mono small">A4:0C:9E:11:5D:F2:73:B8:26:EA:40:97:1B:6C:D5:08:3F:92:E7:5A:C1:0D:84:7B:29:F6:60:AE:13:D4:58:9B</dd></dl>
+    <p class="muted small">Compare the fingerprint with the one the installer printed on the machine. The approval pins this key: if the node enrolled again with another key since this opened, the approval is refused and the new details are shown.</p>
+  </div>
+  <footer><button class="btn" data-close>Cancel</button><button class="btn btn--primary" data-toast="node-d is approved. The master now connects to it.">Approve node-d</button></footer>
+</dialog>
+<dialog class="dlg" id="dlg-reject" aria-labelledby="dlg-reject-t">
+  <header><h2 id="dlg-reject-t">Reject node-d?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+  <div class="db">
+    <p>Its enrollment request and pending key are deleted and its unused join tokens stop working. The agent stays installed on the machine but cannot connect until you give it a new join token.</p>
+  </div>
+  <footer><button class="btn" data-close>Keep the request</button><button class="btn btn--confirm-danger" data-toast="node-d was rejected and removed from the list." data-toast-kind="warn">Reject node-d</button></footer>
+</dialog>

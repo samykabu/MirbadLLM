@@ -1,0 +1,624 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>example-8b-instruct · Benchmark · MirbadLLM (option C)</title>
+<link rel="icon" href="../../../../src/MirbadLLM.Web/wwwroot/brand/favicon.png">
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="c.css">
+<script src="app.js"></script>
+</head>
+
+<body class="app">
+<a class="sr" href="#main">Skip to content</a>
+<header class="topbar">
+  <a class="brand" href="overview.html" aria-label="MirbadLLM, Overview"><img src="../../../../src/MirbadLLM.Web/wwwroot/brand/mirbadllm-mark.png" alt=""><span>Mirbad<b>LLM</b></span></a>
+  <nav class="goals" aria-label="Goals"><a href="overview.html" aria-label="Overview"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span class="lbl">Overview</span></a><a href="serve.html" aria-current="page" aria-label="Serve, 1 model failed"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m12 3 9 5-9 5-9-5Z"/><path d="m3 13 9 5 9-5"/></svg><span class="lbl">Serve</span><span class="count bad" title="1 model failed">1</span></a><a href="evaluate.html" aria-label="Evaluate, 1 job running"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 14l4-4"/><path d="M3.3 17a9 9 0 1 1 17.4 0"/><circle cx="12" cy="14" r="1.5"/></svg><span class="lbl">Evaluate</span><span class="count warn" title="1 job running">1</span></a><a href="operate.html" aria-label="Operate, 2 nodes need you"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="9" y="2" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="16" y="16" width="6" height="6" rx="1"/><path d="M12 8v4M5 16v-2a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v2"/></svg><span class="lbl">Operate</span><span class="count warn" title="2 nodes need you">2</span></a><a href="access.html" aria-label="Access"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.8-9.8M16 7l3 3M18.5 4.5l2 2"/></svg><span class="lbl">Access</span></a></nav>
+  <div class="grow"></div>
+  <div class="readouts" aria-label="Fleet status">
+    <a class="readout" href="serve.html"><span>Ready</span><b>3 / 6</b></a>
+    <a class="readout" href="operate.html"><span>Nodes</span><b>3 / 4</b></a>
+    <span class="readout opt"><span>Gen</span><b>110 tok/s</b></span>
+  </div>
+  <button class="searchbtn" type="button" data-palette aria-label="Search or run a command"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="lbl">Find a model, node or action</span><kbd>Ctrl K</kbd></button>
+  <button class="btn btn--ghost btn--icon actbtn" type="button" data-drawer="activity" aria-label="Activity: 4 need you, 3 running"><svg class="icon icon--lg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg><span class="lbl">4 need you</span><span class="dot bad">4</span></button>
+  <div class="menu">
+    <button class="btn btn--ghost btn--icon" type="button" aria-label="Help" aria-expanded="false"><svg class="icon icon--lg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 4.9.8c0 1.7-2.4 2.2-2.4 3.7M12 17h.01"/></svg></button>
+    <div class="pop" role="menu">
+      <a href="system-states.html#tour"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5Z"/></svg>Take the tour</a>
+      <a href="system-states.html#shortcuts"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg>Keyboard shortcuts <kbd style="margin-left:auto">?</kbd></a>
+      <a href="system-states.html#whatsnew"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4.5M12 8h.01"/></svg>What's new in 0.9.4</a>
+      <a href="releases.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/></svg>Releases</a>
+      <a href="#" data-toast="Opens the documentation site in a new tab"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14M13 5l7 7-7 7"/></svg>Docs and website (opens a new tab)</a>
+      <hr><button type="button" data-notes-toggle><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>Show design notes (review aid)</button>
+    </div>
+  </div>
+  <button class="btn btn--ghost btn--icon" type="button" data-theme-toggle aria-label="Switch light or dark theme"><svg class="icon icon--lg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg></button>
+  <div class="menu">
+    <button class="btn btn--ghost btn--icon acctbtn" type="button" aria-label="Account: admin" aria-expanded="false"><svg class="icon icon--lg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span class="lbl">admin</span></button>
+    <div class="pop" role="menu">
+      <a href="profile.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Admin profile and password</a>
+      <hr><a href="login.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>Sign out</a>
+    </div>
+  </div>
+</header>
+<nav class="subnav" aria-label="Serve pages"><a href="serve.html" aria-current="page">Models<span class="count bad" title="1 model failed">1</span></a><a href="model-new.html">Add model</a><a href="install.html">Install from recipe</a><a href="chat.html">Playground</a><span class="here" aria-label="You are here">Serve / Models / <b>example-8b-instruct</b></span></nav>
+<main id="main">
+<style>
+  /* layout only: the two halves of a result, and the plan list of the start form */
+  .bm-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; flex: 1; align-content: start; }
+  .bm-two > * { min-width: 0; align-content: start; }
+  .bm-bar { width: 26%; }
+  /* the aid that can hide the whole page is last in the source and first on screen, beside the other aid */
+  .bm-page { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto 1fr; }
+  .bm-page > * { grid-column: 1 / -1; min-width: 0; }
+  .bm-page > .bm-a1 { grid-column: 1; grid-row: 1; }
+  .bm-page > .bm-a2 { grid-column: 2; grid-row: 1; justify-self: start; }
+  .bm-page > .bm-head { grid-row: 2; }
+  .bm-page > .bm-body { grid-row: 3; }
+  .bm-page > .annos { grid-row: 4; }
+  .bm-first { order: -1; }
+  .bm-wide-h { display: none; }
+  /* a tall, wide window has room for History under the selected part, so it stays in view there */
+  @media (min-width: 1700px) and (min-height: 900px) {
+    .bm-runs > .cb:not(.bm-also) { flex: 0 0 auto; }
+    .bm-runs > .bm-also[hidden], .bm-runs > .cf > .pager[hidden] { display: flex !important; }
+    .bm-runs > .bm-also { flex: 1; }
+    .bm-runs > .bm-also[hidden] > .bm-wide-h { display: block; padding: 12px 12px 4px; }
+  }
+  @media (max-width: 1100px) {
+    .bm-two { grid-template-columns: minmax(0, 1fr); }
+    .bm-page { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+    .bm-page > *, .bm-page > .bm-a1, .bm-page > .bm-a2 { grid-column: 1; grid-row: auto; justify-self: stretch; }
+    .bm-page > .bm-a1 { order: -2; } .bm-page > .bm-a2 { order: -1; }
+  }
+</style>
+<div class="page bm-page">
+  <div class="aid bm-a1"><b>Review aid · run</b>
+    <div class="seg" data-seg="run" role="group" aria-label="Selected run">
+      <button data-pane="failed">Failed</button><button data-pane="empty">None yet</button><button data-pane="embed">Embedding</button><button data-pane="rerank">Reranker</button><button data-pane="loading">Loading</button><button class="bm-first" data-pane="ok" aria-pressed="true">Completed</button>
+    </div></div>
+
+  <div class="bm-head" data-pane-of="mst" data-value="ready job stalled stopped">
+  <header class="obar" aria-label="Model example-8b-instruct">
+  <div class="o1">
+    <div class="menu"><button class="swbtn" type="button" aria-expanded="false" aria-label="Switch model, now example-8b-instruct">example-8b-instruct<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg></button>
+      <div class="pop sw" role="menu" aria-label="Models">
+  <div class="grp">Needs attention · 1</div>
+  <a href="model-failed.html" data-id="vision-12b"><span class="n"><span class="dot8 c3"></span> example-vision-12b</span><span class="st st--failed"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg>Failed</span><span class="m">node-b · GPU 1 · llama.cpp · CUDA out of memory</span></a>
+  <div class="grp">Running · 4</div>
+  <a href="model.html" data-id="example-8b" aria-current="true"><span class="n"><span class="dot8 c1"></span> example-8b-instruct</span><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Ready</span><span class="m">node-a · vLLM · 48.2 tok/s</span></a>
+  <a href="model.html" data-id="coder-30b"><span class="n"><span class="dot8 c2"></span> example-coder-30b</span><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Ready</span><span class="m">node-a · vLLM · 61.7 tok/s · restart pending</span></a>
+  <a href="model.html" data-id="planner-3b"><span class="n"><span class="dot8 c4"></span> example-planner-3b</span><span class="st st--busy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg>Starting 1:42</span><span class="m">node-a · SGLang · loading weights</span></a>
+  <a href="model.html" data-id="embed-small"><span class="n"><span class="dot8 c5"></span> example-embed-small</span><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Ready</span><span class="m">node-b · GPU 0 · llama.cpp · 1,840 input tok/s</span></a>
+  <div class="grp">Stopped · 1</div>
+  <a href="model.html" data-id="chat-4b-mlx"><span class="n"><span class="dot8 c6"></span> example-4b-mlx</span><span class="st st--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>Stopped</span><span class="m">node-c · MLX · starts on request</span></a>
+  <div class="foot"><a class="btn btn--sm" href="serve.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m12 3 9 5-9 5-9-5Z"/><path d="m3 13 9 5 9-5"/></svg>All models</a><a class="btn btn--sm btn--primary" href="model-new.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>Add model</a></div>
+</div>
+</div>
+    <span class="id" title="Model id">example-8b</span>
+    <!-- state, by the model page's review aid (group "mst"); other pages show the first one -->
+    <span class="row row--wrap" data-pane-of="mst" data-value="ready stalled"><span class="badge badge--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Ready</span><span class="stamp">up 2 d 4 h · figures 3 s old</span></span>
+    <span class="row row--wrap" data-pane-of="mst" data-value="pending" hidden><span class="badge badge--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Ready</span><span class="badge badge--busy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/></svg>Restart pending</span><button class="btn btn--sm" type="button" data-dialog="dlg-head-apply">Apply…</button><span class="stamp">2 saved settings wait</span></span>
+    <span class="row row--wrap" data-pane-of="mst" data-value="job" hidden><span class="badge badge--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Ready</span><a class="badge badge--busy" href="model-benchmark.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 14l4-4"/><path d="M3.3 17a9 9 0 1 1 17.4 0"/><circle cx="12" cy="14" r="1.5"/></svg>Benchmarking · API paused</a><span class="stamp">503 until it ends</span></span>
+    <span class="row row--wrap" data-pane-of="mst" data-value="moving" hidden><span class="badge badge--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Ready</span><span class="badge badge--busy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14M13 5l7 7-7 7"/></svg>Moving to node-c</span><span class="stamp">still serving on node-a</span></span>
+    <span class="row row--wrap" data-pane-of="mst" data-value="starting" hidden><span class="badge badge--busy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg>Starting 1:42</span><span class="stamp">loading weights · vLLM takes 2–5 min</span></span>
+    <span class="row row--wrap" data-pane-of="mst" data-value="stopping" hidden><span class="badge badge--busy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg>Stopping 0:12</span><span class="stamp">releasing 24.0 GiB on node-a</span></span>
+    <span class="row row--wrap" data-pane-of="mst" data-value="stopped" hidden><span class="badge badge--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>Stopped</span><span class="stamp">since 10 Dec 14:02 · starts only when you start it</span></span>
+    <span class="row row--wrap" data-pane-of="mst" data-value="queued" hidden><span class="badge badge--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>Stopped</span><span class="badge badge--busy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Start queued</span><span class="stamp">waits for example-planner-3b</span></span>
+    <span class="row row--wrap" data-pane-of="mst" data-value="unplaced" hidden><span class="badge badge--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>Stopped</span><span class="badge badge--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4.5M12 8h.01"/></svg>Not placed</span><span class="stamp">on no node, so it cannot start</span></span>
+    <div class="btns">
+      <span class="row row--wrap" data-pane-of="mst" data-value="ready stalled pending">
+        <a class="btn" href="chat.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Chat</a>
+        <button class="btn" type="button" data-dialog="dlg-restart"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5"/></svg>Restart…</button>
+        <button class="btn" type="button" data-dialog="dlg-stop"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>Stop…</button></span>
+      <span class="row row--wrap" data-pane-of="mst" data-value="job moving" hidden>
+        <span class="why-off" id="why-held">Off while a job or a move holds it</span>
+        <button class="btn" type="button" disabled aria-describedby="why-held"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5"/></svg>Restart…</button>
+        <button class="btn" type="button" disabled aria-describedby="why-held"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>Stop…</button></span>
+      <span class="row row--wrap" data-pane-of="mst" data-value="starting" hidden>
+        <span class="why-off" id="why-chat-a">Chat opens once the model is Ready</span>
+        <button class="btn" type="button" disabled aria-describedby="why-chat-a"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Chat</button>
+        <button class="btn" type="button" data-dialog="dlg-stop"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>Stop…</button></span>
+      <span class="row row--wrap" data-pane-of="mst" data-value="stopping" hidden>
+        <span class="why-off" id="why-stopping">Stopping: wait until it reads Stopped</span>
+        <button class="btn" type="button" disabled aria-describedby="why-stopping"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 4v16l13-8Z"/></svg>Start…</button></span>
+      <span class="row row--wrap" data-pane-of="mst" data-value="stopped" hidden>
+        <span class="why-off" id="why-chat-b">Chat opens once the model is Ready</span>
+        <button class="btn" type="button" disabled aria-describedby="why-chat-b"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Chat</button>
+        <button class="btn" type="button" data-dialog="dlg-head-start"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 4v16l13-8Z"/></svg>Start…</button></span>
+      <span class="row row--wrap" data-pane-of="mst" data-value="queued" hidden>
+        <span class="why-off" id="why-queued">Starts when example-planner-3b is Ready</span>
+        <button class="btn" type="button" disabled aria-describedby="why-queued"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Queued</button>
+        <button class="btn" type="button" data-toast="Queued start of example-8b-instruct cancelled. It stays Stopped.">Cancel queued start</button></span>
+      <span class="row row--wrap" data-pane-of="mst" data-value="unplaced" hidden>
+        <span class="why-off" id="why-unplaced">Place it on a node to start it</span>
+        <button class="btn" type="button" disabled aria-describedby="why-unplaced"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 4v16l13-8Z"/></svg>Start…</button>
+        <button class="btn" type="button" data-dialog="dlg-move"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14M13 5l7 7-7 7"/></svg>Place on a node…</button></span>
+      <div class="menu"><button class="btn btn--icon" type="button" aria-label="More actions for example-8b-instruct" aria-expanded="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.25"/><circle cx="12" cy="12" r="1.25"/><circle cx="19" cy="12" r="1.25"/></svg></button>
+        <div class="pop"><button type="button" data-dialog="dlg-move"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14M13 5l7 7-7 7"/></svg>Move to another node…</button><button type="button" data-dialog="dlg-unplace"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg>Unplace…</button><button type="button" data-toast="Copied: example-8b-instruct"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2"/></svg>Copy served name</button><a href="access.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 22v-5M9 8V2M15 8V2M18 8v4a6 6 0 0 1-6 6 6 6 0 0 1-6-6V8Z"/></svg>Connect snippet</a><a href="overview.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>Show on the Overview readout</a><hr>
+          <span class="off" data-pane-of="mst" data-value="ready stalled pending job moving starting stopping queued"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6"/></svg>Delete: stop the model first</span>
+          <button class="danger-item" type="button" data-dialog="dlg-head-delete" data-pane-of="mst" data-value="stopped unplaced" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6"/></svg>Delete…</button></div></div>
+    </div>
+  </div>
+  <div class="o2">
+    <nav class="tabs" aria-label="Pages of this model">
+      <a href="model.html" data-id="overview">Overview</a>
+      <a href="model-settings.html" data-id="settings">Settings</a>
+      <a href="model-logs.html" data-id="logs">Logs</a>
+      <a href="model-benchmark.html" data-id="benchmark" aria-current="true">Benchmark <span class="count">12</span></a>
+      <a href="model-tune.html" data-id="tune">Tune <span class="count warn">1 new</span></a>
+    </nav>
+    <div class="facts" aria-label="Key facts">
+      <a class="chip" href="operate.html"><i>node</i><b>node-a</b></a>
+      <span class="chip"><i>runtime</i><b>vLLM 0.11.2</b></span>
+      <span class="chip"><i>budget</i><b>24.0 GiB</b></span>
+      <span class="chip"><i>context</i><b>32,768 tok</b></span>
+      <span class="chip"><i>endpoint</i><b>/v1</b></span>
+    </div>
+  </div>
+</header>
+
+<dialog class="dlg" id="dlg-restart" aria-labelledby="dlg-restart-t">
+  <header><h2 id="dlg-restart-t">Restart example-8b-instruct?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
+  <div class="db">
+    <p>The model stops and starts again with its saved settings. Clients get <b>503</b> until it is Ready again, about 3 min (the last start took 2:48).</p>
+    <div class="fitcheck ok"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg><span><b>Fits on node-a.</b> Needs 24.0 GiB; 62.2 GiB is free once this model stops, after the 8.0 GiB reserve.</span></div>
+    <p class="muted small">No saved settings are waiting. When some are, this dialog lists them as old → new, as Apply does.</p>
+  </div>
+  <footer><button class="btn" data-close>Cancel</button><button class="btn btn--confirm-danger" data-toast="Restart sent. example-8b-instruct is Starting; this page shows the elapsed time.">Restart now</button></footer>
+</dialog>
+
+<dialog class="dlg" id="dlg-head-apply" aria-labelledby="dlg-head-apply-t">
+  <header><h2 id="dlg-head-apply-t">Apply changes to example-8b-instruct now?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
+  <div class="db">
+    <p><b>example-8b-instruct</b> is running with other settings than the saved ones. A restart applies:</p>
+    <table class="tbl"><thead><tr><th>Setting</th><th class="r">Running</th><th class="r">Saved</th></tr></thead>
+      <tbody><tr><td>Context</td><td class="r">32,768</td><td class="r">65,536</td></tr><tr><td>Speculative</td><td class="r">MTP × 1</td><td class="r">MTP × 2</td></tr></tbody></table>
+    <div class="aid"><b>Review aid · after pressing</b><div class="seg" data-seg="ap" role="group" aria-label="Dialog state"><button data-pane="ask" aria-pressed="true">Asked</button><button data-pane="sent">Sent</button><button data-pane="busy">Refused: job</button><button data-pane="nofit">Refused: memory</button><button data-pane="late">No answer</button></div></div>
+    <div data-pane-of="ap" data-value="ask"><div class="fitcheck ok"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg><span><b>Fits on node-a.</b> Needs 26.5 GiB with the new context; 62.2 GiB is free once it stops. Restarting takes about 3 min (the last start took 2:48); clients get 503 until it is Ready.</span></div></div>
+    <div data-pane-of="ap" data-value="sent" hidden><div class="callout callout--info" role="status"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg><div class="ct">Restart sent: stopping example-8b-instruct and starting it with the saved settings</div><div class="cb why">This takes up to a minute, then it loads in the background. Later and Restart now are off: the request cannot be taken back. The dialog closes when node-a accepts it.</div></div></div>
+    <div data-pane-of="ap" data-value="busy" hidden><div class="callout callout--bad" role="alert"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg><div class="ct">Not restarted: a benchmark is measuring example-8b-instruct</div><div class="cb why">Wait for it to finish or cancel it, then restart. The settings are saved. The same message names a tuning run, a move, a restore, or another model that is still starting on node-a.</div><div class="btns"><a class="btn btn--sm" href="model-benchmark.html">Open the benchmark</a></div></div></div>
+    <div data-pane-of="ap" data-value="nofit" hidden><div class="fitcheck bad"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg><span><b>Does not fit.</b> Needs 26.5 GiB on node-a; 18.4 GiB is free after the 8.0 GiB reserve (26.4 GiB free in total, counting the 24.0 GiB the running model releases). Restarting anyway can push other models or programs on node-a out of memory, or leave this model failing while it loads.</span></div></div>
+    <div data-pane-of="ap" data-value="late" hidden><div class="callout callout--warn" role="alert"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><div class="ct">node-a has not confirmed the restart after 90 s</div><div class="cb why">It may still be in progress. Check the model's state before trying again. The settings are saved.</div></div></div>
+  </div>
+  <footer><span class="left">Later keeps serving with the old settings; "Restart pending" stays on the model.</span><button class="btn" data-close>Later</button><button class="btn btn--confirm-danger" data-toast="Restart sent. example-8b-instruct is Starting with the saved settings.">Restart now</button></footer>
+</dialog>
+
+<dialog class="dlg" id="dlg-stop" aria-labelledby="dlg-stop-t">
+  <header><h2 id="dlg-stop-t">Stop example-8b-instruct?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
+  <div class="db">
+    <p>Clients that call <code>example-8b-instruct</code> get <b>503</b> until it is started again. 2 requests are in flight and may finish (up to 30 s).</p>
+    <dl class="kv"><dt>Frees</dt><dd class="num">24.0 GiB on node-a</dd><dt>Start again</dt><dd>about 3 min (vLLM)</dd><dt>On demand</dt><dd>Off: it will not start by itself</dd></dl>
+  </div>
+  <footer><button class="btn" data-close>Keep it running</button><button class="btn btn--confirm-danger" data-toast="Stopping example-8b-instruct… Stopped. 24.0 GiB freed on node-a.">Stop model</button></footer>
+</dialog>
+
+<dialog class="dlg" id="dlg-head-start" aria-labelledby="dlg-head-start-t">
+  <header><h2 id="dlg-head-start-t">Start example-8b-instruct on node-a</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
+  <div class="db">
+    <div class="aid"><b>Review aid · fit check</b><div class="seg" data-seg="sf" role="group" aria-label="Fit check result"><button data-pane="fits" aria-pressed="true">Fits</button><button data-pane="nofit">Does not fit</button><button data-pane="queue">Another start is running</button></div></div>
+    <div data-pane-of="sf" data-value="fits"><div class="fitcheck ok"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg><span><b>Fits.</b> Needs 24.0 GiB; node-a has 38.2 GiB free after the 8.0 GiB reserve. vLLM takes 2–5 min to load; the last start took 2:48.</span></div></div>
+    <div data-pane-of="sf" data-value="nofit" hidden class="stack">
+      <div class="fitcheck bad"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg><span><b>Does not fit.</b> Needs 24.0 GiB on node-a; 12.2 GiB is free after the 8.0 GiB reserve (20.2 GiB free in total, 10.0 GiB held by the start of example-planner-3b).</span></div>
+      <table class="tbl"><thead><tr><th>What would make room</th><th class="r">Frees <small>GiB</small></th><th class="r">Action</th></tr></thead><tbody>
+        <tr><td>Stop example-coder-30b<span class="sub">Ready · 3 requests in flight</span></td><td class="r">42.0</td><td class="act"><button class="btn btn--sm" data-toast="Asks first: Stop example-coder-30b? Clients get 503.">Stop…</button></td></tr>
+        <tr><td>Wait for example-planner-3b<span class="sub">its 10.0 GiB is counted until it is Ready</span></td><td class="r">—</td><td class="act"><button class="btn btn--sm" data-toast="Start of example-8b-instruct queued behind example-planner-3b.">Queue the start</button></td></tr>
+        <tr><td>Move example-8b-instruct<span class="sub">node-c has 21.5 GiB free: still 2.5 GiB short</span></td><td class="r">—</td><td class="act"><button class="btn btn--sm" data-dialog="dlg-move">Move…</button></td></tr></tbody></table>
+      <p class="muted small">Starting anyway can push other models or programs on node-a out of memory, or leave this model failing while it loads.</p>
+      <div class="btns"><button class="btn btn--danger" data-toast="Start forced. example-8b-instruct is Starting on node-a, 11.8 GiB into the reserve." data-toast-kind="warn">Start anyway</button></div></div>
+    <div data-pane-of="sf" data-value="queue" hidden><div class="fitcheck warn"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span><b>Fits, but example-planner-3b is still starting on node-a.</b> Two models loading on one node at the same time can both fail, so this start is queued and runs when example-planner-3b is Ready. You can cancel it from the header.</span></div></div>
+  </div>
+  <footer><button class="btn" data-close>Cancel</button><button class="btn btn--primary" data-toast="Start sent. example-8b-instruct is Starting on node-a.">Start</button></footer>
+</dialog>
+
+<dialog class="dlg dlg--wide" id="dlg-move" aria-labelledby="dlg-move-t">
+  <header><h2 id="dlg-move-t">Move example-8b-instruct to another node</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
+  <div class="db">
+    <ol class="stepper" data-tabs role="tablist" aria-label="Steps of the move">
+      <li><button type="button" role="tab" aria-selected="true" aria-controls="mv-p1"><b>Target</b><span>node and GPUs</span></button></li>
+      <li><button type="button" role="tab" aria-selected="false" aria-controls="mv-p2"><b>Progress</b><span>copy, stop here, start there</span></button></li>
+      <li><button type="button" role="tab" aria-selected="false" aria-controls="mv-p3"><b>Result</b><span>moved, not started, or stopped</span></button></li></ol>
+    <div class="tabpane stack" id="mv-p1" role="tabpanel">
+      <div class="fields" style="--n:2">
+        <div class="field"><label for="mv-node">Target node</label>
+          <select class="input" id="mv-node"><option>node-c · Online · fits (21.5 GiB free)</option><option disabled>node-b · Degraded · does not fit</option><option disabled>node-d · pending approval</option></select>
+          <span class="hint">Only online nodes that are not draining and can run vLLM can take it. node-b: needs 24.0 GiB on one GPU, the largest has 5.1 GiB free. node-d: not approved yet.</span></div>
+        <div class="field"><label for="mv-tok">Hugging Face token <small>optional</small></label>
+          <select class="input" id="mv-tok"><option>No token</option><option>hf-personal (…k3Qz)</option></select>
+          <span class="hint">Only for a gated or private repo. Its value goes to this move's download only. <a href="tokens.html">Add a token</a>.</span></div>
+      </div>
+      <p class="muted small">On a node with separate GPUs this step also asks which GPUs to use and checks the fit of that choice. A model installed from a recipe shows the recipe's requirements on the target here.</p>
+      <div class="callout callout--warn"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg><div class="ct">Clients get 503 for about 3 min while it switches</div><div class="cb why">MirbadLLM verifies the checkpoint on node-c first (15.9 GiB; it reuses matching files and copies from node-a or Hugging Face) while the model keeps serving on node-a. Then it stops it here, switches the placement and starts it there. The folder on node-a stays on disk.</div></div>
+    </div>
+    <div class="tabpane stack" id="mv-p2" role="tabpanel" hidden>
+      <ul class="timeline">
+        <li class="run"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg><span><b>Download the checkpoint on node-c</b><br><code>owner/Example-8B-Instruct</code> → <code>example-8b</code> from node-a · 6.1 of 15.9 GiB<span class="progress"><i style="width:38%"></i></span></span><span class="t">0:52</span></li>
+        <li class="wait"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg><span>Stop it on node-a</span><span class="t">to do</span></li>
+        <li class="wait"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg><span>Confirm it stopped on node-a</span><span class="t">to do</span></li>
+        <li class="wait"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg><span>Place it on node-c</span><span class="t">to do</span></li>
+        <li class="wait"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg><span>Start it on node-c</span><span class="t">to do</span></li></ul>
+      <div class="callout callout--bad"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg><div class="ct">Shown when the source does not answer: paused, node-a is not reachable</div><div class="cb why">The model cannot be confirmed stopped there. The move waits and goes on by itself when node-a comes back. If node-a is gone for good, force-commit: the model starts on node-c, and if node-a returns MirbadLLM stops the old instance there.<br><label class="small" for="mv-force">Type <code>node-a</code> to confirm</label> <input class="input mono" id="mv-force" style="width:140px" autocomplete="off"></div><div class="btns"><button class="btn btn--sm btn--danger" data-toast="Force-commit needs the node id typed first." data-toast-kind="warn">Force-commit to node-c</button></div></div>
+      <div class="btns"><button class="btn btn--danger" data-toast="Move cancelled. Nothing changed: example-8b-instruct stays on node-a." data-toast-kind="warn">Cancel move</button><span class="why-off">Cancel is offered until the stop on node-a is confirmed.</span></div>
+    </div>
+    <div class="tabpane stack" id="mv-p3" role="tabpanel" hidden>
+      <div class="callout callout--ok"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg><div class="ct">Moved: example-8b-instruct is placed on node-c and started there</div><div class="cb why">The folder on node-a stays on disk until you delete it under node-a › Storage.</div></div>
+      <div class="callout callout--bad"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg><div class="ct">Moved to node-c, not started: the start there was refused</div><div class="cb why">Needs 24.0 GiB; 21.5 GiB is free after the 4.0 GiB reserve. Start it now, or change its settings first (a smaller budget, other GPUs).</div><div class="btns"><button class="btn btn--sm" data-dialog="dlg-head-start">Start example-8b-instruct…</button></div></div>
+      <div class="callout callout--bad"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg><div class="ct">Move stopped: the download on node-c failed (disk full)</div><div class="cb why">Nothing changed: example-8b-instruct stays on node-a and is started there again.</div></div>
+    </div>
+  </div>
+  <footer><span class="left">The move goes on if you close this window; it is listed under Activity and on Placement.</span><button class="btn" data-close>Close</button><button class="btn btn--primary" data-toast="Move started: checking the checkpoint on node-c. Move and Cancel are off until the request is answered.">Move to node-c</button></footer>
+</dialog>
+
+<dialog class="dlg" id="dlg-unplace" aria-labelledby="dlg-unplace-t">
+  <header><h2 id="dlg-unplace-t">Unplace example-8b-instruct from node-a?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
+  <div class="db">
+    <p>example-8b-instruct is stopped on node-a and then placed on no node. Clients get <b>503</b>. It cannot start or serve until you move it to a node again.</p>
+    <p class="muted small">Its settings and results stay. Its checkpoint folder <code>/models/example-8b</code> (15.9 GiB) stays on node-a; delete it under node-a › Storage if you need the space.</p>
+    <p class="muted small">A refusal (a job, a move or a restore holds the model, or node-a does not answer) is shown here and the dialog stays open.</p>
+  </div>
+  <footer><button class="btn" data-close>Cancel</button><button class="btn btn--confirm-danger" data-toast="example-8b-instruct stopped and unplaced. It is listed under Not placed.">Stop and unplace</button></footer>
+</dialog>
+
+<dialog class="dlg" id="dlg-head-delete" aria-labelledby="dlg-head-delete-t">
+  <header><h2 id="dlg-head-delete-t">Delete example-8b-instruct?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
+  <div class="db">
+    <p>This removes the model from MirbadLLM and queues cleanup of its checkpoint folder <code>/models/example-8b</code> (15.9 GiB) and its runtime image on node-a. Files and images shared with another model are kept. It cannot be undone.</p>
+    <p class="muted small">Clients that call <code>example-8b-instruct</code> get <b>404</b>. Its 12 benchmark runs and 1 tuning run stay in the results library. The cleanup is listed under node-a › Operations.</p>
+  </div>
+  <footer><button class="btn" data-close>Cancel</button><button class="btn btn--confirm-danger" data-toast="example-8b-instruct deleted. You are back on Models.">Delete model</button></footer>
+</dialog>
+
+  </div>
+
+  <div class="g g--fill bm-body" data-pane-of="mst" data-value="ready job stalled stopped">
+    <!-- START: the form with its plan, or the running panel in its place -->
+    <section class="card s4" aria-label="Run a benchmark">
+      <div class="ch"><h2>Run a benchmark</h2>
+        <span class="badge badge--busy" data-pane-of="mst" data-value="job" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg>Running</span>
+        <span class="note" data-pane-of="mst" data-value="ready stalled stopped">no restart</span>
+        <div class="btns">
+          <span data-pane-of="mst" data-value="ready stalled stopped"><a class="btn btn--sm" href="job-runner.html">Run a scenario suite</a></span>
+          <span data-pane-of="mst" data-value="job" hidden><button class="btn btn--sm btn--danger" data-dialog="dlg-bm-cancel"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>Cancel benchmark…</button></span>
+        </div></div>
+
+      <div class="cb" data-pane-of="mst" data-value="ready stalled stopped">
+        <!-- generative model -->
+        <div class="stack" data-pane-of="run" data-value="ok failed empty loading">
+          <div class="field"><label for="bm-wl">Workload</label>
+            <select class="input" id="bm-wl"><option selected>Interactive chat</option><option>Agents &amp; tools</option><option>Throughput / batch</option><option>Long documents</option><option>Classic suite (v1: N = 1/4/8/16 × 256 tokens)</option></select>
+            <span class="hint">One person chatting: fast single stream, quick first token, some concurrency.</span></div>
+          <dl class="kv" aria-label="What this workload runs">
+            <dt>Chat</dt><dd>1 untimed warm-up, then 256 and 1,024 output tokens at N = 1 and 16 (this model's max sequences) · 3 runs each, median reported, failed requests counted</dd>
+            <dt>Long prompt</dt><dd>cold 16K tokens, a fresh random prefix each time</dd>
+            <dt>Answers</dt><dd>8 questions with known answers</dd>
+            <dt>Left out</dt><dd class="muted">shared prefix and tool calls (Agents &amp; tools runs both)</dd>
+          </dl>
+          <label class="check"><input type="checkbox"> <span>Add a cold and warm prefill sweep: 4K to 256K-token prompts that fit the context, one output token each. <span class="muted">Adds several minutes.</span></span></label>
+        </div>
+        <!-- embedding model -->
+        <div class="stack" data-pane-of="run" data-value="embed" hidden>
+          <div class="field"><label for="bm-wl-e">Workload</label>
+            <select class="input" id="bm-wl-e"><option selected>Embeddings</option><option>Classic suite (v1: N = 1/4/8/16 × 256 tokens)</option></select>
+            <span class="hint">Variant shown for example-embed-small. Input tokens embedded per second, with valid vectors.</span></div>
+          <dl class="kv" aria-label="What this workload runs">
+            <dt>Warm-up</dt><dd>1 request, not timed</dd>
+            <dt>Requests</dt><dd>1, 16 and max sequences at once on <code>/v1/embeddings</code>, each a batch of distinct inputs of mixed lengths · 3 runs each, median reported</dd>
+            <dt>Measured</dt><dd>input tok/s, requests/s, latency p50 and p95 per level</dd>
+            <dt>Vectors</dt><dd>one per input, one dimension, finite values, normalized</dd>
+          </dl>
+          <p class="small muted" style="margin:0">No prefill sweep: it applies to generating models only.</p>
+        </div>
+        <!-- reranker -->
+        <div class="stack" data-pane-of="run" data-value="rerank" hidden>
+          <p style="margin:0">Variant shown for a reranker. There is no workload to choose: the run measures request latency and the rank of the relevant document for three fixed queries.</p>
+          <div class="callout callout--warn"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg><div class="ct">Shown when the runtime has no rerank endpoint for this model</div><div class="cb why">Run benchmark is off and this line says so. The same place names a model whose task cannot be called, and a deployment check that refused the model.</div></div>
+        </div>
+
+        <dl class="kv">
+          <dt>Measures</dt><dd class="mono small">MTP × 1 · graphs PIECEWISE · seqs 16 · KV fp8 · ctx 32,768</dd>
+          <dt>Takes</dt><dd><span data-pane-of="run" data-value="ok failed embed rerank loading">about 7 min <span class="muted">(the last run took 6 min 40 s)</span></span><span data-pane-of="run" data-value="empty" hidden>about 7 min <span class="muted">(estimate; nothing measured yet)</span></span></dd>
+        </dl>
+      </div>
+
+      <!-- RUNNING -->
+      <div class="cb" role="status" aria-live="polite" data-pane-of="mst" data-value="job" hidden>
+        <p style="margin:0"><b>Benchmarking example-8b-instruct</b> · Interactive chat</p>
+        <p style="margin:0">Now: 256 output tokens at N = 16, run 2 of 3</p>
+        <div class="progress" role="progressbar" aria-label="Benchmark steps" aria-valuemin="0" aria-valuemax="11" aria-valuenow="5" aria-valuetext="Step 6 of 11"><i style="width:45%"></i></div>
+        <div class="figs" style="--n:3">
+          <div class="kpi"><span class="k">Step</span><span class="v">6<small>of 11</small></span><span class="d">5 done</span></div>
+          <div class="kpi"><span class="k">Elapsed</span><span class="v">3:40<small>min</small></span><span class="d">started 14:25</span></div>
+          <div class="kpi"><span class="k">Left</span><span class="v">3<small>min, about</small></span><span class="d">until ~14:32</span></div>
+        </div>
+        <div class="callout callout--warn"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg><div class="ct">node-a is paused; node-b and node-c keep serving</div>
+          <div class="cb why">Clients of example-8b-instruct, example-coder-30b and example-planner-3b get 503 with a Retry-After until it ends. No model on node-a is set to keep serving during jobs. Without node-scoped pauses this reads "The API is paused for every model".</div></div>
+        <p class="small muted" style="margin:0">Past the estimate, Left reads "finishing, longer than estimated".</p>
+      </div>
+
+      <div class="cf"><span data-pane-of="mst" data-value="ready">Pauses node-a while it runs (503).</span>
+        <span class="why-off" id="why-bm-busy" data-pane-of="mst" data-value="stalled" hidden>Off: a tuning run on <a href="model-tune.html">example-coder-30b</a> holds node-a, about 18 min left. Wait for it or cancel it first.</span>
+        <span class="why-off" id="why-bm-stop" data-pane-of="mst" data-value="stopped" hidden>Off: example-8b-instruct is Stopped. Start it first: a benchmark measures a running model.</span>
+        <span data-pane-of="mst" data-value="job" hidden>Cancel stops this benchmark only, after asking.</span>
+        <div class="btns">
+          <span data-pane-of="mst" data-value="ready"><button class="btn btn--sm btn--primary" data-dialog="dlg-bm-start"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 14l4-4"/><path d="M3.3 17a9 9 0 1 1 17.4 0"/><circle cx="12" cy="14" r="1.5"/></svg>Run benchmark…</button></span>
+          <span data-pane-of="mst" data-value="stalled" hidden><button class="btn btn--sm btn--primary" disabled aria-describedby="why-bm-busy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 14l4-4"/><path d="M3.3 17a9 9 0 1 1 17.4 0"/><circle cx="12" cy="14" r="1.5"/></svg>Run benchmark…</button></span>
+          <span data-pane-of="mst" data-value="stopped" hidden><button class="btn btn--sm btn--primary" disabled aria-describedby="why-bm-stop"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 14l4-4"/><path d="M3.3 17a9 9 0 1 1 17.4 0"/><circle cx="12" cy="14" r="1.5"/></svg>Run benchmark…</button></span>
+        </div></div>
+    </section>
+
+    <!-- RUNS: one card, four parts -->
+    <section class="card s8 bm-runs" aria-label="Benchmark runs">
+      <div class="ch"><h2>Runs</h2>
+        <div class="seg" data-seg="bt" role="group" aria-label="Part">
+          <button data-pane="checks">Checks <span class="count">8 of 8</span></button><button data-pane="history">History <span class="count">12</span></button><button data-pane="compare">Compare <span class="count">2</span></button><button class="bm-first" data-pane="result" aria-pressed="true">Result</button></div>
+        <span class="note" data-pane-of="bt" data-value="history" hidden>newest first</span>
+        <span class="note" data-pane-of="bt" data-value="compare" hidden>A 2 Dec 10:05 · B 9 Dec 21:40</span>
+        <div class="btns" data-pane-of="bt" data-value="result checks"><button class="btn btn--sm" data-dialog="dlg-bm-publish"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>Publish…</button><a class="btn btn--sm" href="evidence.html">Scenario results</a><a class="btn btn--sm" href="saved-runs.html">Saved runs</a></div>
+      </div>
+
+      <!-- RESULT -->
+      <div class="cb" data-pane-of="bt" data-value="result">
+        <!-- completed, generative -->
+        <div class="stack grow" data-pane-of="run" data-value="ok">
+          <div class="row row--wrap"><b>9 Dec 21:40</b><span>Interactive chat</span><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Completed</span><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Quiet</span>
+            <span class="small muted">took 6 min 40 s · no other requests ran; the GPU was 3 % busy before the first request</span></div>
+          <div class="tbl-wrap"><table class="tbl tbl--nw" aria-label="Throughput and first token per case, median of 3 runs">
+                <thead><tr><th>Case<small>output · clients</small></th><th class="r">Per stream<small>tok/s</small></th><th class="r">Total<small>tok/s</small></th><th class="bm-bar p2" aria-label="Total as a bar"></th><th class="r">First token<small>p50 · s</small></th><th class="r">First token<small>p95 · s</small></th><th class="r">Errors<small>failed</small></th></tr></thead>
+                <tbody>
+                  <tr><td>256 tok · N = 1</td><td class="r">48.2</td><td class="r">48.2</td><td class="p2"><div class="meter"><i style="width:8%"></i></div></td><td class="r">0.16</td><td class="r">0.19</td><td class="r">0</td></tr>
+                  <tr><td>256 tok · N = 16</td><td class="r">38.3</td><td class="r">612</td><td class="p2"><div class="meter"><i style="width:98%"></i></div></td><td class="r">0.44</td><td class="r">0.84</td><td class="r">0</td></tr>
+                  <tr><td>1,024 tok · N = 1</td><td class="r">49.0</td><td class="r">49.0</td><td class="p2"><div class="meter"><i style="width:8%"></i></div></td><td class="r">0.16</td><td class="r">0.20</td><td class="r">0</td></tr>
+                  <tr><td>1,024 tok · N = 16</td><td class="r">39.1</td><td class="r">626</td><td class="p2"><div class="meter"><i style="width:100%"></i></div></td><td class="r">0.45</td><td class="r">0.86</td><td class="r">0</td></tr>
+                </tbody>
+              </table></div>
+          <div class="bm-two">
+            <dl class="kv">
+              <dt>Cold long prompt</dt><dd>16,384 tokens: first token <span class="num">2.1 s</span> median <span class="muted num">(2.0 / 2.1 / 2.3)</span></dd>
+              <dt>Mixed workload</dt><dd>cold 16K prompt with N = 4 chat on top: short first token p95 <span class="num">0.61 s</span> · <span class="num">41.0 tok/s</span> per short request · long first token <span class="num">2.4 s</span></dd>
+              <dt>KV pool</dt><dd><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>0 preemptions</span> · KV cache peaked at <span class="num">71 %</span></dd>
+              <dt>Shared prefix</dt><dd class="muted">not part of this workload</dd>
+              <dt>Tool calls</dt><dd class="muted">not part of this workload</dd>
+              <dt>Answers</dt><dd><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>8 of 8 correct</span> · each one is under Checks</dd>
+            </dl>
+            <dl class="kv">
+                <dt>Settings</dt><dd class="mono small">MTP × 1 · PIECEWISE · seqs 16 · KV fp8</dd>
+                <dt>Speculation</dt><dd>accepted <span class="num">62 %</span> of drafted tokens during these runs</dd>
+                <dt>Protocol</dt><dd class="small">v2 suite · 1 untimed warm-up · 3 batches per level at N = 1, 16 · min_tokens = max_tokens · temperature 0, thinking off · output counted from server-reported usage</dd>
+                <dt>Thinking on</dt><dd><span class="num">8 of 8</span> correct · answer after <span class="num">6.2 s</span> (thinking <span class="num">5.1 s</span>, ~240 tokens) · <span class="num">44.1 tok/s</span></dd>
+                <dt>Prefill sweep</dt><dd class="muted">not run. A sweep lists each size here: actual tokens, cold and warm first token, pairs completed, sizes left out.</dd>
+              </dl>
+          </div>
+        </div>
+        <!-- failed run -->
+        <div class="stack grow" data-pane-of="run" data-value="failed" hidden>
+          <div class="callout callout--bad" role="status"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg><div class="ct">The benchmark of 28 Nov 09:12 failed on example-8b-instruct at 256 tokens, N = 8</div>
+            <div class="cb why">The model stopped answering: 8 requests timed out after 120 s and the container had exited (out of memory on node-a). No figures were saved for this run. Settings measured: no speculation · seqs 8.</div>
+            <div class="btns"><a class="btn btn--sm" href="model-logs.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5M9 13h6M9 17h6M9 9h1"/></svg>Log at 09:19</a><button class="btn btn--sm" data-dialog="dlg-bm-start">Run again…</button></div></div>
+          <div class="empty"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg><h3>No figures for this run</h3><p>Pick another run under History. A failed run cannot be compared or published.</p></div>
+        </div>
+        <!-- no runs yet -->
+        <div class="stack grow" data-pane-of="run" data-value="empty" hidden>
+          <div class="empty"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 14l4-4"/><path d="M3.3 17a9 9 0 1 1 17.4 0"/><circle cx="12" cy="14" r="1.5"/></svg><h3>No benchmarks yet</h3><p>Each run is kept with the settings it measured, so you can compare before and after a change. Checks, History and Compare fill in after the first run.</p>
+            <div class="btns"><button class="btn btn--sm btn--primary" data-dialog="dlg-bm-start"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 14l4-4"/><path d="M3.3 17a9 9 0 1 1 17.4 0"/><circle cx="12" cy="14" r="1.5"/></svg>Run benchmark…</button></div></div>
+        </div>
+        <!-- loading: the frame stays, the parts are marked busy -->
+        <div class="stack grow" data-pane-of="run" data-value="loading" aria-busy="true" hidden>
+          <p class="small muted" style="margin:0">Reading the runs of example-8b-instruct…</p>
+          <span class="skel" style="width:30%"></span><span class="skel"></span><span class="skel" style="width:80%"></span><span class="skel"></span><span class="skel" style="width:55%"></span>
+        </div>
+        <!-- embedding result -->
+        <div class="stack grow" data-pane-of="run" data-value="embed" hidden>
+          <div class="row row--wrap"><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Completed</span><span class="st st--busy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg>Noise unknown</span>
+            <span class="small muted">example-embed-small · 7 Dec 16:30 · Embeddings · no GPU telemetry on node-b GPU 0, so requests from other clients may have gone unseen</span></div>
+          <div class="stack">
+            <div class="tbl-wrap"><table class="tbl tbl--nw" aria-label="Embedding throughput and latency per level, median of 3 runs">
+              <thead><tr><th>Clients</th><th class="r">Input<small>tok/s</small></th><th class="bm-bar p2" aria-label="Input as a bar"></th><th class="r">Requests<small>per s</small></th><th class="r">Latency p50<small>ms</small></th><th class="r">Latency p95<small>ms</small></th></tr></thead>
+              <tbody>
+                <tr><td>N = 1</td><td class="r">1,820</td><td class="p2"><div class="meter"><i style="width:19%"></i></div></td><td class="r">4.6</td><td class="r">212</td><td class="r">240</td></tr>
+                <tr><td>N = 16</td><td class="r">9,400</td><td class="p2"><div class="meter"><i style="width:100%"></i></div></td><td class="r">23.5</td><td class="r">640</td><td class="r">910</td></tr>
+                <tr><td>N = 32 (noisy)</td><td class="r">9,150</td><td class="p2"><div class="meter"><i style="width:97%"></i></div></td><td class="r">22.9</td><td class="r">1,310</td><td class="r">1,880</td></tr>
+              </tbody>
+            </table></div>
+            <dl class="kv">
+              <dt>Inputs</dt><dd><span class="num">8</span> per request (mixed lengths, unique per run)</dd>
+              <dt>Vectors</dt><dd><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Valid</span> · 768 dimensions, finite, normalized. "Invalid" is shown here with the reason.</dd>
+              <dt>Legend</dt><dd class="small muted">N = concurrent /v1/embeddings requests, each a batch of mixed-length inputs · input tok/s = prompt tokens embedded per second · p50 median, p95 slowest 5 %</dd>
+            </dl>
+          </div>
+        </div>
+        <!-- reranker result -->
+        <div class="stack grow" data-pane-of="run" data-value="rerank" hidden>
+          <div class="row row--wrap"><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Completed</span><span class="small muted">a reranker · 3 of 3 measured requests returned a valid ranking · mean reciprocal rank 0.83</span></div>
+          <div class="tbl-wrap"><table class="tbl" aria-label="Reranking trials">
+            <thead><tr><th>Query</th><th class="r">Latency<small>ms</small></th><th class="r">Rank of the relevant document</th></tr></thead>
+            <tbody>
+              <tr><td>How do I reset a forgotten password?</td><td class="r">84</td><td class="r">1</td></tr>
+              <tr><td>Which plan includes offline access?</td><td class="r">91</td><td class="r">1</td></tr>
+              <tr><td>What is the refund window for annual plans?</td><td class="r">88</td><td class="r">2</td></tr>
+            </tbody>
+          </table></div>
+          <p class="small muted" style="margin:0">A query whose request failed shows the failure in the rank column.</p>
+        </div>
+      </div>
+
+      <!-- CHECKS -->
+      <div class="cb" data-pane-of="bt" data-value="checks" hidden>
+        <div class="bm-two">
+          <div class="tbl-wrap"><table class="tbl" aria-label="Objective answers of the run of 9 Dec 21:40">
+            <thead><tr><th>Question</th><th>Expected</th><th>Got</th><th>Verdict</th></tr></thead>
+            <tbody>
+              <tr><td>What is 17 × 23?</td><td class="mono">391</td><td class="mono">391</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Right</span></td></tr>
+              <tr><td>Capital of Australia?</td><td class="mono">Canberra</td><td class="mono">Canberra</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Right</span></td></tr>
+              <tr><td>Days in a leap year?</td><td class="mono">366</td><td class="mono">366</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Right</span></td></tr>
+              <tr><td>Chemical symbol of sodium?</td><td class="mono">Na</td><td class="mono">Na</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Right</span></td></tr>
+              <tr><td>Square root of 144?</td><td class="mono">12</td><td class="mono">12</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Right</span></td></tr>
+              <tr><td>Planet closest to the Sun?</td><td class="mono">Mercury</td><td class="mono">Mercury</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Right</span></td></tr>
+              <tr><td>Bits in a byte?</td><td class="mono">8</td><td class="mono">8</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Right</span></td></tr>
+              <tr><td>5 in binary?</td><td class="mono">101</td><td class="mono">101</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Right</span></td></tr>
+            </tbody>
+          </table></div>
+          <div class="stack">
+            <h3 class="h3">Tool calls</h3>
+            <p class="muted" style="margin:0">Not part of Interactive chat. An Agents &amp; tools run lists each call here as Valid or Invalid with the call and the schema rule it broke. The Classic suite lists its one call.</p>
+            <h3 class="h3">How to read it</h3>
+            <p class="small muted" style="margin:0">A wrong answer shows what the model returned, or "(empty)". Fewer correct answers than the baseline, or a broken tool call, rejects a tuning candidate.</p>
+            <p class="small muted" style="margin:0">Answers with thinking on are counted in Result; every other figure was measured with thinking off.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- HISTORY -->
+      <div class="cb cb--flush bm-also" data-pane-of="bt" data-value="history" hidden>
+        <h3 class="h3 bm-wide-h">History · 12 runs, newest first</h3>
+        <table class="tbl tbl--nw" aria-label="Past benchmark runs of example-8b-instruct">
+          <thead><tr><th class="min" aria-label="Compare"></th><th>When<small>workload · settings measured</small></th><th class="r">1 client<small>tok/s</small></th><th class="r">16 clients<small>total tok/s</small></th><th class="r">First token<small>p95 s, N = 16</small></th><th class="r p2">Answers<small>correct</small></th><th>State<small>and noise</small></th></tr></thead>
+          <tbody>
+            <tr class="sel"><td><input type="checkbox" checked aria-label="Compare the run of 9 Dec 21:40"></td><td><a class="name" href="#" data-toast="Result shows the run of 9 Dec 21:40.">9 Dec 21:40</a><span class="sub">Interactive chat · MTP × 1 · seqs 16 · KV fp8</span></td><td class="r">48.2</td><td class="r">612</td><td class="r">0.84</td><td class="r p2">8 of 8</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Completed</span><span class="sub"><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Quiet</span></span></td></tr>
+            <tr><td><input type="checkbox" checked aria-label="Compare the run of 2 Dec 10:05"></td><td><a class="name" href="#" data-toast="Result shows the run of 2 Dec 10:05. Focus moved to Result.">2 Dec 10:05</a> <span class="tag tag--on">Published</span> <button class="btn btn--sm" type="button" data-dialog="dlg-bm-withdraw">Withdraw…</button><span class="sub">Interactive chat · no speculation · seqs 16 · KV fp8</span></td><td class="r">39.6</td><td class="r">571</td><td class="r">0.80</td><td class="r p2">8 of 8</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Completed</span><span class="sub"><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Quiet</span></span></td></tr>
+            <tr><td><input type="checkbox" disabled aria-describedby="why-bm-two" aria-label="Compare the run of 1 Dec 18:20"></td><td><a class="name" href="#" data-toast="Result shows the run of 1 Dec 18:20.">1 Dec 18:20</a><span class="sub">Agents &amp; tools · no speculation · seqs 16 · KV auto</span></td><td class="r">39.1</td><td class="r">540</td><td class="r">0.92</td><td class="r p2">7 of 8</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Completed</span><span class="sub"><span class="st st--busy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg>Noisy</span></span></td></tr>
+            <tr class="bad"><td><input type="checkbox" disabled aria-describedby="why-bm-f1" aria-label="Compare the run of 28 Nov 09:12"></td><td><a class="name" href="#" data-toast="Result shows why the run of 28 Nov 09:12 failed.">28 Nov 09:12</a><span class="sub" id="why-bm-f1">Classic suite · no speculation · seqs 8 · no figures to compare</span></td><td class="r">—</td><td class="r">—</td><td class="r">—</td><td class="r p2">—</td><td><span class="st st--failed"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg>Failed</span></td></tr>
+            <tr><td><input type="checkbox" disabled aria-describedby="why-bm-two" aria-label="Compare the run of 27 Nov 20:31"></td><td><a class="name" href="#" data-toast="Result shows the run of 27 Nov 20:31.">27 Nov 20:31</a><span class="sub">Classic suite · no speculation · seqs 8 · KV auto</span></td><td class="r">38.8</td><td class="r">402</td><td class="r">1.10</td><td class="r p2">8 of 8</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Completed</span><span class="sub"><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Quiet</span></span></td></tr>
+            <tr><td><input type="checkbox" disabled aria-describedby="why-bm-two" aria-label="Compare the run of 25 Nov 11:02"></td><td><a class="name" href="#" data-toast="Result shows the run of 25 Nov 11:02.">25 Nov 11:02</a><span class="sub">Long documents · no speculation · seqs 8 · KV auto</span></td><td class="r">38.5</td><td class="r">398</td><td class="r">1.14</td><td class="r p2">8 of 8</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Completed</span><span class="sub"><span class="st st--busy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg>Noise unknown</span></span></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- COMPARE -->
+      <div class="cb" data-pane-of="bt" data-value="compare" hidden>
+        <p style="margin:0"><b>Settings changed:</b> <span class="mono small">speculative: none → MTP × 1</span>. Same hardware (node-a, NVIDIA GB10), both runs Quiet. <span class="muted">Runs on different hardware get a warning that the numbers are not comparable; a Noisy run warns that small differences may be noise.</span></p>
+        <div class="tbl-wrap"><table class="tbl tbl--nw" aria-label="Run A compared with run B">
+          <thead><tr><th>Metric</th><th class="r">A<small>2 Dec 10:05</small></th><th class="r">B<small>9 Dec 21:40</small></th><th class="r">Change<small>B against A</small></th><th>Verdict</th></tr></thead>
+          <tbody>
+            <tr><td>256 tok · N = 1, per stream <span class="muted small">tok/s</span></td><td class="r">39.6</td><td class="r">48.2</td><td class="r">+22 %</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Better</span></td></tr>
+            <tr><td>256 tok · N = 16, total <span class="muted small">tok/s</span></td><td class="r">571</td><td class="r">612</td><td class="r">+7 %</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Better</span></td></tr>
+            <tr><td>1,024 tok · N = 1, per stream <span class="muted small">tok/s</span></td><td class="r">40.1</td><td class="r">49.0</td><td class="r">+22 %</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Better</span></td></tr>
+            <tr><td>1,024 tok · N = 16, total <span class="muted small">tok/s</span></td><td class="r">583</td><td class="r">626</td><td class="r">+7 %</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Better</span></td></tr>
+            <tr><td>Cold 16K prompt, first token <span class="muted small">s</span></td><td class="r">2.0</td><td class="r">2.1</td><td class="r">+5 %</td><td><span class="st st--failed"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg>Worse</span></td></tr>
+            <tr><td>Short first token p95 under a long request <span class="muted small">s</span></td><td class="r">0.61</td><td class="r">0.61</td><td class="r">0 %</td><td><span class="st st--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>Same</span></td></tr>
+            <tr><td>First token p50 at N = 1 <span class="muted small">s</span></td><td class="r">0.15</td><td class="r">0.16</td><td class="r">+7 %</td><td><span class="st st--failed"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg>Worse</span></td></tr>
+            <tr><td>First token p95 at N = 16 <span class="muted small">s</span></td><td class="r">0.80</td><td class="r">0.84</td><td class="r">+5 %</td><td><span class="st st--failed"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg>Worse</span></td></tr>
+            <tr><td>Objective answers <span class="muted small">correct of 8</span></td><td class="r">8</td><td class="r">8</td><td class="r">0 %</td><td><span class="st st--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>Same</span></td></tr>
+          </tbody>
+        </table></div>
+      </div>
+
+      <div class="cf">
+        <span data-pane-of="bt" data-value="result">N = concurrent streaming requests · per stream: what one client sees · total: all of them · p50 median, p95 slowest 5 %.</span>
+        <span data-pane-of="bt" data-value="checks" hidden>Correct answers out of 8 questions with known answers.</span>
+        <span data-pane-of="bt" data-value="history" hidden><span class="why-off" id="why-bm-two">Two runs are ticked for Compare: untick one to pick another.</span> A date opens that run in Result, where Publish is.</span>
+        <span data-pane-of="bt" data-value="compare" hidden>Same: within ±1 %. For first-token times lower is better. With fewer than two runs ticked this part says "Tick two runs in History".</span>
+        <div class="pager" data-pane-of="bt" data-value="history" hidden><span>1–6 of 12</span><label>Rows <select class="input" aria-label="Rows per page"><option>6</option><option>12</option><option>25</option></select></label><button class="btn btn--sm btn--icon" type="button" aria-label="Next page" data-toast="Runs 7–12 of 12."><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg></button></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- NOT FOUND -->
+  <div class="g g--fill bm-body" data-pane-of="mst" data-value="notfound" hidden>
+    <section class="card s12" aria-label="Model not found">
+      <div class="cb"><div class="empty"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><h3>No model called "example-8b"</h3><p>It may have been deleted. Pick a model from the list.</p>
+        <div class="btns"><a class="btn btn--primary" href="serve.html">Go to Models</a><a class="btn" href="benchmark-library.html">Results library</a></div></div></div>
+    </section>
+  </div>
+
+  <div class="aid bm-a2"><b>Review aid · model</b>
+    <div class="seg" data-seg="mst" role="group" aria-label="Model and job state">
+      <button data-pane="ready" aria-pressed="true">Ready</button><button data-pane="job">Benchmarking</button><button data-pane="stalled">Other job</button><button data-pane="stopped">Stopped</button><button data-pane="notfound">Not found</button>
+    </div></div>
+
+  <dialog class="dlg" id="dlg-bm-start" aria-labelledby="dlg-bm-start-t">
+    <header><h2 id="dlg-bm-start-t">Benchmark example-8b-instruct?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
+    <div class="db">
+      <p>Measures the current settings (<span class="mono small">MTP × 1 · graphs PIECEWISE · seqs 16 · KV fp8</span>) without restarting the model, with the <b>Interactive chat</b> workload. About 7 min.</p>
+      <div class="callout callout--warn"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg><div class="ct">Pauses node-a for about 7 min</div><div class="cb why">External API calls to example-8b-instruct, example-coder-30b and example-planner-3b are refused with 503 until it finishes, except models set to keep serving during jobs. node-b and node-c keep serving; the admin UI keeps working. Without node-scoped pauses this reads "External API calls will be refused with 503 until it finishes".</div></div>
+      <div class="aid"><b>Review aid · GPU check</b><div class="seg" data-seg="gpu" role="group" aria-label="GPU idle check"><button data-pane="idle" aria-pressed="true">Idle</button><button data-pane="checking">Checking</button><button data-pane="busy">Busy</button><button data-pane="none">No telemetry</button></div></div>
+      <div class="fitcheck ok" data-pane-of="gpu" data-value="idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg><span><b>GPU idle:</b> 3 % over 5 seconds on node-a.</span></div>
+      <div class="fitcheck warn" role="status" data-pane-of="gpu" data-value="checking" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg><span><b>Checking that the GPU of node-a is idle (5 seconds)…</b> <span class="why-off" id="why-bm-chk">Run benchmark turns on when the check ends.</span></span></div>
+      <div class="callout callout--warn" role="alert" data-pane-of="gpu" data-value="busy" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg><div class="ct">Other GPU work is active on node-a</div><div class="cb why">The GPU is 37 % busy with work outside MirbadLLM. The result will be marked Noisy. Stop that work on the Services page of node-a first, or run anyway.</div><div class="btns"><a class="btn btn--sm" href="services.html?node=node-a">Services of node-a</a></div></div>
+      <div class="fitcheck warn" data-pane-of="gpu" data-value="none" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4.5M12 8h.01"/></svg><span>No GPU telemetry on node-a, so the idle check was skipped.</span></div>
+    </div>
+    <footer><span class="left">A refused start is reported in this window and it stays open.</span><button class="btn" data-close>Cancel</button>
+      <span data-pane-of="gpu" data-value="idle none"><button class="btn btn--primary" data-toast="Benchmark of example-8b-instruct started. node-a is paused for about 7 min; this page shows the progress.">Run benchmark</button></span>
+      <span data-pane-of="gpu" data-value="checking" hidden><button class="btn btn--primary" disabled aria-describedby="why-bm-chk">Run benchmark</button></span>
+      <span data-pane-of="gpu" data-value="busy" hidden><button class="btn btn--primary" data-toast="Benchmark of example-8b-instruct started. The result will be marked Noisy." data-toast-kind="warn">Run anyway, marked Noisy</button></span></footer>
+  </dialog>
+
+  <dialog class="dlg" id="dlg-bm-cancel" aria-labelledby="dlg-bm-cancel-t">
+    <header><h2 id="dlg-bm-cancel-t">Cancel the benchmark of example-8b-instruct?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
+    <div class="db">
+      <p>The run stops at step 6 of 11 and the pause on node-a ends: its models answer again. example-8b-instruct keeps running with its settings; nothing restarts.</p>
+      <p class="muted small">The button reads "Cancelling…" and is off until the run has stopped. This cancels the benchmark on this model only. A tuning run or a job on another node is not touched; a tuning run is cancelled from the model's Tune page.</p>
+    </div>
+    <footer><button class="btn" data-close>Keep it running</button><button class="btn btn--confirm-danger" data-toast="Cancelling the benchmark of example-8b-instruct… Cancelled. node-a serves again." data-toast-kind="warn">Cancel benchmark</button></footer>
+  </dialog>
+
+  <dialog class="dlg" id="dlg-bm-publish" aria-labelledby="dlg-bm-publish-t">
+    <header><h2 id="dlg-bm-publish-t">Publish the run of 9 Dec 21:40 to Model Almanac?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
+    <div class="db">
+      <p>These fields become <b>visible to everyone</b> on Model Almanac: the model and its repository, the hardware (node-a, NVIDIA GB10), the settings measured and every figure of this run. Nothing else leaves this installation.</p>
+      <div class="codebox"><pre class="log" tabindex="0" aria-label="Public snapshot JSON">{ "model": "owner/Example-8B-Instruct", "runtime": "vLLM 0.11.2",
+  "hardware": "NVIDIA GB10", "workload": "InteractiveChat",
+  "levels": [ { "outputTokens": 256, "n": 1, "tokS": 48.2 }, … ] }</pre><button class="btn btn--sm" data-copy>Copy</button></div>
+      <p class="muted small">You can withdraw it later; the public link then stops working. With no publisher credential on this installation, Publish is off and this line says "Pair this installation under Publishing first".</p>
+    </div>
+    <footer><a class="left" href="almanac.html">Publishing settings</a><button class="btn" data-close>Cancel</button><button class="btn btn--primary" data-toast="Published the run of 9 Dec 21:40. Its public link is listed under Saved runs.">Publish to Model Almanac</button></footer>
+  </dialog>
+
+  <dialog class="dlg" id="dlg-bm-withdraw" aria-labelledby="dlg-bm-withdraw-t">
+    <header><h2 id="dlg-bm-withdraw-t">Withdraw the published run of 2 Dec 10:05?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
+    <div class="db">
+      <p>Its public link on Model Almanac stops working for everyone. The run and its figures stay here. A withdrawal cannot be undone; you can publish the run again as a new record.</p>
+    </div>
+    <footer><button class="btn" data-close>Keep it public</button><button class="btn btn--confirm-danger" data-toast="Publication of the run of 2 Dec 10:05 withdrawn.">Withdraw publication</button></footer>
+  </dialog>
+
+  <div class="annos">
+    <p class="anno"><b>FROM B</b> B stacked five panels under a 380 px model list (2,251 px at 1366). C puts the start form beside one Runs card whose four parts (Result, Checks, History, Compare) are one click each with their counts in view, so the page is one window. B drew the form and the running panel side by side; here the running panel takes the form's place, as in the product. B's result mixed workloads (an Interactive chat run with tool calls, a shared prefix and N = 4 and 8 levels); C shows what that workload measures (256 and 1,024 output tokens at N = 1 and 16, one cold 16K prompt, the mixed workload) and says which checks are not part of it. Added states B lacks: another job holding the node, model stopped, failed run with its cause, no runs yet, embedding model, reranker, loading, not found, GPU check busy, checking and no telemetry. The bar chart is a column of the table, so each total appears once.</p>
+    <p class="anno"><b>FIXES</b> MB-01, D-23 the only Cancel on this page cancels this benchmark and asks first. MB-02 every measurement has a column at 1366 and 1920; on a phone the bar, Answers and Noise columns of History fold and stay on the run's Result. MB-03 the running panel and the start dialog name the paused node and the models that answer 503. MB-04 same card, table and state words as the job screens. BT-05 the served name everywhere a person reads it. BT-11 Publish and Withdraw open a dialog that states what becomes public and that a withdrawal cannot be undone. NAV-04 Scenario results and Saved runs for this model are in the Runs header; Run a scenario suite is on the start form. D-02 the Services link in the GPU check carries the node. XC-03, XC-06 confirmations and reasons beside every control that is off. CC-04 the running panel is a live region.</p>
+  </div>
+</div>
+</main>
+<div class="scrim"></div>
+<aside class="drawer activity" id="activity" aria-hidden="true" aria-label="Activity and attention">
+  <header><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg><h2>Activity</h2><span class="muted small">every page, live</span><button class="btn btn--ghost btn--icon" type="button" data-close-drawer aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
+  <div class="db">
+    <section class="act-sec">
+      <h3><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg> Needs you · 4</h3>
+      <div class="act-item bad"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg><div><div class="what">vision-12b failed to start on node-b</div>
+        <div class="why">CUDA out of memory on GPU 1: needs 9.6 GiB, 1.4 GiB free after the reserve.</div></div>
+        <div class="btns"><a class="btn btn--sm" href="model-failed.html">Open model</a><a class="btn btn--sm btn--ghost" href="model-logs.html">Logs</a></div></div>
+      <div class="act-item bad"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg><div><div class="what">Game build suite stopped at its failed trial: serving restoration needs recovery</div>
+        <div class="why">7 of 15 trials done, 1 failed, 7 not reached. planner-3b did not return to Ready on node-a within 300 s; the other models were restored.</div></div>
+        <div class="btns"><a class="btn btn--sm" href="evidence-failed.html">Open job</a><a class="btn btn--sm btn--ghost" href="evidence-failed.html#recover">Retry restoration</a></div></div>
+      <div class="act-item warn"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg><div><div class="what">node-b agent is outdated (0.9.2, master 0.9.4)</div>
+        <div class="why">The node is Degraded until the agent reports the new build.</div></div>
+        <div class="btns"><a class="btn btn--sm" href="node.html">Update agent</a></div></div>
+      <div class="act-item warn"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg><div><div class="what">node-d waits for approval</div>
+        <div class="why">Enrolled 6 min ago from 192.0.2.41. Check the key fingerprint before approving.</div></div>
+        <div class="btns"><a class="btn btn--sm" href="add-node.html">Review and approve</a></div></div>
+    </section>
+    <section class="act-sec">
+      <h3><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg> Running · 3</h3>
+      <div class="act-item run"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg><div><div class="what">Invoice suite · 7 of 15 trials</div><div class="meta">3 deployments · about 9 min left</div></div>
+        <div class="progress"><i style="width:47%"></i></div><div class="btns"><a class="btn btn--sm" href="evidence.html">Watch</a></div></div>
+      <div class="act-item run"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg><div><div class="what">planner-3b is starting on node-a</div><div class="meta">1:42 elapsed · SGLang usually 2 to 5 min</div></div></div>
+      <div class="act-item run"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg><div><div class="what">Downloading Example-Vision-12B-GGUF to node-b</div><div class="meta">3.2 of 7.6 GB · 12 MB/s</div></div>
+        <div class="progress"><i style="width:42%"></i></div></div>
+    </section>
+    <section class="act-sec">
+      <h3><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg> Finished today</h3>
+      <div class="act-item ok"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg><div><div class="what">Backup succeeded at 03:00</div><div class="meta">mirbadllm-backup-node-a-20261210-030000.json · 2.4 MB</div></div></div>
+      <div class="act-item ok"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg><div><div class="what">Tuning of example-8b found MTP × 2 (+7.4 %)</div><div class="why">Saved, not applied yet.</div></div>
+        <div class="btns"><a class="btn btn--sm" href="model-tune.html">Review and apply</a></div></div>
+    </section>
+  </div>
+</aside>
+<div class="palette" role="dialog" aria-modal="true" aria-label="Command palette">
+  <div class="box"><input type="text" placeholder="Type a model, node, page or action" aria-label="Search">
+  <ul><li class="h">Go to</li><li><a href="overview.html">Overview<span class="k"></span></a></li><li><a href="serve.html">Models<span class="k"></span></a></li><li><a href="evaluate.html">Evaluate<span class="k"></span></a></li><li><a href="operate.html">Nodes<span class="k"></span></a></li><li><a href="access.html">Connect<span class="k"></span></a></li><li><a href="chat.html">Playground<span class="k"></span></a></li><li><a href="job-runner.html">Run a suite<span class="k"></span></a></li><li><a href="evidence.html">Invoice suite · 10 Dec 14:05<span class="k"></span></a></li><li><a href="benchmark-library.html">Results library<span class="k"></span></a></li><li><a href="scenarios.html">Scenarios<span class="k"></span></a></li><li><a href="reviews.html">Reviews<span class="k"></span></a></li><li><a href="saved-runs.html">Saved runs<span class="k"></span></a></li><li><a href="services.html">Services<span class="k"></span></a></li><li><a href="backup.html">Backups<span class="k"></span></a></li><li><a href="restore.html">Restore<span class="k"></span></a></li><li><a href="releases.html">Releases<span class="k"></span></a></li><li><a href="keys.html">API keys<span class="k"></span></a></li><li><a href="tokens.html">Tokens<span class="k"></span></a></li><li><a href="mcp.html">MCP<span class="k"></span></a></li><li><a href="profile.html">Admin profile<span class="k"></span></a></li><li><a href="system-states.html">System messages<span class="k"></span></a></li><li class="h">Models</li><li><a href="model.html">example-8b · example-8b-instruct<span class="k">Ready · node-a</span></a></li><li><a href="model.html">coder-30b · example-coder-30b<span class="k">Ready · node-a</span></a></li><li><a href="model.html">planner-3b · example-planner-3b<span class="k">Starting · node-a</span></a></li><li><a href="model.html">embed-small · example-embed-small<span class="k">Ready · node-b</span></a></li><li><a href="model-failed.html">vision-12b · example-vision-12b<span class="k">Failed · node-b</span></a></li><li><a href="model.html">chat-4b-mlx · example-4b-mlx<span class="k">Stopped · node-c</span></a></li><li class="h">Nodes</li><li><a href="operate.html">node-a · NVIDIA GB10<span class="k">Online</span></a></li><li><a href="node.html">node-b · 2 × RTX 4060 Ti<span class="k">Degraded</span></a></li><li><a href="operate.html">node-c · Apple M2 Max<span class="k">Online</span></a></li><li><a href="add-node.html">node-d<span class="k">Pending approval</span></a></li><li class="h">Actions</li><li><a href="model-new.html">Add a model<span class="k">A</span></a></li><li><a href="install.html">Install a model from a recipe<span class="k"></span></a></li><li><a href="add-node.html">Add a node<span class="k"></span></a></li><li><a href="job-runner.html">Run a scenario suite<span class="k"></span></a></li><li><a href="model-benchmark.html">Benchmark example-8b<span class="k">B</span></a></li><li><a href="model-tune.html">Tune example-8b<span class="k">T</span></a></li><li><a href="keys.html">Create an API key<span class="k"></span></a></li><li><a href="backup.html">Back up now<span class="k"></span></a></li><li><a href="restore.html">Restore from a backup file<span class="k"></span></a></li><li><a href="chat.html">Chat with example-8b-instruct<span class="k">N</span></a></li></ul>
+  <div class="foot"><span><kbd>↑</kbd> <kbd>↓</kbd> move</span><span><kbd>Enter</kbd> open</span><span><kbd>Esc</kbd> close</span><span style="margin-left:auto">Ctrl K or / from any page</span></div></div>
+</div>
+<div class="toasts" aria-live="polite"></div>
+</body>
+</html>

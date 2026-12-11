@@ -1,0 +1,152 @@
+<style>.lib-split{grid-template-columns:minmax(0,1.7fr) minmax(380px,1fr)}@media (max-width:1200px){.lib-split{grid-template-columns:minmax(0,1fr)}}</style>
+<div class="page">
+  <div class="pagehead">
+    <div class="t"><h1>Results library</h1><p>Every benchmark, tuning run and scenario run, grouped by model family. Select a run to read it beside the table.</p></div>
+    <div class="btns">
+      <a class="btn" href="evidence.html">{i:layers}Evidence Board</a>
+      <a class="btn" href="reviews.html">{i:edit}Reviews</a>
+      <a class="btn btn--primary" href="job-runner.html">{i:play}Run a suite</a>
+    </div>
+  </div>
+
+  <section class="band" aria-label="Library state">
+    <div class="tile"><div class="k">Saved runs</div><div class="v">38</div><div class="d">4 families · 6 deployments</div></div>
+    <div class="tile"><div class="k">Benchmarks</div><div class="v">21</div><div class="d">1 failed, 1 noisy</div></div>
+    <div class="tile"><div class="k">Tuning runs</div><div class="v">5</div><div class="d">1 winner not applied</div></div>
+    <div class="tile"><div class="k">Scenario runs</div><div class="v">12</div><div class="d">1 job running now</div></div>
+    <div class="tile"><div class="k">Published</div><div class="v">3</div><div class="d">publisher paired</div></div>
+    <div class="next"><div class="k">Do next</div>
+      <ul>
+        <li class="ok">{i:trophy}<span>MTP × 2 won the Interactive chat run for <b>Example 8B</b> (+7.4 %), not applied</span><a class="btn btn--sm" href="model-tune.html">Review</a></li>
+        <li class="bad">{i:state-failed}<span><b>Game build suite</b> failed: serving restoration needs recovery</span><a class="btn btn--sm" href="evidence-failed.html">Open job</a></li>
+        <li>{i:gauge}<span><b>example-4b-mlx</b> has no benchmark yet</span><a class="btn btn--sm btn--ghost" href="model-benchmark.html">Benchmark</a></li>
+      </ul>
+    </div>
+  </section>
+
+  <div class="split lib-split">
+    <section class="panel" aria-label="Runs">
+      <div class="tbl-tools">
+        <input class="input" type="search" placeholder="Find: family, run, served name, runtime, GPU" aria-label="Find runs">
+        <select class="input" style="width:auto" aria-label="Model family"><option>All families</option><option>Example 8B</option><option>Example Coder 30B</option><option>Example Vision 12B</option><option>Example 4B</option></select>
+        <select class="input" style="width:auto" aria-label="Hardware"><option>All hardware</option><option>NVIDIA GB10</option><option>RTX 4060 Ti 16 GiB</option><option>Apple M2 Max</option></select>
+        <div class="seg" role="group" aria-label="Kind"><button aria-pressed="true">All</button><button>Benchmark</button><button>Tuning</button><button>Scenario</button></div>
+        <select class="input" style="width:auto" aria-label="Publication"><option>Any publication state</option><option>Published</option><option>Private</option><option>Not checked</option></select>
+        <div class="right muted small">38 runs · 4 families</div>
+      </div>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th style="min-width:180px">Run</th><th>Kind</th><th style="min-width:150px">Deployment</th><th style="min-width:130px">Node · runtime</th><th class="r">Headline</th><th>Result</th><th>Publication</th></tr></thead>
+          <tbody>
+            <tr class="group"><td colspan="7">Example 8B · 17 runs · contexts 8,192 and 32,768 tokens</td></tr>
+            <tr><td colspan="7" style="background:var(--ss-panel)"><span class="small">{i:trophy} <b>MTP × 2</b> won the Interactive chat run on NVIDIA GB10 at 32,768 tokens, +7.4 % over the running settings. <a href="model-tune.html">See the tuning run</a></span></td></tr>
+            <tr class="sel">
+              <td><a class="name" href="benchmark-library.html#run-detail">Benchmark · 9 Dec 21:40</a><span class="sub">Interactive chat · settings as running</span></td>
+              <td><span class="tag">benchmark</span></td>
+              <td>example-8b-instruct</td><td>node-a · vLLM<span class="sub">NVIDIA GB10</span></td>
+              <td class="r num">48.2 tok/s<span class="sub">N=16: 612 · p95 0.84 s</span></td>
+              <td><span class="st st--ready">{i:state-ready}Completed</span><span class="sub">quiet box · 8/8 answers</span></td>
+              <td><span class="st st--ready">{i:state-ready}Published</span><span class="sub">revision 2 · 9 Dec</span></td>
+            </tr>
+            <tr>
+              <td><a class="name" href="model-tune.html">Tuning · 9 Dec 22:10</a><span class="sub">Interactive chat · quick search · 11 candidates</span></td>
+              <td><span class="tag">tuning</span></td>
+              <td>example-8b-instruct</td><td>node-a · vLLM<span class="sub">NVIDIA GB10</span></td>
+              <td class="r num">×1.074<span class="sub">winner MTP × 2</span></td>
+              <td><span class="st st--ready">{i:state-ready}Completed</span><span class="sub">winner saved, not applied</span></td>
+              <td><span class="st st--idle">{i:state-stopped}Private</span><span class="sub"><a href="saved-runs.html">Publish…</a></span></td>
+            </tr>
+            <tr>
+              <td><a class="name" href="evidence.html">Invoice suite · 10 Dec 14:05</a><span class="sub">Invoice totals to CSV · 4K window</span></td>
+              <td><span class="tag">scenario</span></td>
+              <td>example-8b-instruct</td><td>node-a · vLLM</td>
+              <td class="r num">38.5 tok/s<span class="sub">median decode · 2 of 3 trials</span></td>
+              <td><span class="st st--busy">{i:state-starting}Running</span><span class="sub">7 of 15 trials in the job</span></td>
+              <td><span class="muted small">Opens when the run finishes</span></td>
+            </tr>
+            <tr>
+              <td><a class="name" href="model-benchmark.html">Benchmark · 2 Dec 10:12</a><span class="sub">Classic suite v1</span></td>
+              <td><span class="tag">benchmark</span></td>
+              <td>example-8b-instruct</td><td>node-a · vLLM</td>
+              <td class="r num">44.9 tok/s<span class="sub">N=16: 571 · p95 0.97 s</span></td>
+              <td><span class="st st--busy">{i:warning}Noisy</span><span class="sub">GPU 37 % busy with other work</span></td>
+              <td><span class="st st--idle">{i:state-stopped}Private</span></td>
+            </tr>
+            <tr class="group"><td colspan="7">Example Coder 30B · 11 runs · contexts 65,536 tokens</td></tr>
+            <tr>
+              <td><a class="name" href="evidence-failed.html">Game build suite · 9 Dec 13:00</a><span class="sub">Game build: snake · 4K, 16K</span></td>
+              <td><span class="tag">scenario</span></td>
+              <td>example-coder-30b</td><td>node-a · vLLM</td>
+              <td class="r num">—<span class="sub">trial 4K·2 timed out</span></td>
+              <td><span class="st st--failed">{i:state-failed}Failed</span><span class="sub">restoration needs recovery</span></td>
+              <td><span class="muted small">Not publishable: failed</span></td>
+            </tr>
+            <tr>
+              <td><a class="name" href="model-benchmark.html">Benchmark · 8 Dec 18:30</a><span class="sub">Agents and tools</span></td>
+              <td><span class="tag">benchmark</span></td>
+              <td>example-coder-30b</td><td>node-a · vLLM</td>
+              <td class="r num">61.7 tok/s<span class="sub">N=16: 702 · p95 1.12 s</span></td>
+              <td><span class="st st--ready">{i:state-ready}Completed</span><span class="sub">3/3 tool calls valid</span></td>
+              <td><span class="st st--ready">{i:state-ready}Published</span></td>
+            </tr>
+            <tr class="group"><td colspan="7">Example Vision 12B · 6 runs · contexts 16,384 tokens</td></tr>
+            <tr>
+              <td><a class="name" href="model-benchmark.html">Benchmark · 7 Dec 09:05</a><span class="sub">Interactive chat</span></td>
+              <td><span class="tag">benchmark</span></td>
+              <td>example-vision-12b</td><td>node-b · llama.cpp<span class="sub">RTX 4060 Ti 16 GiB</span></td>
+              <td class="r num">27.3 tok/s<span class="sub">N=4: 81 · p95 1.40 s</span></td>
+              <td><span class="st st--failed">{i:state-failed}Failed</span><span class="sub">model stopped mid-run</span></td>
+              <td><span class="muted small">Not publishable: failed</span></td>
+            </tr>
+            <tr class="group"><td colspan="7">Example 4B · 4 runs · contexts 8,192 tokens</td></tr>
+            <tr>
+              <td><a class="name" href="evidence.html">Policy Q&amp;A · 5 Dec 16:20</a><span class="sub">4K, 16K, 64K windows · 3 trials</span></td>
+              <td><span class="tag">scenario</span></td>
+              <td>example-4b-mlx</td><td>node-c · MLX<span class="sub">Apple M2 Max</span></td>
+              <td class="r num">22.1 tok/s<span class="sub">median decode, 4K</span></td>
+              <td><span class="st st--ready">{i:state-ready}Completed</span><span class="sub">9 of 9 trials</span></td>
+              <td><span class="st st--busy">{i:warning}Status unavailable</span><span class="sub">portal did not answer · <a href="almanac.html">Check</a></span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="pager">1–9 of 38 <button class="btn btn--sm btn--ghost btn--icon" aria-label="Previous page" disabled>{i:chevron-left}</button><button class="btn btn--sm btn--ghost btn--icon" aria-label="Next page">{i:chevron-right}</button></div>
+      <div class="pf">Headline: decode tok/s at one request for benchmarks, score against the running settings for tuning, median decode for scenarios. "—" means it was not measured. Publication states: <b>Published</b> on Model Almanac, <b>Private</b> stays on this master, <b>Status unavailable</b> means the portal did not answer the check.</div>
+    </section>
+
+    <section class="detail panel" id="run-detail" aria-label="Selected run">
+      <div class="dh"><h1>Benchmark · 9 Dec 21:40</h1><span class="idline"><span class="id">example-8b</span><span class="badge badge--ready">{i:state-ready}Completed</span></span>
+        <div class="btns"><a class="btn" href="model-benchmark.html">{i:gauge}Open in Benchmark</a><a class="btn" href="saved-runs.html">{i:upload}Publishing options</a></div></div>
+      <div class="dchips"><span class="chip"><i>workload</i><b>Interactive chat</b></span><span class="chip"><i>node</i><b>node-a</b></span><span class="chip"><i>runtime</i><b>vLLM 0.11.2</b></span><span class="chip"><i>context</i><b>32,768</b></span><span class="chip"><i>took</i><b>6 min 12 s</b></span></div>
+      <div class="dbody stack">
+        <div class="callout callout--ok">{i:state-ready}<div class="ct">Quiet box: no other requests ran during the measurement</div><div class="cb why">The GPU was 3 % busy with other work. Speculative decoding accepted 62 % of drafted tokens.</div></div>
+        <table class="tbl tbl--dense">
+          <thead><tr><th>Concurrent</th><th class="r">Per request</th><th class="r">Aggregate</th><th class="r">TTFT p50</th><th class="r">TTFT p95</th></tr></thead>
+          <tbody>
+            <tr><td class="num">N = 1</td><td class="r num">48.2</td><td class="r num">48.2</td><td class="r num">0.18 s</td><td class="r num">0.21 s</td></tr>
+            <tr><td class="num">N = 4</td><td class="r num">44.0</td><td class="r num">176</td><td class="r num">0.22 s</td><td class="r num">0.31 s</td></tr>
+            <tr><td class="num">N = 8</td><td class="r num">41.3</td><td class="r num">330</td><td class="r num">0.29 s</td><td class="r num">0.48 s</td></tr>
+            <tr><td class="num">N = 16</td><td class="r num">38.3</td><td class="r num">612</td><td class="r num">0.41 s</td><td class="r num">0.84 s</td></tr>
+          </tbody>
+        </table>
+        <dl class="kv">
+          <dt>Settings measured</dt><dd class="mono small">speculative MTP × 1 · graphs FULL_AND_PIECEWISE · seqs 16 · KV fp8</dd>
+          <dt>Objective answers</dt><dd>8 of 8 correct</dd>
+          <dt>Tool calls</dt><dd>3 of 3 valid</dd>
+          <dt>KV pool pressure</dt><dd>0 preemptions, KV cache peaked at 71 %</dd>
+          <dt>Publication</dt><dd>Published, revision 2 of 2 on Model Almanac · earlier revision stays at its own link</dd>
+        </dl>
+      </div>
+    </section>
+  </div>
+
+  <div class="grid g3" style="margin-top:16px" aria-label="Other states of this screen">
+    <section class="panel"><div class="ph"><h2>Loading</h2><span class="statelabel">state</span></div><div class="pb stack" style="gap:10px">
+      <span class="skel" style="width:60%"></span><span class="skel"></span><span class="skel" style="width:80%"></span><span class="skel" style="width:70%"></span>
+      <p class="muted small" style="margin:0">Reading saved runs… The empty message never shows before the read finishes.</p></div></section>
+    <section class="panel"><div class="ph"><h2>No runs yet</h2><span class="statelabel">state</span></div><div class="pb"><div class="empty">{i:gauge}<h3>No saved runs yet</h3><p>A benchmark, tuning run or scenario job saves its results here.</p><div class="btns"><a class="btn btn--primary" href="job-runner.html">Run a suite</a><a class="btn" href="serve.html">Benchmark a model</a></div></div></div></section>
+    <section class="panel"><div class="ph"><h2>No match</h2><span class="statelabel">state</span></div><div class="pb"><div class="empty">{i:search}<h3>No run matches these filters</h3><p>Nothing matches "snake" on Apple M2 Max with kind Tuning. Clear the search, pick All hardware, or switch kind to All.</p><button class="btn">Clear filters</button></div></div></section>
+  </div>
+
+  <div class="annos" style="margin-top:16px"><p class="anno"><b>WHY</b> Today the run table of each family sits in a collapsed "Explore deployments and runs" (BenchmarkLibrary.razor:55), benchmark and tuning rows link to the model's whole Saved runs page instead of the run (BenchmarkLibrary.razor:97), and there is no loading state, so "No saved benchmarks yet" can flash before data arrives (BenchmarkLibrary.razor:65). "Publisher unpaired" is replaced by a sentence that says what to do. The kind filter merges the three histories into one table.</p></div>
+</div>

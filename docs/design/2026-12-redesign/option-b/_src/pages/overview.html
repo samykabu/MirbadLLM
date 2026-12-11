@@ -1,0 +1,158 @@
+<style>
+  .scope { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 2px; margin-bottom: 16px; scrollbar-width: none; }
+  .scard { flex: 1 0 220px; scroll-snap-align: start; display: grid; grid-template-columns: 52px minmax(0,1fr); gap: 2px 10px; align-items: center; padding: 10px 12px; text-align: left; border: 1px solid var(--ss-border-control); border-radius: var(--ss-radius-lg); background: var(--ss-panel); color: var(--ss-text); font: inherit; font-size: 12px; cursor: pointer; }
+  .scard[aria-pressed=true] { border-color: var(--ss-accent); box-shadow: var(--ss-shadow-2); }
+  .scard .ring { grid-row: span 3; }
+  .scard b { font: 600 14px var(--ss-font-mono); }
+  .scard .muted { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .seg10 { display: flex; gap: 2px; } .seg10 i { flex: 1; height: 10px; border-radius: 2px; background: var(--ss-sunken); }
+  .seg10 i.on { background: var(--ss-series-1); } .seg10.warn i.on { background: var(--ss-busy); }
+  .slo { display: grid; grid-template-columns: 110px minmax(0,1fr) 64px 92px; gap: 10px; align-items: center; font-size: 13px; padding: 6px 0; }
+  .heat { display: grid; grid-template-columns: 52px repeat(30, minmax(0,1fr)); gap: 1px; font: 400 11px var(--ss-font-mono); color: var(--ss-text-muted); align-items: center; margin-top: 2px; }
+  .heat i { height: 12px; background: color-mix(in srgb, var(--ss-series-1) calc(var(--h) * 1%), var(--ss-sunken)); }
+  .heat i.hot { background: var(--ss-busy); }
+  .pips { display: inline-flex; gap: 2px; vertical-align: middle; } .pips i { width: 3px; height: 14px; border-radius: 1px; background: var(--ss-series-1); } .pips i.w { background: var(--ss-busy); }
+  .ring.sm { width: 28px; height: 28px; } .ring.sm::before { width: 20px; height: 20px; font-size: 0; }
+  .counter { background: var(--ss-sunken); border-radius: var(--ss-radius); padding: 10px 12px; }
+  .counter .v { font: 600 22px var(--ss-font-mono); font-feature-settings: "tnum" 1; }
+  .stamina { display: grid; grid-template-columns: 120px minmax(0,1fr) 70px; gap: 8px; align-items: center; font-size: 12px; }
+</style>
+<div class="page">
+  <div class="pagehead">
+    <div class="t"><h1>Overview</h1><p>Where models run, how fast, and what needs you · 4 nodes · <span class="num">updated 3 s ago</span></p></div>
+    <div class="btns">
+      <div class="seg" role="group" aria-label="Time window"><button>5 min</button><button aria-pressed="true">15 min</button><button>60 min</button></div>
+      <a class="btn btn--primary" href="model-new.html">{i:plus}Add model</a>
+    </div>
+  </div>
+
+  <section class="band" aria-label="Fleet state">
+    <div class="tile"><div class="k">Ready</div><div class="v ok">3<small>of 6</small></div><div class="d">1 starting · 1 failed</div></div>
+    <div class="tile"><div class="k">Generation</div><div class="v amber">110<small>tok/s</small></div><svg class="spark" viewBox="0 0 100 28" preserveAspectRatio="none"><path d="M0 18 L10 16 L20 17 L30 12 L40 14 L50 9 L60 11 L70 8 L80 10 L90 7 L100 9"/></svg></div>
+    <div class="tile"><div class="k">Requests</div><div class="v">42<small>/min</small></div><div class="d">router, last 15 min</div></div>
+    <div class="tile"><div class="k">TTFT p95</div><div class="v">0.61<small>s</small></div><div class="d">all Ready models</div></div>
+    <div class="tile"><div class="k">Error rate</div><div class="v ok">0.9<small>%</small></div><div class="d">router, last 15 min</div></div>
+    <div class="tile"><div class="k">Memory free</div><div class="v">64.1<small>GiB</small></div><div class="d">3 reporting nodes, after reserves</div></div>
+    <div class="tile"><div class="k">GPU</div><div class="v">57<small>%</small></div><div class="d">busiest: node-a 71 %</div></div>
+    <div class="next"><div class="k">Do next · 4</div>
+      <ul>
+        <li class="bad">{i:state-failed}<span><b>vision-12b</b> did not fit on GPU 1 of node-b</span><a class="btn btn--sm" href="model-failed.html">Fix</a></li>
+        <li class="bad">{i:state-failed}<span>Game build suite: <b>planner-3b</b> not restored on node-a</span><a class="btn btn--sm" href="evidence-failed.html">Open job</a></li>
+        <li>{i:warning}<span><b>node-b</b> agent 0.9.2 is behind the master (0.9.4)</span><a class="btn btn--sm" href="node.html">Update</a></li>
+        <li>{i:warning}<span><b>node-d</b> enrolled and waits for approval</span><a class="btn btn--sm" href="add-node.html">Review</a></li>
+      </ul>
+    </div>
+  </section>
+
+  <div class="scope" role="group" aria-label="Scope the page to a node">
+    <button class="scard" aria-pressed="true"><span class="ring" style="--p:58" data-v="58%"></span><span><b>All nodes</b></span><span class="muted">3 of 4 online · 4 running</span><span class="muted num">143.4 of 247.7 GiB used</span></button>
+    <button class="scard"><span class="ring" style="--p:62" data-v="62%"></span><span><b>node-a</b> <span class="st st--ready">{i:state-ready}Online</span></span><span class="muted">GB10 · 71 % · 64 °C · 88 W</span><span class="muted"><span class="bead on c1" style="border-color:var(--ss-cat-1);background:var(--ss-cat-1)"></span> <span class="bead on" style="border-color:var(--ss-cat-2);background:var(--ss-cat-2)"></span> <span class="bead" style="border-color:var(--ss-cat-4)"></span> 2 running · 1 starting</span></button>
+    <button class="scard"><span class="ring warn" style="--p:89" data-v="89%"></span><span><b>node-b</b> <span class="st st--busy">{i:warning}Degraded</span></span><span class="muted">2 × 4060 Ti · 38 % · 61 °C · 74 W</span><span class="muted"><span class="bead on" style="border-color:var(--ss-cat-5);background:var(--ss-cat-5)"></span> <span class="bead" style="border-color:var(--ss-cat-3)"></span> 1 running · 1 failed</span></button>
+    <button class="scard"><span class="ring" style="--p:66" data-v="66%"></span><span><b>node-c</b> <span class="st st--ready">{i:state-ready}Online</span></span><span class="muted">M2 Max · 4 % · temp and power not reported</span><span class="muted"><span class="bead" style="border-color:var(--ss-cat-6)"></span> 0 running · 1 off</span></button>
+    <button class="scard"><span class="ring" style="--p:0" data-v="—"></span><span><b>node-d</b> <span class="st st--idle">{i:state-stopped}Pending</span></span><span class="muted">waits for approval</span><span class="muted">no models placed</span></button>
+  </div>
+
+  <div class="grid g-main" style="margin-bottom:16px">
+    <section class="panel">
+      <div class="ph"><h2>Signal</h2><span class="note">generation by model, GPU use by node, last 15 min</span><div class="btns"><span class="num" style="font:600 22px var(--ss-font-mono);color:var(--ss-series-1)">110 tok/s</span></div></div>
+      <div class="pb">
+        <div class="row small muted" style="margin-bottom:8px;gap:16px"><span>Ready <b class="num">3 / 6</b></span><span>Running · waiting <b class="num">6 · 0</b></span><span>In flight <b class="num">6</b></span><span>Errors <b class="num">0.9 %</b> (warning above 5 %)</span></div>
+        <svg class="chart" viewBox="0 0 600 150" role="img" aria-label="Stacked generation per model over 15 minutes; numbers in the table below">
+          <line class="gl" x1="40" y1="10" x2="600" y2="10"/><line class="gl" x1="40" y1="75" x2="600" y2="75"/><line class="gl" x1="40" y1="140" x2="600" y2="140"/>
+          <text class="ax" x="0" y="15">160</text><text class="ax" x="8" y="80">80</text><text class="ax" x="24" y="145">0</text>
+          <path class="a2" d="M40 92 L110 88 L180 95 L250 80 L320 84 L390 72 L460 78 L530 70 L600 74 L600 140 L40 140Z"/>
+          <path class="a1" d="M40 112 L110 110 L180 114 L250 104 L320 107 L390 98 L460 102 L530 96 L600 99 L600 140 L40 140Z"/>
+          <path class="s2" d="M40 92 L110 88 L180 95 L250 80 L320 84 L390 72 L460 78 L530 70 L600 74"/>
+          <path class="s1" d="M40 112 L110 110 L180 114 L250 104 L320 107 L390 98 L460 102 L530 96 L600 99"/>
+        </svg>
+        <div class="caps-sm" style="margin:8px 0 2px">GPU use per node (amber, orange above 80 %)</div>
+        <div class="heat" aria-hidden="true"><span>node-a</span><i style="--h:60"></i><i style="--h:62"></i><i style="--h:64"></i><i style="--h:70"></i><i style="--h:66"></i><i style="--h:68"></i><i style="--h:72"></i><i class="hot"></i><i style="--h:74"></i><i style="--h:70"></i><i style="--h:66"></i><i style="--h:68"></i><i style="--h:71"></i><i style="--h:69"></i><i style="--h:72"></i><i style="--h:70"></i><i style="--h:66"></i><i style="--h:64"></i><i style="--h:70"></i><i style="--h:74"></i><i class="hot"></i><i style="--h:72"></i><i style="--h:68"></i><i style="--h:66"></i><i style="--h:70"></i><i style="--h:71"></i><i style="--h:69"></i><i style="--h:70"></i><i style="--h:72"></i><i style="--h:71"></i></div>
+        <div class="heat" aria-hidden="true"><span>node-b</span><i style="--h:30"></i><i style="--h:34"></i><i style="--h:40"></i><i style="--h:38"></i><i style="--h:36"></i><i style="--h:30"></i><i style="--h:42"></i><i style="--h:40"></i><i style="--h:38"></i><i style="--h:36"></i><i style="--h:34"></i><i style="--h:30"></i><i style="--h:38"></i><i style="--h:40"></i><i style="--h:42"></i><i style="--h:38"></i><i style="--h:36"></i><i style="--h:34"></i><i style="--h:38"></i><i style="--h:40"></i><i style="--h:42"></i><i style="--h:38"></i><i style="--h:36"></i><i style="--h:34"></i><i style="--h:38"></i><i style="--h:40"></i><i style="--h:38"></i><i style="--h:36"></i><i style="--h:38"></i><i style="--h:38"></i></div>
+        <div class="heat" aria-hidden="true"><span>node-c</span><i style="--h:4"></i><i style="--h:4"></i><i style="--h:5"></i><i style="--h:3"></i><i style="--h:4"></i><i style="--h:4"></i><i style="--h:5"></i><i style="--h:4"></i><i style="--h:4"></i><i style="--h:3"></i><i style="--h:4"></i><i style="--h:4"></i><i style="--h:5"></i><i style="--h:4"></i><i style="--h:4"></i><i style="--h:3"></i><i style="--h:4"></i><i style="--h:4"></i><i style="--h:5"></i><i style="--h:4"></i><i style="--h:4"></i><i style="--h:3"></i><i style="--h:4"></i><i style="--h:4"></i><i style="--h:5"></i><i style="--h:4"></i><i style="--h:4"></i><i style="--h:3"></i><i style="--h:4"></i><i style="--h:4"></i></div>
+        <div class="legend"><span class="c1"><span class="sw"></span>example-8b-instruct 48.2</span><span class="c2"><span class="sw"></span>example-coder-30b 61.7</span><span class="c5"><span class="sw"></span>example-embed-small 1,840 input (not stacked)</span></div>
+        <table class="sr"><caption>Generation per model, tokens per second, last 15 min</caption><tr><th>Model</th><th>Now</th><th>Peak</th></tr><tr><td>example-8b-instruct</td><td>48.2</td><td>55.0</td></tr><tr><td>example-coder-30b</td><td>61.7</td><td>70.1</td></tr></table>
+      </div>
+    </section>
+    <section class="panel">
+      <div class="ph"><h2>Fleet totals</h2><span class="note">whole fleet, not scoped</span></div>
+      <div class="pb grid g2" style="gap:8px">
+        <div class="counter"><div class="caps-sm">Requests served</div><div class="v">1.84 M</div><div class="small muted">since 3 Nov 2026, when counting began</div></div>
+        <div class="counter"><div class="caps-sm">Tokens today</div><div class="v">9.6 M</div><div class="small muted">since local midnight</div></div>
+        <div class="counter"><div class="caps-sm">Crash-free streak</div><div class="v">2 d 4 h</div><div class="small muted">last crash: coder-30b, 8 Dec 09:12</div></div>
+        <div class="counter"><div class="caps-sm">Error budget</div><div class="v">71 %</div><div class="small muted">left this week · target under 2 % failed</div></div>
+      </div>
+      <div class="ph" style="border-top:1px solid var(--ss-border)"><h2>Service level</h2><span class="note">last 15 min</span></div>
+      <div class="pb" style="padding-top:6px">
+        <div class="slo"><span>Availability</span><span class="seg10" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i></span><b class="num">3 / 6</b><span class="st st--busy">{i:warning}below target</span></div>
+        <div class="slo"><span>Error budget</span><span class="seg10" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i></span><b class="num">71 %</b><span class="st st--ready">{i:state-ready}on target</span></div>
+        <div class="slo"><span>Latency</span><span class="seg10 warn" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></span><b class="num">0.61 s</b><span class="st st--busy">{i:warning}watch</span></div>
+        <div class="tags" style="margin-top:6px"><span class="tag">No errors · last 41 min</span><span class="tag">Crash-free · 2 d 4 h</span><span class="tag">Ready · 3 / 6</span></div>
+      </div>
+    </section>
+  </div>
+
+  <section class="panel" style="margin-bottom:16px">
+    <div class="ph"><h2>Leaderboard</h2><span class="note">every node, last 15 min · select a row for its readout · Req · err counts since the controller started (2 d 4 h)</span></div>
+    <div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>#</th><th>Model</th><th>State</th><th>Tok/s ▼</th><th>Run · wait</th><th>KV cache</th><th class="r">TTFT p95</th><th class="r">Req · err</th></tr></thead>
+      <tbody>
+        <tr><td class="num">1</td><td><a class="name" href="#" data-drawer="readout-coder"><span class="sw c2"></span>example-coder-30b</a><span class="sub">node-a · vLLM</span></td><td><span class="st st--ready">{i:state-ready}Ready</span></td><td><div class="row" style="gap:8px;flex-wrap:nowrap"><svg class="spark" style="width:80px" viewBox="0 0 100 28" preserveAspectRatio="none"><path d="M0 12 L10 14 L20 10 L30 9 L40 13 L50 8 L60 7 L70 9 L80 6 L90 8 L100 5"/></svg><b class="num">61.7</b></div></td><td><span class="pips"><i></i><i></i><i></i></span> <span class="num small">3 · 0</span></td><td><span class="ring sm" style="--p:64"></span> <span class="num small">64 %</span></td><td class="r num">0.88 s</td><td class="r num">31,092 · 6.0 %</td></tr>
+        <tr class="sel"><td class="num">2</td><td><a class="name" href="#" data-drawer="readout-8b"><span class="sw c1"></span>example-8b-instruct</a><span class="sub">node-a · vLLM</span></td><td><span class="st st--ready">{i:state-ready}Ready</span></td><td><div class="row" style="gap:8px;flex-wrap:nowrap"><svg class="spark" style="width:80px" viewBox="0 0 100 28" preserveAspectRatio="none"><path d="M0 18 L10 16 L20 17 L30 12 L40 14 L50 9 L60 11 L70 8 L80 10 L90 7 L100 9"/></svg><b class="num">48.2</b></div></td><td><span class="pips"><i></i><i></i><i></i></span> <span class="num small">3 · 0</span></td><td><span class="ring sm" style="--p:31"></span> <span class="num small">31 %</span></td><td class="r num">0.42 s</td><td class="r num">12,408 · 0.4 %</td></tr>
+        <tr><td class="num">3</td><td><a class="name" href="#" data-drawer="readout-embed"><span class="sw c5"></span>example-embed-small</a><span class="sub">node-b · llama.cpp · embedding</span></td><td><span class="st st--ready">{i:state-ready}Ready</span></td><td><b class="num">1,840</b> <span class="muted small">input</span></td><td class="muted small">not reported</td><td class="muted">—</td><td class="r num">0.03 s</td><td class="r num">88,210 · 0.1 %</td></tr>
+        <tr class="group"><td colspan="8">Not running · 3</td></tr>
+        <tr><td></td><td><a class="name" href="model.html">example-planner-3b</a><span class="sub">node-a · SGLang</span></td><td colspan="6"><span class="st st--busy">{i:state-starting}Starting 1:42</span> <span class="muted small">appears here once Ready</span></td></tr>
+        <tr><td></td><td><a class="name" href="model-failed.html">example-vision-12b</a><span class="sub">node-b · llama.cpp</span></td><td colspan="6"><span class="st st--failed">{i:state-failed}Failed</span> <span class="small">CUDA out of memory on GPU 1 · <a href="model-failed.html">Fix</a></span></td></tr>
+        <tr><td></td><td><a class="name" href="model.html">example-4b-mlx</a><span class="sub">node-c · MLX</span></td><td colspan="6"><span class="st st--idle">{i:state-stopped}Stopped</span> <span class="muted small">starts on request</span></td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="panel">
+    <div class="ph"><h2>Nodes</h2><span class="note">memory a new model can get, GPU, disk and downloads</span><div class="btns"><a class="btn btn--sm" href="operate.html">All nodes</a></div></div>
+    <div class="pb grid g3">
+      <div class="stack" style="gap:8px">
+        <div class="row"><span class="ring" style="--p:62" data-v="62%"></span><div><a class="name" href="operate.html"><b>node-a</b></a> <span class="st st--ready">{i:state-ready}Online</span><div class="small muted">Ubuntu 24.04 · unified 119.7 GiB · Ready 2 of 3</div></div></div>
+        <div class="memline"><div class="meter meter--lg"><i style="width:63%"></i><i class="other" style="width:5%"></i><i class="reserve" style="width:7%"></i></div></div>
+        <div class="legend"><span><i></i>Models 76.0</span><span><i class="sw-other"></i>Other 5.5</span><span><i class="sw-reserve"></i>Reserve 8.0</span><span><i class="sw-free"></i>Free 38.2</span></div>
+        <dl class="kv small"><dt>GPU</dt><dd class="num">71 % · 64 °C · 88 W</dd><dt>Peak used</dt><dd class="num">84.1 GiB at 13:52</dd><dt>Model disk</dt><dd class="num">612 GiB free of 1.8 TiB</dd><dt>Downloads</dt><dd>None in progress</dd><dt>Running</dt><dd>example-8b 48.2 · coder-30b 61.7 tok/s</dd></dl>
+      </div>
+      <div class="stack" style="gap:8px">
+        <div class="row"><span class="ring warn" style="--p:89" data-v="89%"></span><div><a class="name" href="node.html"><b>node-b</b></a> <span class="st st--busy">{i:warning}Degraded</span><div class="small muted">Windows 11 · 2 GPUs · Ready 1 of 2 · agent outdated</div></div></div>
+        <div class="memline small"><span class="num" style="width:44px">GPU 0</span><div class="meter"><i style="width:60%"></i><i class="other" style="width:8%"></i></div><span class="num">5.1 free</span></div>
+        <div class="memline small"><span class="num" style="width:44px">GPU 1</span><div class="meter"><i class="other" style="width:85%"></i></div><span class="num">1.4 free</span></div>
+        <dl class="kv small"><dt>GPU</dt><dd class="num">38 % · 61 °C · 74 W</dd><dt>Host RAM</dt><dd class="num">31.2 GiB free of 64.0</dd><dt>Model disk</dt><dd class="num">204 GiB free</dd><dt>Downloads</dt><dd>Example-Vision-12B-GGUF · 42 % · 12 MB/s</dd><dt>Why Degraded</dt><dd>Agent 0.9.2 behind master 0.9.4 · <a href="node.html">Update</a></dd></dl>
+      </div>
+      <div class="stack" style="gap:8px">
+        <div class="row"><span class="ring" style="--p:66" data-v="66%"></span><div><a class="name" href="operate.html"><b>node-c</b></a> <span class="st st--ready">{i:state-ready}Online</span><div class="small muted">macOS 15.2 · unified 64 GiB · Ready 0 of 1</div></div></div>
+        <div class="memline"><div class="meter meter--lg"><i class="other" style="width:60%"></i><i class="reserve" style="width:6%"></i></div></div>
+        <div class="legend"><span><i class="sw-other"></i>Other 38.5</span><span><i class="sw-reserve"></i>Reserve 4.0</span><span><i class="sw-free"></i>Free 21.5</span></div>
+        <dl class="kv small"><dt>GPU</dt><dd class="num">4 % · temperature and power not reported by macOS</dd><dt>Peak used</dt><dd class="num">44.0 GiB at 09:10</dd><dt>Model disk</dt><dd class="num">310 GiB free</dd><dt>Downloads</dt><dd>None in progress</dd><dt>Stopped</dt><dd>example-4b-mlx (starts on request)</dd></dl>
+      </div>
+    </div>
+    <div class="pf">Scope one node with the cards above to see its history here (memory, GPU, power and temperature charts). History needs 5 s of samples; before that this area says "Collecting the first samples".</div>
+  </section>
+
+  <aside class="drawer" id="readout-8b" aria-hidden="true" style="--w:560px" aria-label="example-8b-instruct readout">
+    <header><span class="sw c1"></span><h2>example-8b-instruct</h2><span class="badge badge--ready">{i:state-ready}Ready</span><button class="btn btn--ghost btn--icon" type="button" data-close-drawer aria-label="Close">{i:close}</button></header>
+    <div class="db">
+      <div class="small muted">example-8b · node-a · vLLM · last 15 min</div>
+      <div class="band" style="margin:0"><div class="tile"><div class="k">Generation</div><div class="v amber">48.2<small>tok/s</small></div></div><div class="tile"><div class="k">Running · waiting</div><div class="v">3 · 0</div></div><div class="tile"><div class="k">KV cache</div><div class="v">31<small>%</small></div></div></div>
+      <div><div class="caps-sm" style="margin-bottom:6px">Stamina</div>
+        <div class="stamina"><span>KV headroom</span><div class="meter"><i class="ok" style="width:69%"></i></div><span class="num">69 % left</span></div>
+        <div class="stamina" style="margin-top:6px"><span>Latency budget</span><div class="meter"><i class="ok" style="width:58%"></i></div><span class="num">0.42 of 1.0 s</span></div></div>
+      <div class="grid g2" style="gap:12px">
+        <dl class="kv small"><dt class="caps-sm" style="grid-column:1/-1">Throughput</dt><dt>Generation</dt><dd class="num">48.2 tok/s</dd><dt>Prompt</dt><dd class="num">612 tok/s</dd><dt>Per stream</dt><dd class="num">31.0 tok/s</dd></dl>
+        <dl class="kv small"><dt class="caps-sm" style="grid-column:1/-1">Latency</dt><dt>TTFT p50 / p95</dt><dd class="num">0.18 / 0.42 s</dd><dt>Inter-token p50 / p95</dt><dd class="num">21 / 34 ms</dd></dl>
+        <dl class="kv small"><dt class="caps-sm" style="grid-column:1/-1">Cache and decoding</dt><dt>Prefix hit</dt><dd class="num">64 %</dd><dt>Speculative accepted</dt><dd class="num">58 %</dd><dt>Preemptions</dt><dd class="num">0</dd></dl>
+        <dl class="kv small"><dt class="caps-sm" style="grid-column:1/-1">Router, since controller start</dt><dt>Requests</dt><dd class="num">12,408</dd><dt>Failed</dt><dd class="num">50 (0.4 %)</dd><dt>In flight</dt><dd class="num">2</dd></dl>
+      </div>
+      <svg class="chart" viewBox="0 0 400 80" role="img" aria-label="Generation tokens per second, 38 to 55"><line class="gl" x1="0" y1="76" x2="400" y2="76"/><path class="s1" d="M0 40 L40 36 L80 42 L120 30 L160 34 L200 23 L240 28 L280 20 L320 26 L400 24"/></svg>
+      <div class="callout callout--info">{i:info}<div class="ct">When a Ready model shows no numbers</div><div class="cb why">The readout keeps this reason on screen until metrics arrive, for example: "MLX has no metrics endpoint, so only router counts are shown."</div></div>
+    </div>
+    <footer><a class="btn" href="model-logs.html">{i:logs}Logs</a><a class="btn" href="model-benchmark.html">{i:gauge}Benchmark</a><a class="btn" href="model-tune.html">{i:sliders}Tune</a><a class="btn btn--primary" href="model.html">Open model</a></footer>
+  </aside>
+  <aside class="drawer" id="readout-coder" aria-hidden="true" style="--w:560px"><header><h2>example-coder-30b</h2><button class="btn btn--ghost btn--icon" type="button" data-close-drawer aria-label="Close">{i:close}</button></header><div class="db"><p class="muted">Same readout layout as example-8b-instruct.</p></div><footer><a class="btn btn--primary" href="model.html">Open model</a></footer></aside>
+  <aside class="drawer" id="readout-embed" aria-hidden="true" style="--w:560px"><header><h2>example-embed-small</h2><button class="btn btn--ghost btn--icon" type="button" data-close-drawer aria-label="Close">{i:close}</button></header><div class="db"><div class="callout callout--info">{i:info}<div class="ct">llama.cpp reports no KV cache figure</div><div class="cb why">Input tok/s, latency and router counts are shown; KV cache reads "—".</div></div></div><footer><a class="btn btn--primary" href="model.html">Open model</a></footer></aside>
+
+  <div class="annos" style="margin-top:16px"><p class="anno"><b>WHY</b> The Ready count appeared in about eight places (status strip, rail, Signal, SLO bar and chip, node groups). Here it is one tile plus the band. "Fleet today" showed requests since a start date under a "today" label (FleetStatsPanel.razor:6-11): renamed "Fleet totals" with the period on each counter. The leaderboard states that Req · err counts since controller start, not the 15-min window (ModelTable.razor:77-91). The time-window selector stays visible (Dashboard.razor:18 hid it). The readout's "no metrics" reason no longer vanishes on the 5 s refresh (Dashboard.razor:856-859). Memory breakdown and node reasons are visible instead of folded (NodeGroup.razor:80).</p></div>
+</div>

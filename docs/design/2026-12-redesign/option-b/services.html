@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Services · MirbadLLM (option B)</title>
+<link rel="icon" href="../../../../src/MirbadLLM.Web/wwwroot/brand/favicon.png">
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="console.css">
+<script src="app.js"></script>
+</head>
+
+<body>
+<a class="sr" href="#main">Skip to content</a>
+<header class="topbar">
+  <a class="brand" href="overview.html" aria-label="MirbadLLM, Overview"><img src="../../../../src/MirbadLLM.Web/wwwroot/brand/mirbadllm-mark.png" alt=""><span>Mirbad<b>LLM</b></span></a>
+  <nav class="goals" aria-label="Goals"><a href="overview.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span class="lbl">Overview</span></a><a href="serve.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m12 3 9 5-9 5-9-5Z"/><path d="m3 13 9 5 9-5"/></svg><span class="lbl">Serve</span><span class="count bad" title="1 model failed">1</span></a><a href="evaluate.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 14l4-4"/><path d="M3.3 17a9 9 0 1 1 17.4 0"/><circle cx="12" cy="14" r="1.5"/></svg><span class="lbl">Evaluate</span><span class="count warn" title="1 job running">1</span></a><a href="operate.html" aria-current="page"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="9" y="2" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="16" y="16" width="6" height="6" rx="1"/><path d="M12 8v4M5 16v-2a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v2"/></svg><span class="lbl">Operate</span><span class="count warn" title="2 nodes need you">2</span></a><a href="access.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.8-9.8M16 7l3 3M18.5 4.5l2 2"/></svg><span class="lbl">Access</span></a></nav>
+  <div class="grow"></div>
+  <div class="readouts" aria-label="Fleet status">
+    <a class="readout" href="serve.html" style="text-decoration:none;color:inherit"><span>Ready</span><b>3 / 6</b></a>
+    <a class="readout" href="operate.html" style="text-decoration:none;color:inherit"><span>Nodes</span><b>3 / 4</b></a>
+    <span class="readout opt"><span>Gen</span><b>110 tok/s</b></span>
+  </div>
+  <button class="searchbtn" type="button" data-palette aria-label="Search or run a command"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="lbl">Find a model, node or action</span><kbd>Ctrl K</kbd></button>
+  <button class="btn btn--ghost btn--icon actbtn" type="button" data-drawer="activity" aria-label="Activity: 4 need you, 3 running"><svg class="icon icon--lg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg><span class="dot bad">4</span></button>
+  <div class="menu">
+    <button class="btn btn--ghost btn--icon" type="button" aria-label="Help" aria-expanded="false"><svg class="icon icon--lg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 4.9.8c0 1.7-2.4 2.2-2.4 3.7M12 17h.01"/></svg></button>
+    <div class="pop" role="menu">
+      <a href="system-states.html#tour"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5Z"/></svg>Take the tour</a>
+      <a href="system-states.html#shortcuts"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg>Keyboard shortcuts <kbd style="margin-left:auto">?</kbd></a>
+      <a href="system-states.html#whatsnew"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4.5M12 8h.01"/></svg>What's new in v1.0.0</a>
+      <a href="releases.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/></svg>Releases</a>
+      <a href="#" onclick="return false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14M13 5l7 7-7 7"/></svg>Docs and website (opens a new tab)</a>
+      <hr><button type="button" data-notes-toggle><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>Show design notes (review aid)</button>
+    </div>
+  </div>
+  <button class="btn btn--ghost btn--icon" type="button" data-theme-toggle aria-label="Switch light or dark theme"><svg class="icon icon--lg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg></button>
+  <div class="menu">
+    <button class="btn btn--ghost btn--icon" type="button" aria-label="Admin account" aria-expanded="false"><svg class="icon icon--lg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></button>
+    <div class="pop" role="menu">
+      <a href="profile.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Admin profile and password</a>
+      <hr><a href="login.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>Sign out</a>
+    </div>
+  </div>
+</header>
+<nav class="subnav" aria-label="Operate pages"><a href="operate.html">Nodes</a><a href="add-node.html">Add node</a><a href="services.html" aria-current="page">Services</a><a href="backup.html">Backups</a><a href="restore.html">Restore</a><a href="releases.html">Releases</a></nav>
+<main id="main"><div class="page">
+  <div class="pagehead">
+    <div class="t"><h1>Services</h1><p>Daemons, containers and Windows services that share each node's memory with the models. The same view is the Services tab of every node.</p></div>
+    <div class="btns">
+      <div class="seg" role="group" aria-label="Node">
+        <a href="services.html" aria-pressed="false">node-a</a>
+        <a href="services.html" aria-pressed="true">node-b · 4 managed</a>
+        <a href="services.html" aria-pressed="false">node-c · host agent missing</a>
+      </div>
+      <a class="btn" href="node.html#t-services">Open node-b<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg></a>
+    </div>
+  </div>
+
+  <section class="band" aria-label="Services on node-b">
+    <div class="tile"><div class="k">Managed</div><div class="v">4</div><div class="d">3 running · 1 failed</div></div>
+    <div class="tile"><div class="k">Held by services</div><div class="v">6.7<small>GiB RAM</small></div><div class="d">5.8 GiB on GPUs</div></div>
+    <div class="tile"><div class="k">Discovered</div><div class="v">61</div><div class="d">38 system, not manageable</div></div>
+    <div class="next"><div class="k">Do next</div>
+      <ul>
+        <li class="bad"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg><span>Ollama holds 4.2 GiB on GPU 1, the GPU vision-12b needs</span><button class="btn btn--sm" data-dialog="dlg-svc-stop">Stop Ollama…</button></li>
+        <li class="bad"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg><span>Game stream host exited with code 1067 at 09:14</span><button class="btn btn--sm">Start</button></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="panel" id="svc" aria-label="Services on node-b">
+  <div class="ph"><h2>Services on node-b</h2><span class="note">Windows services that share this node's memory with the models · 3 running · 6.7 GiB RAM, 5.8 GiB GPU in use</span>
+    <div class="btns">
+      <div class="seg" role="group" aria-label="View" data-seg="svc">
+        <button aria-pressed="true" data-pane="managed" data-id="svc-managed">Managed · 4</button>
+        <button aria-pressed="false" data-pane="discovered" data-id="svc-discovered">Discovered · 61 found</button>
+      </div>
+    </div>
+  </div>
+
+  <div data-pane-of="svc" data-value="managed">
+    <div class="tbl-tools">
+      <input class="input" type="search" placeholder="Filter: name, unit or description" aria-label="Filter managed services">
+      <span class="muted small">4 of 4</span>
+      <div class="right">
+        <span class="small"><b>2 selected</b> · protected services are left out of bulk actions</span>
+        <button class="btn btn--sm" data-dialog="dlg-svc-bulk"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5"/></svg>Restart 2</button>
+        <button class="btn btn--sm" data-dialog="dlg-svc-bulk"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>Stop 2</button>
+        <button class="btn btn--sm" disabled><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 4v16l13-8Z"/></svg>Start</button>
+        <button class="btn btn--sm btn--ghost">Clear selection</button>
+      </div>
+    </div>
+    <div class="tbl-wrap">
+      <table class="tbl">
+        <thead><tr><th><input type="checkbox" aria-label="Select all"></th><th>Service</th><th>Kind</th><th>State</th><th class="r">RAM</th><th class="r">GPU</th><th>Uptime</th><th>Autostart</th><th class="r">Actions</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><input type="checkbox" checked aria-label="Select Ollama"></td>
+            <td><span class="name">Ollama</span><span class="sub">Local model server · holds 4.2 GiB on GPU 1, the GPU vision-12b needs</span></td>
+            <td class="small">Windows service<span class="sub mono">Ollama</span></td>
+            <td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Running</span></td>
+            <td class="r num">0.8 GiB</td><td class="r num">4.2 GiB</td><td class="num">3 d 2 h</td>
+            <td><button class="switch" role="switch" aria-checked="true" aria-label="Autostart Ollama"><i></i><span class="small">On</span></button></td>
+            <td class="r"><div class="btns" style="justify-content:flex-end"><button class="btn btn--sm"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5"/></svg>Restart</button><button class="btn btn--sm" data-dialog="dlg-svc-stop"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>Stop</button>
+              <div class="menu"><button class="btn btn--sm btn--ghost btn--icon" aria-label="More for Ollama"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.25"/><circle cx="12" cy="12" r="1.25"/><circle cx="19" cy="12" r="1.25"/></svg></button><div class="pop"><button><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4.5" y="11" width="15" height="10" rx="2"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/></svg>Protect</button><button data-dialog="dlg-svc-unmanage"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg>Stop managing</button></div></div></div></td>
+          </tr>
+          <tr>
+            <td><input type="checkbox" checked aria-label="Select ComfyUI"></td>
+            <td><span class="name">ComfyUI</span><span class="sub">Image generation · installed with NSSM</span></td>
+            <td class="small">Windows service<span class="sub mono">ComfyUI</span></td>
+            <td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Running</span></td>
+            <td class="r num">2.1 GiB</td><td class="r num">1.6 GiB</td><td class="num">3 d 2 h</td>
+            <td><button class="switch" role="switch" aria-checked="true" aria-label="Autostart ComfyUI"><i></i><span class="small">On</span></button></td>
+            <td class="r"><div class="btns" style="justify-content:flex-end"><button class="btn btn--sm"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5"/></svg>Restart</button><button class="btn btn--sm"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>Stop</button><button class="btn btn--sm btn--ghost btn--icon" aria-label="More"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.25"/><circle cx="12" cy="12" r="1.25"/><circle cx="19" cy="12" r="1.25"/></svg></button></div></td>
+          </tr>
+          <tr>
+            <td><input type="checkbox" disabled aria-label="Protected, not selectable"></td>
+            <td><span class="name">Backup agent</span> <span class="tag"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4.5" y="11" width="15" height="10" rx="2"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/></svg> protected</span><span class="sub">Nightly file backup · a typed name confirms every action</span></td>
+            <td class="small">Windows service<span class="sub mono">BkAgent</span></td>
+            <td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Running</span></td>
+            <td class="r num">3.8 GiB</td><td class="r num">—</td><td class="num">12 d</td>
+            <td><span class="small muted">Fixed · set by policy</span></td>
+            <td class="r"><div class="btns" style="justify-content:flex-end"><button class="btn btn--sm"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5"/></svg>Restart</button><button class="btn btn--sm" data-dialog="dlg-svc-protected"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>Stop</button><button class="btn btn--sm btn--ghost btn--icon" aria-label="More"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.25"/><circle cx="12" cy="12" r="1.25"/><circle cx="19" cy="12" r="1.25"/></svg></button></div></td>
+          </tr>
+          <tr>
+            <td><input type="checkbox" aria-label="Select Game stream host"></td>
+            <td><span class="name">Game stream host</span><span class="sub">Remote desktop streaming</span></td>
+            <td class="small">Windows service<span class="sub mono">StreamHost</span></td>
+            <td><span class="st st--failed"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg>Failed</span><span class="sub">Exited with code 1067 at 09:14. <a href="#svc">Start</a> to retry; the Windows event log has the cause.</span></td>
+            <td class="r num">—</td><td class="r num">—</td><td class="num">—</td>
+            <td><button class="switch" role="switch" aria-checked="false" aria-label="Autostart Game stream host"><i></i><span class="small">Off</span></button></td>
+            <td class="r"><div class="btns" style="justify-content:flex-end"><button class="btn btn--sm"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 4v16l13-8Z"/></svg>Start</button><button class="btn btn--sm btn--ghost btn--icon" aria-label="More"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.25"/><circle cx="12" cy="12" r="1.25"/><circle cx="19" cy="12" r="1.25"/></svg></button></div></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="pf">Memory is what the service holds now. Stopping a service frees it for models; with autostart on it comes back after a reboot.</div>
+  </div>
+
+  <div data-pane-of="svc" data-value="discovered" hidden>
+    <div class="tbl-tools">
+      <input class="input" type="search" placeholder="Filter: name, unit or description" aria-label="Filter discovered services">
+      <span class="small muted">61 found · 4 managed · 38 system</span>
+      <span class="small muted">Kind: Windows services only (Windows agents do not list containers or user units)</span>
+      <div class="right"><span class="small muted">refreshed 20 s ago, again every 30 s while open</span><button class="btn btn--sm"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/></svg>Refresh</button></div>
+    </div>
+    <div class="tbl-wrap">
+      <table class="tbl">
+        <thead><tr><th>Service</th><th>Kind</th><th>State</th><th class="r">RAM</th><th class="r">GPU</th><th>Autostart</th><th class="r">Manage</th></tr></thead>
+        <tbody>
+          <tr><td><span class="name">Docker Desktop Service</span><span class="sub mono">com.docker.service</span></td><td class="small">Windows service</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Running</span></td><td class="r num">1.2 GiB</td><td class="r num">—</td><td class="small">On</td><td class="r"><button class="btn btn--sm" data-dialog="dlg-svc-manage"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>Add to managed</button></td></tr>
+          <tr><td><span class="name">Ollama</span><span class="sub mono">Ollama</span></td><td class="small">Windows service</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Running</span></td><td class="r num">0.8 GiB</td><td class="r num">4.2 GiB</td><td class="small">On</td><td class="r"><span class="tag">Managed</span></td></tr>
+          <tr><td><span class="name">Windows Update</span><span class="sub mono">wuauserv</span></td><td class="small">Windows service</td><td><span class="st st--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>Stopped</span></td><td class="r num">—</td><td class="r num">—</td><td class="small">Manual</td><td class="r"><span class="small muted">System, not manageable · matches the rule <code>wu*</code></span></td></tr>
+          <tr><td><span class="name">Print Spooler</span><span class="sub mono">Spooler</span></td><td class="small">Windows service</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Running</span></td><td class="r num">0.1 GiB</td><td class="r num">—</td><td class="small">On</td><td class="r"><button class="btn btn--sm"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>Add to managed</button></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="pager">1–4 of 23 not managed · <button class="btn btn--sm btn--ghost">Next page</button></div>
+  </div>
+
+  <div class="pb" style="border-top:1px solid var(--ss-border)">
+    <div class="callout callout--info"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4.5M12 8h.01"/></svg><div class="ct">Variant: host agent not installed (Linux and macOS nodes)</div>
+      <div class="cb why">On node-c the master cannot list or control host services until the host agent runs there. Containers still work on Linux. Run this on node-c as an administrator, then select Refresh: <code>sudo bash install-agent.sh install-hostd</code></div>
+      <div class="btns"><button class="btn btn--sm" data-copy><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2"/></svg>Copy command</button></div></div>
+  </div>
+</section>
+
+<dialog class="dlg" id="dlg-svc-stop" aria-labelledby="dlg-svc-stop-t">
+  <header><h2 id="dlg-svc-stop-t">Stop Ollama on node-b?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
+  <div class="db">
+    <p>Stopping Ollama frees about <b>0.8 GiB RAM</b> and <b>4.2 GiB on GPU 1</b>. That is enough for vision-12b (needs 9.6 GiB, 1.4 free now).</p>
+    <div class="callout callout--warn"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg><div class="ct">Autostart is on</div><div class="cb why">Ollama comes back after node-b reboots. Turn autostart off in the table to keep the memory free.</div></div>
+  </div>
+  <footer><button class="btn" data-close>Cancel</button><button class="btn btn--primary" data-close>Stop Ollama</button></footer>
+</dialog>
+<dialog class="dlg" id="dlg-svc-bulk" aria-labelledby="dlg-svc-bulk-t">
+  <header><h2 id="dlg-svc-bulk-t">Stop 2 services on node-b?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
+  <div class="db">
+    <ul style="margin:0;padding-left:18px"><li>Ollama · frees 0.8 GiB RAM, 4.2 GiB GPU</li><li>ComfyUI · frees 2.1 GiB RAM, 1.6 GiB GPU</li></ul>
+    <p class="muted small" style="margin:0">Left out: Backup agent (protected; stop it on its own row with its name typed).</p>
+  </div>
+  <footer><button class="btn" data-close>Cancel</button><button class="btn btn--primary" data-close>Stop 2 services</button></footer>
+</dialog>
+<dialog class="dlg" id="dlg-svc-protected" aria-labelledby="dlg-svc-protected-t">
+  <header><h2 id="dlg-svc-protected-t">Stop Backup agent on node-b?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
+  <div class="db">
+    <p>Backup agent is protected. Stopping it frees about <b>3.8 GiB RAM</b>; tonight's file backup does not run while it is stopped.</p>
+    <div class="field"><label for="svc-type">Type <code>Backup agent</code> to confirm</label><input class="input" id="svc-type" autocomplete="off"></div>
+  </div>
+  <footer><button class="btn" data-close>Cancel</button><button class="btn btn--confirm-danger" data-close disabled>Stop Backup agent</button></footer>
+</dialog>
+<dialog class="dlg" id="dlg-svc-manage" aria-labelledby="dlg-svc-manage-t">
+  <header><h2 id="dlg-svc-manage-t">Manage Docker Desktop Service?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
+  <div class="db">
+    <p>MirbadLLM lists it under Managed and lets you start, stop and restart it from here.</p>
+    <div class="field"><label for="svc-dn">Display name</label><input class="input" id="svc-dn" value="Docker Desktop"></div>
+    <button class="switch" role="switch" aria-checked="false"><i></i><span>Protected: actions need the name typed, and bulk actions skip it</span></button>
+    <div class="field"><span class="lbl">Windows only: give the agent the right to control this service</span>
+      <div class="codebox"><pre class="log">.\install-agent.ps1 -AllowService com.docker.service</pre><button class="btn btn--sm" data-copy><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2"/></svg>Copy</button></div>
+      <span class="hint">Run it once in an elevated PowerShell on node-b. Without it, Start and Stop are refused with "access denied".</span></div>
+    <div class="field"><label for="svc-mt">Type <code>com.docker.service</code> to confirm</label><input class="input mono" id="svc-mt" autocomplete="off"></div>
+  </div>
+  <footer><button class="btn" data-close>Cancel</button><button class="btn btn--primary" data-close>Manage it</button></footer>
+</dialog>
+<dialog class="dlg" id="dlg-svc-unmanage" aria-labelledby="dlg-svc-unmanage-t">
+  <header><h2 id="dlg-svc-unmanage-t">Stop managing Ollama?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
+  <div class="db"><p>Ollama keeps running. It moves back to Discovered and can no longer be started or stopped from MirbadLLM until you add it again.</p></div>
+  <footer><button class="btn" data-close>Cancel</button><button class="btn btn--primary" data-close>Stop managing</button></footer>
+</dialog>
+
+
+  <div class="annos" style="margin-top:16px"><p class="anno"><b>WHY</b> /services was reachable only by the <kbd>g</kbd> <kbd>s</kbd> shortcut and a link in StartJobDialog (shell.js:597, StartJobDialog.razor:38), and duplicated the node tab (Services.razor:8-9). It is now in the Operate menu, shares one component with the node tab, and leads with what blocks a model. The Discovered view opens here; the "Matches rule" reason is printed instead of a hover title (NodeServices.razor:531). Discovered keeps its refresh every 6 live ticks (30 s, NodeServices.razor:1032) and prints when it last refreshed.</p></div>
+</div>
+<script>document.addEventListener("DOMContentLoaded", function () { setTimeout(function () { var b = document.querySelector('[data-id="svc-discovered"]'); if (b) b.click(); }, 0); });</script>
+</main>
+<div class="scrim"></div>
+<aside class="drawer activity" id="activity" aria-hidden="true" aria-label="Activity and attention">
+  <header><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg><h2>Activity</h2><span class="muted small">every page, live</span><button class="btn btn--ghost btn--icon" type="button" data-close-drawer aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
+  <div class="db">
+    <section class="act-sec">
+      <h3><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg> Needs you · 4</h3>
+      <div class="act-item bad"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg><div><div class="what">vision-12b failed to start on node-b</div>
+        <div class="why">CUDA out of memory on GPU 1: needs 9.6 GiB, 1.4 GiB free after the reserve.</div></div>
+        <div class="btns"><a class="btn btn--sm" href="model-failed.html">Open model</a><a class="btn btn--sm btn--ghost" href="model-logs.html">Logs</a></div></div>
+      <div class="act-item bad"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg><div><div class="what">Game build suite: serving restoration needs recovery</div>
+        <div class="why">planner-3b did not return to Ready on node-a within 300 s. The other models were restored.</div></div>
+        <div class="btns"><a class="btn btn--sm" href="evidence-failed.html">Open job</a><a class="btn btn--sm btn--ghost" href="evidence-failed.html#recover">Retry restoration</a></div></div>
+      <div class="act-item warn"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg><div><div class="what">node-b agent is outdated (0.9.2, master 0.9.4)</div>
+        <div class="why">The node is Degraded until the agent reports the new build.</div></div>
+        <div class="btns"><a class="btn btn--sm" href="node.html">Update agent</a></div></div>
+      <div class="act-item warn"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg><div><div class="what">node-d waits for approval</div>
+        <div class="why">Enrolled 6 min ago from 192.0.2.41. Check the key fingerprint before approving.</div></div>
+        <div class="btns"><a class="btn btn--sm" href="add-node.html">Review and approve</a></div></div>
+    </section>
+    <section class="act-sec">
+      <h3><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg> Running · 3</h3>
+      <div class="act-item run"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg><div><div class="what">Invoice suite · 7 of 15 trials</div><div class="meta">3 deployments · about 9 min left</div></div>
+        <div class="progress"><i style="width:47%"></i></div><div class="btns"><a class="btn btn--sm" href="evidence.html">Watch</a></div></div>
+      <div class="act-item run"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg><div><div class="what">planner-3b is starting on node-a</div><div class="meta">1:42 elapsed · SGLang usually 2 to 5 min</div></div></div>
+      <div class="act-item run"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg><div><div class="what">Downloading Example-Vision-12B-GGUF to node-b</div><div class="meta">3.2 of 7.6 GB · 12 MB/s</div></div>
+        <div class="progress"><i style="width:42%"></i></div></div>
+    </section>
+    <section class="act-sec">
+      <h3><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg> Finished today</h3>
+      <div class="act-item ok"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg><div><div class="what">Backup succeeded at 03:00</div><div class="meta">mirbadllm-backup-node-a-20261210-030000.json · 2.4 MB</div></div></div>
+      <div class="act-item ok"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg><div><div class="what">Tuning of example-8b found MTP × 2 (+7.4 %)</div><div class="why">Saved, not applied yet.</div></div>
+        <div class="btns"><a class="btn btn--sm" href="model-tune.html">Review and apply</a></div></div>
+    </section>
+  </div>
+</aside>
+<div class="palette" role="dialog" aria-modal="true" aria-label="Command palette">
+  <div class="box"><input type="text" placeholder="Type a model, node, page or action" aria-label="Search">
+  <ul><li class="h">Go to</li><li><a href="overview.html">Overview<span class="k"></span></a></li><li><a href="serve.html">Models<span class="k"></span></a></li><li><a href="evaluate.html">Evaluate<span class="k"></span></a></li><li><a href="operate.html">Nodes<span class="k"></span></a></li><li><a href="access.html">Connect<span class="k"></span></a></li><li><a href="chat.html">Playground<span class="k"></span></a></li><li><a href="job-runner.html">Run a suite<span class="k"></span></a></li><li><a href="evidence.html">Evidence Board · running job<span class="k"></span></a></li><li><a href="benchmark-library.html">Results library<span class="k"></span></a></li><li><a href="scenarios.html">Scenarios<span class="k"></span></a></li><li><a href="reviews.html">Reviews<span class="k"></span></a></li><li><a href="saved-runs.html">Saved runs<span class="k"></span></a></li><li><a href="services.html">Services<span class="k"></span></a></li><li><a href="backup.html">Backups<span class="k"></span></a></li><li><a href="restore.html">Restore<span class="k"></span></a></li><li><a href="releases.html">Releases<span class="k"></span></a></li><li><a href="keys.html">API keys<span class="k"></span></a></li><li><a href="tokens.html">Tokens<span class="k"></span></a></li><li><a href="mcp.html">MCP<span class="k"></span></a></li><li><a href="profile.html">Admin profile<span class="k"></span></a></li><li><a href="system-states.html">System messages<span class="k"></span></a></li><li class="h">Models</li><li><a href="model.html">example-8b · example-8b-instruct<span class="k">Ready · node-a</span></a></li><li><a href="model.html">coder-30b · example-coder-30b<span class="k">Ready · node-a</span></a></li><li><a href="model.html">planner-3b · example-planner-3b<span class="k">Starting · node-a</span></a></li><li><a href="model.html">embed-small · example-embed-small<span class="k">Ready · node-b</span></a></li><li><a href="model-failed.html">vision-12b · example-vision-12b<span class="k">Failed · node-b</span></a></li><li><a href="model.html">chat-4b-mlx · example-4b-mlx<span class="k">Stopped · node-c</span></a></li><li class="h">Nodes</li><li><a href="operate.html">node-a · NVIDIA GB10<span class="k">Online</span></a></li><li><a href="node.html">node-b · 2 × RTX 4060 Ti<span class="k">Degraded</span></a></li><li><a href="operate.html">node-c · Apple M2 Max<span class="k">Online</span></a></li><li><a href="add-node.html">node-d<span class="k">Pending approval</span></a></li><li class="h">Actions</li><li><a href="model-new.html">Add a model<span class="k">A</span></a></li><li><a href="install.html">Install a model from a recipe<span class="k"></span></a></li><li><a href="add-node.html">Add a node<span class="k"></span></a></li><li><a href="job-runner.html">Run a scenario suite<span class="k"></span></a></li><li><a href="model-benchmark.html">Benchmark example-8b<span class="k">B</span></a></li><li><a href="model-tune.html">Tune example-8b<span class="k">T</span></a></li><li><a href="keys.html">Create an API key<span class="k"></span></a></li><li><a href="backup.html">Back up now<span class="k"></span></a></li><li><a href="restore.html">Restore from a backup file<span class="k"></span></a></li><li><a href="chat.html">Chat with example-8b-instruct<span class="k">N</span></a></li></ul>
+  <div class="foot"><span><kbd>↑</kbd> <kbd>↓</kbd> move</span><span><kbd>Enter</kbd> open</span><span><kbd>Esc</kbd> close</span><span style="margin-left:auto">Ctrl K or / from any page</span></div></div>
+</div>
+</body>
+</html>

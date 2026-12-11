@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in · MirbadLLM (option C)</title>
+<link rel="icon" href="../../../../src/MirbadLLM.Web/wwwroot/brand/favicon.png">
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="c.css">
+<script src="app.js"></script>
+</head>
+
+<body class="bare">
+<main id="main">
+<style>
+/* login (layout only) */
+.lg { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: var(--c-gap); }
+.lg-brand { align-self: center; margin: 0; }
+.lg-form { display: flex; flex-direction: column; gap: 10px; }
+.lg-form .btn { align-self: stretch; justify-content: center; }
+.lg-aid { align-self: center; max-width: 100%; }
+.lg-foot { text-align: center; margin: 0; }
+</style>
+<div class="page">
+  <div class="aid lg-aid"><b>Review aid · state</b>
+    <div class="seg" data-seg="st" role="group" aria-label="Sign-in state">
+      <button data-pane="normal" aria-pressed="true">Sign in</button><button data-pane="wrong">Wrong password</button><button data-pane="limit">Too many tries</button><button data-pane="expired">Form expired</button><button data-pane="out">Signed out</button><button data-pane="changed">Password changed</button>
+    </div></div>
+
+  <div class="lg">
+    <a class="brand lg-brand" href="login.html" aria-label="MirbadLLM"><img src="../../../../src/MirbadLLM.Web/wwwroot/brand/mirbadllm-mark.png" alt=""><span>Mirbad<b>LLM</b></span></a>
+    <section class="card" aria-labelledby="lg-h">
+      <div class="cb stack">
+        <h1 id="lg-h">Sign in</h1>
+        <p class="muted small">Admin access to this MirbadLLM console: models, nodes, benchmarks and API keys.</p>
+
+        <div class="callout callout--bad" role="alert" data-pane-of="st" data-value="limit" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><div class="ct">Too many tries from this address</div><div class="cb why">Sign-in pauses after 5 tries within a minute. Tries are counted per address, together with the password checks inside the console. It opens again in <b class="num">48 s</b>. The password was not checked this time.</div></div>
+        <div class="callout callout--warn" role="alert" data-pane-of="st" data-value="expired" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/></svg><div class="ct">This sign-in form expired</div><div class="cb why">The page was open too long or was opened in another tab. The password was not checked. Reload and enter it again.</div><div class="btns"><button class="btn btn--sm" type="button" data-toast="The page reloads with a fresh form.">Reload</button></div></div>
+        <div class="callout callout--info" role="status" data-pane-of="st" data-value="out" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4.5M12 8h.01"/></svg><div class="ct">You are signed out</div><div class="cb why">After sign-in you return to <span class="mono">/models/example-8b/settings</span>.</div></div>
+        <div class="callout callout--ok" role="status" data-pane-of="st" data-value="changed" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg><div class="ct">The admin password was changed</div><div class="cb why">Every session was signed out, this one too. Sign in with the new password.</div></div>
+
+        <form class="lg-form" action="overview.html">
+          <div class="field" data-pane-of="st" data-value="normal limit expired out changed">
+            <label for="lg-pw">Admin password</label>
+            <input class="input" id="lg-pw" type="password" autocomplete="current-password" required>
+          </div>
+          <div class="field" data-pane-of="st" data-value="wrong" hidden>
+            <label for="lg-pw2">Admin password</label>
+            <input class="input is-invalid" id="lg-pw2" type="password" autocomplete="current-password" aria-invalid="true" aria-describedby="lg-err" required>
+            <span class="err" id="lg-err" role="alert"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg>Wrong password. After 5 tries in a minute sign-in pauses for a minute.</span>
+          </div>
+          <button class="btn btn--primary" type="submit" data-pane-of="st" data-value="normal wrong out changed">Sign in</button>
+          <button class="btn" type="button" disabled aria-describedby="lg-why" data-pane-of="st" data-value="limit expired" hidden>Sign in</button>
+          <span class="why-off" id="lg-why" data-pane-of="st" data-value="limit" hidden>Off until the pause ends; it turns on by itself.</span>
+          <span class="why-off" data-pane-of="st" data-value="expired" hidden>Off until the page is reloaded.</span>
+        </form>
+      </div>
+      <div class="cf"><span>API clients never sign in here: they call <span class="mono">/v1</span> with an API key.</span>
+        <button class="btn btn--sm btn--ghost" type="button" data-dialog="lg-reset">Forgot the password?</button></div>
+    </section>
+    <p class="muted small lg-foot">One admin account · no user names · the session ends when the password changes</p>
+  </div>
+
+  <div class="annos">
+    <p class="anno"><b>FROM B</b> Same card and the same four messages as option B, which lists them beside the form as examples. Here each message shows in its place: the wrong-password text under the field, the others above it, picked with the review aid. Added against B: the address you return to after sign-in, the "Forgot the password?" steps on the page you are locked out of, and a Sign in button that is off with its reason while sign-in is paused or the form is stale.</p>
+    <p class="anno"><b>FIXES</b> AC-12 a wrong password, the rate limit and an expired form each have their own message and next step. Today the rate limit answers with a bare text page (Program.cs:161-169) and an expired form shows the wrong-password message (Program.cs:286-289). The reset steps are today only on Admin profile, behind the sign-in (Profile.razor:23).</p>
+  </div>
+</div>
+
+<dialog class="dlg" id="lg-reset" aria-labelledby="lg-rt">
+  <header><h2 id="lg-rt">Reset a forgotten admin password</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
+  <div class="db">
+    <p>It is done on the machine that runs the MirbadLLM master. Nothing in this console can reset it.</p>
+    <ol class="small">
+      <li>Stop MirbadLLM.</li>
+      <li>Set <code>MirbadLLM__AdminPassword</code> to the new password (12 to 256 characters).</li>
+      <li>If the file <code>admin-password.hash</code> exists in the master's data folder, delete it. It holds a password changed in the console and wins over the setting.</li>
+      <li>Start MirbadLLM and sign in with the new password.</li>
+    </ol>
+  </div>
+  <footer><button class="btn btn--primary" data-close>Close</button></footer>
+</dialog>
+</main>
+<div class="toasts" aria-live="polite"></div>
+</body>
+</html>

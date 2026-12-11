@@ -1,0 +1,346 @@
+<!-- page: example-8b-instruct · Benchmark | serve | models | app | example-8b-instruct -->
+<style>
+  /* layout only: the two halves of a result, and the plan list of the start form */
+  .bm-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; flex: 1; align-content: start; }
+  .bm-two > * { min-width: 0; align-content: start; }
+  .bm-bar { width: 26%; }
+  /* the aid that can hide the whole page is last in the source and first on screen, beside the other aid */
+  .bm-page { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto 1fr; }
+  .bm-page > * { grid-column: 1 / -1; min-width: 0; }
+  .bm-page > .bm-a1 { grid-column: 1; grid-row: 1; }
+  .bm-page > .bm-a2 { grid-column: 2; grid-row: 1; justify-self: start; }
+  .bm-page > .bm-head { grid-row: 2; }
+  .bm-page > .bm-body { grid-row: 3; }
+  .bm-page > .annos { grid-row: 4; }
+  .bm-first { order: -1; }
+  .bm-wide-h { display: none; }
+  /* a tall, wide window has room for History under the selected part, so it stays in view there */
+  @media (min-width: 1700px) and (min-height: 900px) {
+    .bm-runs > .cb:not(.bm-also) { flex: 0 0 auto; }
+    .bm-runs > .bm-also[hidden], .bm-runs > .cf > .pager[hidden] { display: flex !important; }
+    .bm-runs > .bm-also { flex: 1; }
+    .bm-runs > .bm-also[hidden] > .bm-wide-h { display: block; padding: 12px 12px 4px; }
+  }
+  @media (max-width: 1100px) {
+    .bm-two { grid-template-columns: minmax(0, 1fr); }
+    .bm-page { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+    .bm-page > *, .bm-page > .bm-a1, .bm-page > .bm-a2 { grid-column: 1; grid-row: auto; justify-self: stretch; }
+    .bm-page > .bm-a1 { order: -2; } .bm-page > .bm-a2 { order: -1; }
+  }
+</style>
+<div class="page bm-page">
+  <div class="aid bm-a1"><b>Review aid · run</b>
+    <div class="seg" data-seg="run" role="group" aria-label="Selected run">
+      <button data-pane="failed">Failed</button><button data-pane="empty">None yet</button><button data-pane="embed">Embedding</button><button data-pane="rerank">Reranker</button><button data-pane="loading">Loading</button><button class="bm-first" data-pane="ok" aria-pressed="true">Completed</button>
+    </div></div>
+
+  <div class="bm-head" data-pane-of="mst" data-value="ready job stalled stopped">
+  {inc:model-head-8b|benchmark}
+  </div>
+
+  <div class="g g--fill bm-body" data-pane-of="mst" data-value="ready job stalled stopped">
+    <!-- START: the form with its plan, or the running panel in its place -->
+    <section class="card s4" aria-label="Run a benchmark">
+      <div class="ch"><h2>Run a benchmark</h2>
+        <span class="badge badge--busy" data-pane-of="mst" data-value="job" hidden>{i:state-starting}Running</span>
+        <span class="note" data-pane-of="mst" data-value="ready stalled stopped">no restart</span>
+        <div class="btns">
+          <span data-pane-of="mst" data-value="ready stalled stopped"><a class="btn btn--sm" href="job-runner.html">Run a scenario suite</a></span>
+          <span data-pane-of="mst" data-value="job" hidden><button class="btn btn--sm btn--danger" data-dialog="dlg-bm-cancel">{i:stop}Cancel benchmark…</button></span>
+        </div></div>
+
+      <div class="cb" data-pane-of="mst" data-value="ready stalled stopped">
+        <!-- generative model -->
+        <div class="stack" data-pane-of="run" data-value="ok failed empty loading">
+          <div class="field"><label for="bm-wl">Workload</label>
+            <select class="input" id="bm-wl"><option selected>Interactive chat</option><option>Agents &amp; tools</option><option>Throughput / batch</option><option>Long documents</option><option>Classic suite (v1: N = 1/4/8/16 × 256 tokens)</option></select>
+            <span class="hint">One person chatting: fast single stream, quick first token, some concurrency.</span></div>
+          <dl class="kv" aria-label="What this workload runs">
+            <dt>Chat</dt><dd>1 untimed warm-up, then 256 and 1,024 output tokens at N = 1 and 16 (this model's max sequences) · 3 runs each, median reported, failed requests counted</dd>
+            <dt>Long prompt</dt><dd>cold 16K tokens, a fresh random prefix each time</dd>
+            <dt>Answers</dt><dd>8 questions with known answers</dd>
+            <dt>Left out</dt><dd class="muted">shared prefix and tool calls (Agents &amp; tools runs both)</dd>
+          </dl>
+          <label class="check"><input type="checkbox"> <span>Add a cold and warm prefill sweep: 4K to 256K-token prompts that fit the context, one output token each. <span class="muted">Adds several minutes.</span></span></label>
+        </div>
+        <!-- embedding model -->
+        <div class="stack" data-pane-of="run" data-value="embed" hidden>
+          <div class="field"><label for="bm-wl-e">Workload</label>
+            <select class="input" id="bm-wl-e"><option selected>Embeddings</option><option>Classic suite (v1: N = 1/4/8/16 × 256 tokens)</option></select>
+            <span class="hint">Variant shown for example-embed-small. Input tokens embedded per second, with valid vectors.</span></div>
+          <dl class="kv" aria-label="What this workload runs">
+            <dt>Warm-up</dt><dd>1 request, not timed</dd>
+            <dt>Requests</dt><dd>1, 16 and max sequences at once on <code>/v1/embeddings</code>, each a batch of distinct inputs of mixed lengths · 3 runs each, median reported</dd>
+            <dt>Measured</dt><dd>input tok/s, requests/s, latency p50 and p95 per level</dd>
+            <dt>Vectors</dt><dd>one per input, one dimension, finite values, normalized</dd>
+          </dl>
+          <p class="small muted" style="margin:0">No prefill sweep: it applies to generating models only.</p>
+        </div>
+        <!-- reranker -->
+        <div class="stack" data-pane-of="run" data-value="rerank" hidden>
+          <p style="margin:0">Variant shown for a reranker. There is no workload to choose: the run measures request latency and the rank of the relevant document for three fixed queries.</p>
+          <div class="callout callout--warn">{i:warning}<div class="ct">Shown when the runtime has no rerank endpoint for this model</div><div class="cb why">Run benchmark is off and this line says so. The same place names a model whose task cannot be called, and a deployment check that refused the model.</div></div>
+        </div>
+
+        <dl class="kv">
+          <dt>Measures</dt><dd class="mono small">MTP × 1 · graphs PIECEWISE · seqs 16 · KV fp8 · ctx 32,768</dd>
+          <dt>Takes</dt><dd><span data-pane-of="run" data-value="ok failed embed rerank loading">about 7 min <span class="muted">(the last run took 6 min 40 s)</span></span><span data-pane-of="run" data-value="empty" hidden>about 7 min <span class="muted">(estimate; nothing measured yet)</span></span></dd>
+        </dl>
+      </div>
+
+      <!-- RUNNING -->
+      <div class="cb" role="status" aria-live="polite" data-pane-of="mst" data-value="job" hidden>
+        <p style="margin:0"><b>Benchmarking example-8b-instruct</b> · Interactive chat</p>
+        <p style="margin:0">Now: 256 output tokens at N = 16, run 2 of 3</p>
+        <div class="progress" role="progressbar" aria-label="Benchmark steps" aria-valuemin="0" aria-valuemax="11" aria-valuenow="5" aria-valuetext="Step 6 of 11"><i style="width:45%"></i></div>
+        <div class="figs" style="--n:3">
+          <div class="kpi"><span class="k">Step</span><span class="v">6<small>of 11</small></span><span class="d">5 done</span></div>
+          <div class="kpi"><span class="k">Elapsed</span><span class="v">3:40<small>min</small></span><span class="d">started 14:25</span></div>
+          <div class="kpi"><span class="k">Left</span><span class="v">3<small>min, about</small></span><span class="d">until ~14:32</span></div>
+        </div>
+        <div class="callout callout--warn">{i:pause}<div class="ct">node-a is paused; node-b and node-c keep serving</div>
+          <div class="cb why">Clients of example-8b-instruct, example-coder-30b and example-planner-3b get 503 with a Retry-After until it ends. No model on node-a is set to keep serving during jobs. Without node-scoped pauses this reads "The API is paused for every model".</div></div>
+        <p class="small muted" style="margin:0">Past the estimate, Left reads "finishing, longer than estimated".</p>
+      </div>
+
+      <div class="cf"><span data-pane-of="mst" data-value="ready">Pauses node-a while it runs (503).</span>
+        <span class="why-off" id="why-bm-busy" data-pane-of="mst" data-value="stalled" hidden>Off: a tuning run on <a href="model-tune.html">example-coder-30b</a> holds node-a, about 18 min left. Wait for it or cancel it first.</span>
+        <span class="why-off" id="why-bm-stop" data-pane-of="mst" data-value="stopped" hidden>Off: example-8b-instruct is Stopped. Start it first: a benchmark measures a running model.</span>
+        <span data-pane-of="mst" data-value="job" hidden>Cancel stops this benchmark only, after asking.</span>
+        <div class="btns">
+          <span data-pane-of="mst" data-value="ready"><button class="btn btn--sm btn--primary" data-dialog="dlg-bm-start">{i:gauge}Run benchmark…</button></span>
+          <span data-pane-of="mst" data-value="stalled" hidden><button class="btn btn--sm btn--primary" disabled aria-describedby="why-bm-busy">{i:gauge}Run benchmark…</button></span>
+          <span data-pane-of="mst" data-value="stopped" hidden><button class="btn btn--sm btn--primary" disabled aria-describedby="why-bm-stop">{i:gauge}Run benchmark…</button></span>
+        </div></div>
+    </section>
+
+    <!-- RUNS: one card, four parts -->
+    <section class="card s8 bm-runs" aria-label="Benchmark runs">
+      <div class="ch"><h2>Runs</h2>
+        <div class="seg" data-seg="bt" role="group" aria-label="Part">
+          <button data-pane="checks">Checks <span class="count">8 of 8</span></button><button data-pane="history">History <span class="count">12</span></button><button data-pane="compare">Compare <span class="count">2</span></button><button class="bm-first" data-pane="result" aria-pressed="true">Result</button></div>
+        <span class="note" data-pane-of="bt" data-value="history" hidden>newest first</span>
+        <span class="note" data-pane-of="bt" data-value="compare" hidden>A 2 Dec 10:05 · B 9 Dec 21:40</span>
+        <div class="btns" data-pane-of="bt" data-value="result checks"><button class="btn btn--sm" data-dialog="dlg-bm-publish">{i:upload}Publish…</button><a class="btn btn--sm" href="evidence.html">Scenario results</a><a class="btn btn--sm" href="saved-runs.html">Saved runs</a></div>
+      </div>
+
+      <!-- RESULT -->
+      <div class="cb" data-pane-of="bt" data-value="result">
+        <!-- completed, generative -->
+        <div class="stack grow" data-pane-of="run" data-value="ok">
+          <div class="row row--wrap"><b>9 Dec 21:40</b><span>Interactive chat</span><span class="st st--ready">{i:state-ready}Completed</span><span class="st st--ready">{i:state-ready}Quiet</span>
+            <span class="small muted">took 6 min 40 s · no other requests ran; the GPU was 3 % busy before the first request</span></div>
+          <div class="tbl-wrap"><table class="tbl tbl--nw" aria-label="Throughput and first token per case, median of 3 runs">
+                <thead><tr><th>Case<small>output · clients</small></th><th class="r">Per stream<small>tok/s</small></th><th class="r">Total<small>tok/s</small></th><th class="bm-bar p2" aria-label="Total as a bar"></th><th class="r">First token<small>p50 · s</small></th><th class="r">First token<small>p95 · s</small></th><th class="r">Errors<small>failed</small></th></tr></thead>
+                <tbody>
+                  <tr><td>256 tok · N = 1</td><td class="r">48.2</td><td class="r">48.2</td><td class="p2"><div class="meter"><i style="width:8%"></i></div></td><td class="r">0.16</td><td class="r">0.19</td><td class="r">0</td></tr>
+                  <tr><td>256 tok · N = 16</td><td class="r">38.3</td><td class="r">612</td><td class="p2"><div class="meter"><i style="width:98%"></i></div></td><td class="r">0.44</td><td class="r">0.84</td><td class="r">0</td></tr>
+                  <tr><td>1,024 tok · N = 1</td><td class="r">49.0</td><td class="r">49.0</td><td class="p2"><div class="meter"><i style="width:8%"></i></div></td><td class="r">0.16</td><td class="r">0.20</td><td class="r">0</td></tr>
+                  <tr><td>1,024 tok · N = 16</td><td class="r">39.1</td><td class="r">626</td><td class="p2"><div class="meter"><i style="width:100%"></i></div></td><td class="r">0.45</td><td class="r">0.86</td><td class="r">0</td></tr>
+                </tbody>
+              </table></div>
+          <div class="bm-two">
+            <dl class="kv">
+              <dt>Cold long prompt</dt><dd>16,384 tokens: first token <span class="num">2.1 s</span> median <span class="muted num">(2.0 / 2.1 / 2.3)</span></dd>
+              <dt>Mixed workload</dt><dd>cold 16K prompt with N = 4 chat on top: short first token p95 <span class="num">0.61 s</span> · <span class="num">41.0 tok/s</span> per short request · long first token <span class="num">2.4 s</span></dd>
+              <dt>KV pool</dt><dd><span class="st st--ready">{i:state-ready}0 preemptions</span> · KV cache peaked at <span class="num">71 %</span></dd>
+              <dt>Shared prefix</dt><dd class="muted">not part of this workload</dd>
+              <dt>Tool calls</dt><dd class="muted">not part of this workload</dd>
+              <dt>Answers</dt><dd><span class="st st--ready">{i:state-ready}8 of 8 correct</span> · each one is under Checks</dd>
+            </dl>
+            <dl class="kv">
+                <dt>Settings</dt><dd class="mono small">MTP × 1 · PIECEWISE · seqs 16 · KV fp8</dd>
+                <dt>Speculation</dt><dd>accepted <span class="num">62 %</span> of drafted tokens during these runs</dd>
+                <dt>Protocol</dt><dd class="small">v2 suite · 1 untimed warm-up · 3 batches per level at N = 1, 16 · min_tokens = max_tokens · temperature 0, thinking off · output counted from server-reported usage</dd>
+                <dt>Thinking on</dt><dd><span class="num">8 of 8</span> correct · answer after <span class="num">6.2 s</span> (thinking <span class="num">5.1 s</span>, ~240 tokens) · <span class="num">44.1 tok/s</span></dd>
+                <dt>Prefill sweep</dt><dd class="muted">not run. A sweep lists each size here: actual tokens, cold and warm first token, pairs completed, sizes left out.</dd>
+              </dl>
+          </div>
+        </div>
+        <!-- failed run -->
+        <div class="stack grow" data-pane-of="run" data-value="failed" hidden>
+          <div class="callout callout--bad" role="status">{i:state-failed}<div class="ct">The benchmark of 28 Nov 09:12 failed on example-8b-instruct at 256 tokens, N = 8</div>
+            <div class="cb why">The model stopped answering: 8 requests timed out after 120 s and the container had exited (out of memory on node-a). No figures were saved for this run. Settings measured: no speculation · seqs 8.</div>
+            <div class="btns"><a class="btn btn--sm" href="model-logs.html">{i:logs}Log at 09:19</a><button class="btn btn--sm" data-dialog="dlg-bm-start">Run again…</button></div></div>
+          <div class="empty">{i:state-failed}<h3>No figures for this run</h3><p>Pick another run under History. A failed run cannot be compared or published.</p></div>
+        </div>
+        <!-- no runs yet -->
+        <div class="stack grow" data-pane-of="run" data-value="empty" hidden>
+          <div class="empty">{i:gauge}<h3>No benchmarks yet</h3><p>Each run is kept with the settings it measured, so you can compare before and after a change. Checks, History and Compare fill in after the first run.</p>
+            <div class="btns"><button class="btn btn--sm btn--primary" data-dialog="dlg-bm-start">{i:gauge}Run benchmark…</button></div></div>
+        </div>
+        <!-- loading: the frame stays, the parts are marked busy -->
+        <div class="stack grow" data-pane-of="run" data-value="loading" aria-busy="true" hidden>
+          <p class="small muted" style="margin:0">Reading the runs of example-8b-instruct…</p>
+          <span class="skel" style="width:30%"></span><span class="skel"></span><span class="skel" style="width:80%"></span><span class="skel"></span><span class="skel" style="width:55%"></span>
+        </div>
+        <!-- embedding result -->
+        <div class="stack grow" data-pane-of="run" data-value="embed" hidden>
+          <div class="row row--wrap"><span class="st st--ready">{i:state-ready}Completed</span><span class="st st--busy">{i:warning}Noise unknown</span>
+            <span class="small muted">example-embed-small · 7 Dec 16:30 · Embeddings · no GPU telemetry on node-b GPU 0, so requests from other clients may have gone unseen</span></div>
+          <div class="stack">
+            <div class="tbl-wrap"><table class="tbl tbl--nw" aria-label="Embedding throughput and latency per level, median of 3 runs">
+              <thead><tr><th>Clients</th><th class="r">Input<small>tok/s</small></th><th class="bm-bar p2" aria-label="Input as a bar"></th><th class="r">Requests<small>per s</small></th><th class="r">Latency p50<small>ms</small></th><th class="r">Latency p95<small>ms</small></th></tr></thead>
+              <tbody>
+                <tr><td>N = 1</td><td class="r">1,820</td><td class="p2"><div class="meter"><i style="width:19%"></i></div></td><td class="r">4.6</td><td class="r">212</td><td class="r">240</td></tr>
+                <tr><td>N = 16</td><td class="r">9,400</td><td class="p2"><div class="meter"><i style="width:100%"></i></div></td><td class="r">23.5</td><td class="r">640</td><td class="r">910</td></tr>
+                <tr><td>N = 32 (noisy)</td><td class="r">9,150</td><td class="p2"><div class="meter"><i style="width:97%"></i></div></td><td class="r">22.9</td><td class="r">1,310</td><td class="r">1,880</td></tr>
+              </tbody>
+            </table></div>
+            <dl class="kv">
+              <dt>Inputs</dt><dd><span class="num">8</span> per request (mixed lengths, unique per run)</dd>
+              <dt>Vectors</dt><dd><span class="st st--ready">{i:state-ready}Valid</span> · 768 dimensions, finite, normalized. "Invalid" is shown here with the reason.</dd>
+              <dt>Legend</dt><dd class="small muted">N = concurrent /v1/embeddings requests, each a batch of mixed-length inputs · input tok/s = prompt tokens embedded per second · p50 median, p95 slowest 5 %</dd>
+            </dl>
+          </div>
+        </div>
+        <!-- reranker result -->
+        <div class="stack grow" data-pane-of="run" data-value="rerank" hidden>
+          <div class="row row--wrap"><span class="st st--ready">{i:state-ready}Completed</span><span class="small muted">a reranker · 3 of 3 measured requests returned a valid ranking · mean reciprocal rank 0.83</span></div>
+          <div class="tbl-wrap"><table class="tbl" aria-label="Reranking trials">
+            <thead><tr><th>Query</th><th class="r">Latency<small>ms</small></th><th class="r">Rank of the relevant document</th></tr></thead>
+            <tbody>
+              <tr><td>How do I reset a forgotten password?</td><td class="r">84</td><td class="r">1</td></tr>
+              <tr><td>Which plan includes offline access?</td><td class="r">91</td><td class="r">1</td></tr>
+              <tr><td>What is the refund window for annual plans?</td><td class="r">88</td><td class="r">2</td></tr>
+            </tbody>
+          </table></div>
+          <p class="small muted" style="margin:0">A query whose request failed shows the failure in the rank column.</p>
+        </div>
+      </div>
+
+      <!-- CHECKS -->
+      <div class="cb" data-pane-of="bt" data-value="checks" hidden>
+        <div class="bm-two">
+          <div class="tbl-wrap"><table class="tbl" aria-label="Objective answers of the run of 9 Dec 21:40">
+            <thead><tr><th>Question</th><th>Expected</th><th>Got</th><th>Verdict</th></tr></thead>
+            <tbody>
+              <tr><td>What is 17 × 23?</td><td class="mono">391</td><td class="mono">391</td><td><span class="st st--ready">{i:state-ready}Right</span></td></tr>
+              <tr><td>Capital of Australia?</td><td class="mono">Canberra</td><td class="mono">Canberra</td><td><span class="st st--ready">{i:state-ready}Right</span></td></tr>
+              <tr><td>Days in a leap year?</td><td class="mono">366</td><td class="mono">366</td><td><span class="st st--ready">{i:state-ready}Right</span></td></tr>
+              <tr><td>Chemical symbol of sodium?</td><td class="mono">Na</td><td class="mono">Na</td><td><span class="st st--ready">{i:state-ready}Right</span></td></tr>
+              <tr><td>Square root of 144?</td><td class="mono">12</td><td class="mono">12</td><td><span class="st st--ready">{i:state-ready}Right</span></td></tr>
+              <tr><td>Planet closest to the Sun?</td><td class="mono">Mercury</td><td class="mono">Mercury</td><td><span class="st st--ready">{i:state-ready}Right</span></td></tr>
+              <tr><td>Bits in a byte?</td><td class="mono">8</td><td class="mono">8</td><td><span class="st st--ready">{i:state-ready}Right</span></td></tr>
+              <tr><td>5 in binary?</td><td class="mono">101</td><td class="mono">101</td><td><span class="st st--ready">{i:state-ready}Right</span></td></tr>
+            </tbody>
+          </table></div>
+          <div class="stack">
+            <h3 class="h3">Tool calls</h3>
+            <p class="muted" style="margin:0">Not part of Interactive chat. An Agents &amp; tools run lists each call here as Valid or Invalid with the call and the schema rule it broke. The Classic suite lists its one call.</p>
+            <h3 class="h3">How to read it</h3>
+            <p class="small muted" style="margin:0">A wrong answer shows what the model returned, or "(empty)". Fewer correct answers than the baseline, or a broken tool call, rejects a tuning candidate.</p>
+            <p class="small muted" style="margin:0">Answers with thinking on are counted in Result; every other figure was measured with thinking off.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- HISTORY -->
+      <div class="cb cb--flush bm-also" data-pane-of="bt" data-value="history" hidden>
+        <h3 class="h3 bm-wide-h">History · 12 runs, newest first</h3>
+        <table class="tbl tbl--nw" aria-label="Past benchmark runs of example-8b-instruct">
+          <thead><tr><th class="min" aria-label="Compare"></th><th>When<small>workload · settings measured</small></th><th class="r">1 client<small>tok/s</small></th><th class="r">16 clients<small>total tok/s</small></th><th class="r">First token<small>p95 s, N = 16</small></th><th class="r p2">Answers<small>correct</small></th><th>State<small>and noise</small></th></tr></thead>
+          <tbody>
+            <tr class="sel"><td><input type="checkbox" checked aria-label="Compare the run of 9 Dec 21:40"></td><td><a class="name" href="#" data-toast="Result shows the run of 9 Dec 21:40.">9 Dec 21:40</a><span class="sub">Interactive chat · MTP × 1 · seqs 16 · KV fp8</span></td><td class="r">48.2</td><td class="r">612</td><td class="r">0.84</td><td class="r p2">8 of 8</td><td><span class="st st--ready">{i:state-ready}Completed</span><span class="sub"><span class="st st--ready">{i:state-ready}Quiet</span></span></td></tr>
+            <tr><td><input type="checkbox" checked aria-label="Compare the run of 2 Dec 10:05"></td><td><a class="name" href="#" data-toast="Result shows the run of 2 Dec 10:05. Focus moved to Result.">2 Dec 10:05</a> <span class="tag tag--on">Published</span> <button class="btn btn--sm" type="button" data-dialog="dlg-bm-withdraw">Withdraw…</button><span class="sub">Interactive chat · no speculation · seqs 16 · KV fp8</span></td><td class="r">39.6</td><td class="r">571</td><td class="r">0.80</td><td class="r p2">8 of 8</td><td><span class="st st--ready">{i:state-ready}Completed</span><span class="sub"><span class="st st--ready">{i:state-ready}Quiet</span></span></td></tr>
+            <tr><td><input type="checkbox" disabled aria-describedby="why-bm-two" aria-label="Compare the run of 1 Dec 18:20"></td><td><a class="name" href="#" data-toast="Result shows the run of 1 Dec 18:20.">1 Dec 18:20</a><span class="sub">Agents &amp; tools · no speculation · seqs 16 · KV auto</span></td><td class="r">39.1</td><td class="r">540</td><td class="r">0.92</td><td class="r p2">7 of 8</td><td><span class="st st--ready">{i:state-ready}Completed</span><span class="sub"><span class="st st--busy">{i:warning}Noisy</span></span></td></tr>
+            <tr class="bad"><td><input type="checkbox" disabled aria-describedby="why-bm-f1" aria-label="Compare the run of 28 Nov 09:12"></td><td><a class="name" href="#" data-toast="Result shows why the run of 28 Nov 09:12 failed.">28 Nov 09:12</a><span class="sub" id="why-bm-f1">Classic suite · no speculation · seqs 8 · no figures to compare</span></td><td class="r">—</td><td class="r">—</td><td class="r">—</td><td class="r p2">—</td><td><span class="st st--failed">{i:state-failed}Failed</span></td></tr>
+            <tr><td><input type="checkbox" disabled aria-describedby="why-bm-two" aria-label="Compare the run of 27 Nov 20:31"></td><td><a class="name" href="#" data-toast="Result shows the run of 27 Nov 20:31.">27 Nov 20:31</a><span class="sub">Classic suite · no speculation · seqs 8 · KV auto</span></td><td class="r">38.8</td><td class="r">402</td><td class="r">1.10</td><td class="r p2">8 of 8</td><td><span class="st st--ready">{i:state-ready}Completed</span><span class="sub"><span class="st st--ready">{i:state-ready}Quiet</span></span></td></tr>
+            <tr><td><input type="checkbox" disabled aria-describedby="why-bm-two" aria-label="Compare the run of 25 Nov 11:02"></td><td><a class="name" href="#" data-toast="Result shows the run of 25 Nov 11:02.">25 Nov 11:02</a><span class="sub">Long documents · no speculation · seqs 8 · KV auto</span></td><td class="r">38.5</td><td class="r">398</td><td class="r">1.14</td><td class="r p2">8 of 8</td><td><span class="st st--ready">{i:state-ready}Completed</span><span class="sub"><span class="st st--busy">{i:warning}Noise unknown</span></span></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- COMPARE -->
+      <div class="cb" data-pane-of="bt" data-value="compare" hidden>
+        <p style="margin:0"><b>Settings changed:</b> <span class="mono small">speculative: none → MTP × 1</span>. Same hardware (node-a, NVIDIA GB10), both runs Quiet. <span class="muted">Runs on different hardware get a warning that the numbers are not comparable; a Noisy run warns that small differences may be noise.</span></p>
+        <div class="tbl-wrap"><table class="tbl tbl--nw" aria-label="Run A compared with run B">
+          <thead><tr><th>Metric</th><th class="r">A<small>2 Dec 10:05</small></th><th class="r">B<small>9 Dec 21:40</small></th><th class="r">Change<small>B against A</small></th><th>Verdict</th></tr></thead>
+          <tbody>
+            <tr><td>256 tok · N = 1, per stream <span class="muted small">tok/s</span></td><td class="r">39.6</td><td class="r">48.2</td><td class="r">+22 %</td><td><span class="st st--ready">{i:state-ready}Better</span></td></tr>
+            <tr><td>256 tok · N = 16, total <span class="muted small">tok/s</span></td><td class="r">571</td><td class="r">612</td><td class="r">+7 %</td><td><span class="st st--ready">{i:state-ready}Better</span></td></tr>
+            <tr><td>1,024 tok · N = 1, per stream <span class="muted small">tok/s</span></td><td class="r">40.1</td><td class="r">49.0</td><td class="r">+22 %</td><td><span class="st st--ready">{i:state-ready}Better</span></td></tr>
+            <tr><td>1,024 tok · N = 16, total <span class="muted small">tok/s</span></td><td class="r">583</td><td class="r">626</td><td class="r">+7 %</td><td><span class="st st--ready">{i:state-ready}Better</span></td></tr>
+            <tr><td>Cold 16K prompt, first token <span class="muted small">s</span></td><td class="r">2.0</td><td class="r">2.1</td><td class="r">+5 %</td><td><span class="st st--failed">{i:state-failed}Worse</span></td></tr>
+            <tr><td>Short first token p95 under a long request <span class="muted small">s</span></td><td class="r">0.61</td><td class="r">0.61</td><td class="r">0 %</td><td><span class="st st--idle">{i:state-stopped}Same</span></td></tr>
+            <tr><td>First token p50 at N = 1 <span class="muted small">s</span></td><td class="r">0.15</td><td class="r">0.16</td><td class="r">+7 %</td><td><span class="st st--failed">{i:state-failed}Worse</span></td></tr>
+            <tr><td>First token p95 at N = 16 <span class="muted small">s</span></td><td class="r">0.80</td><td class="r">0.84</td><td class="r">+5 %</td><td><span class="st st--failed">{i:state-failed}Worse</span></td></tr>
+            <tr><td>Objective answers <span class="muted small">correct of 8</span></td><td class="r">8</td><td class="r">8</td><td class="r">0 %</td><td><span class="st st--idle">{i:state-stopped}Same</span></td></tr>
+          </tbody>
+        </table></div>
+      </div>
+
+      <div class="cf">
+        <span data-pane-of="bt" data-value="result">N = concurrent streaming requests · per stream: what one client sees · total: all of them · p50 median, p95 slowest 5 %.</span>
+        <span data-pane-of="bt" data-value="checks" hidden>Correct answers out of 8 questions with known answers.</span>
+        <span data-pane-of="bt" data-value="history" hidden><span class="why-off" id="why-bm-two">Two runs are ticked for Compare: untick one to pick another.</span> A date opens that run in Result, where Publish is.</span>
+        <span data-pane-of="bt" data-value="compare" hidden>Same: within ±1 %. For first-token times lower is better. With fewer than two runs ticked this part says "Tick two runs in History".</span>
+        <div class="pager" data-pane-of="bt" data-value="history" hidden><span>1–6 of 12</span><label>Rows <select class="input" aria-label="Rows per page"><option>6</option><option>12</option><option>25</option></select></label><button class="btn btn--sm btn--icon" type="button" aria-label="Next page" data-toast="Runs 7–12 of 12.">{i:chevron-right}</button></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- NOT FOUND -->
+  <div class="g g--fill bm-body" data-pane-of="mst" data-value="notfound" hidden>
+    <section class="card s12" aria-label="Model not found">
+      <div class="cb"><div class="empty">{i:search}<h3>No model called "example-8b"</h3><p>It may have been deleted. Pick a model from the list.</p>
+        <div class="btns"><a class="btn btn--primary" href="serve.html">Go to Models</a><a class="btn" href="benchmark-library.html">Results library</a></div></div></div>
+    </section>
+  </div>
+
+  <div class="aid bm-a2"><b>Review aid · model</b>
+    <div class="seg" data-seg="mst" role="group" aria-label="Model and job state">
+      <button data-pane="ready" aria-pressed="true">Ready</button><button data-pane="job">Benchmarking</button><button data-pane="stalled">Other job</button><button data-pane="stopped">Stopped</button><button data-pane="notfound">Not found</button>
+    </div></div>
+
+  <dialog class="dlg" id="dlg-bm-start" aria-labelledby="dlg-bm-start-t">
+    <header><h2 id="dlg-bm-start-t">Benchmark example-8b-instruct?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+    <div class="db">
+      <p>Measures the current settings (<span class="mono small">MTP × 1 · graphs PIECEWISE · seqs 16 · KV fp8</span>) without restarting the model, with the <b>Interactive chat</b> workload. About 7 min.</p>
+      <div class="callout callout--warn">{i:pause}<div class="ct">Pauses node-a for about 7 min</div><div class="cb why">External API calls to example-8b-instruct, example-coder-30b and example-planner-3b are refused with 503 until it finishes, except models set to keep serving during jobs. node-b and node-c keep serving; the admin UI keeps working. Without node-scoped pauses this reads "External API calls will be refused with 503 until it finishes".</div></div>
+      <div class="aid"><b>Review aid · GPU check</b><div class="seg" data-seg="gpu" role="group" aria-label="GPU idle check"><button data-pane="idle" aria-pressed="true">Idle</button><button data-pane="checking">Checking</button><button data-pane="busy">Busy</button><button data-pane="none">No telemetry</button></div></div>
+      <div class="fitcheck ok" data-pane-of="gpu" data-value="idle">{i:state-ready}<span><b>GPU idle:</b> 3 % over 5 seconds on node-a.</span></div>
+      <div class="fitcheck warn" role="status" data-pane-of="gpu" data-value="checking" hidden>{i:state-starting}<span><b>Checking that the GPU of node-a is idle (5 seconds)…</b> <span class="why-off" id="why-bm-chk">Run benchmark turns on when the check ends.</span></span></div>
+      <div class="callout callout--warn" role="alert" data-pane-of="gpu" data-value="busy" hidden>{i:warning}<div class="ct">Other GPU work is active on node-a</div><div class="cb why">The GPU is 37 % busy with work outside MirbadLLM. The result will be marked Noisy. Stop that work on the Services page of node-a first, or run anyway.</div><div class="btns"><a class="btn btn--sm" href="services.html?node=node-a">Services of node-a</a></div></div>
+      <div class="fitcheck warn" data-pane-of="gpu" data-value="none" hidden>{i:info}<span>No GPU telemetry on node-a, so the idle check was skipped.</span></div>
+    </div>
+    <footer><span class="left">A refused start is reported in this window and it stays open.</span><button class="btn" data-close>Cancel</button>
+      <span data-pane-of="gpu" data-value="idle none"><button class="btn btn--primary" data-toast="Benchmark of example-8b-instruct started. node-a is paused for about 7 min; this page shows the progress.">Run benchmark</button></span>
+      <span data-pane-of="gpu" data-value="checking" hidden><button class="btn btn--primary" disabled aria-describedby="why-bm-chk">Run benchmark</button></span>
+      <span data-pane-of="gpu" data-value="busy" hidden><button class="btn btn--primary" data-toast="Benchmark of example-8b-instruct started. The result will be marked Noisy." data-toast-kind="warn">Run anyway, marked Noisy</button></span></footer>
+  </dialog>
+
+  <dialog class="dlg" id="dlg-bm-cancel" aria-labelledby="dlg-bm-cancel-t">
+    <header><h2 id="dlg-bm-cancel-t">Cancel the benchmark of example-8b-instruct?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+    <div class="db">
+      <p>The run stops at step 6 of 11 and the pause on node-a ends: its models answer again. example-8b-instruct keeps running with its settings; nothing restarts.</p>
+      <p class="muted small">The button reads "Cancelling…" and is off until the run has stopped. This cancels the benchmark on this model only. A tuning run or a job on another node is not touched; a tuning run is cancelled from the model's Tune page.</p>
+    </div>
+    <footer><button class="btn" data-close>Keep it running</button><button class="btn btn--confirm-danger" data-toast="Cancelling the benchmark of example-8b-instruct… Cancelled. node-a serves again." data-toast-kind="warn">Cancel benchmark</button></footer>
+  </dialog>
+
+  <dialog class="dlg" id="dlg-bm-publish" aria-labelledby="dlg-bm-publish-t">
+    <header><h2 id="dlg-bm-publish-t">Publish the run of 9 Dec 21:40 to Model Almanac?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+    <div class="db">
+      <p>These fields become <b>visible to everyone</b> on Model Almanac: the model and its repository, the hardware (node-a, NVIDIA GB10), the settings measured and every figure of this run. Nothing else leaves this installation.</p>
+      <div class="codebox"><pre class="log" tabindex="0" aria-label="Public snapshot JSON">{ "model": "owner/Example-8B-Instruct", "runtime": "vLLM 0.11.2",
+  "hardware": "NVIDIA GB10", "workload": "InteractiveChat",
+  "levels": [ { "outputTokens": 256, "n": 1, "tokS": 48.2 }, … ] }</pre><button class="btn btn--sm" data-copy>Copy</button></div>
+      <p class="muted small">You can withdraw it later; the public link then stops working. With no publisher credential on this installation, Publish is off and this line says "Pair this installation under Publishing first".</p>
+    </div>
+    <footer><a class="left" href="almanac.html">Publishing settings</a><button class="btn" data-close>Cancel</button><button class="btn btn--primary" data-toast="Published the run of 9 Dec 21:40. Its public link is listed under Saved runs.">Publish to Model Almanac</button></footer>
+  </dialog>
+
+  <dialog class="dlg" id="dlg-bm-withdraw" aria-labelledby="dlg-bm-withdraw-t">
+    <header><h2 id="dlg-bm-withdraw-t">Withdraw the published run of 2 Dec 10:05?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+    <div class="db">
+      <p>Its public link on Model Almanac stops working for everyone. The run and its figures stay here. A withdrawal cannot be undone; you can publish the run again as a new record.</p>
+    </div>
+    <footer><button class="btn" data-close>Keep it public</button><button class="btn btn--confirm-danger" data-toast="Publication of the run of 2 Dec 10:05 withdrawn.">Withdraw publication</button></footer>
+  </dialog>
+
+  <div class="annos">
+    <p class="anno"><b>FROM B</b> B stacked five panels under a 380 px model list (2,251 px at 1366). C puts the start form beside one Runs card whose four parts (Result, Checks, History, Compare) are one click each with their counts in view, so the page is one window. B drew the form and the running panel side by side; here the running panel takes the form's place, as in the product. B's result mixed workloads (an Interactive chat run with tool calls, a shared prefix and N = 4 and 8 levels); C shows what that workload measures (256 and 1,024 output tokens at N = 1 and 16, one cold 16K prompt, the mixed workload) and says which checks are not part of it. Added states B lacks: another job holding the node, model stopped, failed run with its cause, no runs yet, embedding model, reranker, loading, not found, GPU check busy, checking and no telemetry. The bar chart is a column of the table, so each total appears once.</p>
+    <p class="anno"><b>FIXES</b> MB-01, D-23 the only Cancel on this page cancels this benchmark and asks first. MB-02 every measurement has a column at 1366 and 1920; on a phone the bar, Answers and Noise columns of History fold and stay on the run's Result. MB-03 the running panel and the start dialog name the paused node and the models that answer 503. MB-04 same card, table and state words as the job screens. BT-05 the served name everywhere a person reads it. BT-11 Publish and Withdraw open a dialog that states what becomes public and that a withdrawal cannot be undone. NAV-04 Scenario results and Saved runs for this model are in the Runs header; Run a scenario suite is on the start form. D-02 the Services link in the GPU check carries the node. XC-03, XC-06 confirmations and reasons beside every control that is off. CC-04 the running panel is a live region.</p>
+  </div>
+</div>

@@ -1,0 +1,141 @@
+<!-- page: Evaluate | evaluate | home | app | -->
+<style>
+  /* layout only: fixed shares for the wide columns of the model table; list rows of the "Needs you" card */
+  .ev-models .c-model { width: 14%; } .ev-models .c-bench { width: 15%; } .ev-models .c-tune { width: 15%; } .ev-models .c-job { width: 17%; }
+  .ev-models td { vertical-align: top; }
+  .ev-need { display: grid; grid-template-columns: 18px minmax(0, 1fr) max-content; gap: 8px; align-items: start; }
+  .ev-need > .btn { align-self: center; }
+  .ev-need .small { display: block; }
+  /* a tall, wide window has room for the latest finished jobs under the running one */
+  .card > .cb.ev-wide { display: none; }
+  @media (min-width: 1700px) and (min-height: 900px) { .card > .cb.ev-wide:not([hidden]) { display: block; flex: 0 0 auto; } .ev-wide > .h3 { padding: 4px 12px; } }
+</style>
+<div class="page">
+  <div class="pagehead">
+    <h1>Evaluate</h1>
+    <span class="stamp" data-pane-of="st" data-value="normal quiet empty loading">6 models · 23 jobs · read 2 s ago</span>
+    <span class="stamp" role="alert" data-pane-of="st" data-value="error" hidden><span class="bad-t">{i:wifi-off}</span> not read · reading from 14:21:07, 2 min old</span>
+    <div class="aid"><b>Review aid · state</b>
+      <div class="seg" data-seg="st" role="group" aria-label="Screen state">
+        <button data-pane="normal" aria-pressed="true">Normal</button><button data-pane="quiet">Nothing open</button><button data-pane="empty">First use</button><button data-pane="loading">Loading</button><button data-pane="error">Not read</button>
+      </div></div>
+    <div class="btns">
+      <span data-pane-of="st" data-value="error" hidden><button class="btn" type="button" data-toast="Reading again… Read. The stamp is back to 0 s.">{i:refresh}Read again</button></span>
+      <a class="btn" href="scenarios.html">{i:edit}New scenario</a>
+      <a class="btn btn--primary" href="job-runner.html">{i:play}Run a suite</a>
+    </div>
+  </div>
+
+  <div class="g g--fill">
+    <!-- RUNNING NOW -->
+    <section class="card s5" aria-label="Running now">
+      <div class="ch"><h2>Running now</h2><span class="count warn" data-pane-of="st" data-value="normal error">1</span><span class="count" data-pane-of="st" data-value="quiet empty" hidden>0</span>
+        <div class="btns"><span data-pane-of="st" data-value="normal error"><a class="btn btn--sm" href="evidence.html">Open job</a></span><a class="btn btn--sm" href="evidence.html#p-history">All 23 jobs</a></div></div>
+      <div class="cb" role="status" aria-live="polite" data-pane-of="st" data-value="normal error">
+        <div class="row row--wrap"><a class="name" href="evidence.html">Invoice suite · 10 Dec 14:05</a><span class="st st--busy">{i:state-starting}Running</span><span class="small muted">7 of 15 trials · about 9 min left</span></div>
+        <div class="progress" role="progressbar" aria-label="Trials done" aria-valuemin="0" aria-valuemax="15" aria-valuenow="7" aria-valuetext="7 of 15 trials"><i style="width:47%"></i></div>
+        <div class="tbl-wrap"><table class="tbl tbl--nw" aria-label="Deployments of the running job">
+          <thead><tr><th>Deployment</th><th class="p2">Node</th><th>Trials</th><th class="r" aria-label="Median tokens per second">tok/s</th></tr></thead>
+          <tbody>
+            <tr><td><a href="model.html">example-8b-instruct</a></td><td class="p2">node-a</td><td><span class="st st--ready">{i:state-ready}6 of 6 done</span></td><td class="r">47.9</td></tr>
+            <tr><td><a href="model.html">example-coder-30b</a></td><td class="p2">node-a</td><td><span class="st st--busy">{i:state-starting}4K·2 running</span> <span class="small muted">1 of 6 done</span></td><td class="r">38.5</td></tr>
+            <tr><td><a href="model.html">example-4b-mlx</a></td><td class="p2">node-c</td><td><span class="st st--idle">{i:clock}3 queued</span> <span class="small muted">8K is skipped</span></td><td class="r">—</td></tr>
+          </tbody>
+        </table></div>
+      </div>
+      <div class="cb" data-pane-of="st" data-value="quiet empty" hidden>
+        <div class="empty">{i:play}<h3>No job is running</h3><p><span data-pane-of="st" data-value="quiet">Last: <a href="evidence.html#p-history">Invoice suite · 6 Dec 09:30</a>, Completed, serving restored. </span>Run a suite, at the top right, starts the next one.</p></div>
+      </div>
+      <div class="cb" aria-busy="true" data-pane-of="st" data-value="loading" hidden>
+        <p class="small muted" style="margin:0">Reading the jobs…</p><span class="skel" style="width:60%"></span><span class="skel"></span><span class="skel" style="width:80%"></span>
+      </div>
+      <div class="cb cb--flush ev-wide" data-pane-of="st" data-value="normal quiet error">
+        <h3 class="h3">Latest jobs</h3>
+        <table class="tbl" aria-label="Latest scenario jobs">
+          <thead><tr><th>Job</th><th>State</th><th>Serving restoration</th><th class="r">Trials</th></tr></thead>
+          <tbody>
+            <tr class="bad" data-pane-of="st" data-value="normal error"><td><a class="name" href="evidence-failed.html">Game build suite · 9 Dec 13:00</a></td><td><span class="st st--failed">{i:state-failed}Failed</span></td><td><span class="st st--failed">{i:state-failed}Needs recovery</span></td><td class="r">7 of 15</td></tr>
+            <tr><td><a class="name" href="evidence.html#p-history">Invoice suite · 6 Dec 09:30</a></td><td><span class="st st--ready">{i:state-ready}Completed</span></td><td><span class="st st--ready">{i:state-ready}Restored</span></td><td class="r">12 of 12</td></tr>
+            <tr><td><a class="name" href="evidence.html#p-history">Technical baseline · 4 Dec 18:15</a></td><td><span class="st st--ready">{i:state-ready}Completed</span></td><td><span class="st st--idle">{i:state-stopped}Not needed</span></td><td class="r">baseline only</td></tr>
+            <tr><td><a class="name" href="evidence.html#p-history">Invoice suite · 2 Dec 10:40</a></td><td><span class="st st--idle">{i:state-stopped}Cancelled</span></td><td><span class="st st--ready">{i:state-ready}Restored</span></td><td class="r">4 of 12</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- NEEDS YOU -->
+    <section class="card s7" aria-label="Needs you">
+      <div class="ch"><h2>Needs you</h2><span class="count bad" data-pane-of="st" data-value="normal error">4</span><span class="count" data-pane-of="st" data-value="quiet empty" hidden>0</span>
+        <span class="note" data-pane-of="st" data-value="normal">each condition by its name, most urgent first</span><span class="note" data-pane-of="st" data-value="error" hidden>as of 14:21:07: the job store did not answer within 5 s</span></div>
+      <div class="cb" data-pane-of="st" data-value="normal error">
+        <div class="ev-need">
+          <span class="bad-t">{i:state-failed}</span><span><b>node-a needs recovery</b> after <a href="evidence-failed.html">Game build suite · 9 Dec 13:00</a><span class="small muted">example-planner-3b did not return to Ready within 300 s. No new job can start on node-a.</span></span><a class="btn btn--sm btn--primary" href="evidence-failed.html#recover">Recover</a>
+          <span class="bad-t">{i:state-failed}</span><span><b>Game build suite failed</b> at trial 4K·2 on example-coder-30b<span class="small muted">Request timed out after 600 s. 7 of 15 trials done, 1 failed, 7 not reached.</span></span><a class="btn btn--sm" href="evidence-failed.html">Open job</a>
+          <span class="bad-t">{i:state-failed}</span><span><b>Latest benchmark failed</b> on example-vision-12b, 8 Dec 19:20<span class="small muted">It stopped answering at N = 4. The model is Failed now: CUDA out of memory on GPU 1.</span></span><a class="btn btn--sm" href="model-failed.html">Open model</a>
+          <span class="warn-t">{i:trophy}</span><span><b>Tuning winner not applied</b> on example-8b-instruct<span class="small muted">MTP × 2 scored +7.4 % for Interactive chat, 9 Dec 22:10. The model runs the baseline.</span></span><a class="btn btn--sm" href="model-tune.html#results">Review</a>
+        </div>
+      </div>
+      <div class="cb" data-pane-of="st" data-value="quiet empty" hidden>
+        <div class="empty">{i:state-ready}<h3>Nothing needs you</h3><p>A failed job, a node waiting for recovery, a failed benchmark or a tuning winner not yet applied is listed here.</p></div>
+      </div>
+      <div class="cb" aria-busy="true" data-pane-of="st" data-value="loading" hidden>
+        <span class="skel"></span><span class="skel" style="width:70%"></span><span class="skel" style="width:85%"></span>
+      </div>
+    </section>
+
+    <!-- EVERY MODEL -->
+    <section class="card s12 ev-models" aria-label="Every model, latest attempt of each kind">
+      <div class="ch"><h2>Every model</h2><span class="note">the latest attempt of each kind, also when it failed · not measured yet: example-planner-3b, example-4b-mlx</span>
+        <div class="btns"><a class="btn btn--sm" href="benchmark-library.html">Results library</a><a class="btn btn--sm" href="saved-runs.html">Saved runs</a></div></div>
+      <div class="cb cb--flush" data-pane-of="st" data-value="normal quiet error">
+        <table class="tbl" aria-label="Latest benchmark, tuning run and scenario job of every model">
+          <thead><tr><th class="c-model">Model<small>node · runtime</small></th><th>State</th><th class="c-bench">Benchmark<small>latest attempt</small></th><th class="r">1 client<small>tok/s</small></th><th class="r">16 clients<small>total tok/s</small></th><th class="r p2">First token<small>p95 s, N = 16</small></th><th class="c-tune">Tuning<small>latest attempt</small></th><th class="c-job p2">Scenario job<small>latest with this model</small></th><th>Every result</th></tr></thead>
+          <tbody>
+            <tr><td><a class="name" href="model.html">example-8b-instruct</a><span class="sub">node-a · vLLM</span></td><td><span class="st st--ready">{i:state-ready}Ready</span></td>
+              <td><a href="model-benchmark.html">9 Dec 21:40</a> <span class="st st--ready">{i:state-ready}Completed</span><span class="sub">Interactive chat · Quiet</span></td><td class="r">48.2</td><td class="r">612</td><td class="r p2">0.84</td>
+              <td><a href="model-tune.html#results">9 Dec 22:10</a> <span class="st st--ready">{i:state-ready}Completed</span><span class="sub">MTP × 2, +7.4 % · <b>not applied</b></span></td>
+              <td class="p2"><a href="evidence.html">Invoice · 10 Dec</a> <span class="st st--busy">{i:state-starting}Running</span><span class="sub">6 of 6 trials done here</span></td>
+              <td class="small"><a href="model-benchmark.html">12 benchmarks</a> · <a href="model-tune.html">5 tunings</a> · <a href="evidence.html?model=example-8b#p-history">4 jobs</a></td></tr>
+            <tr><td><a class="name" href="model.html">example-coder-30b</a><span class="sub">node-a · vLLM</span></td><td><span class="st st--ready">{i:state-ready}Ready</span></td>
+              <td><a href="model-benchmark.html">8 Dec 10:12</a> <span class="st st--ready">{i:state-ready}Completed</span><span class="sub">Agents &amp; tools · Noisy</span></td><td class="r">61.7</td><td class="r">540</td><td class="r p2">1.12</td>
+              <td><a href="model-tune.html#results">8 Dec 11:05</a> <span class="st st--ready">{i:state-ready}Completed</span><span class="sub">baseline stayed best</span></td>
+              <td class="p2"><a href="evidence.html">Invoice · 10 Dec</a> <span class="st st--busy">{i:state-starting}Running</span><span class="sub">before: <a href="evidence-failed.html">Game build 9 Dec</a>, Failed</span></td>
+              <td class="small"><a href="model-benchmark.html">9 benchmarks</a> · <a href="model-tune.html">2 tunings</a> · <a href="evidence.html?model=coder-30b#p-history">4 jobs</a></td></tr>
+            <tr><td><a class="name" href="model.html">example-planner-3b</a><span class="sub">node-a · SGLang</span></td><td><span class="st st--busy">{i:state-starting}Starting 1:42</span></td>
+              <td class="muted">never<span class="sub">needs the model Ready</span></td><td class="r">—</td><td class="r">—</td><td class="r p2">—</td>
+              <td class="muted">never</td>
+              <td class="p2 muted">never tested<span class="sub">not restored after <a href="evidence-failed.html#recover">Game build</a></span></td>
+              <td class="small muted">no results yet</td></tr>
+            <tr><td><a class="name" href="model.html">example-embed-small</a><span class="sub">node-b GPU 0 · llama.cpp</span></td><td><span class="st st--ready">{i:state-ready}Ready</span></td>
+              <td><a href="model-benchmark.html">7 Dec 16:30</a> <span class="st st--ready">{i:state-ready}Completed</span><span class="sub">Embeddings · Noise unknown</span></td><td class="r">1,820<span class="sub">input</span></td><td class="r">9,400<span class="sub">input</span></td><td class="r p2">0.91<span class="sub">latency</span></td>
+              <td class="muted">never</td>
+              <td class="p2 muted">none<span class="sub">needs a generating model</span></td>
+              <td class="small"><a href="model-benchmark.html">3 benchmarks</a></td></tr>
+            <tr class="bad"><td><a class="name" href="model-failed.html">example-vision-12b</a><span class="sub">node-b GPU 1 · llama.cpp</span></td><td><span class="st st--failed">{i:state-failed}Failed</span></td>
+              <td><a href="model-benchmark.html">8 Dec 19:20</a> <span class="st st--failed">{i:state-failed}Failed</span><span class="sub">stopped answering at N = 4</span></td><td class="r muted">29.4<span class="sub">5 Dec</span></td><td class="r muted">88<span class="sub">5 Dec</span></td><td class="r p2 muted">2.40<span class="sub">5 Dec</span></td>
+              <td class="muted">never</td>
+              <td class="p2"><a href="evidence.html#p-history">Invoice · 2 Dec</a> <span class="st st--idle">{i:state-stopped}Cancelled</span><span class="sub">2 of 6 trials done here</span></td>
+              <td class="small"><a href="model-benchmark.html">4 benchmarks</a> · <a href="evidence.html?model=vision-12b#p-history">1 job</a></td></tr>
+            <tr><td><a class="name" href="model.html">example-4b-mlx</a><span class="sub">node-c · MLX</span></td><td><span class="st st--idle">{i:state-stopped}Stopped</span></td>
+              <td class="muted">never<span class="sub">needs the model Ready</span></td><td class="r">—</td><td class="r">—</td><td class="r p2">—</td>
+              <td class="muted">never<span class="sub">can start from Stopped</span></td>
+              <td class="p2"><a href="evidence.html">Invoice · 10 Dec</a> <span class="st st--idle">{i:clock}Queued</span><span class="sub">before: <a href="evidence-failed.html">Game build 9 Dec</a>, 3 of 3</span></td>
+              <td class="small"><a href="evidence.html?model=chat-4b-mlx#p-history">2 jobs</a></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="cb" data-pane-of="st" data-value="empty" hidden>
+        <div class="empty">{i:gauge}<h3>No model has been measured yet</h3><p>A benchmark measures a Ready model with a fixed workload and takes about 7 min. Start one from a model's Benchmark page, or run a suite on several models.</p>
+          <div class="btns"><a class="btn btn--sm btn--primary" href="model-benchmark.html">{i:gauge}Benchmark example-8b-instruct</a><a class="btn btn--sm" href="serve.html">Pick another model</a></div></div>
+      </div>
+      <div class="cb" aria-busy="true" data-pane-of="st" data-value="loading" hidden>
+        <p class="small muted" style="margin:0">Reading the latest results of 6 models…</p><span class="skel"></span><span class="skel" style="width:85%"></span><span class="skel"></span><span class="skel" style="width:70%"></span><span class="skel"></span><span class="skel" style="width:90%"></span>
+      </div>
+    </section>
+  </div>
+
+  <div class="annos">
+    <p class="anno"><b>FROM B</b> B's home was 1,554 px at 1366: four tiles and a "Do next" list, a flow strip, two panels, the model table, a jobs table and four "Start something" cards. C keeps the three questions (what runs, what needs you, where each model stands) in one window: the tiles and "Do next" became the counts on the card headers and the "Needs you" list with one action per line; the flow strip is the Evaluate sub-menu, which already names every stage in order; "Start something" is the two buttons of the page head plus the links in each row. Added from the review: a model's row shows its latest attempt of each kind also when that attempt failed, with the last good figures marked by their date (B showed the older success only); every row ends with links to all results of that model. Added states: nothing open, first use, loading, not read.</p>
+    <p class="anno"><b>FIXES</b> NAV-06 latest attempt per kind, failed ones included. NAV-04 every result of a model is one click from its row. NAV-05 each date opens that run, each job name opens that job. NAV-01 jobs have one list (All jobs), benchmark and tuning runs live on the model, Results library and Saved runs are linked once. NAV-02, NAV-03 the sub-menu shows where this screen sits and uses one word per thing: job, run, trial, suite. EB-03 the conditions under "Needs you" are named one by one. CC-01 same state words as the job screens. CC-02 one empty-state pattern with its next step. CC-04 the running card is a live region.</p>
+  </div>
+</div>

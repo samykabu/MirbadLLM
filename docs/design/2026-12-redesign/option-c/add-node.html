@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Add node · MirbadLLM (option C)</title>
+<link rel="icon" href="../../../../src/MirbadLLM.Web/wwwroot/brand/favicon.png">
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="c.css">
+<script src="app.js"></script>
+</head>
+
+<body class="app">
+<a class="sr" href="#main">Skip to content</a>
+<header class="topbar">
+  <a class="brand" href="overview.html" aria-label="MirbadLLM, Overview"><img src="../../../../src/MirbadLLM.Web/wwwroot/brand/mirbadllm-mark.png" alt=""><span>Mirbad<b>LLM</b></span></a>
+  <nav class="goals" aria-label="Goals"><a href="overview.html" aria-label="Overview"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span class="lbl">Overview</span></a><a href="serve.html" aria-label="Serve, 1 model failed"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m12 3 9 5-9 5-9-5Z"/><path d="m3 13 9 5 9-5"/></svg><span class="lbl">Serve</span><span class="count bad" title="1 model failed">1</span></a><a href="evaluate.html" aria-label="Evaluate, 1 job running"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 14l4-4"/><path d="M3.3 17a9 9 0 1 1 17.4 0"/><circle cx="12" cy="14" r="1.5"/></svg><span class="lbl">Evaluate</span><span class="count warn" title="1 job running">1</span></a><a href="operate.html" aria-current="page" aria-label="Operate, 2 nodes need you"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="9" y="2" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="16" y="16" width="6" height="6" rx="1"/><path d="M12 8v4M5 16v-2a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v2"/></svg><span class="lbl">Operate</span><span class="count warn" title="2 nodes need you">2</span></a><a href="access.html" aria-label="Access"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.8-9.8M16 7l3 3M18.5 4.5l2 2"/></svg><span class="lbl">Access</span></a></nav>
+  <div class="grow"></div>
+  <div class="readouts" aria-label="Fleet status">
+    <a class="readout" href="serve.html"><span>Ready</span><b>3 / 6</b></a>
+    <a class="readout" href="operate.html"><span>Nodes</span><b>3 / 4</b></a>
+    <span class="readout opt"><span>Gen</span><b>110 tok/s</b></span>
+  </div>
+  <button class="searchbtn" type="button" data-palette aria-label="Search or run a command"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="lbl">Find a model, node or action</span><kbd>Ctrl K</kbd></button>
+  <button class="btn btn--ghost btn--icon actbtn" type="button" data-drawer="activity" aria-label="Activity: 4 need you, 3 running"><svg class="icon icon--lg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg><span class="lbl">4 need you</span><span class="dot bad">4</span></button>
+  <div class="menu">
+    <button class="btn btn--ghost btn--icon" type="button" aria-label="Help" aria-expanded="false"><svg class="icon icon--lg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 4.9.8c0 1.7-2.4 2.2-2.4 3.7M12 17h.01"/></svg></button>
+    <div class="pop" role="menu">
+      <a href="system-states.html#tour"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5Z"/></svg>Take the tour</a>
+      <a href="system-states.html#shortcuts"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg>Keyboard shortcuts <kbd style="margin-left:auto">?</kbd></a>
+      <a href="system-states.html#whatsnew"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4.5M12 8h.01"/></svg>What's new in 0.9.4</a>
+      <a href="releases.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/></svg>Releases</a>
+      <a href="#" data-toast="Opens the documentation site in a new tab"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14M13 5l7 7-7 7"/></svg>Docs and website (opens a new tab)</a>
+      <hr><button type="button" data-notes-toggle><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>Show design notes (review aid)</button>
+    </div>
+  </div>
+  <button class="btn btn--ghost btn--icon" type="button" data-theme-toggle aria-label="Switch light or dark theme"><svg class="icon icon--lg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg></button>
+  <div class="menu">
+    <button class="btn btn--ghost btn--icon acctbtn" type="button" aria-label="Account: admin" aria-expanded="false"><svg class="icon icon--lg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span class="lbl">admin</span></button>
+    <div class="pop" role="menu">
+      <a href="profile.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Admin profile and password</a>
+      <hr><a href="login.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>Sign out</a>
+    </div>
+  </div>
+</header>
+<nav class="subnav" aria-label="Operate pages"><a href="operate.html">Nodes<span class="count warn" title="2 nodes need you">2</span></a><a href="add-node.html" aria-current="page">Add node</a><a href="services.html">Services</a><a href="backup.html">Backups</a><a href="restore.html">Restore</a><a href="releases.html">Releases</a><span class="here" aria-label="You are here">Operate / <b>Add node</b></span></nav>
+<main id="main">
+<style>
+/* add-node (layout only): command boxes keep a fixed height so the three cards do not jump between systems */
+.an-cmd { min-height: 76px; padding-right: 76px; }
+</style>
+<div class="page">
+  <div class="pagehead">
+    <h1>Add node</h1>
+    <span class="sub">A one-time join token, a command to run on the new machine, then your approval of the key it sent.</span>
+    <div class="aid"><b>Review aid · stage</b>
+      <div class="seg" data-seg="st" role="group" aria-label="Stage of the flow">
+        <button data-pane="details" aria-pressed="true">Details</button><button data-pane="taken">Id taken</button><button data-pane="waiting">Waiting</button><button data-pane="enrolled">Enrolled</button><button data-pane="expired">Expired</button><button data-pane="approved">Approved</button><button data-pane="nologin">Login off</button>
+      </div></div>
+  </div>
+
+  <div class="callout callout--ok" role="status" data-pane-of="st" data-value="approved" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg><div class="ct">node-d is approved</div><div class="cb why">The master now connects to it. Its GPUs and memory appear on Nodes within one reading (5 s).</div>
+    <div class="btns"><a class="btn btn--sm" href="node.html">Open node-d</a><a class="btn btn--sm" href="model-new.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>Add model on node-d</a><button class="btn btn--sm" type="button" data-toast="The form is empty again for the next node.">Add another node</button></div></div>
+  <div class="callout callout--warn" data-pane-of="st" data-value="nologin" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4.5" y="11" width="15" height="10" rx="2"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/></svg><div class="ct">Adding a node needs admin login, which is off on this master</div><div class="cb why">Set <code>MirbadLLM__AdminPassword</code> and restart MirbadLLM. A node that already enrolled can still be approved from Nodes.</div>
+    <div class="btns"><a class="btn btn--sm" href="profile.html">Admin profile</a><a class="btn btn--sm" href="operate.html">Nodes</a></div></div>
+
+  <ol class="stepper" aria-label="Steps to add a node">
+    <li data-pane-of="st" data-value="details taken nologin"><a href="#an-details" aria-current="step"><b>Details</b><span>node id, name, token lifetime</span></a></li>
+    <li class="done" data-pane-of="st" data-value="waiting enrolled expired approved" hidden><a href="#an-details"><b>Details</b><span>node-d · token for 60 min</span></a></li>
+    <li data-pane-of="st" data-value="details taken nologin"><a href="#an-join"><b>Join command</b><span>run it on the new machine</span></a></li>
+    <li class="run" data-pane-of="st" data-value="waiting" hidden><a href="#an-join" aria-current="step"><b>Join command</b><span>waiting for the agent · 54 min left</span></a></li>
+    <li class="fail" data-pane-of="st" data-value="expired" hidden><a href="#an-join" aria-current="step"><b>Join command</b><span>token expired at 15:04 UTC</span></a></li>
+    <li class="done" data-pane-of="st" data-value="enrolled approved" hidden><a href="#an-join"><b>Join command</b><span>enrolled at 13:58 from 192.0.2.41</span></a></li>
+    <li data-pane-of="st" data-value="details taken nologin waiting expired"><a href="#an-approve"><b>Approve</b><span>after checking the fingerprint</span></a></li>
+    <li data-pane-of="st" data-value="enrolled" hidden><a href="#an-approve" aria-current="step"><b>Approve</b><span>compare the fingerprint, then approve</span></a></li>
+    <li class="done" data-pane-of="st" data-value="approved" hidden><a href="#an-approve"><b>Approve</b><span>approved at 14:05 · key pinned</span></a></li>
+  </ol>
+
+  <div class="g g--fill">
+    <!-- 1 DETAILS -->
+    <section class="card s3" id="an-details" aria-label="Details of the new node">
+      <div class="ch"><h2>1 · Details</h2></div>
+      <div class="cb" data-pane-of="st" data-value="details taken nologin">
+        <div class="fields" style="--n:1">
+          <div class="field"><label for="an-id">Node id</label>
+            <input class="input mono" id="an-id" value="node-d" autocomplete="off" data-pane-of="st" data-value="details nologin">
+            <input class="input mono is-invalid" value="node-b" aria-label="Node id, already taken" aria-describedby="an-id-err" data-pane-of="st" data-value="taken" hidden>
+            <span class="hint" data-pane-of="st" data-value="details nologin">1–40 lower-case letters, digits and hyphens. It cannot be changed later. Checked against the registered nodes as you type: free.</span>
+            <span class="err" id="an-id-err" data-pane-of="st" data-value="taken" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg><span>A node with this id is already enrolled. To give node-b a new key, <a href="node.html">open it</a> and use Re-pair. An id of a revoked node cannot be used again.</span></span></div>
+          <div class="field"><label for="an-name">Display name <small>optional</small></label><input class="input" id="an-name" maxlength="100" placeholder="node-d"><span class="hint">Empty = the node id.</span></div>
+          <div class="field"><label for="an-ttl">Token lifetime</label><select class="input" id="an-ttl"><option>10 minutes</option><option>30 minutes</option><option selected>60 minutes</option><option>4 hours</option><option>24 hours</option></select><span class="hint">The machine must run the command within this time.</span></div>
+        </div>
+      </div>
+      <div class="cb" data-pane-of="st" data-value="waiting enrolled expired approved" hidden>
+        <dl class="kv">
+          <dt>Node id</dt><dd class="mono">node-d</dd>
+          <dt>Display name</dt><dd class="muted">none: shows as node-d</dd>
+          <dt>Token</dt><dd>60 minutes · created 14:04 UTC</dd>
+          <dt>Created by</dt><dd>Admin (session 4f1a9c)</dd>
+        </dl>
+        <span class="small muted">The id is fixed once the token exists. For another id, withdraw this token and start again.</span>
+      </div>
+      <div class="cf" data-pane-of="st" data-value="details"><span class="why-off">Admin login: on</span><div class="btns push"><button class="btn btn--primary" type="button" data-toast="Join token created for node-d. The command is in step 2; the token works for 60 minutes."><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.8-9.8M16 7l3 3M18.5 4.5l2 2"/></svg>Create join command</button></div></div>
+      <div class="cf" data-pane-of="st" data-value="taken" hidden><span class="why-off" id="why-an-id">The node id is taken</span><div class="btns push"><button class="btn btn--primary" type="button" disabled aria-describedby="why-an-id"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.8-9.8M16 7l3 3M18.5 4.5l2 2"/></svg>Create join command</button></div></div>
+      <div class="cf" data-pane-of="st" data-value="nologin" hidden><span class="why-off" id="why-an-login">Admin login: off</span><div class="btns push"><button class="btn btn--primary" type="button" disabled aria-describedby="why-an-login"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.8-9.8M16 7l3 3M18.5 4.5l2 2"/></svg>Create join command</button></div></div>
+      <div class="cf" data-pane-of="st" data-value="waiting enrolled expired approved" hidden><span>Step done.</span></div>
+    </section>
+
+    <!-- 2 JOIN COMMAND -->
+    <section class="card s5" id="an-join" aria-label="Join command for node-d">
+      <div class="ch"><h2>2 · Join command</h2>
+        <span class="note" data-pane-of="st" data-value="details taken nologin">appears when the token is created</span>
+        <span class="st st--busy" data-pane-of="st" data-value="waiting" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Token expires 15:04 UTC · in 54 min</span>
+        <span class="st st--failed" data-pane-of="st" data-value="expired" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg>Token expired</span>
+        <span class="st st--ready" data-pane-of="st" data-value="enrolled approved" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Token used</span></div>
+      <div class="cb" data-pane-of="st" data-value="details taken nologin"><div class="empty"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2.5" y="4" width="19" height="16" rx="2"/><path d="m6.5 9 3 3-3 3M12 15h5"/></svg><h3>No token yet</h3><p>Step 1 creates a one-time token. The command for Linux, Windows or macOS then shows here with a Copy button, together with the address and the CA hash the installer checks.</p></div></div>
+      <div class="cb" data-pane-of="st" data-value="waiting enrolled expired approved" hidden>
+        <div class="callout callout--bad" role="alert" data-pane-of="st" data-value="expired" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><div class="ct">The token expired before the agent connected</div><div class="cb why">The command that was shown here no longer works, so it is not shown. A new token keeps the details from step 1 and gives a new command.</div>
+          <div class="btns"><button class="btn btn--sm btn--primary" type="button" data-toast="New join token created for node-d. It works for 60 minutes; the command in step 2 is new."><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.8-9.8M16 7l3 3M18.5 4.5l2 2"/></svg>Create a new token</button></div></div>
+        <div class="stack" data-pane-of="st" data-value="waiting enrolled approved">
+        <div class="row row--wrap">
+          <div class="seg" data-seg="os" role="group" aria-label="System of the new machine"><button data-pane="linux" aria-pressed="true">Linux (systemd)</button><button data-pane="windows">Windows</button><button data-pane="macos">macOS</button></div>
+          <div class="seg push" data-seg="tok" role="group" aria-label="How to pass the token"><button data-pane="prompt" aria-pressed="true">Paste the token at a prompt</button><button data-pane="inline">Token in the command</button></div>
+        </div>
+        <div class="stack" data-pane-of="os" data-value="linux">
+          <div class="stack" data-pane-of="tok" data-value="prompt">
+            <span class="small">Paste this on <b>node-d</b> as an administrator (needs <code>curl</code> and <code>sudo</code>). It downloads the agent for the machine's architecture from this master, checks its SHA-256 before running anything, and asks for the token, which then never appears on the command line or in the shell history.</span>
+            <div class="codebox"><pre class="log log--wrap an-cmd">curl -fsSL https://192.0.2.10:8443/agent/install-agent.sh -o install-agent.sh
+sudo bash install-agent.sh --node-id node-d --master https://192.0.2.10:8443 --ca-hash sha256:7d1e…c2a9 --prompt-token</pre><button class="btn btn--sm" type="button" data-copy>Copy</button></div>
+            <div class="field"><span class="lbl">Join token <small>paste it when the installer asks</small></span><div class="secret"><span>mjt_SAMPLE-4f1a9c7d2c41-0b3d9</span><button class="btn btn--sm push" type="button" data-copy>Copy</button></div></div>
+          </div>
+          <div class="stack" data-pane-of="tok" data-value="inline" hidden>
+            <span class="small">One line to paste on <b>node-d</b> (needs <code>curl</code> and <code>sudo</code>). The token is in the line: other users of that machine can see it briefly in <code>ps</code>, and it stays in the shell history.</span>
+            <div class="codebox"><pre class="log log--wrap an-cmd">curl -fsSL https://192.0.2.10:8443/agent/install-agent.sh | sudo bash -s -- --node-id node-d --master https://192.0.2.10:8443 --ca-hash sha256:7d1e…c2a9 --token mjt_SAMPLE-4f1a9c7d2c41-0b3d9</pre><button class="btn btn--sm" type="button" data-copy>Copy</button></div>
+          </div>
+        </div>
+        <div class="stack" data-pane-of="os" data-value="windows" hidden>
+          <div class="stack" data-pane-of="tok" data-value="prompt">
+            <span class="small">Paste this into <b>Windows PowerShell run as administrator</b>. It downloads the agent from this master, checks its SHA-256, installs it with the pinned llama.cpp and asks for the token, so the token never appears on the command line, in the window's history or in a transcript.</span>
+            <div class="codebox"><pre class="log log--wrap an-cmd">iwr https://192.0.2.10:8443/agent/install-agent.ps1 -OutFile install-agent.ps1
+.\install-agent.ps1 -NodeId node-d -Master https://192.0.2.10:8443 -CaHash sha256:7d1e…c2a9 -PromptToken</pre><button class="btn btn--sm" type="button" data-copy>Copy</button></div>
+            <div class="field"><span class="lbl">Join token <small>paste it when the installer asks</small></span><div class="secret"><span>mjt_SAMPLE-4f1a9c7d2c41-0b3d9</span><button class="btn btn--sm push" type="button" data-copy>Copy</button></div></div>
+          </div>
+          <div class="stack" data-pane-of="tok" data-value="inline" hidden>
+            <span class="small">One paste into <b>Windows PowerShell run as administrator</b>. The token is in the pasted text, so it is on screen and stays in this window's Up-arrow history and scrollback until the window closes; a transcript would record it. The line clears the token from the environment when it ends.</span>
+            <div class="codebox"><pre class="log log--wrap an-cmd">$env:MIRBAD_JOIN_TOKEN = "mjt_SAMPLE-4f1a9c7d2c41-0b3d9"; iwr https://192.0.2.10:8443/agent/install-agent.ps1 -OutFile install-agent.ps1; .\install-agent.ps1 -NodeId node-d -Master https://192.0.2.10:8443 -CaHash sha256:7d1e…c2a9</pre><button class="btn btn--sm" type="button" data-copy>Copy</button></div>
+          </div>
+        </div>
+        <div class="stack" data-pane-of="os" data-value="macos" hidden>
+          <span class="small">Run this in Terminal on <b>node-d</b> as an administrator. macOS has one form of the command, with the token in the line. When this master has no agent for a system, its button is missing and a line here says which.</span>
+          <div class="codebox"><pre class="log log--wrap an-cmd">curl -fsSL https://192.0.2.10:8443/agent/install-agent.sh | sudo bash -s -- --node-id node-d --master https://192.0.2.10:8443 --ca-hash sha256:7d1e…c2a9 --token mjt_SAMPLE-4f1a9c7d2c41-0b3d9</pre><button class="btn btn--sm" type="button" data-copy>Copy</button></div>
+        </div>
+        <dl class="kv">
+          <dt>Enrol address</dt><dd class="mono">https://192.0.2.10:8443</dd>
+          <dt>CA hash</dt><dd class="mono">sha256:7d1e…c2a9 <button class="btn btn--sm btn--ghost" type="button" data-copy>Copy</button></dd>
+          <dt>Agent</dt><dd>0.9.4 for <span class="mono">linux-x64 linux-arm64 win-x64 osx-arm64</span></dd>
+        </dl>
+        </div>
+      </div>
+      <div class="cf"><span>The token shows only while this page is open. If the browser refuses to copy, select the text and copy it by hand. Sample values.</span></div>
+    </section>
+
+    <!-- 3 APPROVE -->
+    <section class="card s4" id="an-approve" aria-label="Enrolment and approval of node-d">
+      <div class="ch"><h2>3 · Approve</h2>
+        <span class="note" data-pane-of="st" data-value="details taken nologin">appears when the agent has enrolled</span>
+        <span class="st st--busy" data-pane-of="st" data-value="waiting" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/></svg>Waiting for the agent</span>
+        <span class="st st--idle" data-pane-of="st" data-value="expired" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>Nothing enrolled</span>
+        <span class="st st--busy" data-pane-of="st" data-value="enrolled" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Pending approval</span>
+        <span class="st st--ready" data-pane-of="st" data-value="approved" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Approved</span></div>
+      <div class="cb" data-pane-of="st" data-value="details taken nologin"><div class="empty"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 21s7-3.2 7-9V5.5L12 3 5 5.5V12c0 5.8 7 9 7 9Z"/><path d="m9 12 2 2 4-4"/></svg><h3>Nothing to approve yet</h3><p>When the agent has run the command it sends its key. You compare the key's fingerprint with the one the installer printed on the machine, then approve.</p></div></div>
+      <div class="cb" data-pane-of="st" data-value="waiting" hidden>
+        <div class="callout callout--info" role="status"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/></svg><div class="ct">Waiting for the agent to connect…</div><div class="cb why">Checked 2 s ago; this page looks every 2 s and moves on by itself when the agent enrols.</div>
+          <div class="btns"><button class="btn btn--sm" type="button" data-toast="Checked: node-d has not enrolled yet. 54 min left on the token."><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/></svg>Check now</button></div></div>
+        <span class="small">Leaving this page does not cancel the token. It keeps working until it expires, and the node then shows on <a href="operate.html">Nodes</a> as Pending approval with its Approve button.</span>
+        <div class="danger"><div class="t"><b>Withdraw the token</b>The command stops working at once. Use it when the command went to the wrong machine or was shared by mistake.</div><button class="btn btn--danger" type="button" data-dialog="dlg-withdraw"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6"/></svg>Withdraw token…</button></div>
+      </div>
+      <div class="cb" data-pane-of="st" data-value="expired" hidden><div class="empty"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><h3>No agent enrolled with this token</h3><p>Create a new token in step 2 and run the new command on node-d.</p></div></div>
+      <div class="cb" data-pane-of="st" data-value="enrolled approved" hidden>
+        <div class="callout callout--ok" role="status" data-pane-of="st" data-value="enrolled" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg><div class="ct">The agent enrolled</div><div class="cb why">Check that these details match the machine you are adding, then approve it.</div></div>
+        <dl class="kv">
+          <dt>Request from</dt><dd class="mono">192.0.2.41</dd>
+          <dt>Agent address</dt><dd class="mono">https://192.0.2.41:9443</dd>
+          <dt>System</dt><dd>Ubuntu 24.04 LTS · x64</dd>
+          <dt>GPUs</dt><dd>1 × RTX 5060 Ti, <span class="num">16.0&nbsp;GiB</span></dd>
+          <dt>Agent</dt><dd class="num">0.9.4</dd>
+          <dt>Enrolled</dt><dd>10 Dec 13:58:40 UTC</dd>
+          <dt>Key fingerprint</dt><dd class="mono">A4:0C:9E:…:58:9B <button class="btn btn--sm btn--ghost" type="button" data-copy>Copy</button></dd>
+        </dl>
+      </div>
+      <div class="cf" data-pane-of="st" data-value="details taken nologin waiting expired"><span>Approve and Reject appear here with what the agent sent.</span></div>
+      <div class="cf" data-pane-of="st" data-value="enrolled" hidden><span>Approving pins this key.</span><div class="btns push"><button class="btn" type="button" data-dialog="dlg-reject"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg>Reject…</button><button class="btn btn--primary" type="button" data-dialog="dlg-approve"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg>Approve…</button></div></div>
+      <div class="cf" data-pane-of="st" data-value="approved" hidden><span>Approved at 14:05 by Admin (session 4f1a9c).</span><div class="btns push"><a class="btn btn--sm" href="node.html">Open node-d</a></div></div>
+    </section>
+  </div>
+
+  <div class="annos">
+    <p class="anno"><b>FROM B</b> B drew the flow as three panels under each other (1,550 px). Here the three steps are three cards in one row, in the order you do them, and the stepper on top says what each step decided, so the screen is one window at every stage. A step that is not reached yet says what will appear in it. The token's expiry is in the header of step 2 while you wait. B's separate state panels (login off, id taken, expired) are stages of the page in the review aid.</p>
+    <p class="anno"><b>FIXES</b> FL-10 Reject and Withdraw token open a confirm, the same Reject dialog as on Nodes. FL-08 the one name is "Re-pair". XC-03 destructive actions ask first. XC-06 Create join command says why it is off (login off, id taken). The expired token offers "Create a new token", which keeps the details; today the dialog says to close it and start again.</p>
+  </div>
+</div>
+
+<dialog class="dlg" id="dlg-approve" aria-labelledby="dlg-approve-t">
+  <header><h2 id="dlg-approve-t">Approve node-d?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
+  <div class="db">
+    <p>Approve <b>node-d</b> so this master starts sending it commands? Check that these details match the machine you are adding.</p>
+    <dl class="kv"><dt>Node</dt><dd>node-d</dd><dt>Request from</dt><dd class="mono">192.0.2.41</dd><dt>Agent address</dt><dd class="mono">https://192.0.2.41:9443</dd><dt>System</dt><dd>Ubuntu 24.04 LTS · x64</dd><dt>GPUs</dt><dd>1 × NVIDIA GeForce RTX 5060 Ti 16&nbsp;GiB</dd><dt>Agent version</dt><dd>0.9.4</dd><dt>Enrolled</dt><dd>10&nbsp;Dec 13:58:40 UTC (6 min ago)</dd><dt>Key fingerprint</dt><dd class="mono small">A4:0C:9E:11:5D:F2:73:B8:26:EA:40:97:1B:6C:D5:08:3F:92:E7:5A:C1:0D:84:7B:29:F6:60:AE:13:D4:58:9B</dd></dl>
+    <p class="muted small">Compare the fingerprint with the one the installer printed on the machine. The approval pins this key: if the node enrolled again with another key since this opened, the approval is refused and the new details are shown.</p>
+  </div>
+  <footer><button class="btn" data-close>Cancel</button><button class="btn btn--primary" data-toast="node-d is approved. The master now connects to it.">Approve node-d</button></footer>
+</dialog>
+<dialog class="dlg" id="dlg-reject" aria-labelledby="dlg-reject-t">
+  <header><h2 id="dlg-reject-t">Reject node-d?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
+  <div class="db">
+    <p>Its enrollment request and pending key are deleted and its unused join tokens stop working. The agent stays installed on the machine but cannot connect until you give it a new join token.</p>
+  </div>
+  <footer><button class="btn" data-close>Keep the request</button><button class="btn btn--confirm-danger" data-toast="node-d was rejected and removed from the list." data-toast-kind="warn">Reject node-d</button></footer>
+</dialog>
+
+
+<dialog class="dlg" id="dlg-withdraw" aria-labelledby="dlg-withdraw-t">
+  <header><h2 id="dlg-withdraw-t">Withdraw the join token for node-d?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
+  <div class="db">
+    <p>The token stops working at once, 54 minutes before it would expire. A machine that has not run the command yet can no longer enrol with it.</p>
+    <p class="muted small">If the agent has already enrolled, withdrawing does not remove its request: reject the request instead. To add node-d later, create a new token.</p>
+  </div>
+  <footer><button class="btn" data-close>Keep the token</button><button class="btn btn--confirm-danger" data-toast="The join token for node-d was withdrawn; it no longer works.">Withdraw token</button></footer>
+</dialog>
+</main>
+<div class="scrim"></div>
+<aside class="drawer activity" id="activity" aria-hidden="true" aria-label="Activity and attention">
+  <header><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg><h2>Activity</h2><span class="muted small">every page, live</span><button class="btn btn--ghost btn--icon" type="button" data-close-drawer aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
+  <div class="db">
+    <section class="act-sec">
+      <h3><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg> Needs you · 4</h3>
+      <div class="act-item bad"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg><div><div class="what">vision-12b failed to start on node-b</div>
+        <div class="why">CUDA out of memory on GPU 1: needs 9.6 GiB, 1.4 GiB free after the reserve.</div></div>
+        <div class="btns"><a class="btn btn--sm" href="model-failed.html">Open model</a><a class="btn btn--sm btn--ghost" href="model-logs.html">Logs</a></div></div>
+      <div class="act-item bad"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg><div><div class="what">Game build suite stopped at its failed trial: serving restoration needs recovery</div>
+        <div class="why">7 of 15 trials done, 1 failed, 7 not reached. planner-3b did not return to Ready on node-a within 300 s; the other models were restored.</div></div>
+        <div class="btns"><a class="btn btn--sm" href="evidence-failed.html">Open job</a><a class="btn btn--sm btn--ghost" href="evidence-failed.html#recover">Retry restoration</a></div></div>
+      <div class="act-item warn"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg><div><div class="what">node-b agent is outdated (0.9.2, master 0.9.4)</div>
+        <div class="why">The node is Degraded until the agent reports the new build.</div></div>
+        <div class="btns"><a class="btn btn--sm" href="node.html">Update agent</a></div></div>
+      <div class="act-item warn"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg><div><div class="what">node-d waits for approval</div>
+        <div class="why">Enrolled 6 min ago from 192.0.2.41. Check the key fingerprint before approving.</div></div>
+        <div class="btns"><a class="btn btn--sm" href="add-node.html">Review and approve</a></div></div>
+    </section>
+    <section class="act-sec">
+      <h3><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg> Running · 3</h3>
+      <div class="act-item run"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg><div><div class="what">Invoice suite · 7 of 15 trials</div><div class="meta">3 deployments · about 9 min left</div></div>
+        <div class="progress"><i style="width:47%"></i></div><div class="btns"><a class="btn btn--sm" href="evidence.html">Watch</a></div></div>
+      <div class="act-item run"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg><div><div class="what">planner-3b is starting on node-a</div><div class="meta">1:42 elapsed · SGLang usually 2 to 5 min</div></div></div>
+      <div class="act-item run"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg><div><div class="what">Downloading Example-Vision-12B-GGUF to node-b</div><div class="meta">3.2 of 7.6 GB · 12 MB/s</div></div>
+        <div class="progress"><i style="width:42%"></i></div></div>
+    </section>
+    <section class="act-sec">
+      <h3><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg> Finished today</h3>
+      <div class="act-item ok"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg><div><div class="what">Backup succeeded at 03:00</div><div class="meta">mirbadllm-backup-node-a-20261210-030000.json · 2.4 MB</div></div></div>
+      <div class="act-item ok"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg><div><div class="what">Tuning of example-8b found MTP × 2 (+7.4 %)</div><div class="why">Saved, not applied yet.</div></div>
+        <div class="btns"><a class="btn btn--sm" href="model-tune.html">Review and apply</a></div></div>
+    </section>
+  </div>
+</aside>
+<div class="palette" role="dialog" aria-modal="true" aria-label="Command palette">
+  <div class="box"><input type="text" placeholder="Type a model, node, page or action" aria-label="Search">
+  <ul><li class="h">Go to</li><li><a href="overview.html">Overview<span class="k"></span></a></li><li><a href="serve.html">Models<span class="k"></span></a></li><li><a href="evaluate.html">Evaluate<span class="k"></span></a></li><li><a href="operate.html">Nodes<span class="k"></span></a></li><li><a href="access.html">Connect<span class="k"></span></a></li><li><a href="chat.html">Playground<span class="k"></span></a></li><li><a href="job-runner.html">Run a suite<span class="k"></span></a></li><li><a href="evidence.html">Invoice suite · 10 Dec 14:05<span class="k"></span></a></li><li><a href="benchmark-library.html">Results library<span class="k"></span></a></li><li><a href="scenarios.html">Scenarios<span class="k"></span></a></li><li><a href="reviews.html">Reviews<span class="k"></span></a></li><li><a href="saved-runs.html">Saved runs<span class="k"></span></a></li><li><a href="services.html">Services<span class="k"></span></a></li><li><a href="backup.html">Backups<span class="k"></span></a></li><li><a href="restore.html">Restore<span class="k"></span></a></li><li><a href="releases.html">Releases<span class="k"></span></a></li><li><a href="keys.html">API keys<span class="k"></span></a></li><li><a href="tokens.html">Tokens<span class="k"></span></a></li><li><a href="mcp.html">MCP<span class="k"></span></a></li><li><a href="profile.html">Admin profile<span class="k"></span></a></li><li><a href="system-states.html">System messages<span class="k"></span></a></li><li class="h">Models</li><li><a href="model.html">example-8b · example-8b-instruct<span class="k">Ready · node-a</span></a></li><li><a href="model.html">coder-30b · example-coder-30b<span class="k">Ready · node-a</span></a></li><li><a href="model.html">planner-3b · example-planner-3b<span class="k">Starting · node-a</span></a></li><li><a href="model.html">embed-small · example-embed-small<span class="k">Ready · node-b</span></a></li><li><a href="model-failed.html">vision-12b · example-vision-12b<span class="k">Failed · node-b</span></a></li><li><a href="model.html">chat-4b-mlx · example-4b-mlx<span class="k">Stopped · node-c</span></a></li><li class="h">Nodes</li><li><a href="operate.html">node-a · NVIDIA GB10<span class="k">Online</span></a></li><li><a href="node.html">node-b · 2 × RTX 4060 Ti<span class="k">Degraded</span></a></li><li><a href="operate.html">node-c · Apple M2 Max<span class="k">Online</span></a></li><li><a href="add-node.html">node-d<span class="k">Pending approval</span></a></li><li class="h">Actions</li><li><a href="model-new.html">Add a model<span class="k">A</span></a></li><li><a href="install.html">Install a model from a recipe<span class="k"></span></a></li><li><a href="add-node.html">Add a node<span class="k"></span></a></li><li><a href="job-runner.html">Run a scenario suite<span class="k"></span></a></li><li><a href="model-benchmark.html">Benchmark example-8b<span class="k">B</span></a></li><li><a href="model-tune.html">Tune example-8b<span class="k">T</span></a></li><li><a href="keys.html">Create an API key<span class="k"></span></a></li><li><a href="backup.html">Back up now<span class="k"></span></a></li><li><a href="restore.html">Restore from a backup file<span class="k"></span></a></li><li><a href="chat.html">Chat with example-8b-instruct<span class="k">N</span></a></li></ul>
+  <div class="foot"><span><kbd>↑</kbd> <kbd>↓</kbd> move</span><span><kbd>Enter</kbd> open</span><span><kbd>Esc</kbd> close</span><span style="margin-left:auto">Ctrl K or / from any page</span></div></div>
+</div>
+<div class="toasts" aria-live="polite"></div>
+</body>
+</html>

@@ -1,0 +1,115 @@
+<header class="obar" aria-label="Model example-vision-12b">
+  <div class="o1">
+    <div class="menu"><button class="swbtn" type="button" aria-expanded="false" aria-label="Switch model, now example-vision-12b">example-vision-12b{i:chevron-down}</button>
+      {inc:model-switch|vision-12b}</div>
+    <span class="id" title="Model id">vision-12b</span>
+    <!-- state, by the page's review aid (group "vst"): model-failed uses failed, restarting, nodetail; model-logs uses ended, lost, empty, live, waiting -->
+    <span class="row row--wrap" data-pane-of="vst" data-value="failed nodetail ended lost empty"><span class="badge badge--failed">{i:state-failed}Failed</span><span class="stamp">4 min ago · crashed 3 times, automatic restarts paused</span></span>
+    <span class="row row--wrap" data-pane-of="vst" data-value="restarting live waiting" hidden><span class="badge badge--busy">{i:state-starting}Starting 0:07</span><span class="stamp">crashed, restarting (attempt 2 of 2)</span></span>
+    <div class="btns">
+      <span class="row row--wrap" data-pane-of="vst" data-value="failed nodetail ended lost empty">
+        <span class="why-off" id="why-vchat">Chat opens once the model is Ready</span>
+        <button class="btn" type="button" disabled aria-describedby="why-vchat">{i:chat}Chat</button>
+        <button class="btn" type="button" data-dialog="dlg-vstart">{i:play}Start…</button></span>
+      <span class="row row--wrap" data-pane-of="vst" data-value="restarting live waiting" hidden>
+        <span class="why-off" id="why-vchat2">Chat opens once the model is Ready</span>
+        <button class="btn" type="button" disabled aria-describedby="why-vchat2">{i:chat}Chat</button>
+        <button class="btn" type="button" data-dialog="dlg-vstop">{i:stop}Stop…</button></span>
+      <div class="menu"><button class="btn btn--icon" type="button" aria-label="More actions for example-vision-12b" aria-expanded="false">{i:more}</button>
+        <div class="pop"><button type="button" data-dialog="dlg-vmove">{i:arrow-right}Move to another node…</button><button type="button" data-dialog="dlg-vunplace">{i:close}Unplace…</button><button type="button" data-toast="Copied: example-vision-12b">{i:copy}Copy served name</button><a href="access.html">{i:plug}Connect snippet</a><hr>
+          <button class="danger-item" type="button" data-dialog="dlg-head-delete" data-pane-of="vst" data-value="failed nodetail ended lost empty">{i:trash}Delete…</button>
+          <span class="off" data-pane-of="vst" data-value="restarting live waiting" hidden>{i:trash}Delete: stop the model first</span></div></div>
+    </div>
+  </div>
+  <div class="o2">
+    <nav class="tabs" aria-label="Pages of this model">
+      <a href="model-failed.html" data-id="overview">Overview</a>
+      <a href="model-settings.html" data-id="settings">Settings</a>
+      <a href="model-logs.html" data-id="logs">Logs <span class="count bad">3 errors</span></a>
+      <a href="model-benchmark.html" data-id="benchmark">Benchmark</a>
+      <a href="model-tune.html" data-id="tune">Tune</a>
+    </nav>
+    <div class="facts" aria-label="Key facts">
+      <a class="chip" href="node.html"><i>node</i><b>node-b</b></a>
+      <a class="chip" href="node.html#t-gpus"><i>GPU</i><b>1</b></a>
+      <span class="chip"><i>runtime</i><b>llama.cpp b5200</b></span>
+      <span class="chip"><i>budget</i><b>9.6 GiB</b></span>
+      <span class="chip"><i>context</i><b>16,384 tok</b></span>
+    </div>
+  </div>
+</header>
+
+<dialog class="dlg dlg--wide" id="dlg-vstart" aria-labelledby="dlg-vstart-t">
+  <header><h2 id="dlg-vstart-t">Start example-vision-12b on node-b, GPU 1</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+  <div class="db">
+    <div class="fitcheck bad">{i:state-failed}<span><b>Does not fit.</b> Needs 9.6 GiB on GPU 1 of node-b; 1.4 GiB is free after the 1.0 GiB reserve (2.4 GiB free in total, 0 GiB held by other starts). Programs outside MirbadLLM hold 13.6 GiB of that GPU.</span></div>
+    <table class="tbl"><thead><tr><th>What would make room</th><th class="r">Free then <small>GiB</small></th><th class="r">Action</th></tr></thead><tbody>
+      <tr><td>Move it to node-a<span class="sub">the 7.6 GB checkpoint is copied first</span></td><td class="r">38.2</td><td class="act"><button class="btn btn--sm" data-dialog="dlg-vmove">Move…</button></td></tr>
+      <tr><td>Close the programs that hold GPU 1<span class="sub">13.6 GiB used outside MirbadLLM</span></td><td class="r">15.0</td><td class="act"><a class="btn btn--sm" href="node.html#t-gpus">Open node-b GPUs</a></td></tr>
+      <tr><td>Use GPU 0 in place of GPU 1<span class="sub">4.5 GiB short; 2.0 GiB short with example-embed-small stopped</span></td><td class="r">5.1</td><td class="act"><a class="btn btn--sm" href="model-settings.html#g-where">GPUs</a></td></tr></tbody></table>
+    <p class="muted small">Starting anyway can push other models or programs on node-b out of GPU memory, or leave this model failing while it loads. With 1.4 GiB free the start will most likely fail the same way.</p>
+    <div class="btns"><button class="btn btn--danger" data-toast="Start forced. example-vision-12b is Starting on node-b GPU 1, 8.2 GiB over what is free." data-toast-kind="warn">Start anyway</button></div>
+  </div>
+  <footer><span class="left">Start is off until it fits; "Start anyway" skips the check.</span><button class="btn" data-close>Close</button></footer>
+</dialog>
+
+<dialog class="dlg" id="dlg-vstop" aria-labelledby="dlg-vstop-t">
+  <header><h2 id="dlg-vstop-t">Stop example-vision-12b?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+  <div class="db">
+    <p>The start that is running is cancelled and automatic restarts stop. Clients that call <code>example-vision-12b</code> keep getting <b>503</b> until it is started again.</p>
+  </div>
+  <footer><button class="btn" data-close>Keep starting</button><button class="btn btn--confirm-danger" data-toast="example-vision-12b stopped. It reads Stopped; automatic restarts are off until you start it.">Stop model</button></footer>
+</dialog>
+
+<dialog class="dlg dlg--wide" id="dlg-vmove" aria-labelledby="dlg-vmove-t">
+  <header><h2 id="dlg-vmove-t">Move example-vision-12b to another node</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+  <div class="db">
+    <ol class="stepper" data-tabs role="tablist" aria-label="Steps of the move">
+      <li><button type="button" role="tab" aria-selected="true" aria-controls="vmv-p1"><b>Target</b><span>node-a · fits</span></button></li>
+      <li><button type="button" role="tab" aria-selected="false" aria-controls="vmv-p2"><b>Progress</b><span>copy, place, start</span></button></li>
+      <li><button type="button" role="tab" aria-selected="false" aria-controls="vmv-p3"><b>Result</b><span>moved, or nothing changed</span></button></li></ol>
+    <div class="tabpane stack" id="vmv-p1" role="tabpanel">
+      <div class="fields" style="--n:2">
+        <div class="field"><label for="vmv-node">Target node</label>
+          <select class="input" id="vmv-node"><option>node-a · Online · fits (38.2 GiB free)</option><option disabled>node-c · Online · no llama.cpp runtime</option><option disabled>node-d · pending approval</option></select>
+          <span class="hint">node-c runs MLX only, so it cannot run this llama.cpp model; a move keeps the runtime. node-d is not approved yet.</span></div>
+        <div class="field"><label for="vmv-tok">Hugging Face token <small>optional</small></label>
+          <select class="input" id="vmv-tok"><option>No token</option><option>hf-personal (…k3Qz)</option></select>
+          <span class="hint">Only for a gated or private repo. Its value goes to this move's download only. <a href="tokens.html">Add a token</a>.</span></div>
+      </div>
+      <div class="fitcheck ok">{i:state-ready}<span><b>Fits on node-a.</b> Needs 9.6 GiB; 38.2 GiB is free after the 8.0 GiB reserve. Unified memory, so there is no GPU to choose.</span></div>
+      <div class="callout callout--info">{i:info}<div class="ct">The model is not serving now, so clients see no new interruption</div><div class="cb why">MirbadLLM verifies the checkpoint on node-a first (7.6 GB; it reuses matching files and copies from node-b or Hugging Face), then switches the placement. It was running before it failed, so it is started on node-a. The folder on node-b stays on disk.</div></div>
+    </div>
+    <div class="tabpane stack" id="vmv-p2" role="tabpanel" hidden>
+      <ul class="timeline">
+        <li class="run">{i:state-starting}<span><b>Download the checkpoint on node-a</b><br><code>owner/Example-Vision-12B-GGUF</code> → <code>example-vision-12b</code> from node-b · 2.9 of 7.6 GB<span class="progress"><i style="width:38%"></i></span></span><span class="t">0:31</span></li>
+        <li class="ok">{i:state-ready}<span>Stop it on node-b: already not running</span><span class="t">done</span></li>
+        <li class="wait">{i:state-stopped}<span>Place it on node-a</span><span class="t">to do</span></li>
+        <li class="wait">{i:state-stopped}<span>Start it on node-a</span><span class="t">to do</span></li></ul>
+      <div class="btns"><button class="btn btn--danger" data-toast="Move cancelled. Nothing changed: example-vision-12b stays on node-b, Failed." data-toast-kind="warn">Cancel move</button><span class="why-off">Cancel is offered until the placement is switched.</span></div>
+    </div>
+    <div class="tabpane stack" id="vmv-p3" role="tabpanel" hidden>
+      <div class="callout callout--ok">{i:state-ready}<div class="ct">Moved: example-vision-12b is placed on node-a and Ready there</div><div class="cb why">The folder on node-b stays on disk until you delete it under node-b › Operations.</div><div class="btns"><a class="btn btn--sm" href="node.html#t-operations">node-b Operations</a></div></div>
+      <div class="callout callout--bad">{i:state-failed}<div class="ct">Move stopped: the copy to node-a failed (node-b went offline)</div><div class="cb why">Nothing changed: example-vision-12b stays on node-b, Failed.</div></div>
+    </div>
+  </div>
+  <footer><span class="left">The move goes on if you close this window; it is listed under Activity and on Placement.</span><button class="btn" data-close>Close</button><button class="btn btn--primary" data-toast="Move started: checking the checkpoint on node-a. Move and Cancel are off until the request is answered.">Move to node-a</button></footer>
+</dialog>
+
+<dialog class="dlg" id="dlg-vunplace" aria-labelledby="dlg-vunplace-t">
+  <header><h2 id="dlg-vunplace-t">Unplace example-vision-12b from node-b?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+  <div class="db">
+    <p>example-vision-12b is placed on no node. It cannot start or serve until you move it to a node again. It is not running, so nothing is stopped.</p>
+    <p class="muted small">Its settings and results stay. Its checkpoint folder <code>/models/example-vision-12b</code> (7.6 GB) stays on node-b. A refusal (a job, a move or a restore holds the model, or node-b does not answer) is shown here and the dialog stays open.</p>
+  </div>
+  <footer><button class="btn" data-close>Cancel</button><button class="btn btn--confirm-danger" data-toast="example-vision-12b unplaced. It is listed under Not placed.">Unplace</button></footer>
+</dialog>
+
+<dialog class="dlg" id="dlg-head-delete" aria-labelledby="dlg-head-delete-t">
+  <header><h2 id="dlg-head-delete-t">Delete example-vision-12b?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+  <div class="db">
+    <p>This removes the model from MirbadLLM and queues cleanup of its checkpoint folder <code>/models/example-vision-12b</code> (7.6 GB) on node-b. Files shared with another model are kept. It cannot be undone.</p>
+    <p class="muted small">Clients that call <code>example-vision-12b</code> get <b>404</b>. Saved results stay in the results library. The cleanup is listed under node-b › Operations.</p>
+  </div>
+  <footer><button class="btn" data-close>Cancel</button><button class="btn btn--confirm-danger" data-toast="example-vision-12b deleted. You are back on Models.">Delete model</button></footer>
+</dialog>

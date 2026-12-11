@@ -1,0 +1,113 @@
+<div class="page">
+  <div class="pagehead">
+    <div class="t"><h1>Connect a client</h1><p>Every Ready model sits behind one OpenAI-compatible endpoint. Point a client here and give it a key.</p></div>
+    <div class="btns"><a class="btn" href="mcp.html">{i:terminal}Set up MCP</a><a class="btn btn--primary" href="keys.html">{i:key}Create an API key</a></div>
+  </div>
+
+  <section class="band" aria-label="Access state">
+    <div class="tile"><div class="k">Callable now</div><div class="v ok">3<small>models</small></div><div class="d">Ready on /v1</div></div>
+    <div class="tile"><div class="k">Start on request</div><div class="v">1</div><div class="d">example-4b-mlx</div></div>
+    <div class="tile"><div class="k">Key required</div><div class="v ok">Yes</div><div class="d">4 active keys</div></div>
+    <div class="tile"><div class="k">Requests</div><div class="v">42<small>/min</small></div><div class="d">all clients, last 15 min</div></div>
+    <div class="next"><div class="k">Do next</div><ul>
+      <li>{i:info}<span>Copy the base URL and a client snippet below</span></li>
+      <li>{i:key}<span>Give each client its own key, so you know what breaks when you revoke one</span><a class="btn btn--sm" href="keys.html">Keys</a></li>
+    </ul></div>
+  </section>
+
+  <div class="grid g-side g-side--wide">
+    <div class="stack">
+      <section class="panel">
+        <div class="ph"><h2>Endpoint</h2></div>
+        <div class="pb"><dl class="kv">
+          <dt>Base URL</dt><dd><span class="mono">http://192.0.2.10:8080/v1</span> <button class="btn btn--sm btn--ghost">{i:check}Copied</button></dd>
+          <dt>Prometheus metrics</dt><dd><span class="mono">http://192.0.2.10:8080/metrics</span> <button class="btn btn--sm btn--ghost" data-copy>{i:copy}Copy</button></dd>
+          <dt>API key</dt><dd>Required. Send <code>Authorization: Bearer &lt;key&gt;</code>. <a href="keys.html">Manage API keys</a></dd>
+        </dl>
+          <div class="callout callout--warn" style="margin-top:10px">{i:warning}<div class="ct">Example: the browser blocked copying</div><div class="cb why">Select the address and press Ctrl C. Browsers allow copying only on HTTPS or localhost.</div></div>
+        </div>
+      </section>
+      <section class="panel">
+        <div class="ph"><h2>Served models</h2><span class="note">clients send the served name as <code>model</code></span><div class="btns"><a class="btn btn--sm" href="serve.html">Manage on Models</a></div></div>
+        <ul class="mlist">
+          <li class="grp">Callable now · 3</li>
+          <li><a href="model.html"><span class="n mono"><span class="sw c1"></span>example-8b-instruct</span><span class="st st--ready">{i:state-ready}Ready</span><span class="m"><span>node-a · vLLM</span><span>no-thinking alias: <span class="mono">example-8b-instruct-no-think</span></span></span></a></li>
+          <li><a href="model.html"><span class="n mono"><span class="sw c2"></span>example-coder-30b</span><span class="st st--ready">{i:state-ready}Ready</span><span class="m"><span>node-a · vLLM</span></span></a></li>
+          <li><a href="model.html"><span class="n mono"><span class="sw c5"></span>example-embed-small</span><span class="st st--ready">{i:state-ready}Ready</span><span class="m"><span>node-b · llama.cpp · embeddings only</span></span></a></li>
+          <li class="grp">Starts when a request names it · 1</li>
+          <li><a href="model.html"><span class="n mono"><span class="sw c6"></span>example-4b-mlx</span><span class="st st--idle">{i:state-stopped}Stopped</span><span class="m"><span>node-c · MLX · first request waits for the start, about 20 s</span></span></a></li>
+          <li class="grp">Not callable now · 2</li>
+          <li><a href="model.html"><span class="n mono">example-planner-3b</span><span class="st st--busy">{i:state-starting}Starting</span><span class="m"><span>callable once Ready, about 2 min</span></span></a></li>
+          <li><a href="model-failed.html"><span class="n mono">example-vision-12b</span><span class="st st--failed">{i:state-failed}Failed</span><span class="m"><span>out of GPU memory on node-b · open to fix</span></span></a></li>
+        </ul>
+        <div class="pf">Reasoning models also answer under the <span class="mono">-no-think</span> alias, for clients that cannot send <code>chat_template_kwargs</code>.</div>
+      </section>
+    </div>
+
+    <section class="panel">
+      <div class="ph"><h2>Client setup</h2>
+        <div class="btns"><label class="small muted" for="snip-model">Model in the snippets</label><select class="input" id="snip-model" style="width:auto"><option>example-8b-instruct · node-a</option><option>example-coder-30b · node-a</option><option>example-4b-mlx · node-c · starts on request</option></select></div></div>
+      <div class="tabs" role="tablist" data-tabs data-hash>
+        <button role="tab" aria-selected="true" aria-controls="c-vscode">VS Code</button>
+        <button role="tab" aria-selected="false" aria-controls="c-cline">Cline / Roo Code</button>
+        <button role="tab" aria-selected="false" aria-controls="c-continue">Continue</button>
+        <button role="tab" aria-selected="false" aria-controls="c-ollama">Ollama clients</button>
+        <button role="tab" aria-selected="false" aria-controls="c-curl">curl</button>
+      </div>
+      <div class="pb">
+        <div class="tabpane stack" id="c-vscode" style="gap:12px">
+          <p class="small muted" style="margin:0">GitHub Copilot Chat, Custom Endpoint. This entry lists <b>every callable model</b>, so the model selector above does not change it.</p>
+          <ol class="small" style="margin:0;padding-left:18px;line-height:1.8"><li>Command palette → <b>Chat: Manage Language Models</b> → <b>Custom Endpoint</b>.</li><li>Paste the entry below into <code>chatLanguageModels.json</code>.</li><li>Set the secret <code>mirbadApiKey</code> to your API key when asked.</li><li>Restart VS Code if no model shows in the picker.</li></ol>
+          <div class="codebox"><pre class="log">{
+  "mirbad": {
+    "baseUrl": "http://192.0.2.10:8080/v1",
+    "apiKey": "${secret:mirbadApiKey}",
+    "models": [
+      { "id": "example-8b-instruct", "maxInputTokens": 32768, "maxOutputTokens": 16384, "toolCalling": true },
+      { "id": "example-coder-30b", "maxInputTokens": 65536, "maxOutputTokens": 16384, "toolCalling": true },
+      { "id": "example-4b-mlx", "maxInputTokens": 8192, "maxOutputTokens": 4096 }
+    ]
+  }
+}</pre><button class="btn btn--sm" data-copy>{i:copy}Copy</button></div>
+          <p class="small muted" style="margin:0">Output is capped at 16,384 tokens per answer; the input limit is each model's context.</p>
+        </div>
+        <div class="tabpane stack" id="c-cline" hidden style="gap:12px">
+          <ol class="small" style="margin:0;padding-left:18px;line-height:1.8"><li>Settings → API Provider → <b>OpenAI Compatible</b>.</li><li>Fill the three fields below.</li><li>Send a short message to check.</li></ol>
+          <div class="codebox"><pre class="log">Base URL:  http://192.0.2.10:8080/v1
+API Key:   ssk_… (your key)
+Model ID:  example-8b-instruct
+Model without thinking: example-8b-instruct-no-think</pre><button class="btn btn--sm" data-copy>{i:copy}Copy</button></div>
+        </div>
+        <div class="tabpane stack" id="c-continue" hidden style="gap:12px">
+          <ol class="small" style="margin:0;padding-left:18px;line-height:1.8"><li>Open <code>~/.continue/config.yaml</code>.</li><li>Add the entries under <code>models:</code>.</li><li>Reload the Continue panel.</li></ol>
+          <div class="codebox"><pre class="log">models:
+  - name: example-8b-instruct
+    provider: openai
+    model: example-8b-instruct
+    apiBase: http://192.0.2.10:8080/v1
+    apiKey: ssk_…
+  - name: example-8b-instruct (no thinking)
+    provider: openai
+    model: example-8b-instruct-no-think
+    apiBase: http://192.0.2.10:8080/v1
+    apiKey: ssk_…</pre><button class="btn btn--sm" data-copy>{i:copy}Copy</button></div>
+        </div>
+        <div class="tabpane stack" id="c-ollama" hidden style="gap:12px">
+          <ol class="small" style="margin:0;padding-left:18px;line-height:1.8"><li>Use the base URL without <code>/v1</code>.</li><li>Set <code>OLLAMA_HOST</code> in the client's environment.</li><li>Pick the model by its served name. A key is required here, so the client must send it as a Bearer header.</li></ol>
+          <div class="codebox"><pre class="log">OLLAMA_HOST=http://192.0.2.10:8080
+model: example-8b-instruct</pre><button class="btn btn--sm" data-copy>{i:copy}Copy</button></div>
+          <p class="small muted" style="margin:0">Models are not pulled, created or deleted through this endpoint; add them on Serve.</p>
+        </div>
+        <div class="tabpane stack" id="c-curl" hidden style="gap:12px">
+          <ol class="small" style="margin:0;padding-left:18px;line-height:1.8"><li>Replace <code>ssk_…</code> with your key.</li><li>Run it; a JSON answer means the endpoint and key work.</li></ol>
+          <div class="codebox"><pre class="log">curl http://192.0.2.10:8080/v1/chat/completions \
+  -H "Authorization: Bearer ssk_…" \
+  -H "Content-Type: application/json" \
+  -d '{"model":"example-8b-instruct","messages":[{"role":"user","content":"hello"}]}'</pre><button class="btn btn--sm" data-copy>{i:copy}Copy</button></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="annos" style="margin-top:16px"><p class="anno"><b>WHY</b> The four Access tabs repeated one subtitle that fits only Connect (AccessHeader.razor:8); the goal sub-navigation replaces that header. Steps for non-VS Code clients sat above the tabs while VS Code's sat inside (Connect.razor:159-162 vs 233-241); every tab now carries its own steps. Copying a served name gave feedback only to screen readers and a failed copy was silent (Connect.razor:73,250,406-407); both are visible. "Manage on Models" appeared twice (Connect.razor:90,111); it is one link. The not-callable list says why each model cannot be called.</p></div>
+</div>

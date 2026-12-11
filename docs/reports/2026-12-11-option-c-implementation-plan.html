@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MirbadLLM: plan to build option C</title>
+<style>
+  :root { --page:#15181b; --panel:#1e2226; --line:#2d3237; --text:#eeefec; --muted:#9aa3aa; --amber:#f2a900; --amber-ink:#15181b; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--page); color:var(--text); font:15px/1.55 system-ui,"Segoe UI",sans-serif; }
+  main { max-width:1040px; margin:0 auto; padding:22px 24px 60px; }
+  h1 { font-size:1.4rem; margin:0 0 4px; }
+  h2 { font-size:1.08rem; margin:26px 0 8px; padding-top:14px; border-top:1px solid var(--line); }
+  p { margin:0 0 10px; }
+  ul { margin:0 0 10px; padding-left:20px; }
+  li { margin:3px 0; }
+  a { color:var(--amber); }
+  code { font:13px/1.4 ui-monospace,Consolas,monospace; background:#262b30; padding:1px 5px; border-radius:4px; }
+  .muted { color:var(--muted); }
+  .facts { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:10px; margin:12px 0 4px; }
+  .fact { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:10px 12px; }
+  .fact b { display:block; font-size:1.35rem; color:var(--amber); }
+  table { width:100%; border-collapse:collapse; background:var(--panel); border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  th, td { text-align:left; vertical-align:top; padding:8px 10px; border-bottom:1px solid var(--line); }
+  th { font-size:.82rem; color:var(--muted); font-weight:600; }
+  tr:last-child td { border-bottom:0; }
+  td.n { white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .q { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px 14px; margin:0 0 10px; }
+  .q p { margin:0 0 6px; }
+  .q label { display:block; margin:4px 0; cursor:pointer; }
+  .rec { color:#5fd08e; font-size:.85rem; }
+  textarea { width:100%; min-height:110px; font:inherit; color:var(--text); background:var(--panel); border:1px solid #6e7880; border-radius:6px; padding:8px 10px; resize:vertical; }
+  button { font:inherit; font-weight:600; cursor:pointer; background:var(--amber); color:var(--amber-ink); border:1px solid var(--amber); border-radius:6px; padding:7px 14px; margin-top:8px; }
+  #copied { color:#5fd08e; margin-left:10px; }
+  @media (max-width:800px) { .facts { grid-template-columns:repeat(2, minmax(0,1fr)); } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Plan to build option C into the console</h1>
+  <p class="muted">11 December 2026. Nothing is built yet. This page is the plan and six decisions I need from you before the first line of code. The design it refers to is <a href="../design/2026-12-redesign/option-c/index.html" target="_blank">option C</a>.</p>
+
+  <h2>What gets built</h2>
+  <p>Option C is 36 static pages. The console today is 34 routes in 114 Razor components (31,452 lines) and one 4,722-line stylesheet. The build replaces the layout of every one of those pages and changes behaviour in the places the review asked for.</p>
+  <div class="facts">
+    <div class="fact"><b>36</b>screens to build</div>
+    <div class="fact"><b>257</b>behaviour changes in <code>changes.md</code></div>
+    <div class="fact"><b>182</b>review findings to close, 27 of them defects</div>
+    <div class="fact"><b>991</b>coverage rows: functions that must still be there</div>
+  </div>
+  <p>Most of the 257 changes stay inside the web project. A few reach the backend: <code>changes.md</code> points at Orchestration code six times and Core once (the publishing credential is one of them).</p>
+
+  <h2>How I would run it</h2>
+  <ul>
+    <li><b>One branch, one switch.</b> The work goes on a branch <code>redesign/option-c</code>, one pull request per phase into that branch, each with CI green. The live console stays as it is until the last phase, then one merge to main and one deploy. The reason: phase 1 changes the menu on every page, and every push to main deploys to the DGX. Merging phase by phase would give you the new menu around old pages for the whole build.</li>
+    <li><b>A preview you can use after each phase.</b> The repository has a demo image: a master and two fake nodes in one container, no GPU. I build it from the branch and run it on this PC on a loopback port. You click through the real application after each phase and the fleet is not touched. Its limits: the models are fake, and downloads, image pulls and host services do not work there. Those screens are covered by tests and checked on the live console after the final merge. I confirm the image builds on this PC in phase 0.</li>
+    <li><b>The code decides what the product does.</b> Where a drawing and the source disagree, the source is right unless <code>changes.md</code> names the change. <code>missed.md</code> (188 items) already records where option B and the function map were wrong.</li>
+    <li><b>Fable 5.2 builds, a second model reviews each pull request.</b> The account is picked by the rule you gave for option C: enough Fable room, soonest expiry.</li>
+  </ul>
+
+  <h2>Phases</h2>
+  <table>
+    <tr><th>#</th><th>Phase</th><th>Changes</th><th>Main work</th></tr>
+    <tr><td class="n">0</td><td>Foundation</td><td class="n">8 rules</td><td>Merge the design record (PR #75). Bring option C's grid and card rules into the product stylesheet. Build the shared parts the eight rules need: one confirmation dialog, one outcome line, a visible reason on every disabled control, one service that counts Ready, Starting, Failed and Stopped, one helper for link targets, and the loading, empty and error states. Move option C's check scripts into the repository so they run against the running application.</td></tr>
+    <tr><td class="n">1</td><td>Shell and Overview</td><td class="n">39</td><td>Top bar with five goals and a second bar, in place of the side rail. Activity panel, Help menu, account menu, Find, shortcuts, tour. Banners, reconnect dialog, What's new. Sign in, profile, error, not found. Overview (<code>Dashboard.razor</code>, 1,688 lines).</td></tr>
+    <tr><td class="n">2</td><td>Serve</td><td class="n">46</td><td>Models, a model, the failed model, logs, install from recipe, Playground.</td></tr>
+    <tr><td class="n">3</td><td>Evaluate</td><td class="n">28</td><td>Benchmark and Tune of a model, the suite runner, the Evidence Board and the failed job, plus the new Summary screen.</td></tr>
+    <tr><td class="n">4</td><td>Library</td><td class="n">37</td><td>Results library, scenarios, reviews, saved runs, publishing.</td></tr>
+    <tr><td class="n">5</td><td>Model editor</td><td class="n">19</td><td>Model settings and Add model. <code>ModelEditor.razor</code> is 4,177 lines and the design takes the page from 5,240 px to one window, so this is where a field is most likely to get lost. It is checked field by field against the list the design session made.</td></tr>
+    <tr><td class="n">6</td><td>Operate</td><td class="n">32</td><td>Nodes, a node (<code>NodeDetail.razor</code>, 2,049 lines), add node, services (1,784 lines).</td></tr>
+    <tr><td class="n">7</td><td>Backups and Access</td><td class="n">48</td><td>Backup (2,151 lines), restore, releases, access, keys, tokens, MCP.</td></tr>
+    <tr><td class="n">8</td><td>Finish and switch</td><td class="n">3 open</td><td>Remove the old rail and unused styles. Finish the three findings option C left partly done (XC-12, MO-18, MO-22). Keyboard and screen-reader pass on every screen. Update the 10 documentation screenshots and <code>DESIGN.md</code>. Merge to main, deploy, check on the live console.</td></tr>
+  </table>
+  <p class="muted" style="margin-top:8px">Order: the shell first because every page sits inside it. Serve next because it sets the list-and-object pattern the rest reuse. Evaluate and Library before the others because the benchmark pages are where this work started. The model editor waits until the patterns have been used on smaller pages.</p>
+
+  <h2>When a phase counts as done</h2>
+  <ul>
+    <li>Every coverage row for its screens is present in the built page. Nothing is removed.</li>
+    <li>Every findings row for its screens is fixed in the application, not only in the drawing.</li>
+    <li>Option C's check script passes on the running pages at 400, 1366 and 1920 px, light and dark: no sideways scroll inside a card, no text over its neighbour, no disabled control without a visible reason, contrast above the floor.</li>
+    <li>Tests are updated in the same pull request. Today 29 test files assert on page markup (108 assertions) and 10 read Razor or CSS source. Each behaviour change gets its own test.</li>
+    <li>I use the phase in the preview myself, then give you a short report with the built screen next to the design, and the preview address.</li>
+  </ul>
+
+  <h2>Risks</h2>
+  <ul>
+    <li><b>A function lost in a rewrite.</b> The coverage rows and the field lists are the guard. It is the main reason each phase is one area and one pull request.</li>
+    <li><b>The design was never used by hand.</b> It was checked by script in Chromium only, with no keyboard or screen-reader pass. Problems of that kind will show up in the preview and get fixed in the phase where they appear.</li>
+    <li><b>Three screens are still taller than one window at 1366 px</b>: Overview (903 px), Results library (817 px), Scenarios (800 px).</li>
+    <li><b>The branch lives for the whole build.</b> Fixes that land on main meanwhile are merged into it after each phase so the final merge stays small.</li>
+    <li><b>Duration.</b> I have no measured basis for one. Phases 0 and 1 will give it, and the phase 1 report will carry a schedule for the rest.</li>
+  </ul>
+
+  <h2>Decisions I need from you</h2>
+
+  <div class="q" data-q="Rollout">
+    <p><b>1. Rollout</b></p>
+    <label><input type="radio" name="q1" value="One switch at the end, preview after each phase" checked> One switch at the end, preview after each phase <span class="rec">recommended</span></label>
+    <label><input type="radio" name="q1" value="Merge each phase to main; live console is mixed during the build"> Merge each phase to main; the live console is mixed during the build</label>
+  </div>
+
+  <div class="q" data-q="Saved runs Delete">
+    <p><b>2. Saved runs has no Delete.</b> The product has no code that deletes a saved run, so option C leaves it out.</p>
+    <label><input type="radio" name="q2" value="Leave it out" checked> Leave it out <span class="rec">recommended</span></label>
+    <label><input type="radio" name="q2" value="Add Delete (new backend work)"> Add Delete (new backend work)</label>
+  </div>
+
+  <div class="q" data-q="Attention count">
+    <p><b>3. What the attention count includes.</b> Today a node waiting for approval and a job that needs recovery are not counted, and a model that is only Starting is. Option C counts the first two and lists Starting under Running. On the sample fleet that reads 4 where today's rule reads 3.</p>
+    <label><input type="radio" name="q3" value="Option C's rule" checked> Option C's rule <span class="rec">recommended</span></label>
+    <label><input type="radio" name="q3" value="Keep today's rule"> Keep today's rule</label>
+  </div>
+
+  <div class="q" data-q="Pair again / Unpair">
+    <p><b>4. "Pair again" and "Unpair" on Publishing.</b> New behaviour. Today pairing is refused while a credential exists and nothing on the page drops it.</p>
+    <label><input type="radio" name="q4" value="Build both" checked> Build both <span class="rec">recommended</span></label>
+    <label><input type="radio" name="q4" value="Leave both out"> Leave both out</label>
+  </div>
+
+  <div class="q" data-q="Other new behaviour">
+    <p><b>5. The other new behaviour in the design:</b> the Evaluate Summary screen, a run id in the Saved runs address so a link opens that run, and two extra publication words on the Results library ("Not checked" and a dash for no credential).</p>
+    <label><input type="radio" name="q5" value="Build all three" checked> Build all three <span class="rec">recommended</span></label>
+    <label><input type="radio" name="q5" value="See my comment"> Some of them, see my comment</label>
+  </div>
+
+  <div class="q" data-q="Start">
+    <p><b>6. Start</b></p>
+    <label><input type="radio" name="q6" value="Start phase 0 and 1 now" checked> Start phases 0 and 1 now</label>
+    <label><input type="radio" name="q6" value="Change the plan first, see my comment"> Change the plan first, see my comment</label>
+  </div>
+
+  <p><b>Comments</b></p>
+  <textarea id="comment" placeholder="Anything to change in the plan, the order, or the design itself."></textarea>
+  <button id="copy" type="button">Copy my answers</button><span id="copied" hidden>Copied. Paste it into the terminal.</span>
+</main>
+<script>
+  const KEY = 'mirbad-option-c-plan';
+  const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
+  document.querySelectorAll('input[type=radio]').forEach(r => { if (saved[r.name] === r.value) r.checked = true; });
+  const comment = document.getElementById('comment');
+  comment.value = saved.comment || '';
+  function state() {
+    const s = { comment: comment.value };
+    document.querySelectorAll('input[type=radio]:checked').forEach(r => { s[r.name] = r.value; });
+    return s;
+  }
+  document.addEventListener('input', () => localStorage.setItem(KEY, JSON.stringify(state())));
+  document.getElementById('copy').addEventListener('click', async () => {
+    const lines = ['Option C plan, my answers:'];
+    document.querySelectorAll('.q').forEach(q => {
+      const r = q.querySelector('input:checked');
+      lines.push('- ' + q.dataset.q + ': ' + (r ? r.value : 'no answer'));
+    });
+    if (comment.value.trim()) lines.push('Comments: ' + comment.value.trim());
+    await navigator.clipboard.writeText(lines.join('\n'));
+    document.getElementById('copied').hidden = false;
+  });
+</script>
+</body>
+</html>

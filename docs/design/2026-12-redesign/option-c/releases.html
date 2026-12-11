@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Releases · MirbadLLM (option C)</title>
+<link rel="icon" href="../../../../src/MirbadLLM.Web/wwwroot/brand/favicon.png">
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="c.css">
+<script src="app.js"></script>
+</head>
+
+<body class="app">
+<a class="sr" href="#main">Skip to content</a>
+<header class="topbar">
+  <a class="brand" href="overview.html" aria-label="MirbadLLM, Overview"><img src="../../../../src/MirbadLLM.Web/wwwroot/brand/mirbadllm-mark.png" alt=""><span>Mirbad<b>LLM</b></span></a>
+  <nav class="goals" aria-label="Goals"><a href="overview.html" aria-label="Overview"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span class="lbl">Overview</span></a><a href="serve.html" aria-label="Serve, 1 model failed"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m12 3 9 5-9 5-9-5Z"/><path d="m3 13 9 5 9-5"/></svg><span class="lbl">Serve</span><span class="count bad" title="1 model failed">1</span></a><a href="evaluate.html" aria-label="Evaluate, 1 job running"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 14l4-4"/><path d="M3.3 17a9 9 0 1 1 17.4 0"/><circle cx="12" cy="14" r="1.5"/></svg><span class="lbl">Evaluate</span><span class="count warn" title="1 job running">1</span></a><a href="operate.html" aria-current="page" aria-label="Operate, 2 nodes need you"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="9" y="2" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="16" y="16" width="6" height="6" rx="1"/><path d="M12 8v4M5 16v-2a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v2"/></svg><span class="lbl">Operate</span><span class="count warn" title="2 nodes need you">2</span></a><a href="access.html" aria-label="Access"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.8-9.8M16 7l3 3M18.5 4.5l2 2"/></svg><span class="lbl">Access</span></a></nav>
+  <div class="grow"></div>
+  <div class="readouts" aria-label="Fleet status">
+    <a class="readout" href="serve.html"><span>Ready</span><b>3 / 6</b></a>
+    <a class="readout" href="operate.html"><span>Nodes</span><b>3 / 4</b></a>
+    <span class="readout opt"><span>Gen</span><b>110 tok/s</b></span>
+  </div>
+  <button class="searchbtn" type="button" data-palette aria-label="Search or run a command"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="lbl">Find a model, node or action</span><kbd>Ctrl K</kbd></button>
+  <button class="btn btn--ghost btn--icon actbtn" type="button" data-drawer="activity" aria-label="Activity: 4 need you, 3 running"><svg class="icon icon--lg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg><span class="lbl">4 need you</span><span class="dot bad">4</span></button>
+  <div class="menu">
+    <button class="btn btn--ghost btn--icon" type="button" aria-label="Help" aria-expanded="false"><svg class="icon icon--lg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 4.9.8c0 1.7-2.4 2.2-2.4 3.7M12 17h.01"/></svg></button>
+    <div class="pop" role="menu">
+      <a href="system-states.html#tour"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5Z"/></svg>Take the tour</a>
+      <a href="system-states.html#shortcuts"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg>Keyboard shortcuts <kbd style="margin-left:auto">?</kbd></a>
+      <a href="system-states.html#whatsnew"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4.5M12 8h.01"/></svg>What's new in 0.9.4</a>
+      <a href="releases.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/></svg>Releases</a>
+      <a href="#" data-toast="Opens the documentation site in a new tab"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14M13 5l7 7-7 7"/></svg>Docs and website (opens a new tab)</a>
+      <hr><button type="button" data-notes-toggle><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>Show design notes (review aid)</button>
+    </div>
+  </div>
+  <button class="btn btn--ghost btn--icon" type="button" data-theme-toggle aria-label="Switch light or dark theme"><svg class="icon icon--lg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg></button>
+  <div class="menu">
+    <button class="btn btn--ghost btn--icon acctbtn" type="button" aria-label="Account: admin" aria-expanded="false"><svg class="icon icon--lg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span class="lbl">admin</span></button>
+    <div class="pop" role="menu">
+      <a href="profile.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Admin profile and password</a>
+      <hr><a href="login.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>Sign out</a>
+    </div>
+  </div>
+</header>
+<nav class="subnav" aria-label="Operate pages"><a href="operate.html">Nodes<span class="count warn" title="2 nodes need you">2</span></a><a href="add-node.html">Add node</a><a href="services.html">Services</a><a href="backup.html">Backups</a><a href="restore.html">Restore</a><a href="releases.html" aria-current="page">Releases</a><span class="here" aria-label="You are here">Operate / <b>Releases</b></span></nav>
+<main id="main">
+<style>
+/* releases: the list shows 7 releases in a 768 px window and 12 from 1700 px wide (layout only) */
+@media (max-width: 1699px) { .rl-w { display: none; } }
+@media (min-width: 1700px) { .rl-n { display: none; } }
+.rl-notes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.rl-notes ul { margin: 2px 0 0; padding-left: 18px; }
+.rl-side > .card.tabpane { flex: 1; } .rl-side > .card:last-child { flex: none; } /* the notes take the spare height, the agents card keeps its own */
+</style>
+<div class="page">
+  <div class="pagehead">
+    <h1>Releases</h1>
+    <span class="stamp">from the merged pull requests · times in UTC</span>
+    <div class="aid"><b>Review aid · state</b>
+      <div class="seg" data-seg="st" role="group" aria-label="Screen state">
+        <button data-pane="nomatch">No match</button><button data-pane="unknown">Build not in notes</button><button data-pane="nonotes">No notes</button><button data-pane="normal" aria-pressed="true">Normal</button>
+      </div></div>
+  </div>
+
+  <section class="kpis" aria-label="This build" data-pane-of="st" data-value="normal nomatch unknown">
+    <div class="kpi" data-pane-of="st" data-value="normal nomatch"><span class="k">Running build</span><span class="v ok">0.9.4</span><span class="d">#74 · 3d085e2 · merged 9 Dec 18:20</span></div>
+    <div class="kpi" data-pane-of="st" data-value="unknown" hidden><span class="k">Running build</span><span class="v">0.9.4-dev</span><span class="d">commit a1b2c is not in these notes</span></div>
+    <div class="kpi" data-pane-of="st" data-value="normal nomatch"><span class="k">Not deployed yet</span><span class="v warn">1<small>release</small></span><span class="d">#75 merged 10 Dec 11:05</span></div>
+    <div class="kpi" data-pane-of="st" data-value="unknown" hidden><span class="k">Not deployed yet</span><span class="v">—</span><span class="d">unknown: the build is not in the notes</span></div>
+    <div class="kpi"><span class="k">In these notes</span><span class="v">48<small>releases</small></span><span class="d">31 added · 22 fixed · 12 changed</span></div>
+    <div class="kpi"><span class="k">Agents on this version</span><span class="v warn">2<small>of 3</small></span><span class="d"><a href="node.html">node-b</a> runs 0.9.2 · <a href="operate.html">update on Nodes</a></span></div>
+  </section>
+
+  <div class="g g--fill" data-pane-of="st" data-value="normal nomatch unknown">
+    <section class="card s5" aria-label="Releases">
+      <div class="ch"><h2>Releases</h2><span class="note" data-pane-of="st" data-value="normal unknown">48 · newest first</span><span class="note" data-pane-of="st" data-value="nomatch" hidden>0 of 48 match</span></div>
+      <div class="tools">
+        <div class="seg" role="group" aria-label="Kind of change"><button type="button" data-toggle aria-pressed="true">All 48</button><button type="button" data-toggle aria-pressed="false">Added 31</button><button type="button" data-toggle aria-pressed="false">Fixed 22</button><button type="button" data-toggle aria-pressed="false">Changed 12</button></div>
+        <input class="input" type="search" placeholder="Search titles and notes" aria-label="Search releases" data-pane-of="st" data-value="normal unknown"><input class="input" type="search" value="basalt arm" aria-label="Search releases" data-pane-of="st" data-value="nomatch" hidden>
+      </div>
+      <div class="cb cb--flush" data-pane-of="st" data-value="normal unknown">
+        <ul class="secnav" data-tabs role="tablist" aria-label="Releases, newest first">
+          <li><button type="button" role="tab" aria-selected="false" aria-controls="rn-75"><span>Show why a start was refused on the model page<small>#75 · 9c41e07 · 10 Dec 11:05</small></span><span class="st st--busy" data-pane-of="st" data-value="normal"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Not deployed yet</span></button></li>
+          <li><button type="button" role="tab" aria-selected="true" aria-controls="rn-74"><span>Capture suite settings as typed and grade fenced JSON answers<small>#74 · 3d085e2 · 9 Dec 18:20</small></span><span class="st st--ready" data-pane-of="st" data-value="normal"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Running</span></button></li>
+          <li><button type="button" role="tab" aria-selected="false" aria-controls="rn-73"><span>Save scenario suites and compare model answers with benchmark throughput<small>#73 · 03e80b9 · 8 Dec 16:42</small></span><span></span></button></li>
+          <li><button type="button" role="tab" aria-selected="false" aria-controls="rn-72"><span>Add Basalt runtime for Windows and DGX Spark<small>#72 · 8bb0ec1 · 7 Dec 21:10</small></span><span></span></button></li>
+          <li><button type="button" role="tab" aria-selected="false" aria-controls="rn-71"><span>Advertise image cleanup on unified-memory agents<small>#71 · ff46e7e · 7 Dec 09:31</small></span><span></span></button></li>
+          <li><button type="button" role="tab" aria-selected="false" aria-controls="rn-70"><span>Keep the NAS password between destination saves<small>#70 · a1b2c · 5 Dec 14:02</small></span><span></span></button></li>
+          <li><button type="button" role="tab" aria-selected="false" aria-controls="rn-69"><span>Page the Evidence Board job history<small>#69 · no commit id · 4 Dec 10:48</small></span><span></span></button></li>
+          <li class="rl-w"><button type="button" role="tab" aria-selected="false" aria-controls="rn-68"><span>Report GPU memory used outside MirbadLLM<small>#68 · 5e7d210 · 3 Dec 17:26</small></span><span></span></button></li>
+          <li class="rl-w"><button type="button" role="tab" aria-selected="false" aria-controls="rn-67"><span>Stop a tuning run from the maintenance banner<small>#67 · 0c93ab4 · 3 Dec 08:15</small></span><span></span></button></li>
+          <li class="rl-w"><button type="button" role="tab" aria-selected="false" aria-controls="rn-66"><span>Check an image digest before the first start<small>#66 · 71fe5a9 · 2 Dec 19:40</small></span><span></span></button></li>
+          <li class="rl-w"><button type="button" role="tab" aria-selected="false" aria-controls="rn-65"><span>Show draft depth for speculative decoding on llama.cpp<small>#65 · d42b6c8 · 2 Dec 11:03</small></span><span></span></button></li>
+          <li class="rl-w"><button type="button" role="tab" aria-selected="false" aria-controls="rn-64"><span>Warn when a model's budget leaves no reserve<small>#64 · 2aa90f3 · 1 Dec 15:57</small></span><span></span></button></li>
+        </ul>
+      </div>
+      <div class="cb" data-pane-of="st" data-value="nomatch" hidden><div class="empty"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><h3>No release matches "basalt arm"</h3><p>The search reads titles and note lines of all 48 releases, in every kind of change.</p><div class="btns"><button class="btn" type="button" data-toast="Search cleared: 48 releases">Clear the search</button></div></div></div>
+      <div class="cf"><span data-pane-of="st" data-value="nomatch" hidden>Nothing to page.</span>
+        <div class="pager" data-pane-of="st" data-value="normal unknown"><span class="rl-n">1–7 of 48</span><span class="rl-w">1–12 of 48</span><label>Rows <select class="input" aria-label="Rows per page"><option>Fit the window</option><option>10</option><option>25</option><option>50</option></select></label><button class="btn btn--sm btn--icon" type="button" aria-label="Next page" data-toast="Shows the next page of the 48 releases"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg></button></div></div>
+    </section>
+
+    <div class="col s7 rl-side">
+        <section class="card tabpane" role="tabpanel" id="rn-74" aria-label="Notes of release #74">
+          <div class="ch"><h2>Release #74</h2><span class="badge badge--ready" data-pane-of="st" data-value="normal"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Running</span><span class="note">3d085e2 · merged 9 Dec 18:20</span><div class="btns"><a class="btn btn--sm" href="#" data-toast="Opens pull request #74 on GitHub in a new tab">Pull request</a></div></div>
+          <div class="cb rl-notes">
+            <div><b>Capture suite settings as typed and grade fenced JSON answers</b></div>
+            <div><span class="tag tag--on">Added 2</span><ul><li>A suite keeps the run settings exactly as they were typed, so a saved suite runs the same way again. <a href="#" data-toast="Opens pull request #74 on GitHub in a new tab">#74</a></li><li>The Job runner shows which settings a saved suite carries before it starts. <a href="#" data-toast="Opens pull request #74 on GitHub in a new tab">#74</a></li></ul></div>
+            <div><span class="tag tag--warn">Fixed 2</span><ul><li>An answer wrapped in a fenced JSON block is graded as JSON. It used to count as a mismatch. <a href="#" data-toast="Opens pull request #74 on GitHub in a new tab">#74</a></li><li>A number typed with a decimal comma no longer changes when the suite is saved. <a href="#" data-toast="Opens pull request #74 on GitHub in a new tab">#74</a></li></ul></div>
+            <div><span class="tag">Changed 1</span><ul><li>Field checks report "n of m matched" in place of a percentage. <a href="#" data-toast="Opens pull request #74 on GitHub in a new tab">#74</a></li></ul></div>
+          </div>
+        </section>
+        <section class="card tabpane" role="tabpanel" id="rn-75" aria-label="Notes of release #75" hidden>
+          <div class="ch"><h2>Release #75</h2><span class="badge badge--busy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Not deployed yet</span><span class="note">9c41e07 · merged 10 Dec 11:05</span><div class="btns"><a class="btn btn--sm" href="#" data-toast="Opens pull request #75 on GitHub in a new tab">Pull request</a></div></div>
+          <div class="cb rl-notes">
+            <div><b>Show why a start was refused on the model page</b> <span class="muted small">Newer than the running build 0.9.4. It arrives with the next deploy of the controller.</span></div>
+            <div><span class="tag tag--on">Added 1</span><ul><li>The model page prints the reason a start was refused, with the memory figures. <a href="#" data-toast="Opens pull request #75 on GitHub in a new tab">#75</a></li></ul></div>
+            <div><span class="tag tag--warn">Fixed 1</span><ul><li>A refused start no longer leaves the model in Starting. <a href="#" data-toast="Opens pull request #75 on GitHub in a new tab">#75</a></li></ul></div>
+          </div>
+        </section>
+        <section class="card tabpane" role="tabpanel" id="rn-73" aria-label="Notes of release #73" hidden>
+          <div class="ch"><h2>Release #73</h2><span class="note">03e80b9 · merged 8 Dec 16:42</span><div class="btns"><a class="btn btn--sm" href="#" data-toast="Opens pull request #73 on GitHub in a new tab">Pull request</a></div></div>
+          <div class="cb rl-notes">
+            <div><b>Save scenario suites and compare model answers with benchmark throughput</b></div>
+            <div><span class="tag tag--on">Added 3</span><ul><li>Scenario selections can be saved as a suite and run again. <a href="#" data-toast="Opens pull request #73 on GitHub in a new tab">#73</a></li><li>The Evidence Board compares answers of several models side by side. <a href="#" data-toast="Opens pull request #73 on GitHub in a new tab">#73</a></li><li>Benchmark throughput is shown next to each model's answers. <a href="#" data-toast="Opens pull request #73 on GitHub in a new tab">#73</a></li></ul></div>
+          </div>
+        </section>
+        <section class="card tabpane" role="tabpanel" id="rn-72" aria-label="Notes of release #72" hidden>
+          <div class="ch"><h2>Release #72</h2><span class="note">8bb0ec1 · merged 7 Dec 21:10</span><div class="btns"><a class="btn btn--sm" href="#" data-toast="Opens pull request #72 on GitHub in a new tab">Pull request</a></div></div>
+          <div class="cb rl-notes">
+            <div><b>Add Basalt runtime for Windows and DGX Spark</b></div>
+            <div><span class="tag tag--on">Added 2</span><ul><li>Basalt can be chosen as the runtime of a model on Windows nodes and on DGX Spark. <a href="#" data-toast="Opens pull request #72 on GitHub in a new tab">#72</a></li><li>Context size and parallel slots are settings of a Basalt model. <a href="#" data-toast="Opens pull request #72 on GitHub in a new tab">#72</a></li></ul></div>
+          </div>
+        </section>
+        <section class="card tabpane" role="tabpanel" id="rn-71" aria-label="Notes of release #71" hidden>
+          <div class="ch"><h2>Release #71</h2><span class="note">ff46e7e · merged 7 Dec 09:31</span><div class="btns"><a class="btn btn--sm" href="#" data-toast="Opens pull request #71 on GitHub in a new tab">Pull request</a></div></div>
+          <div class="cb rl-notes">
+            <div><b>Advertise image cleanup on unified-memory agents</b></div>
+            <div><span class="tag">Changed 1</span><ul><li>Agents on unified-memory machines report that they can clean up unused images, so Nodes offers the action there. <a href="#" data-toast="Opens pull request #71 on GitHub in a new tab">#71</a></li></ul></div>
+          </div>
+        </section>
+        <section class="card tabpane" role="tabpanel" id="rn-70" aria-label="Notes of release #70" hidden>
+          <div class="ch"><h2>Release #70</h2><span class="note">a1b2c · merged 5 Dec 14:02</span><div class="btns"><a class="btn btn--sm" href="#" data-toast="Opens pull request #70 on GitHub in a new tab">Pull request</a></div></div>
+          <div class="cb rl-notes">
+            <div><b>Keep the NAS password between destination saves</b> <span class="muted small">The notes carry a 5-character commit id for this release; it is printed as it is.</span></div>
+            <div><span class="tag tag--warn">Fixed 1</span><ul><li>Saving the backup destination with an empty password box keeps the saved password. <a href="#" data-toast="Opens pull request #70 on GitHub in a new tab">#70</a></li></ul></div>
+          </div>
+        </section>
+        <section class="card tabpane" role="tabpanel" id="rn-69" aria-label="Notes of release #69" hidden>
+          <div class="ch"><h2>Release #69</h2><span class="note">no commit id · merged 4 Dec 10:48</span><div class="btns"><span class="why-off" id="why-rl-nourl">the notes carry no link for it</span><button class="btn btn--sm" type="button" disabled aria-describedby="why-rl-nourl">Pull request</button></div></div>
+          <div class="cb rl-notes">
+            <div><b>Page the Evidence Board job history</b></div>
+            <div><span class="tag">Changed 1</span><ul><li>Job history on the Evidence Board is paged, 25 jobs per page. #69</li></ul></div>
+          </div>
+        </section>
+        <section class="card tabpane" role="tabpanel" id="rn-68" aria-label="Notes of release #68" hidden>
+          <div class="ch"><h2>Release #68</h2><span class="note">5e7d210 · merged 3 Dec 17:26</span><div class="btns"><a class="btn btn--sm" href="#" data-toast="Opens pull request #68 on GitHub in a new tab">Pull request</a></div></div>
+          <div class="cb rl-notes">
+            <div><b>Report GPU memory used outside MirbadLLM</b></div>
+            <div><span class="tag tag--on">Added 1</span><ul><li>A node reports GPU memory used by programs MirbadLLM did not start, and Nodes shows it as "used outside MirbadLLM". <a href="#" data-toast="Opens pull request #68 on GitHub in a new tab">#68</a></li></ul></div>
+          </div>
+        </section>
+        <section class="card tabpane" role="tabpanel" id="rn-67" aria-label="Notes of release #67" hidden>
+          <div class="ch"><h2>Release #67</h2><span class="note">0c93ab4 · merged 3 Dec 08:15</span><div class="btns"><a class="btn btn--sm" href="#" data-toast="Opens pull request #67 on GitHub in a new tab">Pull request</a></div></div>
+          <div class="cb rl-notes">
+            <div><b>Stop a tuning run from the maintenance banner</b></div>
+            <div><span class="tag tag--on">Added 1</span><ul><li>The maintenance banner has a Stop button for a running tuning run. <a href="#" data-toast="Opens pull request #67 on GitHub in a new tab">#67</a></li></ul></div>
+          </div>
+        </section>
+        <section class="card tabpane" role="tabpanel" id="rn-66" aria-label="Notes of release #66" hidden>
+          <div class="ch"><h2>Release #66</h2><span class="note">71fe5a9 · merged 2 Dec 19:40</span><div class="btns"><a class="btn btn--sm" href="#" data-toast="Opens pull request #66 on GitHub in a new tab">Pull request</a></div></div>
+          <div class="cb rl-notes">
+            <div><b>Check an image digest before the first start</b></div>
+            <div><span class="tag">Changed 1</span><ul><li>A node that pins digests checks the image before the first start and says which digest it expected. <a href="#" data-toast="Opens pull request #66 on GitHub in a new tab">#66</a></li></ul></div>
+          </div>
+        </section>
+        <section class="card tabpane" role="tabpanel" id="rn-65" aria-label="Notes of release #65" hidden>
+          <div class="ch"><h2>Release #65</h2><span class="note">d42b6c8 · merged 2 Dec 11:03</span><div class="btns"><a class="btn btn--sm" href="#" data-toast="Opens pull request #65 on GitHub in a new tab">Pull request</a></div></div>
+          <div class="cb rl-notes">
+            <div><b>Show draft depth for speculative decoding on llama.cpp</b></div>
+            <div><span class="tag tag--on">Added 1</span><ul><li>Model settings show the draft depth read from the draft GGUF. <a href="#" data-toast="Opens pull request #65 on GitHub in a new tab">#65</a></li></ul></div>
+          </div>
+        </section>
+        <section class="card tabpane" role="tabpanel" id="rn-64" aria-label="Notes of release #64" hidden>
+          <div class="ch"><h2>Release #64</h2><span class="note">2aa90f3 · merged 1 Dec 15:57</span><div class="btns"><a class="btn btn--sm" href="#" data-toast="Opens pull request #64 on GitHub in a new tab">Pull request</a></div></div>
+          <div class="cb rl-notes">
+            <div><b>Warn when a model's budget leaves no reserve</b></div>
+            <div><span class="tag tag--warn">Fixed 1</span><ul><li>The fit check warns when a budget uses the reserve of its node. <a href="#" data-toast="Opens pull request #64 on GitHub in a new tab">#64</a></li></ul></div>
+          </div>
+        </section>
+      <section class="card" aria-label="Agent versions">
+        <div class="ch"><h2>Agents</h2><span class="st st--busy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg>1 outdated</span><span class="note">the controller runs 0.9.4</span><div class="btns"><a class="btn btn--sm" href="operate.html">Update agents on Nodes</a></div></div>
+        <div class="cb"><div class="figs" style="--n:4">
+          <div class="kpi"><span class="k"><a href="node.html">node-a</a></span><span class="v">0.9.4</span><span class="d">Current</span></div>
+          <div class="kpi"><span class="k"><a href="node.html">node-b</a></span><span class="v warn">0.9.2</span><span class="d">Outdated</span></div>
+          <div class="kpi"><span class="k"><a href="node.html">node-c</a></span><span class="v">0.9.4</span><span class="d">Current</span></div>
+          <div class="kpi"><span class="k"><a href="node.html">node-d</a></span><span class="v">—</span><span class="d">Pending approval</span></div>
+        </div></div>
+      </section>
+    </div>
+  </div>
+
+  <div class="g g--fill" data-pane-of="st" data-value="nonotes" hidden>
+    <section class="card s12" aria-label="No release notes"><div class="cb"><div class="empty"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12.6 2.6A2 2 0 0 0 11.2 2H4a2 2 0 0 0-2 2v7.2a2 2 0 0 0 .6 1.4l8.7 8.7a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4z"/><circle cx="7.5" cy="7.5" r="1"/></svg><h3>No release notes in this build</h3>
+      <p>This is MirbadLLM 0.9.4. The deploy job writes the notes from the merged pull requests. A build made locally, or one whose deploy could not reach GitHub, carries none.</p>
+      <div class="btns"><a class="btn" href="#" data-toast="Opens the pull requests of the project on GitHub in a new tab">Merged pull requests on GitHub</a><a class="btn" href="operate.html">Agent versions on Nodes</a></div></div></div></section>
+  </div>
+
+  <div class="annos">
+    <p class="anno"><b>FROM B</b> B kept one timeline of cards with the running build as a panel above it (1,048 px for 7 releases, growing with every merge). Here the running build and what is not deployed yet are figures, the releases are a paged list on the left and the notes of the selected release are beside it, so the page is one window whatever the number of releases. Agent versions per node sit under the notes with a link to each node and to the update on Nodes.</p>
+    <p class="anno"><b>FIXES</b> OP-08 the running build comes first; the list is paged (7 rows in a 768 px window, 12 from 1,700 px, or 10, 25, 50) and uses the full width in place of an 860 px column. OP-09 and D-21 a commit id is printed as it is when it has fewer than 7 characters (#70) and as "no commit id" when it is missing (#69). XC-08 no unpaged list. The kind filter keeps its visible label and its choice stays in the address.</p>
+  </div>
+</div>
+</main>
+<div class="scrim"></div>
+<aside class="drawer activity" id="activity" aria-hidden="true" aria-label="Activity and attention">
+  <header><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg><h2>Activity</h2><span class="muted small">every page, live</span><button class="btn btn--ghost btn--icon" type="button" data-close-drawer aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
+  <div class="db">
+    <section class="act-sec">
+      <h3><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg> Needs you · 4</h3>
+      <div class="act-item bad"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg><div><div class="what">vision-12b failed to start on node-b</div>
+        <div class="why">CUDA out of memory on GPU 1: needs 9.6 GiB, 1.4 GiB free after the reserve.</div></div>
+        <div class="btns"><a class="btn btn--sm" href="model-failed.html">Open model</a><a class="btn btn--sm btn--ghost" href="model-logs.html">Logs</a></div></div>
+      <div class="act-item bad"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg><div><div class="what">Game build suite stopped at its failed trial: serving restoration needs recovery</div>
+        <div class="why">7 of 15 trials done, 1 failed, 7 not reached. planner-3b did not return to Ready on node-a within 300 s; the other models were restored.</div></div>
+        <div class="btns"><a class="btn btn--sm" href="evidence-failed.html">Open job</a><a class="btn btn--sm btn--ghost" href="evidence-failed.html#recover">Retry restoration</a></div></div>
+      <div class="act-item warn"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg><div><div class="what">node-b agent is outdated (0.9.2, master 0.9.4)</div>
+        <div class="why">The node is Degraded until the agent reports the new build.</div></div>
+        <div class="btns"><a class="btn btn--sm" href="node.html">Update agent</a></div></div>
+      <div class="act-item warn"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg><div><div class="what">node-d waits for approval</div>
+        <div class="why">Enrolled 6 min ago from 192.0.2.41. Check the key fingerprint before approving.</div></div>
+        <div class="btns"><a class="btn btn--sm" href="add-node.html">Review and approve</a></div></div>
+    </section>
+    <section class="act-sec">
+      <h3><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg> Running · 3</h3>
+      <div class="act-item run"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg><div><div class="what">Invoice suite · 7 of 15 trials</div><div class="meta">3 deployments · about 9 min left</div></div>
+        <div class="progress"><i style="width:47%"></i></div><div class="btns"><a class="btn btn--sm" href="evidence.html">Watch</a></div></div>
+      <div class="act-item run"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg><div><div class="what">planner-3b is starting on node-a</div><div class="meta">1:42 elapsed · SGLang usually 2 to 5 min</div></div></div>
+      <div class="act-item run"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg><div><div class="what">Downloading Example-Vision-12B-GGUF to node-b</div><div class="meta">3.2 of 7.6 GB · 12 MB/s</div></div>
+        <div class="progress"><i style="width:42%"></i></div></div>
+    </section>
+    <section class="act-sec">
+      <h3><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg> Finished today</h3>
+      <div class="act-item ok"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg><div><div class="what">Backup succeeded at 03:00</div><div class="meta">mirbadllm-backup-node-a-20261210-030000.json · 2.4 MB</div></div></div>
+      <div class="act-item ok"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg><div><div class="what">Tuning of example-8b found MTP × 2 (+7.4 %)</div><div class="why">Saved, not applied yet.</div></div>
+        <div class="btns"><a class="btn btn--sm" href="model-tune.html">Review and apply</a></div></div>
+    </section>
+  </div>
+</aside>
+<div class="palette" role="dialog" aria-modal="true" aria-label="Command palette">
+  <div class="box"><input type="text" placeholder="Type a model, node, page or action" aria-label="Search">
+  <ul><li class="h">Go to</li><li><a href="overview.html">Overview<span class="k"></span></a></li><li><a href="serve.html">Models<span class="k"></span></a></li><li><a href="evaluate.html">Evaluate<span class="k"></span></a></li><li><a href="operate.html">Nodes<span class="k"></span></a></li><li><a href="access.html">Connect<span class="k"></span></a></li><li><a href="chat.html">Playground<span class="k"></span></a></li><li><a href="job-runner.html">Run a suite<span class="k"></span></a></li><li><a href="evidence.html">Invoice suite · 10 Dec 14:05<span class="k"></span></a></li><li><a href="benchmark-library.html">Results library<span class="k"></span></a></li><li><a href="scenarios.html">Scenarios<span class="k"></span></a></li><li><a href="reviews.html">Reviews<span class="k"></span></a></li><li><a href="saved-runs.html">Saved runs<span class="k"></span></a></li><li><a href="services.html">Services<span class="k"></span></a></li><li><a href="backup.html">Backups<span class="k"></span></a></li><li><a href="restore.html">Restore<span class="k"></span></a></li><li><a href="releases.html">Releases<span class="k"></span></a></li><li><a href="keys.html">API keys<span class="k"></span></a></li><li><a href="tokens.html">Tokens<span class="k"></span></a></li><li><a href="mcp.html">MCP<span class="k"></span></a></li><li><a href="profile.html">Admin profile<span class="k"></span></a></li><li><a href="system-states.html">System messages<span class="k"></span></a></li><li class="h">Models</li><li><a href="model.html">example-8b · example-8b-instruct<span class="k">Ready · node-a</span></a></li><li><a href="model.html">coder-30b · example-coder-30b<span class="k">Ready · node-a</span></a></li><li><a href="model.html">planner-3b · example-planner-3b<span class="k">Starting · node-a</span></a></li><li><a href="model.html">embed-small · example-embed-small<span class="k">Ready · node-b</span></a></li><li><a href="model-failed.html">vision-12b · example-vision-12b<span class="k">Failed · node-b</span></a></li><li><a href="model.html">chat-4b-mlx · example-4b-mlx<span class="k">Stopped · node-c</span></a></li><li class="h">Nodes</li><li><a href="operate.html">node-a · NVIDIA GB10<span class="k">Online</span></a></li><li><a href="node.html">node-b · 2 × RTX 4060 Ti<span class="k">Degraded</span></a></li><li><a href="operate.html">node-c · Apple M2 Max<span class="k">Online</span></a></li><li><a href="add-node.html">node-d<span class="k">Pending approval</span></a></li><li class="h">Actions</li><li><a href="model-new.html">Add a model<span class="k">A</span></a></li><li><a href="install.html">Install a model from a recipe<span class="k"></span></a></li><li><a href="add-node.html">Add a node<span class="k"></span></a></li><li><a href="job-runner.html">Run a scenario suite<span class="k"></span></a></li><li><a href="model-benchmark.html">Benchmark example-8b<span class="k">B</span></a></li><li><a href="model-tune.html">Tune example-8b<span class="k">T</span></a></li><li><a href="keys.html">Create an API key<span class="k"></span></a></li><li><a href="backup.html">Back up now<span class="k"></span></a></li><li><a href="restore.html">Restore from a backup file<span class="k"></span></a></li><li><a href="chat.html">Chat with example-8b-instruct<span class="k">N</span></a></li></ul>
+  <div class="foot"><span><kbd>↑</kbd> <kbd>↓</kbd> move</span><span><kbd>Enter</kbd> open</span><span><kbd>Esc</kbd> close</span><span style="margin-left:auto">Ctrl K or / from any page</span></div></div>
+</div>
+<div class="toasts" aria-live="polite"></div>
+</body>
+</html>

@@ -1,0 +1,24 @@
+OP-01	fixed	backup.html	Back up now is off, with the reason beside it, when the backup folder is not writable or not configured (review aid Blocked, Off), and reads "Backing up…" while a run is going.
+OP-02	fixed	backup.html	The destination is stated once, in the figure Stored on (kind and path). The Destination card edits it and does not repeat the sentence.
+OP-03	fixed	backup.html	One primary button, Back up now. Download a copy… is a plain button that opens its form. Last run and its result are one figure. The four-line subtitle is gone: its facts are the figures and the Setup items.
+OP-04	fixed	restore.html#rs-choose	Restore… is on as soon as a model or any other part is ticked; with no model the parts are restored alone (review aid No model). It is off, with the reason, only when nothing is ticked.
+OP-05	fixed	backup.html#files restore.html#rs-file	Every listed file has Restore…, which opens Restore step 1 with the files on the controller listed and one chosen. Upload stays for files from elsewhere.
+OP-06	fixed	restore.html#rs-preview restore.html#rs-file	A locked file shows a passphrase box beside the API keys line of the preview, with Unlock; the passphrase from step 1 is kept between previews; Choose another file goes back to step 1 with everything kept.
+OP-07	fixed	backup.html#setup backup.html#dlg-setup-all	Each Setup item links the setting on this page and the documentation page for it (docs/setup.md, docs/configuration.md, docs/backup-and-restore.md, docs/host-services.md).
+OP-08	fixed	releases.html	The running build is the first figure; releases are a paged list (7 rows in a 768 px window, 12 from 1,700 px; 10, 25, 50 by choice) with the selected release's notes beside it, at full width.
+OP-09	fixed	releases.html#rn-70 releases.html#rn-69	A commit id is printed as it is when it has fewer than 7 characters and as "no commit id" when it is missing; neither breaks the page.
+AC-01	fixed	keys.html#dlg-addkey	The created key stays in the dialog until "I have copied it" is ticked. Esc and a click outside do not close that view; Done is off with the reason until then.
+AC-02	fixed	keys.html	Active keys first, revoked keys under their own group row with the revoked date; state as icon and word; Created and Last used in one format with UTC in the column head.
+AC-03	fixed	tokens.html#dlg-token	A refused save keeps the name and the pasted value in the form (review aid Name taken, Deleted meanwhile); the value is cleared only on success or when the dialog is closed.
+AC-04	fixed	tokens.html tokens.html#dlg-deltoken	The table has a Used by column, and the delete dialog lists the running download and the model that name the token, with what happens to each.
+AC-05	fixed	tokens.html#dlg-token	After Save the focus returns to the Edit button of the edited row, also after a rename; after Add it lands on the new row.
+AC-06	fixed	access.html	"Model in the snippets" keeps its label and its hint at every width.
+AC-07	fixed	access.html	The availability text is derived from the same lists as the table: with no Ready model and one that starts on request it says so; "nothing to call" appears only when no model is Ready and none starts on request.
+AC-08	fixed	access.html	One table with three group rows and one row style: every served name is a link, with kind, path, node, state as icon and word, and Copy.
+AC-09	fixed	mcp.html#mc-codex mcp.html#mc-claude	The environment variable is one snippet per shell (bash or zsh, PowerShell), each with its own Copy; "Your shell" chooses which one is shown.
+AC-10	fixed	mcp.html#mc-tools	Risk is its own column with icon and word; destructive rows are tinted and counted on the Tools tab; the table has a search box, six filters and a pager.
+AC-11	fixed	access.html keys.html tokens.html mcp.html	The four Access pages are the sub-menu from the shared shell; at 400 px all four fit in view (keys-400.png). The sub-menu itself is area 10's component.
+D-04	fixed	access.html#c-curl access.html#c-vscode	An embedding model is called at /v1/embeddings with input; the models table names the path per model; the VS Code entry lists chat models only and chat clients say they need a chat model.
+D-20	fixed	restore.html#rs-choose	Same as OP-04: the restore runs with any ticked part and no model.
+D-21	fixed	releases.html#rn-70	Same as OP-09: a short commit id is printed as it is.
+D-22	fixed	tokens.html#dlg-token	Same as AC-03: the pasted secret stays in the box after a refused save.

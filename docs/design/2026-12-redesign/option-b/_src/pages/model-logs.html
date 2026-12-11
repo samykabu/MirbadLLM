@@ -1,0 +1,64 @@
+<div class="page">
+  <div class="split">
+    {inc:model-list|vision-12b}
+    <section class="detail panel" aria-label="vision-12b logs">
+      {inc:model-head-vision|logs}
+      <div class="dbody stack" style="gap:12px">
+        <div class="tbl-tools" style="border:0;padding:0">
+          <button class="switch" type="button" role="switch" aria-checked="true"><i></i>Follow new lines</button>
+          <input class="input" type="search" placeholder="Filter lines, e.g. cuda" value="" aria-label="Filter log lines">
+          <div class="seg" role="group" aria-label="Level"><button aria-pressed="true">All</button><button>Warnings · 1</button><button>Errors · 3</button></div>
+          <button class="switch" type="button" role="switch" aria-checked="true"><i></i>Timestamps</button>
+          <div class="right"><span class="muted small">Last 200 lines of the llama-server output on node-b, then live · 184 lines (oldest dropped past 2,000)</span><button class="btn btn--sm">{i:download}Download</button></div>
+        </div>
+
+        <div class="callout callout--info">{i:info}<div class="ct">The model is stopped: no new lines will arrive</div><div class="cb why">These are the lines from the last start, which failed at 14:21. Start it again to follow a new start live.</div><div class="btns"><a class="btn btn--sm" href="model-failed.html#fix">See ways to fix it</a></div></div>
+
+<pre class="log" role="log" aria-label="Log output" style="max-height:calc(100vh - 360px);min-height:420px"><span class="d">14:21:02</span> main: build: 6512 (a1b2c3d4) with MSVC 19.42 for x64
+<span class="d">14:21:02</span> main: system info: n_threads = 8, n_threads_batch = 8, total_threads = 16
+<span class="d">14:21:02</span> ggml_cuda_init: found 2 CUDA devices:
+<span class="d">14:21:02</span>   Device 0: NVIDIA GeForce RTX 4060 Ti, compute capability 8.9, VMM: yes
+<span class="d">14:21:02</span>   Device 1: NVIDIA GeForce RTX 4060 Ti, compute capability 8.9, VMM: yes
+<span class="d">14:21:02</span> main: HTTP server is listening, hostname: 127.0.0.1, port: 41817
+<span class="d">14:21:03</span> llama_model_load_from_file_impl: using device CUDA1 - 1433 MiB free
+<span class="w">14:21:03 llama_model_load_from_file_impl: device CUDA1 has less free memory than the model needs; loading continues</span>
+<span class="d">14:21:03</span> llama_model_loader: loaded meta data with 41 key-value pairs and 627 tensors from /models/example-vision-12b/model-Q4_K_M.gguf
+<span class="d">14:21:03</span> llama_model_loader: - kv   0:  general.architecture str = gemma3
+<span class="d">14:21:03</span> llama_model_loader: - kv   2:  general.name str = Example Vision 12B
+<span class="d">14:21:04</span> print_info: file type   = Q4_K - Medium
+<span class="d">14:21:04</span> print_info: file size   = 6.79 GiB (4.87 BPW)
+<span class="d">14:21:04</span> print_info: n_ctx_train = 131072, n_layer = 48, n_head = 16, n_head_kv = 8
+<span class="d">14:21:05</span> load_tensors: loading model tensors, this can take a while... (mmap = true)
+<span class="d">14:21:07</span> load_tensors: offloading 48 repeating layers to GPU
+<span class="d">14:21:07</span> load_tensors: offloaded 49/49 layers to GPU
+<span class="d">14:21:08</span> load_tensors:        CUDA1 model buffer size =  6912.44 MiB
+<span class="d">14:21:08</span> load_tensors:   CPU_Mapped model buffer size =   525.00 MiB
+<span class="d">14:21:08</span> clip_model_loader: model name:   Example Vision 12B mmproj
+<span class="d">14:21:08</span> clip_model_loader: loaded 439 tensors from /models/example-vision-12b/mmproj-F16.gguf
+<span class="d">14:21:09</span> llama_context: n_ctx_per_seq = 16384, n_seq_max = 2, n_batch = 2048, n_ubatch = 512
+<span class="d">14:21:09</span> llama_context: flash_attn = auto
+<span class="d">14:21:09</span> llama_kv_cache: size = 3072.00 MiB (32768 cells, 48 layers, 2/2 seqs), K (f16): 1536.00 MiB, V (f16): 1536.00 MiB
+<span class="e">14:21:09 ggml_backend_cuda_buffer_type_alloc_buffer: allocating 3072.00 MiB on device 1: cudaMalloc failed: out of memory</span>
+<span class="e">14:21:09 alloc_tensor_range: failed to allocate CUDA1 buffer of size 3221225472</span>
+<span class="e">14:21:09 llama_init_from_model: failed to initialize the context: failed to allocate buffer for kv cache</span>
+<span class="d">14:21:09</span> common_init_from_params: failed to create context with model '/models/example-vision-12b/model-Q4_K_M.gguf'
+<span class="d">14:21:09</span> srv  load_model: failed to load model
+<span class="d">14:21:09</span> main: exiting due to model loading error
+<span class="d">14:21:09</span> <mark>MirbadLLM: llama-server exited with code 1 after 7 s; automatic restarts paused after 3 attempts</mark></pre>
+
+        <section aria-label="Other log states">
+          <div class="caps-sm" style="margin-bottom:6px">Other states of this tab</div>
+          <div class="statesgrid">
+            <div><span class="statelabel">Stream error</span>
+              <div class="callout callout--bad">{i:wifi-off}<div class="ct">Log stream stopped: node-b did not answer for 30 s</div><div class="cb why">The lines above are kept. The agent on node-b may be restarting (an agent update is pending there).</div><div class="btns"><button class="btn btn--sm">{i:refresh}Retry</button><a class="btn btn--sm btn--ghost" href="node.html">Open node-b</a></div></div></div>
+            <div><span class="statelabel">Waiting</span>
+              <div class="empty" style="padding:16px">{i:clock}<p>Waiting for the first line from planner-3b on node-a. SGLang prints its first lines after the image starts, usually within 20 s.</p></div></div>
+            <div><span class="statelabel">Never started</span>
+              <div class="empty" style="padding:16px">{i:logs}<p>example-4b-mlx has not run since MirbadLLM started, so there is no output yet. It starts on the first request that names it.</p><button class="btn btn--sm">{i:play}Start it now</button></div></div>
+          </div>
+        </section>
+      </div>
+    </section>
+  </div>
+  <div class="annos" style="margin-top:16px"><p class="anno"><b>WHY</b> Today the log has no filter, level, timestamps or pause, and a broken stream stays on "Waiting for output…" forever because only cancellation is caught (Logs.razor:83-99). The header text names the container <code>ss-&lt;id&gt;</code> (Logs.razor:27); here it names the server and node. Error lines are marked, the tab counts them, and a stopped model says no new lines will come.</p></div>
+</div>

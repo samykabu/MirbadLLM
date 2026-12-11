@@ -1,0 +1,139 @@
+<section class="panel" id="svc" aria-label="Services on node-b">
+  <div class="ph"><h2>Services on node-b</h2><span class="note">Windows services that share this node's memory with the models · 3 running · 6.7 GiB RAM, 5.8 GiB GPU in use</span>
+    <div class="btns">
+      <div class="seg" role="group" aria-label="View" data-seg="svc">
+        <button aria-pressed="true" data-pane="managed" data-id="svc-managed">Managed · 4</button>
+        <button aria-pressed="false" data-pane="discovered" data-id="svc-discovered">Discovered · 61 found</button>
+      </div>
+    </div>
+  </div>
+
+  <div data-pane-of="svc" data-value="managed">
+    <div class="tbl-tools">
+      <input class="input" type="search" placeholder="Filter: name, unit or description" aria-label="Filter managed services">
+      <span class="muted small">4 of 4</span>
+      <div class="right">
+        <span class="small"><b>2 selected</b> · protected services are left out of bulk actions</span>
+        <button class="btn btn--sm" data-dialog="dlg-svc-bulk">{i:restart}Restart 2</button>
+        <button class="btn btn--sm" data-dialog="dlg-svc-bulk">{i:stop}Stop 2</button>
+        <button class="btn btn--sm" disabled>{i:play}Start</button>
+        <button class="btn btn--sm btn--ghost">Clear selection</button>
+      </div>
+    </div>
+    <div class="tbl-wrap">
+      <table class="tbl">
+        <thead><tr><th><input type="checkbox" aria-label="Select all"></th><th>Service</th><th>Kind</th><th>State</th><th class="r">RAM</th><th class="r">GPU</th><th>Uptime</th><th>Autostart</th><th class="r">Actions</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><input type="checkbox" checked aria-label="Select Ollama"></td>
+            <td><span class="name">Ollama</span><span class="sub">Local model server · holds 4.2 GiB on GPU 1, the GPU vision-12b needs</span></td>
+            <td class="small">Windows service<span class="sub mono">Ollama</span></td>
+            <td><span class="st st--ready">{i:state-ready}Running</span></td>
+            <td class="r num">0.8 GiB</td><td class="r num">4.2 GiB</td><td class="num">3 d 2 h</td>
+            <td><button class="switch" role="switch" aria-checked="true" aria-label="Autostart Ollama"><i></i><span class="small">On</span></button></td>
+            <td class="r"><div class="btns" style="justify-content:flex-end"><button class="btn btn--sm">{i:restart}Restart</button><button class="btn btn--sm" data-dialog="dlg-svc-stop">{i:stop}Stop</button>
+              <div class="menu"><button class="btn btn--sm btn--ghost btn--icon" aria-label="More for Ollama">{i:more}</button><div class="pop"><button>{i:lock}Protect</button><button data-dialog="dlg-svc-unmanage">{i:close}Stop managing</button></div></div></div></td>
+          </tr>
+          <tr>
+            <td><input type="checkbox" checked aria-label="Select ComfyUI"></td>
+            <td><span class="name">ComfyUI</span><span class="sub">Image generation · installed with NSSM</span></td>
+            <td class="small">Windows service<span class="sub mono">ComfyUI</span></td>
+            <td><span class="st st--ready">{i:state-ready}Running</span></td>
+            <td class="r num">2.1 GiB</td><td class="r num">1.6 GiB</td><td class="num">3 d 2 h</td>
+            <td><button class="switch" role="switch" aria-checked="true" aria-label="Autostart ComfyUI"><i></i><span class="small">On</span></button></td>
+            <td class="r"><div class="btns" style="justify-content:flex-end"><button class="btn btn--sm">{i:restart}Restart</button><button class="btn btn--sm">{i:stop}Stop</button><button class="btn btn--sm btn--ghost btn--icon" aria-label="More">{i:more}</button></div></td>
+          </tr>
+          <tr>
+            <td><input type="checkbox" disabled aria-label="Protected, not selectable"></td>
+            <td><span class="name">Backup agent</span> <span class="tag">{i:lock} protected</span><span class="sub">Nightly file backup · a typed name confirms every action</span></td>
+            <td class="small">Windows service<span class="sub mono">BkAgent</span></td>
+            <td><span class="st st--ready">{i:state-ready}Running</span></td>
+            <td class="r num">3.8 GiB</td><td class="r num">—</td><td class="num">12 d</td>
+            <td><span class="small muted">Fixed · set by policy</span></td>
+            <td class="r"><div class="btns" style="justify-content:flex-end"><button class="btn btn--sm">{i:restart}Restart</button><button class="btn btn--sm" data-dialog="dlg-svc-protected">{i:stop}Stop</button><button class="btn btn--sm btn--ghost btn--icon" aria-label="More">{i:more}</button></div></td>
+          </tr>
+          <tr>
+            <td><input type="checkbox" aria-label="Select Game stream host"></td>
+            <td><span class="name">Game stream host</span><span class="sub">Remote desktop streaming</span></td>
+            <td class="small">Windows service<span class="sub mono">StreamHost</span></td>
+            <td><span class="st st--failed">{i:state-failed}Failed</span><span class="sub">Exited with code 1067 at 09:14. <a href="#svc">Start</a> to retry; the Windows event log has the cause.</span></td>
+            <td class="r num">—</td><td class="r num">—</td><td class="num">—</td>
+            <td><button class="switch" role="switch" aria-checked="false" aria-label="Autostart Game stream host"><i></i><span class="small">Off</span></button></td>
+            <td class="r"><div class="btns" style="justify-content:flex-end"><button class="btn btn--sm">{i:play}Start</button><button class="btn btn--sm btn--ghost btn--icon" aria-label="More">{i:more}</button></div></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="pf">Memory is what the service holds now. Stopping a service frees it for models; with autostart on it comes back after a reboot.</div>
+  </div>
+
+  <div data-pane-of="svc" data-value="discovered" hidden>
+    <div class="tbl-tools">
+      <input class="input" type="search" placeholder="Filter: name, unit or description" aria-label="Filter discovered services">
+      <span class="small muted">61 found · 4 managed · 38 system</span>
+      <span class="small muted">Kind: Windows services only (Windows agents do not list containers or user units)</span>
+      <div class="right"><span class="small muted">refreshed 20 s ago, again every 30 s while open</span><button class="btn btn--sm">{i:refresh}Refresh</button></div>
+    </div>
+    <div class="tbl-wrap">
+      <table class="tbl">
+        <thead><tr><th>Service</th><th>Kind</th><th>State</th><th class="r">RAM</th><th class="r">GPU</th><th>Autostart</th><th class="r">Manage</th></tr></thead>
+        <tbody>
+          <tr><td><span class="name">Docker Desktop Service</span><span class="sub mono">com.docker.service</span></td><td class="small">Windows service</td><td><span class="st st--ready">{i:state-ready}Running</span></td><td class="r num">1.2 GiB</td><td class="r num">—</td><td class="small">On</td><td class="r"><button class="btn btn--sm" data-dialog="dlg-svc-manage">{i:plus}Add to managed</button></td></tr>
+          <tr><td><span class="name">Ollama</span><span class="sub mono">Ollama</span></td><td class="small">Windows service</td><td><span class="st st--ready">{i:state-ready}Running</span></td><td class="r num">0.8 GiB</td><td class="r num">4.2 GiB</td><td class="small">On</td><td class="r"><span class="tag">Managed</span></td></tr>
+          <tr><td><span class="name">Windows Update</span><span class="sub mono">wuauserv</span></td><td class="small">Windows service</td><td><span class="st st--idle">{i:state-stopped}Stopped</span></td><td class="r num">—</td><td class="r num">—</td><td class="small">Manual</td><td class="r"><span class="small muted">System, not manageable · matches the rule <code>wu*</code></span></td></tr>
+          <tr><td><span class="name">Print Spooler</span><span class="sub mono">Spooler</span></td><td class="small">Windows service</td><td><span class="st st--ready">{i:state-ready}Running</span></td><td class="r num">0.1 GiB</td><td class="r num">—</td><td class="small">On</td><td class="r"><button class="btn btn--sm">{i:plus}Add to managed</button></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="pager">1–4 of 23 not managed · <button class="btn btn--sm btn--ghost">Next page</button></div>
+  </div>
+
+  <div class="pb" style="border-top:1px solid var(--ss-border)">
+    <div class="callout callout--info">{i:info}<div class="ct">Variant: host agent not installed (Linux and macOS nodes)</div>
+      <div class="cb why">On node-c the master cannot list or control host services until the host agent runs there. Containers still work on Linux. Run this on node-c as an administrator, then select Refresh: <code>sudo bash install-agent.sh install-hostd</code></div>
+      <div class="btns"><button class="btn btn--sm" data-copy>{i:copy}Copy command</button></div></div>
+  </div>
+</section>
+
+<dialog class="dlg" id="dlg-svc-stop" aria-labelledby="dlg-svc-stop-t">
+  <header><h2 id="dlg-svc-stop-t">Stop Ollama on node-b?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+  <div class="db">
+    <p>Stopping Ollama frees about <b>0.8 GiB RAM</b> and <b>4.2 GiB on GPU 1</b>. That is enough for vision-12b (needs 9.6 GiB, 1.4 free now).</p>
+    <div class="callout callout--warn">{i:warning}<div class="ct">Autostart is on</div><div class="cb why">Ollama comes back after node-b reboots. Turn autostart off in the table to keep the memory free.</div></div>
+  </div>
+  <footer><button class="btn" data-close>Cancel</button><button class="btn btn--primary" data-close>Stop Ollama</button></footer>
+</dialog>
+<dialog class="dlg" id="dlg-svc-bulk" aria-labelledby="dlg-svc-bulk-t">
+  <header><h2 id="dlg-svc-bulk-t">Stop 2 services on node-b?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+  <div class="db">
+    <ul style="margin:0;padding-left:18px"><li>Ollama · frees 0.8 GiB RAM, 4.2 GiB GPU</li><li>ComfyUI · frees 2.1 GiB RAM, 1.6 GiB GPU</li></ul>
+    <p class="muted small" style="margin:0">Left out: Backup agent (protected; stop it on its own row with its name typed).</p>
+  </div>
+  <footer><button class="btn" data-close>Cancel</button><button class="btn btn--primary" data-close>Stop 2 services</button></footer>
+</dialog>
+<dialog class="dlg" id="dlg-svc-protected" aria-labelledby="dlg-svc-protected-t">
+  <header><h2 id="dlg-svc-protected-t">Stop Backup agent on node-b?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+  <div class="db">
+    <p>Backup agent is protected. Stopping it frees about <b>3.8 GiB RAM</b>; tonight's file backup does not run while it is stopped.</p>
+    <div class="field"><label for="svc-type">Type <code>Backup agent</code> to confirm</label><input class="input" id="svc-type" autocomplete="off"></div>
+  </div>
+  <footer><button class="btn" data-close>Cancel</button><button class="btn btn--confirm-danger" data-close disabled>Stop Backup agent</button></footer>
+</dialog>
+<dialog class="dlg" id="dlg-svc-manage" aria-labelledby="dlg-svc-manage-t">
+  <header><h2 id="dlg-svc-manage-t">Manage Docker Desktop Service?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+  <div class="db">
+    <p>MirbadLLM lists it under Managed and lets you start, stop and restart it from here.</p>
+    <div class="field"><label for="svc-dn">Display name</label><input class="input" id="svc-dn" value="Docker Desktop"></div>
+    <button class="switch" role="switch" aria-checked="false"><i></i><span>Protected: actions need the name typed, and bulk actions skip it</span></button>
+    <div class="field"><span class="lbl">Windows only: give the agent the right to control this service</span>
+      <div class="codebox"><pre class="log">.\install-agent.ps1 -AllowService com.docker.service</pre><button class="btn btn--sm" data-copy>{i:copy}Copy</button></div>
+      <span class="hint">Run it once in an elevated PowerShell on node-b. Without it, Start and Stop are refused with "access denied".</span></div>
+    <div class="field"><label for="svc-mt">Type <code>com.docker.service</code> to confirm</label><input class="input mono" id="svc-mt" autocomplete="off"></div>
+  </div>
+  <footer><button class="btn" data-close>Cancel</button><button class="btn btn--primary" data-close>Manage it</button></footer>
+</dialog>
+<dialog class="dlg" id="dlg-svc-unmanage" aria-labelledby="dlg-svc-unmanage-t">
+  <header><h2 id="dlg-svc-unmanage-t">Stop managing Ollama?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+  <div class="db"><p>Ollama keeps running. It moves back to Discovered and can no longer be started or stopped from MirbadLLM until you add it again.</p></div>
+  <footer><button class="btn" data-close>Cancel</button><button class="btn btn--primary" data-close>Stop managing</button></footer>
+</dialog>

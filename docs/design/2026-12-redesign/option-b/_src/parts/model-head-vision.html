@@ -1,0 +1,25 @@
+<div class="dh">
+  <h1>example-vision-12b</h1>
+  <span class="idline"><span class="id">vision-12b</span><span class="badge badge--failed">{i:state-failed}Failed</span><span class="muted small">4 min ago · automatic restarts paused after 3 attempts</span></span>
+  <div class="btns">
+    <button class="btn" type="button" aria-disabled="true" title="">{i:chat}Chat</button>
+    <button class="btn btn--primary" type="button">{i:play}Start</button>
+    <div class="menu"><button class="btn btn--icon" aria-label="More actions" aria-expanded="false">{i:more}</button>
+      <div class="pop"><a href="model-failed.html#fix">{i:arrow-right}Move to another node or GPU…</a><a href="model-failed.html#fix">{i:close}Unplace…</a><hr><a class="danger-item" href="model-settings.html#danger">{i:trash}Delete…</a></div></div>
+  </div>
+</div>
+<div class="dchips">
+  <a class="chip" href="node.html"><i>node</i><b>node-b</b> <span class="st st--busy">{i:warning}Degraded</span></a>
+  <span class="chip"><i>runtime</i><b>llama.cpp b6512</b></span>
+  <span class="chip"><i>budget</i><b>9.6 GiB</b></span>
+  <span class="chip"><i>context</i><b>16,384 × 2 slots</b></span>
+  <span class="chip"><i>GPUs</i><b>GPU 1</b></span>
+  <span class="muted small" style="align-self:center">Chat opens once the model is Ready.</span>
+</div>
+<nav class="tabs" aria-label="Model sections">
+  <a href="model-failed.html" data-id="overview">Overview</a>
+  <a href="model-settings.html" data-id="settings">Settings</a>
+  <a href="model-logs.html" data-id="logs">Logs <span class="cnt bad">3 errors</span></a>
+  <a href="model-benchmark.html" data-id="benchmark">Benchmark</a>
+  <a href="model-tune.html" data-id="tune">Tune</a>
+</nav>

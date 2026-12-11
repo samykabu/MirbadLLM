@@ -1,0 +1,117 @@
+<div class="page">
+  <div class="pagehead">
+    <div class="t"><h1>Models</h1><p>Every model on the fleet, where it runs and what it is doing. Select a row to open it beside the list.</p></div>
+    <div class="btns">
+      <a class="btn" href="install.html">{i:download}Install from recipe</a>
+      <a class="btn btn--primary" href="model-new.html">{i:plus}Add model</a>
+    </div>
+  </div>
+
+  <section class="band" aria-label="Model state">
+    <div class="tile"><div class="k">Ready</div><div class="v ok">3<small>of 6</small></div><div class="d">serving on /v1 now</div></div>
+    <div class="tile"><div class="k">Starting</div><div class="v warn">1</div><div class="d">planner-3b · 1:42 elapsed</div></div>
+    <div class="tile"><div class="k">Failed</div><div class="v bad">1</div><div class="d">vision-12b on node-b</div></div>
+    <div class="tile"><div class="k">Generation</div><div class="v amber">110<small>tok/s</small></div><div class="d">last 5 min, all models</div></div>
+    <div class="tile"><div class="k">Free for a new model</div><div class="v">38.2<small>GiB</small></div><div class="d">largest: node-a, after 8 GiB reserve</div></div>
+    <div class="next"><div class="k">Do next</div>
+      <ul>
+        <li class="bad">{i:state-failed}<span><b>vision-12b</b> did not fit on GPU 1 of node-b</span><a class="btn btn--sm" href="model-failed.html">Fix</a></li>
+        <li class="ok">{i:trophy}<span>Tuning found <b>+7.4 %</b> for example-8b</span><a class="btn btn--sm" href="model-tune.html">Review</a></li>
+        <li>{i:clock}<span>planner-3b is loading weights (SGLang)</span><a class="btn btn--sm btn--ghost" href="model-logs.html">Logs</a></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="tbl-tools">
+      <input class="input" type="search" placeholder="Find: served name, id or node" aria-label="Find models">
+      <div class="seg" role="group" aria-label="Node">
+        <button aria-pressed="true">All nodes</button><button>node-a</button><button>node-b</button><button>node-c</button><button>Not placed</button>
+      </div>
+      <div class="tags" aria-label="Tags"><button class="tag tag--on" style="border:0">chat · 4</button><button class="tag" style="border:0">reasoning · 2</button><button class="tag" style="border:0">code · 1</button><button class="tag" style="border:0">vision · 1</button><button class="tag" style="border:0">embedding · 1</button></div>
+      <div class="right muted small">6 of 6 models · 4 running</div>
+    </div>
+    <div class="tbl-wrap">
+      <table class="tbl">
+        <thead><tr><th style="min-width:160px">Model</th><th>Where</th><th>State</th><th class="r">Budget</th><th class="r">Context</th><th>KV cache</th><th>Speculative</th><th>Tok/s · 3 min</th><th class="r">Requests</th><th class="r">Actions</th></tr></thead>
+        <tbody>
+          <tr class="group"><td colspan="10">Needs attention · 1</td></tr>
+          <tr>
+            <td><a class="name" href="model-failed.html"><span class="sw c3"></span>example-vision-12b</a><span class="sub">vision-12b · <span class="tag">vision</span> <span class="tag">chat</span></span></td>
+            <td><a href="node.html">node-b</a> <span class="st st--busy">{i:warning}Degraded</span><span class="sub">GPU 1 · llama.cpp</span></td>
+            <td colspan="6">
+              <div class="callout callout--bad" style="padding:8px 10px">{i:state-failed}<div class="ct">Failed 4 min ago: CUDA out of memory on GPU 1</div>
+                <div class="cb why">Needs 9.6 GiB, 1.4 GiB free after the 1 GiB reserve. embed-small and other processes hold the rest.</div>
+                <div class="btns"><a class="btn btn--sm" href="model-failed.html#fix">Move to GPU 0</a><a class="btn btn--sm btn--ghost" href="model-logs.html">Logs</a></div></div>
+            </td>
+            <td class="r num">—</td>
+            <td class="r"><div class="btns" style="justify-content:flex-end"><button class="btn btn--sm">{i:play}Start</button>
+              <div class="menu"><button class="btn btn--sm btn--ghost btn--icon" aria-label="More actions for vision-12b">{i:more}</button><div class="pop"><a href="chat.html">{i:chat}Chat · start it first</a><a href="model-logs.html">{i:logs}Logs</a><a href="model-settings.html">{i:sliders}Settings</a><a href="model-failed.html#fix">{i:arrow-right}Move to another node or GPU</a><hr><a class="danger-item" href="model-settings.html#danger">{i:trash}Delete…</a></div></div></div></td>
+          </tr>
+          <tr class="group"><td colspan="10">Running · 4</td></tr>
+          <tr>
+            <td><a class="name" href="model.html"><span class="sw c1"></span>example-8b-instruct</a><span class="sub">example-8b · <span class="tag">chat</span> <span class="tag">reasoning</span> <span class="tag">tool calling</span></span></td>
+            <td><a href="operate.html">node-a</a><span class="sub">unified · vLLM</span></td>
+            <td><span class="st st--ready">{i:state-ready}Ready</span><span class="sub">up 2 d 4 h</span></td>
+            <td class="r num">24.0 GiB</td><td class="r num">32,768</td>
+            <td><div class="memline"><div class="meter" style="width:60px"><i style="width:31%"></i></div><span class="num">31 %</span></div></td>
+            <td class="small">MTP × 1</td>
+            <td><div class="row" style="gap:8px;flex-wrap:nowrap"><svg class="spark" style="width:80px" viewBox="0 0 100 28" preserveAspectRatio="none"><path d="M0 18 L10 16 L20 17 L30 12 L40 14 L50 9 L60 11 L70 8 L80 10 L90 7 L100 9"/></svg><b class="num">48.2</b></div></td>
+            <td class="r num">12,408</td>
+            <td class="r"><div class="btns" style="justify-content:flex-end"><button class="btn btn--sm">{i:stop}Stop</button>
+              <div class="menu"><button class="btn btn--sm btn--ghost btn--icon" aria-label="More actions for example-8b">{i:more}</button><div class="pop"><a href="chat.html">{i:chat}Chat</a><a href="model-logs.html">{i:logs}Logs</a><a href="model-benchmark.html">{i:gauge}Benchmark</a><a href="model-tune.html">{i:sliders}Tune</a><a href="model-settings.html">{i:edit}Settings</a><button>{i:restart}Restart</button><hr><a class="danger-item" href="model-settings.html#danger">{i:trash}Delete… · stop it first</a></div></div></div></td>
+          </tr>
+          <tr>
+            <td><a class="name" href="model.html"><span class="sw c2"></span>example-coder-30b</a><span class="sub">coder-30b · <span class="tag">code</span> <span class="tag">tool calling</span></span></td>
+            <td><a href="operate.html">node-a</a><span class="sub">unified · vLLM</span></td>
+            <td><span class="st st--ready">{i:state-ready}Ready</span><span class="sub">restart pending · <a href="model-settings.html#apply">Apply</a></span></td>
+            <td class="r num">42.0 GiB</td><td class="r num">65,536</td>
+            <td><div class="memline"><div class="meter" style="width:60px"><i style="width:64%"></i></div><span class="num">64 %</span></div></td>
+            <td class="small">—</td>
+            <td><div class="row" style="gap:8px;flex-wrap:nowrap"><svg class="spark" style="width:80px" viewBox="0 0 100 28" preserveAspectRatio="none"><path d="M0 12 L10 14 L20 10 L30 9 L40 13 L50 8 L60 7 L70 9 L80 6 L90 8 L100 5"/></svg><b class="num">61.7</b></div></td>
+            <td class="r num">31,092 <span class="badge badge--busy" style="height:20px">6 % failed</span></td>
+            <td class="r"><div class="btns" style="justify-content:flex-end"><button class="btn btn--sm">{i:stop}Stop</button><button class="btn btn--sm btn--ghost btn--icon" aria-label="More actions">{i:more}</button></div></td>
+          </tr>
+          <tr>
+            <td><a class="name" href="model.html"><span class="sw c4"></span>example-planner-3b</a><span class="sub">planner-3b · <span class="tag">planner</span></span></td>
+            <td><a href="operate.html">node-a</a><span class="sub">unified · SGLang</span></td>
+            <td><span class="st st--busy">{i:state-starting}Starting 1:42</span><span class="sub">loading weights · usually 2 to 5 min</span></td>
+            <td class="r num">10.0 GiB</td><td class="r num">16,384</td><td class="muted">—</td><td class="small">—</td><td class="muted small">appears when Ready</td><td class="r num">—</td>
+            <td class="r"><div class="btns" style="justify-content:flex-end"><button class="btn btn--sm">{i:stop}Stop</button><button class="btn btn--sm btn--ghost btn--icon" aria-label="More actions">{i:more}</button></div></td>
+          </tr>
+          <tr>
+            <td><a class="name" href="model.html"><span class="sw c5"></span>example-embed-small</a><span class="sub">embed-small · <span class="tag">embedding</span></span></td>
+            <td><a href="node.html">node-b</a> <span class="st st--busy">{i:warning}Degraded</span><span class="sub">GPU 0 · llama.cpp</span></td>
+            <td><span class="st st--ready">{i:state-ready}Ready</span><span class="sub">up 6 h</span></td>
+            <td class="r num">2.5 GiB</td><td class="r num">8,192</td><td class="muted">— not reported</td><td class="small">—</td>
+            <td><div class="row" style="gap:8px;flex-wrap:nowrap"><svg class="spark" style="width:80px" viewBox="0 0 100 28" preserveAspectRatio="none"><path d="M0 22 L10 20 L20 21 L30 15 L40 18 L50 20 L60 14 L70 16 L80 19 L90 15 L100 17"/></svg><b class="num">1,840</b><span class="muted small">in</span></div></td>
+            <td class="r num">88,210</td>
+            <td class="r"><div class="btns" style="justify-content:flex-end"><button class="btn btn--sm">{i:stop}Stop</button><button class="btn btn--sm btn--ghost btn--icon" aria-label="More actions">{i:more}</button></div></td>
+          </tr>
+          <tr class="group"><td colspan="10">Stopped · 1</td></tr>
+          <tr>
+            <td><a class="name" href="model.html"><span class="sw c6"></span>example-4b-mlx</a><span class="sub">chat-4b-mlx · <span class="tag">chat</span></span></td>
+            <td><a href="operate.html">node-c</a><span class="sub">unified · MLX</span></td>
+            <td><span class="st st--idle">{i:state-stopped}Stopped</span><span class="sub">starts on request · stops after 30 min idle</span></td>
+            <td class="r num">6.0 GiB</td><td class="r num">8,192</td><td class="muted">—</td><td class="small">—</td><td class="muted small">—</td><td class="r num">2,113</td>
+            <td class="r"><div class="btns" style="justify-content:flex-end"><button class="btn btn--sm">{i:play}Start</button><button class="btn btn--sm btn--ghost btn--icon" aria-label="More actions">{i:more}</button></div></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="pager"><span>1–6 of 6</span><label>Rows per page <select class="input" style="width:auto;min-height:26px;padding:2px 6px"><option>25</option><option>10</option><option>50</option><option>All</option></select></label><span>Pages split after grouping, so a group is never cut in half.</span></div>
+    <div class="pf">Budget is the memory reserved before start. Context is tokens per request. KV cache is the share in use now; "—" means the runtime does not report it. Requests and failed share count since the controller started.</div>
+  </section>
+
+  <section class="statesgrid" style="margin-top:16px" aria-label="Other states of this screen">
+    <div class="panel"><div class="pb"><span class="statelabel">Loading</span><div class="stack" style="gap:8px"><span class="skel" style="width:40%"></span><span class="skel"></span><span class="skel"></span><span class="skel" style="width:70%"></span></div></div></div>
+    <div class="panel"><div class="pb"><span class="statelabel">Empty fleet</span><div class="empty">{i:layers}<h3>No models yet</h3><p>A model is a checkpoint plus the runtime settings to serve it. Add one from a folder on a node, or download it from Hugging Face.</p><div class="btns"><a class="btn btn--primary btn--sm" href="model-new.html">{i:folder}Add from a folder</a><a class="btn btn--sm" href="model-new.html">{i:download}Download from Hugging Face</a></div></div></div></div>
+    <div class="panel"><div class="pb"><span class="statelabel">Filters match nothing</span><div class="empty">{i:search}<h3>No model matches</h3><p>No model matches "coder" on node-c with the tag vision.</p><div class="btns"><button class="btn btn--sm">Clear the find box</button><button class="btn btn--sm">All nodes</button><button class="btn btn--sm">Turn tags off</button></div></div></div></div>
+    <div class="panel"><div class="pb"><span class="statelabel">Error</span><div class="callout callout--bad">{i:wifi-off}<div class="ct">Live figures stopped: the metrics reader did not answer</div><div class="cb why">The list shows the last figures from 14:02. States and actions still work.</div><div class="btns"><button class="btn btn--sm">Retry</button></div></div>
+      <div class="callout callout--warn" style="margin-top:8px">{i:clock}<div class="ct">Start queued: example-coder-30b waits for example-planner-3b on node-a</div><div class="cb why">Two models loading on one node at once can both fail, so starts on node-a run one at a time.</div><div class="btns"><button class="btn btn--sm">Cancel queued start</button></div></div></div></div>
+  </section>
+
+  <div class="annos" style="margin-top:16px">
+    <p class="anno"><b>WHY</b> The state band answers "what is the state, what do I do now" before the table. A failed model sits in its own group at the top with the full cause and a fix button, instead of a 140-character summary (Models.razor:173). Column meanings are printed in the footer instead of tooltips (Models.razor:87-88). Restart and Delete are in the row menu; today Delete exists only at the bottom of Settings (ModelEditor.razor:1323) and there is no plain Restart.</p>
+  </div>
+</div>

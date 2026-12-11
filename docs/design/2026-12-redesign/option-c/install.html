@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Install from recipe · MirbadLLM (option C)</title>
+<link rel="icon" href="../../../../src/MirbadLLM.Web/wwwroot/brand/favicon.png">
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="c.css">
+<script src="app.js"></script>
+</head>
+
+<body class="app">
+<a class="sr" href="#main">Skip to content</a>
+<header class="topbar">
+  <a class="brand" href="overview.html" aria-label="MirbadLLM, Overview"><img src="../../../../src/MirbadLLM.Web/wwwroot/brand/mirbadllm-mark.png" alt=""><span>Mirbad<b>LLM</b></span></a>
+  <nav class="goals" aria-label="Goals"><a href="overview.html" aria-label="Overview"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span class="lbl">Overview</span></a><a href="serve.html" aria-current="page" aria-label="Serve, 1 model failed"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m12 3 9 5-9 5-9-5Z"/><path d="m3 13 9 5 9-5"/></svg><span class="lbl">Serve</span><span class="count bad" title="1 model failed">1</span></a><a href="evaluate.html" aria-label="Evaluate, 1 job running"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 14l4-4"/><path d="M3.3 17a9 9 0 1 1 17.4 0"/><circle cx="12" cy="14" r="1.5"/></svg><span class="lbl">Evaluate</span><span class="count warn" title="1 job running">1</span></a><a href="operate.html" aria-label="Operate, 2 nodes need you"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="9" y="2" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="16" y="16" width="6" height="6" rx="1"/><path d="M12 8v4M5 16v-2a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v2"/></svg><span class="lbl">Operate</span><span class="count warn" title="2 nodes need you">2</span></a><a href="access.html" aria-label="Access"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.8-9.8M16 7l3 3M18.5 4.5l2 2"/></svg><span class="lbl">Access</span></a></nav>
+  <div class="grow"></div>
+  <div class="readouts" aria-label="Fleet status">
+    <a class="readout" href="serve.html"><span>Ready</span><b>3 / 6</b></a>
+    <a class="readout" href="operate.html"><span>Nodes</span><b>3 / 4</b></a>
+    <span class="readout opt"><span>Gen</span><b>110 tok/s</b></span>
+  </div>
+  <button class="searchbtn" type="button" data-palette aria-label="Search or run a command"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="lbl">Find a model, node or action</span><kbd>Ctrl K</kbd></button>
+  <button class="btn btn--ghost btn--icon actbtn" type="button" data-drawer="activity" aria-label="Activity: 4 need you, 3 running"><svg class="icon icon--lg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg><span class="lbl">4 need you</span><span class="dot bad">4</span></button>
+  <div class="menu">
+    <button class="btn btn--ghost btn--icon" type="button" aria-label="Help" aria-expanded="false"><svg class="icon icon--lg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 4.9.8c0 1.7-2.4 2.2-2.4 3.7M12 17h.01"/></svg></button>
+    <div class="pop" role="menu">
+      <a href="system-states.html#tour"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5Z"/></svg>Take the tour</a>
+      <a href="system-states.html#shortcuts"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg>Keyboard shortcuts <kbd style="margin-left:auto">?</kbd></a>
+      <a href="system-states.html#whatsnew"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4.5M12 8h.01"/></svg>What's new in 0.9.4</a>
+      <a href="releases.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/></svg>Releases</a>
+      <a href="#" data-toast="Opens the documentation site in a new tab"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14M13 5l7 7-7 7"/></svg>Docs and website (opens a new tab)</a>
+      <hr><button type="button" data-notes-toggle><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>Show design notes (review aid)</button>
+    </div>
+  </div>
+  <button class="btn btn--ghost btn--icon" type="button" data-theme-toggle aria-label="Switch light or dark theme"><svg class="icon icon--lg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg></button>
+  <div class="menu">
+    <button class="btn btn--ghost btn--icon acctbtn" type="button" aria-label="Account: admin" aria-expanded="false"><svg class="icon icon--lg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span class="lbl">admin</span></button>
+    <div class="pop" role="menu">
+      <a href="profile.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Admin profile and password</a>
+      <hr><a href="login.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>Sign out</a>
+    </div>
+  </div>
+</header>
+<nav class="subnav" aria-label="Serve pages"><a href="serve.html">Models<span class="count bad" title="1 model failed">1</span></a><a href="model-new.html">Add model</a><a href="install.html" aria-current="page">Install from recipe</a><a href="chat.html">Playground</a><span class="here" aria-label="You are here">Serve / <b>Install from recipe</b></span></nav>
+<main id="main">
+<div class="page">
+  <div class="pagehead">
+    <h1>Install from recipe</h1>
+    <span class="stamp">2 bundled recipes</span>
+    <div class="aid"><b>Review aid · state</b>
+      <div class="seg" data-seg="ist" role="group" aria-label="Screen state">
+        <button data-pane="ok" aria-pressed="true">Can install</button><button data-pane="none">No target</button><button data-pane="checking">Checking</button><button data-pane="blocked">Blocked</button><button data-pane="noqual">No node fits</button><button data-pane="unread">Not read</button><button data-pane="installing">Installing</button><button data-pane="done">Installed</button><button data-pane="exists">Exists</button><button data-pane="failed">Failed</button>
+      </div></div>
+  </div>
+
+  <div class="g g--fill">
+    <!-- 1 · what and where -->
+    <section class="card s4" aria-label="Step 1, recipe and target node">
+      <div class="ch"><h2>1 · Recipe and target</h2></div>
+      <div class="cb">
+        <div class="fields" style="--n:1">
+          <div class="field"><label for="ins-rec">Recipe</label>
+            <select class="input" id="ins-rec" data-pane-of="ist" data-value="ok none checking blocked noqual unread done exists failed"><option>Example 35B FP8 · TensorFold + draft model</option><option>Example 12B Vision · TensorFold</option></select>
+            <select class="input" disabled aria-describedby="why-ins-lock" data-pane-of="ist" data-value="installing" hidden><option>Example 35B FP8 · TensorFold + draft model</option></select>
+            <span class="hint">A bundled recipe: a model, its runtime image and settings that were measured together. <a href="https://example.com/recipes/example-35b-fp8" rel="noopener">Recipe source</a> (external page).</span></div>
+          <div class="field"><label for="ins-node">Target node</label>
+            <select class="input" id="ins-node" data-pane-of="ist" data-value="ok done exists failed"><option>Choose a node</option><option selected>node-a (node-a)</option><option>node-b (node-b)</option><option>node-c (node-c)</option></select>
+            <select class="input" data-pane-of="ist" data-value="none noqual" hidden aria-label="Target node"><option selected>Choose a node</option><option>node-a (node-a)</option><option>node-b (node-b)</option><option>node-c (node-c)</option></select>
+            <select class="input" data-pane-of="ist" data-value="checking unread" hidden aria-label="Target node"><option selected>node-a (node-a)</option></select>
+            <select class="input" data-pane-of="ist" data-value="blocked" hidden aria-label="Target node"><option selected>node-b (node-b)</option></select>
+            <select class="input" disabled aria-describedby="why-ins-lock" data-pane-of="ist" data-value="installing" hidden aria-label="Target node"><option>node-a (node-a)</option></select>
+            <span class="hint" data-pane-of="ist" data-value="ok none checking blocked noqual unread done exists failed">Approved nodes only. node-d waits for approval, so it is not listed: <a href="operate.html">approve it on Nodes</a>.</span>
+            <span class="why-off" id="why-ins-lock" data-pane-of="ist" data-value="installing" hidden>Recipe and target are locked while the install runs.</span></div>
+        </div>
+        <h3 class="h3">What this recipe installs</h3>
+        <dl class="kv">
+          <dt>Model</dt><dd><span class="mono">example-35b</span> · served as <span class="mono">example-35b-fp8</span></dd>
+          <dt>Runtime</dt><dd>TensorFold · image <span class="mono">tensorfold:source</span></dd>
+          <dt>Needs</dt><dd>Linux arm64 · unified memory · CUDA 12.1</dd>
+          <dt>Checkpoints</dt><dd><span class="mono">owner/Example-35B-FP8</span> 56.1 GiB<br><span class="mono">owner/Example-35B-Draft</span> 0.7 GiB</dd>
+          <dt>Budget</dt><dd class="num">103.0 GiB</dd>
+          <dt>Speculative</dt><dd>dflash2 with the draft model</dd>
+          <dt>Tags</dt><dd><span class="tags"><span class="tag">chat</span><span class="tag">reasoning</span><span class="tag">vision</span></span></dd>
+          <dt>Afterwards</dt><dd>Stopped. You start it when the memory is free.</dd>
+        </dl>
+      </div>
+      <div class="cf"><span>A published recipe file is imported under <a href="model-new.html">Add model</a>.</span></div>
+    </section>
+
+    <!-- 2 · the check -->
+    <section class="card s5" aria-label="Step 2, requirements on the target">
+      <div class="ch"><h2>2 · Requirements</h2>
+        <span class="badge badge--ready" data-pane-of="ist" data-value="ok installing done exists failed"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Can install</span>
+        <span class="badge badge--failed" data-pane-of="ist" data-value="blocked noqual" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg>Blocked</span>
+        <span class="badge badge--busy" data-pane-of="ist" data-value="checking" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg>Checking</span>
+        <span class="badge badge--idle" data-pane-of="ist" data-value="none unread" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4.5M12 8h.01"/></svg>Not checked</span>
+        <span class="note" data-pane-of="ist" data-value="ok done exists failed">20 s ago</span>
+        <span class="note" data-pane-of="ist" data-value="blocked" hidden>5 s ago</span>
+        <div class="btns">
+          <button class="btn btn--sm" type="button" data-pane-of="ist" data-value="ok blocked unread done exists failed" data-toast="Read node-a again: nothing changed."><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/></svg>Refresh inventory</button>
+          <span class="row" data-pane-of="ist" data-value="none noqual checking installing" hidden><span class="why-off" id="why-ins-ref">no idle target</span><button class="btn btn--sm" type="button" disabled aria-describedby="why-ins-ref"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/></svg>Refresh inventory</button></span></div></div>
+
+      <div class="cb cb--flush" data-pane-of="ist" data-value="ok installing done exists failed">
+        <table class="tbl">
+          <thead><tr><th>Requirement</th><th>State on node-a</th><th>Detail</th></tr></thead>
+          <tbody>
+            <tr><td>Platform</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Compatible</span></td><td class="txt small">Linux arm64, unified memory, CUDA compute capability 12.1</td></tr>
+            <tr><td>Runtime</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Available</span></td><td class="txt small">TensorFold</td></tr>
+            <tr><td>Checkpoint verification</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Available</span></td><td class="txt small">the agent supports verified checkpoint downloads</td></tr>
+            <tr><td>Engine image</td><td><span class="st st--busy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Build on target</span></td><td class="txt small"><span class="mono">tensorfold:source</span> is built on node-a from the recipe source, about 12 min</td></tr>
+            <tr><td class="mono">Example-35B-FP8</td><td><span class="st st--busy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Download required</span></td><td class="txt small">owner/Example-35B-FP8 @ 4d35041 · 56.1 GiB</td></tr>
+            <tr><td class="mono">Example-35B-Draft</td><td><span class="st st--busy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Download required</span></td><td class="txt small">owner/Example-35B-Draft @ cb9d9b2 · 0.7 GiB</td></tr>
+            <tr><td>Model storage</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Available</span></td><td class="txt small">812.4 GiB free; at least 56.8 GiB needed. Verification may need more.</td></tr>
+            <tr><td>Serving memory</td><td><span class="st st--busy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg>Busy</span></td><td class="txt small">103.0 GiB budget, 119.7 GiB total, 38.2 GiB free now. Does not block: the install leaves the model stopped.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="cb cb--flush" data-pane-of="ist" data-value="blocked" hidden>
+        <table class="tbl">
+          <thead><tr><th>Requirement</th><th>State on node-b</th><th>Detail</th></tr></thead>
+          <tbody>
+            <tr class="bad"><td>Platform</td><td><span class="st st--failed"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg>Incompatible</span></td><td class="txt small">Needs Linux arm64 with unified memory and CUDA compute capability 12.1. node-b is Windows x64 with separate GPUs.</td></tr>
+            <tr class="bad"><td>Runtime</td><td><span class="st st--failed"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg>Missing</span></td><td class="txt small">TensorFold is not offered on node-b</td></tr>
+            <tr class="bad"><td>Checkpoint verification</td><td><span class="st st--failed"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg>Agent upgrade required</span></td><td class="txt small">agent 0.9.2 cannot verify checkpoint downloads; <a href="node.html#t-services">update the agent</a></td></tr>
+            <tr class="bad"><td>Engine image</td><td><span class="st st--failed"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg>Unsupported</span></td><td class="txt small">the node needs the recipe's image builder and must permit <span class="mono">tensorfold:source</span></td></tr>
+            <tr><td class="mono">Example-35B-FP8</td><td><span class="st st--busy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Download required</span></td><td class="txt small">owner/Example-35B-FP8 @ 4d35041</td></tr>
+            <tr><td class="mono">Example-35B-Draft</td><td><span class="st st--busy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Download required</span></td><td class="txt small">owner/Example-35B-Draft @ cb9d9b2</td></tr>
+            <tr class="bad"><td>Model storage</td><td><span class="st st--failed"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg>Insufficient</span></td><td class="txt small">3.1 GiB free; at least 56.8 GiB needed</td></tr>
+            <tr class="bad"><td>Serving memory</td><td><span class="st st--failed"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg>Insufficient capacity</span></td><td class="txt small">103.0 GiB budget, 64.0 GiB total</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="cb" data-pane-of="ist" data-value="none" hidden>
+        <div class="empty"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.01M7 17.5h.01"/></svg><h3>Choose a target node</h3><p>The check reads the node's platform, runtimes, images, model folders, disk and memory. Nothing changes on a node until you press Install.</p></div>
+      </div>
+      <div class="cb" data-pane-of="ist" data-value="checking" hidden aria-busy="true">
+        <p class="muted" style="margin:0" role="status">Checking node-a… reading its platform, images, model folders and downloads (up to 10 s).</p>
+        <span class="skel" style="width:60%"></span><span class="skel"></span><span class="skel" style="width:80%"></span><span class="skel"></span><span class="skel" style="width:45%"></span>
+      </div>
+      <div class="cb" data-pane-of="ist" data-value="unread" hidden>
+        <div class="callout callout--bad" role="alert"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m2 2 20 20"/><path d="M8.5 16.4a5 5 0 0 1 7 0M5 12.9a10 10 0 0 1 5.2-2.8M19 12.9a10 10 0 0 0-2.1-1.6M2 8.8a15 15 0 0 1 4.2-2.6M22 8.8A15 15 0 0 0 10.7 5M12 20h.01"/></svg><div class="ct">node-a's inventory could not be read</div><div class="cb why">The node did not answer within 10 s, so nothing was compared. Install stays off until a check succeeds. The same notice names a node that is draining, not connected or no longer approved.</div><div class="btns"><button class="btn btn--sm" type="button" data-toast="Read node-a again: 8 requirements checked, can install."><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/></svg>Check again</button><a class="btn btn--sm" href="operate.html">Open node-a</a></div></div>
+        <div class="empty"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.01M7 17.5h.01"/></svg><h3>No requirements to show yet</h3><p>They appear when node-a answers.</p></div>
+      </div>
+      <div class="cb cb--flush" data-pane-of="ist" data-value="noqual" hidden>
+        <table class="tbl">
+          <thead><tr><th>Node</th><th>Can take this recipe</th><th>Why not</th></tr></thead>
+          <tbody>
+            <tr><td><a href="operate.html">node-a</a></td><td><span class="st st--failed"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg>No</span></td><td class="txt small">Draining since 14:02: a draining node takes no new model. <a href="operate.html">Resume it on Nodes</a>.</td></tr>
+            <tr><td><a href="node.html">node-b</a></td><td><span class="st st--failed"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg>No</span></td><td class="txt small">Platform: Windows x64 with separate GPUs; the recipe needs Linux arm64 with unified memory.</td></tr>
+            <tr><td><a href="operate.html">node-c</a></td><td><span class="st st--failed"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg>No</span></td><td class="txt small">Platform: macOS; no TensorFold runtime.</td></tr>
+            <tr><td><a href="operate.html">node-d</a></td><td><span class="st st--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Pending approval</span></td><td class="txt small">Linux x64, 16 GiB GPU: the wrong platform for this recipe even when approved.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="cf">
+        <span data-pane-of="ist" data-value="ok installing done exists failed">8 of 8 checked · 0 block · 1 note: 103.0 GiB will not fit until other models on node-a stop.</span>
+        <span data-pane-of="ist" data-value="blocked" hidden><b class="bad-t">6 of 8 block.</b> node-b cannot take this recipe; node-a can.</span>
+        <span data-pane-of="ist" data-value="none checking unread" hidden>Requirements are read from the node each time; nothing is cached.</span>
+        <span data-pane-of="ist" data-value="noqual" hidden><b class="bad-t">No node can take this recipe now.</b> The quickest way: resume node-a.</span>
+        <div class="btns" data-pane-of="ist" data-value="blocked" hidden><button class="btn btn--sm" type="button" data-toast="Target set to node-a. Checking… can install.">Use node-a</button></div>
+        <div class="btns" data-pane-of="ist" data-value="noqual" hidden><a class="btn btn--sm" href="add-node.html">Add node</a></div>
+      </div>
+    </section>
+
+    <!-- 3 · install and result -->
+    <section class="card s3" aria-label="Step 3, install and result">
+      <div class="ch"><h2>3 · Install</h2>
+        <span class="badge badge--idle" data-pane-of="ist" data-value="ok none checking blocked noqual unread"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>Not started</span>
+        <span class="badge badge--busy" data-pane-of="ist" data-value="installing" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg>Running 4:12</span>
+        <span class="badge badge--ready" data-pane-of="ist" data-value="done" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Installed</span>
+        <span class="badge badge--failed" data-pane-of="ist" data-value="exists failed" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg>Failed</span></div>
+      <div class="cb">
+        <!-- the plan / progress -->
+        <ul class="timeline" data-pane-of="ist" data-value="ok none checking blocked noqual unread">
+          <li class="wait"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg><span>Add the model, stopped and on no node</span><span class="t">1</span></li>
+          <li class="wait"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg><span>Download and verify 2 checkpoints on the node<br><span class="small muted">56.8 GiB</span></span><span class="t">2</span></li>
+          <li class="wait"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg><span>Build the engine image on the node</span><span class="t">3</span></li>
+          <li class="wait"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg><span>Place the model on the node, leave it stopped</span><span class="t">4</span></li></ul>
+        <ul class="timeline" data-pane-of="ist" data-value="installing" hidden>
+          <li class="ok"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg><span>Added example-35b, stopped</span><span class="t">0:01</span></li>
+          <li class="run"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg><span><b>Downloading on node-a</b><br><span class="small muted">Example-35B-FP8 · 21.4 of 56.1 GiB · 142 MB/s · about 4 min left</span><span class="progress" style="display:block"><i style="width:38%"></i></span></span><span class="t">4:11</span></li>
+          <li class="wait"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg><span>Build the engine image on node-a</span><span class="t">to do</span></li>
+          <li class="wait"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg><span>Place it on node-a, leave it stopped</span><span class="t">to do</span></li></ul>
+        <ul class="timeline" data-pane-of="ist" data-value="done" hidden>
+          <li class="ok"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg><span>Added example-35b</span><span class="t">0:01</span></li>
+          <li class="ok"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg><span>Downloaded and verified 56.8 GiB</span><span class="t">7:02</span></li>
+          <li class="ok"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg><span>Built <span class="mono">tensorfold:source</span></span><span class="t">11:40</span></li>
+          <li class="ok"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg><span>Placed on node-a, stopped</span><span class="t">0:02</span></li></ul>
+        <ul class="timeline" data-pane-of="ist" data-value="failed" hidden>
+          <li class="ok"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg><span>Added example-35b</span><span class="t">0:01</span></li>
+          <li class="bad"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg><span><b>Download stopped at 21.4 of 56.1 GiB</b></span><span class="t">4:11</span></li>
+          <li class="wait"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg><span>Build the engine image on node-a</span><span class="t">not reached</span></li>
+          <li class="wait"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg><span>Place it on node-a</span><span class="t">not reached</span></li></ul>
+
+        <!-- the outcome, in the place where Install was pressed -->
+        <div class="fitcheck warn" data-pane-of="ist" data-value="ok"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg><span><b>It installs, and it will not start yet.</b> It needs 103.0 GiB on node-a; 38.2 GiB is free after the 8.0 GiB reserve. Stop other models there before you start it.</span></div>
+        <p class="small muted" style="margin:0" data-pane-of="ist" data-value="installing" hidden>You can leave this page: the install goes on and is listed under Activity and on the model's page.</p>
+        <div class="callout callout--ok" role="status" data-pane-of="ist" data-value="done" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg><div class="ct">example-35b-fp8 is installed on node-a and stopped</div><div class="cb why">18:45 in all. It needs 103.0 GiB to start; 38.2 GiB is free now.</div></div>
+        <div class="callout callout--bad" role="alert" data-pane-of="ist" data-value="exists" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg><div class="ct">Not installed: a model with the id example-35b already exists</div><div class="cb why">It was added before and is placed on node-a. Nothing was changed. Open it to manage its placement or settings.</div></div>
+        <div class="callout callout--bad" role="alert" data-pane-of="ist" data-value="failed" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg><div class="ct">Install of example-35b stopped: node-a lost its connection to Hugging Face</div><div class="cb why">The 21.4 GiB already on node-a are kept and reused. The model exists, stopped and on no node; Retry continues from the download.</div></div>
+      </div>
+      <div class="cf">
+        <span class="why-off" id="why-ins-none" data-pane-of="ist" data-value="none" hidden>Choose a target node first</span>
+        <span class="why-off" id="why-ins-chk" data-pane-of="ist" data-value="checking unread" hidden>Needs a finished check</span>
+        <span class="why-off" id="why-ins-blk" data-pane-of="ist" data-value="blocked noqual" hidden>Blocked by the requirements</span>
+        <span class="why-off" id="why-ins-run" data-pane-of="ist" data-value="installing" hidden>Running: it cannot be sent twice</span>
+        <div class="btns">
+          <button class="btn btn--primary" type="button" data-pane-of="ist" data-value="ok" data-toast="Install started on node-a. This page shows each step."><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Install and leave stopped</button>
+          <button class="btn btn--primary" type="button" disabled aria-describedby="why-ins-none" data-pane-of="ist" data-value="none" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Install and leave stopped</button>
+          <button class="btn btn--primary" type="button" disabled aria-describedby="why-ins-chk" data-pane-of="ist" data-value="checking unread" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Install and leave stopped</button>
+          <button class="btn btn--primary" type="button" disabled aria-describedby="why-ins-blk" data-pane-of="ist" data-value="blocked noqual" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Install and leave stopped</button>
+          <button class="btn btn--primary" type="button" disabled aria-describedby="why-ins-run" data-pane-of="ist" data-value="installing" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Installing…</button>
+          <span class="row" data-pane-of="ist" data-value="done" hidden><a class="btn btn--primary" href="model.html">Open the model</a><a class="btn" href="model-settings.html">Settings</a></span>
+          <span class="row" data-pane-of="ist" data-value="exists" hidden><a class="btn btn--primary" href="model-settings.html">Open its settings</a></span>
+          <span class="row" data-pane-of="ist" data-value="failed" hidden><button class="btn btn--primary" type="button" data-toast="Install resumed on node-a from 21.4 GiB."><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/></svg>Retry</button><a class="btn" href="model.html">Open the model</a></span>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="annos">
+    <p class="anno"><b>FROM B</b> B drew a five-step wizard with a side column and put the result and the error under the page (1,290 px). Here the flow is three cards in one row, numbered in the order they are used: what the recipe installs and where, the requirements on that node, and the install with its progress and result. Every step and what it decided is on screen at once and the page is one window. B's requirement rows were invented (runtime version, served name); the rows here are the ones the product computes: Platform, Runtime, Checkpoint verification, Engine image, one row per checkpoint folder, Model storage and Serving memory, with the product's state words. The review aid replaces B's two stacked callouts with ten states of the same three cards.</p>
+    <p class="anno"><b>FIXES</b> MO-07 the page says what a recipe is and what this one installs, shows progress and a result, and tells the two recipe features apart. XC-06 Install and Refresh inventory say why they are off; when no node fits, each node is listed with its reason. XC-04, XC-05 the outcome is reported on this page in plain words; today the page jumps to Settings and shows the exception text. XC-01 the page has its own item in the Serve sub-menu. XC-09 the form uses the kit's field pattern.</p>
+  </div>
+</div>
+</main>
+<div class="scrim"></div>
+<aside class="drawer activity" id="activity" aria-hidden="true" aria-label="Activity and attention">
+  <header><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg><h2>Activity</h2><span class="muted small">every page, live</span><button class="btn btn--ghost btn--icon" type="button" data-close-drawer aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
+  <div class="db">
+    <section class="act-sec">
+      <h3><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg> Needs you · 4</h3>
+      <div class="act-item bad"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg><div><div class="what">vision-12b failed to start on node-b</div>
+        <div class="why">CUDA out of memory on GPU 1: needs 9.6 GiB, 1.4 GiB free after the reserve.</div></div>
+        <div class="btns"><a class="btn btn--sm" href="model-failed.html">Open model</a><a class="btn btn--sm btn--ghost" href="model-logs.html">Logs</a></div></div>
+      <div class="act-item bad"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg><div><div class="what">Game build suite stopped at its failed trial: serving restoration needs recovery</div>
+        <div class="why">7 of 15 trials done, 1 failed, 7 not reached. planner-3b did not return to Ready on node-a within 300 s; the other models were restored.</div></div>
+        <div class="btns"><a class="btn btn--sm" href="evidence-failed.html">Open job</a><a class="btn btn--sm btn--ghost" href="evidence-failed.html#recover">Retry restoration</a></div></div>
+      <div class="act-item warn"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg><div><div class="what">node-b agent is outdated (0.9.2, master 0.9.4)</div>
+        <div class="why">The node is Degraded until the agent reports the new build.</div></div>
+        <div class="btns"><a class="btn btn--sm" href="node.html">Update agent</a></div></div>
+      <div class="act-item warn"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg><div><div class="what">node-d waits for approval</div>
+        <div class="why">Enrolled 6 min ago from 192.0.2.41. Check the key fingerprint before approving.</div></div>
+        <div class="btns"><a class="btn btn--sm" href="add-node.html">Review and approve</a></div></div>
+    </section>
+    <section class="act-sec">
+      <h3><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg> Running · 3</h3>
+      <div class="act-item run"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg><div><div class="what">Invoice suite · 7 of 15 trials</div><div class="meta">3 deployments · about 9 min left</div></div>
+        <div class="progress"><i style="width:47%"></i></div><div class="btns"><a class="btn btn--sm" href="evidence.html">Watch</a></div></div>
+      <div class="act-item run"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg><div><div class="what">planner-3b is starting on node-a</div><div class="meta">1:42 elapsed · SGLang usually 2 to 5 min</div></div></div>
+      <div class="act-item run"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg><div><div class="what">Downloading Example-Vision-12B-GGUF to node-b</div><div class="meta">3.2 of 7.6 GB · 12 MB/s</div></div>
+        <div class="progress"><i style="width:42%"></i></div></div>
+    </section>
+    <section class="act-sec">
+      <h3><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg> Finished today</h3>
+      <div class="act-item ok"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg><div><div class="what">Backup succeeded at 03:00</div><div class="meta">mirbadllm-backup-node-a-20261210-030000.json · 2.4 MB</div></div></div>
+      <div class="act-item ok"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg><div><div class="what">Tuning of example-8b found MTP × 2 (+7.4 %)</div><div class="why">Saved, not applied yet.</div></div>
+        <div class="btns"><a class="btn btn--sm" href="model-tune.html">Review and apply</a></div></div>
+    </section>
+  </div>
+</aside>
+<div class="palette" role="dialog" aria-modal="true" aria-label="Command palette">
+  <div class="box"><input type="text" placeholder="Type a model, node, page or action" aria-label="Search">
+  <ul><li class="h">Go to</li><li><a href="overview.html">Overview<span class="k"></span></a></li><li><a href="serve.html">Models<span class="k"></span></a></li><li><a href="evaluate.html">Evaluate<span class="k"></span></a></li><li><a href="operate.html">Nodes<span class="k"></span></a></li><li><a href="access.html">Connect<span class="k"></span></a></li><li><a href="chat.html">Playground<span class="k"></span></a></li><li><a href="job-runner.html">Run a suite<span class="k"></span></a></li><li><a href="evidence.html">Invoice suite · 10 Dec 14:05<span class="k"></span></a></li><li><a href="benchmark-library.html">Results library<span class="k"></span></a></li><li><a href="scenarios.html">Scenarios<span class="k"></span></a></li><li><a href="reviews.html">Reviews<span class="k"></span></a></li><li><a href="saved-runs.html">Saved runs<span class="k"></span></a></li><li><a href="services.html">Services<span class="k"></span></a></li><li><a href="backup.html">Backups<span class="k"></span></a></li><li><a href="restore.html">Restore<span class="k"></span></a></li><li><a href="releases.html">Releases<span class="k"></span></a></li><li><a href="keys.html">API keys<span class="k"></span></a></li><li><a href="tokens.html">Tokens<span class="k"></span></a></li><li><a href="mcp.html">MCP<span class="k"></span></a></li><li><a href="profile.html">Admin profile<span class="k"></span></a></li><li><a href="system-states.html">System messages<span class="k"></span></a></li><li class="h">Models</li><li><a href="model.html">example-8b · example-8b-instruct<span class="k">Ready · node-a</span></a></li><li><a href="model.html">coder-30b · example-coder-30b<span class="k">Ready · node-a</span></a></li><li><a href="model.html">planner-3b · example-planner-3b<span class="k">Starting · node-a</span></a></li><li><a href="model.html">embed-small · example-embed-small<span class="k">Ready · node-b</span></a></li><li><a href="model-failed.html">vision-12b · example-vision-12b<span class="k">Failed · node-b</span></a></li><li><a href="model.html">chat-4b-mlx · example-4b-mlx<span class="k">Stopped · node-c</span></a></li><li class="h">Nodes</li><li><a href="operate.html">node-a · NVIDIA GB10<span class="k">Online</span></a></li><li><a href="node.html">node-b · 2 × RTX 4060 Ti<span class="k">Degraded</span></a></li><li><a href="operate.html">node-c · Apple M2 Max<span class="k">Online</span></a></li><li><a href="add-node.html">node-d<span class="k">Pending approval</span></a></li><li class="h">Actions</li><li><a href="model-new.html">Add a model<span class="k">A</span></a></li><li><a href="install.html">Install a model from a recipe<span class="k"></span></a></li><li><a href="add-node.html">Add a node<span class="k"></span></a></li><li><a href="job-runner.html">Run a scenario suite<span class="k"></span></a></li><li><a href="model-benchmark.html">Benchmark example-8b<span class="k">B</span></a></li><li><a href="model-tune.html">Tune example-8b<span class="k">T</span></a></li><li><a href="keys.html">Create an API key<span class="k"></span></a></li><li><a href="backup.html">Back up now<span class="k"></span></a></li><li><a href="restore.html">Restore from a backup file<span class="k"></span></a></li><li><a href="chat.html">Chat with example-8b-instruct<span class="k">N</span></a></li></ul>
+  <div class="foot"><span><kbd>↑</kbd> <kbd>↓</kbd> move</span><span><kbd>Enter</kbd> open</span><span><kbd>Esc</kbd> close</span><span style="margin-left:auto">Ctrl K or / from any page</span></div></div>
+</div>
+<div class="toasts" aria-live="polite"></div>
+</body>
+</html>

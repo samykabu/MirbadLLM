@@ -1,0 +1,119 @@
+<style>.lib-fsec-wide{grid-template-columns:minmax(0,1fr);gap:10px}.lib-fsec-wide .tbl .input{min-width:120px}</style>
+<div class="page">
+  <div class="pagehead">
+    <div class="t"><h1>Scenarios</h1><p>A scenario is a repeatable task: a prompt, optional input files and how answers are scored. Every save keeps a revision; jobs pin the revision they ran.</p></div>
+    <div class="btns">
+      <button class="btn" type="button" data-dialog="dlg-example">{i:download}Load example: invoice extraction</button>
+      <button class="btn btn--primary" type="button">{i:plus}New scenario</button>
+    </div>
+  </div>
+
+  <div class="split">
+    <aside class="list panel" aria-label="Scenarios">
+      <div class="tbl-tools"><input class="input" style="width:100%" type="search" placeholder="Find a scenario" aria-label="Find a scenario"></div>
+      <ul class="mlist">
+        <li class="grp">Active · 4</li>
+        <li><a href="scenarios.html" aria-current="true"><span class="n">Invoice totals to CSV</span><span class="muted small">3 revisions</span><span class="m"><span>last run 10 Dec 14:05 · running</span><span>JSON fields</span></span></a></li>
+        <li><a href="scenarios.html"><span class="n">Game build: snake</span><span class="muted small">5 revisions</span><span class="m"><span>last run 9 Dec 13:00 · failed</span><span>rubric · 3 criteria</span></span></a></li>
+        <li><a href="scenarios.html"><span class="n">Policy Q&amp;A</span><span class="muted small">2 revisions</span><span class="m"><span>last run 5 Dec 16:20</span><span>PDF input</span></span></a></li>
+        <li><a href="scenarios.html"><span class="n">Sheet summary</span><span class="muted small">1 revision</span><span class="m"><span>never run</span><span>XLSX input</span></span></a></li>
+        <li class="grp">Archived · 1</li>
+        <li><a href="scenarios.html"><span class="n">Old chat smoke test</span><span class="muted small">4 revisions</span><span class="m"><span>archived 1 Dec · earlier runs keep their prompt</span></span></a></li>
+      </ul>
+    </aside>
+
+    <section class="detail panel" aria-label="Invoice totals to CSV">
+      <div class="dh"><h1>Invoice totals to CSV</h1><span class="idline"><span class="id">rev 3 · a41c09e2</span><span class="badge badge--busy">{i:edit}Unsaved changes</span></span>
+        <div class="btns"><a class="btn" href="job-runner.html">{i:play}Use in a suite</a><a class="btn btn--ghost" href="evidence.html">{i:layers}Results</a></div></div>
+      <div class="dbody" style="padding-top:8px">
+        <div class="form">
+          <nav class="secnav" aria-label="Sections">
+            <a href="#sc-brief" aria-current="true">Brief <span class="st st--ready">{i:check}</span></a>
+            <a href="#sc-inputs">Input files <span class="muted small">1</span></a>
+            <a href="#sc-scoring">Scoring <span class="muted small">2</span></a>
+            <a href="#sc-danger">Archive</a>
+          </nav>
+          <div class="panel" style="box-shadow:none;border:1px solid var(--ss-border)">
+            <section class="fsec" id="sc-brief">
+              <div class="intro"><h2>Brief</h2><p>What the model is asked to do. Saving creates a new revision; jobs that already ran keep the revision they used.</p></div>
+              <div class="fields">
+                <div class="field wide"><label for="sc-rev">Revision</label>
+                  <select class="input" id="sc-rev"><option>Editing rev 3 · saved 8 Dec 11:20 (latest)</option><option>rev 2 · 4 Dec 09:02 · used by 2 jobs</option><option>rev 1 · 2 Dec 15:40 · used by 1 job</option></select>
+                  <span class="hint">Picking an older revision loads it into the form; saving it makes it rev 4.</span></div>
+                <div class="field wide"><label for="sc-title">Title</label><input class="input" id="sc-title" value="Invoice totals to CSV" maxlength="90"><span class="hint">21 of 90 characters.</span></div>
+                <div class="field wide"><label for="sc-desc">Description</label><textarea class="input" id="sc-desc" maxlength="400" style="min-height:56px">Convert two invoice totals into a sorted CSV.</textarea><span class="hint">46 of 400 characters.</span></div>
+                <div class="field wide"><label for="sc-prompt">Test prompt</label><textarea class="input mono" id="sc-prompt" rows="5" maxlength="7000">Invoice B04 totals SAR 89.00. Invoice A17 totals SAR 120.50. Return CSV with header invoice_id,total_sar, sorted by invoice_id. Return only the CSV.</textarea><span class="hint">152 of 7,000 characters. Attached files are sent with this prompt.</span></div>
+              </div>
+            </section>
+            <section class="fsec lib-fsec-wide" id="sc-inputs">
+              <div class="intro"><h2>Input files</h2><p>Up to four files, 4 MiB each, distinct names. Accepted: PNG, JPG, WEBP, PDF, DOCX, XLSX.</p></div>
+              <div class="stack" style="gap:10px">
+                <table class="tbl tbl--dense">
+                  <thead><tr><th>File</th><th>Read as</th><th>Selection</th><th class="r">Size</th><th class="r"></th></tr></thead>
+                  <tbody><tr><td class="mono">invoices-dec.pdf</td><td>Document text</td><td>page 1</td><td class="r num">212 KiB</td><td class="r"><button class="btn btn--sm btn--ghost">{i:trash}Remove</button></td></tr></tbody>
+                </table>
+                <div class="fields">
+                  <div class="field"><label for="sc-file">Add a file</label><input class="input" type="file" id="sc-file"></div>
+                  <div class="field"><label for="sc-pdf">Read PDF as</label><select class="input" id="sc-pdf"><option>Document text</option><option>Rendered image (vision models)</option></select></div>
+                  <div class="field"><label for="sc-page">Page</label><input class="input num" id="sc-page" type="number" min="1" value="1"></div>
+                  <div class="field"><label for="sc-range">Worksheet and range (XLSX)</label><input class="input mono" id="sc-range" placeholder="Sheet1!A1:D20" disabled><span class="hint">Shown for spreadsheets only.</span></div>
+                </div>
+                <div class="row"><button class="btn btn--sm">{i:plus}Add this file</button><span class="muted small">3 of 4 file slots left. A picked file must be added before you save.</span></div>
+              </div>
+            </section>
+            <section class="fsec lib-fsec-wide" id="sc-scoring">
+              <div class="intro"><h2>Scoring</h2><p>Two ways, both optional: expected answer fields checked automatically, and human review criteria rated 1 to 5 on the Reviews page.</p></div>
+              <div class="stack" style="gap:14px">
+                <div class="field"><label for="sc-json">Expected answer fields (JSON object)</label>
+                  <textarea class="input mono is-invalid" id="sc-json" style="min-height:56px">{"invoice":"A17","total":120.50,}</textarea>
+                  <span class="err">{i:state-failed}Not valid JSON: trailing comma before "}" at character 34. Example: {"invoice":"A17","total":120.50}</span>
+                  <span class="hint">Each field the model returns with the same value counts as matched. For file outputs the model returns {"files":[…]}.</span></div>
+                <div>
+                  <div class="row" style="margin-bottom:8px"><h3>Human review criteria</h3><span class="muted small">2 of 8</span><div class="btns" style="margin-left:auto"><button class="btn btn--sm" disabled title="">Use game review rubric</button><button class="btn btn--sm">{i:plus}Add criterion</button></div></div>
+                  <p class="muted small" style="margin:0 0 8px">"Use game review rubric" fills Playability, UI clarity and Visual design; it is offered while the list is empty.</p>
+                  <table class="tbl tbl--dense">
+                    <thead><tr><th style="width:18%">Criterion</th><th>1 · Needs work</th><th>3 · Meets expectations</th><th>5 · Excellent</th><th></th></tr></thead>
+                    <tbody>
+                      <tr><td><input class="input" value="CSV format" maxlength="80"></td><td><input class="input" value="Not CSV, or header missing"></td><td><input class="input" value="Valid CSV, minor extras"></td><td><input class="input" value="Exact header, sorted, nothing else"></td><td><button class="btn btn--sm btn--ghost btn--icon" aria-label="Remove criterion CSV format">{i:trash}</button></td></tr>
+                      <tr><td><input class="input" value="Totals correct" maxlength="80"></td><td><input class="input" value="Wrong or missing totals"></td><td><input class="input" value="Correct, wrong decimals"></td><td><input class="input" value="Both totals exact"></td><td><button class="btn btn--sm btn--ghost btn--icon" aria-label="Remove criterion Totals correct">{i:trash}</button></td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </section>
+            <section class="fsec" id="sc-danger">
+              <div class="intro"><h2>Archive</h2><p>Hides the scenario from suites and the designer.</p></div>
+              <div class="danger"><div class="t"><b>Archive "Invoice totals to CSV"</b><span class="muted">Archives all 3 revisions. Jobs that already ran keep their prompt and results. Suites that pin it show "Archived scenario".</span></div><button class="btn btn--danger" type="button" data-dialog="dlg-archive">{i:archive}Archive scenario…</button></div>
+            </section>
+            <div class="savebar">
+              <span class="err small" style="color:var(--ss-failed);display:flex;gap:6px;align-items:center">{i:state-failed}Not saved: fix "Expected answer fields" first.</span>
+              <div class="btns"><button class="btn">Discard changes</button><button class="btn btn--primary" aria-disabled="true">Save as rev 4</button></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <dialog class="dlg" id="dlg-archive" aria-labelledby="dlg-archive-t">
+    <header><h2 id="dlg-archive-t">Archive "Invoice totals to CSV"?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+    <div class="db">
+      <p>This archives <b>every revision</b> (rev 1 to rev 3), not only the one open now.</p>
+      <ul style="margin:0;padding-left:18px"><li>It disappears from the suite picker and the scenario list.</li><li>2 saved suites pin it; they show "Archived scenario" and keep running it.</li><li>Finished runs keep their prompt, outputs and reviews.</li></ul>
+      <p class="muted small" style="margin:0">You can restore it from Archived in the list.</p>
+    </div>
+    <footer><button class="btn" data-close>Cancel</button><button class="btn btn--confirm-danger" data-close>Archive all 3 revisions</button></footer>
+  </dialog>
+
+  <dialog class="dlg" id="dlg-example" aria-labelledby="dlg-example-t">
+    <header><h2 id="dlg-example-t">Replace the form with the invoice example?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+    <div class="db">
+      <p>The title, description, prompt and expected fields are overwritten. Your unsaved changes to "Invoice totals to CSV" are lost. Nothing is saved until you press Save.</p>
+    </div>
+    <footer><button class="btn" data-close>Keep my changes</button><button class="btn btn--primary" data-close>Load the example</button></footer>
+  </dialog>
+
+  <div class="callout callout--warn" style="margin-top:16px">{i:warning}<div class="ct">Leave without saving?</div><div class="cb why">Shown when you open another scenario or page with unsaved changes: "Invoice totals to CSV has unsaved changes in Brief and Scoring."</div><div class="btns"><button class="btn btn--sm">Stay</button><button class="btn btn--sm btn--danger">Discard and leave</button></div></div>
+
+  <div class="annos" style="margin-top:16px"><p class="anno"><b>WHY</b> Today "Archive preset" archives the whole scenario with every revision and has no confirmation (Scenarios.razor:56, :104); the invoice preset overwrites the form without asking (Scenarios.razor:22, :129); all messages go to one status line at the top, away from Save (Scenarios.razor:12); a disabled Save gives no reason (Scenarios.razor:55); and "preset", "revision" and "scenario" name the same thing. Here the word is "scenario" with numbered revisions, errors sit on the field and next to Save, and there is an unsaved-changes guard.</p></div>
+</div>

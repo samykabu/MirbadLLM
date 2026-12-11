@@ -1,0 +1,137 @@
+<div class="page">
+  <div class="split">
+    {inc:eval-job-list|running}
+    <section class="detail panel" aria-label="Invoice suite, 10 Dec 14:05">
+      <div class="dh">
+        <h1>Invoice suite · 10 Dec 14:05</h1>
+        <span class="idline"><span class="badge badge--busy">{i:state-starting}Running</span><span class="muted small">evaluation 7 of 15 trials · serving restoration pending</span></span>
+        <div class="btns"><button class="btn btn--danger" data-dialog="dlg-ev-cancel">Cancel remaining trials…</button></div>
+      </div>
+      <div class="dchips">
+        <span class="chip"><i>scenario</i><b>Extract invoice totals · a17c03d2</b></span>
+        <span class="chip"><i>window</i><b>4K × 5 trials</b></span>
+        <span class="chip"><i>workload</i><b>scenarios + technical baseline</b></span>
+        <span class="chip"><i>nodes</i><b>node-a, node-c</b></span>
+        <label class="chip" style="gap:6px"><i>compare with</i><select class="input" style="height:22px;min-height:0;padding:0 6px;font-size:12px;width:auto"><option>This job only</option><option>Invoice suite · 6 Dec 09:30</option></select></label>
+      </div>
+      <div class="dbody stack">
+        <div class="progress"><i style="width:47%"></i></div>
+
+        <div class="grid g-main">
+          <div class="stack">
+            <section class="panel" aria-labelledby="ev-mx">
+              <div class="ph"><h2 id="ev-mx">Trials</h2><span class="note">select a trial to inspect it · decode tok/s in each done trial</span></div>
+              <div class="tbl-wrap"><table class="tbl">
+                <thead><tr><th>Deployment</th><th>4K context · trials 1–5</th><th>Restoration</th><th class="r">Median decode</th></tr></thead>
+                <tbody>
+                  <tr><td><span class="name"><span class="sw c1"></span>example-8b-instruct</span><span class="sub">node-a · vLLM · MTP × 1</span></td>
+                    <td><div class="trials"><a class="trial ok" href="#inspect">4K·1 47.2</a><a class="trial ok sel" href="#inspect">4K·2 48.1</a><a class="trial ok" href="#inspect">4K·3 47.9</a><a class="trial ok" href="#inspect">4K·4 48.6</a><a class="trial ok" href="#inspect">4K·5 47.5</a></div></td>
+                    <td><div class="trackrow"><span class="seg-step ok">Snapshot</span><span class="seg-step ok">Trials</span><span class="seg-step">Restore</span><span class="seg-step">Verified</span></div></td>
+                    <td class="r num">47.9 tok/s</td></tr>
+                  <tr><td><span class="name"><span class="sw c2"></span>example-coder-30b</span><span class="sub">node-a · vLLM</span></td>
+                    <td><div class="trials"><a class="trial ok" href="#inspect">4K·1 38.1</a><a class="trial ok" href="#inspect">4K·2 38.9</a><span class="trial run">{i:state-starting}4K·3 running 0:41</span><span class="trial q">4K·4 queued</span><span class="trial q">4K·5 queued</span></div></td>
+                    <td><div class="trackrow"><span class="seg-step ok">Snapshot</span><span class="seg-step run">Trials</span><span class="seg-step">Restore</span><span class="seg-step">Verified</span></div></td>
+                    <td class="r num">38.5 tok/s</td></tr>
+                  <tr><td><span class="name"><span class="sw c6"></span>example-4b-mlx</span><span class="sub">node-c · MLX · starts for the job</span></td>
+                    <td><div class="trials"><span class="trial q">4K·1 queued</span><span class="trial q">4K·2 queued</span><span class="trial q">4K·3 queued</span><span class="trial q">4K·4 queued</span><span class="trial q">4K·5 queued</span></div></td>
+                    <td><div class="trackrow"><span class="seg-step">Snapshot</span><span class="seg-step">Trials</span><span class="seg-step">Restore</span><span class="seg-step">Verified</span></div></td>
+                    <td class="r num">—</td></tr>
+                </tbody>
+              </table></div>
+              <div class="pf">node-a runs one deployment at a time; the other node-a model answers 503 while it is paused. Restoration starts each node's serving set again when its trials end.</div>
+            </section>
+
+            <section class="panel" aria-labelledby="ev-cmp">
+              <div class="ph"><h2 id="ev-cmp">Compare results</h2><span class="note">same scenario revision and window</span>
+                <div class="btns"><select class="input" style="width:auto" aria-label="Context window"><option>4,096 tokens</option></select><select class="input" style="width:auto" aria-label="Node"><option>All nodes</option><option>node-a</option><option>node-c</option></select></div></div>
+              <div class="pb">
+                <div class="stack" style="gap:16px">
+                  <div class="tbl-wrap"><table class="tbl tbl--dense">
+                    <thead><tr><th>#</th><th>Deployment</th><th class="r">First token</th><th class="r">Decode</th><th class="r">Elapsed</th><th>Coverage</th><th>Contention</th><th></th></tr></thead>
+                    <tbody>
+                      <tr><td class="num">1</td><td>example-8b<span class="sub">MTP × 1</span></td><td class="r num">0.41 s<span class="sub">0.38–0.46</span></td><td class="r num">47.9<span class="sub">tok/s</span></td><td class="r num">7.2 s</td><td class="num">5/5</td><td>None observed</td><td><a href="#inspect">Inspect</a></td></tr>
+                      <tr><td class="num">2</td><td>coder-30b<span class="sub">no speculation</span></td><td class="r num">0.58 s<span class="sub">n=2</span></td><td class="r num">38.5</td><td class="r num">9.0 s</td><td class="num">2/5 <span class="muted small">running</span></td><td>None observed</td><td><a href="#inspect">Inspect</a></td></tr>
+                      <tr><td class="num">3</td><td>4b-mlx</td><td class="r num">—</td><td class="r num">—</td><td class="r num">—</td><td class="num">0/5 <span class="muted small">queued</span></td><td>Unknown</td><td></td></tr>
+                    </tbody>
+                  </table></div>
+                  <figure style="margin:0;max-width:440px"><figcaption class="caps-sm">Generation speed and first-token delay · lower right is better</figcaption>
+                    <svg class="chart" viewBox="0 0 400 200" role="img" aria-label="example-8b: 47.9 tokens per second at 0.41 s first token; coder-30b: 38.5 at 0.58 s, incomplete">
+                      <line class="gl" x1="40" y1="170" x2="390" y2="170"/><line class="gl" x1="40" y1="20" x2="40" y2="170"/>
+                      <text class="ax" x="388" y="160" text-anchor="end">decode tok/s →</text><text class="ax" x="0" y="15">TTFT s</text>
+                      <text class="ax" x="44" y="190">30</text><text class="ax" x="200" y="190">40</text><text class="ax" x="350" y="190">50</text>
+                      <text class="ax" x="4" y="60">0.6</text><text class="ax" x="4" y="120">0.4</text>
+                      <circle cx="312" cy="112" r="11" fill="var(--ss-cat-1)"/><text x="308" y="117" style="font:600 13px var(--ss-font-mono);fill:var(--ss-text-on-accent)">1</text>
+                      <circle cx="170" cy="60" r="11" fill="none" stroke="var(--ss-cat-2)" stroke-width="2" stroke-dasharray="4 3"/><text x="166" y="65" style="font:600 13px var(--ss-font-mono);fill:var(--ss-cat-2)">2</text>
+                    </svg>
+                    <p class="muted small" style="margin:0">Dashed point: incomplete measurement (2 of 5 trials) or contention observed.</p></figure>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <aside class="panel" id="inspect" aria-labelledby="ev-insp">
+            <div class="ph"><h2 id="ev-insp">Trial 4K·2 · example-8b-instruct</h2><span class="note">node-a · vLLM</span></div>
+            <div class="pb stack" style="gap:10px">
+              <div class="row"><span class="badge badge--ready">{i:state-ready}Done</span><span class="muted small">not published · <a href="saved-runs.html">publishing</a></span></div>
+              <dl class="kv">
+                <dt>Elapsed</dt><dd class="num">7.1 s</dd>
+                <dt>First token</dt><dd class="num">0.40 s</dd>
+                <dt>Tokens</dt><dd class="num">812 in · 0 cached · 256 out</dd>
+                <dt>Decode</dt><dd class="num">48.1 tok/s</dd>
+                <dt>Finish</dt><dd>stop</dd>
+                <dt>Contention</dt><dd>None observed</dd>
+                <dt>Expected fields</dt><dd><span class="st st--ready">{i:state-ready}4 / 4 matched</span></dd>
+                <dt>Human review</dt><dd>Awaiting rubric review</dd>
+              </dl>
+              <div><div class="caps-sm">Trial prompt</div><pre class="log" style="white-space:pre-wrap">Invoice B04 totals SAR 89.00. Invoice A17 totals SAR 120.50. Return CSV with header invoice_id,total_sar, sorted by invoice_id.</pre></div>
+              <div><div class="caps-sm">Response</div><pre class="log">invoice_id,total_sar
+A17,120.50
+B04,89.00</pre></div>
+              <div class="btns"><a class="btn btn--sm btn--primary" href="reviews.html">Review this output</a><a class="btn btn--sm" href="saved-runs.html">Share this trial…</a><button class="btn btn--sm btn--ghost">{i:download}Private files (.zip)</button></div>
+              <p class="muted small" style="margin:0">Publishing opens once the whole job has finished. Restoration for node-a: pending.</p>
+            </div>
+          </aside>
+        </div>
+
+        <section class="panel" aria-labelledby="ev-out">
+          <div class="ph"><h2 id="ev-out">Compare outputs</h2><span class="note">same trial across deployments</span><div class="btns"><select class="input" style="width:auto" aria-label="Trial"><option>4K · trial 2</option><option>4K · trial 1</option></select></div></div>
+          <div class="pb grid g3">
+            <div class="stack" style="gap:6px"><b><span class="sw c1"></span>example-8b-instruct</b><span class="muted small num">48.1 decode tok/s · 0.40 s to first token · 812 in / 256 out</span><span class="st st--ready">{i:state-ready}Checks passed · 4/4 fields</span><pre class="log">invoice_id,total_sar
+A17,120.50
+B04,89.00</pre></div>
+            <div class="stack" style="gap:6px"><b><span class="sw c2"></span>example-coder-30b</b><span class="muted small num">38.9 decode tok/s · 0.55 s to first token · 812 in / 241 out</span><span class="st st--failed">{i:state-failed}Checks failed · 3/4 fields</span><pre class="log">invoice_id,total_sar
+B04,89.00
+A17,120.50</pre><span class="small muted">Mismatch: rows not sorted by invoice_id.</span></div>
+            <div class="stack" style="gap:6px"><b><span class="sw c6"></span>example-4b-mlx</b><div class="empty" style="padding:16px"><p>No output yet: this deployment's trials are queued.</p></div></div>
+          </div>
+        </section>
+
+        <section class="panel" aria-labelledby="ev-base">
+          <div class="ph"><h2 id="ev-base">Technical baseline</h2><span class="note">runs after each deployment's scenario trials</span></div>
+          <div class="tbl-wrap"><table class="tbl tbl--dense">
+            <thead><tr><th>Deployment</th><th class="r">Clients</th><th class="r">Per-stream tok/s</th><th class="r">Aggregate tok/s</th><th class="r">First token p50</th><th class="r">Errors</th><th>Prompt cache: first / repeat TTFT</th></tr></thead>
+            <tbody>
+              <tr><td>example-8b</td><td class="r num">1</td><td class="r num">48.0</td><td class="r num">48.0</td><td class="r num">0.16 s</td><td class="r num">0</td><td class="num">2.1 s / 0.22 s · 15,872 cached</td></tr>
+              <tr><td></td><td class="r num">8</td><td class="r num">41.2</td><td class="r num">329</td><td class="r num">0.29 s</td><td class="r num">0</td><td></td></tr>
+              <tr><td>coder-30b</td><td colspan="6" class="muted">Pending: starts after its scenario trials</td></tr>
+              <tr><td>4b-mlx</td><td colspan="6" class="muted">Pending</td></tr>
+            </tbody>
+          </table></div>
+        </section>
+      </div>
+    </section>
+  </div>
+
+  <dialog class="dlg" id="dlg-ev-cancel" aria-labelledby="dlg-ev-cancel-t">
+    <header><h2 id="dlg-ev-cancel-t">Cancel the remaining trials?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+    <div class="db"><p style="margin:0">The 7 finished trials stay recorded. The 8 trials not run yet are skipped, and the serving set of node-a is restored: example-8b and coder-30b start again, about 3 min.</p></div>
+    <footer><button class="btn" data-close autofocus>Keep running</button><button class="btn btn--confirm-danger" data-close>Cancel remaining trials</button></footer>
+  </dialog>
+
+  <section class="statesgrid" id="states" style="margin-top:16px" aria-label="Other states of this screen">
+    <div class="panel"><div class="pb"><span class="statelabel">Loading saved results</span><div class="stack" style="gap:8px"><span class="skel" style="width:40%"></span><span class="skel"></span><span class="skel"></span></div></div></div>
+    <div class="panel"><div class="pb"><span class="statelabel">No results yet</span><div class="empty">{i:layers}<h3>No benchmark results yet</h3><p>Run a suite and its trials appear here as they are recorded.</p><div class="btns"><a class="btn btn--primary btn--sm" href="job-runner.html">{i:play}Run a suite</a></div></div></div></div>
+    <div class="panel"><div class="pb"><span class="statelabel">Unknown job</span><div class="empty">{i:search}<h3>This job could not be found</h3><p>The link points to a job that is not in the saved results. Pick another run from the job list on the left.</p><div class="btns"><a class="btn btn--sm" href="evidence.html">Show the latest job</a></div></div></div></div>
+  </section>
+  <div class="annos" style="margin-top:16px"><p class="anno"><b>WHY</b> The job list stays beside the board instead of a collapsed "Job history" (JobResults.razor:31; EB-04), and the job title appears once instead of three times (JobResults.razor:32, :40, :60). The trial matrix and inspector are open by default; today trial records are collapsed unless the URL has a scenario (JobResults.razor:108). Trial failure reasons are printed in the chip instead of a tooltip (JobResults.razor:153). The comparison choice belongs in the URL (JobResults.razor:91). Cancel asks first.</p></div>
+</div>

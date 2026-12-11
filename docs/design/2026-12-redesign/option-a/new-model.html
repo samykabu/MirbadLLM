@@ -1,0 +1,601 @@
+<!doctype html>
+<html lang="en" data-bs-theme="light">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>Add model · MirbadLLM Workbench</title>
+    <link rel="icon" href="../../../../src/MirbadLLM.Web/wwwroot/brand/mirbadllm-mark.png">
+    <link rel="stylesheet" href="workbench.css">
+    <link rel="stylesheet" href="review.css">
+    <script defer src="workbench.js"></script>
+  </head>
+  <body data-page="new-model">
+    <a href="#main" class="skip">Skip to content</a>
+    <aside class="rail" id="console-navigation" aria-label="Console navigation">
+      <button class="nav-close" aria-label="Close navigation">×</button>
+      <a class="brand" href="dashboard.html"><img src="../../../../src/MirbadLLM.Web/wwwroot/brand/mirbadllm-mark.png" alt=""><span>Mirbad<b>LLM</b></span></a>
+      <nav>
+        <div class="rail-label">Workspaces</div>
+        <a class="navgroup " href="dashboard.html"><svg aria-hidden="true" width="18" height="18" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="6" rx="1"></rect><rect x="2" y="16" width="6" height="6" rx="1"></rect><rect x="16" y="16" width="6" height="6" rx="1"></rect><path d="M12 8v4M5 16v-2a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v2"></path></svg>Fleet<span class="end"><svg aria-hidden="true" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></span></a>
+        <a class="navgroup current" href="models.html"><svg aria-hidden="true" width="18" height="18" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5Z"></path><path d="m3 13 9 5 9-5"></path></svg>Models<span class="end"><svg aria-hidden="true" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg></span></a>
+        <div class="subnav">
+          <a class="sublink " href="models.html">Models</a>
+          <a class="sublink " href="model-overview.html">Model overview</a>
+          <a class="sublink " href="model-editor.html">Model settings</a>
+          <a aria-current="page" class="sublink current" href="new-model.html">Add model</a>
+          <a class="sublink " href="install-model.html">Install from recipe</a>
+          <a class="sublink " href="logs.html">Runtime logs</a>
+          <a class="sublink " href="chat.html">Playground</a>
+        </div>
+        <a class="navgroup " href="benchmark-library.html"><svg aria-hidden="true" width="18" height="18" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14l4-4"></path><path d="M3.3 17a9 9 0 1 1 17.4 0"></path><circle cx="12" cy="14" r="1.5"></circle></svg>Benchmarks<span class="end"><svg aria-hidden="true" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></span></a>
+        <a class="navgroup " href="connect.html"><svg aria-hidden="true" width="18" height="18" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"></circle><path d="m10.7 12.3 9.8-9.8M16 7l3 3M18.5 4.5l2 2"></path></svg>Access<span class="end"><svg aria-hidden="true" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></span></a>
+        <a class="navgroup " href="backup.html"><svg aria-hidden="true" width="18" height="18" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"></path></svg>System<span class="end"><svg aria-hidden="true" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></span></a>
+      </nav>
+      <div class="railfoot">
+        <a href="index.html" class="footlink "><svg aria-hidden="true" width="16" height="16" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="m15.5 8.5-2 5-5 2 2-5Z"></path></svg>Workbench concept</a>
+        <a href="coverage.html" class="footlink "><svg aria-hidden="true" width="16" height="16" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"></path><path d="M14 3v5h5M9 13h6M9 17h6M9 9h1"></path></svg>Coverage register</a>
+      </div>
+    </aside>
+    <div class="menu-scrim" hidden></div>
+    <div class="app">
+      <div class="chrome">
+        <div class="topline">
+          <div class="crumb">
+            <button class="mobile-menu" aria-controls="console-navigation" aria-expanded="false" aria-label="Open navigation"><svg aria-hidden="true" width="16" height="16" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"></path></svg></button>
+            <span class="product-name">Workbench</span>
+            <svg aria-hidden="true" width="12" height="12" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg>
+            <strong>Models</strong>
+          </div>
+          <div class="util">
+            <button data-open="tour" aria-label="Take the tour" title="Take the tour"><svg aria-hidden="true" width="16" height="16" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="m15.5 8.5-2 5-5 2 2-5Z"></path></svg></button>
+            <button data-open="shortcuts" aria-label="Keyboard shortcuts" title="Keyboard shortcuts"><svg aria-hidden="true" width="16" height="16" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"></rect><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"></path></svg></button>
+            <button class="theme" aria-label="Switch to dark theme"><svg aria-hidden="true" width="16" height="16" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"></path></svg><span>Dark</span></button>
+            <a href="profile.html" class="button"><span class="avatar">A</span><span class="profile-label">Admin</span></a>
+          </div>
+        </div>
+        <div class="attention">
+          <svg aria-hidden="true" width="15" height="15" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"></path><path d="M12 9v4M12 17h.01"></path></svg>
+          <strong>Fleet attention</strong>
+          <span>Run 042 · serving restoration needs 4 GiB more on node-a.</span>
+          <a href="evidence-board.html#job-outcome">Inspect job ↗</a>
+        </div>
+      </div>
+      <main id="main" tabindex="-1">
+        <header class="pagehead">
+          <div>
+            <div class="kicker">Models workspace</div>
+            <h1>Add model</h1>
+            <p class="desc">Choose a placement and runtime, then review the complete definition.</p>
+          </div>
+          <div class="toolstrip">
+            <a class="button" href="models.html">Cancel</a>
+            <button type="button" id="action-review-new-model-1" data-open="action-review-new-model-1-panel" class="primary">Review new model</button>
+          </div>
+        </header>
+        <div class="workarea ">
+          <aside class="master" aria-label="Object browser">
+            <div class="masterhead">
+              <h2>Deployments</h2>
+              <span class="count">3</span>
+            </div>
+            <label class="searchbox"><svg aria-hidden="true" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14l4-4"></path><path d="M3.3 17a9 9 0 1 1 17.4 0"></path><circle cx="12" cy="14" r="1.5"></circle></svg><input aria-label="Find object" type="search" placeholder="Find object…"></label>
+            <div class="objects">
+              <a href="model-overview.html" class="object active"><b>Example 8B</b><small>vLLM · node-a</small></a>
+              <a href="model-overview.html?model=vector" class="object "><b>Vector 1B</b><small>llama.cpp · node-b</small></a>
+              <a href="model-overview.html?model=draft" class="object "><b>Draft 3B</b><small>MLX · node-c</small></a>
+              <p class="muted no-match" hidden>No matching objects.</p>
+            </div>
+            <div class="sectionlist">
+              <div class="object-label">On this screen</div>
+              <a class="" href="#placement-and-runtime">Placement and runtime</a>
+              <a class="" href="#checkpoint">Checkpoint</a>
+              <a class="" href="#identity-and-tags">Identity and tags</a>
+              <a class="" href="#sources-and-recipe">Sources and recipe</a>
+              <a class="" href="#vllm">vLLM</a>
+              <a class="" href="#llama-cpp">llama.cpp</a>
+              <a class="" href="#mlx">MLX</a>
+              <a class="" href="#sglang">SGLang</a>
+              <a class="" href="#nim">NIM</a>
+              <a class="" href="#tensorfold">TensorFold</a>
+              <a class="" href="#basalt">Basalt</a>
+              <a class="" href="#container-and-start-policy">Container and start policy</a>
+              <a class="" href="#review-definition">Review definition</a>
+            </div>
+            <div class="compact-index">
+              <label>Object<select data-jump><option value="model-overview.html" selected>Example 8B</option><option value="model-overview.html?model=vector">Vector 1B</option><option value="model-overview.html?model=draft">Draft 3B</option></select></label>
+              <label>Section<select data-jump><option value="#workspace">Summary</option><option value="#placement-and-runtime">Placement and runtime</option><option value="#checkpoint">Checkpoint</option><option value="#identity-and-tags">Identity and tags</option><option value="#sources-and-recipe">Sources and recipe</option><option value="#vllm">vLLM</option><option value="#llama-cpp">llama.cpp</option><option value="#mlx">MLX</option><option value="#sglang">SGLang</option><option value="#nim">NIM</option><option value="#tensorfold">TensorFold</option><option value="#basalt">Basalt</option><option value="#container-and-start-policy">Container and start policy</option><option value="#review-definition">Review definition</option></select></label>
+            </div>
+          </aside>
+          <div class="detail" id="workspace">
+            <div class="detailhead">
+              <div>
+                <span class="object-title">New deployment</span>
+                <span class="object-meta">Unsaved definition · choose a node first</span>
+              </div>
+              <select class="state-switch" aria-label="Preview screen state"><option value="loaded">Sample data</option><option value="loading">Loading state</option><option value="empty">Empty state</option><option value="error">Error state</option></select>
+            </div>
+            <div class="sample-states" hidden>
+              <section class="panel" data-state-pane="loading" hidden>
+                <header class="panelhead">
+                  <h2>New deployment · loading</h2>
+                </header>
+                <div class="panelbody">
+                  <progress aria-label="Loading"></progress>
+                  <p>Reading New deployment from the sample controller.</p>
+                  <button data-reset-state>Show loaded sample</button>
+                </div>
+              </section>
+              <section class="panel" data-state-pane="empty" hidden>
+                <header class="panelhead">
+                  <h2>New definition</h2>
+                </header>
+                <div class="panelbody">
+                  <p>Choose a node first to see compatible runtime choices.</p>
+                  <a class="button" href="new-model.html#placement-and-runtime">Choose placement</a>
+                  <button data-reset-state>Show loaded sample</button>
+                </div>
+              </section>
+              <section class="panel" data-state-pane="error" hidden>
+                <header class="panelhead">
+                  <h2>Add model · error</h2>
+                </header>
+                <div class="panelbody">
+                  <div class="notice failed">
+                    <svg aria-hidden="true" width="16" height="16" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"></path><path d="M12 9v4M12 17h.01"></path></svg>
+                    <span>The selected GGUF file has no readable metadata. Select another variant and inspect its header.</span>
+                  </div>
+                  <a class="button" href="new-model.html#checkpoint">Inspect checkpoint</a>
+                  <button data-reset-state>Show loaded sample</button>
+                </div>
+              </section>
+            </div>
+            <div class="loaded-content">
+              <div class="grid">
+                <section class="panel " id="placement-and-runtime">
+                  <header class="panelhead">
+                    <h2>Placement and runtime</h2>
+                    <a href="#placement-and-runtime" aria-label="Link to Placement and runtime"><svg aria-hidden="true" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></a>
+                  </header>
+                  <div class="panelbody">
+                    <div class="fields">
+                      <label id="placement-and-runtime-field-2" class="field" for="placement-and-runtime-field-2-input">Node<select aria-label="Node" id="placement-and-runtime-field-2-input"><option>node-a</option><option>node-b</option><option>node-c</option></select></label>
+                      <label id="placement-and-runtime-field-3" class="field" for="placement-and-runtime-field-3-input">Runtime preview<select aria-label="Runtime preview" id="placement-and-runtime-field-3-input"><option>vLLM</option><option>llama.cpp</option><option>MLX</option><option>SGLang</option><option>NIM</option><option>TensorFold</option><option>Basalt</option></select></label>
+                    </div>
+                    <p>Runtime availability follows the selected node. Browse the supported runtime forms below.</p>
+                    <label id="placement-and-runtime-check-4" class="check"><input type="checkbox" checked>GPU 0 · 10 GiB available</label>
+                    <div class="fields">
+                      <label id="placement-and-runtime-field-5" class="field" for="placement-and-runtime-field-5-input">Per-GPU budget (GiB)<input type="number" value="14" aria-label="Per-GPU budget (GiB)" id="placement-and-runtime-field-5-input"></label>
+                    </div>
+                    <div class="actions"></div>
+                    <label id="placement-and-runtime-check-5156" class="check"><input type="checkbox">Keep serving during jobs</label>
+                    <p>Multi-GPU placement uses device UUIDs and per-device budgets. A replaced device requires a new selection.</p>
+                  </div>
+                </section>
+                <section class="panel " id="checkpoint">
+                  <header class="panelhead">
+                    <h2>Checkpoint</h2>
+                    <a href="#checkpoint" aria-label="Link to Checkpoint"><svg aria-hidden="true" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></a>
+                  </header>
+                  <div class="panelbody">
+                    <div class="fields">
+                      <label id="checkpoint-field-11" class="field" for="checkpoint-field-11-input">Checkpoint source<select aria-label="Checkpoint source" id="checkpoint-field-11-input"><option>Local folder</option><option>Hugging Face download</option></select></label>
+                      <label id="checkpoint-field-12" class="field" for="checkpoint-field-12-input">Folder<input type="text" value="example-8b" aria-label="Folder" id="checkpoint-field-12-input"></label>
+                      <label id="checkpoint-field-13" class="field" for="checkpoint-field-13-input">Repository<input type="text" value="example/example-8b" aria-label="Repository" id="checkpoint-field-13-input"></label>
+                      <label id="checkpoint-field-14" class="field" for="checkpoint-field-14-input">Revision<input type="text" value="main" aria-label="Revision" id="checkpoint-field-14-input"></label>
+                      <label id="checkpoint-field-15" class="field" for="checkpoint-field-15-input">Saved access token<select aria-label="Saved access token" id="checkpoint-field-15-input"><option>None</option><option>repository-reader</option></select></label>
+                      <label id="checkpoint-field-16" class="field" for="checkpoint-field-16-input">Allow patterns<input type="text" value="*.safetensors, tokenizer*" aria-label="Allow patterns" id="checkpoint-field-16-input"></label>
+                    </div>
+                    <div class="actions">
+                      <button id="checkpoint-action-17" type="button" data-message="Checkpoint weights and tokenizer found.">Inspect repository</button>
+                      <button type="button" id="action-download-checkpoint-18" data-open="action-download-checkpoint-18-panel" class="">Download checkpoint</button>
+                      <button id="checkpoint-action-19" type="button" data-message="Download cancelled.">Cancel download</button>
+                      <button id="checkpoint-action-20" type="button" data-message="Retry queued with the selected token.">Retry download</button>
+                      <button id="checkpoint-action-21" type="button" data-message="Failed download dismissed.">Dismiss failed download</button>
+                    </div>
+                    <div class="fields">
+                      <label id="checkpoint-field-5161" class="field" for="checkpoint-field-5161-input">GGUF metadata file<select aria-label="GGUF metadata file" id="checkpoint-field-5161-input"><option>example-q4.gguf</option><option>Enter filename manually</option></select></label>
+                    </div>
+                    <button id="checkpoint-action-5162" type="button" data-message="32 layers · Q4_K_M · 4.7 GiB weights.">Read GGUF header</button>
+                  </div>
+                </section>
+                <section class="panel " id="identity-and-tags">
+                  <header class="panelhead">
+                    <h2>Identity and tags</h2>
+                    <a href="#identity-and-tags" aria-label="Link to Identity and tags"><svg aria-hidden="true" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></a>
+                  </header>
+                  <div class="panelbody">
+                    <div class="fields">
+                      <label id="identity-and-tags-field-22" class="field" for="identity-and-tags-field-22-input">Id<input type="text" value="example-8b" aria-label="Id" id="identity-and-tags-field-22-input"></label>
+                      <label id="identity-and-tags-field-23" class="field" for="identity-and-tags-field-23-input">Served name<input type="text" value="example-8b" aria-label="Served name" id="identity-and-tags-field-23-input"></label>
+                      <label id="identity-and-tags-field-24" class="field" for="identity-and-tags-field-24-input">Model path<input type="text" value="/models/example-8b" aria-label="Model path" id="identity-and-tags-field-24-input"></label>
+                      <label id="identity-and-tags-field-25" class="field" for="identity-and-tags-field-25-input">Default reasoning effort<select aria-label="Default reasoning effort" id="identity-and-tags-field-25-input"><option>Runtime default</option><option>Low</option><option>Medium</option><option>High</option></select></label>
+                      <label id="identity-and-tags-field-26" class="field" for="identity-and-tags-field-26-input">Almanac family<input type="text" value="example" aria-label="Almanac family" id="identity-and-tags-field-26-input"></label>
+                      <label id="identity-and-tags-field-27" class="field" for="identity-and-tags-field-27-input">Advertised context<input type="number" value="32768" aria-label="Advertised context" id="identity-and-tags-field-27-input"></label>
+                      <label id="identity-and-tags-field-28" class="field" for="identity-and-tags-field-28-input">Custom tag<input type="text" value="chat" aria-label="Custom tag" id="identity-and-tags-field-28-input"></label>
+                    </div>
+                    <label id="identity-and-tags-check-29" class="check"><input type="checkbox" checked>Chat</label>
+                    <label id="identity-and-tags-check-30" class="check"><input type="checkbox">Tool use</label>
+                    <div class="actions">
+                      <button id="identity-and-tags-action-31" type="button" data-message="Added the custom tag to the draft.">Add custom tag</button>
+                      <button id="identity-and-tags-action-32" type="button" data-message="Suggested tags added.">Apply suggested tags</button>
+                    </div>
+                  </div>
+                </section>
+                <section class="panel " id="sources-and-recipe">
+                  <header class="panelhead">
+                    <h2>Sources and recipe</h2>
+                    <a href="#sources-and-recipe" aria-label="Link to Sources and recipe"><svg aria-hidden="true" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></a>
+                  </header>
+                  <div class="panelbody">
+                    <div class="fields">
+                      <label id="sources-and-recipe-field-33" class="field" for="sources-and-recipe-field-33-input">Extra checkpoint repo id<input type="text" value="example/draft" aria-label="Extra checkpoint repo id" id="sources-and-recipe-field-33-input"></label>
+                      <label id="sources-and-recipe-field-34" class="field" for="sources-and-recipe-field-34-input">Extra source folder<input type="text" value="draft" aria-label="Extra source folder" id="sources-and-recipe-field-34-input"></label>
+                      <label id="sources-and-recipe-field-35" class="field" for="sources-and-recipe-field-35-input">Extra source revision<input type="text" value="main" aria-label="Extra source revision" id="sources-and-recipe-field-35-input"></label>
+                      <label id="sources-and-recipe-field-36" class="field" for="sources-and-recipe-field-36-input">Extra source allow patterns<input type="text" value="*.gguf" aria-label="Extra source allow patterns" id="sources-and-recipe-field-36-input"></label>
+                    </div>
+                    <div class="actions">
+                      <button id="sources-and-recipe-action-37" type="button" data-message="Extra source added to the draft.">Add extra checkpoint</button>
+                      <button id="sources-and-recipe-action-38" type="button" data-message="Extra source removed.">Remove extra checkpoint</button>
+                      <button type="button" id="action-import-model-almanac-recipe-41" data-open="action-import-model-almanac-recipe-41-panel" class="">Import Model Almanac recipe</button>
+                      <a class="button" href="install-model.html">Inspect recipe target</a>
+                    </div>
+                  </div>
+                </section>
+                <section class="panel wide" id="vllm">
+                  <header class="panelhead">
+                    <h2>vLLM</h2>
+                    <a href="#vllm" aria-label="Link to vLLM"><svg aria-hidden="true" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></a>
+                  </header>
+                  <div class="panelbody">
+                    <div class="fields">
+                      <label id="vllm-field-42" class="field" for="vllm-field-42-input">Memory budget (GiB)<input type="text" value="14" aria-label="Memory budget (GiB)" id="vllm-field-42-input"></label>
+                      <label id="vllm-field-43" class="field" for="vllm-field-43-input">Max model len<input type="text" value="8192" aria-label="Max model len" id="vllm-field-43-input"></label>
+                      <label id="vllm-field-44" class="field" for="vllm-field-44-input">Max num seqs<input type="text" value="4" aria-label="Max num seqs" id="vllm-field-44-input"></label>
+                      <label id="vllm-field-45" class="field" for="vllm-field-45-input">Max batched tokens<input type="text" value="8192" aria-label="Max batched tokens" id="vllm-field-45-input"></label>
+                      <label id="vllm-field-46" class="field" for="vllm-field-46-input">KV cache dtype<select aria-label="KV cache dtype" id="vllm-field-46-input"><option>auto</option><option>fp8</option></select></label>
+                      <label id="vllm-field-47" class="field" for="vllm-field-47-input">Quantization<select aria-label="Quantization" id="vllm-field-47-input"><option>Auto</option><option>AWQ</option><option>GPTQ</option></select></label>
+                      <label id="vllm-field-48" class="field" for="vllm-field-48-input">Tool call parser<select aria-label="Tool call parser" id="vllm-field-48-input"><option>None</option><option>hermes</option></select></label>
+                      <label id="vllm-field-49" class="field" for="vllm-field-49-input">Reasoning parser<select aria-label="Reasoning parser" id="vllm-field-49-input"><option>None</option><option>deepseek_r1</option></select></label>
+                      <label id="vllm-field-50" class="field" for="vllm-field-50-input">CUDA graph mode<select aria-label="CUDA graph mode" id="vllm-field-50-input"><option>PIECEWISE</option><option>FULL_AND_PIECEWISE</option></select></label>
+                      <label id="vllm-field-51" class="field" for="vllm-field-51-input">Prefix caching<select aria-label="Prefix caching" id="vllm-field-51-input"><option>On</option><option>Off</option></select></label>
+                      <label id="vllm-field-52" class="field" for="vllm-field-52-input">Async scheduling<select aria-label="Async scheduling" id="vllm-field-52-input"><option>On</option><option>Off</option></select></label>
+                      <label id="vllm-field-53" class="field" for="vllm-field-53-input">Mamba cache mode<select aria-label="Mamba cache mode" id="vllm-field-53-input"><option>Auto</option><option>All</option></select></label>
+                      <label id="vllm-field-54" class="field" for="vllm-field-54-input">Compilation config JSON<input type="text" value="{}" aria-label="Compilation config JSON" id="vllm-field-54-input"></label>
+                      <label id="vllm-field-55" class="field" for="vllm-field-55-input">Speculative method<select aria-label="Speculative method" id="vllm-field-55-input"><option>None</option><option>Draft model</option><option>MTP</option></select></label>
+                      <label id="vllm-field-56" class="field" for="vllm-field-56-input">Draft tokens<input type="text" value="3" aria-label="Draft tokens" id="vllm-field-56-input"></label>
+                      <label id="vllm-field-57" class="field" for="vllm-field-57-input">Draft model path<input type="text" value="" aria-label="Draft model path" id="vllm-field-57-input"></label>
+                      <label id="vllm-field-58" class="field" for="vllm-field-58-input">Speculative config JSON<input type="text" value="{}" aria-label="Speculative config JSON" id="vllm-field-58-input"></label>
+                    </div>
+                    <p>Estimate: weights 8 GiB + KV 4 GiB + runtime 2 GiB.</p>
+                  </div>
+                </section>
+                <section class="panel wide" id="llama-cpp">
+                  <header class="panelhead">
+                    <h2>llama.cpp</h2>
+                    <a href="#llama-cpp" aria-label="Link to llama.cpp"><svg aria-hidden="true" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></a>
+                  </header>
+                  <div class="panelbody">
+                    <div class="fields">
+                      <label id="llama-cpp-field-59" class="field" for="llama-cpp-field-59-input">GGUF variant<select aria-label="GGUF variant" id="llama-cpp-field-59-input"><option>Q4_K_M</option><option>Q8_0</option></select></label>
+                      <label id="llama-cpp-field-60" class="field" for="llama-cpp-field-60-input">GGUF file<input type="text" value="example-q4.gguf" aria-label="GGUF file" id="llama-cpp-field-60-input"></label>
+                      <label id="llama-cpp-field-61" class="field" for="llama-cpp-field-61-input">Vision projector<select aria-label="Vision projector" id="llama-cpp-field-61-input"><option>None</option><option>mmproj.gguf</option></select></label>
+                      <label id="llama-cpp-field-62" class="field" for="llama-cpp-field-62-input">Context per request<input type="text" value="8192" aria-label="Context per request" id="llama-cpp-field-62-input"></label>
+                      <label id="llama-cpp-field-63" class="field" for="llama-cpp-field-63-input">Parallel slots<input type="text" value="2" aria-label="Parallel slots" id="llama-cpp-field-63-input"></label>
+                      <label id="llama-cpp-field-64" class="field" for="llama-cpp-field-64-input">GPU layers<input type="text" value="999" aria-label="GPU layers" id="llama-cpp-field-64-input"></label>
+                      <label id="llama-cpp-field-65" class="field" for="llama-cpp-field-65-input">Flash attention<select aria-label="Flash attention" id="llama-cpp-field-65-input"><option>Auto</option><option>On</option><option>Off</option></select></label>
+                      <label id="llama-cpp-field-66" class="field" for="llama-cpp-field-66-input">K cache type<select aria-label="K cache type" id="llama-cpp-field-66-input"><option>f16</option><option>q8_0</option></select></label>
+                      <label id="llama-cpp-field-67" class="field" for="llama-cpp-field-67-input">V cache type<select aria-label="V cache type" id="llama-cpp-field-67-input"><option>f16</option><option>q8_0</option></select></label>
+                      <label id="llama-cpp-field-68" class="field" for="llama-cpp-field-68-input">Batch<input type="text" value="2048" aria-label="Batch" id="llama-cpp-field-68-input"></label>
+                      <label id="llama-cpp-field-69" class="field" for="llama-cpp-field-69-input">Micro-batch<input type="text" value="512" aria-label="Micro-batch" id="llama-cpp-field-69-input"></label>
+                      <label id="llama-cpp-field-70" class="field" for="llama-cpp-field-70-input">Threads<input type="text" value="8" aria-label="Threads" id="llama-cpp-field-70-input"></label>
+                      <label id="llama-cpp-field-71" class="field" for="llama-cpp-field-71-input">Chat template<select aria-label="Chat template" id="llama-cpp-field-71-input"><option>Embedded</option><option>Built-in</option><option>Template file</option></select></label>
+                      <label id="llama-cpp-field-72" class="field" for="llama-cpp-field-72-input">Chat template name or file<input type="text" value="" aria-label="Chat template name or file" id="llama-cpp-field-72-input"></label>
+                      <label id="llama-cpp-field-73" class="field" for="llama-cpp-field-73-input">Memory budget (GiB)<input type="text" value="8" aria-label="Memory budget (GiB)" id="llama-cpp-field-73-input"></label>
+                      <label id="llama-cpp-field-74" class="field" for="llama-cpp-field-74-input">llama-server version<select aria-label="llama-server version" id="llama-cpp-field-74-input"><option>Node default</option><option>Pinned</option></select></label>
+                      <label id="llama-cpp-field-75" class="field" for="llama-cpp-field-75-input">Extra args<textarea rows="2" aria-label="Extra args" id="llama-cpp-field-75-input"></textarea></label>
+                    </div>
+                    <label id="llama-cpp-check-76" class="check"><input type="checkbox">Embedding model</label>
+                    <label id="llama-cpp-check-77" class="check"><input type="checkbox">Emulate dimensions</label>
+                    <button id="llama-cpp-action-78" type="button" data-message="Applied estimate including weights, KV, compute and host buffers.">Use GGUF estimate</button>
+                    <div class="fields">
+                      <label id="llama-cpp-field-5157" class="field" for="llama-cpp-field-5157-input">Pooling<select aria-label="Pooling" id="llama-cpp-field-5157-input"><option>Model default</option><option>Mean</option><option>Last</option><option>CLS</option></select></label>
+                      <label id="llama-cpp-field-5158" class="field" for="llama-cpp-field-5158-input">Reasoning<select aria-label="Reasoning" id="llama-cpp-field-5158-input"><option>Default</option><option>On</option><option>Off</option></select></label>
+                      <label id="llama-cpp-field-5159" class="field" for="llama-cpp-field-5159-input">Draft model (speculative decoding)<input type="text" value="" aria-label="Draft model (speculative decoding)" id="llama-cpp-field-5159-input"></label>
+                      <label id="llama-cpp-field-5160" class="field" for="llama-cpp-field-5160-input">Chat template file<input type="text" value="" aria-label="Chat template file" id="llama-cpp-field-5160-input"></label>
+                    </div>
+                    <dl>
+                      <div>
+                        <dt>Weight / KV / compute</dt>
+                        <dd>4.7 / 1.5 / 0.6 GiB</dd>
+                      </div>
+                      <div>
+                        <dt>Host RAM offload</dt>
+                        <dd>0 GiB</dd>
+                      </div>
+                      <div>
+                        <dt>Layer split</dt>
+                        <dd>GPU 0 · all layers</dd>
+                      </div>
+                    </dl>
+                  </div>
+                </section>
+                <section class="panel wide" id="mlx">
+                  <header class="panelhead">
+                    <h2>MLX</h2>
+                    <a href="#mlx" aria-label="Link to MLX"><svg aria-hidden="true" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></a>
+                  </header>
+                  <div class="panelbody">
+                    <div class="fields">
+                      <label id="mlx-field-79" class="field" for="mlx-field-79-input">Context size<input type="text" value="8192" aria-label="Context size" id="mlx-field-79-input"></label>
+                      <label id="mlx-field-80" class="field" for="mlx-field-80-input">Parallel requests<input type="text" value="2" aria-label="Parallel requests" id="mlx-field-80-input"></label>
+                      <label id="mlx-field-81" class="field" for="mlx-field-81-input">Prompt cache (GiB)<input type="text" value="2" aria-label="Prompt cache (GiB)" id="mlx-field-81-input"></label>
+                      <label id="mlx-field-82" class="field" for="mlx-field-82-input">Default answer length<input type="text" value="1024" aria-label="Default answer length" id="mlx-field-82-input"></label>
+                      <label id="mlx-field-83" class="field" for="mlx-field-83-input">KV cache bits<select aria-label="KV cache bits" id="mlx-field-83-input"><option>Full precision</option><option>8-bit</option><option>4-bit</option></select></label>
+                      <label id="mlx-field-84" class="field" for="mlx-field-84-input">Chat template arguments JSON<input type="text" value="{}" aria-label="Chat template arguments JSON" id="mlx-field-84-input"></label>
+                      <label id="mlx-field-85" class="field" for="mlx-field-85-input">Draft model folder<input type="text" value="" aria-label="Draft model folder" id="mlx-field-85-input"></label>
+                      <label id="mlx-field-86" class="field" for="mlx-field-86-input">Draft tokens<input type="text" value="3" aria-label="Draft tokens" id="mlx-field-86-input"></label>
+                      <label id="mlx-field-87" class="field" for="mlx-field-87-input">Adapter folder<input type="text" value="" aria-label="Adapter folder" id="mlx-field-87-input"></label>
+                      <label id="mlx-field-88" class="field" for="mlx-field-88-input">Memory budget (GiB)<input type="text" value="8" aria-label="Memory budget (GiB)" id="mlx-field-88-input"></label>
+                      <label id="mlx-field-89" class="field" for="mlx-field-89-input">mlx-lm version<select aria-label="mlx-lm version" id="mlx-field-89-input"><option>Node default</option><option>Pinned</option></select></label>
+                      <label id="mlx-field-90" class="field" for="mlx-field-90-input">Extra args<textarea rows="2" aria-label="Extra args" id="mlx-field-90-input"></textarea></label>
+                    </div>
+                    <label id="mlx-check-91" class="check"><input type="checkbox">Trust remote code</label>
+                    <button id="mlx-action-92" type="button" data-message="Applied weights, prompt cache, KV and runtime overhead.">Use MLX estimate</button>
+                  </div>
+                </section>
+                <section class="panel wide" id="sglang">
+                  <header class="panelhead">
+                    <h2>SGLang</h2>
+                    <a href="#sglang" aria-label="Link to SGLang"><svg aria-hidden="true" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></a>
+                  </header>
+                  <div class="panelbody">
+                    <div class="fields">
+                      <label id="sglang-field-93" class="field" for="sglang-field-93-input">Speculative algorithm<select aria-label="Speculative algorithm" id="sglang-field-93-input"><option>None</option><option>EAGLE</option><option>NEXTN</option></select></label>
+                      <label id="sglang-field-94" class="field" for="sglang-field-94-input">Draft depth<input type="text" value="" aria-label="Draft depth" id="sglang-field-94-input"></label>
+                      <label id="sglang-field-95" class="field" for="sglang-field-95-input">Draft model path<input type="text" value="" aria-label="Draft model path" id="sglang-field-95-input"></label>
+                      <label id="sglang-field-96" class="field" for="sglang-field-96-input">Memory budget (GiB)<input type="text" value="14" aria-label="Memory budget (GiB)" id="sglang-field-96-input"></label>
+                      <label id="sglang-field-97" class="field" for="sglang-field-97-input">Container image<input type="text" value="sglang-runtime" aria-label="Container image" id="sglang-field-97-input"></label>
+                      <label id="sglang-field-98" class="field" for="sglang-field-98-input">Image digest<input type="text" value="" aria-label="Image digest" id="sglang-field-98-input"></label>
+                      <label id="sglang-field-99" class="field" for="sglang-field-99-input">Extra arguments<textarea rows="2" aria-label="Extra arguments" id="sglang-field-99-input"></textarea></label>
+                      <label id="sglang-field-100" class="field" for="sglang-field-100-input">Environment variables<textarea rows="2" aria-label="Environment variables" id="sglang-field-100-input"></textarea></label>
+                      <label id="sglang-field-101" class="field" for="sglang-field-101-input">Secret variable references<textarea rows="2" aria-label="Secret variable references" id="sglang-field-101-input"></textarea></label>
+                    </div>
+                    <p>Validate the target runtime image before starting.</p>
+                  </div>
+                </section>
+                <section class="panel wide" id="nim">
+                  <header class="panelhead">
+                    <h2>NIM</h2>
+                    <a href="#nim" aria-label="Link to NIM"><svg aria-hidden="true" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></a>
+                  </header>
+                  <div class="panelbody">
+                    <div class="fields">
+                      <label id="nim-field-102" class="field" for="nim-field-102-input">Approved image<input type="text" value="" aria-label="Approved image" id="nim-field-102-input"></label>
+                      <label id="nim-field-103" class="field" for="nim-field-103-input">Approved image digest<input type="text" value="" aria-label="Approved image digest" id="nim-field-103-input"></label>
+                      <label id="nim-field-104" class="field" for="nim-field-104-input">Registry username<input type="text" value="" aria-label="Registry username" id="nim-field-104-input"></label>
+                      <label id="nim-field-105" class="field" for="nim-field-105-input">Registry saved token<input type="text" value="" aria-label="Registry saved token" id="nim-field-105-input"></label>
+                      <label id="nim-field-106" class="field" for="nim-field-106-input">Memory budget (GiB)<input type="text" value="14" aria-label="Memory budget (GiB)" id="nim-field-106-input"></label>
+                      <label id="nim-field-107" class="field" for="nim-field-107-input">Container image<input type="text" value="nim-runtime" aria-label="Container image" id="nim-field-107-input"></label>
+                      <label id="nim-field-108" class="field" for="nim-field-108-input">Image digest<input type="text" value="" aria-label="Image digest" id="nim-field-108-input"></label>
+                      <label id="nim-field-109" class="field" for="nim-field-109-input">Extra arguments<textarea rows="2" aria-label="Extra arguments" id="nim-field-109-input"></textarea></label>
+                      <label id="nim-field-110" class="field" for="nim-field-110-input">Environment variables<textarea rows="2" aria-label="Environment variables" id="nim-field-110-input"></textarea></label>
+                      <label id="nim-field-111" class="field" for="nim-field-111-input">Secret variable references<textarea rows="2" aria-label="Secret variable references" id="nim-field-111-input"></textarea></label>
+                    </div>
+                    <p>Placement requires an approved image digest.</p>
+                  </div>
+                </section>
+                <section class="panel wide" id="tensorfold">
+                  <header class="panelhead">
+                    <h2>TensorFold</h2>
+                    <a href="#tensorfold" aria-label="Link to TensorFold"><svg aria-hidden="true" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></a>
+                  </header>
+                  <div class="panelbody">
+                    <div class="fields">
+                      <label id="tensorfold-field-112" class="field" for="tensorfold-field-112-input">Context tokens per request<input type="text" value="8192" aria-label="Context tokens per request" id="tensorfold-field-112-input"></label>
+                      <label id="tensorfold-field-113" class="field" for="tensorfold-field-113-input">Concurrent slots<input type="text" value="2" aria-label="Concurrent slots" id="tensorfold-field-113-input"></label>
+                      <label id="tensorfold-field-114" class="field" for="tensorfold-field-114-input">KV cache dtype<select aria-label="KV cache dtype" id="tensorfold-field-114-input"><option>FP8</option><option>BF16</option></select></label>
+                      <label id="tensorfold-field-115" class="field" for="tensorfold-field-115-input">Speculative algorithm<input type="text" value="" aria-label="Speculative algorithm" id="tensorfold-field-115-input"></label>
+                      <label id="tensorfold-field-116" class="field" for="tensorfold-field-116-input">Draft model path<input type="text" value="" aria-label="Draft model path" id="tensorfold-field-116-input"></label>
+                      <label id="tensorfold-field-117" class="field" for="tensorfold-field-117-input">Memory budget (GiB)<input type="text" value="14" aria-label="Memory budget (GiB)" id="tensorfold-field-117-input"></label>
+                      <label id="tensorfold-field-118" class="field" for="tensorfold-field-118-input">Container image<input type="text" value="tensorfold-runtime" aria-label="Container image" id="tensorfold-field-118-input"></label>
+                      <label id="tensorfold-field-119" class="field" for="tensorfold-field-119-input">Image digest<input type="text" value="" aria-label="Image digest" id="tensorfold-field-119-input"></label>
+                      <label id="tensorfold-field-120" class="field" for="tensorfold-field-120-input">Extra arguments<textarea rows="2" aria-label="Extra arguments" id="tensorfold-field-120-input"></textarea></label>
+                      <label id="tensorfold-field-121" class="field" for="tensorfold-field-121-input">Environment variables<textarea rows="2" aria-label="Environment variables" id="tensorfold-field-121-input"></textarea></label>
+                      <label id="tensorfold-field-122" class="field" for="tensorfold-field-122-input">Secret variable references<textarea rows="2" aria-label="Secret variable references" id="tensorfold-field-122-input"></textarea></label>
+                    </div>
+                    <p>Validate the target runtime image before starting.</p>
+                  </div>
+                </section>
+                <section class="panel wide" id="basalt">
+                  <header class="panelhead">
+                    <h2>Basalt</h2>
+                    <a href="#basalt" aria-label="Link to Basalt"><svg aria-hidden="true" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></a>
+                  </header>
+                  <div class="panelbody">
+                    <div class="fields">
+                      <label id="basalt-field-123" class="field" for="basalt-field-123-input">Pack filename<input type="text" value="example.basalt" aria-label="Pack filename" id="basalt-field-123-input"></label>
+                      <label id="basalt-field-124" class="field" for="basalt-field-124-input">Context tokens per request<input type="text" value="8192" aria-label="Context tokens per request" id="basalt-field-124-input"></label>
+                      <label id="basalt-field-125" class="field" for="basalt-field-125-input">Concurrent requests<input type="text" value="2" aria-label="Concurrent requests" id="basalt-field-125-input"></label>
+                      <label id="basalt-field-126" class="field" for="basalt-field-126-input">KV cache type<select aria-label="KV cache type" id="basalt-field-126-input"><option>Default</option><option>FP8</option></select></label>
+                      <label id="basalt-field-127" class="field" for="basalt-field-127-input">Memory budget (GiB)<input type="text" value="14" aria-label="Memory budget (GiB)" id="basalt-field-127-input"></label>
+                      <label id="basalt-field-128" class="field" for="basalt-field-128-input">Container image<input type="text" value="basalt-runtime" aria-label="Container image" id="basalt-field-128-input"></label>
+                      <label id="basalt-field-129" class="field" for="basalt-field-129-input">Image digest<input type="text" value="" aria-label="Image digest" id="basalt-field-129-input"></label>
+                      <label id="basalt-field-130" class="field" for="basalt-field-130-input">Extra arguments<textarea rows="2" aria-label="Extra arguments" id="basalt-field-130-input"></textarea></label>
+                      <label id="basalt-field-131" class="field" for="basalt-field-131-input">Environment variables<textarea rows="2" aria-label="Environment variables" id="basalt-field-131-input"></textarea></label>
+                      <label id="basalt-field-132" class="field" for="basalt-field-132-input">Secret variable references<textarea rows="2" aria-label="Secret variable references" id="basalt-field-132-input"></textarea></label>
+                    </div>
+                    <p>One Blackwell GPU and a matching pack are required.</p>
+                  </div>
+                </section>
+                <section class="panel " id="container-and-start-policy">
+                  <header class="panelhead">
+                    <h2>Container and start policy</h2>
+                    <a href="#container-and-start-policy" aria-label="Link to Container and start policy"><svg aria-hidden="true" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></a>
+                  </header>
+                  <div class="panelbody">
+                    <div class="fields">
+                      <label id="container-and-start-policy-field-133" class="field" for="container-and-start-policy-field-133-input">Image override<input type="text" value="Node default" aria-label="Image override" id="container-and-start-policy-field-133-input"></label>
+                      <label id="container-and-start-policy-field-134" class="field" for="container-and-start-policy-field-134-input">Image digest<input type="text" value="" aria-label="Image digest" id="container-and-start-policy-field-134-input"></label>
+                      <label id="container-and-start-policy-field-135" class="field" for="container-and-start-policy-field-135-input">Extra arguments<textarea rows="2" aria-label="Extra arguments" id="container-and-start-policy-field-135-input"></textarea></label>
+                      <label id="container-and-start-policy-field-136" class="field" for="container-and-start-policy-field-136-input">Idle stop (minutes)<input type="text" value="30" aria-label="Idle stop (minutes)" id="container-and-start-policy-field-136-input"></label>
+                    </div>
+                    <label id="container-and-start-policy-check-137" class="check"><input type="checkbox">Start when controller boots</label>
+                    <label id="container-and-start-policy-check-138" class="check"><input type="checkbox" checked>Start on request</label>
+                    <label id="container-and-start-policy-check-139" class="check"><input type="checkbox">May stop to make room</label>
+                  </div>
+                </section>
+                <section class="panel " id="review-definition">
+                  <header class="panelhead">
+                    <h2>Review definition</h2>
+                    <a href="#review-definition" aria-label="Link to Review definition"><svg aria-hidden="true" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></a>
+                  </header>
+                  <div class="panelbody">
+                    <dl>
+                      <div>
+                        <dt>Runtime</dt>
+                        <dd>vLLM</dd>
+                      </div>
+                      <div>
+                        <dt>Served name</dt>
+                        <dd>example-8b</dd>
+                      </div>
+                      <div>
+                        <dt>Context</dt>
+                        <dd>8,192 tokens</dd>
+                      </div>
+                      <div>
+                        <dt>GPU budget</dt>
+                        <dd>14 GiB</dd>
+                      </div>
+                      <div>
+                        <dt>Concurrency</dt>
+                        <dd>4 sequences</dd>
+                      </div>
+                      <div>
+                        <dt>Start policy</dt>
+                        <dd>On request</dd>
+                      </div>
+                    </dl>
+                    <p>Placement → checkpoint → identity → memory → runtime tuning → review.</p>
+                  </div>
+                </section>
+              </div>
+            </div>
+          </div>
+        </div>
+        <dialog id="action-review-new-model-1-panel" aria-label="Review new model" class="">
+          <header class="panelhead">
+            <h2>Review new model</h2>
+            <button data-close aria-label="Close">×</button>
+          </header>
+          <div class="body">
+            <dl>
+              <div>
+                <dt>Runtime</dt>
+                <dd>vLLM</dd>
+              </div>
+              <div>
+                <dt>Served name</dt>
+                <dd>example-8b</dd>
+              </div>
+              <div>
+                <dt>Context</dt>
+                <dd>8,192 tokens</dd>
+              </div>
+              <div>
+                <dt>GPU budget</dt>
+                <dd>14 GiB</dd>
+              </div>
+              <div>
+                <dt>Concurrency</dt>
+                <dd>4 sequences</dd>
+              </div>
+              <div>
+                <dt>Start policy</dt>
+                <dd>On request</dd>
+              </div>
+            </dl>
+            <p>Register the checkpoint and leave the deployment stopped.</p>
+          </div>
+          <footer>
+            <button data-close>Cancel</button>
+            <button class="primary" data-confirm="Create model">Create model</button>
+          </footer>
+        </dialog>
+        <dialog id="action-download-checkpoint-18-panel" aria-label="Download checkpoint" class="">
+          <header class="panelhead">
+            <h2>Download checkpoint</h2>
+            <button data-close aria-label="Close">×</button>
+          </header>
+          <div class="body">
+            <p>Download the pinned revision to the selected folder.</p>
+          </div>
+          <footer>
+            <button data-close>Cancel</button>
+            <button class="primary" data-confirm="Download">Download</button>
+          </footer>
+        </dialog>
+        <dialog id="action-import-model-almanac-recipe-41-panel" aria-label="Import Model Almanac recipe" class="">
+          <header class="panelhead">
+            <h2>Import Model Almanac recipe</h2>
+            <button data-close aria-label="Close">×</button>
+          </header>
+          <div class="body">
+            <div class="fields">
+              <label id="sources-and-recipe-field-39" class="field" for="sources-and-recipe-field-39-input">Recipe JSON<textarea rows="2" aria-label="Recipe JSON" id="sources-and-recipe-field-39-input"></textarea></label>
+              <label id="sources-and-recipe-field-40" class="field" for="sources-and-recipe-field-40-input">Recipe file<input type="file" aria-label="Recipe file" id="sources-and-recipe-field-40-input"></label>
+            </div>
+            <p>Review the required image and checkpoint before applying it.</p>
+          </div>
+          <footer>
+            <button data-close>Cancel</button>
+            <button class="primary" data-confirm="Apply to draft">Apply to draft</button>
+          </footer>
+        </dialog>
+      </main>
+    </div>
+    <dialog id="shortcuts" aria-label="Keyboard shortcuts">
+      <header class="panelhead">
+        <h2>Keyboard shortcuts</h2>
+        <button data-close aria-label="Close">×</button>
+      </header>
+      <div class="body">
+        <dl>
+          <div>
+            <dt>Go to a workspace</dt>
+            <dd>G then D overview · M models · N nodes · C chat · K connect · S services · B backup</dd>
+          </div>
+          <div>
+            <dt>Work with objects</dt>
+            <dd>A add model · N new chat · / find object</dd>
+          </div>
+          <div>
+            <dt>Model actions</dt>
+            <dd>B benchmark · T tune</dd>
+          </div>
+          <div>
+            <dt>Move and dismiss</dt>
+            <dd>Tab or arrows · Escape closes the topmost surface</dd>
+          </div>
+        </dl>
+      </div>
+    </dialog>
+    <dialog id="tour" aria-label="Workbench tour">
+      <header class="panelhead">
+        <h2>Workbench tour</h2>
+        <button data-close aria-label="Close">×</button>
+      </header>
+      <div class="body">
+        <small id="tour-position"></small>
+        <h3 id="tour-title"></h3>
+        <p id="tour-detail"></p>
+      </div>
+      <footer>
+        <button data-tour="-1">Back</button>
+        <button class="primary" data-tour="1">Next</button>
+      </footer>
+    </dialog>
+    <div role="status" class="toast" aria-live="polite"></div>
+  </body>
+</html>

@@ -1,0 +1,133 @@
+<style>
+/* operate: node card layout (only used on the Nodes home) */
+.ncards { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: var(--ss-sp-4); }
+.ncard { display: flex; flex-direction: column; }
+.ncard .ph h3 { font: 600 15px var(--ss-font-mono); }
+.ncard .ph h3 a { color: var(--ss-text); text-decoration: none; }
+.ncard .pb { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 12px 16px; flex: 1; }
+.ncard .pb > .full { grid-column: 1 / -1; }
+.gpu-row { display: grid; grid-template-columns: 40px minmax(40px, 1fr) auto; gap: 8px; align-items: center; font-size: 12px; }
+.pill { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px; border-radius: 999px; background: var(--ss-sunken); font-size: 12px; text-decoration: none; color: var(--ss-text); }
+.alertline { display: flex; gap: 8px; align-items: center; font-size: 13px; padding: 6px 0; border-top: 1px solid var(--ss-border); }
+.alertline .icon { color: var(--ss-busy); } .alertline.bad .icon { color: var(--ss-failed); }
+.alertline .btn { margin-left: auto; }
+@media (max-width: 640px) { .ncards { grid-template-columns: minmax(0, 1fr); } .ncard .pb { grid-template-columns: minmax(0, 1fr); } }
+</style>
+<div class="page">
+  <div class="pagehead">
+    <div class="t"><h1>Nodes</h1><p>The machines this master runs models on: their state, the memory a new model can still get, and what needs you. Select a node to open it beside the list.</p></div>
+    <div class="btns">
+      <a class="btn" href="services.html">{i:server}Services</a>
+      <a class="btn btn--primary" href="add-node.html">{i:plus}Add node</a>
+    </div>
+  </div>
+
+  <section class="band" aria-label="Fleet state">
+    <div class="tile"><div class="k">Online</div><div class="v ok">3<small>of 4</small></div><div class="d">node-d waits for approval</div></div>
+    <div class="tile"><div class="k">Needs you</div><div class="v warn">2</div><div class="d">1 degraded · 1 pending</div></div>
+    <div class="tile"><div class="k">Free for a new model</div><div class="v">38.2<small>GiB</small></div><div class="d">node-a · node-c 21.5 · node-b GPU0 5.1</div></div>
+    <div class="tile"><div class="k">Models placed</div><div class="v">6</div><div class="d">3 Ready now</div></div>
+    <div class="tile"><div class="k">GPUs</div><div class="v">4</div><div class="d">GB10 · 2 × RTX 4060 Ti · M2 Max</div></div>
+    <div class="next"><div class="k">Do next</div>
+      <ul>
+        <li>{i:clock}<span><b>node-d</b> enrolled 6 min ago and waits for approval</span><a class="btn btn--sm btn--primary" href="add-node.html">Review and approve</a></li>
+        <li>{i:warning}<span><b>node-b</b> runs agent 0.9.2; this master ships 0.9.4</span><a class="btn btn--sm" href="node.html">Update agent</a></li>
+        <li class="bad">{i:state-failed}<span><b>vision-12b</b> failed on node-b: GPU 1 is held by Ollama</span><a class="btn btn--sm" href="node.html#t-services">Open services</a></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="panel" style="margin-bottom:16px" aria-labelledby="au-t">
+    <div class="ph"><h2 id="au-t">Agent updates</h2><span class="note">1 node runs an older agent than this master (0.9.4)</span>
+      <div class="btns"><button class="switch" role="switch" aria-checked="false"><i></i><span class="small">Update agents automatically</span></button><button class="btn btn--sm btn--primary">{i:download}Update 1 node</button></div></div>
+    <div class="pb--flush pb"><table class="tbl tbl--dense">
+      <thead><tr><th>Node</th><th>Agent now</th><th>Target</th><th>Can update from here</th></tr></thead>
+      <tbody>
+        <tr><td><a href="node.html">node-b</a></td><td class="num">0.9.2+3f1a9c2</td><td class="num">0.9.4+a81e0d4</td><td><span class="st st--ready">{i:state-ready}Yes</span> <span class="muted small">Windows bundle present · the node disconnects for about 20 s while the agent restarts</span></td></tr>
+        <tr><td>node-d</td><td class="num">0.9.4+a81e0d4</td><td class="num">—</td><td class="muted small">Not yet: approve node-d first</td></tr>
+      </tbody></table></div>
+  </section>
+
+  <div class="ncards" role="list">
+    <article class="panel ncard" role="listitem">
+      <div class="ph"><h3><a href="operate.html">node-a</a></h3><span class="badge badge--ready">{i:state-ready}Online</span><span class="note">this master · DGX Spark</span>
+        <div class="btns"><a class="btn btn--sm" href="operate.html">Open{i:chevron-right}</a>
+          <div class="menu"><button class="btn btn--sm btn--ghost btn--icon" aria-label="Actions for node-a" aria-expanded="false">{i:more}</button><div class="pop"><button>{i:pause}Drain…</button><button>{i:refresh}Rotate certificate…</button><button>{i:key}Re-pair (rekey)…</button><hr><button class="danger-item">{i:trash}Revoke…</button></div></div></div></div>
+      <div class="pb">
+        <div class="row" style="align-items:center;gap:12px"><div class="ring" style="--p:68" data-v="68%"></div><div class="small"><b class="num">38.2 GiB</b> free<br><span class="muted">of 119.7 unified · 8 reserve</span></div></div>
+        <div class="stack" style="gap:6px">
+          <div class="small muted">Ubuntu 24.04 LTS · arm64 · agent 0.9.4</div>
+          <div class="tags"><span class="tag">vLLM</span><span class="tag">SGLang</span><span class="tag">llama.cpp</span><span class="tag">TensorFold</span></div>
+          <div class="small">GPU 41 % · 62 °C · 88 W</div>
+        </div>
+        <div class="full"><div class="caps-sm" style="margin-bottom:4px">Models · 2 Ready of 3</div>
+          <div class="tags"><a class="pill" href="model.html"><span class="bead on"></span>example-8b</a><a class="pill" href="model.html"><span class="bead on"></span>coder-30b</a><a class="pill" href="model.html"><span class="st st--busy">{i:state-starting}</span>planner-3b · starting</a></div></div>
+        <div class="full alertline" style="color:var(--ss-text-muted)">{i:state-ready}<span style="color:var(--ss-ready)"></span>Nothing needs you on this node.</div>
+      </div>
+    </article>
+
+    <article class="panel ncard" role="listitem">
+      <div class="ph"><h3><a href="node.html">node-b</a></h3><span class="badge badge--busy">{i:warning}Degraded</span><span class="note">office PC</span>
+        <div class="btns"><a class="btn btn--sm" href="node.html">Open{i:chevron-right}</a>
+          <div class="menu"><button class="btn btn--sm btn--ghost btn--icon" aria-label="Actions for node-b" aria-expanded="false">{i:more}</button><div class="pop"><button>{i:pause}Drain…</button><button>{i:refresh}Rotate certificate…</button><button>{i:key}Re-pair (rekey)…</button><hr><button class="danger-item">{i:trash}Revoke…</button></div></div></div></div>
+      <div class="pb">
+        <div class="stack" style="gap:6px">
+          <div class="gpu-row"><span class="mono">GPU 0</span><div class="meter"><i style="width:62%"></i><i class="other" style="width:6%"></i></div><span class="num">5.1 free</span></div>
+          <div class="gpu-row"><span class="mono">GPU 1</span><div class="meter"><i class="other" style="width:36%"></i><i class="bad" style="width:0%"></i><i style="width:0%"></i></div><span class="num">1.4 free</span></div>
+          <div class="gpu-row"><span class="mono">RAM</span><div class="meter"><i class="other" style="width:44%"></i></div><span class="num">27.6 free</span></div>
+        </div>
+        <div class="stack" style="gap:6px">
+          <div class="small muted">Windows 11 Pro · x64 · agent 0.9.2</div>
+          <div class="tags"><span class="tag">llama.cpp</span><span class="tag">vLLM via WSL2 · not enrolled</span></div>
+          <div class="small">2 × RTX 4060 Ti 16 GiB · 71 °C · 140 W</div>
+        </div>
+        <div class="full"><div class="caps-sm" style="margin-bottom:4px">Models · 1 Ready of 2</div>
+          <div class="tags"><a class="pill" href="model.html"><span class="bead on"></span>embed-small · GPU 0</a><a class="pill" href="model-failed.html"><span class="st st--failed">{i:state-failed}</span>vision-12b · failed</a></div></div>
+        <div class="full">
+          <div class="alertline">{i:warning}<span>Agent outdated: 0.9.2, this master 0.9.4</span><a class="btn btn--sm" href="node.html">Update now</a></div>
+          <div class="alertline bad">{i:state-failed}<span>1 model failed: vision-12b, GPU 1 out of memory</span><a class="btn btn--sm" href="model-failed.html">Open</a></div>
+          <div class="alertline">{i:clock}<span>Certificate expires in 21 days (renews on its own at 14)</span><a class="btn btn--sm btn--ghost" href="node.html#t-settings">Details</a></div>
+        </div>
+      </div>
+    </article>
+
+    <article class="panel ncard" role="listitem">
+      <div class="ph"><h3><a href="operate.html">node-c</a></h3><span class="badge badge--ready">{i:state-ready}Online</span><span class="note">studio Mac</span>
+        <div class="btns"><a class="btn btn--sm" href="operate.html">Open{i:chevron-right}</a><button class="btn btn--sm btn--ghost btn--icon" aria-label="Actions for node-c">{i:more}</button></div></div>
+      <div class="pb">
+        <div class="row" style="align-items:center;gap:12px"><div class="ring" style="--p:66" data-v="66%"></div><div class="small"><b class="num">21.5 GiB</b> free<br><span class="muted">of 64.0 unified · 4 reserve</span></div></div>
+        <div class="stack" style="gap:6px">
+          <div class="small muted">macOS 15.2 · arm64 · agent 0.9.4</div>
+          <div class="tags"><span class="tag">MLX</span><span class="tag">llama.cpp</span></div>
+          <div class="small">Metal · GPU 3 % · temperature and power not reported</div>
+        </div>
+        <div class="full"><div class="caps-sm" style="margin-bottom:4px">Models · 0 Ready of 1</div>
+          <div class="tags"><a class="pill" href="model.html"><span class="bead"></span>chat-4b-mlx · stopped, starts on request</a></div></div>
+        <div class="full alertline" style="color:var(--ss-text-muted)">{i:state-ready}Nothing needs you on this node.</div>
+      </div>
+    </article>
+
+    <article class="panel ncard" role="listitem" style="border:1px solid var(--ss-border-control)">
+      <div class="ph"><h3>node-d</h3><span class="badge badge--idle">{i:clock}Pending approval</span><span class="note">enrolled 6 min ago</span>
+        <div class="btns"><a class="btn btn--sm btn--primary" href="add-node.html">Review and approve</a>
+          <div class="menu"><button class="btn btn--sm btn--ghost btn--icon" aria-label="Actions for node-d" aria-expanded="false">{i:more}</button><div class="pop"><a href="add-node.html">{i:check}Approve…</a><hr><button class="danger-item">{i:close}Reject…</button></div></div></div></div>
+      <div class="pb">
+        <div class="small"><span class="muted">Memory</span><br><b>—</b> no reading until approved</div>
+        <dl class="kv small"><dt>Request from</dt><dd class="mono">192.0.2.41</dd><dt>OS</dt><dd>Ubuntu 24.04 LTS · x64</dd><dt>GPU</dt><dd>RTX 5060 Ti 16 GiB</dd><dt>Key</dt><dd class="mono">SHA256:7Qm1…c2Lw</dd></dl>
+        <div class="full alertline">{i:info}<span>Check that the request address and key fingerprint match the machine you set up, then approve.</span></div>
+      </div>
+    </article>
+  </div>
+
+  <section style="margin-top:16px" aria-label="Other states of this page">
+    <div class="caps" style="margin-bottom:8px">States this page can show</div>
+    <div class="statesgrid">
+      <div class="panel pb"><span class="statelabel">Loading</span><div class="stack" style="gap:8px"><span class="skel" style="width:40%"></span><span class="skel"></span><span class="skel" style="width:70%"></span></div><p class="small muted" style="margin:8px 0 0">Reading nodes… the cards keep their size so nothing jumps.</p></div>
+      <div class="panel pb"><span class="statelabel">Error</span><div class="callout callout--bad">{i:state-failed}<div class="ct">Could not read the node list</div><div class="cb why">The node registry did not answer within 5 s (timeout). Cards show the last reading from 14:02.</div><div class="btns"><button class="btn btn--sm">{i:refresh}Try again</button></div></div></div>
+      <div class="panel pb"><span class="statelabel">Monitoring not running</span><div class="callout callout--warn">{i:warning}<div class="ct">Node monitoring is not running on this master</div><div class="cb why">There is no node registry or status cache, so no node state or memory can be shown. Check the master's log for "monitoring" at start-up and restart MirbadLLM.</div></div></div>
+      <div class="panel pb"><span class="statelabel">Empty</span><div class="empty" style="padding:16px">{i:nodes}<h3>No nodes yet</h3><p>A node appears here once its agent enrols. This master's own node enrols on its own at start-up; add any other machine with Add node.</p><a class="btn btn--primary btn--sm" href="add-node.html">{i:plus}Add node</a></div></div>
+    </div>
+  </section>
+
+  <div class="annos" style="margin-top:16px"><p class="anno"><b>WHY</b> Outdated agents and the Update button were folded inside "N awaiting update" (AgentUpdatesCallout.razor:25); here the list is a visible table. Approve was both a card button and a menu item (Nodes.razor:158-164, NodeRowMenu.razor:54-57); now each action has one place: the primary action on the card, the rest in the row menu. Alerts carry their own action button instead of pointing elsewhere. Errors name the cause and offer Try again (Nodes.razor:246 showed the raw exception). The OS chip shows always, matching what the code does (Nodes.razor:100 vs 563-577).</p></div>
+</div>

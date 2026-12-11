@@ -1,0 +1,55 @@
+<dialog class="dlg" id="dlg-svc-stop" aria-labelledby="dlg-svc-stop-t">
+  <header><h2 id="dlg-svc-stop-t">Stop Image Studio?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+  <div class="db">
+    <p>Stopping Image Studio on node-b frees about <b class="num">11.5 GiB</b> (2.1 GiB RAM + 9.4 GiB GPU). With that, example-vision-12b fits on GPU 1 (needs 9.6 GiB; 1.4 GiB can go to a new model now).</p>
+    <div class="callout callout--warn">{i:warning}<div class="ct">Start at boot is on</div><div class="cb why">It comes back after the next reboot unless you turn that off too.</div></div>
+    <p class="muted small">When MirbadLLM has no reading of a service's memory, this says that the amount is unknown.</p>
+  </div>
+  <footer><button class="btn" data-close>Keep it running</button><button class="btn btn--confirm-danger" data-toast="Stop of Image Studio requested. Its state updates in the table as it happens.">Stop Image Studio</button></footer>
+</dialog>
+<dialog class="dlg" id="dlg-svc-restart" aria-labelledby="dlg-svc-restart-t">
+  <header><h2 id="dlg-svc-restart-t">Restart Image Studio?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+  <div class="db"><p>Restarting Image Studio briefly frees about <b class="num">11.5 GiB</b> (2.1 GiB RAM + 9.4 GiB GPU); it takes memory back as it starts and loads again. It is unavailable for a moment while it starts.</p></div>
+  <footer><button class="btn" data-close>Cancel</button><button class="btn btn--confirm-danger" data-toast="Restart of Image Studio requested. Its state updates in the table as it happens.">Restart Image Studio</button></footer>
+</dialog>
+<dialog class="dlg" id="dlg-svc-start" aria-labelledby="dlg-svc-start-t">
+  <header><h2 id="dlg-svc-start-t">Start Game stream host?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+  <div class="db"><p>Starting Game stream host takes memory from the <b class="num">27.6 GiB</b> of host RAM free now on node-b. How much depends on what it loads. It failed at 09:14 with exit code 1067; if it fails again the row says so and the Windows event log on node-b has the cause.</p></div>
+  <footer><button class="btn" data-close>Cancel</button><button class="btn btn--primary" data-toast="Start of Game stream host requested. Its state updates in the table as it happens.">Start Game stream host</button></footer>
+</dialog>
+<dialog class="dlg" id="dlg-svc-bulk" aria-labelledby="dlg-svc-bulk-t">
+  <header><h2 id="dlg-svc-bulk-t">Stop 2 services on node-b?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+  <div class="db">
+    <p>Stopping them frees about <b class="num">12.3 GiB</b> in total (2.9 GiB RAM + 9.4 GiB GPU).</p>
+    <table class="tbl"><thead><tr><th>Service</th><th class="r">Holds now <small>GiB</small></th></tr></thead>
+      <tbody><tr><td>Image Studio</td><td class="r">11.5</td></tr><tr><td>Notebook Server</td><td class="r">0.8</td></tr></tbody></table>
+    <p class="muted small">Start at boot is on for 2 of them, so they come back after the next reboot unless you turn it off. A ticked service that is already stopped is left out and named here. The same dialog asks before Restart 2 and Start.</p>
+  </div>
+  <footer><button class="btn" data-close>Cancel</button><button class="btn btn--confirm-danger" data-toast="Stop requested for 2 services. Their states update in the table as it happens.">Stop 2 services</button></footer>
+</dialog>
+<dialog class="dlg" id="dlg-svc-protected" aria-labelledby="dlg-svc-protected-t">
+  <header><h2 id="dlg-svc-protected-t">Stop Backup agent?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+  <div class="db">
+    <p>Stopping Backup agent on node-b frees about <b class="num">3.8 GiB</b> of RAM.</p>
+    <div class="callout callout--bad">{i:lock}<div class="ct">Backup agent is protected</div><div class="cb why">It is marked protected because other things on this machine depend on it. Restart and turning Start at boot off ask in the same way.</div></div>
+    <div class="field"><label for="svc-type">Type <code>BkAgent</code> to confirm</label><input class="input mono" id="svc-type" autocomplete="off"></div>
+  </div>
+  <footer><span class="why-off left" id="why-svc-prot">Off until the unit name is typed</span><button class="btn" data-close>Cancel</button><button class="btn btn--confirm-danger" disabled aria-describedby="why-svc-prot">Stop Backup agent</button></footer>
+</dialog>
+<dialog class="dlg" id="dlg-svc-unprotect" aria-labelledby="dlg-svc-unprotect-t">
+  <header><h2 id="dlg-svc-unprotect-t">Unprotect Backup agent?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+  <div class="db">
+    <p><b>Backup agent</b> can then be stopped, restarted and lose its start at boot without typing its name, and group actions include it.</p>
+    <div class="field"><label for="svc-unp">Type <code>BkAgent</code> to confirm</label><input class="input mono" id="svc-unp" autocomplete="off"></div>
+    <p class="muted small">Changing what is managed or protected needs admin login, which is on. When it is off, this dialog says so and the button stays off.</p>
+  </div>
+  <footer><span class="why-off left" id="why-svc-unp">Off until the unit name is typed</span><button class="btn" data-close>Cancel</button><button class="btn btn--confirm-danger" disabled aria-describedby="why-svc-unp">Unprotect</button></footer>
+</dialog>
+<dialog class="dlg" id="dlg-svc-unmanage" aria-labelledby="dlg-svc-unmanage-t">
+  <header><h2 id="dlg-svc-unmanage-t">Stop managing Image Studio?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+  <div class="db">
+    <p><b>Image Studio</b> keeps running as it is. It can no longer be started, stopped or restarted from MirbadLLM until you add it again from Discovered on the Services page.</p>
+    <div class="field"><label for="svc-unm">Type <code>ImageStudio</code> to confirm</label><input class="input mono" id="svc-unm" autocomplete="off"></div>
+  </div>
+  <footer><span class="why-off left" id="why-svc-unm">Off until the unit name is typed</span><button class="btn" data-close>Cancel</button><button class="btn btn--primary" disabled aria-describedby="why-svc-unm">Stop managing</button></footer>
+</dialog>

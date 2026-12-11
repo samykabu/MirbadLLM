@@ -1,0 +1,91 @@
+<div class="page">
+  <div class="pagehead">
+    <div class="t"><h1>Add a model</h1><p>One screen from source to first start. Each step shows what it decided; the plan on the right updates as you go.</p></div>
+    <div class="btns"><a class="btn btn--ghost" href="serve.html">Cancel</a></div>
+  </div>
+
+  <div class="flow">
+    <nav class="panel" aria-label="Steps">
+      <ol class="steps">
+        <li class="done"><b>Start from</b><span>Hugging Face download</span></li>
+        <li class="done"><b>Where</b><span>node-c · MLX · unified</span></li>
+        <li class="cur"><b>Checkpoint</b><span>downloading 42 %</span></li>
+        <li><b>Name and tags</b><span>id, served name, tags, source</span></li>
+        <li><b>Memory and context</b><span>MLX settings and fit</span></li>
+        <li><b>On demand</b><span>start on request, idle stop</span></li>
+        <li><b>Review and add</b><span>check, then add or add and start</span></li>
+      </ol>
+      <div class="pf">Steps after the current one open once it is done. Done steps stay editable: select one to go back.</div>
+    </nav>
+
+    <section class="panel" aria-labelledby="step-t">
+      <div class="ph"><h2 id="step-t">Step 3 of 7 · Checkpoint</h2><span class="note">on node-c</span></div>
+      <div class="pb stack">
+        <div class="seg" role="group" aria-label="Checkpoint source" data-seg="src">
+          <button aria-pressed="false" data-pane="folder">{i:folder}Folder already on node-c</button>
+          <button aria-pressed="true" data-pane="hf">{i:download}Download from Hugging Face</button>
+          <button aria-pressed="false" data-pane="recipe">{i:upload}Model Almanac recipe file</button>
+        </div>
+
+        <div data-pane-of="src" data-value="hf" class="stack" style="gap:12px">
+          <div class="fields">
+            <div class="field"><label for="repo">Repo id</label><input class="input mono" id="repo" value="mlx-community/Example-4B-Instruct-4bit"><span class="hint">owner/name on Hugging Face.</span></div>
+            <div class="field"><label for="rev">Revision</label><input class="input mono" id="rev" placeholder="Default branch"></div>
+            <div class="field"><label for="fold">Folder on node-c</label><input class="input mono" id="fold" value="example-4b-instruct-4bit"><span class="hint">Under the models root. From the repo name unless you change it.</span></div>
+            <div class="field"><label for="tok">Access token</label><select class="input" id="tok"><option>No token (public repo)</option><option>hf-personal (…k3Qz)</option></select><span class="hint">Gated repos need one. <a href="tokens.html">Manage tokens</a></span></div>
+            <div class="field wide"><label for="pat">Allow patterns</label><input class="input mono" id="pat" value="*.json, *.safetensors, tokenizer*, *.jinja"><span class="hint">The download default. Narrow it to skip extra files.</span></div>
+          </div>
+          <div class="callout callout--ok">{i:state-ready}<div class="ct">Inspected: safetensors, 4-bit, 2.6 GB, fits MLX</div><div class="cb why">Detected Example4BForCausalLM, max context 40,960 tokens, chat template present. The settings in the next steps are filled from it.</div></div>
+          <section class="panel" style="box-shadow:none;border:1px solid var(--ss-border)">
+            <div class="ph"><h2>Download</h2><span class="note">started 1 min ago</span><div class="btns"><button class="btn btn--sm btn--danger">Cancel download</button></div></div>
+            <div class="pb stack" style="gap:8px">
+              <div class="row"><span class="badge badge--busy">{i:state-starting}Downloading</span><span class="num">1.1 GB of 2.6 GB · 18 MB/s · about 1 min left</span></div>
+              <div class="progress"><i style="width:42%"></i></div>
+              <p class="muted small" style="margin:0">Progress counts whole files, so it moves in steps. You can continue to the next steps while it downloads; Add stays locked until it completes.</p>
+            </div>
+          </section>
+        </div>
+        <div data-pane-of="src" data-value="folder" hidden class="stack" style="gap:12px">
+          <div class="field"><label for="folder">Folder</label><select class="input" id="folder"><option>example-4b-instruct-4bit · 2.6 GiB · safetensors</option><option>qwen-mini-test · 1.1 GiB · safetensors</option></select><span class="hint">Every checkpoint folder under the models root of node-c. Picking one fills the next steps.</span></div>
+        </div>
+        <div data-pane-of="src" data-value="recipe" hidden class="stack" style="gap:12px">
+          <div class="field"><label for="rec">Recipe file (.json, up to 8 KB)</label><input class="input" type="file" id="rec"><span class="hint">A recipe published on Model Almanac. It sets the repo, revision and measured settings; you still choose the node.</span></div>
+          <p class="small muted" style="margin:0">Looking for the bundled recipes that also prepare the node? Use <a href="install.html">Install from recipe</a>.</p>
+        </div>
+      </div>
+      <div class="savebar"><button class="btn">{i:chevron-left}Back: Where</button><span class="muted small">Step 3 of 7</span><div class="btns"><span class="muted small">You can go on while the download runs.</span><button class="btn btn--primary">Next: Name and tags{i:chevron-right}</button></div></div>
+    </section>
+
+    <aside class="result stack">
+      <section class="panel">
+        <div class="ph"><h2>Plan</h2><span class="note">updates as you choose</span></div>
+        <div class="pb"><dl class="kv">
+          <dt>Source</dt><dd class="mono">mlx-community/Example-4B-Instruct-4bit</dd>
+          <dt>Node</dt><dd>node-c · Apple M2 Max · unified 64 GiB</dd>
+          <dt>Runtime</dt><dd>MLX (mlx_lm.server, native)</dd>
+          <dt>Served name</dt><dd class="muted">next step</dd>
+          <dt>Budget</dt><dd class="num">6.0 GiB <span class="muted">estimate</span></dd>
+          <dt>Context</dt><dd class="num">8,192 × 4 parallel</dd>
+        </dl></div>
+      </section>
+      <section class="panel">
+        <div class="ph"><h2>Fit on node-c</h2><span class="note">now</span></div>
+        <div class="pb stack" style="gap:8px">
+          <div class="memline"><div class="meter meter--lg"><i style="width:48%"></i><i class="other" style="width:12%"></i><i class="busy" style="width:9%"></i></div></div>
+          <div class="legend"><span><i></i>Models 30.7</span><span><i class="sw-other"></i>Other 7.8</span><span><i style="background:var(--ss-busy)"></i>This model 6.0</span><span><i class="sw-free"></i>Free 19.5</span></div>
+          <div class="fitcheck ok">{i:state-ready}<div>Fits: needs 6.0 GiB, 21.5 GiB free after the 4 GiB reserve.</div></div>
+        </div>
+      </section>
+      <section class="panel">
+        <div class="ph"><h2>Progress</h2></div>
+        <div class="pb"><ul class="timeline">
+          <li class="ok">{i:state-ready}<span>Repo inspected</span><span class="t">14:02</span></li>
+          <li class="run">{i:state-starting}<span>Downloading 2.6 GB to node-c</span><span class="t">42 %</span></li>
+          <li class="wait">{i:clock}<span>Add the model, then start it if you choose "Add and start"</span><span class="t">next</span></li>
+        </ul></div>
+      </section>
+    </aside>
+  </div>
+
+  <div class="annos" style="margin-top:16px"><p class="anno"><b>WHY</b> Today Add model is a wizard where locked steps explain themselves only in a tooltip (ModelEditor.razor:115), the Almanac recipe import sits outside the steps as unstyled markup (ModelEditor.razor:92-102), and a successful add jumps to the Overview (ModelEditor.razor:3246). Here the recipe is one more source, the download keeps running while you continue, and the finish offers "Add" or "Add and start" and lands on the new model.</p></div>
+</div>

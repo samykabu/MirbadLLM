@@ -1,0 +1,133 @@
+<div class="page">
+  <div class="pagehead">
+    <div class="t"><h1>Restore from a backup</h1><p>Read the file, compare it with this master, pick what to bring back, then watch it run. Nothing changes until you confirm step 3.</p></div>
+    <div class="btns"><a class="btn btn--ghost" href="backup.html">Back to backups</a></div>
+  </div>
+
+  <div class="banner banner--warn" style="border-radius:var(--ss-radius);margin-bottom:16px">{i:pause}<span><b>API paused while a backup is restored</b> · about 6 min left. Clients get 503 with Retry-After until it ends; the admin UI keeps working.</span></div>
+
+  <div class="flow">
+    <nav class="panel" aria-label="Steps">
+      <ol class="steps">
+        <li class="done"><b>Choose a file</b><span>…20261209-030000.json · configuration import</span></li>
+        <li class="done"><b>Preview</b><span>4 of 6 models · keys and Services list</span></li>
+        <li class="done"><b>Confirm the plan</b><span>confirmed 14:10</span></li>
+        <li class="run"><b>Progress</b><span>2 of 4 models done · 1 failed</span></li>
+        <li><b>Result</b><span>when every model is settled</span></li>
+      </ol>
+      <div class="pf">Steps 1 to 3 stay readable. Changing them starts a new restore; finished models stay restored.</div>
+    </nav>
+
+    <section class="stack" aria-label="Current step">
+      <section class="panel">
+        <div class="ph"><h2>4 · Progress</h2><span class="badge badge--busy">{i:state-starting}Running</span><span class="note">started 14:10 · about 6 min left</span><div class="btns"><button class="btn btn--sm btn--danger" data-dialog="dlg-cancel-restore">Cancel restore…</button></div></div>
+        <div class="pb pb--flush"><table class="tbl">
+          <thead><tr><th style="min-width:130px">Model</th><th style="min-width:150px">State</th><th>Progress</th><th>Next</th></tr></thead>
+          <tbody>
+            <tr><td><b>example-8b</b><span class="sub">replaced · node-a</span></td><td><span class="st st--ready">{i:state-ready}Started</span></td><td class="small">Checkpoint on disk · Ready at 14:12</td><td class="small muted">—</td></tr>
+            <tr><td><b>coder-30b</b><span class="sub">identical · kept</span></td><td><span class="st st--idle">{i:state-stopped}Skipped</span></td><td class="small">Same as on this master</td><td class="small muted">—</td></tr>
+            <tr><td><b>vision-12b</b><span class="sub">new · node-b GPU 0</span></td><td><span class="st st--busy">{i:download}Downloading</span></td><td><div class="memline"><div class="meter" style="width:160px"><i style="width:42%"></i></div><span class="num">42 % · 3.2 of 7.6 GB</span></div></td><td class="small muted">starts when the download ends</td></tr>
+            <tr><td><b>embed-large</b><span class="sub">new · node-c</span></td><td><span class="st st--failed">{i:state-failed}Failed</span><span class="sub">Hugging Face refused the download (401): the repo is gated and no token was chosen in step 1.</span></td><td class="small">0 of 1.3 GB</td><td><button class="btn btn--sm">Retry with a token…</button></td></tr>
+            <tr><td><b>planner-legacy</b><span class="sub">new · unplaced</span></td><td><span class="st st--busy">{i:warning}Manual copy needed</span><span class="sub">No download source was saved for it.</span></td><td class="small mono">copy /models/planner-legacy from the old master</td><td><button class="btn btn--sm btn--ghost" data-copy>{i:copy}Copy path</button></td></tr>
+          </tbody></table></div>
+        <div class="pf">Downloads run one at a time. You can leave this page; progress stays in Activity and Restore opens here again while it runs.</div>
+      </section>
+
+      <section class="panel">
+        <div class="ph"><h2>2 · Preview you confirmed</h2><span class="note">mirbadllm-backup-node-a-20261209-030000.json · made 2026-12-09 03:00 on node-a · v1.0.0</span><div class="btns"><button class="btn btn--sm btn--ghost">{i:edit}Change</button></div></div>
+        <div class="pb stack" style="gap:12px">
+          <dl class="kv kv--2 small">
+            <dt>Models</dt><dd>3 new · 1 changed · 2 identical</dd><dt>API keys</dt><dd>2 new, 3 already here · 2 saved tokens</dd>
+            <dt>Services</dt><dd>4 Windows services on node-b</dd><dt>Running models</dt><dd>3 were running</dd>
+            <dt>History</dt><dd>12 benchmarks · 3 tuning runs · 40 older results left out</dd><dt>Backup destination</dt><dd>SMB //192.0.2.200/backups · <a href="backup.html#dest">Use these settings</a></dd>
+          </dl>
+          <table class="tbl tbl--dense">
+            <thead><tr><th></th><th>Model</th><th>Compared with this master</th><th>Node</th><th>Checkpoint</th><th>Auto-start</th></tr></thead>
+            <tbody>
+              <tr><td><input type="checkbox" checked disabled aria-label="selected"></td><td>example-8b</td><td>Changed: context 32,768 → 65,536</td><td>node-a <span class="tag">same node</span></td><td class="small">On disk</td><td class="small">Yes · was running</td></tr>
+              <tr><td><input type="checkbox" checked disabled aria-label="selected"></td><td>vision-12b</td><td>New</td><td><select class="input" style="width:170px" disabled aria-label="Node for vision-12b"><option>node-b · GPU auto-pick</option></select></td><td class="small">Download · 7.6 GB from owner/…-GGUF</td><td class="small">Yes</td></tr>
+              <tr><td><input type="checkbox" checked disabled aria-label="selected"></td><td>embed-large</td><td>New</td><td>node-c <span class="tag">name only</span></td><td class="small">Download · 1.3 GB</td><td class="small">No</td></tr>
+              <tr><td><input type="checkbox" checked disabled aria-label="selected"></td><td>planner-legacy</td><td>New</td><td class="small">Leave unplaced <span class="muted">(its node old-pc has no match here)</span></td><td class="small">Manual: no download source</td><td class="small">No</td></tr>
+              <tr><td><input type="checkbox" disabled aria-label="not selectable"></td><td>coder-30b</td><td>Identical</td><td>node-a</td><td class="small">On disk</td><td class="small">—</td></tr>
+            </tbody></table>
+          <div class="fields">
+            <label class="check small"><input type="checkbox" checked disabled><span><b>Replace models that exist here</b> · example-8b gets the backup's settings; choose "Keep what's here" to leave it.</span></label>
+            <label class="check small"><input type="checkbox" checked disabled><span><b>Import API keys and saved tokens</b> · 2 keys and 2 tokens are added; existing keys are untouched.</span></label>
+            <label class="check small"><input type="checkbox" checked disabled><span><b>Restore the Services list</b> · node-b manages Ollama, ComfyUI, Backup agent and Game stream host again.</span></label>
+            <label class="check small"><input type="checkbox" checked disabled><span><b>Start the models that were running</b> · example-8b and vision-12b start after their checkpoints are ready.</span></label>
+            <label class="check small"><input type="checkbox" disabled><span><b>Apply node settings</b> · off: node-b's reserves stay as they are here (backup has 2 GiB per GPU).</span></label>
+            <label class="check small"><input type="checkbox" checked disabled><span><b>Restore benchmark, tuning and scenario history</b> · 15 runs are added to Saved runs.</span></label>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="ph"><h2>1 · File</h2><span class="note">done</span></div>
+        <div class="pb">
+          <div class="option-cards" data-radio>
+            <button class="ocard" type="button" aria-pressed="true"><b>{i:layers}Configuration import</b>Bring model definitions, keys and the Services list into this master.</button>
+            <button class="ocard" type="button" aria-pressed="false" aria-disabled="true"><b>{i:shield}Fleet disaster recovery</b>Not available: this master is not in recovery mode. Start it with <code>MirbadLLM__Recovery__Mode=FleetRestore</code> on an empty data folder.</button>
+          </div>
+          <dl class="kv small" style="margin-top:10px"><dt>File</dt><dd class="mono">mirbadllm-backup-node-a-20261209-030000.json · 2.4 MB</dd><dt>Passphrase</dt><dd>entered · secrets section unlocked</dd><dt>Hugging Face token</dt><dd>none chosen</dd></dl>
+        </div>
+      </section>
+    </section>
+
+    <aside class="result stack">
+      <section class="panel">
+        <div class="ph"><h2>3 · Plan you confirmed</h2></div>
+        <div class="pb"><ul class="small" style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px">
+          <li>Writes 4 model definitions: 3 new, 1 replacing.</li>
+          <li>Adds 2 API keys and 2 saved tokens.</li>
+          <li>Places vision-12b on node-b, embed-large on node-c; leaves planner-legacy unplaced.</li>
+          <li>Restores the Services list of node-b.</li>
+          <li>Downloads 2 checkpoint folders from Hugging Face, one at a time: 8.9 GB in total.</li>
+          <li>Starts example-8b and vision-12b when ready.</li>
+          <li>1 model needs a manual copy.</li>
+        </ul></div>
+      </section>
+      <section class="panel">
+        <div class="ph"><h2>Timeline</h2></div>
+        <div class="pb"><ul class="timeline">
+          <li class="ok">{i:state-ready}<span>Definitions, keys and Services written</span><span class="t">14:10</span></li>
+          <li class="ok">{i:state-ready}<span>example-8b restarted with backup settings</span><span class="t">14:12</span></li>
+          <li class="bad">{i:state-failed}<span>embed-large download refused (401)</span><span class="t">14:13</span></li>
+          <li class="run">{i:download}<span>vision-12b downloading</span><span class="t">42 %</span></li>
+          <li class="wait">{i:clock}<span>Start vision-12b</span><span class="t">next</span></li>
+        </ul></div>
+      </section>
+      <section class="panel">
+        <div class="ph"><h2>5 · Result</h2></div>
+        <div class="pb small muted">Shows here when every model is settled: what was restored, what failed with its fix, and buttons to open the models or restore another file.</div>
+      </section>
+    </aside>
+  </div>
+
+  <section class="panel" style="margin-top:16px" aria-labelledby="fleet-t">
+    <div class="ph"><h2 id="fleet-t">Variant: fleet disaster recovery</h2><span class="note">shown instead of steps 2 and 3 when this master runs in recovery mode</span></div>
+    <div class="pb grid g2">
+      <div class="stack" style="gap:10px">
+        <dl class="kv kv--2 small"><dt>Made</dt><dd>2026-12-09 03:00</dd><dt>Master</dt><dd class="mono">inst-4b1e · epoch 7</dd><dt>Models</dt><dd>6</dd><dt>API keys</dt><dd>5</dd><dt>CA</dt><dd>In the encrypted section</dd><dt>Running models</dt><dd>3</dd></dl>
+        <table class="tbl tbl--dense"><thead><tr><th>Node</th><th>State</th><th>Certificate</th></tr></thead><tbody>
+          <tr><td>node-a<span class="sub mono">uid 2f9c…</span></td><td>Approved</td><td>Valid until 2027-01-04</td></tr>
+          <tr><td>node-b<span class="sub mono">uid 5d0c…</span></td><td>Approved</td><td>Valid until 2026-12-31</td></tr>
+          <tr><td>old-pc<span class="sub mono">uid 91aa…</span></td><td>Approved</td><td><span class="st st--failed">{i:state-failed}Expired</span> · re-pair with <code>join --rekey</code></td></tr>
+        </tbody></table>
+      </div>
+      <div class="stack" style="gap:10px">
+        <div class="callout callout--bad">{i:state-failed}<div class="ct">Fleet recovery refused: this master is not empty</div><div class="cb why">It already has 6 models and 3 nodes. Fleets are never merged. Start a fresh master with an empty data folder and recovery mode, then choose this file again.</div></div>
+        <label class="check"><input type="checkbox"> The previous master is stopped</label>
+        <p class="small muted" style="margin:0">Required. Two masters talking to the same nodes fence each other out.</p>
+        <div class="btns"><button class="btn btn--danger" disabled>Install backup and restart · master is not empty</button></div>
+      </div>
+    </div>
+  </section>
+
+  <dialog class="dlg" id="dlg-cancel-restore" aria-labelledby="dlg-cancel-restore-t">
+    <header><h2 id="dlg-cancel-restore-t">Cancel the restore?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+    <div class="db"><p>The vision-12b download stops. example-8b, the keys and the Services list stay restored. vision-12b stays defined but unstarted; start it later from Models.</p></div>
+    <footer><button class="btn" data-close>Keep going</button><button class="btn btn--confirm-danger" data-close>Cancel restore</button></footer>
+  </dialog>
+
+  <div class="annos" style="margin-top:16px"><p class="anno"><b>WHY</b> The wizard indicator was not clickable and "Choose another file" reset everything, including the passphrase (Backup.razor:1636, 1783-1797). Each option's effect was only listed in the final dialog (Backup.razor:982-1042); here it is next to the checkbox. Fleet recovery was disabled with the reason only in hint text, and Install was disabled with no message when the CA was missing (Backup.razor:625, 495). Cancel restore had no confirmation (Backup.razor:598). "Compared with this box" becomes "Compared with this master" (Backup.razor:786).</p></div>
+</div>

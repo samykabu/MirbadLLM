@@ -1,0 +1,20 @@
+<div class="page" style="max-width:980px">
+  <div class="grid g-main" style="margin-top:24px">
+    <section class="panel">
+      <div class="pb stack">
+        <span class="badge badge--failed" style="align-self:flex-start">{i:state-failed}Server error</span>
+        <h1>Something went wrong</h1>
+        <p style="margin:0">The server hit an error while building this page. The fleet is not affected: models keep serving and running jobs keep running.</p>
+        <dl class="kv"><dt>Request id</dt><dd class="mono">0HN7QK3P8M2LV:00000004 <button class="btn btn--sm btn--ghost" data-copy>{i:copy}Copy</button></dd><dt>Page</dt><dd class="mono">/models/coder-30b/settings</dd><dt>Time</dt><dd class="num">2026-12-10 14:06:41</dd></dl>
+        <div class="btns"><button class="btn btn--primary">{i:refresh}Reload the page</button><a class="btn" href="overview.html">Go to Overview</a><button class="btn" data-drawer="activity">{i:activity}Open Activity</button></div>
+      </div>
+    </section>
+    <aside class="stack">
+      <section class="panel"><div class="ph"><h2>What was not saved</h2></div>
+        <div class="pb small">Changes you made on this page after the last Save are lost. Saved settings, keys and backups are untouched.</div></section>
+      <section class="panel"><div class="ph"><h2>If it happens again</h2></div>
+        <div class="pb small">Search the server log for the request id, or attach it to an issue.</div></section>
+    </aside>
+  </div>
+  <div class="annos" style="margin-top:16px"><p class="anno"><b>WHY</b> Today /Error has no buttons and points to "the Dashboard", a name the console no longer uses (Error.razor:7-16).</p></div>
+</div>

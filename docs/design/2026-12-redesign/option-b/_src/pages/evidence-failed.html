@@ -1,0 +1,80 @@
+<div class="page">
+  <div class="split">
+    {inc:eval-job-list|failed}
+    <section class="detail panel" aria-label="Game build suite, 9 Dec 13:00">
+      <div class="dh">
+        <h1>Game build suite · 9 Dec 13:00</h1>
+        <span class="idline"><span class="badge badge--failed">{i:state-failed}Evaluation failed</span><span class="badge badge--failed">{i:state-failed}Restoration: recovery required</span></span>
+        <div class="btns"><button class="btn">{i:restart}Re-run failed trials</button></div>
+      </div>
+      <div class="dchips">
+        <span class="chip"><i>scenario</i><b>Build a browser game · 7b20d4aa</b></span>
+        <span class="chip"><i>window</i><b>4K × 5 trials</b></span>
+        <span class="chip"><i>workload</i><b>scenarios only</b></span>
+        <a class="chip" href="operate.html"><i>node</i><b>node-a</b></a>
+        <span class="chip"><i>ran</i><b>13:00–13:52</b></span>
+      </div>
+      <div class="dbody stack">
+        <div class="callout callout--bad" id="recover">{i:state-failed}<div class="ct">planner-3b was not restored on node-a, and the job stopped at trial 4K·2 of example-coder-30b</div>
+          <div class="cb"><p><b>Evaluation:</b> trial 4K·2 on example-coder-30b timed out after 600 s with no answer. The job stopped there; the 3 trials after it did not run. 11 of 15 trials have results.</p>
+            <p><b>Restoration:</b> example-8b and coder-30b are back and verified Ready. planner-3b did not return to Ready within 300 s, so node-a serves without it now.</p>
+            <p class="why">Next: retry restoration to start planner-3b again. If it fails again, read planner-3b's log; the usual cause is memory still held by a model that was measured.</p></div>
+          <div class="btns"><button class="btn btn--primary">{i:restart}Retry restoration</button><a class="btn" href="model-logs.html">planner-3b logs</a><a class="btn btn--ghost" href="operate.html">Open node-a</a></div></div>
+
+        <section class="panel" aria-labelledby="evf-att">
+          <div class="ph"><h2 id="evf-att">What needs attention</h2><span class="note">4 separate conditions</span></div>
+          <div class="tbl-wrap"><table class="tbl tbl--dense">
+            <thead><tr><th>Condition</th><th>Object</th><th>Cause</th><th class="r">Next action</th></tr></thead>
+            <tbody>
+              <tr><td><span class="st st--failed">{i:state-failed}Recovery required</span></td><td>planner-3b on node-a</td><td>Not Ready within 300 s after the job</td><td class="r"><button class="btn btn--sm btn--primary">Retry restoration</button></td></tr>
+              <tr><td><span class="st st--failed">{i:state-failed}Trial failed</span></td><td>coder-30b · 4K·2</td><td>Request timed out after 600 s</td><td class="r"><button class="btn btn--sm">Re-run this trial</button></td></tr>
+              <tr><td><span class="st st--idle">{i:state-stopped}Not reached</span></td><td>coder-30b · 4K·3 to 4K·5</td><td>The job stopped before these trials</td><td class="r"><button class="btn btn--sm">Run the remaining 3</button></td></tr>
+              <tr><td><span class="st st--busy">{i:warning}Checks failed</span></td><td>planner-3b · 4K·1, 4K·4</td><td>Output had no index.html file</td><td class="r"><a class="btn btn--sm btn--ghost" href="#inspect">Inspect</a></td></tr>
+            </tbody>
+          </table></div>
+        </section>
+
+        <div class="grid g-main">
+          <section class="panel" aria-labelledby="evf-mx">
+            <div class="ph"><h2 id="evf-mx">Trials and restoration</h2><span class="note">decode tok/s in each done trial</span></div>
+            <div class="tbl-wrap"><table class="tbl">
+              <thead><tr><th>Deployment</th><th>4K · trials 1–5</th><th>Restoration</th></tr></thead>
+              <tbody>
+                <tr><td><span class="name"><span class="sw c4"></span>example-planner-3b</span><span class="sub">SGLang · ran first</span></td>
+                  <td><div class="trials"><a class="trial bad" href="#inspect">4K·1 checks failed</a><a class="trial ok" href="#inspect">4K·2 71.3</a><a class="trial ok" href="#inspect">4K·3 70.8</a><a class="trial bad" href="#inspect">4K·4 checks failed</a><a class="trial ok" href="#inspect">4K·5 72.0</a></div></td>
+                  <td><div class="trackrow"><span class="seg-step ok">Snapshot</span><span class="seg-step ok">Trials</span><span class="seg-step bad">Restore failed</span><span class="seg-step">Verified</span></div><span class="sub">not Ready within 300 s</span></td></tr>
+                <tr><td><span class="name"><span class="sw c1"></span>example-8b-instruct</span><span class="sub">vLLM</span></td>
+                  <td><div class="trials"><a class="trial ok" href="#inspect">4K·1 46.9</a><a class="trial ok" href="#inspect">4K·2 47.7</a><a class="trial ok" href="#inspect">4K·3 47.4</a><a class="trial ok" href="#inspect">4K·4 48.0</a><a class="trial ok" href="#inspect">4K·5 47.1</a></div></td>
+                  <td><div class="trackrow"><span class="seg-step ok">Snapshot</span><span class="seg-step ok">Trials</span><span class="seg-step ok">Restored</span><span class="seg-step ok">Verified</span></div></td></tr>
+                <tr><td><span class="name"><span class="sw c2"></span>example-coder-30b</span><span class="sub">vLLM</span></td>
+                  <td><div class="trials"><a class="trial ok" href="#inspect">4K·1 37.6</a><a class="trial bad sel" href="#inspect">{i:state-failed}4K·2 timed out 600 s</a><span class="trial q">4K·3 not reached</span><span class="trial q">4K·4 not reached</span><span class="trial q">4K·5 not reached</span></div></td>
+                  <td><div class="trackrow"><span class="seg-step ok">Snapshot</span><span class="seg-step bad">Trials stopped</span><span class="seg-step ok">Restored</span><span class="seg-step ok">Verified</span></div></td></tr>
+              </tbody>
+            </table></div>
+            <div class="pf">Publication: none recorded for this job. Publishing a trial opens once the job is finished or retried.</div>
+          </section>
+
+          <aside class="panel" id="inspect" aria-labelledby="evf-insp">
+            <div class="ph"><h2 id="evf-insp">Trial 4K·2 · example-coder-30b</h2><span class="note">node-a · vLLM</span></div>
+            <div class="pb stack" style="gap:10px">
+              <div class="callout callout--bad">{i:state-failed}<div class="ct">Timed out after 600 s</div><div class="cb why">No token arrived. The model stayed Ready; the router counted no other requests, so contention is unlikely.</div></div>
+              <dl class="kv">
+                <dt>Elapsed</dt><dd class="num">600.0 s (limit)</dd>
+                <dt>First token</dt><dd class="num">—</dd>
+                <dt>Tokens</dt><dd class="num">1,904 in · 0 out</dd>
+                <dt>Decode</dt><dd class="num">—</dd>
+                <dt>Finish</dt><dd>timeout</dd>
+                <dt>Contention</dt><dd>None observed</dd>
+                <dt>Quality</dt><dd class="muted">not scored: no output</dd>
+              </dl>
+              <div><div class="caps-sm">Trial prompt</div><pre class="log" style="white-space:pre-wrap">Build a small browser game in one index.html file: a paddle, a ball and bricks. Return {"files":[{"name":"index.html","content":"..."}]}.</pre></div>
+              <div class="btns"><button class="btn btn--sm">{i:restart}Re-run this trial</button><a class="btn btn--sm btn--ghost" href="model-logs.html">coder-30b logs at 13:31</a></div>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="annos" style="margin-top:16px"><p class="anno"><b>WHY</b> Today a failed job shows "Outcome: Failed" in grey with the raw exception and no next action (JobResults.razor:73-82; EB-01, EB-02). Here the callout names the failed trial, the cause, which models came back and which did not, and offers the fixes. "Needs attention" is split into named conditions (BenchmarkJobResults.cs:146; EB-03). "Not reached" says the job stopped first (BenchmarkJobResults.cs:128).</p></div>
+</div>

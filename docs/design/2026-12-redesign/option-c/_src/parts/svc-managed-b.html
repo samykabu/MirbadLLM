@@ -1,0 +1,71 @@
+<section class="card s12" id="svc-managed" aria-label="Managed services on node-b" data-pane-of="svc" data-value="managed">
+  <div class="tools">
+    <input class="input" type="search" placeholder="Find: name, unit or description" aria-label="Find managed services">
+    <span class="small muted">4 of 4</span>
+    <span class="small"><b>3 running</b> · 6.7 GiB RAM and 9.4 GiB GPU memory in use</span>
+    <div class="right" role="group" aria-label="Actions on the ticked services">
+      <span><b>2 ticked</b></span>
+      <button class="btn btn--sm" type="button" data-dialog="dlg-svc-bulk">{i:restart}Restart 2…</button>
+      <button class="btn btn--sm" type="button" data-dialog="dlg-svc-bulk">{i:stop}Stop 2…</button>
+      <span class="why-off" id="why-bulk-start">Start: both are running</span>
+      <button class="btn btn--sm" type="button" disabled aria-describedby="why-bulk-start">{i:play}Start…</button>
+      <button class="btn btn--sm btn--ghost" type="button" data-toast="Nothing is ticked now.">Untick all</button>
+    </div>
+  </div>
+  <div class="cb cb--flush tbl-wrap">
+    <table class="tbl">
+      <thead><tr>
+        <th class="min"><input type="checkbox" aria-label="Tick every service on this page that group actions can control"></th>
+        <th>Service</th><th class="p2">Kind · unit</th><th>State</th>
+        <th class="r p2">RAM <small>GiB</small></th><th class="r p2">GPU <small>GiB</small></th><th class="r p2">Uptime</th>
+        <th class="p2">Start at boot</th><th class="r">Actions</th>
+      </tr></thead>
+      <tbody>
+        <tr class="bad">
+          <td><input type="checkbox" aria-label="Tick Game stream host"></td>
+          <td><span class="name">Game stream host</span><span class="sub">Remote desktop streaming</span></td>
+          <td class="p2">System service<span class="sub mono">StreamHost</span></td>
+          <td><span class="st st--failed">{i:state-failed}Failed</span><span class="sub">exited with code 1067 at 09:14</span></td>
+          <td class="r p2 muted">—</td><td class="r p2 muted">—</td><td class="r p2 muted">—</td>
+          <td class="p2"><button class="switch" type="button" role="switch" aria-checked="false" aria-label="Start Game stream host at boot"><i></i><span class="small">Off</span></button></td>
+          <td class="act"><div class="btns"><button class="btn btn--sm" type="button" data-dialog="dlg-svc-start" aria-label="Start Game stream host…">{i:play}Start…</button>
+            <div class="menu"><button class="btn btn--sm btn--ghost btn--icon" type="button" aria-label="More actions for Game stream host" aria-expanded="false">{i:more}</button><div class="pop"><button type="button" data-toast="Game stream host is now protected.">{i:lock}Protect</button><button type="button" data-dialog="dlg-svc-unmanage">{i:close}Stop managing…</button></div></div></div></td>
+        </tr>
+        <tr class="sel">
+          <td><input type="checkbox" checked aria-label="Tick Image Studio"></td>
+          <td><span class="name">Image Studio</span><span class="sub">Image generation server</span></td>
+          <td class="p2">System service<span class="sub mono">ImageStudio</span></td>
+          <td><span class="st st--ready">{i:state-ready}Running</span></td>
+          <td class="r p2">2.1</td><td class="r p2">9.4</td><td class="r p2">3 d 2 h</td>
+          <td class="p2"><button class="switch" type="button" role="switch" aria-checked="true" aria-label="Start Image Studio at boot"><i></i><span class="small">On</span></button></td>
+          <td class="act"><div class="btns"><button class="btn btn--sm" type="button" data-dialog="dlg-svc-restart" aria-label="Restart Image Studio…">{i:restart}Restart…</button><button class="btn btn--sm" type="button" data-dialog="dlg-svc-stop" aria-label="Stop Image Studio…">{i:stop}Stop…</button>
+            <div class="menu"><button class="btn btn--sm btn--ghost btn--icon" type="button" aria-label="More actions for Image Studio" aria-expanded="false">{i:more}</button><div class="pop"><button type="button" data-toast="Image Studio is now protected.">{i:lock}Protect</button><button type="button" data-dialog="dlg-svc-unmanage">{i:close}Stop managing…</button></div></div></div></td>
+        </tr>
+        <tr class="sel">
+          <td><input type="checkbox" checked aria-label="Tick Notebook Server"></td>
+          <td><span class="name">Notebook Server</span><span class="sub">Python notebooks</span></td>
+          <td class="p2">System service<span class="sub mono">NotebookSrv</span></td>
+          <td><span class="st st--ready">{i:state-ready}Running</span></td>
+          <td class="r p2">0.8</td><td class="r p2 muted">—</td><td class="r p2">3 d 2 h</td>
+          <td class="p2"><button class="switch" type="button" role="switch" aria-checked="true" aria-label="Start Notebook Server at boot"><i></i><span class="small">On</span></button></td>
+          <td class="act"><div class="btns"><button class="btn btn--sm" type="button" data-dialog="dlg-svc-restart" aria-label="Restart Notebook Server…">{i:restart}Restart…</button><button class="btn btn--sm" type="button" data-dialog="dlg-svc-stop" aria-label="Stop Notebook Server…">{i:stop}Stop…</button>
+            <div class="menu"><button class="btn btn--sm btn--ghost btn--icon" type="button" aria-label="More actions for Notebook Server" aria-expanded="false">{i:more}</button><div class="pop"><button type="button" data-toast="Notebook Server is now protected.">{i:lock}Protect</button><button type="button" data-dialog="dlg-svc-unmanage">{i:close}Stop managing…</button></div></div></div></td>
+        </tr>
+        <tr>
+          <td><input type="checkbox" disabled aria-label="Backup agent is protected and cannot be ticked" aria-describedby="why-protected"></td>
+          <td><span class="name">Backup agent</span> <span class="tag">{i:lock}&nbsp;Protected</span><span class="sub">Nightly file backup</span></td>
+          <td class="p2">System service<span class="sub mono">BkAgent</span></td>
+          <td><span class="st st--ready">{i:state-ready}Running</span></td>
+          <td class="r p2">3.8</td><td class="r p2 muted">—</td><td class="r p2">12 d 0 h</td>
+          <td class="p2"><span class="small muted" id="why-fixed">Fixed · set by policy</span></td>
+          <td class="act"><div class="btns"><button class="btn btn--sm" type="button" data-dialog="dlg-svc-protected" aria-label="Restart Backup agent…">{i:restart}Restart…</button><button class="btn btn--sm" type="button" data-dialog="dlg-svc-protected" aria-label="Stop Backup agent…">{i:stop}Stop…</button>
+            <div class="menu"><button class="btn btn--sm btn--ghost btn--icon" type="button" aria-label="More actions for Backup agent" aria-expanded="false">{i:more}</button><div class="pop"><button type="button" data-dialog="dlg-svc-unprotect">{i:lock}Unprotect…</button><button type="button" data-dialog="dlg-svc-unmanage">{i:close}Stop managing…</button></div></div></div></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="cf">
+    <span id="why-protected">Protected services are left out of group actions: stop or restart them on their own row, which asks for the name. A dash: not measured.</span>
+    <div class="pager"><span>1–4 of 4</span><label>Rows <select class="input" aria-label="Rows per page"><option>25</option><option>10</option><option>50</option></select></label></div>
+  </div>
+</section>

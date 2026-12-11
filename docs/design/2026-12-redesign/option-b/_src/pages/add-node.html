@@ -1,0 +1,109 @@
+<div class="page">
+  <div class="pagehead">
+    <div class="t"><h1>Add a node</h1><p>Name the machine, run one command on it, then approve it here. The whole enrolment stays on this screen.</p></div>
+    <div class="btns"><a class="btn btn--ghost" href="operate.html">Back to nodes</a></div>
+  </div>
+
+  <div class="callout callout--info" style="margin-bottom:16px">{i:lock}<div class="ct">Adding a node needs admin login</div>
+    <div class="cb why">This master has admin login on, so you can continue. When it is off (no <code>MirbadLLM__AdminPassword</code>), this page says so here before step 1 and the Add node buttons show the same reason, so nobody fills in the form first.</div></div>
+
+  <div class="flow">
+    <nav class="panel" aria-label="Steps">
+      <ol class="steps">
+        <li class="done"><b>Details</b><span>node-d · token 1 hour</span></li>
+        <li class="done"><b>Join command</b><span>Linux · token at a prompt</span></li>
+        <li class="done"><b>Wait for the agent</b><span>enrolled 14:00, 6 min ago</span></li>
+        <li class="cur"><b>Approve</b><span>check the facts, then approve</span></li>
+      </ol>
+      <div class="pf">Done steps stay open to read. Going back to Details withdraws the token and makes a new one.</div>
+    </nav>
+
+    <section class="stack" aria-label="Steps in detail">
+      <section class="panel">
+        <div class="ph"><h2>1 · Details</h2><span class="note">done</span><div class="btns"><button class="btn btn--sm btn--ghost">{i:edit}Change</button></div></div>
+        <div class="pb">
+          <div class="fields">
+            <div class="field"><label for="n-id">Node id</label><input class="input mono" id="n-id" value="node-d" readonly><span class="hint">Lower-case letters, digits and hyphens, for example <code>pc-office</code>. It cannot change later.</span></div>
+            <div class="field"><label for="n-dn">Display name (optional)</label><input class="input" id="n-dn" value="lab PC" readonly></div>
+            <div class="field"><label for="n-tl">Token lifetime</label><select class="input" id="n-tl" disabled><option>10 minutes</option><option>30 minutes</option><option selected>1 hour</option><option>4 hours</option><option>24 hours</option></select></div>
+          </div>
+          <div class="caps-sm" style="margin:12px 0 6px">How the id is checked as you type</div>
+          <div class="fields">
+            <div class="field"><input class="input mono is-invalid" value="node-b" aria-label="Example: taken id"><span class="err">{i:state-failed}A node with this id is already enrolled. To give node-b a new key, open it and use Re-pair.</span></div>
+            <div class="field"><input class="input mono is-invalid" value="Lab_PC" aria-label="Example: bad characters"><span class="err">{i:state-failed}Use 1–40 lower-case letters, digits and hyphens, starting with a letter or digit.</span></div>
+            <div class="field"><input class="input mono is-invalid" value="old-laptop" aria-label="Example: revoked id"><span class="err">{i:state-failed}This id belonged to a revoked node and cannot be used again.</span></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="ph"><h2>2 · Join command</h2><span class="note">run on node-d as an administrator</span></div>
+        <div class="pb stack" style="gap:12px">
+          <div class="row">
+            <div class="seg" role="group" aria-label="Operating system" data-seg="os"><button aria-pressed="true" data-pane="linux">Linux (systemd)</button><button aria-pressed="false" data-pane="win">Windows</button><button aria-pressed="false" data-pane="mac">macOS</button></div>
+            <div class="seg" role="group" aria-label="Token delivery" data-seg="tok"><button aria-pressed="true" data-pane="prompt">Paste the token at a prompt</button><button aria-pressed="false" data-pane="inline">Token in the command</button></div>
+          </div>
+          <p class="small muted" style="margin:0" data-pane-of="tok" data-value="prompt">The token never lands in the shell history. Recommended.</p>
+          <p class="small" style="margin:0;color:var(--ss-busy)" data-pane-of="tok" data-value="inline" hidden>The token is saved in the shell history of node-d until it expires. Use this only for scripted installs.</p>
+          <div class="codebox" data-pane-of="os" data-value="linux"><pre class="log">curl -fsSL https://192.0.2.10:8080/agent/install-agent.sh -o install-agent.sh
+sudo bash install-agent.sh join --enroll https://192.0.2.10:8080/enroll --ca-hash sha256:9e1b…77fa</pre><button class="btn btn--sm" data-copy>{i:copy}Copy</button></div>
+          <div class="codebox" data-pane-of="os" data-value="win" hidden><pre class="log">irm https://192.0.2.10:8080/agent/install-agent.ps1 -OutFile install-agent.ps1
+.\install-agent.ps1 -Join -Enroll https://192.0.2.10:8080/enroll -CaHash sha256:9e1b…77fa</pre><button class="btn btn--sm" data-copy>{i:copy}Copy</button></div>
+          <div class="codebox" data-pane-of="os" data-value="mac" hidden><pre class="log">curl -fsSL https://192.0.2.10:8080/agent/install-agent.sh -o install-agent.sh
+sudo bash install-agent.sh join --enroll https://192.0.2.10:8080/enroll --ca-hash sha256:9e1b…77fa</pre><button class="btn btn--sm" data-copy>{i:copy}Copy</button></div>
+          <div class="secret">Join token · jt_8Hc…(hidden after you leave this page)…pQ2 <button class="btn btn--sm" data-copy style="margin-left:auto">{i:copy}Copy token</button></div>
+          <dl class="kv kv--2 small">
+            <dt>Node uid</dt><dd class="mono">a3f0b7c2-1e44-4d8a-9b61-70c5e2d9f310</dd><dt>Enroll URL</dt><dd class="mono">https://192.0.2.10:8080/enroll</dd>
+            <dt>CA hash</dt><dd class="mono">sha256:9e1b4c…d2077fa</dd><dt>Agent</dt><dd class="mono">linux-x64 · 0.9.4+a81e0d4 · sha256:2c7d…e019</dd>
+            <dt>Expires</dt><dd>2026-12-10 14:54 UTC <span class="muted">(in 48 min; unused after enrolment)</span></dd>
+          </dl>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="ph"><h2>3 · Wait for the agent</h2><span class="note">checked every 2 s</span><div class="btns"><button class="btn btn--sm" disabled>{i:refresh}Check now</button><button class="btn btn--sm btn--danger" disabled>Withdraw token</button></div></div>
+        <div class="pb"><div class="callout callout--ok">{i:state-ready}<div class="ct">node-d enrolled at 14:00 from 192.0.2.41</div><div class="cb why">The token is used up. Closing this page does not cancel anything; node-d stays in the Nodes list as Pending approval.</div></div></div>
+      </section>
+
+      <section class="panel" style="border:1px solid var(--ss-accent)">
+        <div class="ph"><h2>4 · Approve node-d</h2><span class="note">the approval pins this key; later connections must use it</span></div>
+        <div class="pb stack" style="gap:12px">
+          <p style="margin:0">Check that these facts match the machine you ran the command on. If anything is unexpected, reject it: the request and its key are deleted.</p>
+          <dl class="kv kv--2">
+            <dt>Node</dt><dd class="mono">node-d · lab PC</dd><dt>Request from</dt><dd class="mono">192.0.2.41</dd>
+            <dt>Agent address</dt><dd class="mono">https://192.0.2.41:9443</dd><dt>OS · arch</dt><dd>Ubuntu 24.04 LTS · x64</dd>
+            <dt>GPUs</dt><dd>1 × NVIDIA GeForce RTX 5060 Ti 16 GiB</dd><dt>Agent version</dt><dd class="mono">0.9.4+a81e0d4 (same as this master)</dd>
+            <dt>Enrolled</dt><dd>2026-12-10 14:00 (6 min ago)</dd><dt>Key fingerprint</dt><dd class="mono">SHA256:7Qm1x0bV…Rk2c2Lw</dd>
+          </dl>
+        </div>
+        <div class="savebar"><span class="muted small">After approval the master connects within 5 s and node-d shows its GPUs and memory.</span><div class="btns"><button class="btn btn--danger">Reject…</button><button class="btn btn--primary">{i:check}Approve node-d</button></div></div>
+      </section>
+    </section>
+
+    <aside class="result stack">
+      <section class="panel">
+        <div class="ph"><h2>Progress</h2></div>
+        <div class="pb"><ul class="timeline">
+          <li class="ok">{i:state-ready}<span>Join token created for node-d</span><span class="t">13:54</span></li>
+          <li class="ok">{i:state-ready}<span>Agent downloaded on 192.0.2.41</span><span class="t">13:59</span></li>
+          <li class="ok">{i:state-ready}<span>Enrolled, key received</span><span class="t">14:00</span></li>
+          <li class="run">{i:clock}<span>Waiting for your approval</span><span class="t">now</span></li>
+          <li class="wait">{i:server}<span>Master connects, GPUs reported</span><span class="t">next</span></li>
+        </ul></div>
+      </section>
+      <section class="panel">
+        <div class="ph"><h2>Result</h2></div>
+        <div class="pb stack" style="gap:8px">
+          <p class="small muted" style="margin:0">Appears here after approval:</p>
+          <div class="callout callout--ok">{i:state-ready}<div class="ct">node-d is approved</div><div class="cb why">The master connects to it now. Next: place a model on it.</div><div class="btns"><a class="btn btn--sm" href="model-new.html">Add a model</a></div></div>
+        </div>
+      </section>
+      <section class="panel">
+        <div class="ph"><h2>If the token expires</h2></div>
+        <div class="pb"><div class="callout callout--warn">{i:clock}<div class="ct">The join token for node-d expired at 14:54</div><div class="cb why">The agent did not connect within 1 hour. Nothing was enrolled. Make a new token and run the new command; the id stays node-d.</div><div class="btns"><button class="btn btn--sm btn--primary">Create a new token</button></div></div></div>
+      </section>
+    </aside>
+  </div>
+
+  <div class="annos" style="margin-top:16px"><p class="anno"><b>WHY</b> Today this is a three-step dialog (AddNodeDialog.razor) whose expired state says "Close this dialog and add the node again" with no button (AddNodeDialog.razor:92), and whose login requirement appears only after the dialog opens (Nodes.razor:20-22, AddNodeDialog.razor:26-32). The id error pointed at a "⋯ menu" the detail page does not have (AddNodeDialog.razor:270). Here the flow is one page with the plan, the progress and the result, the expired state offers a new token, and approval shows every pending fact (PendingNodeFacts).</p></div>
+</div>

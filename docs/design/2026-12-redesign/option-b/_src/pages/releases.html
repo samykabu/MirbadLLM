@@ -1,0 +1,61 @@
+<style>
+/* releases: day column beside a guide line, PR cards with kind groups */
+.rel-day { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 16px; position: relative; }
+.rel-day + .rel-day { margin-top: 16px; }
+.rel-date { font: 600 13px var(--ss-font-mono); text-align: right; padding-top: 12px; }
+.rel-date span { display: block; font: 400 11px var(--ss-font-mono); color: var(--ss-text-muted); }
+.rel-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 12px; border-left: 1px solid var(--ss-border); padding-left: 16px; }
+.kind { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; }
+.k-add { background: var(--ss-ready); } .k-fix { background: var(--ss-cat-2); } .k-chg { background: var(--ss-accent); }
+.rel-card ul { margin: 4px 0 0; padding-left: 18px; font-size: 13px; }
+@media (max-width: 640px) { .rel-day { grid-template-columns: minmax(0, 1fr); } .rel-date { text-align: left; } .rel-cards { grid-template-columns: minmax(0, 1fr); border-left: 0; padding-left: 0; } }
+</style>
+<div class="page">
+  <div class="pagehead">
+    <div class="t"><h1>Releases</h1><p>What changed in each merged pull request, newest first. "What's new" shows the latest of these once after an update.</p></div>
+    <div class="btns">
+      <div class="seg" role="group" aria-label="Kind of change"><button aria-pressed="true">All · 42</button><button>Added · 15</button><button>Fixed · 18</button><button>Changed · 9</button></div>
+    </div>
+  </div>
+
+  <div class="callout callout--info" style="margin-bottom:16px">{i:info}<div class="ct">This master runs MirbadLLM v1.0.0 (build 964f43a), deployed 2026-12-10 09:12</div>
+    <div class="cb why">node-b runs agent 0.9.2 and can be updated from this build. Changes marked "Not deployed yet" are merged but not in the running build.</div>
+    <div class="btns"><a class="btn btn--sm" href="operate.html">Agent updates</a></div></div>
+
+  <section class="rel-day">
+    <div class="rel-date">10 Dec<span>2026</span></div>
+    <div class="rel-cards">
+      <article class="panel rel-card"><div class="ph"><h3><a href="#" onclick="return false">Capture suite settings as typed and grade fenced JSON answers{i:arrow-right}<span class="sr"> (opens GitHub in a new tab)</span></a></h3></div>
+        <div class="pb"><div class="row small muted" style="gap:8px"><span class="mono">#74 · 3d285e2 · 08:40</span><span class="badge badge--ready" style="height:20px">{i:state-ready}Running</span></div>
+          <div class="caps-sm" style="margin-top:8px"><span class="kind k-add"></span>Added</div><ul><li>Suite settings keep the context windows and repetitions you typed.</li></ul>
+          <div class="caps-sm" style="margin-top:8px"><span class="kind k-fix"></span>Fixed</div><ul><li>Answers wrapped in a fenced JSON block are graded as JSON.</li></ul></div></article>
+      <article class="panel rel-card"><div class="ph"><h3><a href="#" onclick="return false">Document benchmark UI/UX issues{i:arrow-right}<span class="sr"> (opens GitHub in a new tab)</span></a></h3></div>
+        <div class="pb"><div class="row small muted" style="gap:8px"><span class="mono">#75 · 964f43a · 11:02</span><span class="badge badge--idle" style="height:20px">{i:clock}Not deployed yet</span></div>
+          <div class="caps-sm" style="margin-top:8px"><span class="kind k-chg"></span>Changed</div><ul><li>Docs only: a review of the benchmark pages.</li></ul></div></article>
+    </div>
+  </section>
+
+  <section class="rel-day">
+    <div class="rel-date">9 Dec<span>2026</span></div>
+    <div class="rel-cards">
+      <article class="panel rel-card"><div class="ph"><h3><a href="#" onclick="return false">Save scenario suites and compare model answers with benchmark throughput{i:arrow-right}<span class="sr"> (opens GitHub in a new tab)</span></a></h3></div>
+        <div class="pb"><div class="row small muted" style="gap:8px"><span class="mono">#73 · 03e80b9 · 16:20</span><span class="badge badge--ready" style="height:20px">{i:state-ready}Running</span></div>
+          <div class="caps-sm" style="margin-top:8px"><span class="kind k-add"></span>Added</div><ul><li>Save scenarios and settings as a suite and run it again.</li><li>Evidence Board compares outputs side by side.</li></ul>
+          <div class="caps-sm" style="margin-top:8px"><span class="kind k-chg"></span>Changed</div><ul><li>Job runner checks serving impact before queueing.</li></ul></div></article>
+      <article class="panel rel-card"><div class="ph"><h3><a href="#" onclick="return false">Add Basalt runtime for Windows and DGX Spark{i:arrow-right}<span class="sr"> (opens GitHub in a new tab)</span></a></h3></div>
+        <div class="pb"><div class="row small muted" style="gap:8px"><span class="mono">#72 · 8bb0ec1 · 10:05</span><span class="badge badge--ready" style="height:20px">{i:state-ready}Running</span></div>
+          <div class="caps-sm" style="margin-top:8px"><span class="kind k-add"></span>Added</div><ul><li>Basalt serves a .basalt pack on one Blackwell GPU.</li></ul>
+          <div class="caps-sm" style="margin-top:8px"><span class="kind k-fix"></span>Fixed</div><ul><li>Runtime picker lists only runtimes the node reports.</li></ul></div></article>
+      <article class="panel rel-card"><div class="ph"><h3><a href="#" onclick="return false">Advertise image cleanup on unified-memory agents{i:arrow-right}<span class="sr"> (opens GitHub in a new tab)</span></a></h3></div>
+        <div class="pb"><div class="row small muted" style="gap:8px"><span class="mono">#71 · ff46e7e · 08:31</span><span class="badge badge--ready" style="height:20px">{i:state-ready}Running</span></div>
+          <div class="caps-sm" style="margin-top:8px"><span class="kind k-fix"></span>Fixed</div><ul><li>Deleting a model cleans its container image on node-a too.</li></ul></div></article>
+    </div>
+  </section>
+
+  <div class="statesgrid" style="margin-top:16px">
+    <div class="panel pb"><span class="statelabel">Empty build</span><div class="empty" style="padding:16px">{i:archive}<h3>No release notes in this build</h3><p>This build was made without its change log. The running version is still shown above.</p></div></div>
+    <div class="panel pb"><span class="statelabel">Filter matches nothing</span><div class="empty" style="padding:16px">{i:search}<h3>No changes in this category</h3><p>Choose All to see every change.</p></div></div>
+  </div>
+
+  <div class="annos" style="margin-top:16px"><p class="anno"><b>WHY</b> Releases was in the rail, the version link and What's New at once (MainLayout.razor:113-125, WhatsNew); it now lives in Operate and the Help menu. Pull request links opened a new tab without saying so (Releases.razor:47, ReleaseSummary.razor:25); the link now carries an arrow and screen-reader text. The running-build banner ties releases to the agent update that node-b needs.</p></div>
+</div>

@@ -1,0 +1,17 @@
+<!-- page: Findings | - | - | doc | -->
+<div class="doc">
+  <h1>Findings: how option C answers the review</h1>
+  <p class="muted">One row for each of the {{COUNT}} ids in <a href="../../../reports/2026-12-10-ui-ux-issues.html">the review of 2026-12-10</a>:
+    13 cross-cutting findings, 142 findings by area and 27 functional defects, with the review's own ids and text.
+    <b>{{FIXED}}</b> are fixed by the design and shown on the linked screen. <b>{{PARTLY}}</b> are fixed in part, with the open part stated.
+    <b>{{REASON}}</b> are not a matter of screen design (for example a server-side fix); the row gives the reason and what the design assumes.
+    A functional defect is shown in its corrected behaviour; the code change it needs is in <a href="changes.md">changes.md</a>.</p>
+  <div class="card"><div class="cb cb--flush">
+    <table class="tbl">
+      <thead><tr><th>Id</th><th style="width:11%">Screen · severity</th><th style="width:34%">Review finding</th><th style="width:16%">Status · option C screen</th><th>How it is resolved</th></tr></thead>
+      <tbody>
+{{ROWS}}
+      </tbody>
+    </table>
+  </div></div>
+</div>

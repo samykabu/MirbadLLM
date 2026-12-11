@@ -1,0 +1,106 @@
+<!-- page: Tokens | access | tokens | app | -->
+<style>
+/* tokens: on a phone the row actions stack, so Delete stays in view (layout only) */
+@media (max-width: 700px) { .tk-tbl td.act { white-space: normal; } .tk-tbl td.act .btns { flex-wrap: wrap; } }
+</style>
+<div class="page">
+  <div class="pagehead">
+    <h1>Tokens</h1>
+    <span class="stamp" data-pane-of="st" data-value="normal">2 saved · times in UTC</span><span class="stamp" data-pane-of="st" data-value="empty" hidden>none saved</span>
+    <div class="aid"><b>Review aid · state</b>
+      <div class="seg" data-seg="st" role="group" aria-label="Screen state"><button data-pane="normal" aria-pressed="true">Normal</button><button data-pane="empty">No tokens</button></div></div>
+    <div class="btns"><button class="btn btn--primary" type="button" data-dialog="dlg-token">{i:lock}Add token…</button></div>
+  </div>
+
+  <div class="g g--fill">
+    <section class="card s8" aria-label="Saved tokens" data-pane-of="st" data-value="normal">
+      <div class="ch"><h2>Saved tokens</h2><span class="note">credentials for outside services, picked by name</span></div>
+      <div class="cb cb--flush tbl-wrap">
+        <table class="tbl tk-tbl">
+          <thead><tr><th>Name</th><th class="p2">Token</th><th>Used by</th><th class="p2">Updated <small>UTC</small></th><th class="r">Actions</th></tr></thead>
+          <tbody>
+            <tr><td><span class="name">hf-personal</span></td><td class="p2 mono small">…k3Qz</td>
+              <td class="small"><span class="st st--busy">{i:download}1 download running</span><span class="sub">owner/Example-Vision-12B-GGUF on <a href="node.html#t-operations">node-b</a>, 3.2 of 7.6 GB</span><span class="sub">1 model: <a href="model-settings.html#g-server">example-8b</a>, secret variable HF_TOKEN</span></td>
+              <td class="p2">4 Dec 10:32</td>
+              <td class="act"><div class="btns"><button class="btn btn--sm" type="button" data-dialog="dlg-token" aria-label="Edit hf-personal…">{i:edit}Edit…</button><button class="btn btn--sm btn--danger" type="button" data-dialog="dlg-deltoken" aria-label="Delete hf-personal…">{i:trash}Delete…</button></div></td></tr>
+            <tr><td><span class="name">ngc-team</span></td><td class="p2 mono small">…9fA1</td>
+              <td class="small"><span class="st st--idle">{i:state-stopped}Not in use</span><span class="sub">no model names it and no download runs with it</span></td>
+              <td class="p2">19 Nov 15:07</td>
+              <td class="act"><div class="btns"><button class="btn btn--sm" type="button" data-dialog="dlg-token" aria-label="Edit ngc-team…">{i:edit}Edit…</button><button class="btn btn--sm btn--danger" type="button" data-dialog="dlg-deltoken" aria-label="Delete ngc-team…">{i:trash}Delete…</button></div></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="cf"><span>Values are encrypted on the master and never shown again. The list keeps the last four characters.</span></div>
+    </section>
+    <section class="card s8" aria-label="No tokens" data-pane-of="st" data-value="empty" hidden>
+      <div class="cb"><div class="empty">{i:lock}<h3>No tokens yet</h3>
+        <p>Public repos download without one. Add a Hugging Face token here to download gated or private repos.</p>
+        <div class="btns"><button class="btn" type="button" data-dialog="dlg-token">{i:lock}Add token…</button><a class="btn" href="model-new.html">Add model</a></div></div></div>
+    </section>
+
+    <section class="card s4" aria-label="Where a token is picked">
+      <div class="ch"><h2>Where a token is picked</h2></div>
+      <div class="cb"><dl class="kv">
+        <dt>Download</dt><dd>Model files from a gated or private repo: <a href="model-new.html">Add model</a>, <a href="install.html">Install from recipe</a>.</dd>
+        <dt>Move</dt><dd>Moving a model to another node downloads its files there.</dd>
+        <dt>Restore</dt><dd>Checkpoints downloaded by a restore: <a href="restore.html#rs-file">Restore, step 1</a>.</dd>
+        <dt>Secrets</dt><dd>A model's secret variables take their value from a saved token: <a href="model-settings.html#g-server">model settings</a>.</dd>
+      </dl></div>
+      <div class="cf"><span>A form keeps which token was picked, never its value. The value is read on the master when the request is sent.</span></div>
+    </section>
+  </div>
+
+  <div class="annos">
+    <p class="anno"><b>FROM B</b> B's Tokens kept the product's table and added a "Used by" column. Here the table and the list of places a token is picked share one row; Add and Edit stay a dialog. New against the product: the Used by column, a delete dialog that lists what depends on the token, a required value when adding, a form that keeps what was typed when the save is refused, and focus that returns to the row that was edited.</p>
+    <p class="anno"><b>FIXES</b> AC-03 and D-22 a refused save keeps the pasted value in the box (dialog state Name taken). AC-04 Used by on every row, and Delete lists the running download and the model that depend on the token before it asks. AC-05 after Save the focus returns to the Edit button of that row, also after a rename; after Add it lands on the new row. XC-09 one dialog component; state as icon and word; one date format with UTC in the column head.</p>
+  </div>
+</div>
+
+<dialog class="dlg" id="dlg-token" aria-labelledby="dlg-token-t">
+  <header><h2 id="dlg-token-t" data-pane-of="tk" data-value="add novalue taken">Add a token</h2><h2 data-pane-of="tk" data-value="edit gone" hidden>Edit hf-personal</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+  <div class="db">
+    <div class="aid"><b>Review aid · form</b><div class="seg" data-seg="tk" role="group" aria-label="Form state"><button data-pane="add" aria-pressed="true">Add</button><button data-pane="novalue">No value</button><button data-pane="taken">Name taken</button><button data-pane="edit">Edit</button><button data-pane="gone">Deleted meanwhile</button></div></div>
+    <div class="callout callout--bad" data-pane-of="tk" data-value="gone" hidden>{i:state-failed}<div class="ct">hf-personal was deleted meanwhile</div><div class="cb why">Another admin deleted it while this form was open, so there is nothing to change. What you typed is still in the boxes: Save as a new token keeps it.</div></div>
+    <div class="fields" style="--n:1">
+      <div class="field"><label for="tk-name">Name</label>
+        <input class="input" id="tk-name" value="hf-team" placeholder="e.g. hf-personal" autocomplete="off" data-pane-of="tk" data-value="add novalue"><input class="input is-invalid" aria-label="Name" value="hf-personal" data-pane-of="tk" data-value="taken" hidden><input class="input" aria-label="Name" value="hf-personal" data-pane-of="tk" data-value="edit gone" hidden>
+        <span class="hint" data-pane-of="tk" data-value="add novalue edit gone">What you pick it by elsewhere, so name the account or the purpose.</span>
+        <span class="err" data-pane-of="tk" data-value="taken" hidden>{i:state-failed}A token named hf-personal exists. Pick another name, or edit that token.</span></div>
+      <div class="field"><label for="tk-val">Token</label>
+        <input class="input" type="password" id="tk-val" value="hf_SAMPLE-not-a-real-token" placeholder="hf_…" autocomplete="off" spellcheck="false" data-pane-of="tk" data-value="add taken gone"><input class="input is-invalid" type="password" aria-label="Token" placeholder="hf_…" data-pane-of="tk" data-value="novalue" hidden><input class="input" type="password" aria-label="Token" placeholder="Saved · …k3Qz" data-pane-of="tk" data-value="edit" hidden>
+        <span class="hint" data-pane-of="tk" data-value="add">Pasted once; only its last four characters are shown after this.</span>
+        <span class="hint" data-pane-of="tk" data-value="taken gone" hidden>Still here: a refused save keeps what you pasted until you close the dialog.</span>
+        <span class="err" data-pane-of="tk" data-value="novalue" hidden>{i:state-failed}Paste the token: a new token needs a value.</span>
+        <span class="hint" data-pane-of="tk" data-value="edit" hidden>Leave empty to keep the current value.</span></div>
+    </div>
+  </div>
+  <footer>
+    <span class="left" data-pane-of="tk" data-value="add edit gone">Encrypted on the master.</span>
+    <span class="why-off left" id="why-tk-novalue" data-pane-of="tk" data-value="novalue" hidden>Save is off: the token box is empty.</span>
+    <span class="why-off left" id="why-tk-taken" data-pane-of="tk" data-value="taken" hidden>Save is off: the name is in use.</span>
+    <button class="btn" data-close>Cancel</button>
+    <button class="btn btn--primary" type="button" data-pane-of="tk" data-value="add" data-toast="Token hf-team saved (…oken). It is in the list and in every token picker.">{i:lock}Save token</button>
+    <button class="btn btn--primary" type="button" disabled aria-describedby="why-tk-novalue" data-pane-of="tk" data-value="novalue" hidden>{i:lock}Save token</button>
+    <button class="btn btn--primary" type="button" disabled aria-describedby="why-tk-taken" data-pane-of="tk" data-value="taken" hidden>{i:lock}Save token</button>
+    <button class="btn btn--primary" type="button" data-pane-of="tk" data-value="edit" hidden data-toast="hf-personal saved; its value was kept. Focus is back on its Edit button.">{i:lock}Save changes</button>
+    <button class="btn btn--primary" type="button" data-pane-of="tk" data-value="gone" hidden data-toast="Saved as a new token: hf-personal (…oken).">{i:lock}Save as a new token</button>
+  </footer>
+</dialog>
+
+<dialog class="dlg" id="dlg-deltoken" aria-labelledby="dlg-deltoken-t">
+  <header><h2 id="dlg-deltoken-t" data-pane-of="dt" data-value="used">Delete hf-personal?</h2><h2 data-pane-of="dt" data-value="unused" hidden>Delete ngc-team?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+  <div class="db">
+    <div class="aid"><b>Review aid · token</b><div class="seg" data-seg="dt" role="group" aria-label="Which token"><button data-pane="used" aria-pressed="true">In use</button><button data-pane="unused">Not in use</button></div></div>
+    <p>The value is taken off this master. It cannot be read back; to use it again, paste it into a new token.</p>
+    <div class="callout callout--warn" data-pane-of="dt" data-value="used">{i:warning}<div class="ct">2 things use hf-personal</div>
+      <div class="cb"><ul>
+        <li>The download of owner/Example-Vision-12B-GGUF on node-b (3.2 of 7.6 GB) keeps going: it already holds the value.</li>
+        <li><a href="model-settings.html#g-server">example-8b</a> names it for the secret variable HF_TOKEN. It keeps running; its next start fails until another token is chosen there.</li>
+        <li>New downloads, moves and restores have to pick another token.</li>
+      </ul></div></div>
+    <p class="muted small" data-pane-of="dt" data-value="unused" hidden>No model names ngc-team and no download runs with it, so nothing else changes.</p>
+  </div>
+  <footer><button class="btn" data-close>Keep the token</button>
+    <button class="btn btn--confirm-danger" type="button" data-pane-of="dt" data-value="used" data-toast="hf-personal deleted. example-8b needs another token for HF_TOKEN before its next start." data-toast-kind="warn">Delete token</button>
+    <button class="btn btn--confirm-danger" type="button" data-pane-of="dt" data-value="unused" hidden data-toast="ngc-team deleted.">Delete token</button></footer>
+</dialog>

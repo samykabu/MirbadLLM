@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MirbadLLM redesign: options A, B and C</title>
+<style>
+  :root { --page:#15181b; --panel:#1e2226; --line:#2d3237; --text:#eeefec; --muted:#9aa3aa; --amber:#f2a900; --amber-ink:#15181b; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--page); color:var(--text); font:15px/1.5 system-ui,"Segoe UI",sans-serif; }
+  header { padding:18px 24px 10px; }
+  h1 { font-size:1.35rem; margin:0 0 4px; }
+  h2 { font-size:1.05rem; margin:0 0 6px; }
+  p { margin:0 0 8px; }
+  a { color:var(--amber); }
+  .muted { color:var(--muted); }
+  .wip { background:#2e1c10; color:#fb923c; border-radius:4px; padding:1px 7px; font-size:.8rem; }
+  .cards { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:14px; padding:0 24px 14px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:14px 16px; }
+  .card ul { margin:6px 0 0; padding-left:18px; }
+  .bar { position:sticky; top:0; z-index:5; background:var(--page); border-block:1px solid var(--line); padding:10px 24px; display:flex; flex-wrap:wrap; gap:10px 16px; align-items:center; }
+  select, button, textarea { font:inherit; color:var(--text); background:var(--panel); border:1px solid #6e7880; border-radius:6px; padding:6px 10px; }
+  button { cursor:pointer; }
+  button[aria-pressed=true], button.primary { background:var(--amber); color:var(--amber-ink); border-color:var(--amber); font-weight:600; }
+  label { display:inline-flex; gap:6px; align-items:center; }
+  .view { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:10px; padding:12px 16px; }
+  .view.only-a, .view.only-b, .view.only-c { grid-template-columns:1fr; padding:12px 24px; }
+  .view.only-a .pane:not(.pane-a), .view.only-b .pane:not(.pane-b), .view.only-c .pane:not(.pane-c) { display:none; }
+  .empty { position:absolute; inset:0; display:grid; place-items:center; padding:20px; text-align:center; background:var(--panel); color:var(--muted); }
+  .pane { min-width:0; }
+  .pane h3 { margin:0 0 6px; font-size:.95rem; display:flex; gap:10px; align-items:baseline; flex-wrap:wrap; }
+  .frame { position:relative; border:1px solid var(--line); border-radius:8px; overflow:hidden; background:#fff; }
+  .frame iframe { position:absolute; top:0; left:0; border:0; transform-origin:0 0; }
+  .feedback { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:14px; padding:6px 24px 14px; }
+  .feedback textarea { width:100%; min-height:130px; resize:vertical; }
+  .decide { padding:0 24px 40px; }
+  .decide textarea { width:100%; min-height:90px; }
+  .choice { display:flex; gap:18px; flex-wrap:wrap; margin:8px 0 12px; }
+  #copied { color:#5fd08e; margin-left:10px; }
+  @media (max-width: 900px) { .cards, .view, .feedback { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>MirbadLLM redesign: three options for the whole console</h1>
+  <p class="muted">10 December 2026. All three keep the identity (graphite and amber, the same fonts and tokens, light and dark) and every function the console has today. A and B differ in how the product is organised; C starts from B and reworks it. Pick one, or parts of several, and write your comments at the bottom. The screens are static prototypes with sample data; nothing here touches the real system.</p>
+</header>
+
+<section class="cards">
+  <div class="card">
+    <h2>Option A: Workbench</h2>
+    <p>Organised around the objects. A left rail with a few groups (Fleet, Models, Benchmarks, Access, System). Each group shows a list on the left and the selected object's full detail on the right, in visible sections. Dense tables, one toolbar for actions, one place for everything about benchmarks. Designed by Codex.</p>
+    <ul>
+      <li>35 screens. <a href="../design/2026-12-redesign/option-a/index.html" target="_blank">Open the prototype on its own</a></li>
+      <li><a href="../design/2026-12-redesign/option-a/coverage.html" target="_blank">Coverage table</a> (1355 rows): where each current function lives</li>
+      <li><a href="../design/2026-12-redesign/option-a/changes.md" target="_blank">Proposed functional fixes</a></li>
+    </ul>
+  </div>
+  <div class="card">
+    <h2>Option B: Console</h2>
+    <p>Organised around what you are doing. Top navigation by goal (Serve, Evaluate, Operate, Access). Each goal opens on the current state and what to do next. Work with steps runs as one guided flow on one screen. A global attention panel and a command palette reach any object from any page. Designed by Claude on the second account.</p>
+    <ul>
+      <li>38 screens. <a href="../design/2026-12-redesign/option-b/index.html" target="_blank">Open the prototype on its own</a></li>
+      <li><a href="../design/2026-12-redesign/option-b/coverage.html" target="_blank">Coverage table</a> (324 rows): where each current function lives</li>
+      <li><a href="../design/2026-12-redesign/option-b/changes.md" target="_blank">Proposed functional fixes</a></li>
+    </ul>
+  </div>
+  <div class="card">
+    <h2>Option C: built on B by Fable 5.2</h2>
+    <p>No concept paragraph found in index.html.</p>
+    <ul>
+      <li>39 screens. <a href="../design/2026-12-redesign/option-c/index.html" target="_blank">Open the prototype on its own</a></li>
+      <li><a href="../design/2026-12-redesign/option-c/coverage.html" target="_blank">Coverage table</a> (999 rows): where each current function lives</li>
+      <li><a href="../design/2026-12-redesign/option-c/changes.md" target="_blank">Proposed functional fixes</a></li>
+      
+    </ul>
+  </div>
+</section>
+
+<div class="bar">
+  <label>Same part of the product in each: <select id="pair"></select></label>
+  <span class="muted">or pick any screen:</span>
+  <label>A <select id="sa"></select></label>
+  <label>B <select id="sb"></select></label>
+  <label>C <select id="sc"></select></label>
+  <span role="group" aria-label="Layout">
+    <button data-mode="both" aria-pressed="true">Side by side</button>
+    <button data-mode="only-a" aria-pressed="false">A full width</button>
+    <button data-mode="only-b" aria-pressed="false">B full width</button>
+    <button data-mode="only-c" aria-pressed="false">C full width</button>
+  </span>
+</div>
+
+<section class="view" id="view">
+  <div class="pane pane-a"><h3>Option A <a id="la" target="_blank" href="#">open in a new tab</a></h3><div class="frame"><iframe id="fa" title="Option A"></iframe></div></div>
+  <div class="pane pane-b"><h3>Option B <a id="lb" target="_blank" href="#">open in a new tab</a></h3><div class="frame"><iframe id="fb" title="Option B"></iframe></div></div>
+  <div class="pane pane-c"><h3>Option C <a id="lc" target="_blank" href="#">open in a new tab</a></h3><div class="frame"><iframe id="fc" title="Option C"></iframe><div class="empty" id="ec" hidden></div></div></div>
+</section>
+
+<section class="feedback">
+  <div><h2>Comments on option A</h2><textarea id="ca" placeholder="What works, what does not, what to change"></textarea></div>
+  <div><h2>Comments on option B</h2><textarea id="cb" placeholder="What works, what does not, what to change"></textarea></div>
+  <div><h2>Comments on option C</h2><textarea id="cc" placeholder="What works, what does not, what to change"></textarea></div>
+</section>
+<section class="decide">
+  <h2>Decision</h2>
+  <div class="choice">
+    <label><input type="radio" name="pick" value="Option A"> Option A</label>
+    <label><input type="radio" name="pick" value="Option B"> Option B</label>
+    <label><input type="radio" name="pick" value="Option C"> Option C</label>
+    <label><input type="radio" name="pick" value="A mix (see notes)"> A mix</label>
+    <label><input type="radio" name="pick" value="Neither (see notes)"> Neither</label>
+  </div>
+  <textarea id="cn" placeholder="Anything else: what to take from each option, what is missing"></textarea>
+  <p style="margin-top:10px"><button class="primary" id="copy">Copy my feedback</button><span id="copied" hidden>Copied. Paste it into the terminal.</span></p>
+  <p class="muted">Your notes are kept in this browser only. "Copy my feedback" puts them on the clipboard as text.</p>
+</section>
+
+<script>
+const A = [{"file": "index.html", "title": "Workbench"}, {"file": "new-model.html", "title": "Add model"}, {"file": "profile.html", "title": "Admin profile"}, {"file": "api-keys.html", "title": "API keys"}, {"file": "backup.html", "title": "Backup"}, {"file": "benchmark-library.html", "title": "Benchmark library"}, {"file": "connect.html", "title": "Connect a client"}, {"file": "evidence-board.html", "title": "Evidence Board"}, {"file": "evidence-running.html", "title": "Evidence Board"}, {"file": "dashboard.html", "title": "Fleet overview"}, {"file": "install-model.html", "title": "Install from recipe"}, {"file": "benchmark-jobs.html", "title": "Job runner"}, {"file": "mcp-setup.html", "title": "MCP setup"}, {"file": "model-benchmark.html", "title": "Model benchmark"}, {"file": "model-overview.html", "title": "Model overview"}, {"file": "model-editor.html", "title": "Model settings"}, {"file": "models.html", "title": "Models"}, {"file": "monitoring.html", "title": "Monitoring"}, {"file": "node-detail.html", "title": "Node detail"}, {"file": "nodes.html", "title": "Nodes"}, {"file": "not-found.html", "title": "Page not found"}, {"file": "chat.html", "title": "Playground"}, {"file": "almanac-settings.html", "title": "Publisher settings"}, {"file": "releases.html", "title": "Releases"}, {"file": "error.html", "title": "Request failed"}, {"file": "restore.html", "title": "Restore"}, {"file": "scenario-reviews.html", "title": "Review outputs"}, {"file": "logs.html", "title": "Runtime logs"}, {"file": "saved-runs.html", "title": "Saved runs"}, {"file": "tokens.html", "title": "Saved tokens"}, {"file": "scenarios.html", "title": "Scenario designer"}, {"file": "services.html", "title": "Services"}, {"file": "login.html", "title": "Sign in"}, {"file": "model-tune.html", "title": "Tune model"}, {"file": "coverage.html", "title": "Coverage register"}], B = [{"file": "index.html", "title": "Option B: Console"}, {"file": "model-new.html", "title": "Add model"}, {"file": "add-node.html", "title": "Add node"}, {"file": "profile.html", "title": "Admin profile"}, {"file": "keys.html", "title": "API keys"}, {"file": "backup.html", "title": "Backups"}, {"file": "access.html", "title": "Connect"}, {"file": "evaluate.html", "title": "Evaluate"}, {"file": "evidence-failed.html", "title": "Evidence Board"}, {"file": "evidence.html", "title": "Evidence Board"}, {"file": "model-benchmark.html", "title": "example-8b"}, {"file": "model-settings.html", "title": "example-8b"}, {"file": "model-tune.html", "title": "example-8b"}, {"file": "model.html", "title": "example-8b"}, {"file": "install.html", "title": "Install from recipe"}, {"file": "mcp.html", "title": "MCP"}, {"file": "serve.html", "title": "Models"}, {"file": "node.html", "title": "node-b"}, {"file": "operate.html", "title": "Nodes"}, {"file": "overview.html", "title": "Overview"}, {"file": "not-found.html", "title": "Page not found"}, {"file": "chat.html", "title": "Playground"}, {"file": "almanac.html", "title": "Publishing"}, {"file": "releases.html", "title": "Releases"}, {"file": "restore.html", "title": "Restore"}, {"file": "benchmark-library.html", "title": "Results library"}, {"file": "reviews.html", "title": "Reviews"}, {"file": "job-runner.html", "title": "Run a suite"}, {"file": "saved-runs.html", "title": "Saved runs"}, {"file": "scenarios.html", "title": "Scenarios"}, {"file": "services.html", "title": "Services"}, {"file": "login.html", "title": "Sign in"}, {"file": "error.html", "title": "Something went wrong"}, {"file": "system-states.html", "title": "System messages"}, {"file": "tokens.html", "title": "Tokens"}, {"file": "model-failed.html", "title": "vision-12b"}, {"file": "model-logs.html", "title": "vision-12b"}, {"file": "coverage.html", "title": "Coverage"}], C = [{"file": "index.html", "title": "Option C: Workbench"}, {"file": "model-new.html", "title": "Add model"}, {"file": "add-node.html", "title": "Add node"}, {"file": "profile.html", "title": "Admin profile"}, {"file": "keys.html", "title": "API keys"}, {"file": "backup.html", "title": "Backups"}, {"file": "access.html", "title": "Connect"}, {"file": "evaluate.html", "title": "Evaluate"}, {"file": "model-benchmark.html", "title": "example-8b-instruct"}, {"file": "model-logs.html", "title": "example-8b-instruct"}, {"file": "model-settings.html", "title": "example-8b-instruct"}, {"file": "model-tune.html", "title": "example-8b-instruct"}, {"file": "model.html", "title": "example-8b-instruct"}, {"file": "model-failed.html", "title": "example-vision-12b"}, {"file": "findings.html", "title": "Findings"}, {"file": "evidence-failed.html", "title": "Game build suite"}, {"file": "install.html", "title": "Install from recipe"}, {"file": "evidence.html", "title": "Invoice suite"}, {"file": "mcp.html", "title": "MCP"}, {"file": "serve.html", "title": "Models"}, {"file": "node.html", "title": "node-b"}, {"file": "operate.html", "title": "Nodes"}, {"file": "overview.html", "title": "Overview"}, {"file": "not-found.html", "title": "Page not found"}, {"file": "chat.html", "title": "Playground"}, {"file": "almanac.html", "title": "Publishing"}, {"file": "releases.html", "title": "Releases"}, {"file": "restore.html", "title": "Restore"}, {"file": "benchmark-library.html", "title": "Results library"}, {"file": "reviews.html", "title": "Reviews"}, {"file": "job-runner.html", "title": "Run a suite"}, {"file": "saved-runs.html", "title": "Saved runs"}, {"file": "scenarios.html", "title": "Scenarios"}, {"file": "services.html", "title": "Services"}, {"file": "login.html", "title": "Sign in"}, {"file": "error.html", "title": "Something went wrong"}, {"file": "system-states.html", "title": "System messages"}, {"file": "tokens.html", "title": "Tokens"}, {"file": "coverage.html", "title": "Coverage"}], PAIRS = [["Concept and sitemap", "index.html", "index.html", "index.html"], ["Home", "dashboard.html", "overview.html", "overview.html"], ["Models", "models.html", "serve.html", "serve.html"], ["One model", "model-overview.html", "model.html", "model.html"], ["Model settings", "model-editor.html", "model-settings.html", "model-settings.html"], ["Add a model", "install-model.html", "install.html", "install.html"], ["Tune", "model-tune.html", "model-tune.html", "model-tune.html"], ["Nodes", "nodes.html", "operate.html", "operate.html"], ["One node", "node-detail.html", "node.html", "node.html"], ["Benchmarks", "benchmark-library.html", "evaluate.html", "evaluate.html"], ["Run a benchmark job", "benchmark-jobs.html", "job-runner.html", "job-runner.html"], ["Failed benchmark job", "evidence-board.html", "evidence-failed.html", "evidence-failed.html"], ["Running benchmark job", "evidence-running.html", "evidence.html", "evidence.html"], ["Scenarios", "scenarios.html", "scenarios.html", "scenarios.html"], ["API keys", "api-keys.html", "keys.html", "keys.html"], ["Backup", "backup.html", "backup.html", "backup.html"], ["Chat", "chat.html", "chat.html", "chat.html"], ["Coverage table", "coverage.html", "coverage.html", "coverage.html"]];
+const base = "../design/2026-12-redesign/";
+const $ = id => document.getElementById(id);
+// Three panes at 1920 would scale a 1440 design to ~0.43; MIN_SCALE keeps text readable and lets the prototype reflow narrower.
+const DESIGN_W = 1440, DESIGN_H = 900, MIN_SCALE = 0.8;
+function fill(sel, items) { sel.innerHTML = items.map(s => `<option value="${s.file}">${s.title}</option>`).join(""); }
+fill($("sa"), A); fill($("sb"), B); fill($("sc"), C);
+$("pair").innerHTML = PAIRS.map((p, i) => `<option value="${i}">${p[0]}</option>`).join("");
+function show(side, file) {
+  const empty = $("e" + side);
+  if (empty) { empty.hidden = !!file; empty.textContent = "Option " + side.toUpperCase() + " has no screen for this part yet. Pick another screen from its list."; }
+  if (!file) { $("f" + side).removeAttribute("src"); $("l" + side).removeAttribute("href"); $("s" + side).value = ""; return; }
+  const url = base + "option-" + side + "/" + file;
+  $("f" + side).src = url; $("l" + side).href = url; $("s" + side).value = file;
+}
+function fit() {
+  for (const side of ["a", "b", "c"]) {
+    const frame = $("f" + side), box = frame.parentElement, w = box.clientWidth;
+    if (!w) continue;
+    const scale = Math.min(1, Math.max(MIN_SCALE, w / DESIGN_W)), width = w / scale;
+    frame.style.width = width + "px"; frame.style.height = DESIGN_H + "px";
+    frame.style.transform = "scale(" + scale + ")";
+    box.style.height = Math.round(DESIGN_H * scale) + "px";
+  }
+}
+$("pair").onchange = e => { const p = PAIRS[e.target.value]; show("a", p[1]); show("b", p[2]); show("c", p[3]); };
+$("sa").onchange = e => show("a", e.target.value);
+$("sb").onchange = e => show("b", e.target.value);
+$("sc").onchange = e => show("c", e.target.value);
+for (const b of document.querySelectorAll("button[data-mode]")) b.onclick = () => {
+  document.querySelectorAll("button[data-mode]").forEach(x => x.setAttribute("aria-pressed", x === b));
+  $("view").className = "view" + (b.dataset.mode === "both" ? "" : " " + b.dataset.mode); fit();
+};
+addEventListener("resize", fit);
+const KEY = "mirbad-redesign-feedback";
+const saved = JSON.parse(localStorage.getItem(KEY) || "{}");
+for (const id of ["ca", "cb", "cc", "cn"]) { $(id).value = saved[id] || ""; $(id).oninput = save; }
+document.querySelectorAll("input[name=pick]").forEach(r => { r.checked = saved.pick === r.value; r.onchange = save; });
+function pick() { const r = document.querySelector("input[name=pick]:checked"); return r ? r.value : ""; }
+function save() { localStorage.setItem(KEY, JSON.stringify({ ca: $("ca").value, cb: $("cb").value, cc: $("cc").value, cn: $("cn").value, pick: pick() })); }
+$("copy").onclick = async () => {
+  const text = "Redesign feedback\nDecision: " + (pick() || "not chosen") + "\n\nOption A:\n" + $("ca").value + "\n\nOption B:\n" + $("cb").value + "\n\nOption C:\n" + $("cc").value + "\n\nNotes:\n" + $("cn").value + "\n";
+  try { await navigator.clipboard.writeText(text); } catch { const t = document.createElement("textarea"); t.value = text; document.body.append(t); t.select(); document.execCommand("copy"); t.remove(); }
+  $("copied").hidden = false;
+};
+show("a", PAIRS.length ? PAIRS[0][1] : A[0].file); show("b", PAIRS.length ? PAIRS[0][2] : B[0].file);
+show("c", PAIRS.length ? PAIRS[0][3] : (C[0] || {}).file); fit();
+</script>
+</body>
+</html>

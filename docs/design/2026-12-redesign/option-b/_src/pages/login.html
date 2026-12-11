@@ -1,0 +1,28 @@
+<style>
+  .auth { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 420px); gap: 32px; justify-content: center; align-content: center; padding: 32px 16px; }
+  .auth .lockup { display: flex; align-items: center; gap: 10px; font: 800 32px/1 var(--ss-font-display); letter-spacing: -0.02em; margin-bottom: 20px; }
+  .auth .lockup img { width: 44px; height: 44px; }
+  .auth .lockup b { color: var(--ss-accent-text); }
+  @media (max-width: 960px) { .auth { grid-template-columns: minmax(0, 420px); } }
+</style>
+<div class="auth">
+  <section class="panel">
+    <div class="pb stack">
+      <div class="lockup"><img src="../../../../src/MirbadLLM.Web/wwwroot/brand/mirbadllm-mark.png" alt=""><span>Mirbad<b>LLM</b></span></div>
+      <h1 style="font-size:var(--ss-fs-300);font-weight:600">Sign in</h1>
+      <form class="stack" style="gap:12px" action="overview.html">
+        <div class="field"><label for="pw">Admin password</label><input class="input" id="pw" type="password" autocomplete="current-password" autofocus required></div>
+        <button class="btn btn--primary" type="submit">Sign in</button>
+      </form>
+      <p class="small muted" style="margin:0">This signs in to the console only. Clients and agents call <span class="mono">/v1</span> and <span class="mono">/mcp</span> with API keys.</p>
+    </div>
+  </section>
+  <section class="stack">
+    <span class="statelabel">Error variants, shown above the password field</span>
+    <div class="callout callout--bad">{i:state-failed}<div class="ct">Wrong password</div><div class="cb why">Try again. After several wrong tries in a row, sign-in pauses for a minute.</div></div>
+    <div class="callout callout--bad">{i:clock}<div class="ct">Too many attempts</div><div class="cb why">Sign-in is paused. Try again in <b class="num">48 s</b>; the button unlocks by itself.</div></div>
+    <div class="callout callout--warn">{i:refresh}<div class="ct">This sign-in form expired</div><div class="cb why">It was open too long. Reload the page and enter the password again.</div><div class="btns"><button class="btn btn--sm">Reload</button></div></div>
+    <div class="callout callout--info">{i:info}<div class="ct">You were signed out because the admin password changed</div><div class="cb why">Sign in with the new password.</div></div>
+    <div class="annos"><p class="anno"><b>WHY</b> Today a wrong password, the rate limit and an expired form all show "Wrong password, or too many attempts" (Login.razor:21, Program.cs:288,312). Each cause now has its own message and next step.</p></div>
+  </section>
+</div>

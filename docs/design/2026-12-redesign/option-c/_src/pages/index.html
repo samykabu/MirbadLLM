@@ -1,0 +1,171 @@
+<!-- page: Option C: Workbench | - | - | doc | -->
+<style>
+  .ix-map { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--c-gap); }
+  .ix-map ul { list-style: none; margin: 0; padding: 0; }
+  .ix-map li { padding: 2px 0; }
+  .ix-map li.in { padding-left: 14px; }
+  .ix-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--c-gap); }
+  .ix-diff td:first-child { width: 22%; font-weight: 600; }
+  .ix-diff td:nth-child(2), .ix-diff td:nth-child(3) { width: 30%; }
+  @media (max-width: 1100px) { .ix-map { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ix-two { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 640px) { .ix-map { grid-template-columns: minmax(0, 1fr); } }
+</style>
+<div class="doc stack" style="gap:var(--ss-sp-4)">
+  <div class="pagehead">
+    <h1>Option C · Workbench</h1>
+    <span class="stamp">built on option B · 2026-12-11</span>
+    <div class="btns"><a class="btn btn--primary" href="overview.html">Open the screens</a><a class="btn" href="coverage.html">Coverage</a><a class="btn" href="findings.html">Findings</a><a class="btn" href="missed.md">missed.md</a><a class="btn" href="changes.md">changes.md</a></div>
+  </div>
+
+  <div class="ix-two">
+    <section class="card" aria-label="Concept">
+      <div class="ch"><h2>Concept</h2></div>
+      <div class="cb">
+        <p>Option C keeps what the owner liked in option B: every screen worked through, the menu at the top with the sub-menu under it, and the forms. It changes how a screen is laid out. Each screen is a workbench: one 12-column grid, rows of cards with the same top edge and the same height, one card anatomy, and the whole screen in one window where the content allows it.</p>
+        <p>Height is saved by using the width, never by folding content away. Tables are dense and carry the unit in the column header. A figure appears once. Loading, empty and error states replace the region they belong to. A model, a node or a job takes the full width under an object bar that holds its name with a switcher, its state, its actions, its tabs and its key facts. Long forms are split into groups that are one click apart, with the name, the change count and the error marker of every group always visible.</p>
+        <p>The identity is unchanged: the <code>--ss-*</code> tokens, Plus Jakarta Sans, Inter and Azeret Mono, graphite and amber, light and dark. <code>theme.css</code> copies the token values from <code>wwwroot/app.css</code>; <code>c.css</code> holds one component per job.</p>
+      </div>
+    </section>
+    <section class="card" aria-label="The rules every screen follows">
+      <div class="ch"><h2>The rules every screen follows</h2></div>
+      <div class="cb">
+        <ul class="stack" style="gap:4px">
+          <li><b>One grid.</b> 12 columns, one 12 px gutter. Cards in a row share top and height; the check script fails a row that does not.</li>
+          <li><b>One card.</b> Title, then state, then a short note, then actions on the right; body; one footer line. The same places on every card.</li>
+          <li><b>One window.</b> The target at 1366×768 is a page as tall as the window. Anything that is not on screen is one click away and its presence is visible (a tab, a section name with its counts, a pager).</li>
+          <li><b>Figures.</b> Label, value with unit, one line of context. Right-aligned tabular digits. A missing value is a dash and the reason is said once.</li>
+          <li><b>State.</b> Icon and word, never colour alone. Failed is never counted as Stopped. One word per state on every screen.</li>
+          <li><b>Failure.</b> What failed, why, and the next action as buttons, open, in the place where the user is.</li>
+          <li><b>Actions.</b> One primary action per view. Disruptive actions ask first and name the consequence. Every action reports its outcome in place. A disabled control says what enables it.</li>
+          <li><b>Navigation.</b> Top menu and sub-menu always on screen, the current place marked in both and written at the right of the sub-menu. Every object named on a screen is a link to it.</li>
+        </ul>
+      </div>
+    </section>
+  </div>
+
+  <section class="card" aria-label="Sitemap">
+    <div class="ch"><h2>Sitemap</h2><span class="note">every screen, same file names as option B</span></div>
+    <div class="cb">
+      <div class="ix-map">
+        <div><h3>{i:dashboard} Overview</h3><ul>
+          <li><a href="overview.html">Fleet now</a></li>
+          <li><a href="system-states.html">System messages</a></li></ul></div>
+        <div><h3>{i:layers} Serve</h3><ul>
+          <li><a href="serve.html">Models</a></li>
+          <li class="in"><a href="model.html">Model · Overview</a></li>
+          <li class="in"><a href="model-failed.html">Model · failed</a></li>
+          <li class="in"><a href="model-settings.html">Model · Settings</a></li>
+          <li class="in"><a href="model-logs.html">Model · Logs</a></li>
+          <li class="in"><a href="model-benchmark.html">Model · Benchmark</a></li>
+          <li class="in"><a href="model-tune.html">Model · Tune</a></li>
+          <li><a href="model-new.html">Add model</a></li>
+          <li><a href="install.html">Install from recipe</a></li>
+          <li><a href="chat.html">Playground</a></li></ul></div>
+        <div><h3>{i:gauge} Evaluate</h3><ul>
+          <li><a href="evaluate.html">Summary</a></li>
+          <li><a href="job-runner.html">Run a suite</a></li>
+          <li><a href="evidence.html">Evidence Board · running job</a></li>
+          <li class="in"><a href="evidence-failed.html">Evidence Board · failed job</a></li>
+          <li><a href="benchmark-library.html">Results library</a></li>
+          <li><a href="scenarios.html">Scenarios</a></li>
+          <li><a href="reviews.html">Reviews</a></li>
+          <li><a href="saved-runs.html">Saved runs</a></li>
+          <li><a href="almanac.html">Publishing</a></li></ul></div>
+        <div><h3>{i:nodes} Operate</h3><ul>
+          <li><a href="operate.html">Nodes</a></li>
+          <li class="in"><a href="node.html">Node · five tabs</a></li>
+          <li><a href="add-node.html">Add node</a></li>
+          <li><a href="services.html">Services</a></li>
+          <li><a href="backup.html">Backups</a></li>
+          <li><a href="restore.html">Restore</a></li>
+          <li><a href="releases.html">Releases</a></li></ul></div>
+        <div><h3>{i:key} Access</h3><ul>
+          <li><a href="access.html">Connect</a></li>
+          <li><a href="keys.html">API keys</a></li>
+          <li><a href="tokens.html">Tokens</a></li>
+          <li><a href="mcp.html">MCP</a></li></ul></div>
+        <div><h3>{i:user} Account and system</h3><ul>
+          <li><a href="profile.html">Admin profile</a></li>
+          <li><a href="login.html">Sign in</a></li>
+          <li><a href="error.html">Error</a></li>
+          <li><a href="not-found.html">Not found</a></li></ul></div>
+      </div>
+    </div>
+    <div class="cf"><span>On every screen: the activity panel (the pulse icon, or the <kbd>.</kbd> key), the command palette (<kbd>Ctrl K</kbd> or <kbd>/</kbd>), the theme switch, and Help › "Show design notes", which prints on each screen what changed from option B and which review ids it resolves. A dashed violet box marked "Review aid" switches a screen between its states; it is not product UI.</span></div>
+  </section>
+
+  <section class="card" id="from-b" aria-label="What changed from option B">
+    <div class="ch"><h2>What changed from option B</h2><span class="note">the main differences, with the screens that show them</span></div>
+    <div class="cb cb--flush">
+      <table class="tbl ix-diff">
+        <thead><tr><th>Subject</th><th>Option B</th><th>Option C</th><th>See</th></tr></thead>
+        <tbody>
+          <tr><td>Page height</td><td class="wrap">At 1366×768 the mean page is 2.05 windows tall. 4 of 36 screens fit the window.</td><td class="wrap">The mean page is 1.01 windows. 34 of 36 screens fit; Overview (1.18), Results library (1.06) and Scenarios (1.04) run over.</td><td class="wrap"><a href="#heights">the measurements</a></td></tr>
+          <tr><td>Loading, empty and error states</td><td class="wrap">Example panels of the other states are stacked under the screen, which is part of its height.</td><td class="wrap">The state replaces the region it belongs to. A dashed violet "Review aid" switch shows each state in place; it is not product UI.</td><td class="wrap"><a href="serve.html">Models</a> · <a href="login.html">Sign in</a></td></tr>
+          <tr><td>Grid and cards</td><td class="wrap">Cards in a row differ in height and top edge on several screens (the owner's remark).</td><td class="wrap">One 12-column grid with one gutter. Cards in a row share top and height. A script checks this on every page, in every state it can press, at three widths.</td><td class="wrap"><a href="overview.html">Overview</a> · <a href="operate.html">Nodes</a></td></tr>
+          <tr><td>Model settings</td><td class="wrap">One page of 5,240 px, 6.8 windows.</td><td class="wrap">Three groups one click apart (Where and what, How it runs, Server and lifecycle), each one window, with every field of the seven runtimes. The tallest state is 1.19 windows.</td><td class="wrap"><a href="model-settings.html">Model settings</a> · <a href="model-new.html">Add model</a></td></tr>
+          <tr><td>Overview</td><td class="wrap">1,922 px.</td><td class="wrap">903 px: a strip of seven figures and six cards. The node scope is a control on one line. Each figure appears once and says what it counts.</td><td class="wrap"><a href="overview.html">Overview</a></td></tr>
+          <tr><td>Models list</td><td class="wrap">1,788 px.</td><td class="wrap">One table in one window, grouped by what needs attention, what runs and what is stopped. A failed model shows its reason and a Fix button in its own row.</td><td class="wrap"><a href="serve.html">Models</a></td></tr>
+          <tr><td>A model</td><td class="wrap">1,395 px; the failed model 1,676 px.</td><td class="wrap">Live figures, configuration, capabilities, last benchmark, tuning and placement in one window. A failed model leads with the reason, six ways to fix it checked against the free memory, and the log lines beside them.</td><td class="wrap"><a href="model.html">Model</a> · <a href="model-failed.html">Failed model</a></td></tr>
+          <tr><td>A job</td><td class="wrap">The Evidence Board is 2,317 px; the failed job 1,406 px.</td><td class="wrap">Every trial of the job in one grid with the chosen trial read under it. A failed job leads with what failed, what came back and what to do next.</td><td class="wrap"><a href="evidence.html">Running job</a> · <a href="evidence-failed.html">Failed job</a> · <a href="job-runner.html">Run a suite</a></td></tr>
+          <tr><td>A node</td><td class="wrap">1,850 px.</td><td class="wrap">Five tabs under the node's bar. The first tab says why the node is Degraded, with the action for each reason, next to the memory a new model can get.</td><td class="wrap"><a href="node.html">Node</a> · <a href="services.html">Services</a></td></tr>
+          <tr><td>Restore</td><td class="wrap">Five steps, with Confirm and Result as steps; 2,078 px.</td><td class="wrap">Four steps. The confirmation is a dialog and the result takes the place of the progress, as the product does it.</td><td class="wrap"><a href="restore.html">Restore</a> · <a href="backup.html">Backups</a></td></tr>
+          <tr><td>Knowing where you are</td><td class="wrap">Top menu with the sub-menu under it.</td><td class="wrap">Kept as it is. Added: the path at the right of the sub-menu, a switcher on the name of a model, node or job, and counts on tabs and sub-menu entries.</td><td class="wrap"><a href="model.html">Model</a> · <a href="keys.html">API keys</a></td></tr>
+          <tr><td>Tables and figures</td><td class="wrap">The Models table has the unit in the cell (Budget 24.0 GiB) or leaves it out (Context 32,768).</td><td class="wrap">The unit sits under the column name, digits are tabular and right-aligned, a missing value is a dash with the reason said once.</td><td class="wrap"><a href="serve.html">Models</a> · <a href="benchmark-library.html">Results library</a></td></tr>
+          <tr><td>Facts checked against the code</td><td class="wrap">Draws some things the product does not have (a restore for archived scenarios, revisions of a published benchmark, a table of start attempts) and leaves out some it has (the stall notice, seven capability tasks, the publication ledger).</td><td class="wrap">Follows the code. 188 items that option B or the function map missed or got wrong are listed with file and line.</td><td class="wrap"><a href="missed.md">missed.md</a> · <a href="changes.md">changes.md</a> · <a href="coverage.html">Coverage</a></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card" id="heights" aria-label="Page height against window height">
+    <div class="ch"><h2>Scrolling: page height against window height</h2><span class="note">measured by script in Chromium, dark theme, default state of each screen</span></div>
+    <div class="cb">
+      <p>{{HEIGHT_SUMMARY}}</p>
+      <p class="muted small">How to read it: 1.00× means the page is exactly as tall as the window, so nothing scrolls. Option B's figures include the panels of loading, empty and error examples that B stacks under most screens; option C shows those states in place through the review aid, so part of the difference comes from there and part from the layout. Screens with the layout "lock" (logs, Playground) are one window by construction and scroll inside their panes. The tallest tab or state of each screen is in <code>_work/heights-c.json</code> as <code>max_state</code>.</p>
+    </div>
+    <div class="cb cb--flush">
+      <table class="tbl">
+        <thead><tr><th rowspan="2">Screen</th><th class="r" colspan="4">1366 × 768</th><th class="r" colspan="3">1920 × 1080</th></tr>
+          <tr><th class="r">C <small>px</small></th><th class="r">C <small>windows</small></th><th class="r">C tallest tab or state <small>windows</small></th><th class="r">B <small>windows</small></th><th class="r">C <small>px</small></th><th class="r">C <small>windows</small></th><th class="r">B <small>windows</small></th></tr></thead>
+        <tbody>
+{{HEIGHTS}}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card" id="checks" aria-label="Checks">
+    <div class="ch"><h2>What was checked, and what was not</h2></div>
+    <div class="cb">
+      <div class="ix-two">
+        <div>
+          <h3 class="h3">Checked</h3>
+          <ul class="stack" style="gap:4px">
+            <li><b>By script, all 39 pages, at 400, 1366 and 1920 px, dark and light</b> (<code>_work/check.py</code>): no page is wider than the window and no card scrolls sideways at 1366 or 1920; no script or console error; every button has a behaviour, or is off with a visible reason; every dialog, drawer and pane a control points to exists; cards in a row have the same top and height; no label, figure, table cell or value is cut off or runs over its neighbour. Last run: 0 problems.</li>
+            <li><b>States.</b> At 1366 and at 400 px in the dark theme the script presses every tab, segmented control and review-aid switch it can reach and repeats the checks in each state. At 1366 it opens every dialog and drawer.</li>
+            <li><b>Links.</b> The build stops on a link to a page or an id that does not exist. Last build: none.</li>
+            <li><b>Contrast</b> (<code>_work/contrast.py</code>): 24,176 text nodes on the 39 pages, both themes, default state at 1366 px. None is under 4.5:1 (3:1 for large text).</li>
+            <li><b>Coverage.</b> Every heading of the function map has rows on the Coverage page (991 rows). Every one of the 182 review ids has a row on the Findings page: 179 fixed, 3 partly (XC-12, MO-18, MO-22).</li>
+            <li><b>Screenshots.</b> Each of the 36 screens was looked at full size at 1366 px. The 1920 and 400 px screenshots were looked at on contact sheets, at reduced size. The three overlaps found there (the MCP tools table, the model charts and the failed model's configuration, all at 400 px) are fixed, and the script now tests for that kind of overlap.</li>
+          </ul>
+        </div>
+        <div>
+          <h3 class="h3">Not checked</h3>
+          <ul class="stack" style="gap:4px">
+            <li>Nobody has used the pages by hand in a browser. The checks ran in Chromium only.</li>
+            <li>A review-aid switch inside a tab that is hidden when the page loads is not pressed by the script. Five such states were measured with separate scripts and are in the table above (Model settings, Add model, Node, Restore, Saved runs). The others were not measured.</li>
+            <li>States other than the default were checked in the dark theme at 1366 and 400 px only. Contrast was measured for the default state only.</li>
+            <li>No screen reader was run and the keyboard order was not walked through.</li>
+            <li>Widths between 400, 1366 and 1920 px were not checked, except the top bar, which was measured every 10 px from 360 to 1,930 px on the Models screen.</li>
+            <li>"Works" means the control does something in this prototype: it opens a dialog, switches a state or shows the outcome message. Nothing is saved and no field validates what is typed.</li>
+            <li>The application was not started. Statements about the product come from reading the code; the ones that could not be settled that way are marked "not verified" in <a href="missed.md">missed.md</a>.</li>
+            <li>Sample figures that no test or document provides are invented and kept consistent between screens. One known leftover: Not found suggests the model by its id, the lists show its served name.</li>
+            <li>At 1920 px several short screens (API keys, Tokens, Admin profile, Error, Not found, Publishing) leave part of a card empty, because cards stretch to the window.</li>
+            <li>At 400 px every screen stacks into one column and stays inside the window, but the phone layout was not designed beyond that.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>

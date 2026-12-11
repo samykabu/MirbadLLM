@@ -1,0 +1,259 @@
+<!-- page: Nodes | operate | nodes | app | -->
+<style>
+/* operate (layout only): node rows hold several lines, so cells start at the top; fixed shares for the wide columns */
+.op-nodes td { vertical-align: top; padding-top: 6px; padding-bottom: 6px; }
+.op-nodes .c-node { width: 15%; } .op-nodes .c-mem { width: 18%; } .op-nodes .c-models { width: 23%; }
+.op-models a { white-space: nowrap; }
+.op-why { display: grid; grid-template-columns: 16px minmax(0, 1fr) max-content; gap: 2px 6px; align-items: start; margin-top: 4px; }
+.op-models { display: grid; grid-template-columns: minmax(0, 1fr) max-content; gap: 3px 10px; align-items: center; }
+.op-mem { display: grid; grid-template-columns: max-content minmax(40px, 1fr) max-content; gap: 3px 8px; align-items: center; }
+</style>
+<div class="page">
+  <div class="pagehead">
+    <h1>Nodes</h1>
+    <span class="stamp" data-pane-of="st" data-value="normal result other nologin">4 nodes · read 3 s ago</span>
+    <span class="stamp" data-pane-of="st" data-value="error" hidden><span class="warn-t">{i:clock}</span> reading from 14:02:11 · 2 min old</span>
+    <div class="aid"><b>Review aid · state</b>
+      <div class="seg" data-seg="st" role="group" aria-label="Screen state">
+        <button data-pane="normal" aria-pressed="true">Normal</button><button data-pane="result">Result</button><button data-pane="other">Other states</button><button data-pane="loading">Loading</button><button data-pane="empty">Empty</button><button data-pane="error">Not read</button><button data-pane="off">No monitoring</button><button data-pane="nologin">Login off</button>
+      </div></div>
+    <div class="btns" data-pane-of="st" data-value="normal result other loading empty error off">
+      <span class="why-off">Needs admin login: on</span>
+      <a class="btn btn--primary" href="add-node.html">{i:plus}Add node</a>
+    </div>
+    <div class="btns" data-pane-of="st" data-value="nologin" hidden>
+      <span class="why-off" id="why-add">Needs admin login: off</span>
+      <button class="btn btn--primary" type="button" disabled aria-describedby="why-add">{i:plus}Add node</button>
+    </div>
+  </div>
+
+  <!-- AFTER AN ACTION: one message, in the tone of the outcome -->
+  <div class="g" data-pane-of="st" data-value="result" hidden>
+    <div class="s9 stack">
+      <div class="callout callout--ok" role="status" data-pane-of="res" data-value="ok">{i:state-ready}<div class="ct">node-d is approved</div><div class="cb why">The master now connects to it. Its GPUs and memory appear in the table within one reading (5 s).</div><div class="btns"><a class="btn btn--sm" href="model-new.html">{i:plus}Add model on node-d</a></div></div>
+      <div class="callout callout--warn" role="status" data-pane-of="res" data-value="partly" hidden>{i:warning}<div class="ct">1 agent update sent, 1 not sent</div><div class="cb why">Sent: node-b. Not sent: node-c has no update helper yet. Update its agent once by hand; the steps are on its page and install the helper.</div><div class="btns"><a class="btn btn--sm" href="node.html">Open node-c</a></div></div>
+      <div class="callout callout--bad" role="alert" data-pane-of="res" data-value="bad" hidden>{i:state-failed}<div class="ct">node-d was not approved: it enrolled again with another key</div><div class="cb why">The approval pins the key you checked. Open the request again, compare the new fingerprint with the one the installer printed, then approve.</div><div class="btns"><button class="btn btn--sm" type="button" data-dialog="dlg-approve">Review node-d…</button></div></div>
+    </div>
+    <div class="s3 row"><div class="aid"><b>Review aid · outcome</b>
+      <div class="seg" data-seg="res" role="group" aria-label="Outcome of the action">
+        <button data-pane="ok" aria-pressed="true">Done</button><button data-pane="partly">Partly</button><button data-pane="bad">Refused</button>
+      </div></div></div>
+  </div>
+
+  <!-- NOT READ: the last reading stays, with its age -->
+  <div class="callout callout--bad" role="alert" data-pane-of="st" data-value="error" hidden>{i:wifi-off}<div class="ct">The nodes were not read: the node registry did not answer within 5 s</div>
+    <div class="cb why">The table shows the reading from 14:02:11. The stamp above gives its age and does not move until a reading succeeds. Actions stay available and are checked by the master when you confirm them.</div>
+    <div class="btns"><button class="btn btn--sm" type="button" data-toast="Reading again… 4 nodes read. The stamp is back to 0 s.">{i:refresh}Read again</button></div></div>
+
+  <!-- LOGIN OFF -->
+  <div class="callout callout--warn" data-pane-of="st" data-value="nologin" hidden>{i:lock}<div class="ct">Admin login is off on this master</div>
+    <div class="cb why">Add node, Re-pair, Revoke and agent updates need a signed-in admin. Set <code>MirbadLLM__AdminPassword</code> and restart MirbadLLM. Approve, Reject, Drain and Rotate certificate still work.</div>
+    <div class="btns"><a class="btn btn--sm" href="profile.html">Admin profile</a></div></div>
+
+  <section class="kpis" aria-label="Fleet state" data-pane-of="st" data-value="normal result other error nologin">
+    <div class="kpi"><span class="k">Nodes</span><span class="v">4</span><span class="d">3 reporting · 1 without a reading</span></div>
+    <div class="kpi"><span class="k">Need you</span><span class="v warn">2</span><span class="d">node-b Degraded · node-d pending</span></div>
+    <div class="kpi"><span class="k">Models placed</span><span class="v">6</span><span class="d">3 Ready · 1 starting · 1 failed · 1 stopped</span></div>
+    <div class="kpi"><span class="k">Host memory free</span><span class="v">99.3<small>GiB</small></span><span class="d">sum of the 3 reporting nodes</span></div>
+    <div class="kpi"><span class="k">GPUs</span><span class="v">4</span><span class="d">GB10 · 2 × RTX 4060 Ti · RTX 5060 Ti</span></div>
+  </section>
+
+  <div class="g g--fill" data-pane-of="st" data-value="normal result other error nologin">
+    <!-- NORMAL -->
+    <section class="card s12" aria-label="Nodes" data-pane-of="st" data-value="normal result error nologin">
+      <div class="tools" aria-label="Agent updates">
+        <span class="h3">Agents</span><span class="badge badge--busy">{i:warning}1 outdated</span>
+        <span class="small">node-b runs 0.9.2, this master is 0.9.4. It can be updated from here.</span>
+        <button class="btn btn--sm" type="button" data-dialog="dlg-update-all">{i:download}Update 1 node…</button>
+        <div class="right"><span>Automatic agent updates: <b>Off</b></span><button class="btn btn--sm" type="button" data-dialog="dlg-auto-update">Turn on…</button></div>
+      </div>
+      <div class="cb cb--flush tbl-wrap">
+        <table class="tbl op-nodes">
+          <thead><tr><th class="c-node">Node <small>system · agent · runtimes it can launch</small></th><th>State and what needs you</th><th class="c-mem p2">Memory <small>GiB a new model can get</small></th><th class="c-models p2">Models <small>state now</small></th><th class="r">Actions</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><a class="name" href="node.html">node-b</a><span class="sub">Windows 11 Pro · x64</span><span class="sub">agent <span class="mono">0.9.2</span></span><span class="sub">llama.cpp · Basalt</span></td>
+              <td><span class="st st--busy">{i:warning}Degraded</span> <span class="small muted">2 reasons · 1 model failed</span>
+                <div class="op-why">
+                  <span class="warn-t">{i:warning}</span><span>Agent outdated: 0.9.2, master 0.9.4</span><button class="btn btn--sm" type="button" data-dialog="dlg-agent-update">Update…</button>
+                  <span class="warn-t">{i:warning}</span><span>Used outside MirbadLLM: GPU 1 13.6, GPU 0 7.4 GiB</span><a href="services.html">Services</a>
+                  <span class="muted">{i:refresh}</span><span>1 operation running: a download</span><a href="node.html#t-operations">Operations</a>
+                </div></td>
+              <td class="p2"><div class="op-mem small">
+                <span class="mono">GPU 0</span><span class="meter"><i style="width:14%"></i><i class="other" style="width:48%"></i></span><b class="num">5.1</b>
+                <span class="mono">GPU 1</span><span class="meter"><i class="other" style="width:85%"></i></span><b class="num warn-t">1.4</b></div>
+                <span class="sub">16.0 each · 1.0 reserve · RAM 27.6 free</span></td>
+              <td class="p2"><div class="op-models">
+                <a href="model.html">example-embed-small</a><span class="st st--ready">{i:state-ready}Ready</span>
+                <a href="model-failed.html">example-vision-12b</a><span class="st st--failed">{i:state-failed}Failed</span></div>
+                <span class="sub">1 Ready of 2 placed · llama.cpp</span></td>
+              <td class="act"><div class="btns"><a class="btn btn--sm" href="node.html">Open</a>
+                <div class="menu"><button class="btn btn--sm btn--ghost btn--icon" type="button" aria-label="More actions for node-b" aria-expanded="false">{i:more}</button><div class="pop"><button type="button" data-dialog="dlg-drain">{i:pause}Drain…</button><button type="button" data-dialog="dlg-rotate">{i:restart}Rotate certificate…</button><button type="button" data-dialog="dlg-repair">{i:key}Re-pair…</button><a href="services.html">{i:server}Services</a><a href="model-new.html">{i:plus}Add model on this node</a><hr><button class="danger-item" type="button" data-dialog="dlg-revoke">{i:trash}Revoke…</button></div></div></div></td>
+            </tr>
+            <tr>
+              <td><span class="name">node-d</span><span class="sub">Ubuntu 24.04 LTS · x64</span><span class="sub">agent <span class="mono">0.9.4</span></span><span class="sub">runtimes: reports after approval</span></td>
+              <td><span class="st st--idle">{i:clock}Pending approval</span>
+                <div class="op-why">
+                  <span class="muted">{i:info}</span><span>Enrolled 6 min ago from <span class="mono">192.0.2.41</span></span><a href="add-node.html">Enrolment</a>
+                </div></td>
+              <td class="p2"><span class="muted">—</span><span class="sub">No GPU reading yet · 1 × RTX 5060 Ti 16.0 enrolled</span></td>
+              <td class="p2"><span class="muted small">None placed. A pending node cannot take a model.</span></td>
+              <td class="act"><div class="btns"><button class="btn btn--sm btn--primary" type="button" data-dialog="dlg-approve">{i:check}Approve…</button>
+                <div class="menu"><button class="btn btn--sm btn--ghost btn--icon" type="button" aria-label="More actions for node-d" aria-expanded="false">{i:more}</button><div class="pop"><a href="add-node.html">{i:terminal}Open its enrolment</a><button type="button" data-dialog="dlg-repair">{i:key}Re-pair…</button><hr><button class="danger-item" type="button" data-dialog="dlg-reject">{i:close}Reject…</button></div></div></div></td>
+            </tr>
+            <tr>
+              <td><a class="name" href="node.html">node-a</a><span class="sub">Ubuntu 24.04 LTS · arm64</span><span class="sub">agent <span class="mono">0.9.4</span> · this master</span><span class="sub">vLLM · SGLang · llama.cpp · NIM · TensorFold · Basalt</span></td>
+              <td><span class="st st--ready">{i:state-ready}Online</span>
+                <div class="op-why"><span class="muted">{i:check}</span><span class="muted">Nothing needs you.</span><span></span></div></td>
+              <td class="p2"><div class="op-mem small">
+                <span class="mono">Unified</span><span class="meter"><i style="width:56%"></i><i class="other" style="width:5%"></i></span><b class="num">38.2</b></div>
+                <span class="sub">46.2 free of 119.7 · 8.0 reserve</span></td>
+              <td class="p2"><div class="op-models">
+                <a href="model.html">example-8b-instruct</a><span class="st st--ready">{i:state-ready}Ready</span>
+                <a href="model.html">example-coder-30b</a><span class="st st--ready">{i:state-ready}Ready</span>
+                <a href="model.html">example-planner-3b</a><span class="st st--busy">{i:state-starting}Starting 1:42</span></div>
+                <span class="sub">2 Ready of 3 placed · vLLM, SGLang</span></td>
+              <td class="act"><div class="btns"><a class="btn btn--sm" href="node.html">Open</a>
+                <div class="menu"><button class="btn btn--sm btn--ghost btn--icon" type="button" aria-label="More actions for node-a" aria-expanded="false">{i:more}</button><div class="pop"><button type="button" data-dialog="dlg-drain">{i:pause}Drain…</button><button type="button" data-dialog="dlg-rotate">{i:restart}Rotate certificate…</button><button type="button" data-dialog="dlg-repair">{i:key}Re-pair…</button><a href="services.html">{i:server}Services</a><a href="model-new.html">{i:plus}Add model on this node</a><hr><button class="danger-item" type="button" data-dialog="dlg-revoke">{i:trash}Revoke…</button></div></div></div></td>
+            </tr>
+            <tr>
+              <td><a class="name" href="node.html">node-c</a><span class="sub">macOS 15.2 · arm64</span><span class="sub">agent <span class="mono">0.9.4</span></span><span class="sub">MLX · llama.cpp</span></td>
+              <td><span class="st st--ready">{i:state-ready}Online</span>
+                <div class="op-why"><span class="muted">{i:check}</span><span class="muted">Nothing needs you.</span><span></span></div></td>
+              <td class="p2"><div class="op-mem small">
+                <span class="mono">Unified</span><span class="meter"><i class="other" style="width:60%"></i></span><b class="num">21.5</b></div>
+                <span class="sub">25.5 free of 64.0 · 4.0 reserve</span></td>
+              <td class="p2"><div class="op-models">
+                <a href="model.html">example-4b-mlx</a><span class="st st--idle">{i:state-stopped}Stopped</span></div>
+                <span class="sub">0 Ready of 1 placed · MLX · starts on request</span></td>
+              <td class="act"><div class="btns"><a class="btn btn--sm" href="node.html">Open</a>
+                <div class="menu"><button class="btn btn--sm btn--ghost btn--icon" type="button" aria-label="More actions for node-c" aria-expanded="false">{i:more}</button><div class="pop"><button type="button" data-dialog="dlg-drain">{i:pause}Drain…</button><button type="button" data-dialog="dlg-rotate">{i:restart}Rotate certificate…</button><button type="button" data-dialog="dlg-repair">{i:key}Re-pair…</button><a href="services.html">{i:server}Services</a><a href="model-new.html">{i:plus}Add model on this node</a><hr><button class="danger-item" type="button" data-dialog="dlg-revoke">{i:trash}Revoke…</button></div></div></div></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="cf">
+        <span>Nodes that need you come first. The figure is free memory minus the reserve.</span><span class="legend"><span><i></i>MirbadLLM models</span><span><i class="sw-other"></i>other programs</span><span><i class="sw-free"></i>free</span></span>
+        <div class="pager"><span>1–4 of 4</span><label>Rows <select class="input" aria-label="Rows per page"><option>25</option><option>10</option><option>50</option></select></label></div>
+      </div>
+    </section>
+
+    <!-- OTHER NODE STATES the source has and the sample fleet does not show -->
+    <section class="card s12" aria-label="Nodes, other states" data-pane-of="st" data-value="other" hidden>
+      <div class="tools" aria-label="Agent updates">
+        <span class="h3">Agents</span><span class="badge badge--ready">{i:state-ready}All on 0.9.4</span>
+        <span class="small">except node-c, which must be updated by hand: it has no update helper yet.</span>
+        <div class="right"><span>Automatic agent updates: <b>On</b></span><button class="btn btn--sm" type="button" data-toast="Automatic agent updates are off.">Turn off</button></div>
+      </div>
+      <div class="cb cb--flush tbl-wrap">
+        <table class="tbl op-nodes">
+          <thead><tr><th class="c-node">Node <small>system · agent · runtimes it can launch</small></th><th>State and what needs you</th><th class="c-mem p2">Memory <small>GiB a new model can get</small></th><th class="c-models p2">Models <small>state now</small></th><th class="r">Actions</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><a class="name" href="node.html">node-c</a><span class="sub">studio Mac · macOS 15.2</span><span class="sub">agent <span class="mono">0.8.0</span></span><span class="sub">MLX · llama.cpp</span></td>
+              <td><span class="st st--failed">{i:state-failed}Incompatible</span>
+                <div class="op-why"><span class="bad-t">{i:warning}</span><span>Agent incompatible: protocol 1, master 2</span><a href="node.html">Update by hand</a></div></td>
+              <td class="p2"><span class="muted">—</span><span class="sub">Unified memory, no reading yet</span></td>
+              <td class="p2"><div class="op-models"><a href="model.html">example-4b-mlx</a><span class="muted small">— no state</span></div><span class="sub">0 Ready of 1 placed</span></td>
+              <td class="act"><div class="btns"><a class="btn btn--sm" href="node.html">Open</a></div></td>
+            </tr>
+            <tr>
+              <td><a class="name" href="node.html">node-b</a><span class="sub">office PC · Windows 11 Pro</span><span class="sub">agent <span class="mono">0.9.4</span></span><span class="sub">llama.cpp · Basalt</span></td>
+              <td><span class="st st--idle">{i:wifi-off}Offline</span> <span class="st st--busy">{i:state-stopping}Draining</span> <span class="small muted">last seen 4 min 05 s ago</span>
+                <div class="op-why">
+                  <span class="bad-t">{i:state-failed}</span><span>Certificate expired on 8 Dec</span><button class="btn btn--sm" type="button" data-dialog="dlg-repair">Re-pair…</button>
+                  <span class="bad-t">{i:warning}</span><span>Certificate rotation failed</span><a href="node.html#t-settings">Certificate</a>
+                </div></td>
+              <td class="p2"><span class="muted">—</span><span class="sub">No GPU reading yet</span></td>
+              <td class="p2"><div class="op-models"><a href="model.html">example-embed-small</a><span class="muted small">— no state</span></div><span class="sub">0 Ready of 1 placed</span></td>
+              <td class="act"><div class="btns"><a class="btn btn--sm" href="node.html">Open</a>
+                <div class="menu"><button class="btn btn--sm btn--ghost btn--icon" type="button" aria-label="More actions for node-b, offline" aria-expanded="false">{i:more}</button><div class="pop"><button type="button" data-dialog="dlg-undrain">{i:play}Undrain…</button><span class="off">{i:restart}Rotate certificate: the node must be reachable</span><button type="button" data-dialog="dlg-repair">{i:key}Re-pair…</button><hr><button class="danger-item" type="button" data-dialog="dlg-revoke">{i:trash}Revoke…</button></div></div></div></td>
+            </tr>
+            <tr>
+              <td><span class="name">node-e</span><span class="sub">no report yet</span></td>
+              <td><span class="st st--idle">{i:clock}Pending approval</span>
+                <div class="op-why"><span class="muted">{i:info}</span><span>Waiting for the agent to enrol with its token</span><a href="add-node.html">Join command</a></div></td>
+              <td class="p2"><span class="muted">—</span><span class="sub">No memory reading yet</span></td>
+              <td class="p2"><span class="muted small">None placed.</span></td>
+              <td class="act"><div class="btns"><span class="why-off" id="why-noenrol">Not enrolled</span><button class="btn btn--sm" type="button" disabled aria-describedby="why-noenrol">{i:check}Approve…</button>
+                <div class="menu"><button class="btn btn--sm btn--ghost btn--icon" type="button" aria-label="More actions for node-e" aria-expanded="false">{i:more}</button><div class="pop"><button class="danger-item" type="button" data-dialog="dlg-reject">{i:close}Reject…</button></div></div></div></td>
+            </tr>
+            <tr>
+              <td><a class="name" href="node.html">node-a</a><span class="sub">Ubuntu 24.04 LTS · arm64</span><span class="sub">agent <span class="mono">0.9.4</span> · this master</span><span class="sub">vLLM · SGLang · llama.cpp · NIM · TensorFold · Basalt</span></td>
+              <td><span class="st st--busy">{i:state-stopping}Draining</span> <a class="st st--busy" href="model-benchmark.html">{i:gauge}Benchmark running</a>
+                <div class="op-why">
+                  <span class="muted">{i:pause}</span><span>Draining: no new starts or placements</span><button class="btn btn--sm" type="button" data-dialog="dlg-undrain">Undrain…</button>
+                  <span class="warn-t">{i:clock}</span><span>Certificate expires in 12 days</span><a href="node.html#t-settings">Certificate</a>
+                </div></td>
+              <td class="p2"><div class="op-mem small"><span class="mono">Unified</span><span class="meter"><i style="width:56%"></i><i class="other" style="width:5%"></i></span><b class="num">38.2</b></div><span class="sub">46.2 free of 119.7 · 8.0 reserve</span></td>
+              <td class="p2"><div class="op-models"><a href="model.html">example-8b-instruct</a><span class="st st--ready">{i:state-ready}Ready</span></div><span class="sub">1 Ready of 1 placed</span></td>
+              <td class="act"><div class="btns"><a class="btn btn--sm" href="node.html">Open</a></div></td>
+            </tr>
+            <tr>
+              <td><a class="name" href="node.html">node-f</a><span class="sub">Ubuntu 24.04 LTS · x64</span><span class="sub">agent <span class="mono">0.9.4</span></span><span class="sub">llama.cpp</span></td>
+              <td><span class="st st--idle">{i:wifi-off}Offline</span> <span class="small muted">last seen —</span>
+                <div class="op-why"><span class="muted">{i:info}</span><span>The master has no live status for this node yet.</span><span></span></div></td>
+              <td class="p2"><span class="muted">—</span><span class="sub">Host RAM, no reading yet (CPU only)</span></td>
+              <td class="p2"><span class="muted small">None placed.</span></td>
+              <td class="act"><div class="btns"><a class="btn btn--sm" href="node.html">Open</a></div></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="cf"><span>Also in the source: "Pending takeover" (another master drove this agent), "Agent from another build: update it" when the protocol still matches, and "Tuning running" in place of "Benchmark running".</span></div>
+    </section>
+  </div>
+
+  <!-- LOADING -->
+  <div class="g g--fill" data-pane-of="st" data-value="loading" hidden>
+    <section class="card s12" aria-label="Nodes, loading" aria-busy="true">
+      <div class="ch"><h2>Nodes</h2><span class="note">Reading nodes…</span></div>
+      <div class="cb"><span class="skel" style="width:40%"></span><span class="skel"></span><span class="skel"></span><span class="skel" style="width:70%"></span><span class="skel"></span></div>
+    </section>
+  </div>
+
+  <!-- EMPTY -->
+  <div class="g g--fill" data-pane-of="st" data-value="empty" hidden>
+    <section class="card s12" aria-label="No nodes">
+      <div class="cb"><div class="empty">{i:nodes}<h3>No nodes yet</h3>
+        <p>A node appears here once its agent has enrolled with this master. This master's own node enrols by itself on first start; add any other machine with Add node. Adding a node needs admin login, which is on.</p>
+        <div class="btns"><a class="btn btn--primary" href="add-node.html">{i:plus}Add node</a></div></div></div>
+    </section>
+  </div>
+
+  <!-- MONITORING OFF -->
+  <div class="g g--fill" data-pane-of="st" data-value="off" hidden>
+    <section class="card s12" aria-label="Node monitoring is not running">
+      <div class="cb"><div class="empty">{i:server}<h3>Node monitoring is not running</h3>
+        <p>This master has no node registry or status cache yet, so there are no nodes to show. Models that already run keep serving. Read again in a moment; if it stays, the master's own log says why it did not start.</p>
+        <div class="btns"><button class="btn" type="button" data-toast="Reading again… node monitoring is still not running." data-toast-kind="warn">{i:refresh}Read again</button><a class="btn" href="overview.html">Go to Overview</a></div></div></div>
+    </section>
+  </div>
+
+  <div class="annos">
+    <p class="anno"><b>FROM B</b> B's four node cards (two columns at 1366, uneven heights, 1,734 px) become one table: every node is a row with the same five columns, so state, memory and models line up down the page and the screen is one window. B's "Do next" list is gone: each item sits on its node's row with its own action. B's agent table becomes one line on top of the node table (the outdated node, Update N nodes, automatic updates); the per-node detail is the "Agent outdated" reason on that node's row. "Update 1 node" and automatic updates now ask first. Runtime chips become a line in the Node cell. B's four state panels under the page are states of the page (review aid), and the aid adds what B did not draw: the result message in three tones, login off, and the node states the source has (Incompatible, Offline, Draining, a running job, an expired certificate, a node that has not enrolled).</p>
+    <p class="anno"><b>FIXES</b> FL-06 each placed model is a link with its state as a word. FL-07 outdated agents are listed on arrival; Update N nodes and automatic updates confirm. FL-08 Approve is one button per pending node; the menu holds Reject. One name: "Re-pair…". FL-09 the result message takes the tone of the outcome (done, partly, refused). FL-16, D-18 the stamp is the age of the reading and does not move when a read fails (the list has the same fault as Node detail). XC-03 every node action asks first. XC-06 Add node and Approve say why they are off. XC-07 nothing is behind a fold. XC-10 Failed is counted apart from Stopped. XC-12 no colour-only state.</p>
+  </div>
+</div>
+
+{inc:node-dialogs}
+{inc:node-pending-dialogs}
+
+<dialog class="dlg" id="dlg-update-all" aria-labelledby="dlg-update-all-t">
+  <header><h2 id="dlg-update-all-t">Update the agent on 1 node?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+  <div class="db">
+    <p>Each agent restarts on this MirbadLLM build (0.9.4). The node disconnects briefly while its agent restarts. Your signed-in session authorizes the updates; each one writes an audit line.</p>
+    <table class="tbl"><thead><tr><th>Node</th><th>Agent now</th><th>Sent?</th></tr></thead>
+      <tbody><tr><td>node-b</td><td class="num">0.9.2</td><td><span class="st st--ready">{i:state-ready}Yes</span></td></tr></tbody></table>
+    <p class="muted small">A node that cannot be updated from here is listed with the reason and skipped: not reachable, an update already running, no update helper yet, or no agent bundle for its system on this master.</p>
+  </div>
+  <footer><button class="btn" data-close>Cancel</button><button class="btn btn--primary" data-toast="1 update sent. Progress shows on node-b › Overview.">Update 1 node</button></footer>
+</dialog>
+<dialog class="dlg" id="dlg-auto-update" aria-labelledby="dlg-auto-update-t">
+  <header><h2 id="dlg-auto-update-t">Turn automatic agent updates on?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+  <div class="db">
+    <p>The master then updates every outdated agent it can reach, one node at a time, without asking. Each node disconnects briefly while its agent restarts. This is a setting of the master: it applies for every admin.</p>
+    <p class="muted small">Now: 1 node would be updated at once (node-b, 0.9.2 → 0.9.4). Turn it off here at any time.</p>
+  </div>
+  <footer><button class="btn" data-close>Keep it off</button><button class="btn btn--primary" data-toast="Automatic agent updates are on. node-b is updating.">Turn on</button></footer>
+</dialog>

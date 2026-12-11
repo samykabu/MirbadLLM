@@ -1,0 +1,649 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game build suite · 9 Dec 13:00 · MirbadLLM (option C)</title>
+<link rel="icon" href="../../../../src/MirbadLLM.Web/wwwroot/brand/favicon.png">
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="c.css">
+<script src="app.js"></script>
+</head>
+
+<body class="app">
+<a class="sr" href="#main">Skip to content</a>
+<header class="topbar">
+  <a class="brand" href="overview.html" aria-label="MirbadLLM, Overview"><img src="../../../../src/MirbadLLM.Web/wwwroot/brand/mirbadllm-mark.png" alt=""><span>Mirbad<b>LLM</b></span></a>
+  <nav class="goals" aria-label="Goals"><a href="overview.html" aria-label="Overview"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span class="lbl">Overview</span></a><a href="serve.html" aria-label="Serve, 1 model failed"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m12 3 9 5-9 5-9-5Z"/><path d="m3 13 9 5 9-5"/></svg><span class="lbl">Serve</span><span class="count bad" title="1 model failed">1</span></a><a href="evaluate.html" aria-current="page" aria-label="Evaluate, 1 job running"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 14l4-4"/><path d="M3.3 17a9 9 0 1 1 17.4 0"/><circle cx="12" cy="14" r="1.5"/></svg><span class="lbl">Evaluate</span><span class="count warn" title="1 job running">1</span></a><a href="operate.html" aria-label="Operate, 2 nodes need you"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="9" y="2" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="16" y="16" width="6" height="6" rx="1"/><path d="M12 8v4M5 16v-2a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v2"/></svg><span class="lbl">Operate</span><span class="count warn" title="2 nodes need you">2</span></a><a href="access.html" aria-label="Access"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.8-9.8M16 7l3 3M18.5 4.5l2 2"/></svg><span class="lbl">Access</span></a></nav>
+  <div class="grow"></div>
+  <div class="readouts" aria-label="Fleet status">
+    <a class="readout" href="serve.html"><span>Ready</span><b>3 / 6</b></a>
+    <a class="readout" href="operate.html"><span>Nodes</span><b>3 / 4</b></a>
+    <span class="readout opt"><span>Gen</span><b>110 tok/s</b></span>
+  </div>
+  <button class="searchbtn" type="button" data-palette aria-label="Search or run a command"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="lbl">Find a model, node or action</span><kbd>Ctrl K</kbd></button>
+  <button class="btn btn--ghost btn--icon actbtn" type="button" data-drawer="activity" aria-label="Activity: 4 need you, 3 running"><svg class="icon icon--lg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg><span class="lbl">4 need you</span><span class="dot bad">4</span></button>
+  <div class="menu">
+    <button class="btn btn--ghost btn--icon" type="button" aria-label="Help" aria-expanded="false"><svg class="icon icon--lg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 4.9.8c0 1.7-2.4 2.2-2.4 3.7M12 17h.01"/></svg></button>
+    <div class="pop" role="menu">
+      <a href="system-states.html#tour"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5Z"/></svg>Take the tour</a>
+      <a href="system-states.html#shortcuts"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg>Keyboard shortcuts <kbd style="margin-left:auto">?</kbd></a>
+      <a href="system-states.html#whatsnew"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4.5M12 8h.01"/></svg>What's new in 0.9.4</a>
+      <a href="releases.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/></svg>Releases</a>
+      <a href="#" data-toast="Opens the documentation site in a new tab"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14M13 5l7 7-7 7"/></svg>Docs and website (opens a new tab)</a>
+      <hr><button type="button" data-notes-toggle><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>Show design notes (review aid)</button>
+    </div>
+  </div>
+  <button class="btn btn--ghost btn--icon" type="button" data-theme-toggle aria-label="Switch light or dark theme"><svg class="icon icon--lg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg></button>
+  <div class="menu">
+    <button class="btn btn--ghost btn--icon acctbtn" type="button" aria-label="Account: admin" aria-expanded="false"><svg class="icon icon--lg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span class="lbl">admin</span></button>
+    <div class="pop" role="menu">
+      <a href="profile.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Admin profile and password</a>
+      <hr><a href="login.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>Sign out</a>
+    </div>
+  </div>
+</header>
+<nav class="subnav" aria-label="Evaluate pages"><a href="evaluate.html">Summary</a><a href="job-runner.html">Run a suite</a><a href="evidence.html" aria-current="page">Evidence Board<span class="count warn" title="1 job running">1</span></a><a href="benchmark-library.html">Results library</a><a href="scenarios.html">Scenarios</a><a href="reviews.html">Reviews</a><a href="saved-runs.html">Saved runs</a><a href="almanac.html">Publishing</a><span class="here" aria-label="You are here">Evaluate / Evidence Board / <b>Game build suite · 9 Dec 13:00</b></span></nav>
+<main id="main">
+<style>
+  /* layout only: panels fill the window under the job bar; trial cells fill their column; column grids */
+  .eb-first { order: -1; }
+  .ef-panel { flex: 1; display: flex; flex-direction: column; gap: var(--c-gap); min-height: 0; } .ef-panel[hidden] { display: none; }
+  .eb-trials { grid-template-rows: auto 1fr; }
+  .eb-cells td { vertical-align: middle; padding-left: 4px; padding-right: 4px; } .eb-cells td:first-child { padding-left: 12px; }
+  .eb-cells .ocard { width: 100%; text-align: left; padding: 4px 8px; } .eb-cells .c-dep { width: 19%; }
+  .eb-three { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+  .eb-out { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; flex: 1; }
+  .eb-out > * { min-width: 0; align-content: start; }
+  .eb-plot { height: 170px; } .eb-nw { white-space: nowrap; }
+  /* phone: each compared result is a block, so the name stays above its figures and nothing scrolls sideways */
+  @media (max-width: 700px) {
+    .eb-nw { white-space: normal; } .eb-cmp thead { display: none; }
+    .eb-cmp tr { display: grid; grid-template-columns: 24px minmax(0, 1fr) minmax(0, 1fr); gap: 2px 12px; padding: 8px 0 0; }
+    .tbl.eb-cmp td, .tbl.eb-cmp td.r { display: block; text-align: left; border-bottom-width: 0; padding: 0; height: auto; } .eb-cmp td .sub { text-align: left; } .eb-cmp td.p2 { display: none; }
+    .eb-cmp td:nth-child(2) { grid-column: 2 / -1; } .eb-cmp td:nth-child(4) { grid-column: 2; } .eb-cmp td:nth-child(5) { grid-column: 3; }
+    .tbl.eb-cmp td.act { grid-column: 1 / -1; border-bottom-width: 1px; padding: 4px 0 10px 36px; } .eb-cmp td[data-l]::before { content: attr(data-l); display: block; }
+  }
+  .eb-fit select { max-width: 100%; min-width: 0; } .eb-fit .mono { overflow-wrap: anywhere; }
+  .ef-what td { vertical-align: top; } .ef-what .c-dep { width: 21%; } .ef-what .c-tr { width: 17%; } .ef-what .c-rs { width: 19%; }
+  @media (max-width: 1100px) { .eb-three, .eb-out { grid-template-columns: minmax(0, 1fr); } }
+</style>
+<div class="page">
+  <div class="aid"><b>Review aid · recovery</b>
+    <div class="seg" data-seg="rc" role="group" aria-label="State of the recovery">
+      <button data-pane="busy">Node busy</button><button data-pane="retrying">Restoring</button><button data-pane="restored">Restored after a retry</button><button class="eb-first" data-pane="needs" aria-pressed="true">Needs recovery</button>
+    </div></div>
+
+  <header class="obar">
+  <div class="o1">
+    <div class="menu"><button class="swbtn" type="button" aria-expanded="false" aria-label="Switch job, now Game build suite, 9 Dec 13:00">Game build suite · 9 Dec 13:00<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg></button><div class="pop sw" role="menu" aria-label="Jobs">
+  <div class="grp">Running · 1</div>
+  <a href="evidence.html" data-id="invoice-1210"><span class="n">Invoice suite · 10 Dec 14:05</span><span class="st st--busy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg>Running</span><span class="m">7 of 15 trials · node-a now, node-c next</span></a>
+  <div class="grp">Needs you · 1</div>
+  <a href="evidence-failed.html" data-id="game-1209" aria-current="true"><span class="n">Game build suite · 9 Dec 13:00</span><span class="st st--failed"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg>Failed</span><span class="m">7 of 15 trials · node-a needs recovery</span></a>
+  <div class="grp">Finished · 21, newest first</div>
+  <a href="evidence.html#p-history" data-id="invoice-1206"><span class="n">Invoice suite · 6 Dec 09:30</span><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Completed</span><span class="m">12 of 12 trials · restored</span></a>
+  <a href="evidence.html#p-history" data-id="baseline-1204"><span class="n">Technical baseline · 4 Dec 18:15</span><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Completed</span><span class="m">baseline only, no trials · restoration not needed</span></a>
+  <a href="evidence.html#p-history" data-id="invoice-1202"><span class="n">Invoice suite · 2 Dec 10:40</span><span class="st st--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>Cancelled</span><span class="m">4 of 12 trials · restored</span></a>
+  <div class="foot"><a class="btn btn--sm" href="evidence.html#p-history"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/></svg>All 23 jobs</a><a class="btn btn--sm btn--primary" href="job-runner.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 4v16l13-8Z"/></svg>Run a suite</a></div>
+</div>
+</div>
+    <span class="id">job 3fa9d210</span>
+    <span class="badge badge--failed"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg>Failed</span>
+    <span class="badge badge--failed" data-pane-of="rc" data-value="needs busy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg>Restoration: Needs recovery</span>
+    <span class="badge badge--busy" data-pane-of="rc" data-value="retrying" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg>Restoration: Restoring</span>
+    <span class="badge badge--ready" data-pane-of="rc" data-value="restored" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Restoration: Restored</span>
+    <span class="stamp">ended 13:52 · ran 52 min</span>
+    <div class="btns">
+      <button class="btn btn--sm btn--primary" data-dialog="dlg-retry-restore" data-pane-of="rc" data-value="needs busy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/></svg>Retry restoration…</button>
+      <button class="btn btn--sm" data-dialog="dlg-rerun"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 4v16l13-8Z"/></svg>Re-run 8 trials…</button>
+    </div>
+  </div>
+  <div class="o2">
+    <div class="tabs" role="tablist" data-tabs data-hash aria-label="Parts of this job">
+      <button role="tab" aria-selected="true" aria-controls="p-failed">What failed <span class="count bad">2</span></button>
+      <button role="tab" aria-selected="false" aria-controls="p-trials">Trials <span class="count warn">7/15</span></button>
+      <button role="tab" aria-selected="false" aria-controls="p-compare">Compare <span class="count">2 of 3</span></button>
+      <button role="tab" aria-selected="false" aria-controls="p-outputs">Outputs <span class="count">7</span></button>
+      <a href="evidence.html#p-history">All jobs <span class="count">23</span></a>
+    </div>
+    <div class="facts">
+      <a class="chip" href="scenarios.html"><i>suite</i><b>Game build suite · 9be7310c</b></a>
+      <span class="chip"><i>plan</i><b>4K, 8K × 3 · no baseline</b></span>
+      <a class="chip" href="operate.html"><i>nodes</i><b>node-a, node-c</b></a>
+    </div>
+  </div>
+</header>
+<dialog class="dlg" id="dlg-retry-restore" aria-labelledby="dlg-retry-restore-t">
+  <header><h2 id="dlg-retry-restore-t">Retry serving restoration on node-a?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
+  <div class="db">
+    <p>The job tries again to put node-a back as it found it. It checks <code>example-planner-3b</code>, starts it with its saved settings when it is not running, and waits up to 300 s for Ready. The two models that already came back are checked, not restarted.</p>
+    <div class="fitcheck ok" data-pane-of="rc" data-value="needs retrying restored"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg><span><b>Fits on node-a now.</b> example-planner-3b needs 10.0 GiB; 38.2 GiB is free after the 8.0 GiB reserve.</span></div>
+    <div class="fitcheck bad" data-pane-of="rc" data-value="busy" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg><span><b>Does not fit on node-a now.</b> example-planner-3b needs 10.0 GiB; 6.3 GiB is free after the 8.0 GiB reserve. A retry now fails the same way. <a href="services.html?node=node-a">Services on node-a</a> shows what holds the memory.</span></div>
+    <dl class="kv"><dt>While it runs</dt><dd>Clients of example-planner-3b keep getting 503 until it is Ready. A job that is running on node-a is not touched.</dd><dt>If it fails again</dt><dd>The job stays at Needs recovery and this button stays. You can also start the model yourself on its page.</dd></dl>
+  </div>
+  <footer><button class="btn" data-close>Not now</button><button class="btn btn--primary" data-toast="Restoration retried on node-a. example-planner-3b is Starting; this page shows Restored when it is Ready.">Retry restoration</button></footer>
+</dialog>
+<dialog class="dlg" id="dlg-rerun" aria-labelledby="dlg-rerun-t">
+  <header><h2 id="dlg-rerun-t">Run the 8 trials that have no result again?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
+  <div class="db">
+    <p>A new job is queued with the same suite revision and settings, for these trials only: <b>4K·2, 4K·3, 8K·1, 8K·2 and 8K·3</b> on <code>example-coder-30b</code> and <b>4K·1, 4K·2 and 4K·3</b> on <code>example-4b-mlx</code>. The 7 results of this job are kept and the new job is listed beside it under All jobs.</p>
+    <div class="fitcheck warn"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span><b>It will wait about 9 min.</b> Invoice suite · 10 Dec 14:05 holds node-a now. node-c is free, but a job takes node-a first. example-planner-3b is not part of these trials; its recovery is a separate step.</span></div>
+  </div>
+  <footer><span class="left">The 8K window stays skipped for example-4b-mlx.</span><button class="btn" data-close>Close</button><button class="btn btn--primary" data-toast="8 trials queued as a new job. It starts when node-a is free.">Queue 8 trials</button></footer>
+</dialog>
+
+
+  <!-- WHAT FAILED -->
+  <div class="ef-panel" id="p-failed" role="tabpanel" aria-label="What failed">
+    <ol class="stepper" aria-label="What the job did, in order">
+      <li class="done"><a href="#f-8b"><b>node-a · example-8b-instruct</b><span>Done 6</span></a></li>
+      <li><a href="#f-coder" aria-current="step"><b>node-a · example-coder-30b</b><span>Failed at 4K·2 · the job stopped here</span></a></li>
+      <li><a href="#f-planner"><b>Restore serving, node-a</b>
+        <span data-pane-of="rc" data-value="needs busy">Needs recovery · 1 model</span><span data-pane-of="rc" data-value="retrying" hidden>Restoring · 1 model</span><span data-pane-of="rc" data-value="restored" hidden>Restored after a retry, 14:38</span></a></li>
+      <li><a href="#f-mlx"><b>node-c · example-4b-mlx</b><span>Not reached</span></a></li>
+    </ol>
+    <div class="g g--fill">
+      <section class="card s8 ef-what" aria-label="Every deployment the job touched or planned">
+        <div class="ch"><h2>What failed and what came back</h2><span class="note">in the order of the plan · ended 13:52</span></div>
+        <div class="cb cb--flush">
+          <div class="tbl-wrap"><table class="tbl" aria-label="Deployments of the job, their trials and their serving restoration">
+            <thead><tr><th class="c-dep">Deployment</th><th class="c-tr">Trials</th><th>What happened</th><th class="c-rs">Serving restoration</th><th class="min" aria-label="Logs"></th></tr></thead>
+            <tbody>
+              <tr id="f-8b"><td><a class="name" href="model.html">example-8b-instruct</a><span class="sub">node-a · vLLM 0.11.2</span></td>
+                <td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Done 6</span></td>
+                <td>Both windows measured, three trials each.</td>
+                <td><span data-pane-of="rc" data-value="needs busy retrying"><span class="st st--busy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg>Settled, not verified</span><span class="sub">Ready since 13:43</span></span><span data-pane-of="rc" data-value="restored" hidden><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Restored</span><span class="sub">checked 14:38</span></span></td>
+                <td class="act"><a class="btn btn--sm" href="model-logs.html">Logs</a></td></tr>
+              <tr id="f-coder" class="bad"><td><a class="name" href="model.html">example-coder-30b</a><span class="sub">node-a · vLLM</span></td>
+                <td><span class="st st--failed"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg>Failed 1</span><span class="sub"><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Done 1</span></span><span class="sub"><span class="st st--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>Not reached 4</span></span></td>
+                <td><b>Trial 4K·2 failed at 13:41: request timed out after 600 s.</b><span class="sub">The job stopped there. 4K·3 and the 8K window (4 trials) were not reached.</span></td>
+                <td><span data-pane-of="rc" data-value="needs busy retrying"><span class="st st--busy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg>Settled, not verified</span><span class="sub">Ready since 13:45</span></span><span data-pane-of="rc" data-value="restored" hidden><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Restored</span><span class="sub">checked 14:38</span></span></td>
+                <td class="act"><a class="btn btn--sm" href="model-logs.html">Logs</a></td></tr>
+              <tr id="f-planner" class="bad"><td><a class="name" href="model.html">example-planner-3b</a><span class="sub">node-a · SGLang · not under test</span></td>
+                <td><span class="muted">no trials</span><span class="sub">paused while the job held node-a</span></td>
+                <td><span data-pane-of="rc" data-value="needs"><b>Started again at 13:47; did not return to Ready within 300 s.</b><span class="sub">Its clients get 503 until it is Ready.</span></span>
+                  <span data-pane-of="rc" data-value="busy" hidden><b>Did not return to Ready within 300 s: node-a has too little free memory.</b><span class="sub">Needs 10.0 GiB; 6.3 GiB free while Invoice suite · 10 Dec 14:05 runs there.</span></span>
+                  <span data-pane-of="rc" data-value="retrying" hidden><b>Retry started 14:36 by you.</b><span class="sub">Starting, 0:48 of up to 5:00. Clients get 503 until it is Ready.</span></span>
+                  <span data-pane-of="rc" data-value="restored" hidden>Did not come back at 13:47. A retry at 14:36 brought it to Ready at 14:38.<span class="sub">It did not serve for 57 min.</span></span></td>
+                <td><span data-pane-of="rc" data-value="needs busy"><span class="st st--failed"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg>Needs recovery</span><span class="sub">since 13:52</span></span>
+                  <span data-pane-of="rc" data-value="retrying" hidden role="status"><span class="st st--busy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg>Restoring</span><span class="sub">0:48 so far</span></span>
+                  <span data-pane-of="rc" data-value="restored" hidden><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Restored</span><span class="sub">Ready 14:38</span></span></td>
+                <td class="act"><a class="btn btn--sm" href="model-logs.html">Logs</a></td></tr>
+              <tr id="f-mlx"><td><a class="name" href="model.html">example-4b-mlx</a><span class="sub">node-c · MLX</span></td>
+                <td><span class="st st--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>Not reached 3</span><span class="sub"><span class="st st--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>Skipped</span> 8K window</span></td>
+                <td>The job stopped on node-a before node-c; this model was never started.<span class="sub">8K is skipped in the plan: unsupported context or insufficient room for output.</span></td>
+                <td><span class="st st--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>Not needed</span><span class="sub">nothing on node-c changed</span></td>
+                <td class="act"></td></tr>
+            </tbody>
+          </table></div>
+        </div>
+        <div class="cf">A deployment that came back is not checked while its node still needs recovery, so it reads Settled, not verified. One you took over during the job reads With the operator. A job that stops between nodes because a restoration did not settle ends Interrupted: "Serving restoration paused the remaining nodes."</div>
+      </section>
+      <section class="card s4" id="recover" aria-labelledby="recover-t">
+        <div class="ch"><h2 id="recover-t">What to do next</h2>
+          <span class="note" data-pane-of="rc" data-value="needs busy retrying">two things are open</span><span class="note" data-pane-of="rc" data-value="restored" hidden>one thing is open</span></div>
+        <div class="cb">
+          <h3 class="h3">1 · Bring serving on node-a back</h3>
+          <div class="stack" data-pane-of="rc" data-value="needs">
+            <div class="fitcheck ok"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg><span><b>It fits now.</b> example-planner-3b needs 10.0 GiB; node-a has 38.2 GiB free. A retry starts it with its saved settings and waits up to 300 s.</span></div>
+            <div class="btns"><button class="btn btn--primary" type="button" data-dialog="dlg-retry-restore"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/></svg>Retry restoration…</button><a class="btn" href="model-logs.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5M9 13h6M9 17h6M9 9h1"/></svg>Logs of example-planner-3b</a></div>
+            <div class="btns"><a class="btn" href="services.html?node=node-a"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.01M7 17.5h.01"/></svg>Services on node-a</a><a class="btn" href="model.html">Start it yourself</a></div>
+          </div>
+          <div class="stack" data-pane-of="rc" data-value="busy" hidden>
+            <div class="fitcheck bad"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg><span><b>node-a is busy.</b> example-planner-3b needs 10.0 GiB; 6.3 GiB is free. Invoice suite · 10 Dec 14:05 holds the rest until about 14:45. A retry now fails the same way.</span></div>
+            <div class="btns"><a class="btn btn--primary" href="services.html?node=node-a"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.01M7 17.5h.01"/></svg>Services on node-a</a><a class="btn" href="evidence.html">Open the job that runs there</a></div>
+            <div class="btns"><button class="btn" type="button" data-dialog="dlg-retry-restore"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/></svg>Retry restoration…</button><a class="btn" href="model-logs.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5M9 13h6M9 17h6M9 9h1"/></svg>Logs of example-planner-3b</a></div>
+          </div>
+          <div class="stack" data-pane-of="rc" data-value="retrying" hidden>
+            <div class="fitcheck warn" role="status" aria-live="polite"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg><span><b>Restoring.</b> example-planner-3b is Starting, 0:48 of up to 5:00. This page shows Restored when it is Ready, or Needs recovery again with the reason.</span></div>
+            <div class="btns"><a class="btn" href="model-logs.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5M9 13h6M9 17h6M9 9h1"/></svg>Follow its logs</a><a class="btn" href="services.html?node=node-a"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.01M7 17.5h.01"/></svg>Services on node-a</a></div>
+          </div>
+          <div class="stack" data-pane-of="rc" data-value="restored" hidden>
+            <div class="fitcheck ok"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg><span><b>Nothing left to do here.</b> node-a serves what it served before the job and all three models were checked at 14:38.</span></div>
+          </div>
+          <h3 class="h3">2 · Get the 8 missing results</h3>
+          <p style="margin:0">example-coder-30b has no result for 4K·2 (failed) and 4 trials after it; example-4b-mlx was not reached (3 trials). Read the log of example-coder-30b around 13:31 to 13:41 first: a second timeout costs another 10 min.</p>
+          <div class="btns"><button class="btn" type="button" data-dialog="dlg-rerun"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 4v16l13-8Z"/></svg>Re-run 8 trials…</button><a class="btn" href="model-logs.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5M9 13h6M9 17h6M9 9h1"/></svg>Logs of example-coder-30b</a></div>
+        </div>
+        <div class="cf">The 7 finished results stay and can be compared and shared as they are.</div>
+      </section>
+    </div>
+  </div>
+
+  <!-- TRIALS -->
+  <div class="ef-panel" id="p-trials" role="tabpanel" aria-label="Trials" hidden>
+  <div class="g g--fill eb-trials">
+    <section class="card s12 eb-cells" aria-label="Trials of every deployment">
+      <div class="ch"><h2>Trials</h2><span class="note">Build a small game · 9be7310c · node-a first, node-c was not reached</span>
+        <div class="btns"><span class="small muted">plan: 2 windows × 3, suite protocol, no baseline · pick a trial to read it</span></div></div>
+      <div class="cb cb--flush">
+        <table class="tbl" data-select aria-label="Trials by deployment, context window and repetition">
+          <thead><tr><th class="c-dep">Deployment</th><th>4K·1</th><th>4K·2</th><th>4K·3</th><th>8K·1</th><th>8K·2</th><th>8K·3</th><th class="r">Median<small>decode tok/s</small></th><th class="p2">Serving restoration</th><th class="p2">Published<small>trials</small></th></tr></thead>
+          <tbody>
+            <tr><td><a class="name" href="model.html">example-8b-instruct</a><span class="sub">node-a · vLLM 0.11.2 · MTP × 1</span></td><td><button type="button" class="ocard" data-row data-show="t-a-4k1" aria-pressed="false" aria-label="4K·1 on example-8b-instruct: Done, 48.1 tokens per second"><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Done</span><span class="num">48.1 tok/s</span></button></td><td><button type="button" class="ocard" data-row data-show="t-a-4k2" aria-pressed="false" aria-label="4K·2 on example-8b-instruct: Done, 47.8 tokens per second"><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Done</span><span class="num">47.8 tok/s</span></button></td><td><button type="button" class="ocard" data-row data-show="t-a-4k3" aria-pressed="false" aria-label="4K·3 on example-8b-instruct: Done, 47.6 tokens per second"><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Done</span><span class="num">47.6 tok/s</span></button></td><td><button type="button" class="ocard" data-row data-show="t-a-8k1" aria-pressed="false" aria-label="8K·1 on example-8b-instruct: Done, 47.3 tokens per second"><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Done</span><span class="num">47.3 tok/s</span></button></td><td><button type="button" class="ocard" data-row data-show="t-a-8k2" aria-pressed="false" aria-label="8K·2 on example-8b-instruct: Done, 47.0 tokens per second"><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Done</span><span class="num">47.0 tok/s</span></button></td><td><button type="button" class="ocard" data-row data-show="t-a-8k3" aria-pressed="false" aria-label="8K·3 on example-8b-instruct: Done, 46.8 tokens per second"><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Done</span><span class="num">46.8 tok/s</span></button></td><td class="r"><b class="num">47.5</b><span class="sub">4K 47.8 · 8K 47.0</span></td><td class="p2"><span data-pane-of="rc" data-value="needs busy retrying"><span class="st st--busy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg>Settled, not verified</span><span class="sub">Ready since 13:43</span></span><span data-pane-of="rc" data-value="restored" hidden><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Restored</span><span class="sub">checked 14:38</span></span></td><td class="p2"><span class="muted">none</span></td></tr>
+            <tr class="bad"><td><a class="name" href="model.html">example-coder-30b</a><span class="sub">node-a · vLLM · no speculation</span></td><td><button type="button" class="ocard" data-row data-show="t-b-4k1" aria-pressed="false" aria-label="4K·1 on example-coder-30b: Done, 37.9 tokens per second"><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Done</span><span class="num">37.9 tok/s</span></button></td><td><button type="button" class="ocard" data-row data-show="t-b-4k2" aria-pressed="true" aria-label="4K·2 on example-coder-30b: Failed, request timed out"><span class="st st--failed"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg>Failed</span><span>timed out</span></button></td><td><button type="button" class="ocard" data-row data-show="t-b-nr" aria-pressed="false" aria-label="4K·3 on example-coder-30b: Not reached"><span class="st st--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>Not reached</span><span class="muted">4K·3</span></button></td><td><button type="button" class="ocard" data-row data-show="t-b-nr" aria-pressed="false" aria-label="8K·1 on example-coder-30b: Not reached"><span class="st st--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>Not reached</span><span class="muted">8K·1</span></button></td><td><button type="button" class="ocard" data-row data-show="t-b-nr" aria-pressed="false" aria-label="8K·2 on example-coder-30b: Not reached"><span class="st st--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>Not reached</span><span class="muted">8K·2</span></button></td><td><button type="button" class="ocard" data-row data-show="t-b-nr" aria-pressed="false" aria-label="8K·3 on example-coder-30b: Not reached"><span class="st st--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>Not reached</span><span class="muted">8K·3</span></button></td><td class="r"><b class="num">37.9</b><span class="sub">1 trial</span></td><td class="p2"><span data-pane-of="rc" data-value="needs busy retrying"><span class="st st--busy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg>Settled, not verified</span><span class="sub">Ready since 13:45</span></span><span data-pane-of="rc" data-value="restored" hidden><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Restored</span><span class="sub">checked 14:38</span></span></td><td class="p2"><span class="muted">none</span></td></tr>
+            <tr><td><a class="name" href="model.html">example-4b-mlx</a><span class="sub">node-c · MLX · context 8,192</span></td><td><button type="button" class="ocard" data-row data-show="t-c-nr" aria-pressed="false" aria-label="4K·1 on example-4b-mlx: Not reached"><span class="st st--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>Not reached</span><span class="muted">4K·1</span></button></td><td><button type="button" class="ocard" data-row data-show="t-c-nr" aria-pressed="false" aria-label="4K·2 on example-4b-mlx: Not reached"><span class="st st--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>Not reached</span><span class="muted">4K·2</span></button></td><td><button type="button" class="ocard" data-row data-show="t-c-nr" aria-pressed="false" aria-label="4K·3 on example-4b-mlx: Not reached"><span class="st st--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>Not reached</span><span class="muted">4K·3</span></button></td><td colspan="3"><button type="button" class="ocard" data-row data-show="t-c-skip" aria-pressed="false" aria-label="8K window on example-4b-mlx: Skipped"><span class="st st--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>Skipped</span><span>whole 8K window · context is 8,192</span></button></td><td class="r"><span class="muted">—</span></td><td class="p2"><span class="st st--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>Not needed</span><span class="sub">node-c was not reached</span></td><td class="p2"><span class="muted">none</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+    <section class="card s12" aria-label="Selected trial">
+      <div class="cb">
+        <div class="stack" data-detail id="t-a-4k1" hidden>
+          <div class="row row--wrap"><b>4K·1 on example-8b-instruct</b><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Done</span><span class="small muted">Not published here</span><span class="small muted">node-a · vLLM 0.11.2 · MTP × 1</span>
+            <div class="btns"><button class="btn btn--sm" type="button" data-dialog="dlg-share"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>Share this trial…</button><a class="btn btn--sm" href="reviews.html">Review this output</a></div></div>
+          <div class="eb-three">
+            <dl class="kv">
+              <dt>Decode</dt><dd><b class="num">48.1 tok/s</b> · elapsed <span class="num">32.8 s</span></dd>
+              <dt>First token</dt><dd><span class="num">0.19 s</span></dd>
+              <dt>Tokens</dt><dd><span class="num">3,380</span> in · <span class="num">1,580</span> out</dd>
+              <dt>Finish</dt><dd>stop</dd>
+              <dt>Contention</dt><dd>None observed</dd>
+              <dt>Quality</dt><dd>no expected fields · 2 reviewers · playable 4.0, code 3.5</dd>
+              <dt>Window 4K</dt><dd>3 of 3 done · median 47.8 tok/s (47.6–48.1)</dd>
+              <dt>Restoration</dt><dd><span data-pane-of="rc" data-value="needs busy retrying">Settled, not verified: example-8b-instruct is Ready; node-a still needs recovery</span><span data-pane-of="rc" data-value="restored" hidden>Restored: node-a serves what it served before the job</span></dd>
+            </dl>
+            <div class="stack">
+              <h3 class="h3">Prompt <span class="muted">· base prompt, then this trial's input</span></h3>
+              <pre class="log log--wrap" tabindex="0" aria-label="Prompt of this trial">Write a complete browser game in one HTML file: a snake game with keyboard control, a score and a restart key. Return the file only.
+--- brief.md (file, whole, 22 lines) ---</pre>
+              <h3 class="h3">Response</h3>
+              <pre class="log log--wrap" tabindex="0" aria-label="Response of this trial">&lt;!doctype html&gt;
+&lt;html&gt;&lt;head&gt;&lt;title&gt;Snake&lt;/title&gt; … 412 lines, saved as game.html</pre>
+            </div>
+            <div class="tbl-wrap"><table class="tbl" aria-label="Files in this output">
+              <thead><tr><th>File in this output</th><th class="r">Size</th><th class="min" aria-label="Download"></th></tr></thead>
+              <tbody><tr><td class="mono small">game.html</td><td class="r">14.2 KB</td><td class="act"><a class="btn btn--sm" href="#" data-toast="Download started: game.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Download</a></td></tr>
+                <tr><td class="mono small">response.txt</td><td class="r">14.6 KB</td><td class="act"><a class="btn btn--sm" href="#" data-toast="Download started: response.txt"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Download</a></td></tr></tbody>
+            </table></div>
+          </div>
+        </div>
+        <div class="stack" data-detail id="t-a-4k2" hidden>
+          <div class="row row--wrap"><b>4K·2 on example-8b-instruct</b><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Done</span><span class="small muted">Not published here</span><span class="small muted">node-a · vLLM 0.11.2 · MTP × 1</span>
+            <div class="btns"><button class="btn btn--sm" type="button" data-dialog="dlg-share"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>Share this trial…</button><a class="btn btn--sm" href="reviews.html">Review this output</a></div></div>
+          <div class="eb-three">
+            <dl class="kv">
+              <dt>Decode</dt><dd><b class="num">47.8 tok/s</b> · elapsed <span class="num">33.1 s</span></dd>
+              <dt>First token</dt><dd><span class="num">0.19 s</span></dd>
+              <dt>Tokens</dt><dd><span class="num">3,380</span> in · <span class="num">1,580</span> out</dd>
+              <dt>Finish</dt><dd>stop</dd>
+              <dt>Contention</dt><dd>None observed</dd>
+              <dt>Quality</dt><dd>no expected fields · 2 reviewers · playable 4.0, code 3.5</dd>
+              <dt>Window 4K</dt><dd>3 of 3 done · median 47.8 tok/s (47.6–48.1)</dd>
+              <dt>Restoration</dt><dd><span data-pane-of="rc" data-value="needs busy retrying">Settled, not verified: example-8b-instruct is Ready; node-a still needs recovery</span><span data-pane-of="rc" data-value="restored" hidden>Restored: node-a serves what it served before the job</span></dd>
+            </dl>
+            <div class="stack">
+              <h3 class="h3">Prompt <span class="muted">· base prompt, then this trial's input</span></h3>
+              <pre class="log log--wrap" tabindex="0" aria-label="Prompt of this trial">Write a complete browser game in one HTML file: a snake game with keyboard control, a score and a restart key. Return the file only.
+--- brief.md (file, whole, 22 lines) ---</pre>
+              <h3 class="h3">Response</h3>
+              <pre class="log log--wrap" tabindex="0" aria-label="Response of this trial">&lt;!doctype html&gt;
+&lt;html&gt;&lt;head&gt;&lt;title&gt;Snake&lt;/title&gt; … 412 lines, saved as game.html</pre>
+            </div>
+            <div class="tbl-wrap"><table class="tbl" aria-label="Files in this output">
+              <thead><tr><th>File in this output</th><th class="r">Size</th><th class="min" aria-label="Download"></th></tr></thead>
+              <tbody><tr><td class="mono small">game.html</td><td class="r">14.2 KB</td><td class="act"><a class="btn btn--sm" href="#" data-toast="Download started: game.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Download</a></td></tr>
+                <tr><td class="mono small">response.txt</td><td class="r">14.6 KB</td><td class="act"><a class="btn btn--sm" href="#" data-toast="Download started: response.txt"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Download</a></td></tr></tbody>
+            </table></div>
+          </div>
+        </div>
+        <div class="stack" data-detail id="t-a-4k3" hidden>
+          <div class="row row--wrap"><b>4K·3 on example-8b-instruct</b><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Done</span><span class="small muted">Not published here</span><span class="small muted">node-a · vLLM 0.11.2 · MTP × 1</span>
+            <div class="btns"><button class="btn btn--sm" type="button" data-dialog="dlg-share"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>Share this trial…</button><a class="btn btn--sm" href="reviews.html">Review this output</a></div></div>
+          <div class="eb-three">
+            <dl class="kv">
+              <dt>Decode</dt><dd><b class="num">47.6 tok/s</b> · elapsed <span class="num">33.2 s</span></dd>
+              <dt>First token</dt><dd><span class="num">0.2 s</span></dd>
+              <dt>Tokens</dt><dd><span class="num">3,380</span> in · <span class="num">1,580</span> out</dd>
+              <dt>Finish</dt><dd>stop</dd>
+              <dt>Contention</dt><dd>None observed</dd>
+              <dt>Quality</dt><dd>no expected fields · 2 reviewers · playable 4.0, code 3.5</dd>
+              <dt>Window 4K</dt><dd>3 of 3 done · median 47.8 tok/s (47.6–48.1)</dd>
+              <dt>Restoration</dt><dd><span data-pane-of="rc" data-value="needs busy retrying">Settled, not verified: example-8b-instruct is Ready; node-a still needs recovery</span><span data-pane-of="rc" data-value="restored" hidden>Restored: node-a serves what it served before the job</span></dd>
+            </dl>
+            <div class="stack">
+              <h3 class="h3">Prompt <span class="muted">· base prompt, then this trial's input</span></h3>
+              <pre class="log log--wrap" tabindex="0" aria-label="Prompt of this trial">Write a complete browser game in one HTML file: a snake game with keyboard control, a score and a restart key. Return the file only.
+--- brief.md (file, whole, 22 lines) ---</pre>
+              <h3 class="h3">Response</h3>
+              <pre class="log log--wrap" tabindex="0" aria-label="Response of this trial">&lt;!doctype html&gt;
+&lt;html&gt;&lt;head&gt;&lt;title&gt;Snake&lt;/title&gt; … 412 lines, saved as game.html</pre>
+            </div>
+            <div class="tbl-wrap"><table class="tbl" aria-label="Files in this output">
+              <thead><tr><th>File in this output</th><th class="r">Size</th><th class="min" aria-label="Download"></th></tr></thead>
+              <tbody><tr><td class="mono small">game.html</td><td class="r">14.2 KB</td><td class="act"><a class="btn btn--sm" href="#" data-toast="Download started: game.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Download</a></td></tr>
+                <tr><td class="mono small">response.txt</td><td class="r">14.6 KB</td><td class="act"><a class="btn btn--sm" href="#" data-toast="Download started: response.txt"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Download</a></td></tr></tbody>
+            </table></div>
+          </div>
+        </div>
+        <div class="stack" data-detail id="t-a-8k1" hidden>
+          <div class="row row--wrap"><b>8K·1 on example-8b-instruct</b><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Done</span><span class="small muted">Not published here</span><span class="small muted">node-a · vLLM 0.11.2 · MTP × 1</span>
+            <div class="btns"><button class="btn btn--sm" type="button" data-dialog="dlg-share"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>Share this trial…</button><a class="btn btn--sm" href="reviews.html">Review this output</a></div></div>
+          <div class="eb-three">
+            <dl class="kv">
+              <dt>Decode</dt><dd><b class="num">47.3 tok/s</b> · elapsed <span class="num">33.4 s</span></dd>
+              <dt>First token</dt><dd><span class="num">0.34 s</span></dd>
+              <dt>Tokens</dt><dd><span class="num">7,060</span> in · <span class="num">1,580</span> out</dd>
+              <dt>Finish</dt><dd>stop</dd>
+              <dt>Contention</dt><dd>None observed</dd>
+              <dt>Quality</dt><dd>no expected fields · 2 reviewers · playable 4.0, code 3.5</dd>
+              <dt>Window 8K</dt><dd>3 of 3 done · median 47.0 tok/s (46.8–47.3)</dd>
+              <dt>Restoration</dt><dd><span data-pane-of="rc" data-value="needs busy retrying">Settled, not verified: example-8b-instruct is Ready; node-a still needs recovery</span><span data-pane-of="rc" data-value="restored" hidden>Restored: node-a serves what it served before the job</span></dd>
+            </dl>
+            <div class="stack">
+              <h3 class="h3">Prompt <span class="muted">· base prompt, then this trial's input</span></h3>
+              <pre class="log log--wrap" tabindex="0" aria-label="Prompt of this trial">Write a complete browser game in one HTML file: a snake game with keyboard control, a score and a restart key. Return the file only.
+--- brief.md (file, whole, 22 lines) ---</pre>
+              <h3 class="h3">Response</h3>
+              <pre class="log log--wrap" tabindex="0" aria-label="Response of this trial">&lt;!doctype html&gt;
+&lt;html&gt;&lt;head&gt;&lt;title&gt;Snake&lt;/title&gt; … 412 lines, saved as game.html</pre>
+            </div>
+            <div class="tbl-wrap"><table class="tbl" aria-label="Files in this output">
+              <thead><tr><th>File in this output</th><th class="r">Size</th><th class="min" aria-label="Download"></th></tr></thead>
+              <tbody><tr><td class="mono small">game.html</td><td class="r">14.2 KB</td><td class="act"><a class="btn btn--sm" href="#" data-toast="Download started: game.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Download</a></td></tr>
+                <tr><td class="mono small">response.txt</td><td class="r">14.6 KB</td><td class="act"><a class="btn btn--sm" href="#" data-toast="Download started: response.txt"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Download</a></td></tr></tbody>
+            </table></div>
+          </div>
+        </div>
+        <div class="stack" data-detail id="t-a-8k2" hidden>
+          <div class="row row--wrap"><b>8K·2 on example-8b-instruct</b><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Done</span><span class="small muted">Not published here</span><span class="small muted">node-a · vLLM 0.11.2 · MTP × 1</span>
+            <div class="btns"><button class="btn btn--sm" type="button" data-dialog="dlg-share"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>Share this trial…</button><a class="btn btn--sm" href="reviews.html">Review this output</a></div></div>
+          <div class="eb-three">
+            <dl class="kv">
+              <dt>Decode</dt><dd><b class="num">47.0 tok/s</b> · elapsed <span class="num">33.6 s</span></dd>
+              <dt>First token</dt><dd><span class="num">0.35 s</span></dd>
+              <dt>Tokens</dt><dd><span class="num">7,060</span> in · <span class="num">1,580</span> out</dd>
+              <dt>Finish</dt><dd>stop</dd>
+              <dt>Contention</dt><dd>None observed</dd>
+              <dt>Quality</dt><dd>no expected fields · 2 reviewers · playable 4.0, code 3.5</dd>
+              <dt>Window 8K</dt><dd>3 of 3 done · median 47.0 tok/s (46.8–47.3)</dd>
+              <dt>Restoration</dt><dd><span data-pane-of="rc" data-value="needs busy retrying">Settled, not verified: example-8b-instruct is Ready; node-a still needs recovery</span><span data-pane-of="rc" data-value="restored" hidden>Restored: node-a serves what it served before the job</span></dd>
+            </dl>
+            <div class="stack">
+              <h3 class="h3">Prompt <span class="muted">· base prompt, then this trial's input</span></h3>
+              <pre class="log log--wrap" tabindex="0" aria-label="Prompt of this trial">Write a complete browser game in one HTML file: a snake game with keyboard control, a score and a restart key. Return the file only.
+--- brief.md (file, whole, 22 lines) ---</pre>
+              <h3 class="h3">Response</h3>
+              <pre class="log log--wrap" tabindex="0" aria-label="Response of this trial">&lt;!doctype html&gt;
+&lt;html&gt;&lt;head&gt;&lt;title&gt;Snake&lt;/title&gt; … 412 lines, saved as game.html</pre>
+            </div>
+            <div class="tbl-wrap"><table class="tbl" aria-label="Files in this output">
+              <thead><tr><th>File in this output</th><th class="r">Size</th><th class="min" aria-label="Download"></th></tr></thead>
+              <tbody><tr><td class="mono small">game.html</td><td class="r">14.2 KB</td><td class="act"><a class="btn btn--sm" href="#" data-toast="Download started: game.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Download</a></td></tr>
+                <tr><td class="mono small">response.txt</td><td class="r">14.6 KB</td><td class="act"><a class="btn btn--sm" href="#" data-toast="Download started: response.txt"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Download</a></td></tr></tbody>
+            </table></div>
+          </div>
+        </div>
+        <div class="stack" data-detail id="t-a-8k3" hidden>
+          <div class="row row--wrap"><b>8K·3 on example-8b-instruct</b><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Done</span><span class="small muted">Not published here</span><span class="small muted">node-a · vLLM 0.11.2 · MTP × 1</span>
+            <div class="btns"><button class="btn btn--sm" type="button" data-dialog="dlg-share"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>Share this trial…</button><a class="btn btn--sm" href="reviews.html">Review this output</a></div></div>
+          <div class="eb-three">
+            <dl class="kv">
+              <dt>Decode</dt><dd><b class="num">46.8 tok/s</b> · elapsed <span class="num">33.8 s</span></dd>
+              <dt>First token</dt><dd><span class="num">0.35 s</span></dd>
+              <dt>Tokens</dt><dd><span class="num">7,060</span> in · <span class="num">1,580</span> out</dd>
+              <dt>Finish</dt><dd>stop</dd>
+              <dt>Contention</dt><dd>None observed</dd>
+              <dt>Quality</dt><dd>no expected fields · 2 reviewers · playable 4.0, code 3.5</dd>
+              <dt>Window 8K</dt><dd>3 of 3 done · median 47.0 tok/s (46.8–47.3)</dd>
+              <dt>Restoration</dt><dd><span data-pane-of="rc" data-value="needs busy retrying">Settled, not verified: example-8b-instruct is Ready; node-a still needs recovery</span><span data-pane-of="rc" data-value="restored" hidden>Restored: node-a serves what it served before the job</span></dd>
+            </dl>
+            <div class="stack">
+              <h3 class="h3">Prompt <span class="muted">· base prompt, then this trial's input</span></h3>
+              <pre class="log log--wrap" tabindex="0" aria-label="Prompt of this trial">Write a complete browser game in one HTML file: a snake game with keyboard control, a score and a restart key. Return the file only.
+--- brief.md (file, whole, 22 lines) ---</pre>
+              <h3 class="h3">Response</h3>
+              <pre class="log log--wrap" tabindex="0" aria-label="Response of this trial">&lt;!doctype html&gt;
+&lt;html&gt;&lt;head&gt;&lt;title&gt;Snake&lt;/title&gt; … 412 lines, saved as game.html</pre>
+            </div>
+            <div class="tbl-wrap"><table class="tbl" aria-label="Files in this output">
+              <thead><tr><th>File in this output</th><th class="r">Size</th><th class="min" aria-label="Download"></th></tr></thead>
+              <tbody><tr><td class="mono small">game.html</td><td class="r">14.2 KB</td><td class="act"><a class="btn btn--sm" href="#" data-toast="Download started: game.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Download</a></td></tr>
+                <tr><td class="mono small">response.txt</td><td class="r">14.6 KB</td><td class="act"><a class="btn btn--sm" href="#" data-toast="Download started: response.txt"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Download</a></td></tr></tbody>
+            </table></div>
+          </div>
+        </div>
+        <div class="stack" data-detail id="t-b-4k1" hidden>
+          <div class="row row--wrap"><b>4K·1 on example-coder-30b</b><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Done</span><span class="small muted">Not published here</span><span class="small muted">node-a · vLLM · no speculation</span>
+            <div class="btns"><button class="btn btn--sm" type="button" data-dialog="dlg-share"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>Share this trial…</button><a class="btn btn--sm" href="reviews.html">Review this output</a></div></div>
+          <div class="eb-three">
+            <dl class="kv">
+              <dt>Decode</dt><dd><b class="num">37.9 tok/s</b> · elapsed <span class="num">58.3 s</span></dd>
+              <dt>First token</dt><dd><span class="num">0.44 s</span></dd>
+              <dt>Tokens</dt><dd><span class="num">3,380</span> in · <span class="num">2,210</span> out</dd>
+              <dt>Finish</dt><dd>stop</dd>
+              <dt>Contention</dt><dd>None observed</dd>
+              <dt>Quality</dt><dd>no expected fields · Awaiting rubric review</dd>
+              <dt>Window 4K</dt><dd>1 of 3 done, 1 failed, 1 not reached · 37.9 tok/s</dd>
+              <dt>Restoration</dt><dd><span data-pane-of="rc" data-value="needs busy retrying">Settled, not verified: example-coder-30b is Ready; node-a still needs recovery</span><span data-pane-of="rc" data-value="restored" hidden>Restored: node-a serves what it served before the job</span></dd>
+            </dl>
+            <div class="stack">
+              <h3 class="h3">Prompt <span class="muted">· base prompt, then this trial's input</span></h3>
+              <pre class="log log--wrap" tabindex="0" aria-label="Prompt of this trial">Write a complete browser game in one HTML file: a snake game with keyboard control, a score and a restart key. Return the file only.
+--- brief.md (file, whole, 22 lines) ---</pre>
+              <h3 class="h3">Response</h3>
+              <pre class="log log--wrap" tabindex="0" aria-label="Response of this trial">&lt;!doctype html&gt;
+&lt;html&gt;&lt;head&gt;&lt;title&gt;Snake&lt;/title&gt; … 412 lines, saved as game.html</pre>
+            </div>
+            <div class="tbl-wrap"><table class="tbl" aria-label="Files in this output">
+              <thead><tr><th>File in this output</th><th class="r">Size</th><th class="min" aria-label="Download"></th></tr></thead>
+              <tbody><tr><td class="mono small">game.html</td><td class="r">14.2 KB</td><td class="act"><a class="btn btn--sm" href="#" data-toast="Download started: game.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Download</a></td></tr>
+                <tr><td class="mono small">response.txt</td><td class="r">14.6 KB</td><td class="act"><a class="btn btn--sm" href="#" data-toast="Download started: response.txt"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Download</a></td></tr></tbody>
+            </table></div>
+          </div>
+        </div>
+        <div class="stack" data-detail id="t-b-4k2">
+          <div class="row row--wrap"><b>4K·2 on example-coder-30b</b><span class="st st--failed"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg>Failed</span><span class="small muted">node-a · vLLM · no speculation</span>
+            <div class="btns"><a class="btn btn--sm" href="model-logs.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5M9 13h6M9 17h6M9 9h1"/></svg>Logs, 13:31 to 13:41</a><button class="btn btn--sm" type="button" data-dialog="dlg-rerun"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 4v16l13-8Z"/></svg>Re-run 8 trials…</button></div></div>
+          <div class="eb-three">
+            <dl class="kv">
+              <dt>Reason</dt><dd class="bad-t">request timed out after 600 s</dd>
+              <dt>When</dt><dd>sent 13:31:02 · given up 13:41:02</dd>
+              <dt>First token</dt><dd>none received</dd>
+              <dt>Tokens</dt><dd><span class="num">3,380</span> in · <span class="num">0</span> out</dd>
+              <dt>Contention</dt><dd>None observed</dd>
+              <dt>Window 4K</dt><dd>1 of 3 done, 1 failed, 1 not reached · 37.9 tok/s</dd>
+              <dt>Restoration</dt><dd><span data-pane-of="rc" data-value="needs busy retrying">Settled, not verified: example-coder-30b is Ready; node-a still needs recovery</span><span data-pane-of="rc" data-value="restored" hidden>Restored: node-a serves what it served before the job</span></dd>
+            </dl>
+            <div class="stack">
+              <h3 class="h3">Prompt</h3>
+              <pre class="log log--wrap" tabindex="0" aria-label="Prompt of this trial">Write a complete browser game in one HTML file: a snake game with keyboard control, a score and a restart key. Return the file only.
+--- brief.md (file, whole, 22 lines) ---</pre>
+              <h3 class="h3">Response</h3>
+              <p class="muted" style="margin:0">No output recorded for this trial.</p>
+            </div>
+            <div class="callout callout--bad"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg><div class="ct">The job stopped at this trial</div><div class="cb why">Not reached: 4K·3 and the 8K window of example-coder-30b, and example-4b-mlx on node-c. Serving restoration started at 13:41. The 7 results before it are kept.</div></div>
+          </div>
+        </div>
+        <div class="stack" data-detail id="t-b-nr" hidden>
+          <div class="row row--wrap"><b>4K·3 and the 8K window on example-coder-30b</b><span class="st st--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>Not reached</span><span class="small muted">4 trials</span>
+            <div class="btns"><button class="btn btn--sm" type="button" data-dialog="dlg-rerun"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 4v16l13-8Z"/></svg>Re-run 8 trials…</button></div></div>
+          <p style="margin:0">The job stopped before these trials: 4K·2 failed at 13:41 and nothing ran after it. They have no timing, no output and no reason of their own. A job that lost its runner says "No live runner: the job was interrupted before this trial."; a trial with no record at all says "No record: the execution ended before this trial."</p>
+        </div>
+        <div class="stack" data-detail id="t-c-nr" hidden>
+          <div class="row row--wrap"><b>4K window on example-4b-mlx</b><span class="st st--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>Not reached</span><span class="small muted">3 trials · node-c</span>
+            <div class="btns"><button class="btn btn--sm" type="button" data-dialog="dlg-rerun"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 4v16l13-8Z"/></svg>Re-run 8 trials…</button></div></div>
+          <p style="margin:0">The job stopped on node-a before node-c: a job takes its nodes in order and goes on only when the node before is settled. example-4b-mlx was never started, so nothing on node-c changed and its serving restoration reads Not needed.</p>
+        </div>
+        <div class="stack" data-detail id="t-c-skip" hidden>
+          <div class="row row--wrap"><b>8K window on example-4b-mlx</b><span class="st st--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>Skipped</span><span class="small muted">counts as one skipped window, not as failed trials</span></div>
+          <p style="margin:0">Skipped: unsupported context or insufficient room for output. example-4b-mlx has a context of 8,192 tokens, so an 8K prompt leaves nothing for the answer. The plan said so before the job started; the 15 trials of this job do not include it, and a re-run does not change it. On this job the window was skipped in the plan; node-c itself was not reached. A whole scenario is skipped for a deployment with "This scenario requires a vision model." or "The latest vision probe failed." and its reason; a deployment that cannot run fails with "Start the model before running a scenario." or "The running configuration differs from the saved model. Reconcile it before a context sweep."</p>
+        </div>
+      </div>
+    </section>
+  </div>
+  </div>
+
+  <!-- COMPARE -->
+  <div class="ef-panel" id="p-compare" role="tabpanel" aria-label="Compare" hidden>
+  <div class="g g--fill">
+    <section class="card s12" aria-label="Compare deployments">
+      <div class="tools eb-fit">
+        <label class="small" for="cmp-sc">Scenario</label><select class="input" id="cmp-sc" style="width:auto"><option>Build a small game · 9be7310c</option></select>
+        <label class="small" for="cmp-w">Window</label><select class="input" id="cmp-w" style="width:auto"><option>4K</option><option>8K</option><option>All windows</option></select>
+        <label class="small" for="cmp-n">Node</label><select class="input" id="cmp-n" style="width:auto"><option>All nodes</option><option>node-a</option><option>node-c</option></select>
+        <label class="small" for="cmp-j">Compare with</label><select class="input" id="cmp-j" style="width:auto"><option>This job only</option><option>Game build suite · 30 Nov 16:20 · example-8b-instruct, example-coder-30b, example-4b-mlx</option></select>
+        <div class="right"><span class="mono">?job=3fa9d210&amp;scenario=9be7310c&amp;window=4096</span><button class="btn btn--sm" type="button" data-copy="evidence?job=3fa9d210&scenario=9be7310c&window=4096"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2"/></svg>Copy link</button></div>
+      </div>
+      <div class="cb">
+        <div class="g">
+          <div class="col s3">
+            <h3 class="h3">Generation speed and first-token delay</h3>
+            <div class="plot eb-plot"><div class="ax"><span>50</span><span>45</span><span>40</span><span>35</span></div>
+              <svg class="chart" viewBox="0 0 300 150" role="img" aria-label="Decode speed against first-token delay at 4K: 1 example-8b-instruct, 2 example-coder-30b from one trial">
+                <line class="gl" x1="0" y1="1" x2="300" y2="1"/><line class="gl" x1="0" y1="50" x2="300" y2="50"/><line class="gl" x1="0" y1="100" x2="300" y2="100"/><line class="gl" x1="0" y1="149" x2="300" y2="149"/>
+                <a href="#p-trials"><circle class="a1 s1" cx="34" cy="22" r="9"/><text x="34" y="26" text-anchor="middle" font-size="10" fill="currentColor">1</text></a>
+                <a href="#p-trials"><circle class="a2 s2" cx="249" cy="121" r="9"/><text x="249" y="125" text-anchor="middle" font-size="10" fill="currentColor">2</text></a>
+              </svg>
+              <div class="xa"><span>0.15 s</span><span>first token</span><span>0.5 s</span></div></div>
+            <p class="small muted" style="margin:0">Numbers are the rows of the table. Row 2 is one trial, not a median.</p>
+          </div>
+          <div class="col s9">
+            <div class="tbl-wrap"><table class="tbl eb-cmp" aria-label="Results of this job that can be compared at 4K">
+              <thead><tr><th class="min">#</th><th>Deployment<small>node, runtime, quantization, speculation</small></th><th class="p2">Job</th><th class="r">First token<small>median · spread</small></th><th class="r">Decode<small>tok/s · spread</small></th><th class="r p2">Elapsed<small>s · spread</small></th><th class="p2">Coverage<small>and contention</small></th><th class="min" aria-label="Inspect"></th></tr></thead>
+              <tbody>
+                <tr><td class="num">1</td><td><span class="eb-nw">example-8b-instruct</span><span class="sub">node-a · vLLM 0.11.2 · bf16 · MTP × 1</span></td><td class="p2"><span class="eb-nw">this job</span><span class="sub">9 Dec 13:00</span></td><td class="r" data-l="First token">0.19 s<span class="sub">n=3 · 0.19–0.20</span></td><td class="r" data-l="Decode tok/s">47.8<span class="sub">n=3 · 47.6–48.1</span></td><td class="r p2">33.1<span class="sub">32.8–33.2</span></td><td class="p2">3 of 3 trials<span class="sub">contention: None observed</span></td><td class="act"><a class="btn btn--sm" href="evidence-failed.html?job=3fa9d210&amp;trial=4K-1#p-trials">Inspect</a></td></tr>
+                <tr><td class="num">2</td><td><span class="eb-nw">example-coder-30b</span><span class="sub">node-a · vLLM · bf16 · no speculation</span></td><td class="p2"><span class="eb-nw">this job</span><span class="sub">9 Dec 13:00</span></td><td class="r" data-l="First token">0.44 s<span class="sub">n=1</span></td><td class="r" data-l="Decode tok/s">37.9<span class="sub">n=1</span></td><td class="r p2">58.3<span class="sub">n=1</span></td><td class="p2"><span class="st st--failed"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg>1 of 3 trials</span><span class="sub">1 failed, 1 not reached</span></td><td class="act"><a class="btn btn--sm" href="evidence-failed.html?job=3fa9d210&amp;trial=4K-1#p-trials">Inspect</a></td></tr>
+              </tbody>
+            </table></div>
+            <div class="callout callout--warn"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg><div class="ct">What this comparison lacks</div><div class="cb why">example-4b-mlx is not here: the job stopped on node-a before node-c, so it has no result. At 4K, example-coder-30b has one result out of three (4K·2 failed, 4K·3 was not reached), so its figures are a single trial. At 8K only example-8b-instruct can be shown. Re-run 8 trials to fill what a re-run can.</div></div>
+            <p class="small muted" style="margin:0">Spread: number of trials, lowest to highest. Coverage reads "Outside plan" when a result comes from a window or a repetition count this job does not have. Contention: other GPU work seen while the trial ran (Observed), none seen, or no telemetry (Unknown). Results brought in with "Compare with" name their own job and open in it.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+  </div>
+
+  <!-- OUTPUTS -->
+  <div class="ef-panel" id="p-outputs" role="tabpanel" aria-label="Outputs" hidden>
+  <div class="g g--fill">
+    <section class="card s12" aria-label="Model outputs side by side">
+      <div class="tools">
+        <label class="small" for="out-t">Trial</label><select class="input" id="out-t" style="width:auto"><option>4K·1</option><option selected>4K·2</option><option>4K·3</option><option>8K·1</option><option>8K·2</option><option>8K·3</option></select>
+        <span class="small muted">Build a small game · 9be7310c · the same prompt went to every deployment</span>
+        <div class="right">7 outputs · 1 failed and 7 not reached trials have none</div>
+      </div>
+      <div class="cb">
+        <pre class="log log--wrap" tabindex="0" aria-label="Prompt of trial 4K·2">Write a complete browser game in one HTML file: a snake game with keyboard control, a score and a restart key. Return the file only.
+--- brief.md (file, whole, 22 lines) ---</pre>
+        <div class="eb-out">
+          <div class="stack">
+            <div class="row row--wrap"><b>example-8b-instruct</b><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Done</span><a class="btn btn--sm" href="evidence-failed.html?job=3fa9d210&amp;trial=4K-2#p-trials">Inspect trial and files</a></div>
+            <dl class="kv"><dt>Timing</dt><dd><span class="num">47.8 tok/s</span> decode · first token <span class="num">0.19 s</span></dd><dt>Tokens</dt><dd><span class="num">3,380</span> in · <span class="num">3,360</span> cached · <span class="num">1,580</span> out</dd><dt>Fields</dt><dd class="muted">no expected fields in this scenario</dd><dt>Review</dt><dd>2 reviewers · playable 4.0, code 3.5</dd></dl>
+            <pre class="log log--wrap" tabindex="0" aria-label="Output of example-8b-instruct">&lt;!doctype html&gt;
+&lt;html&gt;&lt;head&gt;&lt;title&gt;Snake&lt;/title&gt; … 412 lines, saved as game.html</pre>
+          </div>
+          <div class="stack">
+            <div class="row row--wrap"><b>example-coder-30b</b><span class="st st--failed"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg>Failed</span><a class="btn btn--sm" href="evidence-failed.html?job=3fa9d210&amp;trial=4K-2#p-trials">Inspect trial</a></div>
+            <div class="callout callout--bad"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg><div class="ct">request timed out after 600 s</div><div class="cb why">No output recorded for this trial. Sent 13:31:02, given up 13:41:02, no first token. For 4K·3 and the 8K trials this column reads Not reached: "The job stopped before this trial."</div>
+              <div class="btns"><a class="btn btn--sm" href="model-logs.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5M9 13h6M9 17h6M9 9h1"/></svg>Logs</a></div></div>
+          </div>
+          <div class="stack">
+            <div class="row row--wrap"><b>example-4b-mlx</b><span class="st st--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>Not reached</span><a class="btn btn--sm" href="evidence-failed.html?job=3fa9d210&amp;trial=4K-2#p-trials">Inspect trial</a></div>
+            <div class="callout callout--info"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4.5M12 8h.01"/></svg><div class="ct">The job stopped before this trial</div><div class="cb why">It stopped on node-a; node-c was not reached and example-4b-mlx was never started. Re-run 8 trials includes this one.</div></div>
+          </div>
+        </div>
+        <p class="small muted" style="margin:0">At 8K the example-4b-mlx column reads Skipped with its reason. A result recorded before first-token timing existed says "Legacy timing through stream close" beside its figures.</p>
+      </div>
+    </section>
+  </div>
+  </div>
+
+  <dialog class="dlg dlg--wide" id="dlg-share" aria-labelledby="dlg-share-t">
+    <header><h2 id="dlg-share-t">Share this trial · 4K·1 of example-8b-instruct</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
+    <div class="db">
+      <div class="aid"><b>Review aid · publication</b><div class="seg" data-seg="pub" role="group" aria-label="Publication state"><button data-pane="no" aria-pressed="true">Not published</button><button data-pane="yes">Published</button><button data-pane="nocred">No credential</button><button data-pane="big">Too large</button></div></div>
+      <div class="g">
+        <div class="col s6">
+          <p style="margin:0">The public record holds the model, its runtime and hardware, the scenario and its revision, the timings and token counts of this trial, and what you tick below. Nothing else leaves this installation.</p>
+          <div class="field"><label for="sh-c">Public conclusion <span class="muted">(optional, up to 512 characters)</span></label><textarea class="input" id="sh-c" rows="2" maxlength="512">Playable on the first run, 412 lines at 48 tok/s.</textarea></div>
+          <div class="field"><label for="sh-f">Catalog family override <span class="muted">(optional, up to 120)</span></label><input class="input" id="sh-f" maxlength="120" placeholder="Example-8B"></div>
+          <label class="check"><input type="checkbox" checked> <span>Include the full response</span></label>
+          <label class="check"><input type="checkbox"> <span>Include downloadable files <span class="muted small">(game.html, 14.2 KB)</span></span></label>
+          <label class="check"><input type="checkbox" checked> <span>Publish rubric, reviewer count, averages and blind counts</span></label>
+          <label class="check"><input type="checkbox"> <span>Include reviewer-approved anonymous comments</span></label>
+          <label class="check"><input type="checkbox" checked> <span>Include method and coverage</span></label>
+          <label class="check"><input type="checkbox" checked> <span>Include field names and match results</span></label>
+          <label class="check"><input type="checkbox"> <span>Share the entire original file · brief.md</span></label>
+        </div>
+        <div class="col s6">
+          <h3 class="h3">Public snapshot <span class="muted">· goes to Model Almanac, almanac.example.org</span></h3>
+          <div class="codebox"><pre class="log" tabindex="0" aria-label="Public snapshot JSON">{ "model": "owner/Example-8B-Instruct",
+  "runtime": "vLLM 0.11.2", "hardware": "NVIDIA GB10",
+  "scenario": "Build a small game", "revision": "9be7310c",
+  "window": 4096, "repetition": 1,
+  "decodeTokS": 48.1, "firstTokenS": 0.19,
+  "review": { "reviewers": 2, "playable": 4.0, "code": 3.5 },
+  "response": "&lt;!doctype html&gt; …" }</pre><button class="btn btn--sm" data-copy>Copy</button></div>
+          <div class="callout callout--warn" data-pane-of="pub" data-value="no"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg><div class="ct">Publishing makes this snapshot visible to everyone</div><div class="cb why">It gets a public link on Model Almanac. You can withdraw it later; the link then stops working.</div></div>
+          <div class="callout callout--ok" data-pane-of="pub" data-value="yes" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg><div class="ct">Published with the options selected now</div><div class="cb why">Checked just now. If you change a tick, this reads "No active publication for the options selected now" and you can publish a new revision; earlier versions remain available at their own links.</div><div class="btns"><a class="btn btn--sm" href="almanac.html">Open publication</a></div></div>
+          <div class="callout callout--warn" data-pane-of="pub" data-value="nocred" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.8-9.8M16 7l3 3M18.5 4.5l2 2"/></svg><div class="ct">No publisher credential on this installation</div><div class="cb why">Configure the publisher credential under Publishing to publish. You can still download the files and copy the snapshot.</div><div class="btns"><a class="btn btn--sm" href="almanac.html">Publishing</a></div></div>
+          <div class="callout callout--bad" role="alert" data-pane-of="pub" data-value="big" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg><div class="ct">Selected inputs exceed the public snapshot size limit</div><div class="cb why">Publish a smaller sample: untick "Share the entire original file", then try again. While large inputs are read this line says "Preparing selected inputs…".</div></div>
+        </div>
+      </div>
+    </div>
+    <footer><a class="left" href="#" data-toast="Download started: trial-4K-1-private-files.zip"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Download private files (.zip)</a><button class="btn" data-close>Close</button>
+      <span data-pane-of="pub" data-value="no"><button class="btn" data-toast="No active publication for the options selected now.">Check publication status</button> <button class="btn btn--primary" data-toast="Published trial 4K·1 of example-8b-instruct to Model Almanac. Its public link is in the Published column.">Publish to Model Almanac</button></span>
+      <span data-pane-of="pub" data-value="yes" hidden><button class="btn" data-toast="Published with the options selected now.">Check publication status</button> <button class="btn btn--danger" data-dialog="dlg-withdraw">Withdraw…</button> <button class="btn btn--primary" data-toast="Published as a new revision. Earlier versions remain available at their own links.">Publish as a new revision</button></span>
+      <span data-pane-of="pub" data-value="nocred" hidden><span class="why-off" id="why-pub-cred">Off: no publisher credential.</span> <button class="btn btn--primary" disabled aria-describedby="why-pub-cred">Publish to Model Almanac</button></span>
+      <span data-pane-of="pub" data-value="big" hidden><span class="why-off" id="why-pub-big">Off until the sample is smaller.</span> <button class="btn btn--primary" disabled aria-describedby="why-pub-big">Publish to Model Almanac</button></span></footer>
+  </dialog>
+  <dialog class="dlg" id="dlg-withdraw" aria-labelledby="dlg-withdraw-t">
+    <header><h2 id="dlg-withdraw-t">Withdraw every published revision of this trial?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
+    <div class="db"><p>All 2 revisions of this trial leave Model Almanac and their public links stop working for everyone. The trial and its files stay here. This cannot be undone; you can publish the trial again as a new record.</p>
+      <p class="muted small">If the publication changed while you were reading, this window says so and asks you to check its status again before withdrawing.</p></div>
+    <footer><button class="btn" data-close>Keep it public</button><button class="btn btn--confirm-danger" data-toast="Publication withdrawn.">Withdraw all revisions</button></footer>
+  </dialog>
+
+
+  <div class="annos">
+    <p class="anno"><b>FROM B</b> B's failed job was one scroll of 1,406 px at 1366: a failure banner, the job header, a restoration table and the trial records. C opens the failed job on its own tab, What failed, in one window: the steps the job took with the one where it stopped, every deployment it touched with its trials and its serving restoration in separate columns, and What to do next beside them. Trials, Compare and Outputs are the same tabs as on a running job. B wrote that the two measured models were "back and verified Ready"; the product does not verify a deployment that came back while another one on its node still needs recovery, so they read Settled, not verified, until the retry succeeds. A job restores the whole serving set it found on a node, so the model that needs recovery can be one the job never measured, as here ("not under test"). A job takes its nodes in order and stops at a node that is not settled, so the deployment on node-c is Not reached. Added from the code: the reasons a trial has no result ("The job stopped before this trial.", no live runner, no record), "No output recorded for this trial.", the whole-window skip with its reason, and the restoration states Settled, not verified and With the operator.</p>
+    <p class="anno"><b>FIXES</b> EB-01 the first card names the deployment that failed, the trial, the time and the reason. EB-02 What to do next offers the steps that fit each cause: retry the restoration, the logs, Services of that node, start the model yourself, re-run the trials without a result. EB-03 Failed and Needs recovery are separate badges in the bar. EB-05, EB-07 Done, Failed, Not reached and Skipped are four written labels, on node-a and on the node the job never got to; none of them is "not run". CC-01 one word per state, the same as in All jobs and in the job bar. D-02 Services opens for node-a (the node is in the link), and it leads when the node is busy. Retry restoration says what it will do, whether the model fits and what happens if it fails again, before it runs; Re-run names the 5 trials and how long it will wait (XC-03). EB-06 Compare says which results are a single trial and which window cannot be compared. CC-04 the Restoring state is a live region.</p>
+  </div>
+</div>
+</main>
+<div class="scrim"></div>
+<aside class="drawer activity" id="activity" aria-hidden="true" aria-label="Activity and attention">
+  <header><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg><h2>Activity</h2><span class="muted small">every page, live</span><button class="btn btn--ghost btn--icon" type="button" data-close-drawer aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
+  <div class="db">
+    <section class="act-sec">
+      <h3><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg> Needs you · 4</h3>
+      <div class="act-item bad"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg><div><div class="what">vision-12b failed to start on node-b</div>
+        <div class="why">CUDA out of memory on GPU 1: needs 9.6 GiB, 1.4 GiB free after the reserve.</div></div>
+        <div class="btns"><a class="btn btn--sm" href="model-failed.html">Open model</a><a class="btn btn--sm btn--ghost" href="model-logs.html">Logs</a></div></div>
+      <div class="act-item bad"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg><div><div class="what">Game build suite stopped at its failed trial: serving restoration needs recovery</div>
+        <div class="why">7 of 15 trials done, 1 failed, 7 not reached. planner-3b did not return to Ready on node-a within 300 s; the other models were restored.</div></div>
+        <div class="btns"><a class="btn btn--sm" href="evidence-failed.html">Open job</a><a class="btn btn--sm btn--ghost" href="evidence-failed.html#recover">Retry restoration</a></div></div>
+      <div class="act-item warn"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg><div><div class="what">node-b agent is outdated (0.9.2, master 0.9.4)</div>
+        <div class="why">The node is Degraded until the agent reports the new build.</div></div>
+        <div class="btns"><a class="btn btn--sm" href="node.html">Update agent</a></div></div>
+      <div class="act-item warn"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg><div><div class="what">node-d waits for approval</div>
+        <div class="why">Enrolled 6 min ago from 192.0.2.41. Check the key fingerprint before approving.</div></div>
+        <div class="btns"><a class="btn btn--sm" href="add-node.html">Review and approve</a></div></div>
+    </section>
+    <section class="act-sec">
+      <h3><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg> Running · 3</h3>
+      <div class="act-item run"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg><div><div class="what">Invoice suite · 7 of 15 trials</div><div class="meta">3 deployments · about 9 min left</div></div>
+        <div class="progress"><i style="width:47%"></i></div><div class="btns"><a class="btn btn--sm" href="evidence.html">Watch</a></div></div>
+      <div class="act-item run"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg><div><div class="what">planner-3b is starting on node-a</div><div class="meta">1:42 elapsed · SGLang usually 2 to 5 min</div></div></div>
+      <div class="act-item run"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg><div><div class="what">Downloading Example-Vision-12B-GGUF to node-b</div><div class="meta">3.2 of 7.6 GB · 12 MB/s</div></div>
+        <div class="progress"><i style="width:42%"></i></div></div>
+    </section>
+    <section class="act-sec">
+      <h3><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg> Finished today</h3>
+      <div class="act-item ok"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg><div><div class="what">Backup succeeded at 03:00</div><div class="meta">mirbadllm-backup-node-a-20261210-030000.json · 2.4 MB</div></div></div>
+      <div class="act-item ok"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg><div><div class="what">Tuning of example-8b found MTP × 2 (+7.4 %)</div><div class="why">Saved, not applied yet.</div></div>
+        <div class="btns"><a class="btn btn--sm" href="model-tune.html">Review and apply</a></div></div>
+    </section>
+  </div>
+</aside>
+<div class="palette" role="dialog" aria-modal="true" aria-label="Command palette">
+  <div class="box"><input type="text" placeholder="Type a model, node, page or action" aria-label="Search">
+  <ul><li class="h">Go to</li><li><a href="overview.html">Overview<span class="k"></span></a></li><li><a href="serve.html">Models<span class="k"></span></a></li><li><a href="evaluate.html">Evaluate<span class="k"></span></a></li><li><a href="operate.html">Nodes<span class="k"></span></a></li><li><a href="access.html">Connect<span class="k"></span></a></li><li><a href="chat.html">Playground<span class="k"></span></a></li><li><a href="job-runner.html">Run a suite<span class="k"></span></a></li><li><a href="evidence.html">Invoice suite · 10 Dec 14:05<span class="k"></span></a></li><li><a href="benchmark-library.html">Results library<span class="k"></span></a></li><li><a href="scenarios.html">Scenarios<span class="k"></span></a></li><li><a href="reviews.html">Reviews<span class="k"></span></a></li><li><a href="saved-runs.html">Saved runs<span class="k"></span></a></li><li><a href="services.html">Services<span class="k"></span></a></li><li><a href="backup.html">Backups<span class="k"></span></a></li><li><a href="restore.html">Restore<span class="k"></span></a></li><li><a href="releases.html">Releases<span class="k"></span></a></li><li><a href="keys.html">API keys<span class="k"></span></a></li><li><a href="tokens.html">Tokens<span class="k"></span></a></li><li><a href="mcp.html">MCP<span class="k"></span></a></li><li><a href="profile.html">Admin profile<span class="k"></span></a></li><li><a href="system-states.html">System messages<span class="k"></span></a></li><li class="h">Models</li><li><a href="model.html">example-8b · example-8b-instruct<span class="k">Ready · node-a</span></a></li><li><a href="model.html">coder-30b · example-coder-30b<span class="k">Ready · node-a</span></a></li><li><a href="model.html">planner-3b · example-planner-3b<span class="k">Starting · node-a</span></a></li><li><a href="model.html">embed-small · example-embed-small<span class="k">Ready · node-b</span></a></li><li><a href="model-failed.html">vision-12b · example-vision-12b<span class="k">Failed · node-b</span></a></li><li><a href="model.html">chat-4b-mlx · example-4b-mlx<span class="k">Stopped · node-c</span></a></li><li class="h">Nodes</li><li><a href="operate.html">node-a · NVIDIA GB10<span class="k">Online</span></a></li><li><a href="node.html">node-b · 2 × RTX 4060 Ti<span class="k">Degraded</span></a></li><li><a href="operate.html">node-c · Apple M2 Max<span class="k">Online</span></a></li><li><a href="add-node.html">node-d<span class="k">Pending approval</span></a></li><li class="h">Actions</li><li><a href="model-new.html">Add a model<span class="k">A</span></a></li><li><a href="install.html">Install a model from a recipe<span class="k"></span></a></li><li><a href="add-node.html">Add a node<span class="k"></span></a></li><li><a href="job-runner.html">Run a scenario suite<span class="k"></span></a></li><li><a href="model-benchmark.html">Benchmark example-8b<span class="k">B</span></a></li><li><a href="model-tune.html">Tune example-8b<span class="k">T</span></a></li><li><a href="keys.html">Create an API key<span class="k"></span></a></li><li><a href="backup.html">Back up now<span class="k"></span></a></li><li><a href="restore.html">Restore from a backup file<span class="k"></span></a></li><li><a href="chat.html">Chat with example-8b-instruct<span class="k">N</span></a></li></ul>
+  <div class="foot"><span><kbd>↑</kbd> <kbd>↓</kbd> move</span><span><kbd>Enter</kbd> open</span><span><kbd>Esc</kbd> close</span><span style="margin-left:auto">Ctrl K or / from any page</span></div></div>
+</div>
+<div class="toasts" aria-live="polite"></div>
+</body>
+</html>

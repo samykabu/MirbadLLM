@@ -1,0 +1,58 @@
+Shell · top bar	Menu button (hamburger) below 960 px	Layout/MainLayout.razor:14	57	overview.html	Goal bar collapses to icons below 960 px; the menu button opens the same goals as a list.
+Shell · top bar	Brand lockup, links to Overview	Layout/MainLayout.razor:17-19	57	overview.html	Same mark and name; links to Overview.
+Shell · top bar	Readouts Ready, Nodes, Free, GPU (single and multi node)	Layout/StatusReadout.razor:9-80	57	overview.html	Top-bar readouts Ready, Nodes, Gen tok/s, each a link to the screen that explains it.
+Shell · top bar	Fleet attention count and issue menu (Models, Nodes)	Layout/StatusReadout.razor:116-130	57	overview.html#activity	Became the Activity panel: "Needs you" items each carry a fix button.
+Shell · top bar	Chips "N nodes not serving", "Node degraded"	Layout/StatusReadout.razor:35-48	57	overview.html operate.html	Counted on the Operate goal and listed in Do next and Activity.
+Shell · top bar	Paused chip "API paused" / "Node X paused", window detail in tooltip	Layout/StatusReadout.razor:81-87	57	system-states.html#maintenance	One banner line per window, each with its own link; detail on screen.
+Shell · top bar	Chip "Admin login disabled" (tooltip only)	Layout/MainLayout.razor:25-31	57	system-states.html#attention	Explanation and fix shown in the Activity panel.
+Shell · top bar	Chip "/v1 open: no API keys"	Layout/MainLayout.razor:37	57	system-states.html#attention keys.html	Activity item with "Create a key".
+Shell · top bar	Take the tour, Keyboard shortcuts	Layout/MainLayout.razor:45-52	57	system-states.html#tour system-states.html#shortcuts	Both in the Help menu.
+Shell · top bar	Theme toggle	Layout/MainLayout.razor:53-58	57	overview.html	Same moon/sun button with aria-pressed.
+Shell · top bar	Admin profile link, Log out	Layout/MainLayout.razor:59-65	57	profile.html	Account menu holds Admin profile and Sign out.
+Shell · top bar	Search (none today)	—	57	overview.html	New search button opens the command palette (Ctrl K or /).
+Shell · dialogs	Keyboard shortcuts dialog	Layout/MainLayout.razor:151-192; wwwroot/js/shell.js:596-776	83	system-states.html#shortcuts	Adds Ctrl K and "."; "a" listed as global.
+Shell · dialogs	Guided tour (9 steps)	wwwroot/js/tour.js:13-68	92	system-states.html#tour	Steps follow the goal navigation.
+Shell · dialogs	One-time tips	wwwroot/js/tour.js:70-73, 283-309	92	system-states.html#tips	Same behaviour.
+Shell · dialogs	Reconnect banner and dialog: reconnecting, retry countdown, failed with Retry, paused with Resume	Layout/ReconnectModal.razor	99	system-states.html#reconnect	Each state says how old the figures are and what happens to unsaved edits.
+Shell · dialogs	Unhandled error bar	Layout/MainLayout.razor:198-203	107	system-states.html#errorbar	Says whether anything was saved and shows the request id.
+Shell · navigation	Rail Overview item with attention count or tok/s	Layout/MainLayout.razor:72-80; Layout/RailCounts.razor:8-15	114	overview.html	Goal "Overview"; the count and tok/s are separate labelled readouts.
+Shell · navigation	Rail Run: Models, Playground, Access	Layout/MainLayout.razor:83-86	114	serve.html chat.html access.html	Goals Serve (Models, Playground) and Access.
+Shell · navigation	Rail Benchmarks: Model benchmarks, Scenario designer, Job runner, Evidence Board	Layout/MainLayout.razor:92-95	114	evaluate.html	Goal Evaluate with sub-tabs named by task.
+Shell · navigation	Rail Fleet: Nodes and RailNodes tree with dot and memory %	Layout/MainLayout.razor:66; Layout/RailNodes.razor:13-80	114	operate.html overview.html	Goal Operate; node dot and memory % shown on the Overview scope cards; palette lists nodes.
+Shell · navigation	Rail Admin: Backup and restore, Releases	Layout/MainLayout.razor:100-110	114	backup.html restore.html releases.html	Operate sub-tabs Backups, Restore, Releases.
+Shell · navigation	Rail footer: tour, docs link, version, keys	Layout/MainLayout.razor:113-125	114	system-states.html#shortcuts	Help menu, listed once.
+Shell · navigation	Bottom bar on phones (<640 px)	Layout/MainLayout.razor:143-148	135	overview.html	Goal bar stays at the top as icons; same five destinations.
+Shell · banners	Banner slot above every page	Layout/MainLayout.razor	141	system-states.html	Banners sit under the goal sub-navigation, one line each, with an action.
+Shell · banners	Recovery banner (two messages)	Ui/RecoveryBanner.razor:9-25	145	system-states.html#recovery restore.html	Recovery mode gets "Open restore".
+Shell · banners	Takeover banner: env flag, action banner, success notice	Ui/TakeoverBanner.razor:15-78	152	system-states.html#takeover	Says what stays blocked until takeover.
+Shell · banners	Take over dialog (typed confirm)	Ui/TakeoverBanner.razor:80-123	152	system-states.html#dlg-takeover	Shows the real flag path instead of the literal {DataPath} (TakeoverBanner.razor:168-170).
+Shell · banners	Continue takeover dialog	Ui/TakeoverBanner.razor:125-165	152	system-states.html#dlg-continue	The error example offers the next step.
+Shell · banners	Maintenance banner: restore, global, node-scoped; View progress; Stop	Ui/MaintenanceBanner.razor:18-55	163	system-states.html#maintenance system-states.html#dlg-stopjob	Stop asks first and reports a failed cancel.
+Shell · banners	What's new callout	Ui/WhatsNew.razor	171	system-states.html#whatsnew releases.html	Same release groups, All releases, Got it.
+Overview	/ header, LiveStamp, window 5/15/60 min	Pages/Dashboard.razor:15-36	179	overview.html	Window selector always visible.
+Overview	Load error and monitoring-unavailable callouts	Pages/Dashboard.razor:38-50	179	overview.html system-states.html	Callout with cause and action instead of raw error text.
+Overview	?added= suggestion after adding a model	Pages/Dashboard.razor:54-67	179	model-new.html	Add model ends on the new model with its next steps (start, benchmark).
+Overview	Node scope rail	Ui/NodeScopeRail.razor; Pages/Dashboard.razor:943	195	overview.html	Scope cards with the same toggle behaviour.
+Overview	KPI strip, with and without traffic	Pages/Dashboard.razor:76-104, 444-446	200	overview.html	State band tiles next to "Do next".
+Overview	Signal panel: chart, heat strip, facts, data table, info popover	Pages/Dashboard.razor:107-143	206	overview.html	Facts shown inline.
+Overview	Fleet today (FleetStatsPanel)	Ui/FleetStatsPanel.razor:6-26	210	overview.html	"Fleet totals"; each counter states its period.
+Overview	Empty state with no models: Add from folder, Download	Pages/Dashboard.razor:150-166	213	serve.html overview.html	Overview Do next points to Add model; Serve shows the empty state.
+Overview	Service level panel and streak chips	Ui/ServiceLevelPanel.razor	216	overview.html	Value and a word on each bar.
+Overview	Leaderboard (ModelTable): sort, fold of not-running, row select	Ui/ModelTable.razor:77-244	219	overview.html	States that request and error counts run since controller start; not-running rows give reasons.
+Overview	Model readout: hero, stamina, figure groups, charts, Logs/Benchmark/Tune	Pages/Dashboard.razor:1335-1483	223	overview.html#readout-8b	Drawer; "Ready without metrics" reason stays on screen (Dashboard.razor:856-859).
+Overview	Nodes section: ring, facts, downloads, memory breakdown	Pages/Dashboard.razor:182-227; Ui/NodeGroup.razor	228	overview.html	Memory breakdown visible without hover.
+Overview	History for one node or scoped view	Pages/Dashboard.razor:1580-1660	233	overview.html	Shown inline when a node is scoped.
+Overview	Next links: Try a model, Connect a client, Run a model	Pages/Dashboard.razor:229-236	238	overview.html	Folded into "Do next" and the palette.
+Overview	/monitoring redirect	Pages/Monitoring.razor:7-23	243	overview.html	Still redirects to Overview.
+System	/login sign in, wrong password, rate limit, expired form	Pages/Login.razor:21; Program.cs:288, 312	313	login.html	Separate message for each error.
+System	/profile change password, login-disabled text, reset steps	Pages/Profile.razor; Program.cs:319-325	320	profile.html	Each error has its own message; success shown before sign-out; reset steps visible.
+System	/Error page	Pages/Error.razor:7-16	326	error.html	Adds actions, request id copy and what was not saved.
+System	/not-found page	Pages/NotFound.razor:10	330	not-found.html	Shows the address, close matches and links to Overview, Models, Nodes.
+Shared	PageHeader: back link, H1, subtitle, actions	Ui/PageHeader.razor	337	serve.html model.html	Page head keeps title, subtitle and actions; back links replaced by the goal sub-navigation and split list.
+Shared	ConfirmDialog: Cancel autofocus, Confirm variants, Esc, disabled while running	Ui/ConfirmDialog.razor	337	model.html#dlg-restart keys.html#dlg-revoke	Same; adds a close button and states what the action affects.
+Shared	Drawer (Models detail)	Ui/Drawer.razor	337	model.html	Detail sits beside the list in a wide side panel.
+Shared	RowMenu "⋯"	Ui/RowMenu.razor	337	serve.html	Same popover menu with keyboard support.
+Shared	NodeFilter (segmented or select)	Ui/NodeFilter.razor	337	serve.html	Same control in the table toolbar.
+Shared	NodeCard, NodeGroup	Ui/NodeCard.razor; Ui/NodeGroup.razor	337	overview.html	Scope cards and Nodes panel.
+Shared	AgentUpdatePanel: versions, progress, failed, Update now, release notes, update by hand	Ui/AgentUpdatePanel.razor	337	node.html	Node detail Overview tab; Update now asks first.
+Shared	Pager: range, rows per page, pages, URL state	Ui/Pager.razor	1037	serve.html keys.html	Same pager on every long list.

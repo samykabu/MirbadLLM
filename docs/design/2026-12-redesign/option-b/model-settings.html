@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>example-8b · Settings · MirbadLLM (option B)</title>
+<link rel="icon" href="../../../../src/MirbadLLM.Web/wwwroot/brand/favicon.png">
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="console.css">
+<script src="app.js"></script>
+</head>
+
+<body>
+<a class="sr" href="#main">Skip to content</a>
+<header class="topbar">
+  <a class="brand" href="overview.html" aria-label="MirbadLLM, Overview"><img src="../../../../src/MirbadLLM.Web/wwwroot/brand/mirbadllm-mark.png" alt=""><span>Mirbad<b>LLM</b></span></a>
+  <nav class="goals" aria-label="Goals"><a href="overview.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span class="lbl">Overview</span></a><a href="serve.html" aria-current="page"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m12 3 9 5-9 5-9-5Z"/><path d="m3 13 9 5 9-5"/></svg><span class="lbl">Serve</span><span class="count bad" title="1 model failed">1</span></a><a href="evaluate.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 14l4-4"/><path d="M3.3 17a9 9 0 1 1 17.4 0"/><circle cx="12" cy="14" r="1.5"/></svg><span class="lbl">Evaluate</span><span class="count warn" title="1 job running">1</span></a><a href="operate.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="9" y="2" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="16" y="16" width="6" height="6" rx="1"/><path d="M12 8v4M5 16v-2a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v2"/></svg><span class="lbl">Operate</span><span class="count warn" title="2 nodes need you">2</span></a><a href="access.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.8-9.8M16 7l3 3M18.5 4.5l2 2"/></svg><span class="lbl">Access</span></a></nav>
+  <div class="grow"></div>
+  <div class="readouts" aria-label="Fleet status">
+    <a class="readout" href="serve.html" style="text-decoration:none;color:inherit"><span>Ready</span><b>3 / 6</b></a>
+    <a class="readout" href="operate.html" style="text-decoration:none;color:inherit"><span>Nodes</span><b>3 / 4</b></a>
+    <span class="readout opt"><span>Gen</span><b>110 tok/s</b></span>
+  </div>
+  <button class="searchbtn" type="button" data-palette aria-label="Search or run a command"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="lbl">Find a model, node or action</span><kbd>Ctrl K</kbd></button>
+  <button class="btn btn--ghost btn--icon actbtn" type="button" data-drawer="activity" aria-label="Activity: 4 need you, 3 running"><svg class="icon icon--lg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg><span class="dot bad">4</span></button>
+  <div class="menu">
+    <button class="btn btn--ghost btn--icon" type="button" aria-label="Help" aria-expanded="false"><svg class="icon icon--lg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 4.9.8c0 1.7-2.4 2.2-2.4 3.7M12 17h.01"/></svg></button>
+    <div class="pop" role="menu">
+      <a href="system-states.html#tour"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5Z"/></svg>Take the tour</a>
+      <a href="system-states.html#shortcuts"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg>Keyboard shortcuts <kbd style="margin-left:auto">?</kbd></a>
+      <a href="system-states.html#whatsnew"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4.5M12 8h.01"/></svg>What's new in v1.0.0</a>
+      <a href="releases.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/></svg>Releases</a>
+      <a href="#" onclick="return false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14M13 5l7 7-7 7"/></svg>Docs and website (opens a new tab)</a>
+      <hr><button type="button" data-notes-toggle><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>Show design notes (review aid)</button>
+    </div>
+  </div>
+  <button class="btn btn--ghost btn--icon" type="button" data-theme-toggle aria-label="Switch light or dark theme"><svg class="icon icon--lg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg></button>
+  <div class="menu">
+    <button class="btn btn--ghost btn--icon" type="button" aria-label="Admin account" aria-expanded="false"><svg class="icon icon--lg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></button>
+    <div class="pop" role="menu">
+      <a href="profile.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Admin profile and password</a>
+      <hr><a href="login.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>Sign out</a>
+    </div>
+  </div>
+</header>
+<nav class="subnav" aria-label="Serve pages"><a href="serve.html" aria-current="page">Models</a><a href="model-new.html">Add model</a><a href="install.html">Install from recipe</a><a href="chat.html">Playground</a></nav>
+<main id="main"><style>
+  /* Settings-only helpers: the per-runtime review switch and the GGUF variant table radio column. */
+  .rtswitch { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 10px 12px; border: 1px dashed var(--ss-cat-4); border-radius: var(--ss-radius); margin-bottom: 12px; font-size: 12px; color: var(--ss-text-muted); }
+  .fsec .sub-h { grid-column: 1 / -1; font: 500 11px/1 var(--ss-font-sans); letter-spacing: .08em; text-transform: uppercase; color: var(--ss-text-muted); margin-top: 4px; }
+  .est td.r { text-align: right; }
+  .est tr.total td { font-weight: 600; border-top: 1px solid var(--ss-border-control); }
+</style>
+<div class="page">
+  <div class="split">
+    <aside class="list panel" aria-label="Models">
+  <div class="tbl-tools"><input class="input" style="width:100%" type="search" placeholder="Find a model" aria-label="Find a model"></div>
+  <ul class="mlist">
+    <li class="grp">Needs attention · 1</li>
+    <li><a href="model-failed.html" data-id="vision-12b"><span class="n"><span class="sw c3"></span>example-vision-12b</span><span class="st st--failed"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg>Failed</span><span class="m"><span>node-b · GPU 1</span><span>llama.cpp</span></span></a></li>
+    <li class="grp">Running · 4</li>
+    <li><a href="model.html" data-id="example-8b" aria-current="true"><span class="n"><span class="sw c1"></span>example-8b-instruct</span><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Ready</span><span class="m"><span>node-a · vLLM</span><span class="num">48.2 tok/s</span></span></a></li>
+    <li><a href="model.html" data-id="coder-30b"><span class="n"><span class="sw c2"></span>example-coder-30b</span><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Ready</span><span class="m"><span>node-a · vLLM</span><span class="num">61.7 tok/s</span><span>restart pending</span></span></a></li>
+    <li><a href="model.html" data-id="planner-3b"><span class="n"><span class="sw c4"></span>example-planner-3b</span><span class="st st--busy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg>1:42</span><span class="m"><span>node-a · SGLang</span><span>loading weights</span></span></a></li>
+    <li><a href="model.html" data-id="embed-small"><span class="n"><span class="sw c5"></span>example-embed-small</span><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Ready</span><span class="m"><span>node-b · GPU 0 · llama.cpp</span><span class="num">1,840 in tok/s</span></span></a></li>
+    <li class="grp">Stopped · 1</li>
+    <li><a href="model.html" data-id="chat-4b-mlx"><span class="n"><span class="sw c6"></span>example-4b-mlx</span><span class="st st--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>Stopped</span><span class="m"><span>node-c · MLX</span><span>starts on request</span></span></a></li>
+  </ul>
+  <div class="pf btns"><a class="btn btn--sm" href="serve.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m11 17-5-5 5-5M18 17l-5-5 5-5"/></svg>Full table</a><a class="btn btn--sm btn--primary" style="margin-left:auto" href="model-new.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>Add model</a></div>
+</aside>
+
+    <section class="detail panel" aria-label="example-8b settings">
+      <div class="dh">
+  <h1>example-8b-instruct</h1>
+  <span class="idline"><span class="id">example-8b</span><span class="badge badge--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Ready</span><span class="muted small">up 2 d 4 h</span></span>
+  <div class="btns">
+    <a class="btn" href="chat.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Chat</a>
+    <button class="btn" type="button" data-dialog="dlg-restart"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5"/></svg>Restart</button>
+    <button class="btn" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>Stop</button>
+    <div class="menu"><button class="btn btn--icon" aria-label="More actions" aria-expanded="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.25"/><circle cx="12" cy="12" r="1.25"/><circle cx="19" cy="12" r="1.25"/></svg></button>
+      <div class="pop"><a href="model.html#placement"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14M13 5l7 7-7 7"/></svg>Move to another node…</a><a href="model.html#placement"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg>Unplace…</a><button type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2"/></svg>Copy served name</button><hr><a class="danger-item" href="model-settings.html#danger"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6"/></svg>Delete… · stop it first</a></div></div>
+  </div>
+</div>
+<div class="dchips">
+  <a class="chip" href="operate.html"><i>node</i><b>node-a</b></a>
+  <span class="chip"><i>runtime</i><b>vLLM 0.11.2</b></span>
+  <span class="chip"><i>budget</i><b>24.0 GiB</b></span>
+  <span class="chip"><i>context</i><b>32,768</b></span>
+  <span class="chip"><i>GPUs</i><b>all (unified)</b></span>
+  <span class="chip"><i>endpoint</i><b>/v1 · example-8b-instruct</b></span>
+</div>
+<nav class="tabs" aria-label="Model sections">
+  <a href="model.html" data-id="overview">Overview</a>
+  <a href="model-settings.html" data-id="settings" aria-current="true">Settings</a>
+  <a href="model-logs.html" data-id="logs">Logs</a>
+  <a href="model-benchmark.html" data-id="benchmark">Benchmark <span class="cnt">12</span></a>
+  <a href="model-tune.html" data-id="tune">Tune <span class="cnt">1 new</span></a>
+</nav>
+<dialog class="dlg" id="dlg-restart" aria-labelledby="dlg-restart-t">
+  <header><h2 id="dlg-restart-t">Restart example-8b-instruct?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
+  <div class="db">
+    <p>The model stops and starts again with its saved settings. Clients get <b>503</b> until it is Ready again, about 2 to 4 minutes on vLLM.</p>
+    <div class="fitcheck ok"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg><div>Fits: needs 24.0 GiB, 38.2 GiB free on node-a after the 8 GiB reserve, counting the memory this model releases.</div></div>
+    <p class="muted small">Nothing changes in the saved settings. No settings are waiting to be applied.</p>
+  </div>
+  <footer><button class="btn" data-close>Cancel</button><button class="btn btn--primary" data-close>Restart now</button></footer>
+</dialog>
+
+      <div class="dbody">
+        <div class="rtswitch" role="group" aria-label="Review aid: runtime">
+          <b style="color:var(--ss-cat-4)">Review aid</b> The runtime is fixed when a model is added. Pick one to see the fields that runtime shows:
+          <div class="seg" data-seg="rt">
+            <button type="button" aria-pressed="true" data-pane="vllm">vLLM</button>
+            <button type="button" aria-pressed="false" data-pane="llamacpp">llama.cpp</button>
+            <button type="button" aria-pressed="false" data-pane="mlx">MLX</button>
+            <button type="button" aria-pressed="false" data-pane="sglang">SGLang</button>
+            <button type="button" aria-pressed="false" data-pane="nim">NIM</button>
+            <button type="button" aria-pressed="false" data-pane="tensorfold">TensorFold</button>
+            <button type="button" aria-pressed="false" data-pane="basalt">Basalt</button>
+          </div>
+        </div>
+
+        <div class="form">
+          <nav class="secnav" aria-label="Settings sections">
+            <a href="#placement-s" aria-current="true">Placement</a>
+            <a href="#identity">Identity and tags</a>
+            <a href="#source" data-pane-of="rt" data-value="vllm llamacpp mlx sglang tensorfold basalt">Source</a>
+            <a href="#gguf" data-pane-of="rt" data-value="llamacpp" hidden>GGUF file</a>
+            <a href="#memory">Memory and context</a>
+            <a href="#parsers" data-pane-of="rt" data-value="vllm">Parsers</a>
+            <a href="#performance" data-pane-of="rt" data-value="vllm">Performance <span class="st st--failed"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg>1</span></a>
+            <a href="#container">Server and image</a>
+            <a href="#ondemand">On demand</a>
+            <a href="#danger">Delete</a>
+          </nav>
+
+          <div class="panel" style="box-shadow:none;border:1px solid var(--ss-border)">
+            <!-- Placement -->
+            <section class="fsec" id="placement-s">
+              <div class="intro"><h2>Placement</h2><p>The node decides the memory, the GPUs and the checkpoint folders. Changing the node is a move.</p></div>
+              <div class="fields">
+                <div class="field"><span class="lbl">Node</span><div class="row" style="gap:8px"><b>node-a</b><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Online</span><button class="btn btn--sm" type="button">Move to another node…</button><button class="btn btn--sm btn--ghost" type="button">Unplace…</button></div><span class="hint">A move copies the checkpoint to the target first, then stops it here and starts it there.</span></div>
+                <div class="field"><span class="lbl">Runtime</span><div class="row" style="gap:8px"><span class="chip"><b data-pane-of="rt" data-value="vllm">vLLM</b><b data-pane-of="rt" data-value="llamacpp" hidden>llama.cpp</b><b data-pane-of="rt" data-value="mlx" hidden>MLX</b><b data-pane-of="rt" data-value="sglang" hidden>SGLang</b><b data-pane-of="rt" data-value="nim" hidden>NIM</b><b data-pane-of="rt" data-value="tensorfold" hidden>TensorFold</b><b data-pane-of="rt" data-value="basalt" hidden>Basalt</b></span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4.5" y="11" width="15" height="10" rx="2"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/></svg></div><span class="hint">Chosen when the model was added. To change it, add a new model from the same checkpoint.</span></div>
+                <div class="field wide" data-pane-of="rt" data-value="vllm mlx basalt"><span class="lbl">GPUs</span><span>All, unified memory on node-a (NVIDIA GB10).</span><span class="hint">Unified memory: the GPU shares the host's 119.7 GiB, so there is no GPU to pick.</span></div>
+                <div class="field wide" data-pane-of="rt" data-value="llamacpp sglang nim tensorfold" hidden><span class="lbl">GPUs on node-b</span>
+                  <label class="check"><input type="checkbox" checked><span><b>GPU 0</b> · NVIDIA GeForce RTX 4060 Ti · 16 GiB <span class="muted">· 5.1 GiB free after the 1 GiB reserve</span></span></label>
+                  <label class="check"><input type="checkbox" checked><span><b>GPU 1</b> · NVIDIA GeForce RTX 4060 Ti · 16 GiB <span class="muted">· 1.4 GiB free after the 1 GiB reserve</span></span></label>
+                  <span class="hint" data-pane-of="rt" data-value="llamacpp">Two GPUs: llama.cpp splits the layers. Per-GPU budgets below must add up to the memory budget.</span>
+                  <span class="hint" data-pane-of="rt" data-value="sglang" hidden>Tensor parallel: SGLang --tp-size 2. GPUs must be the same model and memory.</span>
+                  <span class="hint" data-pane-of="rt" data-value="nim tensorfold" hidden>The image decides how it uses the GPUs. GPUs must be the same model and memory.</span>
+                </div>
+                <div class="field" data-pane-of="rt" data-value="llamacpp" hidden><label for="pg0">GPU 0 budget (GiB)</label><input class="input mono" id="pg0" value="5.0"></div>
+                <div class="field" data-pane-of="rt" data-value="llamacpp" hidden><label for="pg1">GPU 1 budget (GiB)</label><input class="input mono" id="pg1" value="4.6"><span class="hint">Sends <code>--tensor-split 0.52,0.48</code>. Sum 9.6 = memory budget.</span></div>
+                <div class="field wide"><label class="check"><input type="checkbox"><span>Keep serving during benchmarks and tuning on this node</span></label><span class="hint">A benchmark or tuning run on another model of this node pauses the API for the node's models; this one keeps answering. Results of that run are marked as noisy.</span></div>
+              </div>
+            </section>
+
+            <!-- Identity -->
+            <section class="fsec" id="identity">
+              <div class="intro"><h2>Identity and tags</h2><p>How MirbadLLM and API clients refer to this model. None of these needs a restart.</p></div>
+              <div class="fields">
+                <div class="field"><label for="f-id">Id</label><input class="input mono" id="f-id" value="example-8b" readonly><span class="hint">Fixed after the model is added. Lower-case letters, digits and hyphens, up to 40.</span></div>
+                <div class="field"><label for="f-sn">Served name</label><input class="input mono" id="f-sn" value="example-8b-instruct"><span class="hint">What clients send as <code>model</code> on /v1. Renaming breaks clients that use the old name.</span></div>
+                <div class="field"><label for="f-eff">Default reasoning effort</label><select class="input" id="f-eff"><option>Runtime default</option><option>low</option><option selected>medium</option><option>high</option></select><span class="hint">Used when a chat request sets none. Needs a chat template that supports effort levels.</span></div>
+                <div class="field"><label for="f-fam">Model family for publishing (optional)</label><input class="input" id="f-fam" placeholder="Gemma 3 12B" value="Example 8B"><span class="hint">Groups this model's results with others of the same family on Model Almanac and in the results library.</span></div>
+                <div class="field"><label for="f-adv">Advertised maximum context (tokens)</label><input class="input mono" id="f-adv" value="40,960"><span class="hint">What the checkpoint says it supports. Read from config.json when known.</span></div>
+                <div class="field wide"><span class="lbl">Tags <span class="muted" style="font-weight:400">· 4 of 12</span></span>
+                  <div class="tags"><button class="tag tag--on" style="border:0">chat</button><button class="tag tag--on" style="border:0">reasoning</button><button class="tag tag--on" style="border:0">tool calling</button><button class="tag" style="border:0">vision</button><button class="tag" style="border:0">multimodal</button><button class="tag" style="border:0">embedding</button><button class="tag" style="border:0">reranker</button><button class="tag" style="border:0">code · suggested</button><button class="tag" style="border:0">speculative · suggested</button><button class="tag" style="border:0">planner</button><span class="tag tag--on">long-context ×</span></div>
+                  <div class="row" style="gap:8px;margin-top:6px"><input class="input" style="max-width:260px" placeholder="Add your own, e.g. long-context" aria-label="Custom tag"><button class="btn btn--sm"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>Add tag</button><button class="btn btn--sm btn--ghost">Add suggested (2)</button></div>
+                  <span class="hint">Tags filter the model list and tell the Playground and Connect what the model can do. 1 to 24 letters, digits or hyphens; at most 12. Changing tags never needs a restart.</span></div>
+              </div>
+            </section>
+
+            <!-- Source -->
+            <section class="fsec" id="source" data-pane-of="rt" data-value="vllm llamacpp mlx sglang tensorfold basalt">
+              <div class="intro"><h2>Source</h2><p>Where the checkpoint comes from, so a restore or a move can download it again.</p></div>
+              <div class="fields">
+                <div class="field"><label for="s-repo">Repo id</label><input class="input mono" id="s-repo" value="owner/Example-8B-Instruct"><span class="hint">Downloads into /models/example-8b (the model path).</span></div>
+                <div class="field"><label for="s-rev">Revision</label><input class="input mono" id="s-rev" value="main"></div>
+                <div class="field"><label for="s-pat">Allow patterns</label><input class="input mono" id="s-pat" placeholder="Download defaults"><span class="hint">Empty: the download defaults (weights, config, tokenizer, templates).</span></div>
+                <div class="field"><label for="s-path">Model path</label><input class="input mono" id="s-path" value="/models/example-8b"></div>
+                <div class="field wide"><span class="lbl">Extra checkpoints</span>
+                  <div class="tbl-wrap"><table class="tbl tbl--dense"><thead><tr><th>Repo id</th><th>Folder under /models</th><th>Revision</th><th>Allow patterns</th><th></th></tr></thead>
+                    <tbody><tr><td><input class="input mono" value="owner/Example-8B-MTP-Draft" aria-label="Repo id"></td><td><input class="input mono" value="example-8b-draft" aria-label="Folder"></td><td><input class="input mono" placeholder="main" aria-label="Revision"></td><td><input class="input mono" placeholder="defaults" aria-label="Allow patterns"></td><td><button class="btn btn--sm btn--ghost">Remove</button></td></tr></tbody></table></div>
+                  <div class="row" style="margin-top:6px"><button class="btn btn--sm"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>Add a checkpoint</button><span class="hint">Draft models and adapters the model needs. Each row needs a repo id and a folder.</span></div></div>
+              </div>
+            </section>
+
+            <!-- GGUF (llama.cpp) -->
+            <section class="fsec" id="gguf" data-pane-of="rt" data-value="llamacpp" hidden>
+              <div class="intro"><h2>GGUF file</h2><p>llama-server serves one GGUF file. Choosing a file reads its header.</p></div>
+              <div class="fields">
+                <div class="field"><label for="g-file">GGUF file</label><select class="input mono" id="g-file"><option>model-Q4_K_M.gguf · 6.9 GiB</option><option>model-Q8_0.gguf · 12.5 GiB</option></select></div>
+                <div class="field"><label for="g-mm">Vision projector</label><select class="input mono" id="g-mm"><option>mmproj-F16.gguf · 0.9 GB</option><option>None</option></select></div>
+                <div class="field wide"><div class="row"><button class="btn btn--sm"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/></svg>Read header again</button></div>
+                  <dl class="kv kv--2" style="margin-top:8px"><dt>Architecture</dt><dd>gemma3</dd><dt>Type</dt><dd>Q4_K_M</dd><dt>Layers</dt><dd class="num">48</dd><dt>Trained context</dt><dd class="num">131,072</dd><dt>Attention</dt><dd>GQA 16/8 heads</dd><dt>Chat template</dt><dd>included</dd></dl>
+                  <table class="tbl tbl--dense" style="margin-top:8px"><thead><tr><th></th><th>Variant in the repo</th><th class="r">Size</th><th class="r">Parts</th><th>Fit per GPU (lower bound)</th></tr></thead>
+                    <tbody><tr class="sel"><td><input type="radio" name="var" checked aria-label="Q4_K_M"></td><td class="mono">Q4_K_M</td><td class="r num">6.9 GB</td><td class="r num">1</td><td><span class="st st--ready"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>fits split over GPU 0 + 1</span></td></tr>
+                    <tr><td><input type="radio" name="var" aria-label="Q8_0"></td><td class="mono">Q8_0</td><td class="r num">12.5 GB</td><td class="r num">1</td><td><span class="st st--failed"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg>does not fit</span></td></tr></tbody></table>
+                  <span class="hint">Lower bound: weights × 1.10 plus 0.5 GiB CUDA context per GPU, before KV cache.</span></div>
+              </div>
+            </section>
+
+            <!-- Memory and context -->
+            <section class="fsec" id="memory">
+              <div class="intro"><h2>Memory and context</h2><p>The budget is checked against free memory before the model starts. It must cover weights, KV cache and runtime overhead.</p></div>
+              <div class="fields">
+                <div class="field"><label for="m-bud">Memory budget (GiB)</label><input class="input mono" id="m-bud" value="24.0"><span class="hint" data-pane-of="rt" data-value="vllm">Suggested 22.4: 15.9 weights + 7.0 runtime + KV for one 32,768-token request.</span><span class="hint" data-pane-of="rt" data-value="llamacpp mlx" hidden>Estimate 9.4 GiB (table below). <button class="btn btn--sm btn--ghost" type="button">Use the estimate</button></span><span class="hint" data-pane-of="rt" data-value="sglang nim tensorfold basalt" hidden>Checked before start; the server sizes its own memory inside it.<span data-pane-of="rt" data-value="sglang"> Set --mem-fraction-static in Extra args to match.</span></span></div>
+                <div class="field wide"><div class="fitcheck ok"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg><div>Fits on node-a now: 38.2 GiB free after the 8 GiB reserve. Counts the 24.0 GiB this model holds while running.</div></div></div>
+
+                <div class="sub-h" data-pane-of="rt" data-value="vllm">vLLM</div>
+                <div class="field" data-pane-of="rt" data-value="vllm"><label for="v-ctx">Context per request (tokens)</label><select class="input mono" id="v-ctx"><option>8,192</option><option>16,384</option><option selected>32,768</option><option>Custom…</option></select><span class="hint">vLLM --max-model-len. The checkpoint allows up to 40,960.</span></div>
+                <div class="field" data-pane-of="rt" data-value="vllm"><label for="v-seq">Concurrent requests</label><select class="input mono" id="v-seq"><option>8</option><option selected>16</option><option>32</option><option>Custom…</option></select><span class="hint">vLLM --max-num-seqs. More requests share the KV cache.</span></div>
+                <div class="field" data-pane-of="rt" data-value="vllm"><label for="v-bt">Max batched tokens</label><select class="input mono" id="v-bt"><option>vLLM default</option><option>8,192</option><option>16,384</option></select><span class="hint">--max-num-batched-tokens. Higher speeds up long prompts, costs memory.</span></div>
+                <div class="field" data-pane-of="rt" data-value="vllm"><label for="v-kv">KV cache type</label><select class="input" id="v-kv"><option>Auto (model dtype)</option><option selected>FP8</option></select><span class="hint">FP8 halves the KV cache, small quality cost.</span></div>
+                <div class="field" data-pane-of="rt" data-value="vllm"><label for="v-q">Quantization</label><select class="input" id="v-q"><option selected>None (as stored)</option><option>FP8 (online)</option></select><span class="hint">Online FP8 quantizes at load; weights use about half the memory.</span></div>
+
+                <div class="sub-h" data-pane-of="rt" data-value="llamacpp" hidden>llama.cpp</div>
+                <div class="field" data-pane-of="rt" data-value="llamacpp" hidden><label for="l-ctx">Context per request (tokens)</label><input class="input mono" id="l-ctx" value="16,384"><span class="hint">Per slot. Sends -c 32768 (context × slots). Trained on 131,072.</span></div>
+                <div class="field" data-pane-of="rt" data-value="llamacpp" hidden><label for="l-par">Concurrent requests</label><input class="input mono" id="l-par" value="2"><span class="hint">llama.cpp --parallel (slots).</span></div>
+                <div class="field" data-pane-of="rt" data-value="llamacpp" hidden><label for="l-ngl">GPU layers</label><input class="input mono" id="l-ngl" value="999"><span class="hint">999 = all 48 layers on the GPU. Fewer puts the rest in host RAM.</span></div>
+                <div class="field" data-pane-of="rt" data-value="llamacpp" hidden><label for="l-fa">Flash attention</label><select class="input" id="l-fa"><option>Auto</option><option>On</option><option>Off</option></select></div>
+                <div class="field" data-pane-of="rt" data-value="llamacpp" hidden><label for="l-kt">K cache type</label><select class="input" id="l-kt"><option>Default (f16)</option><option>f16</option><option>q8_0</option></select></div>
+                <div class="field" data-pane-of="rt" data-value="llamacpp" hidden><label for="l-vt">V cache type</label><select class="input" id="l-vt"><option>Default (f16)</option><option>f16</option><option>q8_0</option></select><span class="hint">q8_0 needs flash attention.</span></div>
+                <div class="field" data-pane-of="rt" data-value="llamacpp" hidden><label for="l-b">Batch</label><input class="input mono" id="l-b" placeholder="Default (2048)"></div>
+                <div class="field" data-pane-of="rt" data-value="llamacpp" hidden><label for="l-ub">Micro-batch</label><input class="input mono" id="l-ub" placeholder="Default (512)"></div>
+                <div class="field" data-pane-of="rt" data-value="llamacpp" hidden><label for="l-th">Threads</label><input class="input mono" id="l-th" placeholder="llama.cpp's choice"></div>
+                <div class="field" data-pane-of="rt" data-value="llamacpp" hidden><span class="lbl">Embedding model</span><button class="switch" type="button" role="switch" aria-checked="false"><i></i>--embedding</button><span class="hint">On: Pooling (from the GGUF, mean, cls, last) and "answer OpenAI dimensions in the router" appear; Batch follows Micro-batch.</span></div>
+                <div class="field" data-pane-of="rt" data-value="llamacpp" hidden><label for="l-tpl">Chat template</label><select class="input" id="l-tpl"><option>The GGUF's own</option><option>Built-in: chatml</option><option>File in the model folder: template.jinja</option></select></div>
+                <div class="field" data-pane-of="rt" data-value="llamacpp" hidden><label for="l-rs">Reasoning</label><select class="input" id="l-rs"><option>Auto</option><option>On</option><option>Off</option></select></div>
+                <div class="field wide" data-pane-of="rt" data-value="llamacpp" hidden><span class="lbl">Estimate</span>
+                  <table class="tbl tbl--dense est"><tbody><tr><td>Weights</td><td class="r num">6.9 GiB</td></tr><tr><td>Vision projector</td><td class="r num">0.9 GiB</td></tr><tr><td>KV cache (32,768 tokens, f16)</td><td class="r num">1.0 GiB</td></tr><tr><td>Compute (micro-batch 512)</td><td class="r num">0.3 GiB</td></tr><tr><td>CUDA context, 2 GPUs</td><td class="r num">1.0 GiB</td></tr><tr class="total"><td>Budget: 1.10 × buffers + context</td><td class="r num">9.4 GiB</td></tr><tr><td>Host RAM</td><td class="r num">0.6 GiB</td></tr></tbody></table>
+                  <span class="hint">Calibrated against measured starts on CUDA; real use was up to 18 % lower. Vulkan and CPU-only nodes use the same figures as an upper bound.</span></div>
+
+                <div class="sub-h" data-pane-of="rt" data-value="mlx" hidden>MLX</div>
+                <div class="field" data-pane-of="rt" data-value="mlx" hidden><label for="x-ctx">Context per request (tokens)</label><input class="input mono" id="x-ctx" value="8,192"><span class="hint">The budget covers this; mlx_lm.server does not enforce it, longer requests still run. Checkpoint maximum 40,960.</span></div>
+                <div class="field" data-pane-of="rt" data-value="mlx" hidden><label for="x-par">Concurrent requests</label><input class="input mono" id="x-par" value="4"><span class="hint">1 to 64.</span></div>
+                <div class="field" data-pane-of="rt" data-value="mlx" hidden><label for="x-pc">Prompt cache (GiB)</label><input class="input mono" id="x-pc" value="0.5"></div>
+                <div class="field" data-pane-of="rt" data-value="mlx" hidden><label for="x-mt">Default answer length (tokens)</label><input class="input mono" id="x-mt" placeholder="Default (512)"></div>
+                <div class="field" data-pane-of="rt" data-value="mlx" hidden><label for="x-kv">KV cache bits</label><select class="input" id="x-kv"><option>Full precision</option><option>8-bit</option><option>4-bit</option></select><span class="hint">A quantized cache serves one request at a time.</span></div>
+                <div class="field" data-pane-of="rt" data-value="mlx" hidden><label for="x-ct">Chat template arguments (JSON)</label><input class="input mono" id="x-ct" value='{"enable_thinking": false}'></div>
+                <div class="field" data-pane-of="rt" data-value="mlx" hidden><span class="lbl">Trust remote code</span><button class="switch" type="button" role="switch" aria-checked="false"><i></i>Off</button><span class="hint">On runs Python code from the checkpoint folder as the agent's account on node-c. Turn on only for checkpoints you trust.</span></div>
+                <div class="field" data-pane-of="rt" data-value="mlx" hidden><label for="x-dr">Draft model folder</label><input class="input mono" id="x-dr" placeholder="None"></div>
+                <div class="field" data-pane-of="rt" data-value="mlx" hidden><label for="x-dt">Draft tokens</label><input class="input mono" id="x-dt" placeholder="Default (3)" disabled><span class="hint">Needs a draft model folder.</span></div>
+                <div class="field" data-pane-of="rt" data-value="mlx" hidden><label for="x-ad">Adapter folder</label><input class="input mono" id="x-ad" placeholder="None"></div>
+                <div class="field wide" data-pane-of="rt" data-value="mlx" hidden><span class="lbl">Estimate</span>
+                  <table class="tbl tbl--dense est"><tbody><tr><td>Weights</td><td class="r num">2.6 GiB</td></tr><tr><td>KV cache (4 × 8,192 tokens)</td><td class="r num">2.3 GiB</td></tr><tr><td>Prompt cache</td><td class="r num">0.5 GiB</td></tr><tr><td>Overhead (Python, mlx-lm, Metal)</td><td class="r num">0.5 GiB</td></tr><tr class="total"><td>Budget</td><td class="r num">5.9 GiB</td></tr></tbody></table></div>
+
+                <div class="sub-h" data-pane-of="rt" data-value="sglang tensorfold basalt" hidden>Context and concurrency</div>
+                <div class="field" data-pane-of="rt" data-value="tensorfold basalt" hidden><label for="c-ctx">Context per request (tokens)</label><input class="input mono" id="c-ctx" value="8,192"></div>
+                <div class="field" data-pane-of="rt" data-value="tensorfold basalt" hidden><label for="c-con">Concurrent requests</label><input class="input mono" id="c-con" value="4"><span class="hint"><span data-pane-of="rt" data-value="tensorfold">TensorFold slots.</span><span data-pane-of="rt" data-value="basalt" hidden>Basalt default 1.</span></span></div>
+                <div class="field" data-pane-of="rt" data-value="tensorfold" hidden><label for="c-kvt">KV cache type</label><select class="input" id="c-kvt"><option>FP8 (default)</option><option>BF16</option></select></div>
+                <div class="field" data-pane-of="rt" data-value="basalt" hidden><label for="c-kvb">KV cache type</label><input class="input mono" id="c-kvb" value="auto"></div>
+                <div class="field" data-pane-of="rt" data-value="sglang" hidden><span class="lbl">Context and concurrency</span><span class="hint">SGLang reads these from Extra args (--context-length, --max-running-requests).</span></div>
+              </div>
+            </section>
+
+            <!-- Parsers -->
+            <section class="fsec" id="parsers" data-pane-of="rt" data-value="vllm">
+              <div class="intro"><h2>Parsers</h2><p>How vLLM turns model output into tool calls and reasoning. Filled from the checkpoint when it was added.</p></div>
+              <div class="fields">
+                <div class="field"><label for="p-tool">Tool call parser</label><select class="input mono" id="p-tool"><option>None</option><option selected>qwen3_coder</option><option>hermes</option><option>llama3_json</option></select><span class="hint">Must match the chat template, or tool calls come back as plain text.</span></div>
+                <div class="field"><label for="p-rs">Reasoning parser</label><select class="input mono" id="p-rs"><option>None</option><option selected>qwen3</option><option>deepseek_r1</option></select><span class="hint">Puts thinking in reasoning_content instead of the answer.</span></div>
+              </div>
+            </section>
+
+            <!-- Performance -->
+            <section class="fsec" id="performance" data-pane-of="rt" data-value="vllm">
+              <div class="intro"><h2>Performance</h2><p>Defaults are the settings MirbadLLM measured on this kind of node. Tune finds better ones for you.</p></div>
+              <div class="fields">
+                <div class="field"><label for="pf-cg">CUDA graph mode</label><select class="input mono" id="pf-cg"><option>vLLM default</option><option selected>PIECEWISE</option><option>FULL</option><option>FULL_AND_PIECEWISE</option><option>NONE</option></select><span class="hint">PIECEWISE is the safe choice with speculative decoding.</span></div>
+                <div class="field"><label for="pf-pc">Prefix caching</label><select class="input" id="pf-pc"><option>vLLM default</option><option selected>On</option><option>Off</option></select><span class="hint">Reuses shared prompt starts. Helps agents and long system prompts.</span></div>
+                <div class="field"><label for="pf-as">Async scheduling</label><select class="input" id="pf-as"><option selected>vLLM default</option><option>On</option><option>Off</option></select></div>
+                <div class="field"><label for="pf-mc">Mamba cache mode</label><select class="input" id="pf-mc" disabled><option>Not a hybrid model</option></select><span class="hint">Shown for hybrid (Mamba) architectures.</span></div>
+                <div class="field wide"><label for="pf-cc">Other compilation-config keys (JSON)</label><input class="input mono is-invalid" id="pf-cc" value='{"mode":3,' aria-invalid="true" aria-describedby="pf-cc-err"><span class="err" id="pf-cc-err"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg>Not a JSON object: it ends after "mode":3, (missing closing brace). Example: {"mode":3}</span></div>
+                <div class="field"><span class="lbl">Speculative decoding</span><button class="switch" type="button" role="switch" aria-checked="true"><i></i>On</button><span class="hint">Drafts tokens ahead and verifies them; faster when most drafts are accepted.</span></div>
+                <div class="field"><label for="pf-sm">Method</label><select class="input" id="pf-sm"><option>None (from the draft model)</option><option selected>MTP</option><option>n-gram</option></select></div>
+                <div class="field"><label for="pf-sn">Speculative tokens</label><input class="input mono" id="pf-sn" value="1"><span class="hint">Tune measured 2 as 7.4 % faster for chat.</span></div>
+                <div class="field"><label for="pf-sd">Draft model path</label><input class="input mono" id="pf-sd" placeholder="/models/…"><span class="hint">Not needed for MTP. Add a draft repo under Extra checkpoints so a move takes it along.</span></div>
+                <div class="field wide"><label for="pf-sj">Advanced speculative keys (JSON)</label><input class="input mono" id="pf-sj" placeholder='{"moe_backend":"triton"}'></div>
+                <div class="field wide"><div class="callout callout--warn"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg><div class="ct">MTP with FULL CUDA graphs crashes this runtime on unified-memory nodes</div><div class="cb why">Keep PIECEWISE while MTP is on. This is set now; the warning returns if you change the mode.</div><div class="btns"><button class="btn btn--sm" type="button">Set PIECEWISE</button></div></div></div>
+              </div>
+            </section>
+
+            <!-- Server and image -->
+            <section class="fsec" id="container">
+              <div class="intro"><h2>Server and image</h2><p>What runs the model. MirbadLLM owns the model path, served name, host and port; extra arguments are added last.</p></div>
+              <div class="fields">
+                <div class="field" data-pane-of="rt" data-value="vllm sglang nim tensorfold basalt"><label for="c-img">Image</label><select class="input mono" id="c-img"><option>Default image of node-a (vllm/vllm-openai:v0.11.2)</option><option>vllm/vllm-openai:v0.11.0</option><option>local/vllm-gb10:dev</option></select><span class="hint" data-pane-of="rt" data-value="basalt" hidden>Basalt delivered as a native process has no image.</span></div>
+                <div class="field" data-pane-of="rt" data-value="vllm sglang nim tensorfold basalt"><label for="c-dig">Image digest</label><input class="input mono" id="c-dig" placeholder="sha256:… (needed when the node only runs approved images)"><span class="hint">Pins the image. node-a runs images by tag; nodes set to approved digests only refuse an image without one.<span data-pane-of="rt" data-value="nim" hidden> Required for NIM.</span></span></div>
+                <div class="field" data-pane-of="rt" data-value="llamacpp" hidden><label for="l-ver">llama.cpp version</label><select class="input mono" id="l-ver"><option>Node default: b6512 · CUDA 12.8</option><option>b6480 · CUDA 12.8</option><option disabled>b6400 · not verified: launches are refused</option></select><span class="hint">Versions installed on node-b. An unverified install no longer matches its manifest.</span></div>
+                <div class="field" data-pane-of="rt" data-value="llamacpp" hidden><label for="l-dr">Draft model (speculative)</label><input class="input mono" id="l-dr" placeholder="None"><span class="hint">A small GGUF in the model folder; the method comes from that file.</span></div>
+                <div class="field" data-pane-of="rt" data-value="mlx" hidden><label for="x-ver">mlx-lm version</label><select class="input mono" id="x-ver"><option>Node default: 0.28.1</option></select></div>
+                <div class="field" data-pane-of="rt" data-value="sglang tensorfold" hidden><span class="lbl">Speculative decoding</span><button class="switch" type="button" role="switch" aria-checked="false"><i></i>Off</button></div>
+                <div class="field" data-pane-of="rt" data-value="sglang" hidden><label for="sg-alg">Algorithm</label><select class="input" id="sg-alg"><option>DFLASH</option><option>EAGLE</option><option>EAGLE3</option><option>STANDALONE</option><option>NGRAM</option></select></div>
+                <div class="field" data-pane-of="rt" data-value="sglang" hidden><label for="sg-dep">Draft depth</label><input class="input mono" id="sg-dep" value="3"></div>
+                <div class="field" data-pane-of="rt" data-value="tensorfold" hidden><label for="tf-alg">Algorithm</label><select class="input" id="tf-alg"><option>dflash2 (draft folder)</option><option>dspark (bundled drafter)</option></select><span class="hint">TensorFold reads draft depth from the checkpoint.</span></div>
+                <div class="field" data-pane-of="rt" data-value="sglang tensorfold" hidden><label for="c-dp">Draft model path</label><input class="input mono" id="c-dp" placeholder="/models/…"><span class="hint">Add it under Extra checkpoints too, or the model can't be moved.</span></div>
+                <div class="field" data-pane-of="rt" data-value="basalt" hidden><label for="b-pack">Pack filename</label><input class="input mono" id="b-pack" value="model.basalt"><span class="hint">The .basalt pack in the model folder.</span></div>
+                <div class="field wide" data-pane-of="rt" data-value="sglang nim tensorfold" hidden><label for="c-env">Environment variables (NAME=value, one per line)</label><textarea class="input mono" id="c-env">NCCL_P2P_DISABLE=1</textarea><span class="hint">Shown in the portal and APIs. Never put a key here; use secret variables.</span></div>
+                <div class="field wide" data-pane-of="rt" data-value="sglang nim tensorfold" hidden><label for="c-sec">Secret variables (NAME=saved token name)</label><textarea class="input mono" id="c-sec">NGC_API_KEY=ngc-team</textarea><span class="hint">Values come from <a href="tokens.html">Access › Tokens</a> and are never shown.</span></div>
+                <div class="field" data-pane-of="rt" data-value="sglang nim tensorfold" hidden><label for="c-rt">Registry login: saved token</label><select class="input" id="c-rt"><option>None</option><option selected>ngc-team (…9fA1)</option></select></div>
+                <div class="field" data-pane-of="rt" data-value="sglang nim tensorfold" hidden><label for="c-ru">Registry username</label><input class="input mono" id="c-ru" value="$oauthtoken"><span class="hint">nvcr.io uses $oauthtoken.</span></div>
+                <div class="field wide" data-pane-of="rt" data-value="vllm llamacpp mlx sglang nim tensorfold"><label for="c-xa">Extra args (one flag and value per line)</label><textarea class="input mono" id="c-xa">--max-model-len 32768
+--enable-chunked-prefill</textarea>
+                  <div class="callout callout--info" style="margin-top:6px" data-pane-of="rt" data-value="vllm"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4.5M12 8h.01"/></svg><div class="ct">On save, this moves into its field</div><div class="cb why"><code>--max-model-len 32768</code> → Context per request. MirbadLLM owns that flag; the line is removed from Extra args.</div></div>
+                  <span class="hint" data-pane-of="rt" data-value="llamacpp" hidden>Refused here because a field above owns them: -c, -ngl, --parallel, -fa, --port. <code>-sm row</code> stays allowed.</span>
+                  <span class="hint" data-pane-of="rt" data-value="mlx" hidden>Allowed: --max-kv-size, --temp, --top-p, --log-level. Anything else is refused on save.</span></div>
+                <div class="field wide"><label class="check"><input type="checkbox" checked><span>Start when MirbadLLM starts</span></label></div>
+              </div>
+            </section>
+
+            <!-- On demand -->
+            <section class="fsec" id="ondemand">
+              <div class="intro"><h2>On demand</h2><p>All off unless you set them. None needs a restart.</p></div>
+              <div class="fields">
+                <div class="field"><span class="lbl">Start when a request names it</span><button class="switch" type="button" role="switch" aria-checked="false"><i></i>Off</button><span class="hint">Suits llama.cpp and MLX (seconds to start). vLLM, SGLang and NIM take 2 to 5 minutes; a waiting client may time out.</span></div>
+                <div class="field"><label for="od-idle">Stop after idle (minutes)</label><input class="input mono" id="od-idle" placeholder="Never"><span class="hint">1 to 525,600, or empty for never.</span></div>
+                <div class="field"><span class="lbl">May be stopped to make room</span><button class="switch" type="button" role="switch" aria-checked="false"><i></i>Off</button><span class="hint">When another model starts on node-a and memory is short, this one can be stopped first.</span></div>
+              </div>
+            </section>
+
+            <!-- Danger -->
+            <section class="fsec" id="danger">
+              <div class="intro"><h2>Delete</h2><p>The one destructive action for this model.</p></div>
+              <div class="danger"><div class="t"><b>Delete example-8b-instruct</b>Removes the model and queues cleanup of /models/example-8b and its image, unless another model uses them.<br><span style="color:var(--ss-busy)">Stop the model first: a running model can't be deleted.</span></div><button class="btn btn--danger" type="button" aria-disabled="true" data-dialog="dlg-delete"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6"/></svg>Delete model…</button></div>
+            </section>
+
+            <div class="savebar" role="region" aria-label="Unsaved changes">
+              <span><b>3 unsaved changes</b> · restart needed for 2 · <a href="#performance">1 field needs fixing: compilation config</a></span>
+              <div class="btns"><button class="btn btn--ghost" type="button">Discard</button><button class="btn" type="button" aria-disabled="true">Save</button><button class="btn btn--primary" type="button" data-dialog="dlg-apply">Save and restart…</button></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <dialog class="dlg" id="dlg-apply" aria-labelledby="dlg-apply-t">
+    <header><h2 id="dlg-apply-t">Apply changes now?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
+    <div class="db">
+      <p><b>example-8b-instruct</b> runs with other settings than the saved ones. A restart applies:</p>
+      <table class="tbl tbl--dense"><thead><tr><th>Setting</th><th>Running</th><th>Saved</th></tr></thead><tbody>
+        <tr><td>Speculative tokens</td><td class="num">1</td><td class="num">2</td></tr>
+        <tr><td>Context per request</td><td class="num">32,768</td><td class="num">40,960</td></tr>
+      </tbody></table>
+      <div class="fitcheck ok"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg><div>Fits: 26.1 GiB needed, 38.2 GiB free on node-a counting what this model releases.</div></div>
+      <p class="muted small">Restart takes about 3 min on vLLM; clients get 503 until it is Ready. Choosing Later keeps the settings saved and shows "Restart pending" on the model.</p>
+    </div>
+    <footer><button class="btn" data-close>Later</button><button class="btn btn--primary" data-close>Restart now</button></footer>
+  </dialog>
+
+  <dialog class="dlg" id="dlg-delete" aria-labelledby="dlg-del-t">
+    <header><h2 id="dlg-del-t">Delete example-8b-instruct?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
+    <div class="db">
+      <p>This removes the model from MirbadLLM. Its checkpoint folder <code>/models/example-8b</code> and its container image are cleaned up unless another model uses them. The draft folder <code>example-8b-draft</code> is used by no other model, so it is removed too.</p>
+      <p class="muted small">Benchmark and tuning history stays in Saved runs.</p>
+      <div class="field"><label for="del-type">Type <code>example-8b</code> to confirm</label><input class="input mono" id="del-type"></div>
+    </div>
+    <footer><button class="btn" data-close autofocus>Cancel</button><button class="btn btn--confirm-danger" data-close>Delete model</button></footer>
+  </dialog>
+
+  <div class="annos" style="margin-top:16px"><p class="anno"><b>WHY</b> Today edit mode is one long form with no section nav; a save error shows at the top while Save sits at the bottom (ModelEditor.razor:63-80, 1313), and field help is behind ⓘ popovers. Here the section nav marks the section with the error, help is printed under each field, and the save bar names the bad field and links to it. One label per concept: "Context per request" and "Concurrent requests" with the runtime flag as a hint, replacing six names (ModelEditor.razor:952, 790, 806; LlamaCppSection; MlxSection). After saving you stay on the model; today you land on the Overview (ModelEditor.razor:3269).</p></div>
+</div>
+</main>
+<div class="scrim"></div>
+<aside class="drawer activity" id="activity" aria-hidden="true" aria-label="Activity and attention">
+  <header><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg><h2>Activity</h2><span class="muted small">every page, live</span><button class="btn btn--ghost btn--icon" type="button" data-close-drawer aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
+  <div class="db">
+    <section class="act-sec">
+      <h3><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg> Needs you · 4</h3>
+      <div class="act-item bad"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg><div><div class="what">vision-12b failed to start on node-b</div>
+        <div class="why">CUDA out of memory on GPU 1: needs 9.6 GiB, 1.4 GiB free after the reserve.</div></div>
+        <div class="btns"><a class="btn btn--sm" href="model-failed.html">Open model</a><a class="btn btn--sm btn--ghost" href="model-logs.html">Logs</a></div></div>
+      <div class="act-item bad"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg><div><div class="what">Game build suite: serving restoration needs recovery</div>
+        <div class="why">planner-3b did not return to Ready on node-a within 300 s. The other models were restored.</div></div>
+        <div class="btns"><a class="btn btn--sm" href="evidence-failed.html">Open job</a><a class="btn btn--sm btn--ghost" href="evidence-failed.html#recover">Retry restoration</a></div></div>
+      <div class="act-item warn"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg><div><div class="what">node-b agent is outdated (0.9.2, master 0.9.4)</div>
+        <div class="why">The node is Degraded until the agent reports the new build.</div></div>
+        <div class="btns"><a class="btn btn--sm" href="node.html">Update agent</a></div></div>
+      <div class="act-item warn"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg><div><div class="what">node-d waits for approval</div>
+        <div class="why">Enrolled 6 min ago from 192.0.2.41. Check the key fingerprint before approving.</div></div>
+        <div class="btns"><a class="btn btn--sm" href="add-node.html">Review and approve</a></div></div>
+    </section>
+    <section class="act-sec">
+      <h3><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg> Running · 3</h3>
+      <div class="act-item run"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg><div><div class="what">Invoice suite · 7 of 15 trials</div><div class="meta">3 deployments · about 9 min left</div></div>
+        <div class="progress"><i style="width:47%"></i></div><div class="btns"><a class="btn btn--sm" href="evidence.html">Watch</a></div></div>
+      <div class="act-item run"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg><div><div class="what">planner-3b is starting on node-a</div><div class="meta">1:42 elapsed · SGLang usually 2 to 5 min</div></div></div>
+      <div class="act-item run"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg><div><div class="what">Downloading Example-Vision-12B-GGUF to node-b</div><div class="meta">3.2 of 7.6 GB · 12 MB/s</div></div>
+        <div class="progress"><i style="width:42%"></i></div></div>
+    </section>
+    <section class="act-sec">
+      <h3><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg> Finished today</h3>
+      <div class="act-item ok"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg><div><div class="what">Backup succeeded at 03:00</div><div class="meta">mirbadllm-backup-node-a-20261210-030000.json · 2.4 MB</div></div></div>
+      <div class="act-item ok"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg><div><div class="what">Tuning of example-8b found MTP × 2 (+7.4 %)</div><div class="why">Saved, not applied yet.</div></div>
+        <div class="btns"><a class="btn btn--sm" href="model-tune.html">Review and apply</a></div></div>
+    </section>
+  </div>
+</aside>
+<div class="palette" role="dialog" aria-modal="true" aria-label="Command palette">
+  <div class="box"><input type="text" placeholder="Type a model, node, page or action" aria-label="Search">
+  <ul><li class="h">Go to</li><li><a href="overview.html">Overview<span class="k"></span></a></li><li><a href="serve.html">Models<span class="k"></span></a></li><li><a href="evaluate.html">Evaluate<span class="k"></span></a></li><li><a href="operate.html">Nodes<span class="k"></span></a></li><li><a href="access.html">Connect<span class="k"></span></a></li><li><a href="chat.html">Playground<span class="k"></span></a></li><li><a href="job-runner.html">Run a suite<span class="k"></span></a></li><li><a href="evidence.html">Evidence Board · running job<span class="k"></span></a></li><li><a href="benchmark-library.html">Results library<span class="k"></span></a></li><li><a href="scenarios.html">Scenarios<span class="k"></span></a></li><li><a href="reviews.html">Reviews<span class="k"></span></a></li><li><a href="saved-runs.html">Saved runs<span class="k"></span></a></li><li><a href="services.html">Services<span class="k"></span></a></li><li><a href="backup.html">Backups<span class="k"></span></a></li><li><a href="restore.html">Restore<span class="k"></span></a></li><li><a href="releases.html">Releases<span class="k"></span></a></li><li><a href="keys.html">API keys<span class="k"></span></a></li><li><a href="tokens.html">Tokens<span class="k"></span></a></li><li><a href="mcp.html">MCP<span class="k"></span></a></li><li><a href="profile.html">Admin profile<span class="k"></span></a></li><li><a href="system-states.html">System messages<span class="k"></span></a></li><li class="h">Models</li><li><a href="model.html">example-8b · example-8b-instruct<span class="k">Ready · node-a</span></a></li><li><a href="model.html">coder-30b · example-coder-30b<span class="k">Ready · node-a</span></a></li><li><a href="model.html">planner-3b · example-planner-3b<span class="k">Starting · node-a</span></a></li><li><a href="model.html">embed-small · example-embed-small<span class="k">Ready · node-b</span></a></li><li><a href="model-failed.html">vision-12b · example-vision-12b<span class="k">Failed · node-b</span></a></li><li><a href="model.html">chat-4b-mlx · example-4b-mlx<span class="k">Stopped · node-c</span></a></li><li class="h">Nodes</li><li><a href="operate.html">node-a · NVIDIA GB10<span class="k">Online</span></a></li><li><a href="node.html">node-b · 2 × RTX 4060 Ti<span class="k">Degraded</span></a></li><li><a href="operate.html">node-c · Apple M2 Max<span class="k">Online</span></a></li><li><a href="add-node.html">node-d<span class="k">Pending approval</span></a></li><li class="h">Actions</li><li><a href="model-new.html">Add a model<span class="k">A</span></a></li><li><a href="install.html">Install a model from a recipe<span class="k"></span></a></li><li><a href="add-node.html">Add a node<span class="k"></span></a></li><li><a href="job-runner.html">Run a scenario suite<span class="k"></span></a></li><li><a href="model-benchmark.html">Benchmark example-8b<span class="k">B</span></a></li><li><a href="model-tune.html">Tune example-8b<span class="k">T</span></a></li><li><a href="keys.html">Create an API key<span class="k"></span></a></li><li><a href="backup.html">Back up now<span class="k"></span></a></li><li><a href="restore.html">Restore from a backup file<span class="k"></span></a></li><li><a href="chat.html">Chat with example-8b-instruct<span class="k">N</span></a></li></ul>
+  <div class="foot"><span><kbd>↑</kbd> <kbd>↓</kbd> move</span><span><kbd>Enter</kbd> open</span><span><kbd>Esc</kbd> close</span><span style="margin-left:auto">Ctrl K or / from any page</span></div></div>
+</div>
+</body>
+</html>

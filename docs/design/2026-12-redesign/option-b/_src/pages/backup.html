@@ -1,0 +1,130 @@
+<style>
+/* backup: passphrase strength meter (four segments) */
+.strength { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; }
+.strength i { height: 5px; border-radius: 2px; background: var(--ss-sunken); }
+.strength i.on { background: var(--ss-ready); }
+.lvl { font: 500 11px/1 var(--ss-font-sans); letter-spacing: .06em; text-transform: uppercase; padding: 4px 6px; border-radius: 4px; }
+.lvl--need { background: var(--ss-failed-subtle); color: var(--ss-failed); }
+.lvl--rec { background: var(--ss-busy-subtle); color: var(--ss-busy); }
+.lvl--opt { background: var(--ss-idle-subtle); color: var(--ss-idle); }
+</style>
+<div class="page">
+  <div class="pagehead">
+    <div class="t"><h1>Backups</h1><p>A backup file holds model definitions, placements, node settings, Services lists, benchmark history and, with a passphrase, API keys, tokens and the CA.</p></div>
+    <div class="btns"><a class="btn" href="restore.html">{i:upload}Restore from a file</a><button class="btn btn--primary">{i:archive}Back up now</button></div>
+  </div>
+
+  <section class="band" aria-label="Backup state">
+    <div class="tile"><div class="k">Last run</div><div class="v ok">03:00</div><div class="d">today · succeeded · 2.4 MB</div></div>
+    <div class="tile"><div class="k">Next run</div><div class="v">03:00</div><div class="d">tomorrow, controller time</div></div>
+    <div class="tile"><div class="k">Files kept</div><div class="v">14<small>of 14</small></div><div class="d">oldest 2026-11-27</div></div>
+    <div class="tile"><div class="k">Destination</div><div class="v ok" style="font-size:18px">SMB share</div><div class="d">//192.0.2.200/backups/mirbadllm</div></div>
+    <div class="tile"><div class="k">Secrets</div><div class="v warn" style="font-size:18px">Not included</div><div class="d">no scheduled passphrase</div></div>
+    <div class="next"><div class="k">Do next</div>
+      <ul>
+        <li>{i:warning}<span>Scheduled backups carry no API keys, tokens or CA. Set a passphrase to include them.</span><a class="btn btn--sm" href="#schedule">Set passphrase</a></li>
+        <li>{i:warning}<span>2 files predate the CA rotation of 2026-10-04 and hold the old CA key.</span><a class="btn btn--sm" href="#files">Review files</a></li>
+      </ul>
+    </div>
+  </section>
+
+  <div class="grid g-main">
+    <div class="stack">
+      <section class="panel" id="dest" aria-labelledby="dest-t">
+        <div class="ph"><h2 id="dest-t">Where backups are stored</h2><span class="badge badge--ready">{i:state-ready}Connected</span><span class="note">mounted on node-a at /srv/mirbadllm/backups</span></div>
+        <div class="pb stack" style="gap:12px">
+          <div class="seg" role="group" aria-label="Where backups go" data-seg="dest"><button aria-pressed="false" data-pane="local">Local disk</button><button aria-pressed="true" data-pane="smb">SMB share</button><button aria-pressed="false" data-pane="nfs">NFS export</button></div>
+          <p class="small muted" style="margin:0" data-pane-of="dest" data-value="local" hidden>Backups stay on node-a's disk. They are lost if node-a is reinstalled or its disk fails.</p>
+          <div class="fields" data-pane-of="dest" data-value="smb nfs">
+            <div class="field"><label for="b-srv">Server</label><input class="input mono" id="b-srv" value="192.0.2.200"><span class="hint">IP address or host name of the NAS.</span></div>
+            <div class="field" data-pane-of="dest" data-value="smb"><label for="b-sh">Share</label><input class="input mono" id="b-sh" value="backups"><span class="hint">The share name only, without slashes.</span></div>
+            <div class="field" data-pane-of="dest" data-value="nfs" hidden><label for="b-ex">Export path</label><input class="input mono" id="b-ex" placeholder="/volume1/backups"></div>
+            <div class="field"><label for="b-sub">Subfolder (optional)</label><input class="input mono" id="b-sub" value="mirbadllm"><span class="hint">Must already exist on the share.</span></div>
+            <div class="field" data-pane-of="dest" data-value="smb"><label for="b-user">Username</label><input class="input" id="b-user" value="backup-svc"></div>
+            <div class="field" data-pane-of="dest" data-value="smb"><label for="b-pw">Password</label><input class="input" type="password" id="b-pw" placeholder="Saved · leave empty to keep it"><span class="hint">Proposed: kept between saves. Today it must be typed again on every save.</span></div>
+            <div class="field" data-pane-of="dest" data-value="smb"><label for="b-dom">Domain (optional)</label><input class="input" id="b-dom"></div>
+            <div class="field" data-pane-of="dest" data-value="smb"><label for="b-ver">SMB version</label><select class="input" id="b-ver"><option>3.1.1</option><option selected>3.0 (default)</option><option>2.1</option></select><span class="hint">Pick 2.1 only for an old NAS.</span></div>
+            <div class="field" data-pane-of="dest" data-value="nfs" hidden><label for="b-nv">NFS version</label><select class="input" id="b-nv"><option selected>4.1 (default)</option><option>3</option></select></div>
+          </div>
+          <div class="callout callout--ok">{i:state-ready}<div class="ct">Test passed 14:03: wrote and deleted a test file on //192.0.2.200/backups/mirbadllm</div><div class="cb why">412 GB free on the share. MirbadLLM can read what it writes.</div></div>
+        </div>
+        <div class="savebar"><span class="small muted">Saving tests again, then mounts the share at /srv/mirbadllm/backups and remounts it at every boot.</span><div class="btns"><button class="btn btn--ghost" data-dialog="dlg-disconnect">Disconnect the share…</button><button class="btn">{i:refresh}Test connection</button><button class="btn btn--primary" data-dialog="dlg-savedest">Save destination…</button></div></div>
+      </section>
+
+      <section class="panel" id="files" aria-labelledby="files-t">
+        <div class="ph"><h2 id="files-t">Backup files</h2><span class="note">14 in /srv/mirbadllm/backups · newest first</span></div>
+        <div class="pb pb--flush"><table class="tbl">
+          <thead><tr><th>File</th><th>Created</th><th class="r">Size</th><th>Contents</th><th class="r">Actions</th></tr></thead>
+          <tbody>
+            <tr><td class="mono">mirbadllm-backup-node-a-20261210-030000.json</td><td>today 03:00</td><td class="r num">2.4 MB</td><td class="small">6 models · no secrets</td><td class="r"><div class="btns" style="justify-content:flex-end"><a class="btn btn--sm" href="#files">{i:download}Download</a><a class="btn btn--sm" href="restore.html">{i:upload}Restore…</a><button class="btn btn--sm btn--ghost btn--icon" aria-label="Delete">{i:trash}</button></div></td></tr>
+            <tr><td class="mono">mirbadllm-backup-node-a-20261209-030000.json</td><td>yesterday 03:00</td><td class="r num">2.4 MB</td><td class="small">6 models · no secrets</td><td class="r"><div class="btns" style="justify-content:flex-end"><a class="btn btn--sm" href="#files">{i:download}Download</a><a class="btn btn--sm" href="restore.html">{i:upload}Restore…</a><button class="btn btn--sm btn--ghost btn--icon" aria-label="Delete">{i:trash}</button></div></td></tr>
+            <tr><td class="mono">mirbadllm-backup-node-a-20261003-030000.json</td><td>2026-10-03 03:00</td><td class="r num">2.1 MB</td><td class="small"><span class="st st--busy">{i:warning}old CA key</span></td><td class="r"><div class="btns" style="justify-content:flex-end"><a class="btn btn--sm" href="#files">{i:download}Download</a><a class="btn btn--sm" href="restore.html">{i:upload}Restore…</a><button class="btn btn--sm btn--danger btn--icon" aria-label="Delete">{i:trash}</button></div></td></tr>
+          </tbody></table></div>
+        <div class="pager">1–3 of 14 <button class="btn btn--sm btn--ghost">Next</button></div>
+        <div class="pf">Restore and Delete on a row are proposed; today the table offers Download only, and a restore needs the file downloaded and uploaded again.</div>
+      </section>
+    </div>
+
+    <div class="stack">
+      <section class="panel" id="schedule" aria-labelledby="sch-t">
+        <div class="ph"><h2 id="sch-t">Schedule</h2><span class="badge badge--ready">{i:state-ready}On</span></div>
+        <div class="pb stack" style="gap:10px">
+          <div class="fields">
+            <div class="field"><label for="s-at">Daily at</label><input class="input num" id="s-at" value="03:00" readonly><span class="hint">Controller time (HH:mm).</span></div>
+            <div class="field"><label for="s-keep">Keep the newest</label><input class="input num" id="s-keep" value="14" readonly></div>
+            <div class="field wide"><label for="s-pp">Scheduled passphrase</label><input class="input" id="s-pp" placeholder="Not set: scheduled files carry no secrets" readonly></div>
+          </div>
+          <div class="callout callout--info">{i:info}<div class="ct">Read-only today</div><div class="cb why">These come from <code>MirbadLLM__Backup__DailyAt</code>, <code>__Keep</code> and <code>__Passphrase</code> and need a redeploy to change. Proposed: edit them here with a Save button.</div></div>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="chk-t">
+        <div class="ph"><h2 id="chk-t">Worth setting up</h2><span class="note">0 of 2 items stop backups</span></div>
+        <div class="pb stack" style="gap:10px">
+          <div class="stack" style="gap:4px"><div class="row" style="gap:8px"><span class="lvl lvl--rec">Recommended</span><b class="small">Scheduled backups carry no secrets</b></div>
+            <p class="small muted" style="margin:0">Without a passphrase, API keys, tokens, the share password and the CA are left out. A restore then needs new keys for every client.</p>
+            <p class="small mono muted" style="margin:0">Detail: Backup:Passphrase is empty</p></div>
+          <hr style="margin:0">
+          <div class="stack" style="gap:4px"><div class="row" style="gap:8px"><span class="lvl lvl--opt">Optional</span><b class="small">A NAS share can't be set up on node-c yet</b></div>
+            <p class="small muted" style="margin:0">Only node-a, where this master runs, writes backups. No action needed.</p></div>
+          <hr style="margin:0">
+          <div class="stack" style="gap:4px"><span class="statelabel">Example of a blocking item</span><div class="row" style="gap:8px"><span class="lvl lvl--need">Needed</span><b class="small">MirbadLLM can't write to its backup directory</b></div>
+            <p class="small muted" style="margin:0">/srv/mirbadllm/backups is read-only for the mirbadllm user. Fix the share permissions, then select Test connection.</p>
+            <p class="small mono muted" style="margin:0">Detail: EACCES: permission denied, open '/srv/mirbadllm/backups/.probe'</p></div>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="dl-t">
+        <div class="ph"><h2 id="dl-t">Download a copy to this computer</h2></div>
+        <div class="pb stack" style="gap:10px">
+          <div class="field"><label for="d-pp">Passphrase</label><input class="input" type="password" id="d-pp" value="correct-horse-battery"><div class="strength" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div><span class="hint">Fair. With a passphrase, API keys, tokens, the share password and the CA are included, encrypted (AES-256-GCM).</span></div>
+          <div class="field"><label for="d-pp2">Confirm passphrase</label><input class="input is-invalid" type="password" id="d-pp2" value="correct-horse-batery"><span class="err">{i:state-failed}The passphrases don't match.</span></div>
+          <button class="btn btn--primary" disabled>{i:download}Download backup · fix the passphrase first</button>
+          <p class="small muted" style="margin:0">Leave both empty to download without secrets. If the browser blocks the download, a link appears here; it works once, for two minutes, and Download again makes a new one.</p>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <dialog class="dlg" id="dlg-savedest" aria-labelledby="dlg-savedest-t">
+    <header><h2 id="dlg-savedest-t">Save the backup destination?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+    <div class="db">
+      <ul style="margin:0;padding-left:18px">
+        <li>Tests the connection again.</li>
+        <li>Mounts <code>//192.0.2.200/backups/mirbadllm</code> at <code>/srv/mirbadllm/backups</code> on node-a, again at every boot.</li>
+        <li>Files already in the local folder stay underneath, hidden while the share is mounted.</li>
+        <li>The share password is stored encrypted on the master and goes into backups only with a passphrase.</li>
+        <li>Replaces the current destination.</li>
+      </ul>
+      <div class="callout callout--bad">{i:state-failed}<div class="ct">Example error: the mount was refused</div><div class="cb why">node-a's host agent returned "mount error(13): Permission denied". Check the username and password, then save again. Nothing changed.</div></div>
+    </div>
+    <footer><span class="left">Needs admin login.</span><button class="btn" data-close>Cancel</button><button class="btn btn--primary" data-close>Save destination</button></footer>
+  </dialog>
+  <dialog class="dlg" id="dlg-disconnect" aria-labelledby="dlg-disconnect-t">
+    <header><h2 id="dlg-disconnect-t">Disconnect the backup share?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+    <div class="db"><p>Unmounts the share from node-a and deletes the saved password. Files on the share stay there. New backups go to node-a's local disk.</p></div>
+    <footer><button class="btn" data-close>Cancel</button><button class="btn btn--confirm-danger" data-close>Disconnect</button></footer>
+  </dialog>
+
+  <div class="annos" style="margin-top:16px"><p class="anno"><b>WHY</b> The Back up tab was one long column of hub, checklist, destination, files and download (Backup.razor:34-391); here the state band answers whether backups work, and the page fits two columns. Last run and Result repeated each other (Backup.razor:48-73). The schedule was not visible as settings at all (Backup.razor:82, 1554); it is shown, marked read-only, with the proposed change. Setup checklist raw detail was folded under Details (Backup.razor:1680-1686). Files had only Download (Backup.razor:306-307). Back up now had no error handling (Backup.razor:1274-1286): its failure shows as Last run failed with the cause and in Activity.</p></div>
+</div>

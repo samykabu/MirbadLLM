@@ -1,0 +1,48 @@
+Evaluate · results library	/benchmarks "Model benchmarks" page	Pages/BenchmarkLibrary.razor:1-9	818	benchmark-library.html	Renamed "Results library", in the Evaluate sub-navigation, opens with a state band and Do next.
+Evaluate · results library	Header actions: Evidence Board, Review outputs, Run a job	Pages/BenchmarkLibrary.razor:10	818	benchmark-library.html	Same; "Run a job" is "Run a suite" and opens the guided flow.
+Evaluate · results library	Search (family, id, title, served name, runtime, hardware) and Publication filter	Pages/BenchmarkLibrary.razor:14-17	818	benchmark-library.html	Same, plus family, hardware and kind filters, all visible.
+Evaluate · results library	Hardware toggles per family	Pages/BenchmarkLibrary.razor:29-63	818	benchmark-library.html	One hardware filter for the page instead of toggles repeated per family.
+Evaluate · results library	Family panel: saved count, latest run, configured contexts	Pages/BenchmarkLibrary.razor:29-50	818	benchmark-library.html	Group rows in one table, contexts in the group row.
+Evaluate · results library	Winner sentence and "Measured tuning run" select	Pages/BenchmarkLibrary.razor:40-50	818	benchmark-library.html	Always visible, links to the tuning run.
+Evaluate · results library	Collapsed "Explore deployments and runs" table	Pages/BenchmarkLibrary.razor:55-56	818	benchmark-library.html	Open by default, with a headline metric column.
+Evaluate · results library	Run links (benchmark/tuning to the model's saved runs; scenario to the jobs inspector)	Pages/BenchmarkLibrary.razor:97, 111	818	benchmark-library.html#run-detail	A row opens that exact run in a side panel.
+Evaluate · results library	Publication states: Checking, Publisher unpaired, Private, Published, Status unavailable	Pages/BenchmarkLibrary.razor:83, 135-143	818	benchmark-library.html	Each state says what it means and links the fix (Publishing).
+Evaluate · results library	"Publisher settings" footer link	Pages/BenchmarkLibrary.razor:67	818	almanac.html	Publishing is in the Evaluate sub-navigation.
+Evaluate · results library	Empty, no-match and (missing) loading states	Pages/BenchmarkLibrary.razor:65-66	818	benchmark-library.html	Empty and no-match carry actions; a loading skeleton is added.
+Evaluate · scenarios	/scenarios designer and its back link	Pages/Scenarios.razor:8	902	scenarios.html	Scenario list beside the editor; back link replaced by the sub-navigation.
+Evaluate · scenarios	Revision select	Pages/Scenarios.razor:13-20	902	scenarios.html#sc-brief	Numbered revisions with date and how many jobs used each.
+Evaluate · scenarios	Title, Description, Test prompt (90 / 400 / 7000)	Pages/Scenarios.razor:23-26	902	scenarios.html#sc-brief	Same limits, with live character counts.
+Evaluate · scenarios	"Use invoice extraction preset"	Pages/Scenarios.razor:22, 129-132	902	scenarios.html#dlg-example	"Load example: invoice extraction", asks before it overwrites the form.
+Evaluate · scenarios	Input attachments: up to 4 files, 4 MiB, PDF mode and page, XLSX range, Add input, Remove	Pages/Scenarios.razor:27-47	902	scenarios.html#sc-inputs	Files in a table, limits and remaining slots stated.
+Evaluate · scenarios	Expected answer fields (JSON) and help	Pages/Scenarios.razor:48-53	902	scenarios.html#sc-scoring	Error on the field with position and a valid example.
+Evaluate · scenarios	Save private revision	Pages/Scenarios.razor:55	902	scenarios.html	Save bar with the blocking reason next to the button; Discard added.
+Evaluate · scenarios	Archive preset	Pages/Scenarios.razor:56, 104	902	scenarios.html#dlg-archive	Danger zone and confirm that says every revision is archived.
+Evaluate · scenarios	Open job runner	Pages/Scenarios.razor:57	902	scenarios.html job-runner.html	"Use in a suite".
+Evaluate · scenarios	Status messages (file limits, parser errors, saved, archived)	Pages/Scenarios.razor:12	902	scenarios.html	Each message shows where it happens, not in one line at the top.
+Evaluate · scenarios	Unsaved-changes guard (none today)	Pages/Scenarios.razor	902	scenarios.html	Added: "Leave without saving?".
+Evaluate · scenarios	ScenarioRubric: criteria, anchors 1/3/5, up to 8, Add/Remove, game review rubric	Ui/ScenarioRubric.razor:1-30	902	scenarios.html#sc-scoring	Criteria table with "n of 8"; when the game rubric is offered is stated.
+Evaluate · reviews	/scenario-reviews "Review outputs" (not in the menu)	Pages/ScenarioReviews.razor:1-8	920	reviews.html	"Reviews" in the Evaluate sub-navigation.
+Evaluate · reviews	Review group select (ISO dates)	Pages/ScenarioReviews.razor:12-13	920	reviews.html	Readable local dates and output count.
+Evaluate · reviews	Rate an output / Start blind comparison	Pages/ScenarioReviews.razor:14-16	920	reviews.html	Mode switch; the two-model requirement is stated beside it.
+Evaluate · reviews	"Task and prompt" shows the base prompt	Pages/ScenarioReviews.razor:20	920	reviews.html	Shows the exact trial prompt.
+Evaluate · reviews	Execution select and reviewer summary	Pages/ScenarioReviews.razor:23-27	920	reviews.html	Output select and a "Reviews of this group" table with averages.
+Evaluate · reviews	Private rating form (name, score per criterion, comment, anonymous consent, Save)	Pages/ScenarioReviews.razor:33-56	920	reviews.html	Beside the output; errors on the field and next to Save.
+Evaluate · reviews	Blind preference (A wins, B wins, Tie, Cannot judge) and reveal	Pages/ScenarioReviews.razor:50-57	920	reviews.html	Same; reveal shown next to Save.
+Evaluate · reviews	Silent fallback when the linked run is gone	Pages/ScenarioReviews.razor:82	920	reviews.html	Warning names the missing run.
+Evaluate · reviews	Saved messages and empty state	Pages/ScenarioReviews.razor:8-9	920	reviews.html	Messages next to the button; empty state with actions.
+Evaluate · reviews	ReviewOutput: preview size Mobile/Desktop, sandboxed preview, images, response text	Ui/ReviewOutput.razor	920	reviews.html	Same, with output metrics and checks beside the preview.
+Evaluate · reviews	TrialReviewSummary	Ui/TrialReviewSummary.razor	920	reviews.html evidence.html	One table for every output of the group; summary also on the Evidence Board.
+Evaluate · saved runs	/benchmark-history[/{ModelId}] "Saved runs" (not in the menu)	Pages/SavedRuns.razor:1-15	882	saved-runs.html	In the Evaluate sub-navigation.
+Evaluate · saved runs	Models with saved runs (Registered / Archived)	Pages/SavedRuns.razor	882	saved-runs.html	Grouped list with run counts.
+Evaluate · saved runs	Catalog family override	Pages/SavedRuns.razor	882	saved-runs.html	Same.
+Evaluate · saved runs	Benchmark and tuning runs as collapsed blocks	Pages/SavedRuns.razor:85-134	882	saved-runs.html#sr-run	One table for both kinds with key metrics; tuning shows winner and score.
+Evaluate · saved runs	Public evidence options, Preview export, Download JSON, Publish	Pages/SavedRuns.razor:85-111	882	saved-runs.html#sr-publish	One publish panel for benchmarks and tuning runs.
+Evaluate · saved runs	"Publication was not confirmed" and error/loading/empty states	Pages/SavedRuns.razor:205-206, 247	882	saved-runs.html	Errors name the cause and the fix.
+Evaluate · publishing	AlmanacSubmit: review snapshot, open publication, publish, publish new revision	Ui/AlmanacSubmit.razor	467	saved-runs.html#sr-publish	Merged into the one publish panel.
+Evaluate · publishing	AlmanacWithdrawal: check status, withdraw, withdraw all revisions	Ui/AlmanacWithdrawal.razor:5-55	467	saved-runs.html#dlg-withdraw	Status shown without a check click; a real confirm dialog.
+Evaluate · publishing	ScenarioShare: share a trial, private .zip, conclusion, include options, size limit	Ui/ScenarioShare.razor	870	evidence.html almanac.html	Panel stays on the trial; options and defaults documented on Publishing.
+Evaluate · publishing	/almanac-publisher "Publisher settings" (not in the menu)	Pages/AlmanacSettings.razor:1-29	461	almanac.html	"Publishing" in the Evaluate sub-navigation.
+Evaluate · publishing	Portal destination and paired state	Pages/AlmanacSettings.razor:9	461	almanac.html#pair	Same, with pairing date.
+Evaluate · publishing	Invitation field and Pair installation	Pages/AlmanacSettings.razor:13, 26	461	almanac.html#pair	Empty input rejected; failures name cause and next step.
+Evaluate · publishing	Re-pair and unpair (none today)	Pages/AlmanacSettings.razor	461	almanac.html#dlg-repair almanac.html#dlg-unpair	New, marked as proposed.
+Evaluate · publishing	Published records overview (none today)	Ui/AlmanacWithdrawal.razor	461	almanac.html	New list with status and withdraw.

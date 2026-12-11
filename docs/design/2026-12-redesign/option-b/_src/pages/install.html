@@ -1,0 +1,77 @@
+<div class="page">
+  <div class="pagehead">
+    <div class="t"><h1>Install from recipe</h1><p>Recipes bundled with MirbadLLM: a tested model, runtime and settings. The check shows what the node has and what it still needs before anything is installed.</p></div>
+    <div class="btns"><a class="btn btn--ghost" href="serve.html">Cancel</a></div>
+  </div>
+
+  <div class="flow">
+    <nav class="panel" aria-label="Steps">
+      <ol class="steps">
+        <li class="done"><b>Recipe</b><span>Example Embed Small · llama.cpp</span></li>
+        <li class="done"><b>Target node</b><span>node-b</span></li>
+        <li class="cur"><b>Requirements check</b><span>1 item blocks</span></li>
+        <li><b>Install</b><span>download, leave stopped</span></li>
+        <li><b>Result</b><span>open the new model</span></li>
+      </ol>
+      <div class="pf">Nothing changes on the node until you press Install. The check can run again at any time.</div>
+    </nav>
+
+    <section class="panel" aria-labelledby="ins-t">
+      <div class="ph"><h2 id="ins-t">Step 3 of 5 · Requirements on node-b</h2><span class="note">checked 20 s ago</span><div class="btns"><button class="btn btn--sm">{i:refresh}Check again</button></div></div>
+      <div class="pb stack">
+        <div class="fields">
+          <div class="field"><label for="ins-rec">Recipe</label><select class="input" id="ins-rec"><option>Example Embed Small · llama.cpp · any NVIDIA GPU</option><option>Example 8B Instruct · vLLM · unified memory</option><option>Example 4B · MLX · Apple Silicon</option></select><span class="hint"><a href="#" onclick="return false" title="External page; not part of this mockup">Recipe source</a> · tested with llama.cpp b6512, 8,192-token context.</span></div>
+          <div class="field"><label for="ins-node">Target node</label><select class="input" id="ins-node"><option>node-a (node-a)</option><option selected>node-b (node-b)</option><option>node-c (node-c)</option></select><span class="hint">Approved nodes only. node-d waits for approval.</span></div>
+        </div>
+        <table class="tbl">
+          <thead><tr><th>Requirement</th><th>State on node-b</th><th>Detail</th></tr></thead>
+          <tbody>
+            <tr><td>Runtime llama.cpp</td><td><span class="st st--ready">{i:state-ready}Present</span></td><td>native process on Windows 11 Pro</td></tr>
+            <tr><td>llama.cpp version b6512</td><td><span class="st st--failed">{i:state-failed}Blocks</span></td><td>node-b has b6480 only. The recipe was measured on b6512.</td></tr>
+            <tr><td>GPU memory 2.5 GiB</td><td><span class="st st--ready">{i:state-ready}Fits</span></td><td>GPU 0: 5.1 GiB free after the reserve</td></tr>
+            <tr><td>Checkpoint owner/Example-Embed-Small-GGUF</td><td><span class="st st--busy">{i:download}Will download</span></td><td>0.6 GB into /models/example-embed-small</td></tr>
+            <tr><td>Disk space</td><td><span class="st st--ready">{i:state-ready}Enough</span></td><td>212 GB free on the models drive</td></tr>
+            <tr><td>Served name example-embed-small</td><td><span class="st st--ready">{i:state-ready}Free</span></td><td>no other model uses it</td></tr>
+          </tbody>
+        </table>
+        <div class="callout callout--bad">{i:state-failed}<div class="ct">Install is blocked: node-b lacks llama.cpp b6512</div><div class="cb why">The recipe pins the version it was measured with. Update node-b's agent (it ships b6512 with 0.9.4), or pick a node that has it.</div><div class="btns"><a class="btn btn--sm" href="node.html">Update node-b's agent</a><button class="btn btn--sm btn--ghost">Use node-a</button></div></div>
+      </div>
+      <div class="savebar"><button class="btn">{i:chevron-left}Back: Target node</button><div class="btns"><span class="muted small">Fix the blocking item to install.</span><button class="btn btn--primary" aria-disabled="true">Install and leave stopped</button></div></div>
+    </section>
+
+    <aside class="result stack">
+      <section class="panel">
+        <div class="ph"><h2>Plan</h2></div>
+        <div class="pb"><dl class="kv">
+          <dt>Model</dt><dd class="mono">example-embed-small</dd>
+          <dt>Node</dt><dd>node-b · GPU 0</dd>
+          <dt>Runtime</dt><dd>llama.cpp b6512</dd>
+          <dt>Budget</dt><dd class="num">2.5 GiB</dd>
+          <dt>Context</dt><dd class="num">8,192 × 4</dd>
+          <dt>After install</dt><dd>Stopped, ready to start</dd>
+        </dl></div>
+      </section>
+      <section class="panel">
+        <div class="ph"><h2>Progress</h2></div>
+        <div class="pb"><ul class="timeline">
+          <li class="ok">{i:state-ready}<span>Requirements read from node-b</span><span class="t">14:30</span></li>
+          <li class="bad">{i:state-failed}<span>llama.cpp b6512 missing</span><span class="t">blocks</span></li>
+          <li class="wait">{i:clock}<span>Download 0.6 GB</span><span class="t">next</span></li>
+          <li class="wait">{i:clock}<span>Register the model, leave it stopped</span><span class="t">next</span></li>
+        </ul></div>
+      </section>
+      <section class="panel">
+        <div class="ph"><h2>Two kinds of recipe</h2></div>
+        <div class="pb small"><p><b>Install from recipe</b> (this page): recipes bundled with MirbadLLM, checked against the node and installed in one go.</p><p style="margin:0"><b>Model Almanac recipe file</b>: a recipe someone published, imported as a source in <a href="model-new.html">Add a model</a>, where you finish the steps yourself.</p></div>
+      </section>
+    </aside>
+  </div>
+
+  <section style="margin-top:16px" aria-label="Result state">
+    <div class="caps-sm" style="margin-bottom:6px">Step 5, when the install finishes</div>
+    <div class="callout callout--ok">{i:state-ready}<div class="ct">example-embed-small is installed on node-b and stopped</div><div class="cb why">0.6 GB downloaded in 41 s. Budget 2.5 GiB fits on GPU 0. Starting takes about 10 s on llama.cpp.</div><div class="btns"><button class="btn btn--sm btn--primary">{i:play}Start it</button><a class="btn btn--sm" href="model.html">Open the model</a><a class="btn btn--sm btn--ghost" href="model-settings.html">Settings</a></div></div>
+    <div class="callout callout--bad" style="margin-top:8px">{i:state-failed}<div class="ct">The download for example-embed-small failed on node-b: 403 from Hugging Face</div><div class="cb why">The repo is gated. Nothing was registered. Add a token that has access, then retry.</div><div class="btns"><a class="btn btn--sm" href="tokens.html">Add a token</a><button class="btn btn--sm">{i:refresh}Retry</button></div></div>
+  </section>
+
+  <div class="annos" style="margin-top:16px"><p class="anno"><b>WHY</b> Today the page is one bare panel: no intro, raw exception text on failure, and a silent jump to Settings on success (InstallModel.razor:34, 73-77). A blocking requirement disables Install with no fix offered (RecipeTargetReport.razor:4-15). Here the check names what blocks and how to clear it, the plan shows what will happen, and the result offers Start. The two recipe features are named apart; today "Install from recipe" and "Import a Model Almanac recipe" sit side by side with no explanation (Models.razor:15, ModelEditor.razor:92-102).</p></div>
+</div>

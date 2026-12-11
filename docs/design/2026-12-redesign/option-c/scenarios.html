@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scenarios · MirbadLLM (option C)</title>
+<link rel="icon" href="../../../../src/MirbadLLM.Web/wwwroot/brand/favicon.png">
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="c.css">
+<script src="app.js"></script>
+</head>
+
+<body class="app">
+<a class="sr" href="#main">Skip to content</a>
+<header class="topbar">
+  <a class="brand" href="overview.html" aria-label="MirbadLLM, Overview"><img src="../../../../src/MirbadLLM.Web/wwwroot/brand/mirbadllm-mark.png" alt=""><span>Mirbad<b>LLM</b></span></a>
+  <nav class="goals" aria-label="Goals"><a href="overview.html" aria-label="Overview"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span class="lbl">Overview</span></a><a href="serve.html" aria-label="Serve, 1 model failed"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m12 3 9 5-9 5-9-5Z"/><path d="m3 13 9 5 9-5"/></svg><span class="lbl">Serve</span><span class="count bad" title="1 model failed">1</span></a><a href="evaluate.html" aria-current="page" aria-label="Evaluate, 1 job running"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 14l4-4"/><path d="M3.3 17a9 9 0 1 1 17.4 0"/><circle cx="12" cy="14" r="1.5"/></svg><span class="lbl">Evaluate</span><span class="count warn" title="1 job running">1</span></a><a href="operate.html" aria-label="Operate, 2 nodes need you"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="9" y="2" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="16" y="16" width="6" height="6" rx="1"/><path d="M12 8v4M5 16v-2a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v2"/></svg><span class="lbl">Operate</span><span class="count warn" title="2 nodes need you">2</span></a><a href="access.html" aria-label="Access"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.8-9.8M16 7l3 3M18.5 4.5l2 2"/></svg><span class="lbl">Access</span></a></nav>
+  <div class="grow"></div>
+  <div class="readouts" aria-label="Fleet status">
+    <a class="readout" href="serve.html"><span>Ready</span><b>3 / 6</b></a>
+    <a class="readout" href="operate.html"><span>Nodes</span><b>3 / 4</b></a>
+    <span class="readout opt"><span>Gen</span><b>110 tok/s</b></span>
+  </div>
+  <button class="searchbtn" type="button" data-palette aria-label="Search or run a command"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="lbl">Find a model, node or action</span><kbd>Ctrl K</kbd></button>
+  <button class="btn btn--ghost btn--icon actbtn" type="button" data-drawer="activity" aria-label="Activity: 4 need you, 3 running"><svg class="icon icon--lg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg><span class="lbl">4 need you</span><span class="dot bad">4</span></button>
+  <div class="menu">
+    <button class="btn btn--ghost btn--icon" type="button" aria-label="Help" aria-expanded="false"><svg class="icon icon--lg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 4.9.8c0 1.7-2.4 2.2-2.4 3.7M12 17h.01"/></svg></button>
+    <div class="pop" role="menu">
+      <a href="system-states.html#tour"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5Z"/></svg>Take the tour</a>
+      <a href="system-states.html#shortcuts"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg>Keyboard shortcuts <kbd style="margin-left:auto">?</kbd></a>
+      <a href="system-states.html#whatsnew"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4.5M12 8h.01"/></svg>What's new in 0.9.4</a>
+      <a href="releases.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/></svg>Releases</a>
+      <a href="#" data-toast="Opens the documentation site in a new tab"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14M13 5l7 7-7 7"/></svg>Docs and website (opens a new tab)</a>
+      <hr><button type="button" data-notes-toggle><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>Show design notes (review aid)</button>
+    </div>
+  </div>
+  <button class="btn btn--ghost btn--icon" type="button" data-theme-toggle aria-label="Switch light or dark theme"><svg class="icon icon--lg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg></button>
+  <div class="menu">
+    <button class="btn btn--ghost btn--icon acctbtn" type="button" aria-label="Account: admin" aria-expanded="false"><svg class="icon icon--lg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span class="lbl">admin</span></button>
+    <div class="pop" role="menu">
+      <a href="profile.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Admin profile and password</a>
+      <hr><a href="login.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>Sign out</a>
+    </div>
+  </div>
+</header>
+<nav class="subnav" aria-label="Evaluate pages"><a href="evaluate.html">Summary</a><a href="job-runner.html">Run a suite</a><a href="evidence.html">Evidence Board<span class="count warn" title="1 job running">1</span></a><a href="benchmark-library.html">Results library</a><a href="scenarios.html" aria-current="page">Scenarios</a><a href="reviews.html">Reviews</a><a href="saved-runs.html">Saved runs</a><a href="almanac.html">Publishing</a><span class="here" aria-label="You are here">Evaluate / <b>Scenarios</b></span></nav>
+<main id="main">
+<style>
+  /* layout only: the scenario list rows, text area heights, the rubric's column shares, the add-file block */
+  .sc-list a { grid-template-columns: minmax(0, 1fr); }
+  .sc-revs td, .sc-revs th { white-space: nowrap; }
+  textarea.sc-desc { min-height: 50px; height: 50px; } textarea.sc-prompt { min-height: 80px; flex: 1; } textarea.sc-exp { min-height: 50px; height: 50px; }
+  .sc-rubric .c-name { width: 19%; } .sc-rubric td { padding-top: 3px; padding-bottom: 3px; }
+  @media (max-width: 760px) { .sc-rubric thead { display: none; } .sc-rubric, .sc-rubric tbody, .sc-rubric tr, .sc-rubric td { display: block; width: auto; } .sc-rubric td { height: auto; border: 0; } .sc-rubric tr { border-bottom: 1px solid var(--ss-border); padding: 4px 0; } }
+  .card > .cb.sc-add, .card > .cb.sc-fix { flex: 0 0 auto; } .card > .cb.sc-add, .card > .cb.sc-revwrap { border-top: 1px solid var(--ss-border); }
+  .sc-top { flex: 1; } /* a tall window gives the extra height to the brief and its prompt */
+  .sc-nofiles { margin: 0; padding: 10px var(--c-pad); }
+</style>
+<div class="page">
+  <div class="pagehead">
+    <h1>Scenarios</h1>
+    <span class="stamp" data-pane-of="st" data-value="edited clean picked invalid saved new">4 scenarios · 11 revisions</span>
+    <div class="aid"><b>Review aid · state</b>
+      <div class="seg" data-seg="st" role="group" aria-label="Screen state">
+        <button data-pane="edited" aria-pressed="true">Edited</button><button data-pane="clean">No changes</button><button data-pane="picked">File picked</button><button data-pane="invalid">Save refused</button><button data-pane="saved">Saved</button><button data-pane="new">New scenario</button><button data-pane="empty">First use</button><button data-pane="loading">Loading</button><button data-pane="error">Not read</button>
+      </div></div>
+    <div class="btns"><button class="btn" type="button" data-dialog="dlg-leave"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>New scenario</button></div>
+  </div>
+
+  <div class="g g--fill" data-pane-of="st" data-value="edited clean picked invalid saved new">
+    <!-- LIST -->
+    <section class="card s3" aria-label="Scenarios">
+      <div class="ch"><h2>Scenarios</h2><span class="count">4</span><span class="note">last saved first</span></div>
+      <div class="cb cb--flush sc-fix">
+        <nav class="secnav sc-list" aria-label="Scenarios">
+          <a href="#" data-dialog="dlg-leave" data-pane-of="st" data-value="new" hidden aria-current="true">New scenario<small>not saved yet</small></a>
+          <a href="#" data-toast="Extract invoice totals is open." data-pane-of="st" data-value="edited clean picked invalid saved" aria-current="true">Extract invoice totals<small>3 revisions · fields, 2 criteria, 1 file · last run 10 Dec</small></a>
+          <a href="#" data-dialog="dlg-leave" data-pane-of="st" data-value="new" hidden>Extract invoice totals<small>3 revisions · fields, 2 criteria, 1 file · last run 10 Dec</small></a>
+          <a href="#" data-dialog="dlg-leave">Build a small game<small>5 revisions · 3 criteria · last run 9 Dec</small></a>
+          <a href="#" data-dialog="dlg-leave">Answer policy questions<small>2 revisions · fields, 1 file · last run 5 Dec</small></a>
+          <a href="#" data-dialog="dlg-leave">Summarise a worksheet<small>1 revision · 1 file · never run</small></a>
+        </nav>
+      </div>
+      <div class="cb cb--flush sc-revwrap" data-pane-of="st" data-value="edited clean picked invalid saved">
+        <table class="tbl sc-revs" aria-label="Revisions of Extract invoice totals">
+          <thead><tr><th>Revision<small>of Extract invoice totals</small></th><th>Saved</th><th>Used by</th></tr></thead>
+          <tbody>
+            <tr class="sel"><td><b>3</b> <span class="small muted">open</span></td><td>8 Dec 11:20</td><td><a href="evidence.html">1 job</a></td></tr>
+            <tr><td><button class="btn btn--sm" type="button" data-dialog="dlg-leave" aria-label="Open revision 2">2</button></td><td>4 Dec 09:02</td><td><a href="evidence.html#p-history">1 job</a></td></tr>
+            <tr><td><button class="btn btn--sm" type="button" data-dialog="dlg-leave" aria-label="Open revision 1">1</button></td><td>1 Dec 15:40</td><td><a href="evidence.html#p-history">1 job</a></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="cf">Saving never changes a revision. It adds one.</div>
+    </section>
+
+    <div class="col s9" data-pane-of="st" data-value="edited clean picked invalid saved">
+      <header class="obar">
+        <div class="o1">
+          <h2>Extract invoice totals</h2>
+          <span class="id">revision 3 · a41c09e2</span>
+          <span class="badge badge--busy" data-pane-of="st" data-value="edited picked invalid"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>Unsaved changes</span><span class="badge badge--ready" data-pane-of="st" data-value="clean" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Saved 8 Dec 11:20</span><span class="badge badge--ready" data-pane-of="st" data-value="saved" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Saved 10 Dec 14:22</span>
+          <div class="btns"><a class="btn btn--sm" href="evidence.html#p-history">3 jobs used it</a><a class="btn btn--sm" href="job-runner.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 4v16l13-8Z"/></svg>Run in a suite</a><button class="btn btn--sm btn--danger" type="button" data-dialog="dlg-archive"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/></svg>Archive…</button></div>
+        </div>
+      </header>
+
+      <div class="g sc-top">
+        <!-- BRIEF -->
+        <section class="card s6" aria-label="Brief">
+          <div class="ch"><h2>Brief</h2><span class="note">what the model is asked to do · all three are required</span></div>
+          <div class="cb">
+            <div class="field"><label for="sc-title">Title <small>22 of 90 characters</small></label>
+              <input class="input" id="sc-title" maxlength="90" value="Extract invoice totals" data-pane-of="st" data-value="edited clean picked saved"><input class="input is-invalid" id="sc-title-bad" maxlength="90" value="" aria-label="Title" aria-describedby="sc-title-err" data-pane-of="st" data-value="invalid" hidden><span class="err" id="sc-title-err" data-pane-of="st" data-value="invalid" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg>Enter a title. It names the scenario in suites, jobs and reviews.</span></div>
+            <div class="field"><label for="sc-desc">Description <small>45 of 400 characters</small></label>
+              <textarea class="input sc-desc" id="sc-desc" maxlength="400" rows="2">Convert two invoice totals into a sorted CSV.</textarea></div>
+            <div class="field grow"><label for="sc-prompt">Test prompt <small>213 of 7,000 characters</small></label>
+              <textarea class="input sc-prompt" id="sc-prompt" maxlength="7000" rows="4">Read the attached invoices. Return a JSON object with two fields: invoice, the id of the invoice with the highest total, and total, that total in SAR with two decimal places. Return only the JSON object.</textarea></div>
+          </div>
+          <div class="cf"><span>File outputs: ask for <code>{"files":[{"name":"invoices.csv","content":"CSV text"}]}</code> · <code>base64</code> in place of <code>content</code> for a binary file.</span></div>
+        </section>
+
+        <div class="col s6">
+          <!-- INPUT FILES -->
+          <section class="card" aria-label="Input files">
+            <div class="ch"><h2>Input files</h2><span class="count"><span data-pane-of="st" data-value="edited clean picked invalid saved">1</span> of 4</span><span class="note">4 MiB each · distinct names</span></div>
+            <div class="cb cb--flush">
+              <table class="tbl" aria-label="Input files of this scenario">
+              <thead><tr><th>File<small>kept private with the revision</small></th><th>Read as</th><th>Selection</th><th class="min"><span class="sr">Remove</span></th></tr></thead>
+              <tbody><tr><td class="name">invoices-dec.pdf</td><td>Document text</td><td>page 1</td><td class="act"><button class="btn btn--sm" type="button" data-toast="invoices-dec.pdf taken out of the form. Revision 3 keeps it; it is gone from revision 4 when you save.">Remove</button></td></tr></tbody>
+            </table>
+            </div>
+            <div class="cb sc-add">
+              <div class="field" data-pane-of="st" data-value="edited clean invalid saved"><label for="sc-file">Add a file <small>PNG, JPG, JPEG, WEBP, PDF, DOCX or XLSX</small></label>
+              <input class="input" id="sc-file" type="file" accept=".png,.jpg,.jpeg,.webp,.pdf,.docx,.xlsx"></div>
+            <div class="stack" data-pane-of="st" data-value="picked" hidden>
+              <div class="row row--wrap"><b data-pane-of="pk" data-value="pdf">invoices-jan.pdf</b><b data-pane-of="pk" data-value="xlsx" hidden>totals-2026.xlsx</b><b data-pane-of="pk" data-value="other" hidden>receipt-b04.png</b><span class="small muted">picked, not added yet</span>
+                <div class="aid push"><b>Review aid · picked file</b><div class="seg" data-seg="pk" role="group" aria-label="Kind of picked file"><button data-pane="pdf" aria-pressed="true">PDF</button><button data-pane="xlsx">XLSX</button><button data-pane="other">Image, DOCX</button></div></div></div>
+              <div class="fields" style="--n:2" data-pane-of="pk" data-value="pdf">
+                <div class="field"><label for="sc-pdf">Read PDF as</label><select class="input" id="sc-pdf"><option>Document text</option><option>Rendered image (vision models)</option></select></div>
+                <div class="field"><label for="sc-page">Page <small>1 to 10,000</small></label><input class="input input--num" id="sc-page" type="number" min="1" max="10000" value="1"></div>
+              </div>
+              <div class="field" data-pane-of="pk" data-value="xlsx" hidden><label for="sc-range">Worksheet and range <small>up to 4,096 cells</small></label><input class="input mono" id="sc-range" placeholder="Sheet1!A1:D20" maxlength="150"></div>
+              <p class="small muted" style="margin:0" data-pane-of="pk" data-value="other" hidden>An image is sent as an image; a DOCX file is sent as its text. Nothing more to choose.</p>
+              <div class="btns"><button class="btn btn--sm" type="button" data-toast="Input added. Save a revision to use it."><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>Add input</button><button class="btn btn--sm btn--ghost" type="button" data-toast="Picked file cleared. Nothing was added.">Clear</button></div>
+            </div>
+            </div>
+          </section>
+          <!-- EXPECTED FIELDS -->
+          <section class="card" aria-label="Expected answer fields">
+            <div class="ch"><h2>Expected answer fields</h2><span class="note">optional · checked automatically</span></div>
+            <div class="cb">
+              <div class="field"><label for="sc-exp">JSON object <small>1 to 32 named fields · 4,096 characters at most</small></label>
+                <textarea class="input mono sc-exp" id="sc-exp" rows="2" maxlength="4096" placeholder='{"invoice":"A17","total":120.50}' data-pane-of="st" data-value="edited clean picked saved">{"invoice":"A17","total":120.50}</textarea><textarea class="input mono sc-exp is-invalid" id="sc-exp-bad" rows="2" maxlength="4096" aria-label="Expected answer fields" aria-describedby="sc-exp-err" data-pane-of="st" data-value="invalid" hidden>{"invoice":"A17","total":120.50,}</textarea><span class="err" id="sc-exp-err" data-pane-of="st" data-value="invalid" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg>Not a JSON object: there is a comma before the closing brace. Example: {"invoice":"A17","total":120.50}</span>
+                <span class="hint">Ask the model for a JSON object. Each named field is scored against its expected value. The model never sees this answer key.</span></div>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <!-- HUMAN REVIEW -->
+      <section class="card" aria-label="Human review criteria">
+        <div class="ch"><h2>Human review criteria</h2><span class="count">2 of 8</span><span class="note">rated 1 to 5 on Reviews · ratings stay with their revision</span>
+          <div class="btns"><button class="btn btn--sm" type="button" data-toast="Criterion 3 added, empty. Give it a name and the three descriptions."><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>Add criterion</button></div></div>
+        <div class="cb cb--flush">
+          <table class="tbl sc-rubric" aria-label="Human review criteria">
+                <thead><tr><th class="c-name">Criterion<small>80 characters</small></th><th>1 · Needs work<small>200 characters</small></th><th>3 · Meets expectations<small>200 characters</small></th><th>5 · Excellent<small>200 characters</small></th><th class="min"><span class="sr">Remove</span></th></tr></thead>
+                <tbody>
+              <tr><td><input class="input" maxlength="80" value="Totals correct" placeholder="Criterion" aria-label="Criterion 1: name"></td><td><input class="input" maxlength="200" value="A total is wrong or missing" placeholder="1 · Needs work" aria-label="Criterion 1: what a score of 1 means"></td><td><input class="input" maxlength="200" value="Totals right, decimals off" placeholder="3 · Meets expectations" aria-label="Criterion 1: what a score of 3 means"></td><td><input class="input" maxlength="200" value="Both totals right with two decimals" placeholder="5 · Excellent" aria-label="Criterion 1: what a score of 5 means"></td><td class="act"><button class="btn btn--sm btn--icon" type="button" aria-label="Remove criterion 1: Totals correct" data-toast="Criterion Totals correct taken out of the form. It is gone for good only when you save."><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6"/></svg></button></td></tr>
+              <tr><td><input class="input" maxlength="80" value="Follows the format" placeholder="Criterion" aria-label="Criterion 2: name"></td><td><input class="input" maxlength="200" value="Text around the JSON object" placeholder="1 · Needs work" aria-label="Criterion 2: what a score of 1 means"></td><td><input class="input" maxlength="200" value="Valid JSON with extra fields" placeholder="3 · Meets expectations" aria-label="Criterion 2: what a score of 3 means"></td><td><input class="input" maxlength="200" value="Only the requested JSON object" placeholder="5 · Excellent" aria-label="Criterion 2: what a score of 5 means"></td><td class="act"><button class="btn btn--sm btn--icon" type="button" aria-label="Remove criterion 2: Follows the format" data-toast="Criterion Follows the format taken out of the form. It is gone for good only when you save."><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6"/></svg></button></td></tr>
+                </tbody>
+              </table>
+        </div>
+      </section>
+      <div class="savebar" role="region" aria-label="Unsaved changes" data-pane-of="st" data-value="edited"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg><span><b>2 unsaved changes:</b> Test prompt, Expected answer fields. Saving adds revision 4.</span>
+        <div class="btns"><button class="btn" type="button" data-toast="Changes discarded. The form shows revision 3.">Discard</button><button class="btn btn--primary" type="button" data-toast="Revision 4 of Extract invoice totals saved. You stay on this scenario.">Save as revision 4</button></div></div>
+      <div class="savebar" role="region" aria-label="Unsaved changes" data-pane-of="st" data-value="picked" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg><span class="why-off" id="why-sc-pick"><b>Save is off while a picked file is not added.</b> Add invoices-jan.pdf under Input files, or clear it.</span>
+        <div class="btns"><button class="btn" type="button" data-toast="Changes discarded. The form shows revision 3.">Discard</button><button class="btn btn--primary" type="button" disabled aria-describedby="why-sc-pick">Save as revision 4</button></div></div>
+      <div class="savebar" role="alert" data-pane-of="st" data-value="invalid" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg><span><b class="bad-t">Not saved: 2 fields need a fix.</b> <a href="#sc-title-bad">Title</a> is empty. <a href="#sc-exp-bad">Expected answer fields</a> is not a JSON object. Your changes are kept.</span>
+        <div class="btns"><button class="btn" type="button" data-toast="Changes discarded. The form shows revision 3.">Discard</button><button class="btn btn--primary" type="button" data-toast="Not saved: 2 fields still need a fix." data-toast-kind="bad">Save as revision 4</button></div></div>
+      <div class="savebar" data-pane-of="st" data-value="saved" hidden><span class="result ok" role="status"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Revision 4 saved at 14:22 · e03b77c1. Jobs that already ran keep revision 3.</span>
+        <div class="btns"><a class="btn" href="job-runner.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 4v16l13-8Z"/></svg>Run in a suite</a></div></div>
+    </div>
+
+    <div class="col s9" data-pane-of="st" data-value="new" hidden>
+      <header class="obar">
+        <div class="o1">
+          <h2>New scenario</h2>
+          
+          <span class="badge badge--idle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>Not saved yet</span>
+          <div class="btns"><button class="btn btn--sm" type="button" data-dialog="dlg-example">Load the invoice example…</button></div>
+        </div>
+      </header>
+
+      <div class="g sc-top">
+        <!-- BRIEF -->
+        <section class="card s6" aria-label="Brief">
+          <div class="ch"><h2>Brief</h2><span class="note">what the model is asked to do · all three are required</span></div>
+          <div class="cb">
+            <div class="field"><label for="sc-title-n">Title <small>0 of 90 characters</small></label>
+              <input class="input" id="sc-title-n" maxlength="90" value=""></div>
+            <div class="field"><label for="sc-desc-n">Description <small>0 of 400 characters</small></label>
+              <textarea class="input sc-desc" id="sc-desc-n" maxlength="400" rows="2"></textarea></div>
+            <div class="field grow"><label for="sc-prompt-n">Test prompt <small>0 of 7,000 characters</small></label>
+              <textarea class="input sc-prompt" id="sc-prompt-n" maxlength="7000" rows="4"></textarea></div>
+          </div>
+          <div class="cf"><span>File outputs: ask for <code>{"files":[{"name":"invoices.csv","content":"CSV text"}]}</code> · <code>base64</code> in place of <code>content</code> for a binary file.</span></div>
+        </section>
+
+        <div class="col s6">
+          <!-- INPUT FILES -->
+          <section class="card" aria-label="Input files">
+            <div class="ch"><h2>Input files</h2><span class="count">0 of 4</span><span class="note">4 MiB each · distinct names</span></div>
+            <div class="cb cb--flush">
+              <p class="small muted sc-nofiles">No input files. A scenario can run on its prompt alone. Each saved revision keeps its input files private.</p>
+            </div>
+            <div class="cb sc-add">
+              <div class="field"><label for="sc-file-n">Add a file <small>PNG, JPG, JPEG, WEBP, PDF, DOCX or XLSX</small></label>
+              <input class="input" id="sc-file-n" type="file" accept=".png,.jpg,.jpeg,.webp,.pdf,.docx,.xlsx"></div>
+            </div>
+          </section>
+          <!-- EXPECTED FIELDS -->
+          <section class="card" aria-label="Expected answer fields">
+            <div class="ch"><h2>Expected answer fields</h2><span class="note">optional · checked automatically</span></div>
+            <div class="cb">
+              <div class="field"><label for="sc-exp-n">JSON object <small>1 to 32 named fields · 4,096 characters at most</small></label>
+                <textarea class="input mono sc-exp" id="sc-exp-n" rows="2" maxlength="4096" placeholder='{"invoice":"A17","total":120.50}'></textarea>
+                <span class="hint">Ask the model for a JSON object. Each named field is scored against its expected value. The model never sees this answer key.</span></div>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <!-- HUMAN REVIEW -->
+      <section class="card" aria-label="Human review criteria">
+        <div class="ch"><h2>Human review criteria</h2><span class="count">0 of 8</span><span class="note">rated 1 to 5 on Reviews · ratings stay with their revision</span>
+          <div class="btns"><button class="btn btn--sm" type="button" data-toast="Three criteria filled in: Playability, UI clarity, Visual design.">Use game review rubric</button><button class="btn btn--sm" type="button" data-toast="Criterion 1 added, empty. Give it a name and the three descriptions."><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>Add criterion</button></div></div>
+        <div class="cb cb--flush">
+          <p class="small muted sc-nofiles">No review criteria. Without one, the outputs of this scenario are not offered on Reviews. Add a criterion, or start from the game review rubric: Playability, UI clarity and Visual design.</p>
+        </div>
+      </section>
+      <div class="savebar" role="region" aria-label="Not saved yet"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4.5M12 8h.01"/></svg><span class="why-off" id="why-sc-new"><b>Save is off until the brief is filled in:</b> a title, a description and a test prompt.</span>
+        <div class="btns"><button class="btn btn--primary" type="button" disabled aria-describedby="why-sc-new">Save as revision 1</button></div></div>
+    </div>
+
+  </div>
+
+  <!-- FIRST USE -->
+  <div class="g g--fill" data-pane-of="st" data-value="empty" hidden>
+    <section class="card s12" aria-label="Scenarios, none yet">
+      <div class="ch"><h2>Scenarios</h2><span class="count">0</span></div>
+      <div class="cb"><div class="empty"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg><h3>No scenario yet</h3><p>A scenario is a repeatable test: a prompt, up to four input files, and how the answers are scored. A suite runs one or more scenarios on the models you pick.</p>
+        <div class="btns"><button class="btn btn--sm btn--primary" type="button" data-toast="Blank form opened: New scenario."><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>New scenario</button><button class="btn btn--sm" type="button" data-toast="Form filled with the invoice example. Nothing is saved until you press Save.">Start from the invoice example</button></div></div></div>
+    </section>
+  </div>
+  <!-- LOADING -->
+  <div class="g g--fill" data-pane-of="st" data-value="loading" hidden>
+    <section class="card s3" aria-label="Scenarios, loading" aria-busy="true"><div class="ch"><h2>Scenarios</h2><span class="note">reading…</span></div>
+      <div class="cb"><span class="skel"></span><span class="skel" style="width:70%"></span><span class="skel"></span><span class="skel" style="width:60%"></span></div></section>
+    <section class="card s9" aria-label="Editor, loading" aria-busy="true"><div class="ch"><h2>Brief</h2><span class="note">the form opens when the list is read</span></div>
+      <div class="cb"><span class="skel" style="width:40%"></span><span class="skel"></span><span class="skel" style="width:85%"></span><span class="skel"></span></div></section>
+  </div>
+  <!-- NOT READ -->
+  <div class="g g--fill" data-pane-of="st" data-value="error" hidden>
+    <section class="card s12" aria-label="Scenarios, not read">
+      <div class="ch"><h2>Scenarios</h2></div>
+      <div class="cb"><div class="callout callout--bad" role="alert"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m2 2 20 20"/><path d="M8.5 16.4a5 5 0 0 1 7 0M5 12.9a10 10 0 0 1 5.2-2.8M19 12.9a10 10 0 0 0-2.1-1.6M2 8.8a15 15 0 0 1 4.2-2.6M22 8.8A15 15 0 0 0 10.7 5M12 20h.01"/></svg><div class="ct">Scenarios were not read: the result store did not answer within 5 s</div>
+        <div class="cb why">Nothing is lost. Saved revisions are files on the master's disk; this page could not list them just now.</div>
+        <div class="btns"><button class="btn btn--sm" type="button" data-toast="Reading again… 4 scenarios read."><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/></svg>Read again</button><a class="btn btn--sm" href="services.html">Services</a></div></div></div>
+    </section>
+  </div>
+
+  <dialog class="dlg" id="dlg-archive" aria-labelledby="dlg-archive-t">
+    <header><h2 id="dlg-archive-t">Archive "Extract invoice totals" with all 3 revisions?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
+    <div class="db">
+      <p>Archiving hides the whole scenario: revisions 1, 2 and 3, the one open now included. It leaves this list and can no longer be added to a suite.</p>
+      <dl class="kv"><dt>Kept</dt><dd>The 3 jobs that used it keep their prompt, outputs, scores and reviews. A saved suite that already contains it keeps running the revision it holds.</dd>
+        <dt>Lost</dt><dd>The 2 unsaved changes in the form.</dd>
+        <dt>Cannot be undone here</dt><dd>This screen has no way to bring an archived scenario back.</dd></dl>
+    </div>
+    <footer><button class="btn" data-close>Keep the scenario</button><button class="btn btn--confirm-danger" data-toast="Extract invoice totals archived with 3 revisions. Jobs that used it keep their prompt.">Archive all 3 revisions</button></footer>
+  </dialog>
+  <dialog class="dlg" id="dlg-example" aria-labelledby="dlg-example-t">
+    <header><h2 id="dlg-example-t">Start a new scenario from the invoice example?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
+    <div class="db">
+      <p>The form becomes a new scenario with the example's title, description and test prompt. Input files, expected fields and review criteria start empty.</p>
+      <p>Nothing is saved until you press Save. What is typed in the form now is replaced.</p>
+    </div>
+    <footer><button class="btn" data-close>Keep the form</button><button class="btn btn--primary" data-toast="Form filled with the invoice example as a new scenario. Not saved yet.">Load the example</button></footer>
+  </dialog>
+  <dialog class="dlg" id="dlg-leave" aria-labelledby="dlg-leave-t">
+    <header><h2 id="dlg-leave-t">"Extract invoice totals" has 2 unsaved changes</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
+    <div class="db">
+      <p>Changed since revision 3: Test prompt, Expected answer fields. Opening another scenario, another revision or a new form replaces what is in the form.</p>
+      <p class="small muted">This question appears only when the form has unsaved changes. The same question appears when you leave the page.</p>
+    </div>
+    <footer><button class="btn" data-close>Stay and keep editing</button><button class="btn btn--confirm-danger" data-toast="Changes discarded. The form shows what you opened." data-toast-kind="warn">Discard and open</button><button class="btn btn--primary" data-toast="Revision 4 saved, then the other one opened.">Save as revision 4, then open</button></footer>
+  </dialog>
+
+  <div class="annos">
+    <p class="anno"><b>FROM B</b> B's designer was 1,877 px at 1366: a list, then Brief, Input files, Scoring and Archive stacked in one column. C keeps the list beside the editor and lays the editor out in two rows: Brief beside Input files and Expected answer fields, the review criteria as a table under them, the save bar at the bottom. The revisions of the open scenario are a table under the list, each with the jobs that used it; today all revisions of all scenarios share one dropdown, labelled by title and save time (Scenarios.razor:15-21). Archive sits in the scenario's own bar and asks first. C does not keep B's "Archived" group with a restore action: the product has no way to bring an archived scenario back (Orchestration/Benchmarking/Scenarios.cs:52-59 writes a marker and nothing clears it), so the dialog says so. Loading the example is "New scenario from the invoice example", because today it resets the form to a new scenario and clears files, expected fields and criteria (Scenarios.razor:127-133, 109-114). States: edited, no changes, file picked (PDF, XLSX, image or DOCX), save refused, saved, new scenario, first use, loading, not read.</p>
+    <p class="anno"><b>FIXES</b> BT-09 scenarios are a list; opening another scenario, another revision or a new form asks first when the form has unsaved changes. SD-01 Archive names the scenario and the number of revisions on its button and in the dialog, and says what is kept. XC-03 Archive and loading the example confirm. XC-04 the outcome of Save is printed in the save bar, beside the button, and the user stays on the scenario; a refused save lists the fields with links and the fields carry their own message. XC-05 no raw exception text: an empty title reads "Enter a title", bad JSON says what is wrong. XC-06 Save is off with its reason while a picked file is not added, and on a blank form. XC-09 the form uses the kit's fields, table and dialogs. NAV-02, NAV-03 the screen is in the sub-menu and is called Scenarios; "preset" is not used for a scenario.</p>
+  </div>
+</div>
+</main>
+<div class="scrim"></div>
+<aside class="drawer activity" id="activity" aria-hidden="true" aria-label="Activity and attention">
+  <header><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg><h2>Activity</h2><span class="muted small">every page, live</span><button class="btn btn--ghost btn--icon" type="button" data-close-drawer aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg></button></header>
+  <div class="db">
+    <section class="act-sec">
+      <h3><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg> Needs you · 4</h3>
+      <div class="act-item bad"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg><div><div class="what">vision-12b failed to start on node-b</div>
+        <div class="why">CUDA out of memory on GPU 1: needs 9.6 GiB, 1.4 GiB free after the reserve.</div></div>
+        <div class="btns"><a class="btn btn--sm" href="model-failed.html">Open model</a><a class="btn btn--sm btn--ghost" href="model-logs.html">Logs</a></div></div>
+      <div class="act-item bad"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z"/><path d="M12 8v4.5M12 16h.01"/></svg><div><div class="what">Game build suite stopped at its failed trial: serving restoration needs recovery</div>
+        <div class="why">7 of 15 trials done, 1 failed, 7 not reached. planner-3b did not return to Ready on node-a within 300 s; the other models were restored.</div></div>
+        <div class="btns"><a class="btn btn--sm" href="evidence-failed.html">Open job</a><a class="btn btn--sm btn--ghost" href="evidence-failed.html#recover">Retry restoration</a></div></div>
+      <div class="act-item warn"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg><div><div class="what">node-b agent is outdated (0.9.2, master 0.9.4)</div>
+        <div class="why">The node is Degraded until the agent reports the new build.</div></div>
+        <div class="btns"><a class="btn btn--sm" href="node.html">Update agent</a></div></div>
+      <div class="act-item warn"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.3 3.9 1.9 18a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg><div><div class="what">node-d waits for approval</div>
+        <div class="why">Enrolled 6 min ago from 192.0.2.41. Check the key fingerprint before approving.</div></div>
+        <div class="btns"><a class="btn btn--sm" href="add-node.html">Review and approve</a></div></div>
+    </section>
+    <section class="act-sec">
+      <h3><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg> Running · 3</h3>
+      <div class="act-item run"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg><div><div class="what">Invoice suite · 7 of 15 trials</div><div class="meta">3 deployments · about 9 min left</div></div>
+        <div class="progress"><i style="width:47%"></i></div><div class="btns"><a class="btn btn--sm" href="evidence.html">Watch</a></div></div>
+      <div class="act-item run"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg><div><div class="what">planner-3b is starting on node-a</div><div class="meta">1:42 elapsed · SGLang usually 2 to 5 min</div></div></div>
+      <div class="act-item run"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg><div><div class="what">Downloading Example-Vision-12B-GGUF to node-b</div><div class="meta">3.2 of 7.6 GB · 12 MB/s</div></div>
+        <div class="progress"><i style="width:42%"></i></div></div>
+    </section>
+    <section class="act-sec">
+      <h3><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg> Finished today</h3>
+      <div class="act-item ok"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg><div><div class="what">Backup succeeded at 03:00</div><div class="meta">mirbadllm-backup-node-a-20261210-030000.json · 2.4 MB</div></div></div>
+      <div class="act-item ok"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg><div><div class="what">Tuning of example-8b found MTP × 2 (+7.4 %)</div><div class="why">Saved, not applied yet.</div></div>
+        <div class="btns"><a class="btn btn--sm" href="model-tune.html">Review and apply</a></div></div>
+    </section>
+  </div>
+</aside>
+<div class="palette" role="dialog" aria-modal="true" aria-label="Command palette">
+  <div class="box"><input type="text" placeholder="Type a model, node, page or action" aria-label="Search">
+  <ul><li class="h">Go to</li><li><a href="overview.html">Overview<span class="k"></span></a></li><li><a href="serve.html">Models<span class="k"></span></a></li><li><a href="evaluate.html">Evaluate<span class="k"></span></a></li><li><a href="operate.html">Nodes<span class="k"></span></a></li><li><a href="access.html">Connect<span class="k"></span></a></li><li><a href="chat.html">Playground<span class="k"></span></a></li><li><a href="job-runner.html">Run a suite<span class="k"></span></a></li><li><a href="evidence.html">Invoice suite · 10 Dec 14:05<span class="k"></span></a></li><li><a href="benchmark-library.html">Results library<span class="k"></span></a></li><li><a href="scenarios.html">Scenarios<span class="k"></span></a></li><li><a href="reviews.html">Reviews<span class="k"></span></a></li><li><a href="saved-runs.html">Saved runs<span class="k"></span></a></li><li><a href="services.html">Services<span class="k"></span></a></li><li><a href="backup.html">Backups<span class="k"></span></a></li><li><a href="restore.html">Restore<span class="k"></span></a></li><li><a href="releases.html">Releases<span class="k"></span></a></li><li><a href="keys.html">API keys<span class="k"></span></a></li><li><a href="tokens.html">Tokens<span class="k"></span></a></li><li><a href="mcp.html">MCP<span class="k"></span></a></li><li><a href="profile.html">Admin profile<span class="k"></span></a></li><li><a href="system-states.html">System messages<span class="k"></span></a></li><li class="h">Models</li><li><a href="model.html">example-8b · example-8b-instruct<span class="k">Ready · node-a</span></a></li><li><a href="model.html">coder-30b · example-coder-30b<span class="k">Ready · node-a</span></a></li><li><a href="model.html">planner-3b · example-planner-3b<span class="k">Starting · node-a</span></a></li><li><a href="model.html">embed-small · example-embed-small<span class="k">Ready · node-b</span></a></li><li><a href="model-failed.html">vision-12b · example-vision-12b<span class="k">Failed · node-b</span></a></li><li><a href="model.html">chat-4b-mlx · example-4b-mlx<span class="k">Stopped · node-c</span></a></li><li class="h">Nodes</li><li><a href="operate.html">node-a · NVIDIA GB10<span class="k">Online</span></a></li><li><a href="node.html">node-b · 2 × RTX 4060 Ti<span class="k">Degraded</span></a></li><li><a href="operate.html">node-c · Apple M2 Max<span class="k">Online</span></a></li><li><a href="add-node.html">node-d<span class="k">Pending approval</span></a></li><li class="h">Actions</li><li><a href="model-new.html">Add a model<span class="k">A</span></a></li><li><a href="install.html">Install a model from a recipe<span class="k"></span></a></li><li><a href="add-node.html">Add a node<span class="k"></span></a></li><li><a href="job-runner.html">Run a scenario suite<span class="k"></span></a></li><li><a href="model-benchmark.html">Benchmark example-8b<span class="k">B</span></a></li><li><a href="model-tune.html">Tune example-8b<span class="k">T</span></a></li><li><a href="keys.html">Create an API key<span class="k"></span></a></li><li><a href="backup.html">Back up now<span class="k"></span></a></li><li><a href="restore.html">Restore from a backup file<span class="k"></span></a></li><li><a href="chat.html">Chat with example-8b-instruct<span class="k">N</span></a></li></ul>
+  <div class="foot"><span><kbd>↑</kbd> <kbd>↓</kbd> move</span><span><kbd>Enter</kbd> open</span><span><kbd>Esc</kbd> close</span><span style="margin-left:auto">Ctrl K or / from any page</span></div></div>
+</div>
+<div class="toasts" aria-live="polite"></div>
+</body>
+</html>

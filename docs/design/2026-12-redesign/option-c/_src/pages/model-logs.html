@@ -1,0 +1,148 @@
+<!-- page: example-8b-instruct · Logs | serve | models | lock | example-8b-instruct -->
+<style>
+/* model-logs only: the notice above the log keeps its own height, the log pane takes the rest */
+.card > .lg-note { flex: none; }
+</style>
+<script>addEventListener("load", function () { document.querySelectorAll("[role=log]").forEach(function (e) { e.scrollTop = e.scrollHeight; }); });</script>
+<div class="page">
+  <div class="row"><div class="aid"><b>Review aid · stream</b>
+    <div class="seg" data-seg="ls" role="group" aria-label="Log stream state">
+      <button data-pane="live" aria-pressed="true">Live</button><button data-pane="paused">Paused</button><button data-pane="search">Search</button><button data-pane="nomatch">No match</button><button data-pane="errors">Errors only</button><button data-pane="lost">Stream lost</button><button data-pane="ended">Stream ended</button><button data-pane="waiting">No output yet</button><button data-pane="notfound">Not found</button>
+    </div></div></div>
+
+  <div data-pane-of="ls" data-value="live paused search nomatch errors lost ended waiting">
+  {inc:model-head-8b|logs}
+  </div>
+
+  <div class="g g--fill" data-pane-of="ls" data-value="live paused search nomatch errors lost ended waiting">
+    <section class="card s12" aria-label="Log of example-8b-instruct">
+      <div class="tools">
+        <button class="switch" type="button" role="switch" aria-checked="true" data-pane-of="ls" data-value="live search nomatch errors"><i></i>Follow new lines</button>
+        <button class="switch" type="button" role="switch" aria-checked="false" data-pane-of="ls" data-value="paused lost ended waiting" hidden><i></i>Follow new lines</button>
+        <button class="btn btn--sm" type="button" data-pane-of="ls" data-value="live search nomatch errors" data-toast="Paused. New lines are kept and counted; the view stands still.">{i:pause}Pause</button>
+        <button class="btn btn--sm btn--primary" type="button" data-pane-of="ls" data-value="paused" hidden data-toast="Resumed. 14 lines added; following again.">{i:play}Resume · 14 new</button>
+        <span class="row" data-pane-of="ls" data-value="lost ended waiting" hidden><button class="btn btn--sm" type="button" disabled aria-describedby="why-pause">{i:pause}Pause</button><span class="why-off" id="why-pause">no stream to pause</span></span>
+        <input class="input" type="search" placeholder="Find in the lines shown" aria-label="Find in the log lines" data-pane-of="ls" data-value="live paused errors lost ended waiting">
+        <input class="input" type="search" value="KV cache" aria-label="Find in the log lines" data-pane-of="ls" data-value="search" hidden>
+        <input class="input is-invalid" type="search" value="cuda" aria-label="Find in the log lines" data-pane-of="ls" data-value="nomatch" hidden>
+        <span class="row" data-pane-of="ls" data-value="search" hidden><span class="small muted">1 of 7</span><button class="btn btn--sm btn--icon" type="button" aria-label="Previous match" data-toast="Match 7 of 7">{i:chevron-left}</button><button class="btn btn--sm btn--icon" type="button" aria-label="Next match" data-toast="Match 2 of 7">{i:chevron-right}</button></span>
+        <div class="seg" role="group" aria-label="Level" data-pane-of="ls" data-value="live paused search nomatch lost ended waiting"><button data-toggle aria-pressed="true">All · 212</button><button data-toggle aria-pressed="false">Warnings · 2</button><button data-toggle aria-pressed="false">Errors · 2</button></div>
+        <div class="seg" role="group" aria-label="Level" data-pane-of="ls" data-value="errors" hidden><button data-toggle aria-pressed="false">All · 212</button><button data-toggle aria-pressed="false">Warnings · 2</button><button data-toggle aria-pressed="true">Errors · 2</button></div>
+        <button class="switch" type="button" role="switch" aria-checked="true"><i></i>Wrap</button>
+        <button class="switch" type="button" role="switch" aria-checked="true"><i></i>Timestamps</button>
+        <div class="right">
+          <span data-pane-of="ls" data-value="live paused search nomatch errors lost ended"><button class="btn btn--sm" type="button" data-toast="Saved the 212 lines shown as example-8b.log">{i:download}Download</button></span>
+          <span class="row" data-pane-of="ls" data-value="waiting" hidden><span class="why-off" id="why-dl">nothing to download yet</span><button class="btn btn--sm" type="button" disabled aria-describedby="why-dl">{i:download}Download</button></span>
+        </div>
+      </div>
+
+      <div class="cb lg-note" data-pane-of="ls" data-value="paused lost ended nomatch" hidden>
+        <div class="callout callout--info" role="status" data-pane-of="ls" data-value="paused" hidden>{i:pause}<div class="ct">Paused at 14:31:07 · 14 new lines are waiting</div><div class="cb why">The stream stays open and keeps its lines; only the view stands still, so you can read and select. Resume adds them and follows again.</div><div class="btns"><button class="btn btn--sm" type="button" data-toast="Resumed. 14 lines added; following again.">Resume</button></div></div>
+        <div class="callout callout--bad" role="alert" data-pane-of="ls" data-value="lost" hidden>{i:wifi-off}<div class="ct">Log stream lost at 14:31:07: node-a did not answer</div><div class="cb why">The lines below are kept; nothing newer is shown. The model state in the header comes from another reading and is still current. Tried again 3 times; next try in 20 s.</div><div class="btns"><button class="btn btn--sm" type="button" data-toast="Reconnected. 38 lines added since 14:31:07.">{i:refresh}Reconnect now</button><a class="btn btn--sm" href="operate.html">Open node-a</a></div></div>
+        <div class="callout callout--warn" role="status" data-pane-of="ls" data-value="ended" hidden>{i:info}<div class="ct">The stream ended at 14:31:07: the runtime closed its output</div><div class="cb why">That happens when the model stops or restarts, or its container or process is replaced. The lines below are from the run that ended. Reconnect reads the last 200 lines of the current run.</div><div class="btns"><button class="btn btn--sm" type="button" data-toast="Reconnected: the last 200 lines of the current run, then live.">{i:refresh}Reconnect</button><a class="btn btn--sm" href="model.html">Overview</a></div></div>
+        <div class="callout callout--warn" role="status" data-pane-of="ls" data-value="nomatch" hidden>{i:search}<div class="ct">No line matches "cuda"</div><div class="cb why">The search covers the 212 lines on this page, not older output. Download does not go further back either: the node keeps the full file.</div><div class="btns"><button class="btn btn--sm" type="button" data-toast="Find box cleared: 212 lines shown">Clear the find box</button></div></div>
+      </div>
+
+      <div class="cb cb--flush scroll" data-pane-of="ls" data-value="live paused lost ended nomatch" tabindex="0" role="log" aria-label="Log of example-8b-instruct">
+<pre class="log log--wrap"><span class="d">… 178 earlier lines above (the tail of the previous hour)</span>
+<span class="d">14:27:05</span> INFO [api_server.py:1090] vLLM API server version 0.11.2
+<span class="d">14:27:05</span> INFO [api_server.py:1091] args: model=/models/example-8b served_model_name=example-8b-instruct max_model_len=32768 max_num_seqs=16 gpu_memory_utilization=0.20
+<span class="d">14:27:06</span> INFO [launcher.py:36] Route: /v1/chat/completions, Methods: POST
+<span class="d">14:27:06</span> INFO [launcher.py:36] Route: /v1/completions, Methods: POST
+<span class="d">14:27:06</span> INFO [launcher.py:36] Route: /metrics, Methods: GET
+<span class="d">14:27:07</span> INFO:     172.18.0.5:51200 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+<span class="d">14:27:09</span> INFO:     172.18.0.5:51219 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+<span class="d">14:27:12</span> INFO [metrics.py:455] Avg prompt throughput: 410.8 tokens/s, Avg generation throughput: 48.9 tokens/s, Running: 3 reqs, Waiting: 0 reqs, GPU KV cache usage: 30.4%, Prefix cache hit rate: 63.8%
+<span class="d">14:27:17</span> INFO:     172.18.0.5:51230 - "GET /metrics HTTP/1.1" 200 OK
+<span class="d">14:27:18</span> INFO:     172.18.0.5:51237 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+<span class="d">14:27:20</span> INFO:     172.18.0.5:51256 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+<span class="w">14:27:23 WARNING [protocol.py:81] The following fields were present in the request but ignored: {'top_k'}</span>
+<span class="d">14:27:24</span> INFO [metrics.py:455] Avg prompt throughput: 399.8 tokens/s, Avg generation throughput: 47.6 tokens/s, Running: 3 reqs, Waiting: 0 reqs, GPU KV cache usage: 30.9%, Prefix cache hit rate: 63.9%
+<span class="d">14:27:29</span> INFO:     172.18.0.5:51267 - "GET /metrics HTTP/1.1" 200 OK
+<span class="d">14:27:30</span> INFO:     172.18.0.5:51274 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+<span class="d">14:27:32</span> INFO:     172.18.0.5:51293 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+<span class="d">14:27:35</span> INFO [metrics.py:455] Avg prompt throughput: 430.1 tokens/s, Avg generation throughput: 51.2 tokens/s, Running: 4 reqs, Waiting: 0 reqs, GPU KV cache usage: 31.8%, Prefix cache hit rate: 64.0%
+<span class="d">14:27:40</span> INFO:     172.18.0.5:51304 - "GET /metrics HTTP/1.1" 200 OK
+<span class="d">14:27:41</span> INFO:     172.18.0.5:51311 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+<span class="d">14:27:43</span> INFO:     172.18.0.5:51330 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+<span class="e">14:27:46 ERROR [serving_chat.py:257] Error in preprocessing prompt inputs</span>
+<span class="e">14:27:46 ValueError: This model's maximum context length is 32768 tokens. However, you requested 41220 tokens (37124 in the messages, 4096 in the completion). Please reduce the length of the messages or completion.</span>
+<span class="d">14:27:47</span> INFO:     172.18.0.5:51399 - "POST /v1/chat/completions HTTP/1.1" 400 Bad Request
+<span class="d">14:27:49</span> INFO [metrics.py:455] Avg prompt throughput: 370.4 tokens/s, Avg generation throughput: 44.1 tokens/s, Running: 5 reqs, Waiting: 1 reqs, GPU KV cache usage: 33.0%, Prefix cache hit rate: 64.0%
+<span class="d">14:27:54</span> INFO:     172.18.0.5:51341 - "GET /metrics HTTP/1.1" 200 OK
+<span class="d">14:27:55</span> INFO:     172.18.0.5:51348 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+<span class="d">14:27:57</span> INFO:     172.18.0.5:51367 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+<span class="w">14:28:00 WARNING [scheduler.py:1481] Sequence group chatcmpl-7f3a is preempted by PreemptionMode.RECOMPUTE because there is not enough KV cache space. total_num_cumulative_preemption=1</span>
+<span class="d">14:28:01</span> INFO [metrics.py:455] Avg prompt throughput: 415.8 tokens/s, Avg generation throughput: 49.5 tokens/s, Running: 3 reqs, Waiting: 0 reqs, GPU KV cache usage: 31.2%, Prefix cache hit rate: 64.1%
+<span class="d">14:28:06</span> INFO:     172.18.0.5:51378 - "GET /metrics HTTP/1.1" 200 OK
+<span class="d">14:28:07</span> INFO:     172.18.0.5:51385 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+<span class="d">14:28:09</span> INFO:     172.18.0.5:51404 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+<span class="d">14:28:12</span> INFO [metrics.py:455] Avg prompt throughput: 404.9 tokens/s, Avg generation throughput: 48.2 tokens/s, Running: 3 reqs, Waiting: 0 reqs, GPU KV cache usage: 31.0%, Prefix cache hit rate: 64.0%
+<span class="d">14:28:17</span> INFO:     172.18.0.5:51415 - "GET /metrics HTTP/1.1" 200 OK</pre>
+      </div>
+      <div class="cb cb--flush scroll" data-pane-of="ls" data-value="search" hidden tabindex="0" role="log" aria-label="Log of example-8b-instruct, matches marked">
+<pre class="log log--wrap"><span class="d">… 178 earlier lines above (the tail of the previous hour)</span>
+<span class="d">14:27:05</span> INFO [api_server.py:1090] vLLM API server version 0.11.2
+<span class="d">14:27:05</span> INFO [api_server.py:1091] args: model=/models/example-8b served_model_name=example-8b-instruct max_model_len=32768 max_num_seqs=16 gpu_memory_utilization=0.20
+<span class="d">14:27:06</span> INFO [launcher.py:36] Route: /v1/chat/completions, Methods: POST
+<span class="d">14:27:06</span> INFO [launcher.py:36] Route: /v1/completions, Methods: POST
+<span class="d">14:27:06</span> INFO [launcher.py:36] Route: /metrics, Methods: GET
+<span class="d">14:27:07</span> INFO:     172.18.0.5:51200 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+<span class="d">14:27:09</span> INFO:     172.18.0.5:51219 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+<span class="d">14:27:12</span> INFO [metrics.py:455] Avg prompt throughput: 410.8 tokens/s, Avg generation throughput: 48.9 tokens/s, Running: 3 reqs, Waiting: 0 reqs, GPU <mark>KV cache</mark> usage: 30.4%, Prefix cache hit rate: 63.8%
+<span class="d">14:27:17</span> INFO:     172.18.0.5:51230 - "GET /metrics HTTP/1.1" 200 OK
+<span class="d">14:27:18</span> INFO:     172.18.0.5:51237 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+<span class="d">14:27:20</span> INFO:     172.18.0.5:51256 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+<span class="w">14:27:23 WARNING [protocol.py:81] The following fields were present in the request but ignored: {'top_k'}</span>
+<span class="d">14:27:24</span> INFO [metrics.py:455] Avg prompt throughput: 399.8 tokens/s, Avg generation throughput: 47.6 tokens/s, Running: 3 reqs, Waiting: 0 reqs, GPU <mark>KV cache</mark> usage: 30.9%, Prefix cache hit rate: 63.9%
+<span class="d">14:27:29</span> INFO:     172.18.0.5:51267 - "GET /metrics HTTP/1.1" 200 OK
+<span class="d">14:27:30</span> INFO:     172.18.0.5:51274 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+<span class="d">14:27:32</span> INFO:     172.18.0.5:51293 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+<span class="d">14:27:35</span> INFO [metrics.py:455] Avg prompt throughput: 430.1 tokens/s, Avg generation throughput: 51.2 tokens/s, Running: 4 reqs, Waiting: 0 reqs, GPU <mark>KV cache</mark> usage: 31.8%, Prefix cache hit rate: 64.0%
+<span class="d">14:27:40</span> INFO:     172.18.0.5:51304 - "GET /metrics HTTP/1.1" 200 OK
+<span class="d">14:27:41</span> INFO:     172.18.0.5:51311 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+<span class="d">14:27:43</span> INFO:     172.18.0.5:51330 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+<span class="e">14:27:46 ERROR [serving_chat.py:257] Error in preprocessing prompt inputs</span>
+<span class="e">14:27:46 ValueError: This model's maximum context length is 32768 tokens. However, you requested 41220 tokens (37124 in the messages, 4096 in the completion). Please reduce the length of the messages or completion.</span>
+<span class="d">14:27:47</span> INFO:     172.18.0.5:51399 - "POST /v1/chat/completions HTTP/1.1" 400 Bad Request
+<span class="d">14:27:49</span> INFO [metrics.py:455] Avg prompt throughput: 370.4 tokens/s, Avg generation throughput: 44.1 tokens/s, Running: 5 reqs, Waiting: 1 reqs, GPU <mark>KV cache</mark> usage: 33.0%, Prefix cache hit rate: 64.0%
+<span class="d">14:27:54</span> INFO:     172.18.0.5:51341 - "GET /metrics HTTP/1.1" 200 OK
+<span class="d">14:27:55</span> INFO:     172.18.0.5:51348 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+<span class="d">14:27:57</span> INFO:     172.18.0.5:51367 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+<span class="w">14:28:00 WARNING [scheduler.py:1481] Sequence group chatcmpl-7f3a is preempted by PreemptionMode.RECOMPUTE because there is not enough <mark>KV cache</mark> space. total_num_cumulative_preemption=1</span>
+<span class="d">14:28:01</span> INFO [metrics.py:455] Avg prompt throughput: 415.8 tokens/s, Avg generation throughput: 49.5 tokens/s, Running: 3 reqs, Waiting: 0 reqs, GPU <mark>KV cache</mark> usage: 31.2%, Prefix cache hit rate: 64.1%
+<span class="d">14:28:06</span> INFO:     172.18.0.5:51378 - "GET /metrics HTTP/1.1" 200 OK
+<span class="d">14:28:07</span> INFO:     172.18.0.5:51385 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+<span class="d">14:28:09</span> INFO:     172.18.0.5:51404 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+<span class="d">14:28:12</span> INFO [metrics.py:455] Avg prompt throughput: 404.9 tokens/s, Avg generation throughput: 48.2 tokens/s, Running: 3 reqs, Waiting: 0 reqs, GPU <mark>KV cache</mark> usage: 31.0%, Prefix cache hit rate: 64.0%
+<span class="d">14:28:17</span> INFO:     172.18.0.5:51415 - "GET /metrics HTTP/1.1" 200 OK</pre>
+      </div>
+      <div class="cb cb--flush scroll" data-pane-of="ls" data-value="errors" hidden tabindex="0" role="log" aria-label="Log of example-8b-instruct, errors only">
+<pre class="log log--wrap"><span class="e">14:27:46 ERROR [serving_chat.py:257] Error in preprocessing prompt inputs</span>
+<span class="e">14:27:46 ValueError: This model's maximum context length is 32768 tokens. However, you requested 41220 tokens (37124 in the messages, 4096 in the completion). Please reduce the length of the messages or completion.</span></pre>
+      </div>
+      <div class="cb" data-pane-of="ls" data-value="waiting" hidden>
+        <div class="empty">{i:clock}<h3>No output yet</h3><p>No line has arrived in 30 s. vLLM prints its first lines within about 20 s of a start. A model that is Stopped, or has not run since node-a restarted, has no output to show; the header says which state it is in.</p><div class="btns"><button class="btn btn--sm" type="button" data-toast="Asked node-a again: still no output.">{i:refresh}Ask again</button><a class="btn btn--sm" href="model.html">Overview</a></div></div>
+      </div>
+
+      <div class="cf">
+        <span data-pane-of="ls" data-value="live paused search nomatch errors lost ended">The last 200 lines of the vLLM output on node-a, then live · 212 lines (the oldest are dropped past 2,000) · times are node-a's clock</span>
+        <span data-pane-of="ls" data-value="waiting" hidden>The last 200 lines of the vLLM output on node-a, then live · 0 lines</span>
+        <div class="btns"><span data-pane-of="ls" data-value="live search nomatch errors lost ended waiting"><span class="why-off" id="why-end">at the end</span> <button class="btn btn--sm" type="button" disabled aria-describedby="why-end">Jump to end</button></span><button class="btn btn--sm" type="button" data-pane-of="ls" data-value="paused" hidden data-toast="At the last line. Still paused.">Jump to end</button></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- NOT FOUND -->
+  <div class="g g--fill" data-pane-of="ls" data-value="notfound" hidden>
+    <section class="card s12" aria-label="Model not found">
+      <div class="cb"><div class="empty">{i:search}<h3>No model called "example-8b"</h3><p>It may have been deleted. Pick a model from the list to see its log.</p>
+        <div class="btns"><a class="btn btn--primary" href="serve.html">Go to Models</a></div></div></div>
+    </section>
+  </div>
+
+  <div class="annos">
+    <p class="anno"><b>FROM B</b> B showed the failed model's log in a page of 1,360 px beside the model list, with the stream-error, waiting and never-started states printed as three extra panels under it. Here the log is a tab of the same model header as Overview, Settings, Benchmark and Tune, the page is exactly one window and only the log pane scrolls. The states replace or sit on top of the pane (review aid): paused with the count of waiting lines, search with marked matches and previous/next, no match, errors only, stream lost, stream ended, no output yet, not found. The failed model's last lines are open on its own page (model-failed). The source line names the runtime and the node, so it reads the same for a container (vLLM, SGLang, NIM) and for a process (llama.cpp or MLX on Windows and macOS). Wrap is on by default; off gives one row per line and the pane scrolls sideways.</p>
+    <p class="anno"><b>FIXES</b> MO-22 search, level filter, pause, wrap and timestamps; wording without "container". D-09, XC-04 a stream that failed or ended says so, keeps the lines and offers Reconnect; "no output yet" explains itself after 30 s. XC-11 the pane takes the height the shell leaves (lock layout), with no fixed offset. XC-06 Pause, Download and Jump to end say why they are off.</p>
+  </div>
+</div>

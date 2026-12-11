@@ -1,0 +1,90 @@
+<style>
+  /* Playground-only: message layout. */
+  .msgs { display: flex; flex-direction: column; gap: 14px; padding: 16px; min-height: 420px; }
+  .msg { max-width: 92ch; }
+  .msg .who { display: flex; gap: 8px; align-items: center; font-size: 12px; font-weight: 600; margin-bottom: 4px; }
+  .msg .who .btns { margin-left: auto; }
+  .msg .body { padding: 10px 12px; border-radius: var(--ss-radius); background: var(--ss-sunken); font-size: 14px; }
+  .msg.user { align-self: flex-end; }
+  .msg.user .body { background: var(--ss-accent-subtle); }
+  .msg .stats { font: 400 11px var(--ss-font-mono); color: var(--ss-text-muted); margin-top: 4px; }
+  .msg details { font-size: 12px; color: var(--ss-text-muted); margin-bottom: 6px; }
+  .composer { border-top: 1px solid var(--ss-border); padding: 12px 16px; display: grid; gap: 8px; }
+  .attach { display: flex; gap: 8px; align-items: center; }
+  .thumb { width: 44px; height: 44px; border-radius: var(--ss-radius-sm); background: var(--ss-sunken); display: grid; place-items: center; font-size: 10px; color: var(--ss-text-muted); border: 1px solid var(--ss-border); }
+</style>
+<div class="page">
+  <div class="pagehead">
+    <div class="t"><h1>Playground</h1><p>Chat with a Ready model through the same /v1 router clients use. Each reply shows its own first-token time and speed.</p></div>
+    <div class="btns"><a class="btn" href="access.html">{i:plug}Use it from a client</a><button class="btn btn--primary">{i:plus}New chat</button></div>
+  </div>
+
+  <div class="grid g-side">
+    <aside class="panel" aria-label="Chat settings">
+      <div class="ph"><h2>Settings</h2><span class="note">kept on New chat</span></div>
+      <div class="pb stack" style="gap:14px">
+        <div class="field"><label for="ch-model">Model</label>
+          <select class="input" id="ch-model"><optgroup label="Ready"><option selected>example-8b-instruct — node-a · vLLM</option><option>example-coder-30b — node-a · vLLM</option></optgroup></select>
+          <span class="hint">Served on node-a by vLLM. Accepts text; reasoning on; no images.</span></div>
+        <div class="field"><span class="lbl">Can't be chosen now</span>
+          <ul class="small" style="margin:0;padding-left:16px;color:var(--ss-text-muted)">
+            <li><b>example-planner-3b</b> · Starting 1:42</li>
+            <li><b>example-vision-12b</b> · Failed: GPU 1 out of memory · <a href="model-failed.html">fix</a></li>
+            <li><b>example-4b-mlx</b> · Stopped, starts on the first message (about 10 s)</li>
+            <li><b>example-embed-small</b> · embedding model, no chat</li>
+          </ul></div>
+        <div class="field"><label for="ch-temp">Temperature <span class="num muted" style="margin-left:auto">0.70</span></label><input type="range" id="ch-temp" min="0" max="2" step="0.05" value="0.7"><span class="hint">0 repeats the likeliest answer; above 1 gets loose.</span></div>
+        <div class="field"><label for="ch-max">Max tokens</label><input class="input mono" id="ch-max" value="1024"><span class="hint">1 to 32,768 (the model's context).</span></div>
+        <div class="field"><span class="lbl">Thinking</span><button class="switch" type="button" role="switch" aria-checked="true"><i></i>On</button></div>
+        <div class="field"><label for="ch-eff">Reasoning effort</label><select class="input" id="ch-eff"><option>Model default (medium)</option><option>low</option><option>high</option></select></div>
+        <div class="field"><label for="ch-sys">System prompt</label><textarea class="input" id="ch-sys" rows="4">You answer briefly and show code when asked.</textarea><span class="hint">Sent before every message. Optional.</span></div>
+      </div>
+    </aside>
+
+    <section class="panel" aria-label="Conversation">
+      <div class="ph"><h2>Conversation</h2><span class="note">example-8b-instruct · 3 messages</span>
+        <div class="btns"><span class="small muted">Model now: <b class="num">48.2 tok/s</b> across all its clients (last 5 min)</span></div></div>
+      <div class="msgs" role="log">
+        <div class="msg user"><div class="who">You</div><div class="body">Write a Python function that returns the median of a list.</div></div>
+        <div class="msg"><div class="who"><span class="sw c1"></span>example-8b-instruct<div class="btns"><button class="btn btn--sm btn--ghost" data-copy>{i:copy}Copy</button><button class="btn btn--sm btn--ghost">{i:refresh}Regenerate</button></div></div>
+          <details><summary>Reasoning · 214 tokens</summary>The list may be empty; sort a copy, then take the middle element or the mean of the two middle ones.</details>
+          <div class="body"><p>Here is a version that does not change the input:</p>
+<pre class="log">def median(values):
+    if not values:
+        raise ValueError("median of empty list")
+    s = sorted(values)
+    mid = len(s) // 2
+    return s[mid] if len(s) % 2 else (s[mid - 1] + s[mid]) / 2</pre></div>
+          <div class="stats">TTFT 312 ms · 42.5 tok/s · prompt 25 / completion 180 tok · finish: stop</div></div>
+        <div class="msg user"><div class="who">You</div><div class="body">Now explain the time complexity in detail, with examples for each case.</div></div>
+        <div class="msg"><div class="who"><span class="sw c1"></span>example-8b-instruct<div class="btns"><button class="btn btn--sm btn--ghost" data-copy>{i:copy}Copy</button><button class="btn btn--sm btn--ghost">{i:refresh}Regenerate</button></div></div>
+          <div class="body">Sorting dominates: O(n log n) time for the copy and sort, O(n) extra memory. Picking the middle is O(1). For a list of 1,000 values…</div>
+          <div class="stats"><span class="badge badge--idle" style="height:20px">{i:stop}Stopped by you</span> TTFT 298 ms · 44.1 tok/s · prompt 231 / completion 64 tok · finish: stopped</div></div>
+      </div>
+      <div class="composer">
+        <div class="attach"><div class="thumb">PNG</div><span class="small">chart.png · 312 KB</span><button class="btn btn--sm btn--ghost" aria-label="Remove chart.png">{i:close}</button></div>
+        <textarea class="input" rows="2" placeholder="Message example-8b-instruct" aria-label="Message"></textarea>
+        <div class="row" style="gap:8px">
+          <button class="btn btn--sm" aria-disabled="true">{i:upload}Image</button>
+          <span class="err small" style="color:var(--ss-failed);display:inline-flex;gap:4px;align-items:center">{i:state-failed}example-8b-instruct does not read images. Remove chart.png, or choose a model tagged vision.</span>
+          <span class="muted small" style="margin-left:auto">Enter sends · Shift+Enter new line · up to 4 images, 8 MB each</span>
+          <button class="btn btn--primary" aria-disabled="true">{i:send}Send</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <section style="margin-top:16px" aria-label="Other states">
+    <div class="caps-sm" style="margin-bottom:6px">Other states of the Playground</div>
+    <div class="statesgrid">
+      <div><span class="statelabel">No model Ready</span>
+        <div class="empty">{i:chat}<h3>No model is Ready</h3><p>Start one on Models; vLLM takes 2 to 5 minutes, llama.cpp and MLX a few seconds. example-4b-mlx starts on its first message.</p><a class="btn btn--sm btn--primary" href="serve.html">Go to Models</a></div></div>
+      <div><span class="statelabel">New chat</span>
+        <div class="empty">{i:compass}<h3>Check a model before you hand it out</h3><p>Ask something you know the answer to, then read the speed under the reply.</p><button class="btn btn--sm" style="white-space:normal;height:auto;min-height:32px;text-align:left">Try: "In three sentences, say which model you are and what you are good at."</button></div></div>
+      <div><span class="statelabel">Reply failed</span>
+        <div class="callout callout--bad">{i:state-failed}<div class="ct">example-coder-30b did not reply: 503 from node-a</div><div class="cb why">A benchmark job paused the API on node-a at 14:05; it resumes in about 9 min. Your message is kept.</div><div class="btns"><a class="btn btn--sm" href="evidence.html">See the job</a><button class="btn btn--sm btn--ghost">{i:refresh}Retry</button></div></div></div>
+    </div>
+  </section>
+
+  <div class="annos" style="margin-top:16px"><p class="anno"><b>WHY</b> Today the settings sit behind a collapse toggle (Chat.razor:22-32), Ready models that can't chat vanish from the picker without a word (Chat.razor:402-403), errors show the raw exception (Chat.razor:502), a stopped reply has no marker (Chat.razor:496-499), and the header tok/s is the fleet figure next to the per-reply one with no label (Chat.razor:106). Here settings stay visible, every model is listed with why it can or can't be picked, the header figure is labelled, and replies get Copy and Regenerate.</p></div>
+</div>

@@ -1,0 +1,44 @@
+Evaluate · home	Evaluate hub (none today; results spread over seven screens under five names)	Layout/MainLayout.razor:92-95	818	evaluate.html	New home: state band, running jobs, needs attention, latest run and tune winner per model, recent jobs, quick starts, result-flow strip.
+Evaluate · benchmark	/models/{Id}/benchmark page	Pages/ModelBenchmark.razor:1-25	742	model-benchmark.html	Benchmark tab inside the model workspace beside the model list.
+Evaluate · benchmark	Run panel: workload select with descriptions, prefill sweep, settings measured, estimate	Pages/ModelBenchmark.razor:46-142, 291-315	742	model-benchmark.html#run	Always visible; description under the select; the sweep states its added time.
+Evaluate · benchmark	API paused callout	Pages/ModelBenchmark.razor:46-142	742	model-benchmark.html#run	Names the node and the models that get 503.
+Evaluate · benchmark	Blocked reasons (job conflict, capability, reranker, not Ready, probe)	Pages/ModelBenchmark.razor:319-328	742	model-benchmark.html#run	Printed next to the button.
+Evaluate · benchmark	"Run a scenario suite" loose button	Pages/ModelBenchmark.razor:27-30	742	model-benchmark.html#run	Inside the run panel.
+Evaluate · benchmark	BenchmarkResultView: levels table, bar list, facts, noise, speculative acceptance, embedding and reranker variants	Ui/BenchmarkResultView.razor	772	model-benchmark.html#latest	Table, bars and facts side by side; embedding and reranker results use the same layout with their own columns.
+Evaluate · benchmark	Failed result callout	Pages/ModelBenchmark.razor:145-163	742	model-benchmark.html#history	The failed row shows its cause.
+Evaluate · benchmark	History table, compare checkboxes, pager	Pages/ModelBenchmark.razor:165-242	742	model-benchmark.html#history	Disabled checkboxes print their reason.
+Evaluate · benchmark	BenchmarkCompare	Ui/BenchmarkCompare.razor	778	model-benchmark.html#compare	Shown as soon as two runs are ticked.
+Evaluate · benchmark	Link to scenario results for this model (none today)	Pages/ModelBenchmark.razor	742	model-benchmark.html#latest	New links to Evidence Board and Saved runs.
+Evaluate · benchmark	StartJobDialog: pause scope, GPU idle check, noisy warning	Ui/StartJobDialog.razor:10-38	724	model-benchmark.html#dlg-bm-start	Same checks; Confirm is no longer locked for 5 s, the check result shows as it arrives.
+Evaluate · benchmark	JobProgressPanel ("Cancel tuning" on the benchmark page does nothing)	Ui/JobProgressPanel.razor:51; Pages/ModelBenchmark.razor:40-42, 456	734	model-benchmark.html#running	Says "Cancel benchmark" and cancels it; served name; node pause scope.
+Evaluate · tune	/models/{Id}/tune page	Pages/ModelTune.razor:1-39	685	model-tune.html	Tune tab inside the model workspace.
+Evaluate · tune	Results: winner panel, Apply best, candidates table, score bars, notes	Pages/ModelTune.razor:281-348, 617-740	685	model-tune.html#results	Results at the top; reasons and noise printed in the row.
+Evaluate · tune	Goal, Search Quick/Full/Custom, plan steps and value ticks in nested collapses	Pages/ModelTune.razor:70-278	685	model-tune.html#setup	Plan visible, no nested collapses, candidate count and duration shown.
+Evaluate · tune	Cost box and warning	Pages/ModelTune.razor:91-101	685	model-tune.html#setup	Split into duration, restarts and 503 scope.
+Evaluate · tune	Start tuning and blocked reasons	Pages/ModelTune.razor:523-528, 961	724	model-tune.html#setup	Same.
+Evaluate · tune	Unsupported runtime callout	Pages/ModelTune.razor:26-36	685	model-tune.html	Same, with Go to Benchmark.
+Evaluate · tune	Tuning in progress and Cancel tuning	Pages/ModelTune.razor:56-66, 973	734	model-tune.html	"Candidate 3 of about 11" with the reason it is tried.
+Evaluate · tune	Past tuning runs and View	Pages/ModelTune.razor:350-390	685	model-tune.html#past	View moves focus to the result; status as words.
+Evaluate · tune	Apply candidate and ApplyChangesDialog	Pages/ModelTune.razor:992-1062	730	model-tune.html#dlg-apply	Diff and fit check; Later or Save and restart now.
+Evaluate · job runner	/benchmark-jobs page	Pages/BenchmarkJobs.razor:1-11	783	job-runner.html	"Run a suite", one guided flow.
+Evaluate · job runner	Run (workload) select, suite select and pinned list, manual scenarios, Save as suite	Pages/BenchmarkJobs.razor:12-48	783	job-runner.html	Step 1 with option cards.
+Evaluate · job runner	Target deployments per node	Pages/BenchmarkJobs.razor:49-58, 146	783	job-runner.html	Step 2 lists missing models and why.
+Evaluate · job runner	Suite protocol, context windows, repetitions, memory reserve	Pages/BenchmarkJobs.razor:59-71, 198, 250	783	job-runner.html	Step 3 validates context windows on the field.
+Evaluate · job runner	Check serving impact and the impact panel, allow pauses, Queue	Pages/BenchmarkJobs.razor:75-100	783	job-runner.html	Step 4 per node; blocker with its fix; disabled reasons printed.
+Evaluate · job runner	Status line messages	Pages/BenchmarkJobs.razor:101	783	job-runner.html	Shown where they apply.
+Evaluate · job runner	Job cards: Open Evidence Board, Cancel remaining trials, Retry restoration	Pages/BenchmarkJobs.razor:102-120	783	job-runner.html#recent job-runner.html#dlg-cancel	Paged table; Cancel asks first; target line labelled.
+Evaluate · job runner	Refresh results and polling	Pages/BenchmarkJobs.razor:157-171	783	job-runner.html	Live; progress also in the activity panel.
+Evaluate · job runner	ScenarioExecutions (private executions)	Ui/ScenarioExecutions.razor	783	evidence.html#inspect	Trial matrix and inspector carry metrics, prompt, response, expected fields, review and share.
+Evaluate · evidence	/jobs Evidence Board	Pages/JobResults.razor:1-25	843	evidence.html evidence-failed.html	Job list column beside the board.
+Evaluate · evidence	Loading, empty and unknown-job states	Pages/JobResults.razor:19-25, 270	843	evidence.html#states	Shown in the states strip.
+Evaluate · evidence	Job history (collapsed)	Pages/JobResults.razor:31-54	843	evidence.html	Always visible, grouped Running, Needs you, Finished, Standalone.
+Evaluate · evidence	Job head: outcome, restoration, plan, notes	Pages/JobResults.razor:58-83	843	evidence.html	Title shown once.
+Evaluate · evidence	Cancel remaining trials	Pages/JobResults.razor:73-82	843	evidence.html#dlg-ev-cancel	Confirm dialog.
+Evaluate · evidence	Retry serving restoration and failed outcome without a next action	Pages/JobResults.razor:73-82	843	evidence-failed.html#recover	Failure callout names the trial, cause, restored and not restored models, and actions.
+Evaluate · evidence	"Needs attention" covering six conditions	src/MirbadLLM.Orchestration/BenchmarkJobResults.cs:146	843	evidence-failed.html evaluate.html	Split into named conditions, each with an action.
+Evaluate · evidence	Compare with another run of this suite	Pages/JobResults.razor:89-98	843	evidence.html	Same; kept in the URL.
+Evaluate · evidence	Trial records tree: restoration track, publication track, trial chips, medians	Pages/JobResults.razor:108-160, 484-494	843	evidence.html evidence-failed.html	Open by default; reasons printed on the chips.
+Evaluate · evidence	Inspector: windows, trials, trial detail, prompt, response, Review this output, share, notes	Pages/JobResults.razor:200-262	843	evidence.html#inspect	Side panel; publication note shortened.
+Evaluate · evidence	Trial states and not-reached reasons	Pages/JobResults.razor:520-528; src/MirbadLLM.Orchestration/BenchmarkJobResults.cs:128	843	evidence-failed.html	Printed on each chip.
+Evaluate · evidence	EvidenceBoard: filters, trade-off chart, matrix, compare outputs	Ui/EvidenceBoard.razor:1-120	843	evidence.html	Same parts, always open.
+Evaluate · evidence	SuiteBaselineResults	Ui/SuiteBaselineResults.razor	843	evidence.html	Technical baseline table with prompt-cache figures.

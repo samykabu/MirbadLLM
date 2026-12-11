@@ -1,0 +1,208 @@
+<!-- page: Run a suite | evaluate | run | app | -->
+<style>
+  /* layout only: field widths that follow their content, the scenario list in two columns, the impact list */
+  .jr-w8 { width: 8ch; } .jr-w22 { width: 22ch; max-width: 100%; }
+  .jr-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 12px; }
+  .jr-row { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: flex-end; }
+  .jr-targets td { vertical-align: top; } .jr-targets .c-dep { width: 50%; }
+  .jr-jobs .c-job { width: 20%; } .jr-jobs .c-prog { width: 24%; }
+  @media (max-width: 1100px) { .jr-two { grid-template-columns: minmax(0, 1fr); } }
+</style>
+<div class="page">
+  <div class="pagehead">
+    <h1>Run a suite</h1>
+    <div class="aid"><b>Review aid · state</b>
+      <div class="seg" data-seg="st" role="group" aria-label="Screen state">
+        <button data-pane="ready" aria-pressed="true">Checked</button><button data-pane="unchecked">Not checked</button><button data-pane="busy">Checking</button><button data-pane="blocked">Blocked</button><button data-pane="queued">Queued</button><button data-pane="manual">By hand</button><button data-pane="baseline">Baseline only</button><button data-pane="none">No targets</button>
+      </div></div>
+    <div class="btns"><a class="btn" href="benchmark-library.html">Results library</a><a class="btn" href="scenarios.html">{i:edit}Scenarios</a></div>
+  </div>
+
+  <ol class="stepper" aria-label="Steps to run a suite">
+    <li class="done" data-pane-of="st" data-value="ready unchecked busy blocked queued none"><a href="#jr-what"><b>What to run</b><span>Invoice suite · scenarios and baseline</span></a></li>
+    <li data-pane-of="st" data-value="manual" hidden><a href="#jr-what" aria-current="step"><b>What to run</b><span>2 scenarios picked by hand, not saved as a suite</span></a></li>
+    <li class="done" data-pane-of="st" data-value="baseline" hidden><a href="#jr-what"><b>What to run</b><span>technical baseline only, no scenarios</span></a></li>
+    <li class="done" data-pane-of="st" data-value="ready unchecked busy blocked queued none"><a href="#jr-settings"><b>Settings</b><span>4K, 8K · 3 repetitions, from the suite</span></a></li>
+    <li class="fail" data-pane-of="st" data-value="manual" hidden><a href="#jr-settings"><b>Settings</b><span>context windows: "8k" is not a number</span></a></li>
+    <li class="done" data-pane-of="st" data-value="baseline" hidden><a href="#jr-settings"><b>Settings</b><span>4K, 8K · once per window</span></a></li>
+    <li class="done" data-pane-of="st" data-value="ready unchecked busy blocked queued manual baseline"><a href="#jr-targets"><b>Targets</b><span>3 deployments on node-a and node-c</span></a></li>
+    <li class="fail" data-pane-of="st" data-value="none" hidden><a href="#jr-targets" aria-current="step"><b>Targets</b><span>no deployment can run scenarios</span></a></li>
+    <li class="done" data-pane-of="st" data-value="ready queued"><a href="#jr-impact"><b>Serving impact</b><span>pauses 3 models on node-a, in turn</span></a></li>
+    <li data-pane-of="st" data-value="unchecked manual baseline none" hidden><a href="#jr-impact"><b>Serving impact</b><span>not checked yet</span></a></li>
+    <li class="run" data-pane-of="st" data-value="busy" hidden><a href="#jr-impact" aria-current="step"><b>Serving impact</b><span>asking node-a and node-c…</span></a></li>
+    <li class="fail" data-pane-of="st" data-value="blocked" hidden><a href="#jr-impact" aria-current="step"><b>Serving impact</b><span>node-a: 0.5 GiB short without the reserve</span></a></li>
+    <li data-pane-of="st" data-value="ready"><a href="#jr-impact" aria-current="step"><b>Queue</b><span>15 trials and 5 baselines · about 25 min</span></a></li>
+    <li data-pane-of="st" data-value="unchecked busy blocked manual baseline none" hidden><a href="#jr-impact"><b>Queue</b><span>after the serving-impact check</span></a></li>
+    <li class="done" data-pane-of="st" data-value="queued" hidden><a href="#jr-jobs"><b>Queue</b><span>queued at 14:31, behind the running job</span></a></li>
+  </ol>
+
+  <div class="g g--fill">
+    <!-- 1 WHAT TO RUN, 2 SETTINGS -->
+    <section class="card s4" id="jr-what" aria-label="What to run and its settings">
+        <div class="ch"><h2>1 · What to run</h2><span class="note" data-pane-of="st" data-value="busy" hidden>locked while checking</span></div>
+        <div class="cb">
+          <div class="jr-two">
+            <div class="field"><label for="jr-run">Run</label>
+              <select class="input" id="jr-run"><option data-pane-of="st" data-value="ready unchecked busy blocked queued manual none">Scenarios and technical baseline</option><option>Scenarios only</option><option data-pane-of="st" data-value="baseline" hidden>Technical baseline only</option></select></div>
+            <div class="field" data-pane-of="st" data-value="ready unchecked busy blocked queued none"><label for="jr-suite">Scenario suite</label>
+              <select class="input" id="jr-suite"><option selected>Invoice suite · a41c09e2</option><option>Game build suite · 9be7310c</option><option>Choose scenarios by hand</option></select></div>
+            <div class="field" data-pane-of="st" data-value="manual" hidden><label for="jr-suite-m">Scenario suite · <a href="scenarios.html">edit scenarios</a></label>
+              <select class="input" id="jr-suite-m"><option selected>Choose scenarios by hand</option><option>Invoice suite · a41c09e2</option><option>Game build suite · 9be7310c</option></select></div>
+          </div>
+          <div data-pane-of="st" data-value="ready unchecked busy blocked queued none">
+            <p style="margin:0"><b>1</b> pinned scenario revision · 4K and 8K context · 3 repetitions</p>
+            <p class="small" style="margin:0"><a href="scenarios.html">Extract invoice totals</a> <span class="muted mono">a41c09e2</span> <span class="muted">· a scenario archived since reads "Archived scenario"</span></p>
+          </div>
+          <div class="stack" data-pane-of="st" data-value="manual" hidden>
+            <div class="stack" role="group" aria-label="Scenarios" style="gap:4px">
+              <label class="check"><input type="checkbox" checked> <span>Extract invoice totals <span class="muted small">a41c09e2</span></span></label>
+              <label class="check"><input type="checkbox" checked> <span>Build a small game <span class="muted small">9be7310c</span></span></label>
+              <label class="check"><input type="checkbox"> <span>Answer from a policy <span class="muted small">51d0c7aa</span></span></label>
+            </div>
+            <div class="jr-row">
+              <div class="field"><label for="jr-name">Save these as a suite <span class="muted">(name, up to 90 characters)</span></label><input class="input jr-w22" id="jr-name" maxlength="90" placeholder="for example Weekly check"></div>
+              <button class="btn btn--sm" type="button" disabled aria-describedby="why-jr-save">Save suite</button>
+            </div>
+            <span class="why-off" id="why-jr-save">Save is off until the suite has a name.</span>
+          </div>
+          <p class="small muted" style="margin:0" data-pane-of="st" data-value="baseline" hidden>No scenario is run, so there is no suite to choose. The technical baseline runs the model benchmark and the prefix-cache sweep once per selected context window, with the benchmark's own concurrency levels and repetitions.</p>
+          <h3 class="h3" id="jr-settings">2 · Settings</h3>
+          <!-- a suite is chosen: shown, not editable, with the reason -->
+          <div class="stack" data-pane-of="st" data-value="ready unchecked busy blocked queued none">
+            <div class="jr-row">
+              <div class="field"><label for="jr-win">Context windows <span class="muted">(tokens)</span></label><input class="input jr-w22" id="jr-win" value="4096, 8192" disabled aria-describedby="why-jr-lock"></div>
+              <div class="field"><label for="jr-rep">Repetitions</label><input class="input jr-w8" id="jr-rep" type="number" value="3" disabled aria-describedby="why-jr-lock"></div>
+            </div>
+            <span class="why-off" id="why-jr-lock">Locked: these come from Invoice suite. Choose scenarios by hand to change them.</span>
+          </div>
+          <div class="stack" data-pane-of="st" data-value="manual" hidden>
+            <div class="jr-row">
+              <div class="field"><label for="jr-win-m">Context windows <span class="muted">(tokens, comma-separated)</span></label><input class="input jr-w22 is-invalid" id="jr-win-m" value="4096, 8k" aria-describedby="err-jr-win" aria-invalid="true"></div>
+              <div class="field"><label for="jr-rep-m">Repetitions <span class="muted">(1 to 10)</span></label><input class="input jr-w8" id="jr-rep-m" type="number" min="1" max="10" value="1"></div>
+            </div>
+            <span class="err" id="err-jr-win">{i:state-failed} "8k" is not a number. Example: 4096, 8192</span>
+            <label class="check"><input type="checkbox" checked> <span>Suite protocol for built-in scenarios <span class="muted small">(three trials at 4K; 8K for game; 4K, 16K, 64K for policy)</span></span></label>
+          </div>
+          <div class="stack" data-pane-of="st" data-value="baseline" hidden>
+            <div class="field"><label for="jr-win-b">Context windows <span class="muted">(tokens, comma-separated)</span></label><input class="input jr-w22" id="jr-win-b" value="4096, 8192"></div>
+            <p class="small muted" style="margin:0">Repetitions and the suite protocol apply to scenarios, so they are not asked here.</p>
+          </div>
+          <label class="check"><input type="checkbox"> <span>Allow this job to use the node's memory reserve</span></label>
+        </div>
+    </section>
+
+    <!-- 2 TARGETS -->
+    <section class="card s4 jr-targets" id="jr-targets" aria-label="Target deployments">
+      <div class="ch"><h2>3 · Targets</h2><span class="note" data-pane-of="st" data-value="ready unchecked busy blocked queued manual baseline">3 of 5 ticked · one node at a time</span></div>
+      <div class="cb cb--flush" data-pane-of="st" data-value="ready unchecked busy blocked queued manual baseline">
+        <table class="tbl" aria-label="Deployments that can run scenarios, by node">
+          <thead><tr><th class="min" aria-label="Test it"></th><th class="c-dep">Deployment<small>runtime · state now</small></th><th>What the job does<small>embedding models are not listed</small></th></tr></thead>
+          <tbody>
+            <tr class="group"><td colspan="3">node-a <span class="muted">· 38.2 GiB free</span></td></tr>
+            <tr><td><input type="checkbox" checked aria-label="Test example-8b-instruct"></td><td>example-8b-instruct<span class="sub">vLLM · <span class="st st--ready">{i:state-ready}Ready</span></span></td><td class="small">tests it as it runs</td></tr>
+            <tr><td><input type="checkbox" checked aria-label="Test example-coder-30b"></td><td>example-coder-30b<span class="sub">vLLM · <span class="st st--ready">{i:state-ready}Ready</span> · restart pending</span></td><td class="small">tests what runs now, not the saved settings</td></tr>
+            <tr><td><input type="checkbox" disabled aria-describedby="why-jr-t1" aria-label="Test example-planner-3b"></td><td>example-planner-3b<span class="sub">SGLang · <span class="st st--busy">{i:state-starting}Starting 1:42</span></span></td><td class="small"><span class="why-off" id="why-jr-t1">Off until it is Ready or Stopped.</span></td></tr>
+            <tr class="group"><td colspan="3">node-b <span class="muted">· degraded</span></td></tr>
+            <tr><td><input type="checkbox" disabled aria-describedby="why-jr-t2" aria-label="Test example-vision-12b"></td><td>example-vision-12b<span class="sub">llama.cpp · <span class="st st--failed">{i:state-failed}Failed</span></span></td><td class="small"><span class="why-off" id="why-jr-t2">Off: it cannot start (out of memory). <a href="model-failed.html">Open it</a></span></td></tr>
+            <tr class="group"><td colspan="3">node-c <span class="muted">· 21.5 GiB free</span></td></tr>
+            <tr><td><input type="checkbox" checked aria-label="Test example-4b-mlx"></td><td>example-4b-mlx<span class="sub">MLX · <span class="st st--idle">{i:state-stopped}Stopped</span> · context 8,192</span></td><td class="small">starts and stops it itself; 8K is skipped</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="cb" data-pane-of="st" data-value="none" hidden>
+        <div class="empty">{i:nodes}<h3>No deployment can run scenarios</h3><p>A target is a model that is placed on a node and generates text. This installation has none yet: add a model, or place one that has no node.</p>
+          <div class="btns"><a class="btn btn--sm btn--primary" href="model-new.html">{i:plus}Add model</a><a class="btn btn--sm" href="serve.html">Models</a></div></div>
+      </div>
+    </section>
+
+    <!-- 4 SERVING IMPACT AND QUEUE -->
+    <section class="card s4" id="jr-impact" aria-label="Serving impact and queue">
+      <div class="ch"><h2>4 · Serving impact and queue</h2>
+        <span class="st st--ready" data-pane-of="st" data-value="ready queued">{i:state-ready}Checked 14:30</span>
+        <span class="st st--busy" data-pane-of="st" data-value="busy" hidden>{i:state-starting}Checking</span>
+        <span class="st st--failed" data-pane-of="st" data-value="blocked" hidden>{i:state-failed}Blocked</span>
+        <span class="st st--idle" data-pane-of="st" data-value="unchecked manual baseline none" hidden>{i:clock}Not checked</span></div>
+      <div class="cb" role="status" aria-live="polite">
+        <!-- checked -->
+        <div class="stack" data-pane-of="st" data-value="ready queued blocked">
+          <dl class="kv" aria-label="node-a">
+            <dt>node-a</dt><dd>serves example-8b-instruct, example-coder-30b, example-planner-3b (starting)</dd>
+            <dt>Pauses</dt><dd><b>all three, in turn</b>: the model under test runs alone, the others answer 503</dd>
+            <dt>Keeps serving</dt><dd class="muted">none on node-a during the job</dd>
+            <dt>Capacity</dt><dd data-pane-of="st" data-value="ready queued">38.2 GiB free after the 8.0 GiB reserve · the 8K run of example-coder-30b needs 34.0 GiB</dd><dd data-pane-of="st" data-value="blocked" hidden>38.2 GiB free after the 8.0 GiB reserve · the 8K run of example-coder-30b needs 38.7 GiB</dd>
+          </dl>
+          <div class="fitcheck bad" role="alert" data-pane-of="st" data-value="blocked" hidden>{i:state-failed}<span><b>0.5 GiB short on node-a.</b> Allow the memory reserve in step 2, or leave 8K out, then check again.</span></div>
+          <dl class="kv" aria-label="node-c">
+            <dt>node-c</dt><dd>serves nothing now · nothing pauses · 21.5 GiB free, example-4b-mlx needs 6.0 GiB</dd>
+          </dl>
+          <label class="check" data-pane-of="st" data-value="ready queued"><input type="checkbox" checked> <span>Allow only the listed deployments to pause for this run <span class="muted small">· Queue stays off until this is ticked</span></span></label>
+        </div>
+        <!-- not checked -->
+        <div class="stack" data-pane-of="st" data-value="unchecked manual baseline none" hidden>
+          <p style="margin:0">Before a job is queued, each node says what it serves now, what would pause and whether the memory is enough.</p>
+          <p class="small muted" style="margin:0">Any change in steps 1 to 3 clears the check, so the answer always fits the plan.</p>
+        </div>
+        <!-- checking -->
+        <div class="stack" aria-busy="true" data-pane-of="st" data-value="busy" hidden>
+          <p style="margin:0">Asking node-a and node-c… Steps 1 to 3 are locked until they answer.</p>
+          <span class="skel"></span><span class="skel" style="width:80%"></span><span class="skel" style="width:60%"></span>
+        </div>
+      </div>
+      <div class="cf">
+        <span data-pane-of="st" data-value="ready"><b>Plan:</b> 15 trials and 5 baselines · about 25 min · node-a, then node-c</span>
+        <span class="why-off" id="why-jr-q1" data-pane-of="st" data-value="unchecked" hidden>Queue is off until the serving impact is checked.</span>
+        <span class="why-off" id="why-jr-q2" data-pane-of="st" data-value="busy" hidden>Off while the nodes answer.</span>
+        <span class="why-off" id="why-jr-q3" data-pane-of="st" data-value="blocked" hidden>Queue is off: node-a reports a blocker.</span>
+        <span class="why-off" id="why-jr-q4" data-pane-of="st" data-value="manual" hidden>Check is off until the context windows are numbers.</span>
+        <span class="why-off" id="why-jr-q5" data-pane-of="st" data-value="none" hidden>Check is off: tick at least one target and, for scenarios, a suite or one scenario.</span>
+        <span data-pane-of="st" data-value="queued" hidden><b>Job queued.</b> You can close this page while it runs. It starts when node-a is free, in about 9 min.</span>
+        <span data-pane-of="st" data-value="baseline" hidden><b>Plan:</b> 5 baselines · about 35 min</span>
+        <div class="btns">
+          <span data-pane-of="st" data-value="ready queued blocked"><button class="btn btn--sm" type="button" data-toast="Serving impact checked again at 14:31. Nothing changed.">Check again</button></span>
+          <span data-pane-of="st" data-value="unchecked baseline" hidden><button class="btn btn--sm btn--primary" type="button" data-toast="Serving impact checked. node-a pauses three models in turn; node-c pauses none.">Check serving impact</button></span>
+          <span data-pane-of="st" data-value="busy" hidden><button class="btn btn--sm" type="button" disabled aria-describedby="why-jr-q2">Checking…</button></span>
+          <span data-pane-of="st" data-value="manual" hidden><button class="btn btn--sm btn--primary" type="button" disabled aria-describedby="why-jr-q4">Check serving impact</button></span>
+          <span data-pane-of="st" data-value="none" hidden><button class="btn btn--sm btn--primary" type="button" disabled aria-describedby="why-jr-q5">Check serving impact</button></span>
+          <span data-pane-of="st" data-value="ready queued"><button class="btn btn--sm btn--primary" type="button" data-toast="Job queued. You can close this page while it runs.">{i:play}Queue job</button></span>
+          <span data-pane-of="st" data-value="unchecked" hidden><button class="btn btn--sm" type="button" disabled aria-describedby="why-jr-q1">{i:play}Queue job</button></span>
+          <span data-pane-of="st" data-value="blocked" hidden><button class="btn btn--sm" type="button" disabled aria-describedby="why-jr-q3">{i:play}Queue job</button></span>
+        </div></div>
+    </section>
+
+    <!-- CURRENT JOBS -->
+    <section class="card s12 jr-jobs" id="jr-jobs" aria-label="Current jobs">
+      <div class="ch"><h2>Current jobs</h2><span class="count warn" data-pane-of="st" data-value="ready unchecked busy blocked manual baseline none">2</span><span class="count warn" data-pane-of="st" data-value="queued" hidden>3</span>
+        <span class="note">running, queued or waiting for you · read 2 s ago · Cancel is offered only while a job runs or waits</span>
+        <div class="btns"><button class="btn btn--sm btn--icon" type="button" aria-label="Read the jobs again" data-toast="Jobs read again. Nothing changed.">{i:refresh}</button><a class="btn btn--sm" href="evidence.html#p-history">{i:archive}All 23 jobs</a></div></div>
+      <div class="cb cb--flush" role="status" aria-live="polite">
+        <table class="tbl" aria-label="Jobs that are running, queued or need a decision">
+          <thead><tr><th class="c-job">Job</th><th>State</th><th class="c-prog">Trials</th><th>Deployment now</th><th>Serving restoration</th><th class="min" aria-label="Actions"></th></tr></thead>
+          <tbody>
+            <tr data-pane-of="st" data-value="queued" hidden><td><a class="name" href="evidence.html">Invoice suite · 10 Dec 14:31</a><span class="sub">3 deployments · scenarios and baseline</span></td><td><span class="st st--idle">{i:clock}Queued</span></td><td>0 of 15<span class="sub">starts when node-a is free, about 9 min</span></td><td class="muted">none yet</td><td><span class="st st--idle">{i:state-stopped}Not needed</span><span class="sub">nothing paused yet</span></td><td class="act"><button class="btn btn--sm" type="button" data-dialog="dlg-jr-cancelq">Cancel…</button></td></tr>
+            <tr><td><a class="name" href="evidence.html">Invoice suite · 10 Dec 14:05</a><span class="sub">3 deployments · scenarios and baseline</span></td><td><span class="st st--busy">{i:state-starting}Running</span></td><td><div class="progress" role="progressbar" aria-label="Trials done" aria-valuemin="0" aria-valuemax="15" aria-valuenow="7"><i style="width:47%"></i></div><span class="sub">7 done · 1 running · 7 queued · about 9 min left</span></td><td>example-coder-30b<span class="sub">node-a · trial 4K·2</span></td><td><span class="st st--idle">{i:clock}Pending</span><span class="sub">node-a, when its trials end</span></td><td class="act"><a class="btn btn--sm" href="evidence.html">Open</a><button class="btn btn--sm" type="button" data-dialog="dlg-jr-cancel">Cancel…</button></td></tr>
+            <tr class="bad"><td><a class="name" href="evidence-failed.html">Game build suite · 9 Dec 13:00</a><span class="sub">3 deployments · scenarios only</span></td><td><span class="st st--failed">{i:state-failed}Failed</span></td><td>7 of 15 done<span class="sub">1 failed · 7 not reached · 1 window skipped</span></td><td>example-coder-30b<span class="sub">failed at 4K·2: timed out after 600 s</span></td><td><span class="st st--failed">{i:state-failed}Needs recovery</span><span class="sub">example-planner-3b is not Ready</span></td><td class="act"><a class="btn btn--sm" href="evidence-failed.html">Open</a><a class="btn btn--sm btn--primary" href="evidence-failed.html#recover">Recover</a></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <dialog class="dlg" id="dlg-jr-cancel" aria-labelledby="dlg-jr-cancel-t">
+    <header><h2 id="dlg-jr-cancel-t">Cancel the remaining trials of Invoice suite · 10 Dec 14:05?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+    <div class="db">
+      <p>The trial running now (4K·2 on example-coder-30b) is stopped and recorded as Failed with the reason "cancelled". The 7 trials already done are kept. The 7 trials not yet started are recorded as <b>Not reached</b>.</p>
+      <dl class="kv"><dt>Then</dt><dd>node-a's serving set is restored and checked: its models come back as they were before the job</dd><dt>node-c</dt><dd>never touched; example-4b-mlx stays Stopped</dd><dt>Cannot be undone</dt><dd>a cancelled job is not resumed; run the suite again to measure the rest</dd></dl>
+    </div>
+    <footer><button class="btn" data-close>Keep it running</button><button class="btn btn--confirm-danger" data-toast="Cancelling remaining trials and restoring the serving set." data-toast-kind="warn">Cancel 8 trials</button></footer>
+  </dialog>
+  <dialog class="dlg" id="dlg-jr-cancelq" aria-labelledby="dlg-jr-cancelq-t">
+    <header><h2 id="dlg-jr-cancelq-t">Cancel the queued job Invoice suite · 10 Dec 14:31?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+    <div class="db"><p>Nothing has run yet, so nothing is paused and nothing needs restoring. The job is kept under All jobs as Cancelled with 0 of 15 trials.</p></div>
+    <footer><button class="btn" data-close>Keep it queued</button><button class="btn btn--confirm-danger" data-toast="Queued job cancelled. Nothing was paused." data-toast-kind="warn">Cancel job</button></footer>
+  </dialog>
+
+  <div class="annos">
+    <p class="anno"><b>FROM B</b> B stacked the form, the impact panel, two job panels and a recent-jobs table (1,835 px at 1366). C lays the steps out as cards in reading order with a stepper above that says what each step decided, and keeps Current jobs in the same window, so queueing a job and seeing it start need no scrolling. B said the settings "override" a chosen suite; in the product a chosen suite locks them, so C shows them locked with the reason. Added from the code: the baseline-only variant (no suite, no repetitions), Save as a suite with its off reason and the 90-character limit, the pause tick that appears only when something pauses, the check being cleared by every change, the form locked while a check runs, targets that are off with their reason, the model the job starts and stops itself, and the window it will skip.</p>
+    <p class="anno"><b>FIXES</b> BT-01 every target shows its state and what the job does with it. BT-02 selects look like selects; scenarios are named by title and revision id, not by install time. JR-01 this page lists current jobs only; all jobs have one paged home under Evidence Board. JR-02 a running job shows done, running and queued counts, the deployment and node it is on, and Cancel in one row. JR-03 no targets: an empty state that says why and where to fix it. JR-04 Cancel is offered for a running or queued job only and asks first; a failed job offers Recover. JR-05 fields are as wide as their content. JR-06 every control that is off prints its reason. JR-07 one name: the page is "Run a suite", the thing is a "job". CC-01, EB-03 the state words of the job screens. CC-04 the impact card and the job list are live regions. Context windows are checked as you type; today a letter in that field throws an error after the click.</p>
+  </div>
+</div>

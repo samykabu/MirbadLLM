@@ -1,0 +1,40 @@
+<header class="obar">
+  <div class="o1">
+    <div class="menu"><button class="swbtn" type="button" aria-expanded="false" aria-label="Switch job, now Invoice suite, 10 Dec 14:05">Invoice suite · 10 Dec 14:05{i:chevron-down}</button>{inc:job-switch|invoice-1210}</div>
+    <span class="id">job 7c1e04a2</span>
+    <span class="badge badge--busy" data-pane-of="st" data-value="live loading">{i:state-starting}Running</span>
+    <span class="badge badge--failed" data-pane-of="st" data-value="stale" hidden>{i:state-failed}Interrupted</span>
+    <span class="badge badge--idle" data-pane-of="st" data-value="live loading">{i:clock}Restoration: Pending</span>
+    <span class="badge badge--busy" data-pane-of="st" data-value="stale" hidden>{i:warning}Restoration: Not verified</span>
+    <span class="stamp" role="status" aria-live="polite" data-pane-of="st" data-value="live loading">7 of 15 trials · read 2 s ago</span>
+    <span class="stamp" data-pane-of="st" data-value="stale" hidden>7 of 15 trials · no live runner since 14:31</span>
+    <div class="btns">
+      <span class="why-off" data-pane-of="st" data-value="stale" hidden>No Cancel: nothing runs this job.</span>
+      <a class="btn btn--sm" href="job-runner.html">{i:play}Run again…</a>
+      <button class="btn btn--sm" data-dialog="dlg-cancel-job" data-pane-of="st" data-value="live loading">{i:stop}Cancel remaining trials…</button>
+      <a class="btn btn--sm btn--primary" href="services.html?node=node-a" data-pane-of="st" data-value="stale" hidden>{i:server}Check node-a</a>
+    </div>
+  </div>
+  <div class="o2">
+    <div class="tabs" role="tablist" data-tabs data-hash aria-label="Parts of this job">
+      <button role="tab" aria-selected="true" aria-controls="p-trials">Trials <span class="count warn">7/15</span></button>
+      <button role="tab" aria-selected="false" aria-controls="p-compare">Compare <span class="count">2 of 3</span></button>
+      <button role="tab" aria-selected="false" aria-controls="p-outputs">Outputs <span class="count">7</span></button>
+      <button role="tab" aria-selected="false" aria-controls="p-baseline">Baseline <span class="count">2/5</span></button>
+      <button role="tab" aria-selected="false" aria-controls="p-history">All jobs <span class="count">23</span></button>
+    </div>
+    <div class="facts">
+      <a class="chip" href="scenarios.html"><i>suite</i><b>Invoice suite · a41c09e2</b></a>
+      <span class="chip"><i>plan</i><b>4K, 8K × 3 · with baseline</b></span>
+      <a class="chip" href="operate.html"><i>nodes</i><b>node-a, node-c</b></a>
+    </div>
+  </div>
+</header>
+<dialog class="dlg" id="dlg-cancel-job" aria-labelledby="dlg-cancel-job-t">
+  <header><h2 id="dlg-cancel-job-t">Cancel the remaining trials of Invoice suite · 10 Dec 14:05?</h2><button class="btn btn--ghost btn--icon" data-close aria-label="Close">{i:close}</button></header>
+  <div class="db">
+    <p>The trial running now (4K·2 on <code>example-coder-30b</code>) is stopped and recorded as Failed with the reason "cancelled". The 7 trials already done are kept. The 7 trials not yet started are recorded as <b>Not reached</b>.</p>
+    <dl class="kv"><dt>Then</dt><dd>node-a's serving set is restored and checked: example-8b-instruct, example-coder-30b and example-planner-3b come back as they were before the job</dd><dt>node-c</dt><dd>Not reached yet, so nothing changes there; example-4b-mlx stays Stopped</dd><dt>Cannot be undone</dt><dd>A cancelled job is not resumed. Run the suite again to measure the rest.</dd></dl>
+  </div>
+  <footer><button class="btn" data-close>Keep it running</button><button class="btn btn--confirm-danger" data-toast="Cancelling Invoice suite · 10 Dec 14:05. Remaining trials cancelled; restoring the serving set on node-a." data-toast-kind="warn">Cancel 8 trials</button></footer>
+</dialog>

@@ -1,0 +1,32 @@
+<div class="page">
+  <div class="pagehead"><div class="t"><h1>Coverage</h1><p>{{COUNT}} rows: every current route, surface, dialog and function, where it lives in option B, and what changed. Nothing is removed.</p></div>
+    <div class="btns"><a class="btn" href="index.html">Concept</a><a class="btn" href="changes.md">changes.md</a></div></div>
+  <p class="muted small" style="max-width:110ch">Built from the code and checked against <a href="../current-functions.md">current-functions.md</a>: every surface heading in that map ("map n" is its line) has at least one row here, and the build fails otherwise. Code locations are relative to <code>src/MirbadLLM.Web/Components/</code> unless they start with <code>src/</code>. "Same" means the function keeps its behaviour and only moves or changes presentation.</p>
+  <section class="panel">
+    <div class="tbl-tools"><input class="input" type="search" id="covq" placeholder="Filter rows: a page, dialog, file or word" aria-label="Filter coverage rows"><span class="right muted small" id="covn"></span></div>
+    <div class="tbl-wrap">
+      <table class="tbl" id="covt">
+        <thead><tr><th style="width:30%">Current function or surface</th><th style="width:20%">Code location</th><th style="width:18%">Option B screen</th><th>What changed</th></tr></thead>
+        <tbody>
+{{ROWS}}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  <script>
+    (function () {
+      var q = document.getElementById("covq"), n = document.getElementById("covn");
+      var rows = Array.prototype.slice.call(document.querySelectorAll("#covt tbody tr"));
+      function run() {
+        var v = q.value.trim().toLowerCase(), shown = 0;
+        rows.forEach(function (r) {
+          if (r.classList.contains("group")) { r.hidden = !!v; return; }
+          var hit = !v || r.textContent.toLowerCase().indexOf(v) >= 0;
+          r.hidden = !hit; if (hit) shown++;
+        });
+        n.textContent = shown + " rows shown";
+      }
+      q.addEventListener("input", run); run();
+    })();
+  </script>
+</div>

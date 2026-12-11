@@ -1,0 +1,185 @@
+/* MirbadLLM UI: design tokens, shell and components.
+   Tokens first (light on :root, dark on [data-bs-theme=dark]), mapped onto Bootstrap's --bs-* variables so
+   stock Bootstrap components follow the theme. Everything below the token blocks reads tokens only. */
+
+/* ---------- Fonts (self-hosted: the box is LAN-only). Plus Jakarta Sans sets the wordmark and headings, Inter the
+   interface, Azeret Mono numbers. Inter and Plus Jakarta Sans are Google Fonts' Latin subsets; other characters fall
+   back to system-ui. ---------- */
+@font-face {
+    font-family: "Inter";
+    src: url("../../../../src/MirbadLLM.Web/wwwroot/fonts/Inter-Variable.woff2") format("woff2");
+    font-weight: 100 900;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: "Plus Jakarta Sans";
+    src: url("../../../../src/MirbadLLM.Web/wwwroot/fonts/PlusJakartaSans-Variable.woff2") format("woff2");
+    font-weight: 200 800;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: "Azeret Mono";
+    src: url("../../../../src/MirbadLLM.Web/wwwroot/fonts/AzeretMono-Variable.woff2") format("woff2");
+    font-weight: 100 900;
+    font-style: normal;
+    font-display: swap;
+}
+
+/* ---------- Tokens: light (MirbadLLM: graphite on warm paper, one amber) ---------- */
+:root,
+[data-bs-theme=light] {
+    color-scheme: light;
+
+    /* Surfaces: ground, panel, elevated (raised rows, nav tiles), sunken well for logs and tracks. */
+    --ss-page: #f7f7f5;
+    --ss-panel: #ffffff;
+    --ss-elevated: #efefec;
+    --ss-sunken: #f0f0ed;
+    --ss-hover: #f0f0ec;
+    --ss-overlay: rgb(30 34 38 / 0.45);
+
+    --ss-text: #1e2226;
+    --ss-text-muted: #5f676e;
+    --ss-text-on-accent: #1e2226; /* graphite on amber: 8:1 */
+
+    /* One-pixel seams; operable edges get the stronger control line. */
+    --ss-border: #e1e3e0;
+    --ss-border-control: #7f8a92;
+
+    /* Brand amber, with one job: action, selection, focus. Amber is too light for text on paper, so links and
+       accent text use a deep amber (5.9:1 on white) and the focus ring a mid amber (4:1). */
+    --ss-accent: #f2a900;
+    --ss-accent-hover: #ffb72b;
+    --ss-accent-text: #8a5a00;
+    --ss-accent-subtle: #fdf1d3;
+    --ss-focus: #a87400;
+
+    /* States (always paired with a label and an icon shape): green, orange, red. Busy is orange, not amber, so a
+       warning never reads as the brand's action colour. */
+    --ss-ready: #25784a;
+    --ss-ready-subtle: #e4f3ea;
+    --ss-busy: #ae3b0a;
+    --ss-busy-subtle: #fdebdf;
+    --ss-failed: #b3363e;
+    --ss-failed-subtle: #fbe8e9;
+    --ss-idle: #5f676e;
+    --ss-idle-subtle: #efefec;
+
+    /* Data series: deep amber leads, dark amber second (drawn dashed); "other" and "reserve" are steels, reserve
+       hatched. The per-model categorical slots avoid every hue that carries a state (green, orange, red, nor anything
+       that reads as red): amber, teal, magenta, violet, sand, slate, olive, indigo. */
+    --ss-series-1: #b07a00;
+    --ss-series-2: #7a5200;
+    --ss-series-other: #8a949c;
+    --ss-series-reserve: #b4bbc1;
+    --ss-cat-1: #b07a00;
+    --ss-cat-2: #0f766e;
+    --ss-cat-3: #a21caf;
+    --ss-cat-4: #5e54b0;
+    --ss-cat-5: #8a6d3b;
+    --ss-cat-6: #4b5d73;
+    --ss-cat-7: #5f6b17;
+    --ss-cat-8: #4f5d95;
+
+    /* Soft elevation (DESIGN.md "The Soft Panel Rule"): resting panel, hovered or pressed card, floating side panel. */
+    --ss-shadow-1: 0 1px 2px rgb(30 34 38 / 0.05), 0 8px 24px -12px rgb(30 34 38 / 0.16);
+    --ss-shadow-2: 0 2px 6px rgb(30 34 38 / 0.06), 0 18px 40px -14px rgb(30 34 38 / 0.26);
+    --ss-shadow-3: 0 24px 64px -16px rgb(30 34 38 / 0.32), 0 4px 12px rgb(30 34 38 / 0.08);
+}
+
+/* ---------- Tokens: dark (MirbadLLM at night: graphite steps, amber unchanged) ---------- */
+[data-bs-theme=dark] {
+    color-scheme: dark;
+
+    --ss-page: #15181b;
+    --ss-panel: #1e2226;
+    --ss-elevated: #272c31;
+    --ss-sunken: #101315;
+    --ss-hover: #272c31;
+    --ss-overlay: rgb(0 0 0 / 0.62);
+
+    --ss-text: #eeefec;
+    --ss-text-muted: #9aa3aa;
+    --ss-text-on-accent: #15181b; /* dark ink on amber: 8.9:1 */
+
+    --ss-border: #2d3237;
+    --ss-border-control: #6e7880;
+
+    --ss-accent: #f2a900;
+    --ss-accent-hover: #ffb72b; /* lighter, not darker: the dark ink keeps >= 4.5:1 */
+    --ss-accent-text: #f2b42e;
+    --ss-accent-subtle: #2e2614;
+    --ss-focus: #ffb72b;
+
+    --ss-ready: #5fd08e;
+    --ss-ready-subtle: #11261a;
+    --ss-busy: #fb923c;
+    --ss-busy-subtle: #2e1c10;
+    --ss-failed: #f07a82;
+    --ss-failed-subtle: #331a1d;
+    --ss-idle: #9aa3aa;
+    --ss-idle-subtle: #272c31;
+
+    --ss-series-1: #f2a900;
+    --ss-series-2: #ffd27a;
+    --ss-series-other: #6e7880;
+    --ss-series-reserve: #4a5157;
+    --ss-cat-1: #f2a900;
+    --ss-cat-2: #2ab7a9;
+    --ss-cat-3: #e07fe0;
+    --ss-cat-4: #a79cf5;
+    --ss-cat-5: #c8a97e;
+    --ss-cat-6: #8fa3bd;
+    --ss-cat-7: #a9b85a;
+    --ss-cat-8: #9aa6d6;
+
+    --ss-shadow-1: 0 1px 2px rgb(0 0 0 / 0.3), 0 10px 28px -12px rgb(0 0 0 / 0.55);
+    --ss-shadow-2: 0 2px 6px rgb(0 0 0 / 0.35), 0 20px 44px -14px rgb(0 0 0 / 0.65);
+    --ss-shadow-3: 0 28px 72px -16px rgb(0 0 0 / 0.7), 0 4px 12px rgb(0 0 0 / 0.4);
+}
+
+/* ---------- Tokens: theme-independent ---------- */
+:root {
+    --ss-font-display: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --ss-font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --ss-font-mono: "Azeret Mono", ui-monospace, "SF Mono", "Cascadia Mono", "Segoe UI Mono", Menlo, Consolas, monospace;
+
+    /* Type scale, ratio ~1.2 around a 14px UI base. */
+    --ss-fs-100: 0.75rem;     /* 12: meta, labels */
+    --ss-fs-200: 0.875rem;    /* 14: UI body, controls, data */
+    --ss-fs-300: 1.0625rem;   /* 17: section headings */
+    --ss-fs-400: 1.25rem;     /* 20: stat values */
+    --ss-fs-500: 1.5rem;      /* 24: page titles */
+
+    /* 4/8 spacing grid */
+    --ss-sp-1: 4px;
+    --ss-sp-2: 8px;
+    --ss-sp-3: 12px;
+    --ss-sp-4: 16px;
+    --ss-sp-5: 24px;
+    --ss-sp-6: 32px;
+    --ss-sp-7: 48px;
+    --ss-card-inset: var(--ss-sp-5);
+    --ss-badge-padding: 2px var(--ss-sp-2);
+
+    /* Destructive confirm fill: white text passes 4.5:1 on it in both themes. */
+    --ss-danger-fill: #b3363e;
+    --ss-danger-fill-hover: #962c33;
+    --ss-on-danger: #ffffff;
+
+    /* Soft-cornered: 12px panels, 8px controls, 6px chips. */
+    --ss-radius-lg: 12px;
+    --ss-radius: 8px;
+    --ss-radius-sm: 6px;
+    --ss-control-h: 32px;
+    --ss-statusbar-h: 48px;
+    --ss-sidenav-w: 240px;
+
+    --ss-dur: 160ms;
+    --ss-ease: cubic-bezier(0.2, 0, 0, 1);
+}
+

@@ -1,0 +1,37 @@
+<div class="page" style="max-width:1200px">
+  <div class="pagehead">
+    <div class="t"><h1>Admin profile</h1><p>One admin account signs in to this console. Changing the password signs every session out.</p></div>
+  </div>
+
+  <div class="grid g-main">
+    <section class="panel">
+      <div class="ph"><h2>Change admin password</h2></div>
+      <div class="pb stack">
+        <div class="field"><label for="p-cur">Current password</label><input class="input is-invalid" id="p-cur" type="password" value="xxxxxxxx" autocomplete="current-password"><span class="err">{i:state-failed}The current password is wrong. Nothing changed.</span></div>
+        <div class="field"><label for="p-new">New password</label><input class="input" id="p-new" type="password" autocomplete="new-password" value="xxxxxxxxxxxxxx"><span class="hint">12 to 256 characters. A long phrase is easier to type than symbols.</span></div>
+        <div class="field"><label for="p-conf">Confirm new password</label><input class="input is-invalid" id="p-conf" type="password" autocomplete="new-password" value="xxxxxxxxxxxxx"><span class="err">{i:state-failed}Does not match the new password.</span></div>
+        <div class="callout callout--bad">{i:state-failed}<div class="ct">Example: the new password is too short</div><div class="cb why">It has 9 characters; use at least 12. Your current password still works.</div></div>
+        <div class="callout callout--bad">{i:state-failed}<div class="ct">Example: this form expired</div><div class="cb why">The page was open too long or in another tab. Reload it and enter the passwords again; nothing changed.</div><div class="btns"><button class="btn btn--sm">Reload</button></div></div>
+        <div class="callout callout--ok">{i:state-ready}<div class="ct">Example: password changed</div><div class="cb why">Every session signs out in 5 s, this one too. Sign in with the new password.</div></div>
+      </div>
+      <div class="savebar"><span class="muted small">Signs out every session.</span><div class="btns"><button class="btn btn--primary">Change password and sign out</button></div></div>
+    </section>
+
+    <aside class="stack">
+      <section class="panel">
+        <div class="ph"><h2>Reset a forgotten password</h2></div>
+        <div class="pb small"><ol style="margin:0;padding-left:18px;line-height:1.8">
+          <li>On the master, set <code>MirbadLLM__AdminPassword</code> to a new value (12 to 256 characters).</li>
+          <li>Restart MirbadLLM.</li>
+          <li>Sign in with the new value. A password changed on this page earlier is replaced by it.</li>
+        </ol></div>
+      </section>
+      <section class="panel">
+        <div class="ph"><h2>When admin login is disabled</h2></div>
+        <div class="pb"><div class="callout callout--warn">{i:lock}<div class="ct">Admin login is disabled on this master</div><div class="cb why">No admin password is set, so this console is open to anyone on the network and there is nothing to change here. Set <code>MirbadLLM__AdminPassword</code> and restart MirbadLLM.</div></div></div>
+      </section>
+    </aside>
+  </div>
+
+  <div class="annos" style="margin-top:16px"><p class="anno"><b>WHY</b> One generic error covered a wrong current password, a rule failure and a mismatch (Profile.razor:14); the match check ran on the server only (Program.cs:322); a bad form token returned a bare HTTP 400 (Program.cs:319); success redirected to login with no message (Program.cs:325). Each case now has its own message on the field it concerns.</p></div>
+</div>
