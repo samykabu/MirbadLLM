@@ -1,3 +1,50 @@
-@* The Activity button of the top bar (redesign changes.md shell items 2 and 3; review SH-03, SH-05): it carries the
-   one count of what needs the operator and opens the Activity panel. Placeholder written by the phase 1 spine so the
-   frame can name it; the panels-and-keys package builds it (it sets its own render mode in this file). *@
+@rendermode InteractiveServer
+@implements IAsyncDisposable
+@inject IServiceProvider ServiceProvider
+@* The Activity button of the top bar (redesign changes.md shell items 2 and 3; review SH-03, SH-05): the one count of
+   what needs the operator. It opens the Activity panel; js/shell.js does that for any [data-activity-open], so the
+   button also works before the circuit is up. The count is FleetStatus's, read with the circuit's shared
+   LiveDataService (one 5 s refresh for the whole tab), and it is the count the panel lists.
+   With nothing to attend to there is no count and the label says so. The count is drawn in the failed colour only
+   when an item is a failure; a fleet with only warnings gets the busy colour. *@
+@* Until the first reading there is no count to state: the button is only "Activity". *@
+<button type="button" class="@(_loaded && _feed.NeedsYou > 0 ? "c-ui c-btn c-btn--ghost c-btn--icon c-actbtn" : "c-ui c-btn c-btn--ghost c-btn--icon c-actbtn c-calm")"
+        data-activity-open data-tour="activity" aria-haspopup="dialog" aria-controls="activity" aria-label="@(_loaded ? _feed.Summary : "Activity")"
+        title="Activity (.)" data-testid="activity-button">
+    <Icon Name="activity" Class="icon--lg" />
+    <span class="c-lbl" data-testid="activity-label">@(_loaded ? _feed.NeedsYouLabel : "Activity")</span>
+    @if (_loaded && _feed.NeedsYou > 0)
+    {
+        <span class="@(_feed.AnyFailed ? "c-dot c-bad" : "c-dot")" aria-hidden="true" data-testid="activity-count">@_feed.NeedsYou</span>
+    }
+</button>
+
+@code {
+    private LiveDataService? _live;
+    private bool _ownsLive;
+    private IDisposable? _subscription;
+    private ActivityFeed _feed = ActivityFeed.Empty;
+    private bool _loaded;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _live = LiveDataService.Resolve(ServiceProvider, out _ownsLive);
+        _feed = await ActivityFeed.ReadAsync(ServiceProvider, await _live.GetAsync(LiveNeeds.Models | LiveNeeds.Statuses));
+        _loaded = true;
+        _subscription = _live.Subscribe(LiveNeeds.Models | LiveNeeds.Statuses, snapshot => InvokeAsync(async () =>
+        {
+            _feed = await ActivityFeed.ReadAsync(ServiceProvider, snapshot);
+            _loaded = true;
+            StateHasChanged();
+        }));
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _subscription?.Dispose();
+        if (_ownsLive && _live is not null)
+        {
+            await _live.DisposeAsync();
+        }
+    }
+}

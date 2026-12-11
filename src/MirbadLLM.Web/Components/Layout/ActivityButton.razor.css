@@ -1,0 +1,4 @@
+/* The Activity button. Its look is c.css's (.c-actbtn, .c-dot, .c-lbl). One rule is here because c.css has no
+   word for it yet (listed under "Wanted from others" in phase1/keys.md): with nothing to attend to, the label is
+   not drawn in the failed colour. */
+.c-actbtn.c-calm .c-lbl { color: var(--ss-text-muted); }
