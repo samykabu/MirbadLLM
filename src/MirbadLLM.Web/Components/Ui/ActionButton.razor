@@ -6,15 +6,19 @@
    that is off becomes text with the reason. *@
 @if (Off)
 {
-    <span class="c-why-off" id="@ReasonId" data-testid="@(TestId is null ? null : $"{TestId}-why")">@DisabledReason</span>
+    @* A pair, so the reason and its control never part onto two lines. *@
+    <span class="c-off-pair">
+        <span class="c-why-off" id="@ReasonId" data-testid="@(TestId is null ? null : $"{TestId}-why")">@DisabledReason</span>
+        <button type="@Type" class="@Css" disabled aria-describedby="@ReasonId" aria-label="@Label" title="@Title" data-testid="@TestId" @attributes="Attributes">@Content</button>
+    </span>
 }
-@if (Href is not null && !Off)
+else if (Href is not null)
 {
     <a class="@Css" href="@Href" aria-label="@Label" title="@Title" data-testid="@TestId" @attributes="Attributes">@Content</a>
 }
 else
 {
-    <button type="@Type" class="@Css" disabled="@Off" aria-describedby="@(Off ? ReasonId : null)" aria-label="@Label" title="@Title"
+    <button type="@Type" class="@Css" aria-label="@Label" title="@Title"
             aria-busy="@(_running ? "true" : null)" data-testid="@TestId" @onclick="@(Handler!)" @attributes="Attributes">@Content</button>
 }
 

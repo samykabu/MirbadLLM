@@ -109,27 +109,8 @@
     {
         <GridRow Fill="true">
             <Card Span="12" Label="@CardLabel" Title="@(_view == View.Loading ? "Models" : null)" Busy="@(_view == View.Loading)"
-                  Note="@(_view == View.Loading ? "Reading models and their live state…" : null)" Table="@(Status == RegionStatus.Ready)" TestId="kit-models">
-                <Tools>
-                    @if (_view is View.Normal)
-                    {
-                        <input class="c-input" type="search" placeholder="Find name, id, node ( / )" aria-label="Find models" @bind="_find" @bind:event="oninput" data-testid="kit-find" />
-                        <div class="c-seg" role="group" aria-label="Node">
-                            @foreach (string? node in NodeChoices)
-                            {
-                                <button type="button" aria-pressed="@(_node == node ? "true" : "false")" @onclick="() => _node = node">@(node ?? "All nodes") · @Models.Count(m => node is null || m.Node == node)</button>
-                            }
-                        </div>
-                        <div class="c-tags" role="group" aria-label="Tags">
-                            @foreach (string tag in AllTags)
-                            {
-                                bool on = _tags.Contains(tag);
-                                <button type="button" class="@(on ? "c-tag c-tag--on" : "c-tag")" aria-pressed="@(on ? "true" : "false")" @onclick="() => Toggle(tag)">@tag · @Models.Count(m => m.Tags.Contains(tag))</button>
-                            }
-                        </div>
-                        <div class="c-right" data-testid="kit-showing">Showing @Shown.Count of @Models.Length</div>
-                    }
-                </Tools>
+                  Note="@(_view == View.Loading ? "Reading models and their live state…" : null)" Table="@(Status == RegionStatus.Ready)"
+                  Tools="@(Status is RegionStatus.Ready or RegionStatus.NoMatch ? ToolsBar : null)" Footer="@(Status == RegionStatus.Ready ? FooterLine : null)" TestId="kit-models">
                 <ChildContent>
                     <Region Status="Status" LoadingLabel="Reading models and their live state…" TestId="kit-region">
                         <Empty>
@@ -160,7 +141,7 @@
                                 <table class="c-tbl">
                                     <thead><tr><th>Model</th><th>Node · runtime</th><th>State</th><th class="c-r">Budget <small>GiB</small></th><th class="c-r">Context <small>tokens</small></th><th class="c-r">Actions</th></tr></thead>
                                     <tbody>
-                                        @foreach (var m in Models.Take(2))
+                                        @foreach (var m in Models.Where(m => m.Node == "node-a").Take(2))
                                         {
                                             <tr>
                                                 <td><a class="c-name" href="@ObjectLinks.Model(m.Id)">@m.Served</a><span class="c-sub">@m.Id</span></td>
@@ -286,13 +267,6 @@
                         </ChildContent>
                     </Region>
                 </ChildContent>
-                <Footer>
-                    @if (Status == RegionStatus.Ready)
-                    {
-                        <span>Budget is the memory reserved before start. Requests and Failed count since the controller started (2 d 4 h). A dash means the runtime does not report the figure.</span>
-                        <Pager Total="Shown.Count" @bind-Page="_page" @bind-Size="_size" QueryPrefix="" AriaLabel="Models pages" TestId="kit-pager"><span>Groups are never split across pages.</span></Pager>
-                    }
-                </Footer>
             </Card>
         </GridRow>
     }
@@ -361,6 +335,30 @@
     private Sample? _target;
     private bool _stopOpen;
     private bool _restartOpen;
+
+    // A card's filter bar and footer exist only in the states that have them, so the card draws no empty bar.
+    private RenderFragment ToolsBar => @<text>
+        <input class="c-input" type="search" placeholder="Find name, id, node ( / )" aria-label="Find models" @bind="_find" @bind:event="oninput" data-testid="kit-find" />
+        <div class="c-seg" role="group" aria-label="Node">
+            @foreach (string? node in NodeChoices)
+            {
+                <button type="button" aria-pressed="@(_node == node ? "true" : "false")" @onclick="() => _node = node">@(node ?? "All nodes") · @Models.Count(m => node is null || m.Node == node)</button>
+            }
+        </div>
+        <div class="c-tags" role="group" aria-label="Tags">
+            @foreach (string tag in AllTags)
+            {
+                bool on = _tags.Contains(tag);
+                <button type="button" class="@(on ? "c-tag c-tag--on" : "c-tag")" aria-pressed="@(on ? "true" : "false")" @onclick="() => Toggle(tag)">@tag · @Models.Count(m => m.Tags.Contains(tag))</button>
+            }
+        </div>
+        <div class="c-right" data-testid="kit-showing">Showing @Shown.Count of @Models.Length</div>
+    </text>;
+
+    private RenderFragment FooterLine => @<text>
+        <span>Budget is the memory reserved before start. Requests and Failed count since the controller started (2 d 4 h). A dash means the runtime does not report the figure.</span>
+        <Pager Total="Shown.Count" @bind-Page="_page" @bind-Size="_size" QueryPrefix="" AriaLabel="Models pages" TestId="kit-pager"><span>Groups are never split across pages.</span></Pager>
+    </text>;
 
     private List<Sample> Shown => Models.Where(m =>
         (_node is null || m.Node == _node)

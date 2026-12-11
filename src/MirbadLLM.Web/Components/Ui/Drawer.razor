@@ -5,6 +5,32 @@
    usable. Opening moves focus to its close button; Esc, the button or a press anywhere outside it closes it, and the
    caller returns focus to whatever opened it (OnClose). Elements marked data-drawer-keep (rows that switch the panel
    to another item) don't count as outside. *@
+@if (Kit == UiKit.C)
+{
+    @* Option C: the drawer slides in from the right edge over a scrim. Same behaviour: focus goes to its close
+       button, Esc, the button or a press outside (the scrim) closes it. Width sets how wide it is, up to the window. *@
+    <div class="@(Open ? "c-scrim c-open" : "c-scrim")" aria-hidden="true"></div>
+    <aside @ref="_panel" class="@(Open ? "c-ui c-drawer c-open" : "c-ui c-drawer")" style="@(Width is null ? null : $"--w:{Width}")"
+           aria-labelledby="@(Open ? TitleId : null)" aria-hidden="@(Open ? null : "true")" data-testid="@TestId" @onkeydown="OnKeyDown">
+        @if (Open)
+        {
+            <header>
+                @Header
+                <button type="button" class="c-btn c-btn--ghost c-btn--icon" aria-label="Close" title="Close (Esc)" @ref="_close"
+                        data-testid="@($"{TestId}-close")" @onclick="CloseAsync">
+                    <Icon Name="close" />
+                </button>
+            </header>
+            <div class="c-db">@ChildContent</div>
+            @if (Footer is not null)
+            {
+                <footer>@Footer</footer>
+            }
+        }
+    </aside>
+}
+else
+{
 <aside @ref="_panel" class="side-panel @(Open ? "side-panel--open" : null)" aria-labelledby="@(Open ? TitleId : null)"
        aria-hidden="@(Open ? null : "true")" data-testid="@TestId" @onkeydown="OnKeyDown">
     @if (Open)
@@ -19,8 +45,20 @@
         <div class="side-panel-body">@ChildContent</div>
     }
 </aside>
+}
 
 @code {
+    [CascadingParameter]
+    public UiKit Kit { get; set; }
+
+    /// <summary>Option C: the drawer's width as a CSS length ("400px"); 560px when not given.</summary>
+    [Parameter]
+    public string? Width { get; set; }
+
+    /// <summary>Option C: buttons at the bottom of the drawer.</summary>
+    [Parameter]
+    public RenderFragment? Footer { get; set; }
+
     [Parameter]
     public bool Open { get; set; }
 

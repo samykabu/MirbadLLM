@@ -94,6 +94,8 @@
 .c-btns { display: flex; flex-wrap: wrap; gap: var(--ss-sp-2); align-items: center; }
 .c-btns--tight { gap: 4px; flex-wrap: nowrap; }
 .c-why-off { font-size: var(--ss-fs-100); color: var(--ss-text-muted); } /* the reason a control is disabled, printed next to it */
+/* Product addition: the reason and its control stay on one line as a pair (Ui/ActionButton.razor); the reason's own text may wrap. */
+.c-off-pair { display: inline-flex; align-items: center; gap: inherit; min-width: 0; }
 .c-input, select.c-input, textarea.c-input { width: 100%; min-height: var(--ss-control-h); padding: 5px 10px; border: 1px solid var(--ss-border-control); border-radius: var(--ss-radius); background: var(--ss-panel); color: var(--ss-text); font: 400 var(--ss-fs-200)/1.4 var(--ss-font-sans); }
 textarea.c-input { min-height: 68px; resize: vertical; }
 .c-input.c-mono { font-family: var(--ss-font-mono); font-size: var(--ss-fs-100); }
@@ -390,6 +392,8 @@ dialog.c-dlg::backdrop { background: var(--ss-overlay); }
 .c-pop a:hover, .c-pop button:hover { background: var(--ss-hover); }
 .c-pop .c-danger-item { color: var(--ss-failed); }
 .c-pop .c-off { color: var(--ss-text-muted); cursor: not-allowed; white-space: normal; }
+/* Product addition: an action that is off lines up with the items around it (the design left it without padding). */
+.c-pop .c-off { display: flex; gap: 8px; align-items: center; padding: 6px 10px; font-size: var(--ss-fs-200); }
 .c-pop hr { margin: 4px 0; }
 /* Product addition: a menu opened as a native popover (Ui/RowMenu.razor), so it sits in the top layer and a card that
    scrolls never clips it. It hangs under the right edge of its button (js/shell.js places it where CSS anchor

@@ -12,7 +12,7 @@ namespace MirbadLLM.UnitTests.Web;
 /// <summary>
 /// bUnit tests for the shared parts of option C (phase 0): the scope root, card and grid, figures, key-value list,
 /// the status word, the confirmation, the outcome, the button that cannot be off without a reason, the states of a
-/// region, and the option C looks of PageHeader, Pager, Tabs and RowMenu. Each part is also rendered without the
+/// region, and the option C looks of PageHeader, Pager, Tabs, RowMenu and Drawer. Each part is also rendered without the
 /// scope where it has an older look, to prove a page that is not rebuilt keeps its markup.
 /// </summary>
 public sealed class CPartsTests
@@ -860,6 +860,45 @@ public sealed class CPartsTests
         Assert.Equal(menu.Id, button.GetAttribute("popovertarget"));
         Assert.Equal("rowmenu-kit-example-8b", menu.Id);
         Assert.Equal("c-menu", cut.Find("span").ClassName);
+    }
+
+    [Fact]
+    public void Drawer_OptionC_SlidesOverAScrim_WithANamedCloseButton_AndIsEmptyWhileClosed()
+    {
+        using var ctx = NewContext();
+        int closed = 0;
+        var cut = ctx.Render<Drawer>(p => p.AddCascadingValue(UiKit.C).Add(x => x.Open, true).Add(x => x.TitleId, "act-title").Add(x => x.Width, "400px")
+            .Add(x => x.Header, "<h2 id=\"act-title\">Activity</h2>").Add(x => x.Footer, "<a class=\"c-btn\" href=\"jobs\">All jobs</a>")
+            .Add(x => x.OnClose, () => closed++).Add(x => x.TestId, "d").AddChildContent("<p>Needs you</p>"));
+
+        var drawer = cut.Find("aside");
+        Assert.Equal("c-ui c-drawer c-open", drawer.ClassName);
+        Assert.Equal("--w:400px", drawer.GetAttribute("style"));
+        Assert.Equal("act-title", drawer.GetAttribute("aria-labelledby"));
+        Assert.False(drawer.HasAttribute("aria-hidden"));
+        Assert.Equal(["HEADER", "DIV", "FOOTER"], drawer.Children.Select(c => c.TagName));
+        Assert.Equal("c-scrim c-open", cut.Find(".c-scrim").ClassName);
+        Assert.Equal("Close", cut.Find("[data-testid=d-close]").GetAttribute("aria-label"));
+
+        cut.Find("[data-testid=d-close]").Click();
+        Assert.Equal(1, closed);
+        drawer.KeyDown("Escape");
+        Assert.Equal(2, closed);
+
+        cut.Render(p => p.Add(x => x.Open, false));
+        Assert.Equal("c-ui c-drawer", cut.Find("aside").ClassName);
+        Assert.Equal("true", cut.Find("aside").GetAttribute("aria-hidden"));
+        Assert.Empty(cut.Find("aside").Children);
+        Assert.Equal("c-scrim", cut.Find(".c-scrim").ClassName);
+    }
+
+    [Fact]
+    public void Drawer_OnAPageThatIsNotRebuilt_KeepsTheSidePanel()
+    {
+        using var ctx = NewContext();
+        var cut = ctx.Render<Drawer>(p => p.Add(x => x.Open, true).Add(x => x.TitleId, "t").AddChildContent("<p>x</p>"));
+        Assert.NotNull(cut.Find("aside.side-panel.side-panel--open"));
+        Assert.Empty(cut.FindAll(".c-drawer, .c-scrim"));
     }
 
     [Fact]
