@@ -665,10 +665,10 @@ public sealed class NodesPageTests
         int admin = layout.IndexOf("id=\"nav-admin\"", StringComparison.Ordinal);
         int nodes = layout.IndexOf("href=\"nodes\"", StringComparison.Ordinal);
         Assert.True(fleet > 0 && nodes > fleet && nodes < admin, "the Nodes link belongs to the Fleet group");
-        Assert.Contains("<kbd>n</kbd></dt><dd>Nodes</dd>", layout, StringComparison.Ordinal);
-
-        string shell = RepoFile("src/MirbadLLM.Web/wwwroot/js/shell.js");
-        Assert.Contains("n: 'nodes'", shell, StringComparison.Ordinal);
+        // "g n" opens Nodes: the shortcuts list says so and carries the address the script follows (Layout/Shortcuts.cs).
+        var key = MirbadLLM.Web.Components.Layout.Shortcuts.All(MirbadLLM.Web.Components.Layout.NavMap.Find("/")).Single(k => k.Id == "g n");
+        Assert.Equal("Operate › Nodes", key.Label);
+        Assert.Equal("nodes", key.Href);
     }
 
     private static string RepoFile(string relative, [CallerFilePath] string here = "")

@@ -1,46 +1,80 @@
-@* The keyboard shortcuts list (redesign changes.md shell item 9; review SH-15), opened with "?" and by any element
-   that carries data-shortcuts-open. Placeholder written by the phase 1 spine so the frame can name it; the
-   panels-and-keys package moves the dialog here from MainLayout and brings it up to date. *@
-@* Keyboard shortcuts, handled in js/shell.js (ignored while typing in a field or with a dialog open). *@
-<dialog id="shortcuts-dialog" class="ss-dialog shortcuts-dialog" aria-labelledby="shortcuts-title" data-testid="shortcuts-dialog">
-    <div class="ss-dialog-inner">
-        <div class="shortcuts-head">
-            <h2 id="shortcuts-title">Keyboard shortcuts</h2>
-            <button type="button" class="icon-btn" data-shortcuts-close aria-label="Close keyboard shortcuts">
-                <Icon Name="close" />
-            </button>
-        </div>
-        <p class="muted shortcuts-note">They work anywhere except while you type in a field. Press <kbd>?</kbd> to open or close this list.</p>
-        <div class="shortcuts-groups">
-            <section aria-labelledby="shortcuts-go">
-                <h3 id="shortcuts-go">Go to</h3>
-                <dl class="shortcuts-list" data-testid="shortcuts-go-list">
-                    <div><dt><kbd>g</kbd> <span class="muted">then</span> <kbd>d</kbd></dt><dd>Overview</dd></div>
-                    <div><dt><kbd>g</kbd> <span class="muted">then</span> <kbd>m</kbd></dt><dd>Models</dd></div>
-                    <div><dt><kbd>g</kbd> <span class="muted">then</span> <kbd>n</kbd></dt><dd>Nodes</dd></div>
-                    <div><dt><kbd>g</kbd> <span class="muted">then</span> <kbd>c</kbd></dt><dd>Playground</dd></div>
-                    <div><dt><kbd>g</kbd> <span class="muted">then</span> <kbd>k</kbd></dt><dd>Access (Connect and API keys)</dd></div>
-                    <div><dt><kbd>g</kbd> <span class="muted">then</span> <kbd>s</kbd></dt><dd>Services</dd></div>
-                    <div><dt><kbd>g</kbd> <span class="muted">then</span> <kbd>b</kbd></dt><dd>Backup &amp; restore</dd></div>
-                </dl>
-            </section>
-            <section aria-labelledby="shortcuts-page">
-                <h3 id="shortcuts-page">On this page</h3>
-                <dl class="shortcuts-list">
-                    <div><dt><kbd>a</kbd></dt><dd>Add a model</dd></div>
-                    <div><dt><kbd>n</kbd></dt><dd>New chat (opens Chat from other pages)</dd></div>
-                    <div><dt><kbd>/</kbd></dt><dd>Focus the filter, where the page has one</dd></div>
-                    <div><dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Move between tabs or options once one has focus</dd></div>
-                    <div><dt><kbd>Esc</kbd></dt><dd>Close a dialog, the tour or this list</dd></div>
-                </dl>
-            </section>
-            <section aria-labelledby="shortcuts-model">
-                <h3 id="shortcuts-model">On a model's pages</h3>
-                <dl class="shortcuts-list">
-                    <div><dt><kbd>b</kbd></dt><dd>Run a benchmark (opens its confirmation first)</dd></div>
-                    <div><dt><kbd>t</kbd></dt><dd>Tune it (opens its confirmation first)</dd></div>
-                </dl>
-            </section>
+@inject NavigationManager Nav
+@* The keyboard shortcuts list (redesign changes.md shell item 9; review SH-15): 18 keys in four groups, opened with
+   "?" and by any element that carries data-shortcuts-open (the Help menu), closed with "?", Esc, its Close button or
+   a press outside. A modal <dialog> in option C's look; it writes "c-ui" on its own root because it opens over pages
+   that are not rebuilt.
+   It is rendered statically with every page, and it is also where js/shell.js learns where a key leads: each key
+   carries data-key, and data-href with the address from NavMap or ObjectLinks (Shortcuts.cs). On a model's pages "b"
+   and "t" carry that model's Benchmark and Tune addresses. The script builds no address itself. *@
+<dialog id="shortcuts-dialog" class="c-ui c-dlg c-dlg--wide" aria-labelledby="shortcuts-title" aria-describedby="shortcuts-note" data-testid="shortcuts-dialog">
+    <header>
+        <h2 id="shortcuts-title">Keyboard shortcuts</h2>
+        <button type="button" class="c-btn c-btn--ghost c-btn--icon" data-shortcuts-close aria-label="Close keyboard shortcuts" title="Close (Esc)">
+            <Icon Name="close" />
+        </button>
+    </header>
+    <div class="c-db">
+        <p class="c-muted c-small c-keys-note" id="shortcuts-note" data-testid="shortcuts-note">@Shortcuts.Note <kbd>?</kbd> opens and closes this list.</p>
+        <div class="c-keys-cols">
+            @foreach (var column in Columns)
+            {
+                <div class="c-stack">
+                    @foreach (var group in column)
+                    {
+                        <section class="c-stack" aria-labelledby="@($"shortcuts-{group.Key}")">
+                            <h3 class="c-h3" id="@($"shortcuts-{group.Key}")">@group.Title</h3>
+                            <dl class="c-keys" data-testid="@($"shortcuts-{group.Key}-list")">
+                                @foreach (var key in group.Keys)
+                                {
+                                    <dt data-key="@key.Id" data-href="@key.Href" data-alias="@key.Alias">
+                                        @foreach (string cap in key.Caps)
+                                        {
+                                            <kbd>@cap</kbd>
+                                        }
+                                    </dt>
+                                    <dd>
+                                        @key.Label
+                                        @if (key.Note is not null)
+                                        {
+                                            @* The space is inside the span: Razor drops white space between the label and an element. *@
+                                            <span class="c-muted c-small"> (@key.Note)</span>
+                                        }
+                                    </dd>
+                                }
+                            </dl>
+                        </section>
+                    }
+                </div>
+            }
         </div>
     </div>
 </dialog>
+
+@* "n" asks first when a chat is open (changes.md 0.3 and shell item 9): js/shell.js opens this dialog and presses the
+   Playground's own New chat button only after "New chat" here. A form with method="dialog" closes it natively and
+   reports which button was pressed. *@
+<dialog id="newchat-dialog" class="c-ui c-dlg" aria-labelledby="newchat-title" aria-describedby="newchat-body" data-testid="newchat-dialog">
+    <form method="dialog">
+        <header>
+            <h2 id="newchat-title">Start a new chat?</h2>
+            <button type="submit" value="cancel" class="c-btn c-btn--ghost c-btn--icon" aria-label="Close"><Icon Name="close" /></button>
+        </header>
+        <div class="c-db">
+            <p id="newchat-body">The conversation on this page is cleared. It cannot be brought back.</p>
+        </div>
+        <footer>
+            <button type="submit" value="cancel" class="c-btn" autofocus data-testid="newchat-cancel">Keep this chat</button>
+            <button type="submit" value="confirm" class="c-btn c-btn--confirm-danger" data-testid="newchat-confirm">New chat</button>
+        </footer>
+    </form>
+</dialog>
+
+@code {
+    private IReadOnlyList<ShortcutGroup> _groups = [];
+
+    // The design's three columns: Go to; Anywhere; On this page above On a model's pages.
+    private IEnumerable<IEnumerable<ShortcutGroup>> Columns =>
+        [_groups.Where(g => g.Key == "go"), _groups.Where(g => g.Key == "anywhere"), _groups.Where(g => g.Key is "page" or "model")];
+
+    protected override void OnParametersSet() => _groups = Shortcuts.For(NavMap.Find(Nav.Uri));
+}

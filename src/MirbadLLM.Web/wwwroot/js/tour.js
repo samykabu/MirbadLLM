@@ -1,76 +1,96 @@
 // The guided tour and one-time page tips. Plain DOM, no framework: the layout is statically rendered, so the tour
 // lives here beside shell.js. Steps point at real elements by their data-tour name; a step whose element is not on
 // the page (an unenrolled fleet has no node list, a fleet with no models has no Start button) is skipped, never
-// faked. Progress and "seen" flags are per-browser conveniences in localStorage; nothing here is required for the
+// faked. "Done" and "seen" flags are per-browser conveniences in localStorage; nothing here is required for the
 // app to work, and every storage access is guarded.
+//
+// The tour never starts by itself (review SH-01). It starts from any element that carries data-tour-start (the Help
+// menu, the first-run card of the Overview). While a banner needs an action from the operator ([data-needs-action])
+// it does not start: it says so in the tip slot and starts when the banner is gone. Its card is a small dialog
+// beside the element it explains; the page stays visible and usable, and the card is never placed over a banner.
 (function () {
     'use strict';
 
     var DONE_KEY = 'mirbadllm-tour';
     var TIP_KEY = 'mirbadllm-tips';
 
+    // A banner the card must not cover; the first selector is the contract (BUILD-PHASE1.md, contract 4), the others
+    // are the banners' own classes.
+    var NEEDS_ACTION = '[data-needs-action]';
+    var BANNERS = NEEDS_ACTION + ', .c-banner, .maintenance-banner, .takeover-banner';
+
+    // Nine steps that follow the five goals (review SH-02).
     // route: where the step's element lives ('' = any page). anchors: tried in order, first visible wins.
     var STEPS = [
         {
             route: '',
-            anchors: ['[data-tour="nav"]', '.bottomnav'],
-            title: 'Find your way by job',
-            body: 'Overview shows the whole fleet at a glance, live. Run holds Models, Playground and Access. Fleet holds Nodes and the live node tree. Admin holds backup and restore, and releases.'
+            anchors: ['[data-tour="goals"]'],
+            title: 'Find your way by goal',
+            body: 'Overview, Serve, Evaluate, Operate, Access; each goal\'s pages are in the row under it.'
         },
         {
             route: '',
-            anchors: ['[data-tour="rail-nodes"]', '[data-testid="status-readouts"]'],
-            title: 'Every node, live',
-            body: 'Each machine in the fleet with its state. Green is online, amber degraded, red not serving. Open one to see its memory, models and services.'
+            anchors: ['[data-tour="activity"]'],
+            title: 'What needs you',
+            body: 'The counts in the menu and the Activity panel name every failure and running job.'
         },
         {
             route: '/',
             anchors: ['[data-tour="overview-headroom"]'],
-            title: 'Memory headroom per node',
-            body: 'Memory is the scarce resource. The bar splits what MirbadLLM models hold, what other processes use, the reserve kept free (hatched), and what is left. "Can be given to a new model" is the number admission checks before a start.'
+            title: 'Memory a new model can get',
+            body: 'Memory is the scarce resource. Each node row splits what MirbadLLM models hold, what other programs use and what is left. "For a new model" is free memory minus the reserve: the number the fit check uses before a start.'
         },
         {
             route: '/',
             anchors: ['[data-tour="overview-service-level"]'],
             title: 'Service level at a glance',
-            body: 'Availability (Ready of the models that should run), the error budget left and time to first token against its target, each with a word for where it stands. Beside the Signal chart, the fleet counts requests served, tokens today and its crash-free streak.'
+            body: 'Availability, error budget and latency, each with a word for where it stands.'
         },
         {
             route: '/models',
             anchors: ['[data-tour="model-start"]', '[data-tour="models-list"]'],
             title: 'Run a model',
-            body: 'Models is the one place to operate them: state, node, runtime and budget on every row, Start and Stop in place. A vLLM start takes 2 to 5 minutes; the timer shows where it is.'
+            body: 'Serve › Models: state, node, runtime and budget on every row, Start and Stop in place.'
         },
         {
             route: '/models',
             anchors: ['[data-tour="add-model"]'],
             title: 'Add a model',
-            body: 'Pick the node first, then the checkpoint. The fit check refuses a budget that does not fit the node or GPU, and says by how much.'
+            body: 'Pick the node first, then the checkpoint; the fit check says by how much it does not fit.'
         },
         {
             route: '/nodes',
             anchors: ['[data-tour="nodes-add"]'],
             title: 'Grow the fleet',
-            body: 'Add node gives you a one-line install command for a Linux box or a Windows PC. A new node waits for your approval before it takes models.'
+            body: 'Operate › Nodes: Add node gives a one-line install command; a new node waits for approval.'
         },
         {
             route: '/access',
             anchors: ['[data-tour="access-base-url"]'],
             title: 'One endpoint for every model',
-            body: 'Clients use this OpenAI-compatible URL and send a served name as the model. Copy a ready-made config for your client here, and create API keys in the next tab.'
+            body: 'Access › Connect: the base URL and a ready-made client config.'
         },
         {
             route: '',
-            anchors: ['[data-tour-start]'],
+            anchors: ['[data-tour="help"]'],
             title: 'That is the tour',
-            body: 'Replay it any time from here. Press ? for keyboard shortcuts: g then m opens Models, g then n Nodes, g then k Access.'
+            body: 'Replay it from Help. Press ? for the keyboard shortcuts.'
         }
     ];
 
     var TIPS = {
-        tune: 'New to tuning? Pick a goal below: the search finds a faster setting and never applies anything without asking. The time it takes is shown under the goals.',
-        overview: 'Pick the time window here and a node on the scope cards; select a leaderboard row for its full readout. History is kept for one hour; a "—" means the node does not report that value.'
+        tune: {
+            title: 'Tune',
+            text: 'New to tuning? Pick a goal: the search finds a faster setting and never applies anything without asking.'
+        },
+        overview: {
+            title: 'Overview',
+            text: 'Pick the time window here and a node under Scope; press Readout on a leaderboard row. History is kept for one hour.'
+        }
     };
+
+    var ICON_CLOSE = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+    var ICON_INFO = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4.5M12 8h.01"/></svg>';
 
     function read(key) {
         try { return localStorage.getItem(key); } catch (e) { return null; }
@@ -88,12 +108,18 @@
         return style.visibility !== 'hidden' && style.display !== 'none';
     }
 
+    function firstVisible(selector) {
+        var list = document.querySelectorAll(selector);
+        for (var i = 0; i < list.length; i++) {
+            if (visible(list[i])) { return list[i]; }
+        }
+        return null;
+    }
+
     function findAnchor(step) {
         for (var i = 0; i < step.anchors.length; i++) {
-            var list = document.querySelectorAll(step.anchors[i]);
-            for (var j = 0; j < list.length; j++) {
-                if (visible(list[j])) { return list[j]; }
-            }
+            var el = firstVisible(step.anchors[i]);
+            if (el) { return el; }
         }
         return null;
     }
@@ -130,95 +156,141 @@
         return document.getElementById('tour-root') || document.body;
     }
 
+    function tipSlot() {
+        return document.getElementById('tip-slot') || tourRoot();
+    }
+
     var layer = null;
     var index = -1;
     var restoreFocus = null;
 
-    function build() {
-        layer = document.createElement('div');
-        layer.className = 'tour';
-        layer.setAttribute('data-testid', 'tour');
-        layer.innerHTML =
-            '<div class="tour-spot" aria-hidden="true"></div>' +
-            '<div class="tour-card" role="dialog" aria-modal="false" aria-labelledby="tour-title" aria-describedby="tour-body" tabindex="-1">' +
-            '  <h2 class="tour-title" id="tour-title"></h2>' +
-            '  <p class="tour-body" id="tour-body"></p>' +
-            '  <div class="tour-actions">' +
-            '    <span class="tour-count" data-testid="tour-count"></span>' +
-            '    <button type="button" class="tour-skip" data-tour-skip>Skip tour</button>' +
-            '    <button type="button" class="btn btn-sm btn-ghost" data-tour-back>Back</button>' +
-            '    <button type="button" class="btn btn-sm btn-primary" data-tour-next>Next</button>' +
-            '  </div>' +
-            '</div>';
-        tourRoot().appendChild(layer);
-        layer.querySelector('[data-tour-skip]').addEventListener('click', function () { end(true); });
-        layer.querySelector('[data-tour-back]').addEventListener('click', function () { go(index - 1, -1); });
-        layer.querySelector('[data-tour-next]').addEventListener('click', function () { go(index + 1, 1); });
-        layer.querySelector('.tour-spot').addEventListener('click', function () { /* the dimmed page is inert while touring */ });
+    function card() {
+        return layer ? layer.querySelector('[data-tour-card]') : null;
     }
 
+    // The card is option C's dialog (c.css: "c-dlg"), shown without a backdrop so the page beside it stays in use. Its
+    // place on the screen is set here, as inline layout; the ring marks the element the step explains.
+    function build() {
+        layer = document.createElement('div');
+        layer.className = 'c-ui';
+        layer.setAttribute('data-testid', 'tour');
+        layer.innerHTML =
+            '<div data-tour-ring aria-hidden="true" style="position:fixed;z-index:44;display:none;pointer-events:none;border-radius:var(--ss-radius);outline:2px solid var(--ss-accent);outline-offset:2px"></div>' +
+            '<dialog class="c-dlg" data-tour-card aria-labelledby="tour-title" aria-describedby="tour-body" style="position:fixed;z-index:45;margin:0;right:auto;bottom:auto;width:min(460px,calc(100vw - 32px))">' +
+            '  <header><span class="c-caps" data-tour-count data-testid="tour-count" style="white-space:nowrap"></span><h2 id="tour-title"></h2>' +
+            '    <button type="button" class="c-btn c-btn--ghost c-btn--icon" data-tour-skip aria-label="Close the tour">' + ICON_CLOSE + '</button></header>' +
+            '  <div class="c-db"><p id="tour-body" style="margin:0"></p></div>' +
+            '  <footer style="flex-wrap:wrap"><span class="c-left"><kbd>←</kbd> <kbd>→</kbd> move · <kbd>Esc</kbd> closes</span>' +
+            '    <button type="button" class="c-btn" data-tour-skip data-testid="tour-skip">Skip the tour</button>' +
+            '    <button type="button" class="c-btn" data-tour-back data-testid="tour-back">Back</button>' +
+            '    <button type="button" class="c-btn c-btn--primary" data-tour-next data-testid="tour-next">Next</button></footer>' +
+            '</dialog>';
+        tourRoot().appendChild(layer);
+        layer.querySelectorAll('[data-tour-skip]').forEach(function (b) { b.addEventListener('click', function () { end(true); }); });
+        layer.querySelector('[data-tour-back]').addEventListener('click', function () { go(index - 1, -1); });
+        layer.querySelector('[data-tour-next]').addEventListener('click', function () { go(index + 1, 1); });
+    }
+
+    function overlaps(a, b) {
+        return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+    }
+
+    function bannerBoxes() {
+        var boxes = [];
+        document.querySelectorAll(BANNERS).forEach(function (banner) {
+            if (visible(banner)) { boxes.push(banner.getBoundingClientRect()); }
+        });
+        return boxes;
+    }
+
+    // Beside the element: right of it, else under it, above it, left of it; the first place that is inside the window
+    // and covers neither the element nor a banner. With no such place the card goes to the bottom of the window, and
+    // under the banners when that would still cover one.
     function place(el) {
-        var spot = layer.querySelector('.tour-spot');
-        var card = layer.querySelector('.tour-card');
+        var ring = layer.querySelector('[data-tour-ring]');
+        var box = card();
         var r = el.getBoundingClientRect();
-        var pad = 6;
-        spot.style.left = (r.left - pad) + 'px';
-        spot.style.top = (r.top - pad) + 'px';
-        spot.style.width = (r.width + pad * 2) + 'px';
-        spot.style.height = (r.height + pad * 2) + 'px';
+        ring.style.display = 'block';
+        ring.style.left = r.left + 'px';
+        ring.style.top = r.top + 'px';
+        ring.style.width = r.width + 'px';
+        ring.style.height = r.height + 'px';
 
         var vw = document.documentElement.clientWidth;
         var vh = document.documentElement.clientHeight;
-        var cw = Math.min(360, vw - 32);
-        card.style.width = cw + 'px';
-        var ch = card.offsetHeight || 180;
-        var top;
-        var left;
-        if (r.right + 16 + cw <= vw - 16 && r.width < vw * 0.5) {
-            left = r.right + 16;
-            top = Math.min(Math.max(16, r.top), vh - ch - 16);
-        } else if (r.bottom + 16 + ch <= vh - 16) {
-            top = r.bottom + 16;
-            left = Math.min(Math.max(16, r.left), vw - cw - 16);
-        } else if (r.top - 16 - ch >= 16) {
-            top = r.top - 16 - ch;
-            left = Math.min(Math.max(16, r.left), vw - cw - 16);
-        } else {
-            top = vh - ch - 16;
-            left = (vw - cw) / 2;
+        var cw = box.offsetWidth || 460;
+        var ch = box.offsetHeight || 180;
+        var gap = 12;
+        var edge = 16;
+        var banners = bannerBoxes();
+
+        function clampX(x) { return Math.min(Math.max(edge, x), Math.max(edge, vw - cw - edge)); }
+        function clampY(y) { return Math.min(Math.max(edge, y), Math.max(edge, vh - ch - edge)); }
+        function fits(spot) {
+            var area = { left: spot.left, top: spot.top, right: spot.left + cw, bottom: spot.top + ch };
+            if (area.left < edge || area.top < edge || area.right > vw - edge || area.bottom > vh - edge) { return false; }
+            if (overlaps(area, r)) { return false; }
+            return !banners.some(function (b) { return overlaps(area, b); });
         }
-        card.style.left = Math.round(left) + 'px';
-        card.style.top = Math.round(top) + 'px';
+
+        var spots = [
+            { left: r.right + gap, top: clampY(r.top) },
+            { left: clampX(r.left), top: r.bottom + gap },
+            { left: clampX(r.left), top: r.top - gap - ch },
+            { left: r.left - gap - cw, top: clampY(r.top) },
+            { left: vw - cw - edge, top: vh - ch - edge },
+            { left: edge, top: vh - ch - edge }
+        ];
+        var spot = null;
+        for (var i = 0; i < spots.length && !spot; i++) {
+            if (fits(spots[i])) { spot = spots[i]; }
+        }
+
+        if (!spot) {
+            var under = banners.reduce(function (low, b) { return Math.max(low, b.bottom); }, 0);
+            spot = { left: clampX(vw - cw - edge), top: Math.max(under + gap, clampY(vh - ch - edge)) };
+        }
+
+        box.style.left = Math.round(spot.left) + 'px';
+        box.style.top = Math.round(spot.top) + 'px';
     }
 
     function render(el) {
         var step = STEPS[index];
-        layer.querySelector('.tour-count').textContent = (index + 1) + ' / ' + STEPS.length;
-        layer.querySelector('.tour-title').textContent = step.title;
-        layer.querySelector('.tour-body').textContent = step.body;
+        var box = card();
+        layer.querySelector('[data-tour-count]').textContent = 'Step ' + (index + 1) + ' of ' + STEPS.length;
+        box.querySelector('#tour-title').textContent = step.title;
+        box.querySelector('#tour-body').textContent = step.body;
         layer.querySelector('[data-tour-back]').disabled = index === 0;
-        layer.querySelector('[data-tour-next]').textContent = index === STEPS.length - 1 ? 'Finish' : 'Next';
+        var next = layer.querySelector('[data-tour-next]');
+        next.textContent = index === STEPS.length - 1 ? 'Finish' : 'Next';
         var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
         setTimeout(function () {
             if (!layer) { return; }
+            if (!box.open) { box.show(); }
             place(el);
-            layer.classList.add('is-on');
-            layer.querySelector('.tour-card').focus({ preventScroll: true });
+            next.focus({ preventScroll: true });
             track(el);
         }, reduce ? 0 : 260);
     }
 
-    // Keep the spotlight on its element while a smooth scroll settles or a live update shifts the layout: one rAF loop
-    // that re-places only when the element's box actually moved, stopped when the step or the tour ends.
+    // Keep the ring and the card with their element while a smooth scroll settles or a live update shifts the layout:
+    // one rAF loop that re-places only when the element's box or a banner moved, stopped when the step or the tour ends.
     var tracking = 0;
     function track(el) {
         var id = ++tracking;
         var last = '';
         (function frame() {
             if (!layer || id !== tracking) { return; }
+            if (!el.isConnected) {
+                // Blazor replaced the element (a component's first markup when its circuit starts): follow the new one.
+                var again = findAnchor(STEPS[index]);
+                if (!again) { requestAnimationFrame(frame); return; }
+                el = again;
+            }
             var r = el.getBoundingClientRect();
-            var key = Math.round(r.left) + ',' + Math.round(r.top) + ',' + Math.round(r.width) + ',' + Math.round(r.height);
+            var key = Math.round(r.left) + ',' + Math.round(r.top) + ',' + Math.round(r.width) + ',' + Math.round(r.height) + ',' + bannerBoxes().length;
             if (key !== last) { last = key; place(el); }
             requestAnimationFrame(frame);
         })();
@@ -231,20 +303,33 @@
         var step = STEPS[index];
         var route = step.route;
         var nav = route && currentPath() !== route ? (navigate(route), true) : false;
-        layer.classList.remove('is-on');
         tracking++;
+        layer.querySelector('[data-tour-ring]').style.display = 'none';
         waitFor(step, nav ? 6000 : 400).then(function (el) {
             if (!layer || index !== next) { return; }
-            if (!el) { go(next + direction, direction); return; } // not on this fleet: skip, never fake
+            if (!el) { go(next + direction, direction); return; } // not on this page or this fleet: skip, never fake
             render(el);
         });
     }
 
+    // Another layer holds the keyboard: a dialog, Find, the Activity panel or an open menu.
+    function keyboardHeld() {
+        if (document.querySelector('dialog[open]:not([data-tour-card]), [data-find].c-open, [data-activity].c-open')) { return true; }
+        try { return !!document.querySelector('[popover]:popover-open'); } catch (e) { return false; }
+    }
+
+    // Esc closes the tour. Enter or the right arrow is Next and the left arrow is Back while the focus is in the card
+    // or nowhere; a field, a tab row or a link of the page keeps its own keys.
     function onKey(e) {
-        if (!layer) { return; }
-        if (e.key === 'Escape') { e.preventDefault(); end(true); }
-        else if (e.key === 'ArrowRight') { e.preventDefault(); go(index + 1, 1); }
+        if (!layer || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || keyboardHeld()) { return; }
+        if (e.key === 'Escape') { e.preventDefault(); end(true); return; }
+        var box = card();
+        var target = e.target instanceof Element ? e.target : null;
+        var free = !target || target === document.body || target === document.documentElement || (box && box.contains(target));
+        if (!free) { return; }
+        if (e.key === 'ArrowRight') { e.preventDefault(); go(index + 1, 1); }
         else if (e.key === 'ArrowLeft') { e.preventDefault(); go(index - 1, -1); }
+        else if (e.key === 'Enter' && !(target && target.closest('button, a'))) { e.preventDefault(); go(index + 1, 1); }
     }
 
     function onResize() {
@@ -253,10 +338,10 @@
         if (el) { place(el); }
     }
 
-    function start() {
+    function start(trigger) {
         if (layer) { return; }
-        document.querySelectorAll('[data-nav-close]').forEach(function (b) { b.click(); }); // close the mobile drawer
-        restoreFocus = document.activeElement;
+        stopWaiting();
+        restoreFocus = trigger || document.activeElement;
         build();
         window.addEventListener('keydown', onKey, true);
         window.addEventListener('resize', onResize);
@@ -272,12 +357,48 @@
         tracking++;
         if (layer) { layer.remove(); layer = null; }
         index = -1;
-        if (restoreFocus && typeof restoreFocus.focus === 'function') { restoreFocus.focus(); }
+        // What started the tour may be an entry of a menu that has closed since: then the Help button, which holds it.
+        var back = visible(restoreFocus) ? restoreFocus : firstVisible('[data-tour="help"]');
+        if (back && typeof back.focus === 'function') { back.focus(); }
+        restoreFocus = null;
+        showTips();
+    }
+
+    // Asked for while a banner needs the operator: the tour waits and says why (review SH-01: a first-run aid never
+    // hides a live attention state). It starts when no such banner is left, unless "Do not start" was pressed.
+    var waiting = null;
+    var waitTimer = 0;
+
+    function stopWaiting() {
+        if (waitTimer) { clearInterval(waitTimer); waitTimer = 0; }
+        if (waiting) { waiting.remove(); waiting = null; }
+    }
+
+    function request(trigger) {
+        if (layer) { return; }
+        if (!firstVisible(NEEDS_ACTION)) { start(trigger); return; }
+        if (waiting) { return; }
+        waiting = document.createElement('div');
+        waiting.className = 'c-ui c-callout c-callout--info';
+        waiting.setAttribute('role', 'status');
+        waiting.setAttribute('data-testid', 'tour-waiting');
+        waiting.innerHTML = ICON_INFO +
+            '<div class="c-ct">The tour waits</div>' +
+            '<div class="c-cb c-why">A notice on this page needs you first. The tour starts when that notice is gone.</div>' +
+            '<div class="c-btns"><button type="button" class="c-btn c-btn--sm" data-tour-wait-cancel>Do not start</button></div>';
+        waiting.querySelector('[data-tour-wait-cancel]').addEventListener('click', function () {
+            stopWaiting();
+            if (trigger && document.body.contains(trigger) && typeof trigger.focus === 'function') { trigger.focus(); }
+        });
+        tipSlot().appendChild(waiting);
+        waitTimer = setInterval(function () {
+            if (!firstVisible(NEEDS_ACTION)) { start(trigger); }
+        }, 500);
     }
 
     // One-time tips: a page that carries an element with data-tip="<key>" shows a dismissible note the first time it
-    // is opened. The note is appended to <body>, never inside Blazor-rendered markup, so it cannot disturb the
-    // renderer's DOM diffing; it leaves with the page.
+    // is opened. The note lands in the layout's tip slot, above the page and never inside Blazor-rendered markup, so
+    // it cannot disturb the renderer's DOM diffing; it leaves with the page.
     var tipEl = null;
 
     function showTips() {
@@ -293,31 +414,32 @@
         if (tipEl && tipEl.getAttribute('data-key') !== key) { tipEl.remove(); tipEl = null; }
         if (!key || tipEl) { return; }
         tipEl = document.createElement('div');
-        tipEl.className = 'tip';
+        tipEl.className = 'c-ui c-callout c-callout--info';
         tipEl.setAttribute('role', 'note');
         tipEl.setAttribute('data-key', key);
         tipEl.setAttribute('data-testid', 'tip-' + key);
-        tipEl.innerHTML = '<span class="tip-text"></span><button type="button" class="btn btn-sm btn-outline-secondary tip-close">Got it</button>';
-        tipEl.querySelector('.tip-text').textContent = TIPS[key];
-        tipEl.querySelector('.tip-close').addEventListener('click', function () {
+        tipEl.innerHTML = ICON_INFO +
+            '<div class="c-ct"></div><div class="c-cb c-why"></div>' +
+            '<div class="c-btns"><button type="button" class="c-btn c-btn--sm" data-tip-close>Got it</button></div>';
+        tipEl.querySelector('.c-ct').textContent = TIPS[key].title;
+        tipEl.querySelector('.c-why').textContent = TIPS[key].text;
+        tipEl.querySelector('[data-tip-close]').addEventListener('click', function () {
             seen[key] = true;
             write(TIP_KEY, JSON.stringify(seen));
             tipEl.remove();
             tipEl = null;
         });
-        (document.getElementById('tip-slot') || tourRoot()).appendChild(tipEl);
+        tipSlot().appendChild(tipEl);
     }
 
     document.addEventListener('click', function (e) {
         var trigger = e.target.closest && e.target.closest('[data-tour-start]');
-        if (trigger && !trigger.closest('.tour')) { e.preventDefault(); start(); }
+        if (trigger && !trigger.closest('[data-testid="tour"]')) { e.preventDefault(); request(trigger); }
     });
 
+    // A page was opened: only the tips. The tour starts from a data-tour-start element, never from here.
     function onPage() {
         showTips();
-        if (!read(DONE_KEY) && !layer && currentPath() === '/' && !document.querySelector('.login-page')) {
-            setTimeout(function () { if (!layer && !read(DONE_KEY)) { start(); } }, 900);
-        }
     }
 
     if (document.readyState === 'loading') {
@@ -342,5 +464,5 @@
     // Interactive islands render after load; pick up tip hosts that appear later.
     new MutationObserver(function () { showTips(); }).observe(document.documentElement, { childList: true, subtree: true });
 
-    window.mirbadllmTour = { start: start, reset: function () { write(DONE_KEY, ''); } };
+    window.mirbadllmTour = { start: request, reset: function () { write(DONE_KEY, ''); } };
 })();

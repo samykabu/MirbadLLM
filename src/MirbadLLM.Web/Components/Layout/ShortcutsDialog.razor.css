@@ -1,0 +1,7 @@
+/* The shortcuts list: layout only (the design's local rules "ss-three" and "ss-keys"). The look is c.css's (.c-dlg). */
+.c-keys-note { margin: 0; }
+.c-keys-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--c-gap); }
+.c-keys { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 5px 12px; margin: 0; align-items: baseline; }
+.c-keys dt { white-space: nowrap; }
+.c-keys dd { margin: 0; }
+@media (max-width: 760px) { .c-keys-cols { grid-template-columns: minmax(0, 1fr); } }

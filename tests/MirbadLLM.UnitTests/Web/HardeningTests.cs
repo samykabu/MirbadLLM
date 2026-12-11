@@ -64,18 +64,23 @@ public sealed partial class HardeningTests
 
         Assert.Matches(ShortcutsDialog(), html);
         Assert.Contains("id=\"shortcuts-title\"", html, StringComparison.Ordinal);
-        Assert.Contains("aria-label=\"Keyboard shortcuts\"", html, StringComparison.Ordinal);
-        foreach (string destination in new[] { "Overview", "Models", "Nodes", "Playground", "Access (Connect and API keys)", "Services", "Backup &amp; restore" })
+        Assert.Contains("aria-label=\"Close keyboard shortcuts\"", html, StringComparison.Ordinal);
+        using var doc = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(html);
+        var dialog = doc.QuerySelector("#shortcuts-dialog")!;
+        string[] destinations = [.. dialog.QuerySelectorAll("[data-testid=shortcuts-go-list] dd").Select(d => string.Join(' ', d.TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)))];
+        // The pages by their names in the menu (redesign changes.md shell item 9): Overview, and g e for Evaluate, are new.
+        Assert.Equal(
+            ["Overview (g d still works)", "Serve › Models", "Serve › Playground", "Evaluate", "Operate › Nodes", "Operate › Services", "Operate › Backups", "Access › Connect and API keys"],
+            destinations);
+        Assert.DoesNotContain("Monitoring", dialog.TextContent, StringComparison.Ordinal); // merged into the Overview
+
+        // Every key is printed as a key cap: 18 keys in four groups.
+        Assert.Equal(18, dialog.QuerySelectorAll("dt[data-key]").Length);
+        string[] caps = [.. dialog.QuerySelectorAll("dt[data-key] kbd").Select(k => k.TextContent)];
+        foreach (string cap in new[] { "g", "o", "e", "Ctrl", "K", "a", "n", ".", "?", "Esc", "/", "←", "→", "b", "t" })
         {
-            Assert.Contains($"<dd>{destination}</dd>", html, StringComparison.Ordinal);
+            Assert.Contains(cap, caps);
         }
-
-        Assert.DoesNotContain("<dd>Monitoring</dd>", html, StringComparison.Ordinal); // merged into the Overview
-
-        Assert.Contains("<kbd>/</kbd>", html, StringComparison.Ordinal);
-        Assert.Contains("<kbd>b</kbd>", html, StringComparison.Ordinal);
-        Assert.Contains("<kbd>t</kbd>", html, StringComparison.Ordinal);
-        Assert.Contains("<kbd>?</kbd>", html, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -83,13 +88,21 @@ public sealed partial class HardeningTests
     {
         string shell = RepoFile("src/MirbadLLM.Web/wwwroot/js/shell.js");
 
-        // Typing in a text field, a select or a contenteditable never triggers a shortcut.
-        Assert.Contains("if (isTyping(event.target) || isOpen())", shell, StringComparison.Ordinal);
+        // Typing in a text field, a select or a contenteditable never triggers a shortcut (Ctrl K and Esc are the two
+        // keys that also work there; ShortcutsTests checks the order).
+        Assert.Contains("if (id === null || isTyping(event.target)) {", shell, StringComparison.Ordinal);
         Assert.Contains("tag === 'TEXTAREA' || tag === 'SELECT'", shell, StringComparison.Ordinal);
         Assert.Contains("el.isContentEditable", shell, StringComparison.Ordinal);
-        Assert.Contains("var GO = { d: '', m: 'models', s: 'services', c: 'chat', n: 'nodes', k: 'access', b: 'backup' };", shell, StringComparison.Ordinal);
+        // The destinations are no longer a table in the script: each "g" key reads its address from the shortcuts list,
+        // which the server writes from the menu map (Layout/Shortcuts.cs).
+        Assert.Contains("goToKey(event, 'g ' + id.toLowerCase());", shell, StringComparison.Ordinal);
+        Assert.Equal(
+            [("g o", ""), ("g m", "models"), ("g c", "chat"), ("g e", "jobs"), ("g n", "nodes"), ("g s", "services"), ("g b", "backup"), ("g k", "access")],
+            MirbadLLM.Web.Components.Layout.Shortcuts.For(MirbadLLM.Web.Components.Layout.NavMap.Find("/")).Single(g => g.Key == "go").Keys.Select(k => (k.Id, k.Href!)).ToArray());
         Assert.Contains("[data-shortcut-filter]", shell, StringComparison.Ordinal);
-        Assert.Contains("modelShortcut(key === 'b' ? 'benchmark' : 'tune')", shell, StringComparison.Ordinal);
+        Assert.Contains("'b': modelShortcut,", shell, StringComparison.Ordinal);
+        Assert.Contains("'t': modelShortcut", shell, StringComparison.Ordinal);
+        Assert.Contains("document.querySelector('[data-shortcut=\"' + (id === 'b' ? 'benchmark' : 'tune') + '\"]')", shell, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -283,7 +296,7 @@ public sealed partial class HardeningTests
     [GeneratedRegex("<main class=\"main\" id=\"main\" tabindex=\"-1\"")]
     private static partial Regex MainTarget();
 
-    [GeneratedRegex("<dialog id=\"shortcuts-dialog\" class=\"ss-dialog shortcuts-dialog\" aria-labelledby=\"shortcuts-title\"")]
+    [GeneratedRegex("<dialog id=\"shortcuts-dialog\" class=\"c-ui c-dlg c-dlg--wide\" aria-labelledby=\"shortcuts-title\"")]
     private static partial Regex ShortcutsDialog();
 
     [GeneratedRegex("<div id=\"connection-banner\" class=\"conn-banner\" role=\"status\" aria-live=\"polite\" hidden")]

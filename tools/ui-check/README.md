@@ -49,6 +49,18 @@ button inside a form, or one of the hooks of `wwwroot/js/shell.js`. The handler 
 on the element (`_blazorEvents_*`). That is an internal detail of the framework: if a framework update renames it,
 every button will read as dead and `blazorClick` in `check.py` is the one place to change.
 
+## The shell's keys
+
+    python tools/ui-check/keys.py --url http://127.0.0.1:8090
+
+`keys.py` drives the shell with the keyboard: the Activity panel, Find, every key of the shortcuts list, the tour and
+what `shell.js` did before the redesign that the pages still need (theme, skip link, row menus, stamps). It is the
+check of `wwwroot/js/shell.js` and `wwwroot/js/tour.js`, which no unit test can run. It reads the shortcuts list from
+the page and fails when a listed key has no check or does not do what the list says, so the list, the script and
+this check stay one. `--tour-steps N` says how many of the nine tour steps the build can show (a step whose element
+is not on the page is skipped); `--shots <dir>` saves each layer at 400, 1366 and 1920 px in both themes. It sends
+one chat message to a demo model, so run it against the preview only.
+
 ## Two more tools
 
     python tools/ui-check/measure.py                  # the built sample against the design
