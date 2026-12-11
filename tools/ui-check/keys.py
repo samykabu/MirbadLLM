@@ -19,6 +19,8 @@ runner in this repository), so this script presses the keys against a running pr
              link, the row menus' keyboard, the "Updated … ago" stamps
   fit        at 400, 1366 and 1920 px, dark and light: the panel, Find, the shortcuts list or the tour card is wider
              than the window
+  contrast   text of an open layer is under 4.5:1 (3:1 for large text) in either theme; the measurement is
+             contrast.py's, which reads closed pages only
 
 Run it against the demo preview only (tools/ui-check/preview.sh): it sends a chat message and presses buttons.
 """
@@ -26,6 +28,8 @@ import pathlib
 import sys
 
 from playwright.sync_api import sync_playwright
+
+import contrast
 
 SIZES = [(1366, 768), (1920, 1080), (400, 800)]
 NINE = ["Find your way by goal", "What needs you", "Memory a new model can get", "Service level at a glance", "Run a model",
@@ -49,6 +53,16 @@ STATE = """() => {
 
 RECT = """sel => { const e = document.querySelector(sel); if (!e) return null; const r = e.getBoundingClientRect();
   return {l: r.left, t: r.top, r: r.right, b: r.bottom, w: window.innerWidth, h: window.innerHeight, sw: e.scrollWidth, cw: e.clientWidth}; }"""
+
+
+def layer_contrast():
+    """contrast.py's measurement, for the text inside one open layer (it skips Find and reads the whole page)."""
+    js = contrast.JS
+    for old, new in (("() => {", "(sel) => {"), (".c-tip, .c-palette, ", ".c-tip, "), ("document.querySelector('body')", "document.querySelector(sel)")):
+        if js.count(old) != 1:
+            raise SystemExit(f"tools/ui-check/contrast.py changed: '{old}' is not in its script once")
+        js = js.replace(old, new)
+    return js
 
 
 def options(argv):
@@ -243,6 +257,12 @@ def check_find(run):
     run.press("/")
     s = run.state()
     run.ok("find", "\"/\" opens Find on a page without a filter", s["find"] and s["focus"] == "find-input", str(s))
+    run.press("Escape", "?", wait=0)  # no pause: the focus must have left Find's field at once
+    page.wait_for_timeout(250)
+    s = run.state()
+    run.ok("find", "a key pressed right after Esc is a shortcut again, not text for the closed field", s["keys"] and not s["find"], str(s))
+    run.press("Escape")
+    run.press("/")
     page.mouse.click(page.viewport_size["width"] - 8, page.viewport_size["height"] - 8)  # outside the box
     page.wait_for_timeout(200)
     run.ok("find", "a press outside closes Find", not run.state()["find"])
@@ -433,7 +453,7 @@ def card_ok(run, where):
     }""", BANNERS)
 
 
-def check_tour(run, browser):
+def check_tour(run, browser, model_id):
     ctx, errors = new_page(run, browser, storage=False)  # a first visit: nothing stored
     page = run.page
     run.open("")
@@ -448,6 +468,14 @@ def check_tour(run, browser):
             run.ok("tour", "Got it dismisses the tip for good", page.locator("[data-testid=tip-overview]").count() == 0)
     else:
         run.note("the Overview carries no [data-tip=overview] host: the tip was not checked")
+    run.open(f"models/{model_id}/tune")
+    if page.locator("[data-tip=tune]").count() > 0:
+        tip = page.locator("[data-testid=tip-tune]")
+        run.ok("tour", "the one-time tip of the Tune page shows on the first visit", tip.count() == 1 and tip.is_visible()
+               and tip.locator("[data-tip-close]").count() == 1)
+    else:
+        run.note("the Tune page carries no [data-tip=tune] host: the tip was not checked")
+    run.open("")
 
     # While a banner needs the operator the tour waits. The banner is a stand-in written by this script.
     fake = """() => { const b = document.createElement('div'); b.id = 'keys-fake-banner'; b.setAttribute('data-needs-action', '');
@@ -578,6 +606,7 @@ def check_kept(run):
 
 
 def check_fit(run, browser):
+    measure = layer_contrast()
     for theme in ("dark", "light"):
         for w, h in SIZES:
             ctx, errors = new_page(run, browser, w, h, theme)
@@ -586,6 +615,8 @@ def check_fit(run, browser):
             tag = f"{w} {theme}"
 
             def inside(sel, name):
+                read = page.evaluate(measure, sel)
+                run.ok("contrast", f"the text of {name} has enough contrast at {tag}", read["n"] > 0 and not read["out"], str(read))
                 r = page.evaluate(RECT, sel)
                 run.ok("fit", f"{name} is inside the window at {tag}", r is not None and r["l"] >= -1 and r["r"] <= r["w"] + 1 and r["sw"] <= r["cw"] + 1, str(r))
                 run.ok("fit", f"the page is no wider than the window with {name} open at {tag}",
@@ -629,7 +660,7 @@ def main(argv):
         check_kept(run)
         run.ok("keys", "no script error", not errors, "; ".join(errors[:3]))
         ctx.close()
-        check_tour(run, browser)
+        check_tour(run, browser, model_id)
         check_fit(run, browser)
         browser.close()
     for text in run.notes:
