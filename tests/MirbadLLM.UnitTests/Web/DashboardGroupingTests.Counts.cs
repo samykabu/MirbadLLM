@@ -97,7 +97,7 @@ public sealed partial class DashboardGroupingTests
     }
 
     [Fact]
-    public void ANodeRow_NamesFailedModelsApart_NeverAsStopped_AndLinksTheFailedOne()
+    public void ANodePanel_NamesFailedModelsApart_NeverAsStopped()
     {
         var runtime = new FakeModelRuntime();
         runtime.SetStatus(new ModelStatus("qwen", ModelState.Ready, HostPort: 8101));
