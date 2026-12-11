@@ -11,6 +11,9 @@ Done in this branch: the Activity button and panel, Find, the shortcuts list and
 one-time tips, and the four hooks of contract 3. Built, tested and driven in a browser inside the old shell, which
 is the layout this branch still has.
 
+Last full run of `dotnet test tests/MirbadLLM.UnitTests`: 5,922 tests, 0 failed, 13 skipped; the build has 0 warnings
+and 0 errors.
+
 Left, and only checkable after the frame is merged: section 5.
 
 ## 2. The earlier work (commit 50d9a1e) and what became of it
