@@ -1,14 +1,63 @@
 @namespace MirbadLLM.Web.Components.Ui
 @implements IAsyncDisposable
 @inject IJSRuntime JS
-@* Accessible confirmation for consequential actions: a modal <dialog> (focus contained, Esc cancels,
-   background inert), a title that names the action, a body that states the exact consequence, and a
-   confirm button that repeats the action's name. Cancel has initial focus. *@
+@* The one confirmation (changes.md 0.3, KIT rule 8) for an action that stops serving, restarts a model or an agent,
+   deletes, publishes, withdraws, revokes, cancels a job or changes what other admins see. A modal <dialog> (focus
+   contained, Esc cancels, background inert); the title names the action and the object ("Stop example-8b-instruct?"),
+   the body states the exact consequence, the confirm button repeats the action's name, and Cancel has initial focus.
+   Destructive gives the danger button.
+   A refusal is shown in the dialog and the dialog stays open, so the user reads why next to what they asked for:
+   give Action (it returns null when the action went through, or the refusal as an Outcome), or set Refusal yourself
+   with CloseOnConfirm="false". While the action runs both buttons are off and the confirm button says so.
+   Inside a rebuilt page (CPage) it draws option C's "c-dlg"; elsewhere the ".ss-dialog" of app.css as before. *@
+@if (Kit == UiKit.C)
+{
+<dialog @ref="_dialog" class="@(Wide ? "c-ui c-dlg c-dlg--wide" : "c-ui c-dlg")" aria-labelledby="@TitleId" aria-describedby="@BodyId"
+        @oncancel="OnNativeCancelAsync" @oncancel:preventDefault="_confirming" data-testid="@TestId" data-open="@(Open ? "true" : "false")">
+    <header>
+        <h2 id="@TitleId">@TidyTitle(Title)</h2>
+        <button type="button" class="c-btn c-btn--ghost c-btn--icon" aria-label="Close" disabled="@_confirming"
+                data-testid="@($"{TestId}-close")" @onclick="CancelAsync"><Icon Name="close" /></button>
+    </header>
+    <div class="c-db">
+        <div class="c-stack" id="@BodyId">@ChildContent</div>
+        @if (ShownRefusal is { } refusal)
+        {
+            <Callout Tone="@refusal.Tone" Title="@refusal.Text" Announce="true" TestId="@($"{TestId}-refusal")" />
+        }
+    </div>
+    <footer>
+        @if (FooterNote is not null)
+        {
+            <span class="c-left">@FooterNote</span>
+        }
+        <button type="button" class="c-btn" autofocus disabled="@_confirming" data-testid="@($"{TestId}-cancel")" @onclick="CancelAsync">@CancelLabel</button>
+        @if (ConfirmDisabled && !string.IsNullOrWhiteSpace(ConfirmDisabledReason))
+        {
+            <span class="c-why-off" id="@WhyId" data-testid="@($"{TestId}-why")">@ConfirmDisabledReason</span>
+        }
+        <button type="button" class="@(Destructive ? "c-btn c-btn--confirm-danger" : "c-btn c-btn--primary")" data-testid="@(ConfirmTestId ?? $"{TestId}-confirm")"
+                disabled="@(_confirming || ConfirmDisabled)" aria-busy="@(_confirming ? "true" : null)"
+                aria-describedby="@(ConfirmDisabled && !string.IsNullOrWhiteSpace(ConfirmDisabledReason) ? WhyId : null)" @onclick="ConfirmAsync">
+            @ConfirmLabel
+        </button>
+    </footer>
+</dialog>
+}
+else
+{
 <dialog @ref="_dialog" class="ss-dialog" aria-labelledby="@TitleId" aria-describedby="@BodyId"
         @oncancel="OnNativeCancelAsync" data-testid="@TestId" data-open="@(Open ? "true" : "false")">
     <div class="ss-dialog-inner">
         <h2 id="@TitleId">@TidyTitle(Title)</h2>
         <div class="ss-dialog-body" id="@BodyId">@ChildContent</div>
+        @if (ShownRefusal is { } refusal)
+        {
+            <div class="callout @(refusal.Tone == Tone.Failed ? "callout--failed" : "callout--busy")" role="alert" data-testid="@($"{TestId}-refusal")">
+                <Icon Name="@refusal.Icon" />
+                <div>@refusal.Text</div>
+            </div>
+        }
         <div class="ss-dialog-actions">
             <button type="button" class="btn btn-outline-secondary" autofocus data-testid="@($"{TestId}-cancel")" @onclick="CancelAsync">@CancelLabel</button>
             <button type="button" class="btn @(Destructive ? (DangerFill ? "btn-danger-fill" : "btn-danger") : "btn-primary")" data-testid="@(ConfirmTestId ?? $"{TestId}-confirm")"
@@ -18,8 +67,41 @@
         </div>
     </div>
 </dialog>
+}
 
 @code {
+    private Outcome? _refusal;
+
+    [CascadingParameter]
+    public UiKit Kit { get; set; }
+
+    /// <summary>
+    /// The action, run when the user confirms. It returns null when it went through (the dialog closes) or the refusal
+    /// (the dialog stays open and shows it; the user can read it, then cancel or try again). An exception is not a
+    /// refusal: catch what the action can throw and return the cause in plain words. When set, <see cref="OnConfirm"/>
+    /// and <see cref="CloseOnConfirm"/> are not used.
+    /// </summary>
+    [Parameter]
+    public Func<Task<Outcome?>>? Action { get; set; }
+
+    /// <summary>A refusal the caller already holds (with <see cref="CloseOnConfirm"/> false), shown in the dialog.</summary>
+    [Parameter]
+    public string? Refusal { get; set; }
+
+    /// <summary>Option C: what turns the confirm button on while <see cref="ConfirmDisabled"/> holds ("Type the model id to confirm"), printed next to it.</summary>
+    [Parameter]
+    public string? ConfirmDisabledReason { get; set; }
+
+    /// <summary>Option C: the wide dialog, for a table or a comparison in the body.</summary>
+    [Parameter]
+    public bool Wide { get; set; }
+
+    /// <summary>Option C: a note at the left of the buttons that says what Cancel leaves as it is.</summary>
+    [Parameter]
+    public RenderFragment? FooterNote { get; set; }
+
+    private Outcome? ShownRefusal => _refusal ?? (string.IsNullOrWhiteSpace(Refusal) ? null : Outcome.Fail(Refusal));
+
     private static int _nextId;
 
     private readonly int _id = Interlocked.Increment(ref _nextId);
@@ -88,6 +170,16 @@
 
     private string BodyId => $"dialog-{_id}-body";
 
+    private string WhyId => $"dialog-{_id}-why";
+
+    protected override void OnParametersSet()
+    {
+        if (!Open && !_confirming)
+        {
+            _refusal = null; // a closed dialog forgets the refusal; the next opening starts clean
+        }
+    }
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (Open == _shown)
@@ -109,17 +201,30 @@
 
     private async Task ConfirmAsync()
     {
+        if (_confirming)
+        {
+            return;
+        }
+
         _confirming = true;
+        _refusal = null;
         try
         {
-            await OnConfirm.InvokeAsync();
+            if (Action is not null)
+            {
+                _refusal = await Action();
+            }
+            else
+            {
+                await OnConfirm.InvokeAsync();
+            }
         }
         finally
         {
             _confirming = false;
         }
 
-        if (CloseOnConfirm)
+        if (Action is not null ? _refusal is null : CloseOnConfirm)
         {
             await SetOpenAsync(false);
         }
@@ -127,14 +232,22 @@
 
     private async Task CancelAsync()
     {
+        _refusal = null;
         await OnCancel.InvokeAsync();
         await SetOpenAsync(false);
     }
 
-    // Esc: the browser closes the dialog itself; keep the parameter in step.
+    // Esc: the browser closes the dialog itself; keep the parameter in step. While the action runs (option C) the
+    // close is prevented, so the answer is not lost.
     private async Task OnNativeCancelAsync()
     {
+        if (_confirming && Kit == UiKit.C)
+        {
+            return;
+        }
+
         _shown = false;
+        _refusal = null;
         await OnCancel.InvokeAsync();
         await SetOpenAsync(false);
     }

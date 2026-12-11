@@ -1,5 +1,25 @@
 @namespace MirbadLLM.Web.Components.Ui
-@* An empty state that teaches: what this place is for and the next useful action. *@
+@* An empty state that teaches: what this place is for and the next useful action.
+   Inside a rebuilt page (CPage) it is option C's "c-empty" and stands in place of the region it belongs to (KIT
+   rule 10): an icon, the title, one paragraph, and the next step in Actions. NoMatch: the list has items but the
+   filters hide them all; the actions then clear the filters. The UI check fails an empty state with no next step. *@
+@if (Kit == UiKit.C)
+{
+    <div class="c-empty" data-testid="@TestId" data-empty="@(NoMatch ? "no-match" : "empty")">
+        <Icon Name="@(Icon ?? (NoMatch ? "search" : "layers"))" />
+        <h3>@Title</h3>
+        @if (ChildContent is not null)
+        {
+            <p>@ChildContent</p>
+        }
+        @if (Actions is not null)
+        {
+            <div class="c-btns">@Actions</div>
+        }
+    </div>
+}
+else
+{
 <div class="empty @(Inline ? "empty--inline" : null)" data-testid="@TestId">
     @if (HeadingLevel == 3)
     {
@@ -15,8 +35,20 @@
         <div class="empty-actions">@Actions</div>
     }
 </div>
+}
 
 @code {
+    [CascadingParameter]
+    public UiKit Kit { get; set; }
+
+    /// <summary>Option C: the icon above the title; "layers" by default, "search" for <see cref="NoMatch"/>.</summary>
+    [Parameter]
+    public string? Icon { get; set; }
+
+    /// <summary>Option C: the filters hide every item (the list itself is not empty).</summary>
+    [Parameter]
+    public bool NoMatch { get; set; }
+
     [Parameter, EditorRequired]
     public string Title { get; set; } = "";
 

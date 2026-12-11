@@ -5,6 +5,24 @@
    where that is unsupported). Enter/Space/ArrowDown open it on the first item, ArrowUp on the last; arrows,
    Home and End move between items; Esc or Tab closes it and focus returns to the button — all in the browser
    (js/shell.js, [data-row-menu]), no server round trip. Items are links or buttons with role="menuitem". *@
+@if (Kit == UiKit.C)
+{
+    @* Option C: the same menu button and popover with the "c-menu" look. An item is a link or a button with
+       role="menuitem" and tabindex="-1"; an action that is off is a <span class="c-off"> that says why. *@
+    <span class="c-menu">
+        <button type="button" class="c-btn c-btn--sm c-btn--ghost c-btn--icon" popovertarget="@MenuId" aria-haspopup="menu"
+                aria-expanded="false" aria-controls="@MenuId" aria-label="@Label" title="@Label"
+                style="@($"anchor-name: --{MenuId}")" data-row-menu-trigger data-testid="@TestId">
+            <Icon Name="more" />
+        </button>
+        <div class="c-pop" id="@MenuId" popover role="menu" aria-label="@Label" data-row-menu
+             style="@($"position-anchor: --{MenuId}")" data-testid="@($"{TestId}-menu")">
+            @ChildContent
+        </div>
+    </span>
+}
+else
+{
 <span class="row-menu">
     <button type="button" class="btn btn-sm btn-ghost row-menu-trigger" popovertarget="@MenuId" aria-haspopup="menu"
             aria-expanded="false" aria-controls="@MenuId" aria-label="@Label" title="@Label"
@@ -16,8 +34,12 @@
         @ChildContent
     </div>
 </span>
+}
 
 @code {
+    [CascadingParameter]
+    public UiKit Kit { get; set; }
+
     /// <summary>Unique on the page; also the CSS anchor name, so only letters, digits and hyphens are kept.</summary>
     [Parameter, EditorRequired]
     public string Id { get; set; } = "";

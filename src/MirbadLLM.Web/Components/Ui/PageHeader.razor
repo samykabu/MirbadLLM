@@ -1,4 +1,28 @@
 @namespace MirbadLLM.Web.Components.Ui
+@* The head of a page. Inside a rebuilt page (CPage) it is option C's one-line head: the title, a stamp (counts and
+   the age of the figures), an optional line of context, and the page's actions on the right. The back link is not
+   drawn there: the sub-menu names where the page is. *@
+@if (Kit == UiKit.C)
+{
+    <div class="c-pagehead" data-od-id="page-header">
+        <h1 tabindex="-1" data-testid="page-title">@Title</h1>
+        @if (Stamp is not null)
+        {
+            <span class="c-stamp" data-testid="page-stamp">@Stamp</span>
+        }
+        @if (Subtitle is not null)
+        {
+            <span class="c-sub">@Subtitle</span>
+        }
+        @Extra
+        @if (Actions is not null)
+        {
+            <div class="c-btns">@Actions</div>
+        }
+    </div>
+}
+else
+{
 <header class="page-header@(BackHref is null ? " page-header--compact" : "")" data-od-id="page-header">
     <div class="page-header-text">
         @if (BackHref is not null)
@@ -16,10 +40,22 @@
         <div class="page-header-actions">@Actions</div>
     }
 </header>
+}
 
 @code {
+    [CascadingParameter]
+    public UiKit Kit { get; set; }
+
     [Parameter, EditorRequired]
     public string Title { get; set; } = "";
+
+    /// <summary>Option C: counts and the age of the figures, right after the title ("6 models · 3 nodes · figures 3 s old").</summary>
+    [Parameter]
+    public RenderFragment? Stamp { get; set; }
+
+    /// <summary>Option C: something between the text and the actions (a scope control).</summary>
+    [Parameter]
+    public RenderFragment? Extra { get; set; }
 
     [Parameter]
     public RenderFragment? Subtitle { get; set; }

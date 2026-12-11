@@ -1,0 +1,133 @@
+@namespace MirbadLLM.Web.Components.Ui
+@* A card (KIT rule 3). The parts are always in this order and in these places: header (title, state, note,
+   actions on the right), an optional filter bar, body, footer (one line of meaning or a pager, actions on the
+   right). A card never sets its own height: the row does. *@
+<section class="@CClass.Join("c-card", CClass.Span(Span, Wide), Selected ? "c-card--sel" : null, Class)" id="@Id"
+         aria-label="@(Label ?? Title)" aria-busy="@(Busy ? "true" : null)" data-testid="@TestId" @attributes="Attributes">
+    @if (HasHeader)
+    {
+        <div class="c-ch">
+            @if (!string.IsNullOrEmpty(Title))
+            {
+                <h2>@Title</h2>
+            }
+            @State
+            @if (NoteContent is not null)
+            {
+                <span class="c-note">@NoteContent</span>
+            }
+            else if (!string.IsNullOrEmpty(Note))
+            {
+                <span class="c-note">@Note</span>
+            }
+            @if (Actions is not null)
+            {
+                <div class="c-btns">@Actions</div>
+            }
+        </div>
+    }
+    @if (Tools is not null)
+    {
+        <div class="c-tools">@Tools</div>
+    }
+    @if (ChildContent is not null)
+    {
+        <div class="@CClass.Join("c-cb", Flush || Table ? "c-cb--flush" : null, Table ? "c-tbl-wrap" : null, Scroll ? "c-scroll" : null, BodyClass)">@ChildContent</div>
+    }
+    @if (Footer is not null || FooterActions is not null)
+    {
+        <div class="c-cf">
+            @Footer
+            @if (FooterActions is not null)
+            {
+                <div class="c-btns">@FooterActions</div>
+            }
+        </div>
+    }
+</section>
+
+@code {
+    /// <summary>The card's title, in the header. A card without a title, state, note and actions has no header.</summary>
+    [Parameter]
+    public string? Title { get; set; }
+
+    /// <summary>The accessible name; defaults to <see cref="Title"/>. Give one when the card has no title.</summary>
+    [Parameter]
+    public string? Label { get; set; }
+
+    /// <summary>The state next to the title: a StateBadge with Badge="true".</summary>
+    [Parameter]
+    public RenderFragment? State { get; set; }
+
+    /// <summary>A short note after the state. It is cut with an ellipsis when it does not fit, and the UI check fails that.</summary>
+    [Parameter]
+    public string? Note { get; set; }
+
+    /// <summary>The note as markup (a link in it), in place of <see cref="Note"/>.</summary>
+    [Parameter]
+    public RenderFragment? NoteContent { get; set; }
+
+    /// <summary>Buttons at the right end of the header.</summary>
+    [Parameter]
+    public RenderFragment? Actions { get; set; }
+
+    /// <summary>A filter bar between the header and the body (find box, segmented control, tags; "c-right" for the count).</summary>
+    [Parameter]
+    public RenderFragment? Tools { get; set; }
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>The body has no padding: it is a list that draws its own rows (c-todo, c-secnav).</summary>
+    [Parameter]
+    public bool Flush { get; set; }
+
+    /// <summary>The body is a table (c-tbl): no padding, and on a phone the table scrolls sideways inside the card.</summary>
+    [Parameter]
+    public bool Table { get; set; }
+
+    /// <summary>The body scrolls inside the card (a log, a transcript) on a page whose layout is locked to the window.</summary>
+    [Parameter]
+    public bool Scroll { get; set; }
+
+    /// <summary>One line of meaning, or a Pager.</summary>
+    [Parameter]
+    public RenderFragment? Footer { get; set; }
+
+    /// <summary>Buttons at the right end of the footer.</summary>
+    [Parameter]
+    public RenderFragment? FooterActions { get; set; }
+
+    /// <summary>Columns of the 12 the card takes: 2 to 10 or 12; 0 inside a GridCol.</summary>
+    [Parameter]
+    public int Span { get; set; } = 12;
+
+    /// <summary>The span in a window of 1700 px and wider (2 to 9); null keeps <see cref="Span"/>.</summary>
+    [Parameter]
+    public int? Wide { get; set; }
+
+    /// <summary>Marks the card as the selected one of its row.</summary>
+    [Parameter]
+    public bool Selected { get; set; }
+
+    /// <summary>The card's content is being read (aria-busy).</summary>
+    [Parameter]
+    public bool Busy { get; set; }
+
+    [Parameter]
+    public string? BodyClass { get; set; }
+
+    [Parameter]
+    public string? Class { get; set; }
+
+    [Parameter]
+    public string? Id { get; set; }
+
+    [Parameter]
+    public string? TestId { get; set; }
+
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    private bool HasHeader => !string.IsNullOrEmpty(Title) || State is not null || NoteContent is not null || !string.IsNullOrEmpty(Note) || Actions is not null;
+}

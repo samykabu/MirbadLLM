@@ -190,6 +190,8 @@ builder.Services.AddRazorComponents()
 
 // One shared 5 s refresh per circuit for the status bar and the live pages (see LiveDataService).
 builder.Services.AddScoped<LiveDataService>();
+// Option C: the outcomes one browser tab shows at the edge of the page (Components/Ui/Outcome.cs).
+builder.Services.AddScoped<MirbadLLM.Web.Components.Ui.Toasts>();
 builder.Services.AddSingleton<ModelStartService>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddMcpServer(options => options.ServerInstructions = MirbadMcpTools.PlanningGuide)

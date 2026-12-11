@@ -1,0 +1,60 @@
+@namespace MirbadLLM.Web.Components.Ui
+@* Option C's callout (KIT rule 7): what happened (name the object), why in plain words, and the next actions, in
+   that order and shown open, in the place where the user is. Failed: what failed and its cause, never a raw
+   exception or an internal code word. Announce: read out when it appears (an error after an action); leave it off
+   for a notice that is part of the page from the start. *@
+<div class="c-callout c-callout--@Slug" role="@(Announce ? (Tone == Tone.Failed ? "alert" : "status") : null)" data-testid="@TestId">
+    <Icon Name="@(Icon ?? DefaultIcon)" />
+    <div class="c-ct">@Title</div>
+    @if (ChildContent is not null)
+    {
+        <div class="c-cb c-why">@ChildContent</div>
+    }
+    @if (Actions is not null)
+    {
+        <div class="c-btns">@Actions</div>
+    }
+</div>
+
+@code {
+    /// <summary>What happened, naming the object: "Live state was not read: the status service did not answer within 5 s".</summary>
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = "";
+
+    /// <summary>Failed (red), Busy (a warning, orange), Ready (done, green), Idle (information, amber).</summary>
+    [Parameter]
+    public Tone Tone { get; set; } = Tone.Failed;
+
+    [Parameter]
+    public string? Icon { get; set; }
+
+    /// <summary>The cause and what it means for the user, in plain words.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>The next step: small buttons (ActionButton with Small).</summary>
+    [Parameter]
+    public RenderFragment? Actions { get; set; }
+
+    [Parameter]
+    public bool Announce { get; set; }
+
+    [Parameter]
+    public string? TestId { get; set; }
+
+    private string Slug => Tone switch
+    {
+        Tone.Failed => "bad",
+        Tone.Busy => "warn",
+        Tone.Ready => "ok",
+        _ => "info",
+    };
+
+    private string DefaultIcon => Tone switch
+    {
+        Tone.Failed => "state-failed",
+        Tone.Busy => "warning",
+        Tone.Ready => "state-ready",
+        _ => "info",
+    };
+}

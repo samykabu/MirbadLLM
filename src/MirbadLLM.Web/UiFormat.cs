@@ -72,6 +72,22 @@ public static class UiFormat
             : string.Create(Culture, $"{elapsed.Seconds}s");
     }
 
+    /// <summary>
+    /// Option C's running clock (KIT rule 11) for a state that is in progress: "0:07", "1:42", from an hour "1:02:05".
+    /// </summary>
+    public static string ElapsedClock(DateTimeOffset since, DateTimeOffset now)
+    {
+        var elapsed = now - since;
+        if (elapsed < TimeSpan.Zero)
+        {
+            elapsed = TimeSpan.Zero;
+        }
+
+        return elapsed.TotalHours >= 1
+            ? string.Create(Culture, $"{(int)elapsed.TotalHours}:{elapsed.Minutes:00}:{elapsed.Seconds:00}")
+            : string.Create(Culture, $"{(int)elapsed.TotalMinutes}:{elapsed.Seconds:00}");
+    }
+
     /// <summary>A measured duration: "42s", "4m 12s", "1h 05m".</summary>
     public static string Duration(TimeSpan duration) => Elapsed(DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch + duration);
 
