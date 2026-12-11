@@ -40,7 +40,7 @@ for a route says how many states it pressed and how many dialogs it opened, so a
 could not see shows as a low count.
 
 Useful options: `--only dev/kit,models` checks just those routes as rebuilt; `--no-others` skips the count of the
-other pages (the full run takes about five minutes, most of it on those 30 pages); `--shots <dir>` saves
+other pages (the full run took 1 min 18 s on the development PC, with one rebuilt route); `--shots <dir>` saves
 screenshots; `--url` points at another port. Write a route without its leading slash in Git Bash, which rewrites
 an argument that starts with one into a file path.
 
