@@ -10,13 +10,22 @@ Status: in progress. The work is split into packages; each has its own branch an
 
 | Package | Branch | Owner of | State |
 |---|---|---|---|
-| Spine | `redesign/c-phase1` | `Layout/NavMap.cs`, `Ui/RebuiltPageAttribute.cs`, `Ui/AttentionWords.cs`, their tests, this file | done |
-| A1 Frame | `redesign/c-phase1-frame` | `Layout/MainLayout.razor`, top bar, second bar, counts, readouts, chips, Help and account menus, the old pages inside the frame, `App.razor`, `wwwroot/c.css` | not started |
-| A2 Panels and keys | `redesign/c-phase1-keys` | Activity button and panel, Find, shortcuts and their dialog, the tour, `wwwroot/js/shell.js`, `wwwroot/js/tour.js` | not started |
-| C Overview | `redesign/c-phase1-overview` | `Pages/Dashboard.razor`, `Widgets/*`, `wwwroot/js/overview.js` | not started |
-| B System messages | `redesign/c-phase1-messages` | the banners, the reconnect dialog, What's new, the page error bar | not started (second wave) |
+| Spine | `redesign/c-phase1` | `Layout/NavMap.cs`, `Ui/RebuiltPageAttribute.cs`, `Ui/AttentionWords.cs`, their tests, this file | done (7ea22bc) |
+| A1 Frame | `redesign/c-phase1-frame` | `Layout/MainLayout.razor`, top bar, second bar, counts, readouts, chips, Help and account menus, the old pages inside the frame, `App.razor`, `wwwroot/c.css`, `wwwroot/js/frame.js` | WIP 80855e5 (builds, unchecked); a worker is judging and finishing it |
+| A2 Panels and keys | `redesign/c-phase1-keys` | Activity button and panel, Find, shortcuts and their dialog, the tour, `wwwroot/js/shell.js`, `wwwroot/js/tour.js` | WIP 50d9a1e (one analyzer error in the tests, unchecked); a worker is judging and finishing it |
+| C Overview | `redesign/c-phase1-overview` | `Pages/Dashboard.razor`, `Widgets/*`, `wwwroot/js/overview.js` | WIP f81fe0f (does not build, no test touched); a worker is judging and finishing it |
+| B System messages | `redesign/c-phase1-messages` | the banners, the reconnect dialog, What's new, the page error bar | not started (second wave, cut after the first wave is merged) |
 | D Sign in and the rest | `redesign/c-phase1-auth` | `Pages/Login`, `Profile`, `Error`, `NotFound`, the login and password endpoints in `Program.cs` | not started (second wave) |
 | E Demo states | `redesign/c-phase1-demo` | a development-only way to show a failed model, a pending node and a job to recover in the demo | not started (second wave) |
+
+**Handover, 11 Dec 2026.** The session that wrote the spine and started the first wave stopped at an account limit.
+Its unfinished work is the three WIP commits above, one per package worktree (`work/c-p1-frame`, `work/c-p1-keys`,
+`work/c-p1-overview`). A second lead session continues from them: each first-wave package has a worker that reads the
+WIP diff against 7ea22bc, keeps what is sound and finishes it. The rules every package worker follows are in
+`work/briefs/phase1-package-common.md` (outside the repository, next to the phase briefs). Order of work: first wave
+(frame, keys, overview) in parallel, merged into `redesign/c-phase1` frame first; then the second wave (messages,
+auth, demo) cut from the merged branch; then the checks of the whole phase in `work/option-c`, the screenshots and
+the pull request. A merged package's worktree and branch are removed.
 
 Each package writes its notes, its decisions and its coverage list (row, met or not met, how checked) to
 `docs/design/2026-12-redesign/option-c/phase1/<package>.md`. The lead folds them into this file at the end.
