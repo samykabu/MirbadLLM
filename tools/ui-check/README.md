@@ -65,6 +65,20 @@ a screenshot and every element's computed styles, and compares two recordings. S
 equal. Positions and pixels are reported and do not fail, because the demo's figures change every few seconds and
 a longer number moves its neighbours.
 
+`oldpages.py capture <dir> --root .page` records only the page body, keyed from that element. Use it when the change
+is the frame around the page (phase 1): the bodies must keep their classes and styles, while their place and width
+change.
+
+    python tools/ui-check/shellwidth.py                                    # the top bar, every 10 px from 360 to 1920
+    python tools/ui-check/shellwidth.py --routes all --widths 400,1366,1920 --no-stress
+
+`shellwidth.py` checks that the top bar gives up content before it scrolls: at every width nothing in the bar is cut
+or wraps, the five goals are on screen with a name, and the document is not wider than the window. It measures each
+width twice, as the page is and "stressed" with what a busy fleet adds (counts, a third chip, the Activity words),
+and prints the widths at which the bar changes what it shows. With `--routes all --widths ...` it is the check that
+no route is wider than its window because of the shell; a "wide" line says whether the widest element is in the
+shell or in the page.
+
 `prefix.py html <fragment>` turns a design fragment (`_src/pages/<name>.html`) into markup with the product's
 class names and `<Icon>` tags, as a starting point for a screen. `prefix.py css` documents how `wwwroot/c.css` was
 first produced; the product file is the source of truth now.

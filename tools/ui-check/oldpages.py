@@ -1,6 +1,6 @@
 """Proves that pages a phase did not rebuild still look as before.
 
-  python tools/ui-check/oldpages.py capture <out-dir> [--url http://127.0.0.1:8090] [route ...]
+  python tools/ui-check/oldpages.py capture <out-dir> [--url http://127.0.0.1:8090] [--root SELECTOR] [route ...]
   python tools/ui-check/oldpages.py compare <before-dir> <after-dir>
 
 capture: opens each route at 1366 x 768 in the dark theme, saves <name>.png (full page) and <name>.json: for every
@@ -12,6 +12,10 @@ style differs or an element exists on one side only.
 The demo is live (figures change every few seconds), so boxes and pixels are reported and not failed: a number that
 grows by a digit moves its neighbours. Styles and structure do not depend on the figures, so they must be equal.
 Run the capture before the change (image built from the base branch) and after it (image built from your branch).
+
+--root records only what is inside the first element that matches the selector, keyed from that element. Use it when
+the change is the frame around the page: "--root .page" compares the page bodies and leaves the shell out. The
+screenshot is then of that element alone.
 """
 import json
 import pathlib
@@ -20,7 +24,7 @@ import sys
 AUTO = ("margin-left", "margin-right")
 ROUTES = ["/models", "/nodes/demo-dgx", "/backup", "/models/fake-coder/settings", "/jobs"]
 
-JS = r"""() => {
+JS = r"""(rootSelector) => {
   const props = ['display','position','color','background-color','font-family','font-size','font-weight','font-style',
     'line-height','letter-spacing','text-transform','text-decoration-line','text-align','white-space',
     'padding-top','padding-right','padding-bottom','padding-left','margin-top','margin-right','margin-bottom','margin-left',
@@ -48,7 +52,9 @@ JS = r"""() => {
       if (tag !== 'svg') walk(child, key);
     }
   };
-  walk(document.body, 'body');
+  const root = rootSelector ? document.querySelector(rootSelector) : document.body;
+  if (!root) return null;
+  walk(root, rootSelector ? 'root' : 'body');
   return out;
 }"""
 
@@ -57,7 +63,7 @@ def name_of(route):
     return route.strip("/").replace("/", "_").replace("?", "_").replace("=", "-") or "home"
 
 
-def capture(out, url, routes):
+def capture(out, url, routes, root=None):
     from playwright.sync_api import sync_playwright
     out.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as p:
@@ -69,10 +75,16 @@ def capture(out, url, routes):
             page.goto(url.rstrip("/") + route)
             page.wait_for_load_state("networkidle")
             page.wait_for_timeout(2500)  # the circuit's first live reading
-            data = page.evaluate(JS)
+            data = page.evaluate(JS, root)
             name = name_of(route)
+            if data is None:
+                print(f"{route:36s} nothing matches {root}")
+                continue
             (out / f"{name}.json").write_text(json.dumps(data), encoding="utf-8")
-            page.screenshot(path=str(out / f"{name}.png"), full_page=True)
+            if root:
+                page.locator(root).first.screenshot(path=str(out / f"{name}.png"))
+            else:
+                page.screenshot(path=str(out / f"{name}.png"), full_page=True)
             print(f"{route:36s} {len(data):5d} elements  {name}.png")
         browser.close()
 
@@ -140,7 +152,12 @@ def main(argv):
             i = rest.index("--url")
             url = rest[i + 1]
             rest = rest[:i] + rest[i + 2:]
-        capture(pathlib.Path(argv[1]), url, rest or ROUTES)
+        root = None
+        if "--root" in rest:
+            i = rest.index("--root")
+            root = rest[i + 1]
+            rest = rest[:i] + rest[i + 2:]
+        capture(pathlib.Path(argv[1]), url, rest or ROUTES, root)
         return 0
     if len(argv) == 3 and argv[0] == "compare":
         return compare(pathlib.Path(argv[1]), pathlib.Path(argv[2]))
