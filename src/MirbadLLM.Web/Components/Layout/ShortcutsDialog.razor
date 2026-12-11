@@ -36,7 +36,8 @@
                                         @key.Label
                                         @if (key.Note is not null)
                                         {
-                                            <span class="c-muted c-small">(@key.Note)</span>
+                                            @* The space is inside the span: Razor drops white space between the label and an element. *@
+                                            <span class="c-muted c-small"> (@key.Note)</span>
                                         }
                                     </dd>
                                 }

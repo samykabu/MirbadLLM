@@ -16,8 +16,8 @@ namespace MirbadLLM.UnitTests.Web;
 /// <summary>
 /// The shell's panels as components (redesign changes.md shell items 2, 3, 8 and 9): the Activity button and its count,
 /// the Activity panel's three sections with each kind of attention item and its buttons, and Find's groups and
-/// addresses. What opens and closes them is the browser's work (js/shell.js; ShortcutsTests and
-/// tools/ui-check/keyboard.py); these tests check what is drawn and where each link leads.
+/// addresses. What opens and closes them is the browser's work (js/shell.js; tools/ui-check/keys.py checks it in a
+/// browser); these tests check what is drawn and where each link leads.
 /// </summary>
 public sealed class ShellPanelsTests
 {
@@ -167,6 +167,7 @@ public sealed class ShellPanelsTests
         cut.WaitForAssertion(() => Assert.Equal("1 needs you", cut.Find(".c-lbl").TextContent));
         Assert.Equal("c-dot", cut.Find("[data-testid=activity-count]").GetAttribute("class"));
         Assert.Equal("1", cut.Find("[data-testid=activity-count]").TextContent);
+        Assert.Contains("c-warn", cut.Find("button").ClassList); // the label follows the count's colour
     }
 
     // ---------- The Activity panel ----------

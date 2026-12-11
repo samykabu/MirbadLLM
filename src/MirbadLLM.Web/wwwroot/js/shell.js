@@ -556,9 +556,21 @@
         return document.querySelector('dialog[open]:not([data-tour-card])');
     }
 
-    function returnFocus(to) {
-        if (to && to !== document.body && document.body.contains(to) && typeof to.focus === 'function') {
+    // A layer closed: focus goes back to what opened it (to), or to the fallback when that is gone (Blazor replaced
+    // it). With neither, or when a link was followed (to is null), the focus still leaves the closed layer: a key
+    // pressed next would otherwise be typed into a hidden field.
+    function leaveLayer(layer, to, fallback) {
+        if (to && (to === document.body || !document.body.contains(to) || !visible(to))) {
+            to = fallback ? document.querySelector(fallback) : null;
+        }
+
+        if (to && typeof to.focus === 'function') {
             to.focus();
+        }
+
+        var at = document.activeElement;
+        if (layer && at && layer.contains(at) && typeof at.blur === 'function') {
+            at.blur();
         }
     }
 
@@ -624,9 +636,7 @@
         showActivity(false);
         var opener = activityOpener;
         activityOpener = null;
-        if (restoreFocus) {
-            returnFocus(opener);
-        }
+        leaveLayer(activityPanel(), restoreFocus ? opener : null, '[data-activity-open]');
     }
 
     function toggleActivity(event) {
@@ -778,9 +788,7 @@
 
         var opener = findOpener;
         findOpener = null;
-        if (restoreFocus) {
-            returnFocus(opener);
-        }
+        leaveLayer(root, restoreFocus ? opener : null, null);
     }
 
     function toggleFind(event) {
@@ -872,14 +880,17 @@
             return;
         }
 
+        // A link that carries a hook only opens the layer; its href is for a browser without this script.
         var opensFind = target.closest('[data-find-open]');
         if (opensFind) {
+            event.preventDefault();
             openFind(opensFind);
             return;
         }
 
         var opensActivity = target.closest('[data-activity-open]');
         if (opensActivity) {
+            event.preventDefault();
             if (activityIsOpen) {
                 closeActivity(true);
             } else {

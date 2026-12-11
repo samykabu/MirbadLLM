@@ -14,7 +14,9 @@ namespace MirbadLLM.UnitTests.Web;
 /// The keyboard shortcuts (redesign changes.md shell item 9; review SH-15): 18 keys in four groups, listed by
 /// <see cref="Shortcuts"/>, printed by <see cref="ShortcutsDialog"/> and handled by <c>wwwroot/js/shell.js</c>. The
 /// list and the script must agree, and the script builds no address: it reads the one the server wrote beside the key.
-/// What the keys do in a browser is checked by <c>tools/ui-check/keyboard.py</c>.
+/// <para>The tests that read <c>shell.js</c> as text guard its structure only (one table of keys, no address, the
+/// hooks): no JavaScript runs here. What the keys do in a browser is checked by <c>tools/ui-check/keys.py</c>, which
+/// presses every key of the list against a running preview.</para>
 /// </summary>
 public sealed partial class ShortcutsTests
 {
@@ -248,8 +250,9 @@ public sealed partial class ShortcutsTests
         // Find: the input keeps the focus and names the current line; Enter follows the line's own link.
         Assert.Contains("input.setAttribute('aria-activedescendant', option.id);", shell, StringComparison.Ordinal);
         Assert.Contains("active.click();", shell, StringComparison.Ordinal);
-        // Both give the focus back to what opened them.
-        Assert.Equal(2, Regex.Matches(shell, @"if \(restoreFocus\) \{\s*returnFocus\(opener\);").Count);
+        // Both give the focus back to what opened them, and the focus never stays inside a layer that closed.
+        Assert.Contains("leaveLayer(activityPanel(), restoreFocus ? opener : null, '[data-activity-open]');", shell, StringComparison.Ordinal);
+        Assert.Contains("leaveLayer(root, restoreFocus ? opener : null, null);", shell, StringComparison.Ordinal);
     }
 
     // ---------- The dialog ----------

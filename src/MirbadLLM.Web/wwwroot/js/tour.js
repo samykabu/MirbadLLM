@@ -62,7 +62,7 @@
             route: '/nodes',
             anchors: ['[data-tour="nodes-add"]'],
             title: 'Grow the fleet',
-            body: 'Add node gives a one-line install command; a new node waits for approval.'
+            body: 'Operate › Nodes: Add node gives a one-line install command; a new node waits for approval.'
         },
         {
             route: '/access',
@@ -177,7 +177,7 @@
         layer.innerHTML =
             '<div data-tour-ring aria-hidden="true" style="position:fixed;z-index:44;display:none;pointer-events:none;border-radius:var(--ss-radius);outline:2px solid var(--ss-accent);outline-offset:2px"></div>' +
             '<dialog class="c-dlg" data-tour-card aria-labelledby="tour-title" aria-describedby="tour-body" style="position:fixed;z-index:45;margin:0;right:auto;bottom:auto;width:min(460px,calc(100vw - 32px))">' +
-            '  <header><span class="c-caps" data-tour-count data-testid="tour-count"></span><h2 id="tour-title"></h2>' +
+            '  <header><span class="c-caps" data-tour-count data-testid="tour-count" style="white-space:nowrap"></span><h2 id="tour-title"></h2>' +
             '    <button type="button" class="c-btn c-btn--ghost c-btn--icon" data-tour-skip aria-label="Close the tour">' + ICON_CLOSE + '</button></header>' +
             '  <div class="c-db"><p id="tour-body" style="margin:0"></p></div>' +
             '  <footer style="flex-wrap:wrap"><span class="c-left"><kbd>←</kbd> <kbd>→</kbd> move · <kbd>Esc</kbd> closes</span>' +
@@ -283,6 +283,12 @@
         var last = '';
         (function frame() {
             if (!layer || id !== tracking) { return; }
+            if (!el.isConnected) {
+                // Blazor replaced the element (a component's first markup when its circuit starts): follow the new one.
+                var again = findAnchor(STEPS[index]);
+                if (!again) { requestAnimationFrame(frame); return; }
+                el = again;
+            }
             var r = el.getBoundingClientRect();
             var key = Math.round(r.left) + ',' + Math.round(r.top) + ',' + Math.round(r.width) + ',' + Math.round(r.height) + ',' + bannerBoxes().length;
             if (key !== last) { last = key; place(el); }
@@ -351,7 +357,9 @@
         tracking++;
         if (layer) { layer.remove(); layer = null; }
         index = -1;
-        if (restoreFocus && document.body.contains(restoreFocus) && typeof restoreFocus.focus === 'function') { restoreFocus.focus(); }
+        // What started the tour may be an entry of a menu that has closed since: then the Help button, which holds it.
+        var back = visible(restoreFocus) ? restoreFocus : firstVisible('[data-tour="help"]');
+        if (back && typeof back.focus === 'function') { back.focus(); }
         restoreFocus = null;
         showTips();
     }

@@ -9,8 +9,9 @@ namespace MirbadLLM.UnitTests.Web;
 /// <summary>
 /// The guided tour and the one-time tips (redesign changes.md shell item 10; review SH-01, SH-02), checked through the
 /// script's own text because no browser runs here: nine steps that follow the five goals, no automatic start, a start
-/// that waits while a banner needs the operator, a card that is never placed over a banner. The tour in a browser is
-/// checked by <c>tools/ui-check/keyboard.py</c>.
+/// that waits while a banner needs the operator, a card that is never placed over a banner. These tests guard the
+/// script's structure; the tour in a browser (its start rules, the wait, the card's place, its keys) is checked by
+/// <c>tools/ui-check/keys.py</c>.
 /// </summary>
 public sealed partial class TourScriptTests
 {
@@ -159,7 +160,7 @@ public sealed partial class TourScriptTests
 
         // Done or skipped is remembered in this browser, and focus goes back to what started the tour.
         Assert.Contains("write(DONE_KEY, skipped ? 'skipped' : 'done');", tour, StringComparison.Ordinal);
-        Assert.Contains("restoreFocus.focus();", tour, StringComparison.Ordinal);
+        Assert.Contains("var back = visible(restoreFocus) ? restoreFocus : firstVisible('[data-tour=\"help\"]');", tour, StringComparison.Ordinal);
     }
 
     [Fact]

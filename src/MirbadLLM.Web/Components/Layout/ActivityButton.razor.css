@@ -1,4 +1,5 @@
-/* The Activity button. Its look is c.css's (.c-actbtn, .c-dot, .c-lbl). One rule is here because c.css has no
-   word for it yet (listed under "Wanted from others" in phase1/keys.md): with nothing to attend to, the label is
-   not drawn in the failed colour. */
+/* The Activity button. Its look is c.css's (.c-actbtn, .c-dot, .c-lbl), which draws the label in the failed colour.
+   Two rules are here because c.css has no word for them yet (listed for the frame package in phase1/keys.md): with
+   nothing to attend to the label is muted, and with only warnings it has the busy colour, like the count. */
 .c-actbtn.c-calm .c-lbl { color: var(--ss-text-muted); }
+.c-actbtn.c-warn .c-lbl { color: var(--ss-busy); }
