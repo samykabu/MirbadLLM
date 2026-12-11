@@ -19,6 +19,8 @@ namespace MirbadLLM.UnitTests.Web;
 
 public sealed class McpEndpointTests : IDisposable
 {
+    private static readonly string[] OneModel = ["m"];
+
     private readonly AuthWebFactory _factory = new();
 
     public void Dispose() => _factory.Dispose();
@@ -668,6 +670,38 @@ public sealed class McpEndpointTests : IDisposable
 
         string mixed = await CallTool(client, key, "mirbad_update_model", new { modelId = "on-gpu", speculativeOff = true, speculativeTokens = 2 });
         Assert.Contains("cannot be combined", mixed, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task StableNames_AreListedAndRead_WithAnyMcpKey_AndSetOrDeletedOnlyByAnOperator()
+    {
+        using var client = Client();
+        var read = await Keys().CreateAsync("reader", ApiKeyScope.McpRead);
+        var op = await Keys().CreateAsync("operator", ApiKeyScope.McpOperator);
+        await Models().UpsertAsync(new ModelDefinition { Id = "m", ServedName = "m-served", ModelPath = "m" });
+
+        Assert.Contains("Operator scope", await CallTool(client, read.FullKey, "mirbad_set_stable_name", new { name = "home", modelIds = OneModel }), StringComparison.Ordinal);
+        Assert.Contains("Operator scope", await CallTool(client, read.FullKey, "mirbad_delete_stable_name", new { name = "home" }), StringComparison.Ordinal);
+        Assert.Contains("mode must be failover or balance", await CallTool(client, op.FullKey, "mirbad_set_stable_name", new { name = "home", modelIds = OneModel, mode = "fastest" }), StringComparison.Ordinal);
+        string clash = await CallTool(client, op.FullKey, "mirbad_set_stable_name", new { name = "m-served", modelIds = OneModel });
+        Assert.Contains("is the served name of model", clash, StringComparison.Ordinal);
+        Assert.Contains("No state was changed", clash, StringComparison.Ordinal);
+        Assert.Contains("needs at least one model", await CallTool(client, op.FullKey, "mirbad_set_stable_name", new { name = "home", modelIds = Array.Empty<string>() }), StringComparison.Ordinal);
+
+        string set = await CallTool(client, op.FullKey, "mirbad_set_stable_name", new { name = "home", modelIds = OneModel, mode = "balance", balancing = "roundRobin" });
+        Assert.DoesNotContain("\"isError\":true", set, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Nothing Ready: requests get 503", set, StringComparison.Ordinal);
+        string listed = await CallTool(client, read.FullKey, "mirbad_list_stable_names", new { });
+        Assert.Contains("m-served", listed, StringComparison.Ordinal);
+        Assert.Contains("RoundRobin", await CallTool(client, read.FullKey, "mirbad_get_stable_name", new { name = "HOME" }), StringComparison.Ordinal);
+        Assert.Contains("was not found", await CallTool(client, read.FullKey, "mirbad_get_stable_name", new { name = "other" }), StringComparison.Ordinal);
+
+        var audit = await _factory.Services.GetRequiredService<IAuditLog>().ReadAsync(new AuditQuery { Max = 50 });
+        Assert.Contains(audit, r => r is { Action: AuditActions.StableNames, Target: "home", Result: AuditResults.Succeeded } && r.Actor.StartsWith("mcp:", StringComparison.Ordinal));
+
+        Assert.Contains("\"deleted\":true", await CallTool(client, op.FullKey, "mirbad_delete_stable_name", new { name = "home" }), StringComparison.Ordinal);
+        Assert.Contains("was not found", await CallTool(client, op.FullKey, "mirbad_delete_stable_name", new { name = "home" }), StringComparison.Ordinal);
+        Assert.Empty(_factory.Services.GetRequiredService<IStableNames>().List());
     }
 
     [Fact]

@@ -261,6 +261,7 @@ audited.MapApiKeyEndpoints();
 audited.MapHostServiceApi();
 audited.MapBackupApi();
 app.MapNodeApi();
+app.MapStableNameApi();
 // Anonymous, read-only Linux agent bundles for the join and rekey commands (outside /api and /v1; not in recovery mode).
 app.MapAgentBundles();
 app.MapFencingApi();
