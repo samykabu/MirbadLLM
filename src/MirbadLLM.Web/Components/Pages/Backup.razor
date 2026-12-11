@@ -747,6 +747,11 @@
                             <dt>Agent updates</dt>
                             <dd data-testid="preview-agent-updates">@(automaticUpdates ? "Automatic" : "Manual") in the backup.</dd>
                         }
+                        @if (_backup?.StableNames is { Count: > 0 } stableNames)
+                        {
+                            <dt>Stable names</dt>
+                            <dd data-testid="preview-stable-names">@string.Join(", ", stableNames.Select(n => n.Name)). Restored with the models; one whose models are not all here is skipped.</dd>
+                        }
                         @if (_backup?.BackupDestination is { } backupDestination)
                         {
                             <dt>Backup destination</dt>

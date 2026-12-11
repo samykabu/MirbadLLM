@@ -108,6 +108,9 @@ public sealed record BackupDocument
     /// <summary>The fleet's automatic agent updates setting (<c>agent-updates.json</c>); null when not recorded.</summary>
     public bool? AgentUpdatesAutomatic { get; init; }
 
+    /// <summary>The stable names (<c>stable-names.json</c>, <see cref="StableName"/>); null when not recorded.</summary>
+    public IReadOnlyList<StableName>? StableNames { get; init; }
+
     /// <summary>Benchmark and tuning results and start-time measurements; null when not recorded.</summary>
     public BackupHistory? History { get; init; }
 

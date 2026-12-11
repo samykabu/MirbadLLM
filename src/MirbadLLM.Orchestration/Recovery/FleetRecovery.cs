@@ -672,6 +672,13 @@ public sealed partial class FleetRecovery : IDisposable
             new AgentUpdateSettingsStore(Path.Combine(staging, AgentUpdateSettingsStore.FileName)).SetAutomatic(automatic);
         }
 
+        // stable-names.json: as saved. The models its lists name are restored with it.
+        if (backup.StableNames is { Count: > 0 } stableNames)
+        {
+            new StableNameStore(Path.Combine(staging, StableNameStore.FileName)).Write(stableNames);
+            notes.Add($"Stable names restored: {stableNames.Count}.");
+        }
+
         // benchmarks/, tuning/ and startup-times.json: the history, written by the real stores' rules.
         if (backup.History is { } history)
         {

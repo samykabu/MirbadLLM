@@ -67,7 +67,8 @@ public static class BackupServiceCollectionExtensions
             sp.GetService<AgentUpdateSettingsStore>(),
             DataPath(sp),
             sp.GetService<StartupTimeTracker>(),
-            sp.GetService<INodeHostServiceManagers>()));
+            sp.GetService<INodeHostServiceManagers>(),
+            sp.GetService<StableNameStore>()));
         services.AddSingleton<BackupDownloadTokens>();
         services.AddSingleton(sp => new BackupScheduler(
             sp.GetRequiredService<BackupService>(),
@@ -115,7 +116,8 @@ public static class BackupServiceCollectionExtensions
             agentUpdates: sp.GetService<AgentUpdateSettingsStore>(),
             dataPath: DataPath(sp),
             startupTimes: sp.GetService<StartupTimeTracker>(),
-            hostServiceManagers: sp.GetService<INodeHostServiceManagers>()));
+            hostServiceManagers: sp.GetService<INodeHostServiceManagers>(),
+            stableNames: sp.GetService<StableNameSettings>()));
 
         // Fleet disaster recovery (design §9.4, MN-113): active only when the master booted in recovery mode.
         services.AddSingleton(sp => new FleetRecovery(
