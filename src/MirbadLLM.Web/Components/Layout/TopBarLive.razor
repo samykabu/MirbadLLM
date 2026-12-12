@@ -1,0 +1,86 @@
+@implements IAsyncDisposable
+@inject IServiceProvider Services
+@* The live part of the top bar, one interactive island between the brand and Find: the five goals with their counts,
+   the two fleet readouts with the optional generation figure, and the status chips (redesign changes.md shell items
+   1, 4, 5 and 11; review SH-03, SH-06, SH-10, SH-11, D-14, D-15, D-16). It renders several elements side by side,
+   each a direct child of the top bar. Fed by the circuit's LiveDataService, the 5 s refresh every live part of a page
+   shares; every figure comes from ShellStatus, which never asks an agent for anything. *@
+<nav class="c-goals" aria-label="Goals" data-tour="goals" data-testid="goals">
+    @foreach (var goal in NavMap.TopBar)
+    {
+        var count = _status.CountOf(goal);
+        <a href="@goal.Href" aria-current="@(goal.Key == Goal ? "page" : null)" aria-label="@ShellStatus.LinkName(goal.Label, count)"
+           data-testid="@($"goal-{goal.Key}")">
+            <Icon Name="@goal.Icon" /><span class="c-lbl">@goal.Label</span>
+            @if (count is not null)
+            {
+                <span class="@count.Class" title="@count.Meaning" data-testid="@($"goal-count-{goal.Key}")">@count.Value</span>
+            }
+        </a>
+    }
+</nav>
+<div class="c-grow"></div>
+<div class="c-readouts" role="group" aria-label="Fleet status" data-testid="status-readouts">
+    <a class="c-readout" href="@NavMap.Serve.Href" title="@_status.ReadyTitle" data-testid="status-ready"><span>Ready</span><b>@_status.ReadyText</b></a>
+    <a class="c-readout" href="@NavMap.Operate.Href" title="@_status.NodesTitle" data-testid="status-nodes"><span>Nodes</span><b>@_status.NodesText</b></a>
+    @if (_status.Generation is { } generation)
+    {
+        <span class="c-readout c-opt" title="Fleet generation: every Ready model that generates text, latest reading" data-testid="status-generation"><span>Gen</span><b>@UiFormat.Number(generation) tok/s</b></span>
+    }
+</div>
+@{
+    var chips = _status.Chips(DateTimeOffset.UtcNow);
+}
+@if (chips.Count > 0)
+{
+    <div class="c-chips" role="group" aria-label="Warnings" data-testid="status-chips">
+        @foreach (var chip in chips)
+        {
+            <a class="@($"c-badge c-badge--{(chip.Tone == Tone.Failed ? "failed" : "busy")}")" href="@chip.Href" title="@chip.Title" aria-label="@chip.Text"
+               data-testid="@TestId(chip)">
+                <Icon Name="@chip.Icon" /><span class="c-lbl">@chip.Text</span>
+            </a>
+        }
+    </div>
+}
+
+@code {
+    /// <summary>The key of the goal the page belongs to ("serve"); null on a page outside the five goals.</summary>
+    [Parameter]
+    public string? Goal { get; set; }
+
+    private const LiveNeeds Needs = LiveNeeds.Models | LiveNeeds.Statuses;
+
+    private LiveDataService? _live;
+    private bool _ownsLive;
+    private IDisposable? _subscription;
+    private ShellStatus _status = ShellStatus.Empty;
+
+    // The test ids of the old status bar's chips are kept: the same warnings, now links.
+    private static string TestId(ShellChip chip) => chip.Key switch
+    {
+        "login" => "auth-disabled-banner",
+        "v1" => "v1-open-banner",
+        _ => "status-maintenance",
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        _live = LiveDataService.Resolve(Services, out _ownsLive);
+        _status = await ShellStatus.ReadAsync(Services, await _live.GetAsync(Needs));
+        _subscription = _live.Subscribe(Needs, snapshot => InvokeAsync(async () =>
+        {
+            _status = await ShellStatus.ReadAsync(Services, snapshot);
+            StateHasChanged();
+        }));
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _subscription?.Dispose();
+        if (_ownsLive && _live is not null)
+        {
+            await _live.DisposeAsync();
+        }
+    }
+}
