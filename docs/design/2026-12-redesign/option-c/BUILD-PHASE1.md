@@ -13,10 +13,10 @@ Status: in progress. The work is split into packages; each has its own branch an
 | Spine | `redesign/c-phase1` | `Layout/NavMap.cs`, `Ui/RebuiltPageAttribute.cs`, `Ui/AttentionWords.cs`, their tests, this file | done (7ea22bc) |
 | A1 Frame | merged, branch and worktree removed | `Layout/MainLayout.razor`, top bar, second bar, counts, readouts, chips, Help and account menus, the old pages inside the frame, `App.razor`, `wwwroot/c.css`, `wwwroot/js/frame.js`, `tools/ui-check/shellwidth.py` | done; notes in `phase1/frame.md`. On the merge with the keys package: 5,995 tests, 0 failed; `keys.py` 186 of 186 (nine tour steps, the tour and the list started from Help); `shellwidth.py` on every route at 400, 1366 and 1920 px: no page wider than its window |
 | A2 Panels and keys | merged (3c41c5a), branch and worktree removed | Activity button and panel, Find, shortcuts and their dialog, the tour, `wwwroot/js/shell.js`, `wwwroot/js/tour.js`, `tools/ui-check/keys.py` | done; notes in `phase1/keys.md`. To look at again once the frame is merged: `keys.py` without `--tour-steps` (nine steps), the layers over the new top bar at 400 px, the tour started from Help |
-| C Overview | `redesign/c-phase1-overview` (worktree `work/c-p1-overview`) | `Pages/Dashboard.razor`, `Widgets/*`, `wwwroot/js/overview.js` | builds and has tests (029a4b5), no notes yet; a worker is judging it, finishing it and merging the phase branch into it (port 8093) |
-| B System messages | `redesign/c-phase1-messages` | the banners, the reconnect dialog, What's new, the page error bar | not started; cut from the phase branch now that the frame is in it (port 8092) |
+| C Overview | merged (67f9b4d), branch and worktree removed | `Pages/Dashboard.razor`, `Widgets/*`, `wwwroot/js/overview.js` | done; notes in `phase1/overview.md`. On the merge: 6,038 tests, 0 failed, 13 skipped. The lead saw the page in `DEMO_STATES=attention` at 400 and 1366 px (Needs you with four items, the Not running group with a failed, a starting and two stopped models, the pending and the offline node, scoped to a node, the readout) and fixed two things there: a Not running row ended in a separator with nothing after it, and the scoped Service level note was clipped. |
+| B System messages | `redesign/c-phase1-messages` (worktree `work/c-p1-messages`) | the banners, the reconnect dialog, What's new, the page error bar | a worker is building it (port 8092) |
 | D Sign in and the rest | `redesign/c-phase1-auth` (worktree `work/c-p1-auth`, cut from 3c41c5a) | `Pages/Login`, `Profile`, `Error`, `NotFound`, the login and password endpoints in `Program.cs` | a worker is building it (port 8094) |
-| E Demo states | `redesign/c-phase1-demo` (worktree `work/c-p1-demo`) | a development-only way to show a failed model, a pending node and a job to recover in the demo (`deploy/demo`, `tools/ui-check/preview.sh`) | a worker is building it (port 8095) |
+| E Demo states | merged (a7e31fb), branch and worktree removed | `deploy/demo/demo.sh`, `deploy/demo/agent.demo-lab.json`, `tools/ui-check/preview.sh` and `.ps1` | done; notes in `phase1/demo.md`. `DEMO_STATES=attention` (also `takeover`, `empty`, `password`, `recovery`) starts the preview with a failed, a starting and a stopped model, a pending and an offline node and a job that needs recovery. Nothing under `src/` changed |
 
 **Handover, 11 Dec 2026.** The session that wrote the spine and started the first wave stopped at an account limit.
 Its unfinished work is the three WIP commits above, one per package worktree (`work/c-p1-frame`, `work/c-p1-keys`,
@@ -32,7 +32,7 @@ sides' assertions are kept). The two colour rules of the Activity button's label
 `c.css`, as the keys notes asked. Workers for the overview, auth and demo packages run in their worktrees; each merges
 `origin/redesign/c-phase1` into its branch before its last checks, so the lead's merge is a fast one. The messages
 package starts when one of them ends (three workers at most). The lead's preview is on port 8090
-(`NAME=mirbadllm-c-phase1`).
+(`NAME=mirbadllm-c-phase1`). The demo package is merged and the messages package started after it. Draft pull request: #81 (CI green on the frame merge, Linux and Windows).
 
 Each package writes its notes, its decisions and its coverage list (row, met or not met, how checked) to
 `docs/design/2026-12-redesign/option-c/phase1/<package>.md`. The lead folds them into this file at the end.

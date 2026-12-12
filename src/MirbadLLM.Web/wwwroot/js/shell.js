@@ -1023,7 +1023,14 @@
             if (!button.disabled) {
                 button.click();
             } else {
-                button.focus();
+                // A button that is off takes no focus. Show it, and move to the reason written beside it
+                // (aria-describedby), so a screen reader says why the key did nothing.
+                var why = document.getElementById(button.getAttribute('aria-describedby') || '');
+                button.scrollIntoView({ block: 'center' });
+                if (why) {
+                    why.setAttribute('tabindex', '-1');
+                    why.focus({ preventScroll: true });
+                }
             }
 
             return;

@@ -1,27 +1,173 @@
-﻿@page "/Error"
+@page "/Error"
+@attribute [RebuiltPage]
 @using System.Diagnostics
+@using System.Globalization
+@using Microsoft.AspNetCore.Diagnostics
+@* Something went wrong (redesign changes.md 1.38; review SH-13, OP-10): what the server knows about the failed
+   request (the address, the time, the request ID with Copy) and the ways out: Reload, Back, the object of the failed
+   address, Activity, Find and Overview. The page reads nothing but the request, so it can be built when the rest of
+   the console cannot, and it claims nothing about the fleet.
+   Rendered statically. Activity and Find are opened by the shell (contract 3: data-activity-open, data-find-open);
+   Copy is js/auth.js. *@
 
 <PageTitle>Error · MirbadLLM</PageTitle>
 
-<PageHeader Title="Something went wrong" />
-<div class="callout callout--failed" role="alert">
-    <Icon Name="state-failed" />
-    <div class="callout-body">
-        <span>The server hit an error while handling this request. Reload the page, or go back to the Dashboard.</span>
-        @if (ShowRequestId)
-        {
-            <span class="muted">Request ID: <code>@RequestId</code> (look for it in the controller log).</span>
-        }
-    </div>
-</div>
+<CPage TestId="error-page">
+    <PageHeader Title="Something went wrong">
+        <Stamp>@_at · <span class="c-mono c-er-address" data-testid="error-address">@LocalAddress.Shown(_address)</span></Stamp>
+        <Extra><StateBadge Text="Server error" Tone="Tone.Failed" Badge="true" /></Extra>
+    </PageHeader>
 
-@code{
+    <GridRow Fill="true">
+        <Card Title="What happened" Span="7" Wide="6" BodyClass="c-stack" TestId="error-what">
+            <ChildContent>
+                <Callout Title="The server hit an error while handling this request" Announce="true">
+                    The page could not be built. What you typed on it and did not save is lost; what was saved before is kept.
+                </Callout>
+                <KeyValues>
+                    <KeyValue Label="Request ID">
+                        @if (!string.IsNullOrEmpty(_requestId))
+                        {
+                            <span class="c-mono c-er-address" data-testid="error-request-id">@_requestId</span>
+                            <ActionButton Small="true" Kind="ButtonKind.Ghost" Icon="copy" data-copy="@_requestId" TestId="error-copy">Copy</ActionButton>
+                            <ResultLine TestId="error-copied" />
+                        }
+                        else
+                        {
+                            <span data-testid="error-no-request-id">not reported for this request</span>
+                        }
+                    </KeyValue>
+                    <KeyValue Label="Where to look">
+                        @if (!string.IsNullOrEmpty(_requestId))
+                        {
+                            <text>Search the master's log for this ID; the line holds the cause</text>
+                        }
+                        else
+                        {
+                            <text>The master's log around @_at</text>
+                        }
+                    </KeyValue>
+                    <KeyValue Label="Address"><span class="c-mono c-er-address">@LocalAddress.Shown(_address)</span></KeyValue>
+                </KeyValues>
+            </ChildContent>
+            <Footer><span>Reload tries the same address again.</span></Footer>
+            <FooterActions>
+                <ActionButton Href="./" Icon="dashboard" TestId="error-overview">Overview</ActionButton>
+                <ActionButton Icon="activity" data-activity-open aria-haspopup="dialog" aria-controls="activity" TestId="error-activity">Activity</ActionButton>
+                <ActionButton Kind="ButtonKind.Primary" Href="@_reload" Icon="refresh" data-enhance-nav="false" TestId="error-reload">Reload the page</ActionButton>
+            </FooterActions>
+        </Card>
+
+        <Card Title="Ways out" Note="the menu above works as usual" Span="5" Wide="6" Flush="true" TestId="error-ways">
+            <ChildContent>
+                <ul class="c-todo">
+                    <li>
+                        <Icon Name="refresh" />
+                        <span class="c-t">Reload the page<small>enough when the error was a one-off</small></span>
+                        <ActionButton Small="true" Href="@_reload" data-enhance-nav="false" Label="Reload the page" TestId="error-way-reload">Reload</ActionButton>
+                    </li>
+                    <li>
+                        <Icon Name="back" />
+                        @if (_back is not null)
+                        {
+                            <span class="c-t">Go back one page<small>to where you came from: @_backName</small></span>
+                            <ActionButton Small="true" Href="@_back" Label="@($"Back to {_backName}")" TestId="error-way-back">Back</ActionButton>
+                        }
+                        else
+                        {
+                            <span class="c-t" data-testid="error-no-back">Go back one page<small>the request did not say where it came from: use the browser's Back button</small></span>
+                        }
+                    </li>
+                    @if (_object is { } way)
+                    {
+                        <li>
+                            <Icon Name="@way.Icon" />
+                            <span class="c-t">@way.Title<small>@way.Note</small></span>
+                            <ActionButton Small="true" Href="@way.Href" Label="@way.Title" TestId="error-way-object">@way.Button</ActionButton>
+                        </li>
+                    }
+                    <li>
+                        <Icon Name="activity" />
+                        <span class="c-t">See what failed or is running<small>Activity lists failures and jobs with their links</small></span>
+                        <ActionButton Small="true" data-activity-open aria-haspopup="dialog" aria-controls="activity" Label="Open Activity" TestId="error-way-activity">Activity</ActionButton>
+                    </li>
+                    <li>
+                        <Icon Name="search" />
+                        <span class="c-t">Find a model, node or page<small>Ctrl K from anywhere</small></span>
+                        <ActionButton Small="true" data-find-open Label="Open Find" TestId="error-way-find">Find</ActionButton>
+                    </li>
+                </ul>
+            </ChildContent>
+            <Footer><span>If the same page fails again, keep the request ID: it is the one thing that ties this page to a line in the log.</span></Footer>
+        </Card>
+    </GridRow>
+</CPage>
+
+@code {
+    /// <summary>A way out that depends on the failed address: the object the address belongs to.</summary>
+    private sealed record Way(string Icon, string Title, string Note, string Button, string Href);
+
     [CascadingParameter]
     private HttpContext? HttpContext { get; set; }
 
-    private string? RequestId { get; set; }
-    private bool ShowRequestId => !string.IsNullOrEmpty(RequestId);
+    private string? _requestId;
+    private string _address = "/Error";
+    private string _reload = "./";
+    private string _at = "";
+    private string? _back;
+    private string? _backName;
+    private Way? _object;
 
-    protected override void OnInitialized() =>
-        RequestId = Activity.Current?.Id ?? HttpContext?.TraceIdentifier;
+    protected override void OnInitialized()
+    {
+        _requestId = Activity.Current?.Id ?? HttpContext?.TraceIdentifier;
+        // The master's own clock, which is the clock of its log.
+        _at = DateTimeOffset.UtcNow.ToString("d MMM HH:mm", CultureInfo.InvariantCulture) + " UTC";
+        if (HttpContext is not { } http)
+        {
+            return;
+        }
+
+        // The exception handler runs this page in place of the one that failed and keeps the failed path here.
+        string path = http.Features.Get<IExceptionHandlerPathFeature>()?.Path ?? http.Request.Path.Value ?? "/Error";
+        _address = path + http.Request.QueryString;
+        // The address is the request's own text: it becomes a link only when it is an address of this console.
+        _reload = LocalAddress.Is(_address) ? _address : "./";
+        string? from = LocalAddress.CameFrom(http.Request);
+        if (from is not null && !string.Equals(from, _address, StringComparison.OrdinalIgnoreCase))
+        {
+            _back = from;
+            var trail = NavMap.Trail(NavMap.Find(from));
+            _backName = trail.Count > 0 ? string.Join(" › ", trail) : LocalAddress.Shown(from);
+        }
+
+        _object = ObjectOf(NavMap.Find(_address), _address);
+    }
+
+    // The object a failed address is about, opened another way: its own page (ObjectLinks), or the list it is on when
+    // the page that failed is that page.
+    private static Way? ObjectOf(NavPlace place, string failed)
+    {
+        if (place.SubjectId is not { } id || place.Item is not { } list)
+        {
+            return null;
+        }
+
+        (string icon, string word, string? own) = place.Subject switch
+        {
+            NavSubject.Model => ("layers", "model", ObjectLinks.Model(id)),
+            NavSubject.Node => ("nodes", "node", ObjectLinks.Node(id)),
+            NavSubject.Job => ("logs", "job", ObjectLinks.Job(id)),
+            _ => ("layers", "", null),
+        };
+        if (own is null)
+        {
+            return null;
+        }
+
+        string label = $"{place.Goal?.Label} › {list.Label}";
+        return string.Equals("/" + own, failed, StringComparison.OrdinalIgnoreCase)
+            ? new Way(icon, $"Open the {word} from its list", $"{label} lists every {word}; {id} is on it", list.Label, list.Href)
+            : new Way(icon, $"Open the {word} another way", place.Subject == NavSubject.Model ? $"{id} › Overview" : id, char.ToUpperInvariant(word[0]) + word[1..], own);
+    }
 }

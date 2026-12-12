@@ -1,0 +1,64 @@
+@namespace MirbadLLM.Web.Components.Widgets
+@using MirbadLLM.Web.Components.Ui
+@* What needs the operator, as a card on the Overview (redesign changes.md Overview item 22): the attention list of
+   FleetStatus, scoped with the page. Each item is said through AttentionWords, so the sentence, the tone and the
+   buttons are the ones the Activity panel prints for the same item. The Activity button opens that panel
+   (data-activity-open; js/shell.js gives it its behaviour). *@
+<Card Span="0" Title="Needs you" Note="@Note" Flush="true" Label="@(NodeName is null ? "Needs you" : $"Needs you on {NodeName}")" TestId="needs-you">
+    <State>
+        <StateBadge Badge="true" Text="@Items.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)" Tone="@CountTone"
+                    Icon="@(Items.Count == 0 ? "state-ready" : "warning")" TestId="needs-you-count" />
+    </State>
+    <Actions>
+        <button type="button" class="c-btn c-btn--sm c-btn--ghost" data-activity-open aria-haspopup="dialog" data-testid="needs-you-activity"><Icon Name="activity" />Activity</button>
+    </Actions>
+    <ChildContent>
+        <ul class="c-todo" data-testid="needs-you-list">
+            @if (Items.Count == 0)
+            {
+                <li class="c-ok" data-testid="needs-you-none">
+                    <Icon Name="state-ready" />
+                    <span class="c-t">@(NodeName is null ? "Nothing needs you" : $"Nothing on {NodeName} needs you")<small>Failed or stalled models, jobs to recover and nodes that are not Online show here.</small></span>
+                </li>
+            }
+            @foreach (var item in Items)
+            {
+                <li class="@(AttentionWords.ToneOf(item) == Tone.Failed ? "c-bad" : null)" data-testid="@($"needs-you-{Kind(item)}-{item.Id}")" @key="(item.Kind, item.Id)">
+                    <Icon Name="@AttentionWords.IconOf(item)" />
+                    <span class="c-t">
+                        <a href="@item.Href"><b>@item.Name</b></a> @AttentionWords.Phrase(item)
+                        @if (!string.IsNullOrWhiteSpace(item.Detail))
+                        {
+                            <small>@UiFormat.FailureSummary(item.Detail, 120)</small>
+                        }
+                    </span>
+                    <span class="c-btns c-btns--tight">
+                        @foreach (var action in AttentionWords.Actions(item))
+                        {
+                            <ActionButton Small="true" Href="@action.Href">@action.Label</ActionButton>
+                        }
+                    </span>
+                </li>
+            }
+        </ul>
+    </ChildContent>
+</Card>
+
+@code {
+    /// <summary>The attention items of the page's scope, in FleetStatus's order.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<AttentionItem> Items { get; set; } = [];
+
+    /// <summary>The scoped node's name; null when the page shows the whole fleet.</summary>
+    [Parameter]
+    public string? NodeName { get; set; }
+
+    /// <summary>"whole fleet", "node-a only"; null on a one-node install, where there is nothing to scope.</summary>
+    [Parameter]
+    public string? Note { get; set; }
+
+    private Tone CountTone => Items.Count == 0 ? Tone.Ready
+        : Items.Any(i => AttentionWords.ToneOf(i) == Tone.Failed) ? Tone.Failed : Tone.Busy;
+
+    private static string Kind(AttentionItem item) => item.Kind.ToString().ToLowerInvariant();
+}

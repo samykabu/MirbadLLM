@@ -1,0 +1,72 @@
+@namespace MirbadLLM.Web.Components.Widgets
+@using System.Globalization
+@* Option C's small trend line ("c-spark"): one figure over the window, beside its number in a KPI tile or a table
+   cell. Null is a gap (the line breaks, never interpolated). With fewer than two samples nothing is drawn: the
+   number next to it already says what is known. The label carries low, high and latest for screen readers. *@
+@if (_path is not null)
+{
+    <svg class="c-spark" viewBox="0 0 100 28" preserveAspectRatio="none" role="img" aria-label="@_ariaLabel" data-testid="@TestId">
+        <path d="@_path" style="@(Color is null ? null : $"stroke:{Color}")" />
+    </svg>
+}
+
+@code {
+    /// <summary>Evenly spaced samples, oldest first. Null is a gap.</summary>
+    [Parameter]
+    public IReadOnlyList<double?> Values { get; set; } = [];
+
+    /// <summary>What the line shows: "Generation, last 15 min".</summary>
+    [Parameter]
+    public string Label { get; set; } = "Trend";
+
+    /// <summary>Line colour (a token); the data accent when not set.</summary>
+    [Parameter]
+    public string? Color { get; set; }
+
+    [Parameter]
+    public string? TestId { get; set; }
+
+    private string? _path;
+    private string _ariaLabel = "";
+
+    protected override void OnParametersSet()
+    {
+        var present = Values.Where(UiFormat.HasValue).Select(v => v!.Value).ToList();
+        if (present.Count < 2)
+        {
+            _path = null;
+            return;
+        }
+
+        double min = Math.Min(0, present.Min());
+        double max = present.Max();
+        if (max - min < 1e-9)
+        {
+            max = min + 1;
+        }
+
+        // At most 60 points: a 60 min window at a 2 s interval holds 1,800 samples, and the line is 40 px wide.
+        int step = Math.Max(1, (int)Math.Ceiling(Values.Count / 60.0));
+        var segments = new List<string>(Math.Min(Values.Count, 61));
+        bool drawing = false;
+        double scale = 100.0 / Math.Max(1, Values.Count - 1);
+        for (int i = 0; i < Values.Count; i += step)
+        {
+            // The newest sample always closes the line.
+            int index = i + step >= Values.Count ? Values.Count - 1 : i;
+            if (!UiFormat.HasValue(Values[index]))
+            {
+                drawing = false;
+                continue;
+            }
+
+            double x = index * scale;
+            double y = 27 - ((Values[index]!.Value - min) / (max - min) * 26);
+            segments.Add(string.Create(CultureInfo.InvariantCulture, $"{(drawing ? 'L' : 'M')}{x:0.##},{y:0.##}"));
+            drawing = true;
+        }
+
+        _path = string.Join(' ', segments);
+        _ariaLabel = $"{Label}: low {UiFormat.Number(present.Min())}, high {UiFormat.Number(present.Max())}, latest {UiFormat.Number(present[^1])}";
+    }
+}

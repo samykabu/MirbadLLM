@@ -1,57 +1,55 @@
 @namespace MirbadLLM.Web.Components.Widgets
-@* The Overview's service levels: availability (Ready of the models that should run), the error budget and the latency
-   budget, each as ten segments with its value and a word for where it stands (never colour alone), then the streaks. *@
-<section class="panel slo" aria-labelledby="slo-title" data-testid="service-level" data-tour="overview-service-level">
-    <h2 class="slo-title" id="slo-title">Service level</h2>
-    @foreach (var bar in Bars)
-    {
-        <div class="slo-line" data-testid="@($"slo-{bar.Key}")">
-            <div class="slo-head">
-                <span>@bar.Label <span class="muted">· @bar.Note</span></span>
-                <span class="slo-value"><span class="num" data-testid="@($"slo-{bar.Key}-value")">@bar.Value</span> <span class="slo-word slo-word--@Tone(bar.Score)">@Word(bar.Score)</span></span>
-            </div>
-            <div class="slo-segs" role="img" aria-label="@($"{bar.Label}: {bar.Value}, {Word(bar.Score)}")">
-                @for (int i = 0; i < Segments; i++)
-                {
-                    <span class="@(bar.Score is double s && i < Math.Round(s * Segments) ? $"on on--{Tone(bar.Score)}" : null)"></span>
-                }
-            </div>
+@using System.Globalization
+@using MirbadLLM.Web.Components.Ui
+@* The Overview's service levels for the page's scope: availability (Ready of the models that should run, which
+   leaves Stopped ones out), the error budget and the latency budget. Each is a bar with its value and a word for
+   where it stands, never colour alone. The streaks that used to be chips are figures that already exist: the
+   zero-error streak is this card's note, crash-free is in Fleet totals, Ready is the first tile. *@
+<Card Span="0" Title="Service level" Note="@Note" TestId="service-level" data-tour="overview-service-level">
+    <Actions>
+        <HelpTip Topic="Service level" Right="true" TestId="slo-help">@Help</HelpTip>
+    </Actions>
+    <ChildContent>
+        <div class="c-bars c-ov-slo">
+            @foreach (var bar in Bars)
+            {
+                var word = Word(bar.Score);
+                <span class="c-ov-l" data-testid="@($"slo-{bar.Key}")">@bar.Label<small class="c-muted"> · @bar.Note</small></span>
+                <span class="c-meter" role="img" aria-label="@($"{bar.Label}: {bar.Value}, {word.Text}")" data-testid="@($"slo-{bar.Key}-bar")">
+                    @if (bar.Score is double score)
+                    {
+                        <i class="@word.Fill" style="@($"width:{Math.Clamp(score * 100, 0, 100).ToString("0.#", CultureInfo.InvariantCulture)}%")"></i>
+                    }
+                </span>
+                <b data-testid="@($"slo-{bar.Key}-value")">@bar.Value</b>
+                <StateBadge Text="@word.Text" Tone="@word.Tone" Icon="@word.Icon" TestId="@($"slo-{bar.Key}-word")" />
+            }
         </div>
-    }
-    <div class="slo-chips">
-        @foreach (var chip in Chips)
-        {
-            <span class="chip chip--inline">@chip</span>
-        }
-    </div>
-</section>
+    </ChildContent>
+</Card>
 
 @code {
-    private const int Segments = 10;
-
     /// <summary>One service level: its 0–1 score (null when not measured) and how it reads.</summary>
     public sealed record Bar(string Key, string Label, string Note, string Value, double? Score);
 
     [Parameter, EditorRequired]
     public IReadOnlyList<Bar> Bars { get; set; } = [];
 
-    /// <summary>"Zero-error streak · 47 min", "Crash-free · 11 days".</summary>
+    /// <summary>The card's note: the window and the zero-error streak ("15 min · no failure for 6 min").</summary>
     [Parameter]
-    public IReadOnlyList<string> Chips { get; set; } = [];
+    public string? Note { get; set; }
 
-    private static string Tone(double? score) => score switch
-    {
-        null => "none",
-        >= 0.8 => "ok",
-        >= 0.5 => "watch",
-        _ => "low",
-    };
+    /// <summary>What the three bars count, behind the (i) button.</summary>
+    [Parameter]
+    public string Help { get; set; } = "";
 
-    private static string Word(double? score) => score switch
+    private sealed record Standing(string Text, Tone Tone, string Icon, string? Fill);
+
+    private static Standing Word(double? score) => score switch
     {
-        null => "not measured",
-        >= 0.8 => "on target",
-        >= 0.5 => "watch",
-        _ => "below target",
+        null => new("not measured", Tone.Idle, "info", null),
+        >= 0.8 => new("on target", Tone.Ready, "state-ready", "c-ok"),
+        >= 0.5 => new("watch", Tone.Busy, "warning", "c-busy"),
+        _ => new("below target", Tone.Failed, "state-failed", "c-bad"),
     };
 }

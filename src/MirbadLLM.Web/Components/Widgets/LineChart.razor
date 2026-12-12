@@ -1,10 +1,124 @@
 @namespace MirbadLLM.Web.Components.Widgets
 @using System.Globalization
 @using MirbadLLM.Web.Components.Ui
-@* Inline-SVG time series. Lines alternate solid and dashed (or carry an explicit style), and a legend with each
-   series' latest value is always visible, so colour is never the only way to tell lines apart. Stacked mode draws
-   part-to-whole areas (first series at the bottom). All series share one time axis; hovering a column shows every
-   series' value at that time (native SVG title), and a visually hidden table gives screen readers the same numbers. *@
+@* A small time series. All series share one time axis; lines alternate solid and dashed (or carry an explicit
+   style) and the key repeats the stroke with each series' latest value, so colour is never the only way to tell them
+   apart. Stacked mode draws part-to-whole areas (first series at the bottom). Hovering a column shows every series'
+   value at that time (native SVG title), and a visually hidden table gives screen readers the same numbers.
+   Inside a rebuilt page (CPage) it draws option C's "c-plot" with "c-chart": the title with its unit, the plot with its
+   top and bottom values on the axis, the key under it, and Help as the (i) button beside the title. On a page that
+   is not rebuilt yet (Models) it keeps the "chart" figure of app.css. *@
+@if (Kit == UiKit.C)
+{
+<div class="c-stack c-ov-ch" role="group" aria-label="@(Title ?? "Chart")" data-testid="@TestId">
+    <div class="c-row c-row--wrap c-small c-ov-chh">
+        <b data-testid="@($"{TestId}-title")">@Title</b>
+        @if (!string.IsNullOrEmpty(Unit) || Stacked)
+        {
+            <span class="c-muted">@(string.IsNullOrEmpty(Unit) ? "stacked" : Stacked ? $"{Unit}, stacked" : Unit)</span>
+        }
+        @if (!string.IsNullOrEmpty(Help))
+        {
+            <HelpTip Topic="@(Title ?? "Chart")" TestId="@($"{TestId}-help")">@Help</HelpTip>
+        }
+    </div>
+    @if (HasAnyPoints)
+    {
+        var domain = TimeDomain();
+        var (min, max) = Bounds();
+        <div class="c-plot">
+            <div class="c-ax"><span data-testid="@($"{TestId}-max")">@UiFormat.Number(max)</span><span data-testid="@($"{TestId}-min")">@UiFormat.Number(min)</span></div>
+            <svg class="c-chart" viewBox="0 0 100 40" preserveAspectRatio="none" role="img" aria-label="@AriaLabel">
+                <line class="c-gl" x1="0" y1="0.5" x2="100" y2="0.5" /><line class="c-gl" x1="0" y1="39.5" x2="100" y2="39.5" />
+                @if (Stacked)
+                {
+                    var stack = StackLevels();
+                    for (int i = 0; i < Series.Count; i++)
+                    {
+                        var series = Series[i];
+                        foreach (var (area, edge) in BuildStackedPaths(i, stack, domain, max))
+                        {
+                            <path d="@area" style="@($"fill:color-mix(in srgb, {series.Color} 30%, transparent)")" data-testid="@($"{TestId}-area-{Slug(series.Name)}")" />
+                            <path d="@edge" style="@Stroke(series.Color)" />
+                        }
+                    }
+                }
+                else
+                {
+                    for (int i = 0; i < Series.Count; i++)
+                    {
+                        var series = Series[i];
+                        var path = BuildPath(series, domain, min, max);
+                        if (path is not null)
+                        {
+                            <path class="@(EffectiveStyle(series, i) == LineStyle.Dashed ? "c-dash" : null)" d="@path" style="@(Stroke(series.Color) + Dots(series, i))"
+                                  data-testid="@($"{TestId}-path-{series.Name}")" />
+                        }
+                    }
+                }
+                @foreach (var column in HoverColumns(domain))
+                {
+                    <rect class="c-ov-hover" fill="transparent" x="@F(column.X)" y="0" width="@F(column.Width)" height="40">
+                        <title>@column.Text</title>
+                    </rect>
+                }
+            </svg>
+        </div>
+    }
+    else
+    {
+        <p class="c-small c-muted" data-testid="@($"{TestId}-empty")">@(EmptyText ?? "No samples in this window")</p>
+    }
+    @if (Series.Count > 0)
+    {
+        <div class="c-legend" role="list" aria-label="@($"{Title ?? "Chart"} legend")" data-testid="@($"{TestId}-legend")">
+            @for (int i = 0; i < Series.Count; i++)
+            {
+                var series = Series[i];
+                <span role="listitem">
+                    @if (Stacked)
+                    {
+                        <i style="@($"background:{series.Color}")"></i>
+                    }
+                    else
+                    {
+                        <svg class="c-ov-key" viewBox="0 0 14 6" aria-hidden="true"><line class="@(EffectiveStyle(series, i) == LineStyle.Dashed ? "c-dash" : null)" x1="0" y1="3" x2="14" y2="3" style="@($"stroke:{series.Color};stroke-width:2" + Dots(series, i))" /></svg>
+                    }@series.Name <span class="c-num">@UiFormat.Number(Latest(series))</span>
+                </span>
+            }
+        </div>
+    }
+    @if (!string.IsNullOrEmpty(Note))
+    {
+        <p class="c-small c-muted" data-testid="@($"{TestId}-note")">@Note</p>
+    }
+    @if (Series.Count > 0)
+    {
+        @* The wrapper is what is visually hidden: a table box ignores width/overflow, so a hidden table itself would
+           still lay out at its full width and push the page sideways on a phone. *@
+        <div class="c-sr">
+        <table data-testid="@($"{TestId}-table")">
+            <caption>@Title@(string.IsNullOrEmpty(Unit) ? "" : $" ({Unit})"), @(Stacked ? "stacked, " : "")last value and range in the window</caption>
+            <thead><tr><th scope="col">Series</th><th scope="col">Latest</th><th scope="col">Min</th><th scope="col">Max</th></tr></thead>
+            <tbody>
+                @foreach (var series in Series)
+                {
+                    var values = series.Points.Where(p => p.Value is not null).Select(p => p.Value!.Value).ToList();
+                    <tr>
+                        <th scope="row">@series.Name</th>
+                        <td>@WithUnit(Latest(series))</td>
+                        <td>@WithUnit(values.Count == 0 ? null : values.Min())</td>
+                        <td>@WithUnit(values.Count == 0 ? null : values.Max())</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        </div>
+    }
+</div>
+}
+else
+{
 <figure class="chart" data-testid="@TestId">
     <figcaption class="chart-head">
         <span class="chart-help">
@@ -101,6 +215,7 @@
         </div>
     }
 </figure>
+}
 
 @code {
     /// <summary>Most hover columns drawn, however many samples the window holds.</summary>
@@ -109,6 +224,13 @@
     private static int _nextId;
 
     private readonly int _id = Interlocked.Increment(ref _nextId);
+
+    [CascadingParameter]
+    public UiKit Kit { get; set; }
+
+    /// <summary>Classic look only: the plot's height in px. Option C's plot takes its height from the page's layout.</summary>
+    [Parameter]
+    public int Height { get; set; } = 120;
 
     /// <summary>The lines (or stacked areas) to draw. All series share one time axis.</summary>
     [Parameter]
@@ -119,9 +241,6 @@
 
     [Parameter]
     public string Unit { get; set; } = "";
-
-    [Parameter]
-    public int Height { get; set; } = 120;
 
     /// <summary>Draws the series as stacked areas from a zero baseline (part-to-whole), first series at the bottom.
     /// A null value is a gap in that series' area and counts as nothing in the stack.</summary>
@@ -143,8 +262,6 @@
 
     private string TestId => $"line-chart-{(Title ?? "chart").Replace(' ', '-').ToLowerInvariant()}";
 
-    private string HelpId => $"chart-help-{_id}";
-
     private bool HasAnyPoints => Series.Any(s => s.Points.Any(p => p.Value is not null));
 
     private static string F(double value) => value.ToString("0.###", CultureInfo.InvariantCulture);
@@ -160,25 +277,9 @@
     private LineStyle EffectiveStyle(LineChartSeries series, int index) =>
         series.Style != LineStyle.Auto ? series.Style : index % 2 == 0 ? LineStyle.Solid : LineStyle.Dashed;
 
-    private string LineClass(LineChartSeries series, int index) => EffectiveStyle(series, index) switch
-    {
-        LineStyle.Dashed => "chart-line--2",
-        LineStyle.Dotted => "chart-line--dotted",
-        _ => "chart-line--1",
-    };
+    private static string Stroke(string color) => $"fill:none;stroke:{color};stroke-width:1.75;vector-effect:non-scaling-stroke";
 
-    private IReadOnlyList<LegendItem> LegendItems => Series
-        .Select((s, i) => new LegendItem(
-            s.Name,
-            s.Color,
-            Stacked ? LegendSwatch.Block : EffectiveStyle(s, i) switch
-            {
-                LineStyle.Dashed => LegendSwatch.Dashed,
-                LineStyle.Dotted => LegendSwatch.Dotted,
-                _ => LegendSwatch.Line,
-            },
-            WithUnit(Latest(s))))
-        .ToList();
+    private string Dots(LineChartSeries series, int index) => EffectiveStyle(series, index) == LineStyle.Dotted ? ";stroke-dasharray:1 3" : "";
 
     private string AriaLabel
     {
@@ -320,6 +421,30 @@
 
         return columns;
     }
+
+    // ---- the classic look's helpers (removed with it in phase 8) ----
+
+    private string HelpId => $"chart-help-{_id}";
+
+    private string LineClass(LineChartSeries series, int index) => EffectiveStyle(series, index) switch
+    {
+        LineStyle.Dashed => "chart-line--2",
+        LineStyle.Dotted => "chart-line--dotted",
+        _ => "chart-line--1",
+    };
+
+    private IReadOnlyList<LegendItem> LegendItems => Series
+        .Select((s, i) => new LegendItem(
+            s.Name,
+            s.Color,
+            Stacked ? LegendSwatch.Block : EffectiveStyle(s, i) switch
+            {
+                LineStyle.Dashed => LegendSwatch.Dashed,
+                LineStyle.Dotted => LegendSwatch.Dotted,
+                _ => LegendSwatch.Line,
+            },
+            WithUnit(Latest(s))))
+        .ToList();
 
     private string MinLabel()
     {

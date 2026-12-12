@@ -1,13 +1,224 @@
 @page "/not-found"
+@attribute [RebuiltPage]
 @layout MainLayout
+@using Microsoft.AspNetCore.Diagnostics
+@using Microsoft.Extensions.Hosting
+@inject IServiceProvider Services
+@inject NavigationManager Nav
+@* Page not found (redesign changes.md 1.39; review OP-10, XC-02): the address that was asked for, where to go
+   instead, and the old addresses that still work. An address of a model or a node names the object that is missing
+   and lists the closest names of the fleet; any other address lists the closest pages of the menu. The routes, the
+   menu names and the old addresses all come from NavMap.
+   The address is the request's own text. It is printed cut and escaped and is never used as a link. *@
 
 <PageTitle>Not found · MirbadLLM</PageTitle>
 
-<PageHeader Title="Page not found" />
-<EmptyState Title="Nothing lives at this address">
-    <ChildContent><p>The page may have moved, or a model it pointed to was deleted.</p></ChildContent>
-    <Actions>
-        <a class="btn btn-primary" href="/">Go to Dashboard</a>
-        <a class="btn btn-outline-secondary" href="models">See all models</a>
-    </Actions>
-</EmptyState>
+<CPage TestId="not-found">
+    <PageHeader Title="Page not found">
+        <Stamp><span class="c-mono c-nf-address" data-testid="not-found-address">@LocalAddress.Shown(_address)</span></Stamp>
+        <Extra><StateBadge Text="Nothing at this address" Tone="Tone.Idle" Badge="true" /></Extra>
+    </PageHeader>
+
+    <GridRow Fill="true">
+        <Card Title="Where to go" Span="7" Wide="6" BodyClass="c-stack" TestId="not-found-where">
+            <ChildContent>
+                @if (_missing is { } missing && _known)
+                {
+                    <p data-testid="not-found-text">The @missing.Word <b class="c-mono c-nf-address">@LocalAddress.Shown(missing.Id)</b> exists, but it has no page at this address.</p>
+                }
+                else if (_missing is { } gone)
+                {
+                    <p data-testid="not-found-text">No @gone.Word is called <b class="c-mono c-nf-address">@LocalAddress.Shown(gone.Id)</b>. It may have been deleted or renamed, or the address has a typing mistake.</p>
+                }
+                else
+                {
+                    <p data-testid="not-found-text">Nothing lives at this address. The page may have moved, or the address has a typing mistake.</p>
+                }
+
+                @if (_closest.Count > 0)
+                {
+                    <div>
+                        <div class="c-h3">@(_missing is null ? "Closest pages" : "Closest names in this fleet")</div>
+                        <ul class="c-todo" data-testid="not-found-closest">
+                            @foreach (var item in _closest)
+                            {
+                                <li class="@item.Class">
+                                    <Icon Name="@item.Icon" />
+                                    <span class="c-t"><a href="@item.Href">@item.Name</a><small>@item.Note</small></span>
+                                    <ActionButton Small="true" Href="@item.Href" Label="@($"Open {item.Name}")">Open</ActionButton>
+                                </li>
+                            }
+                        </ul>
+                    </div>
+                }
+            </ChildContent>
+            <Footer><span>The menu above works as usual.</span></Footer>
+            <FooterActions>
+                <ActionButton Icon="search" data-find-open TestId="not-found-find">Find</ActionButton>
+                <ActionButton Href="@Page(NavMap.Operate, "nodes")" TestId="not-found-nodes">All nodes</ActionButton>
+                <ActionButton Href="@Page(NavMap.Serve, "models")" TestId="not-found-models">All models</ActionButton>
+                <ActionButton Kind="ButtonKind.Primary" Href="./" Icon="dashboard" TestId="not-found-overview">Overview</ActionButton>
+            </FooterActions>
+        </Card>
+
+        <Card Title="Old addresses that still work" Note="they never end on this page" Span="5" Wide="6" Table="true" Id="moved" TestId="not-found-moved">
+            <ChildContent>
+                <table class="c-tbl">
+                    <thead><tr><th>Old address</th><th>Opens</th><th>Keeps</th></tr></thead>
+                    <tbody>
+                        @foreach (var alias in NavMap.Aliases)
+                        {
+                            <tr>
+                                <td class="c-mono">@alias.Old</td>
+                                <td><a href="@(alias.Now == "/" ? "./" : alias.Now.TrimStart('/'))">@alias.Name</a></td>
+                                <td>@alias.Keeps</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </ChildContent>
+            <Footer><span>A bookmark to one of these opens the page's place today. Only an address that never existed, or an object that is gone, ends here.</span></Footer>
+        </Card>
+    </GridRow>
+</CPage>
+
+@code {
+    /// <summary>The object an address names: "model" or "node", and the id in the address.</summary>
+    private sealed record Missing(string Word, string Id);
+
+    /// <summary>One line of the closest names or pages.</summary>
+    private sealed record Near(string Icon, string? Class, string Name, string Note, string Href);
+
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    private string _address = "/not-found";
+    private Missing? _missing;
+    private bool _known;
+    private IReadOnlyList<Near> _closest = [];
+
+    private static string Page(NavGoal goal, string key) => goal.Items.First(i => i.Key == key).Href;
+
+    protected override void OnInitialized()
+    {
+        // An address no route matched is answered by running this page in its place (status-code pages); the address
+        // that was asked for is kept in the feature. Without it the page was opened by its own address.
+        _address = HttpContext?.Features.Get<IStatusCodeReExecuteFeature>() is { } asked
+            ? asked.OriginalPath + asked.OriginalQueryString
+            : new Uri(Nav.Uri).PathAndQuery;
+        string path = _address.Split('?', 2)[0];
+
+        _missing = ObjectIn(path);
+        if (_missing is null)
+        {
+            _closest = ClosestPages(path);
+            return;
+        }
+
+        // Read before the first render, and not in OnInitializedAsync: a page run in place of a 404 is sent as it is
+        // first rendered, without waiting for its asynchronous work (seen on ASP.NET Core 10.0.16), and the first
+        // render would say "No model is called X" before the models were read. The read is the registry and the
+        // status cache, in memory; it runs off the renderer's context so that waiting for it cannot deadlock.
+        // shortcut: a blocking wait of at most 2 s per 404 for a model or node address, move to OnInitializedAsync when the framework waits for it.
+        var reading = Task.Run(ReadFleetAsync);
+        if (reading.Wait(TimeSpan.FromSeconds(2)) && reading.Result is var (snapshot, status))
+        {
+            _closest = _missing.Word == "model" ? ClosestModels(snapshot, status) : ClosestNodes(status);
+        }
+        else
+        {
+            // Not read in time: the page cannot say that no object has this name.
+            _missing = null;
+        }
+    }
+
+    private async Task<(LiveSnapshot Snapshot, FleetStatus Status)> ReadFleetAsync()
+    {
+        var live = LiveDataService.Resolve(Services, out bool owned);
+        try
+        {
+            var snapshot = await live.GetAsync(LiveNeeds.Models | LiveNeeds.Statuses).ConfigureAwait(false);
+            return (snapshot, await FleetStatus.ReadAsync(Services, snapshot).ConfigureAwait(false));
+        }
+        finally
+        {
+            if (owned)
+            {
+                await live.DisposeAsync().ConfigureAwait(false);
+            }
+        }
+    }
+
+    // "/models/<id>/…" and "/nodes/<id>/…" name an object whether or not a route matched the rest of the address.
+    private static Missing? ObjectIn(string path)
+    {
+        var place = NavMap.Find(path);
+        if (place is { Subject: NavSubject.Model or NavSubject.Node, SubjectId: { } id })
+        {
+            return new(place.Subject == NavSubject.Model ? "model" : "node", id);
+        }
+
+        string[] parts = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        if (place.Found || parts.Length < 2)
+        {
+            return null;
+        }
+
+        return parts[0].ToLowerInvariant() switch
+        {
+            "models" => new("model", Uri.UnescapeDataString(parts[1])),
+            "nodes" => new("node", Uri.UnescapeDataString(parts[1])),
+            _ => null,
+        };
+    }
+
+    private List<Near> ClosestModels(LiveSnapshot snapshot, FleetStatus status)
+    {
+        var models = snapshot.Models;
+        if (models is null)
+        {
+            // The models could not be read, so the page cannot say that none has this name.
+            _missing = null;
+            return [];
+        }
+
+        _known = models.Any(m => string.Equals(m.Id, _missing!.Id, StringComparison.Ordinal));
+        string NodeName(string id) => status.Nodes.Concat(status.PendingNodes).FirstOrDefault(n => string.Equals(n.Id, id, StringComparison.Ordinal))?.Name ?? id;
+        return [.. Closest.To(_missing!.Id, models, m => $"{m.Id} {m.ServedName}").Select(m =>
+        {
+            var state = snapshot.Statuses?.GetValueOrDefault(m.Id)?.State;
+            var word = state is { } known ? StateBadge.ModelWord(known) : new StateBadge.StatusWord("unknown", "State not reported", "state-stopped", Tone.Idle);
+            string where = m.Placement?.NodeId is { Length: > 0 } node ? $" · {NodeName(node)}" : "";
+            // Listed by the name clients use, like everywhere else; the id (what the address holds) follows when it differs.
+            string id = string.Equals(m.Id, m.ServedName, StringComparison.Ordinal) ? "" : $"{m.Id} · ";
+            return new Near(word.Icon, CClass.ToneClass(word.Tone), m.ServedName, $"{id}{word.Label}{where} · {LlamaCppEditing.RuntimeName(m.Runtime)}", ObjectLinks.Model(m.Id));
+        })];
+    }
+
+    private List<Near> ClosestNodes(FleetStatus status)
+    {
+        if (!status.NodesKnown)
+        {
+            _missing = null;
+            return [];
+        }
+
+        var nodes = status.Nodes.Concat(status.PendingNodes).ToList();
+        _known = nodes.Any(n => string.Equals(n.Id, _missing!.Id, StringComparison.Ordinal));
+        return [.. Closest.To(_missing!.Id, nodes, n => $"{n.Id} {n.Name}").Select(n =>
+        {
+            var look = StateBadge.NodeLook(n.State, n.Draining);
+            return new Near(look.Icon, CClass.ToneClass(StateBadge.ToneOf(look.Tone)), n.Id, look.Label, ObjectLinks.Node(n.Id));
+        })];
+    }
+
+    // The pages of the menu whose address or name is closest to the address that was asked for.
+    private List<Near> ClosestPages(string path)
+    {
+        bool development = Services.GetService<IHostEnvironment>()?.IsDevelopment() ?? false;
+        var pages = NavMap.Goals.Where(g => development || g != NavMap.Development).SelectMany(g => g.Items.Select(i => (Goal: g, Item: i)));
+        return [.. Closest.To(path, pages, p => $"{p.Item.Href} {p.Item.Label} {p.Goal.Label}").Select(p =>
+            new Near(p.Goal.Icon, null, p.Goal.Label == p.Item.Label ? p.Item.Label : $"{p.Goal.Label} › {p.Item.Label}",
+                "/" + p.Item.Href, p.Item.Href.Length == 0 ? "./" : p.Item.Href))];
+    }
+}

@@ -164,6 +164,14 @@ builder.Services.AddRateLimiter(options =>
     // unauthenticated caller, redirected-to-login) /not-found response.
     options.OnRejected = async (context, ct) =>
     {
+        // The two password forms get their own page back, in its "too many tries" state with the time left, in place
+        // of this text (redesign changes.md 1.33, 1.35). The limiter ran before the endpoint: no password was read.
+        if (await SignInPages.PausedPageAsync(context.HttpContext, context.Lease, ct) is { } page)
+        {
+            context.HttpContext.Response.Redirect(page);
+            return;
+        }
+
         context.HttpContext.Response.ContentType = "text/plain";
         await context.HttpContext.Response.WriteAsync("Too many attempts. Try again in a minute.", ct);
     };
@@ -286,24 +294,26 @@ app.MapEnrollEndpoint();
 // with this minimal API endpoint and make routing ambiguous.
 app.MapPost("/login/submit", async (HttpContext http, IAntiforgery antiforgery, AdminCredential credential) =>
 {
+    // Read before the token is checked, for the address to return to only. SignInPages keeps it only when it is local.
+    string? returnUrl = http.Request.HasFormContentType ? (await http.Request.ReadFormAsync())["returnUrl"].ToString() : null;
     try
     {
         await antiforgery.ValidateRequestAsync(http);
     }
     catch (AntiforgeryValidationException)
     {
-        return Results.Redirect("/login?error=1");
+        // A stale form (open too long, or in another tab) is its own state; the password was not checked.
+        return Results.Redirect(SignInPages.Login(SignInPages.Expired, returnUrl));
     }
 
     var form = await http.Request.ReadFormAsync();
     string password = form["password"].ToString();
-    string? returnUrl = form["returnUrl"].ToString();
 
     string? stamp = credential.Authenticate(password);
     if (stamp is null)
     {
-        string failureRedirect = "/login?error=1" + (IsLocalUrl(returnUrl) ? $"&returnUrl={Uri.EscapeDataString(returnUrl!)}" : "");
-        return Results.Redirect(failureRedirect);
+        // One answer for every wrong password: nothing says how close it was.
+        return Results.Redirect(SignInPages.Login(SignInPages.Wrong, returnUrl));
     }
 
     // A random session id kept in the ticket, so the audit actor (AuditActorResolver: admin:{hash of sid}) stays the same
@@ -313,7 +323,8 @@ app.MapPost("/login/submit", async (HttpContext http, IAntiforgery antiforgery, 
         CookieAuthenticationDefaults.AuthenticationScheme);
     await http.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity));
 
-    return Results.Redirect(IsLocalUrl(returnUrl) ? returnUrl! : "/");
+    // Only a same-app path, so the redirect after sign-in cannot be turned into an open redirect by a crafted returnUrl.
+    return Results.Redirect(LocalAddress.Is(returnUrl) ? returnUrl : "/");
 })
 .AllowAnonymous()
 .RequireRateLimiting(LoginRateLimiterPolicy);
@@ -323,27 +334,26 @@ app.MapPost("/profile/password", async (HttpContext http, IAntiforgery antiforge
     if (http.User.Identity?.IsAuthenticated != true || !SessionCookieValidation.HasSessionId(http.User))
         return Results.Unauthorized();
     try { await antiforgery.ValidateRequestAsync(http); }
-    catch (AntiforgeryValidationException) { return Results.BadRequest(); }
+    catch (AntiforgeryValidationException) { return Results.Redirect(SignInPages.Profile(SignInPages.Expired)); }
     var form = await http.Request.ReadFormAsync();
+    string current = form["current"].ToString();
     string next = form["next"].ToString();
-    if (next != form["confirm"].ToString() || !credential.Change(form["current"].ToString(), next))
-        return Results.Redirect("/profile?error=1");
+    // Admin profile prints each refusal on its field. The browser checks the same rules before it sends; this is the check that counts.
+    string? refusal = SignInPages.Refusal(current, next, form["confirm"].ToString()) ?? (credential.Change(current, next) ? null : SignInPages.Wrong);
+    if (refusal is not null)
+        return Results.Redirect(SignInPages.Profile(refusal));
+    // The saved password changed, so every session's cookie stops being accepted (SessionCookieValidation); this one is cleared now.
     await http.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
-    return Results.Redirect("/login");
+    return Results.Redirect(SignInPages.Login(SignInPages.Changed));
 }).RequireRateLimiting(LoginRateLimiterPolicy);
 
 app.MapPost("/logout", async (HttpContext http) =>
 {
     await http.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
-    return Results.Redirect("/login");
+    return Results.Redirect(SignInPages.AfterSignOut(http.Request));
 }).AllowAnonymous();
 
 app.Run();
-
-// Rejects anything but a same-app relative path, so the post-login redirect can't be turned into an
-// open redirect via a crafted returnUrl.
-static bool IsLocalUrl(string? url) =>
-    !string.IsNullOrEmpty(url) && url.StartsWith('/') && !url.StartsWith("//", StringComparison.Ordinal);
 
 // Allows WebApplicationFactory<Program> in tests.
 public partial class Program;

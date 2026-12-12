@@ -161,16 +161,11 @@ public sealed partial class ShellMarkupTests
     [InlineData("/backup?tab=restore", "Operate", "Restore", "Operate / Restore")]
     [InlineData("/access/keys", "Access", "API keys", "Access / API keys")]
     [InlineData("/keys", "Access", "API keys", "Access / API keys")]
-    [InlineData("/profile", null, "Admin profile", "Account / Admin profile")]
-    public async Task APage_MarksItsGoalAndItsPage_AndKeepsItsOldFrameUntilItIsRebuilt(string path, string? goal, string page, string trail)
+    public async Task APage_MarksItsGoalAndItsPage_AndKeepsItsOldFrameUntilItIsRebuilt(string path, string goal, string page, string trail)
     {
         using var doc = await GetAsync(path, TestContext.Current.CancellationToken);
 
-        Assert.Equal(goal is null ? [] : [goal], doc.QuerySelectorAll("nav.c-goals a[aria-current=page] .c-lbl").Select(l => l.TextContent));
-        var current = doc.QuerySelectorAll("nav.c-subnav a[aria-current=page]");
-        Assert.Single(current);
-        Assert.StartsWith(page, current[0].TextContent.Trim(), StringComparison.Ordinal);
-        Assert.Equal(trail, Words(doc.QuerySelector("nav.c-subnav .c-here")!.TextContent));
+        AssertPlace(doc, goal, page, trail);
 
         // None of these pages is rebuilt yet: each sits in the frame it was written for, the padding of app.css's
         // ".main" and its ".page", and nothing around it puts it inside option C's scope.
@@ -181,6 +176,27 @@ public sealed partial class ShellMarkupTests
         {
             Assert.DoesNotContain("c-ui", e.ClassList);
         }
+    }
+
+    private static void AssertPlace(IHtmlDocument doc, string? goal, string page, string trail)
+    {
+        Assert.Equal(goal is null ? [] : [goal], doc.QuerySelectorAll("nav.c-goals a[aria-current=page] .c-lbl").Select(l => l.TextContent));
+        var current = doc.QuerySelectorAll("nav.c-subnav a[aria-current=page]");
+        Assert.Single(current);
+        Assert.StartsWith(page, current[0].TextContent.Trim(), StringComparison.Ordinal);
+        Assert.Equal(trail, Words(doc.QuerySelector("nav.c-subnav .c-here")!.TextContent));
+    }
+
+    [Fact]
+    public async Task AdminProfile_IsRebuilt_KeepsItsPlaceInTheSecondBar_AndLeavesTheOldFrame()
+    {
+        using var doc = await GetAsync("/profile", TestContext.Current.CancellationToken);
+
+        // No goal of the five is marked: the page is reached from the account menu.
+        AssertPlace(doc, null, "Admin profile", "Account / Admin profile");
+        var main = doc.QuerySelector("main#main")!;
+        Assert.Null(main.QuerySelector(".c-oldframe"));
+        Assert.Contains("c-ui", main.QuerySelector(":scope > .c-page")!.ClassList);
     }
 
     [Fact]
@@ -227,7 +243,7 @@ public sealed partial class ShellMarkupTests
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         using var doc = new HtmlParser().ParseDocument(await client.GetStringAsync("/login", TestContext.Current.CancellationToken));
 
-        Assert.NotNull(doc.QuerySelector("main#main.auth"));
+        Assert.NotNull(doc.QuerySelector("main#main.c-bare")); // the class c.css centres the card by
         Assert.Null(doc.QuerySelector(".c-topbar"));
         Assert.Null(doc.QuerySelector(".c-subnav"));
         Assert.Null(doc.QuerySelector(".c-app"));
