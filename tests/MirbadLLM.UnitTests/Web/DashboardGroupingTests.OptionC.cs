@@ -600,6 +600,10 @@ public sealed partial class DashboardGroupingTests
         Assert.Empty(cut.FindAll("[data-testid=added-suggestion]"));
         Assert.DoesNotContain("added=", nav.Uri, StringComparison.Ordinal);
         Assert.Equal(["Dismissed. planner is on Models."], ToastTexts(ctx));
+        // The button that had the focus is gone with the notice: the page head takes it, so the next Tab stays on the page.
+        // (Which element it is was checked in a browser: bUnit does not print the id of a reference captured in a child's content.)
+        Assert.Equal(-1, int.Parse(cut.Find("[data-testid=overview-stamp]").GetAttribute("tabindex")!, System.Globalization.CultureInfo.InvariantCulture));
+        ctx.JSInterop.VerifyFocusAsyncInvoke();
     }
 
     [Fact]

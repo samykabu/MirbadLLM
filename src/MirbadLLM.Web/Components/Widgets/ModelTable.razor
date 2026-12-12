@@ -118,10 +118,11 @@
                 }
                 @if (NotRunning.Count > 0)
                 {
+                    @* Each row here has its own key ("off-…"): with the board row's key, a model that became Ready kept this element and its row lost attributes in the browser. *@
                     <tr class="c-group"><td colspan="8" data-testid="model-table-off">Not running · @NotRunning.Count</td></tr>
                     @foreach (var off in NotRunning)
                     {
-                        <tr class="@(off.State == ModelState.Failed ? "c-bad" : null)" data-testid="@($"model-off-{off.Id}")" @key="off.Id">
+                        <tr class="@(off.State == ModelState.Failed ? "c-bad" : null)" data-testid="@($"model-off-{off.Id}")" @key="@($"off-{off.Id}")">
                             <td>
                                 <span class="c-nowrap"><span class="c-num c-muted c-ov-rank"></span><a class="c-name" href="@ObjectLinks.Model(off.Id)"><span class="c-dot8" style="@($"color:{off.Color}")"></span> @off.Name</a></span>
                             </td>

@@ -21,6 +21,8 @@
 <div class="c-ov">
     <PageHeader Title="Overview">
         <Stamp>
+            @* Takes the focus when a notice is dismissed (FocusHeadAsync). *@
+            <span tabindex="-1" @ref="_head" data-testid="overview-stamp">
             @if (Loading)
             {
                 <span data-testid="overview-reading">reading…</span>
@@ -37,6 +39,7 @@
                 }
                 <LiveStamp At="_loadedAt" TestId="dashboard-updated" />
             }
+            </span>
         </Stamp>
         <Actions>
             <ActionButton Href="models" Icon="layers" Kind="ButtonKind.Ghost" TestId="all-models">All models</ActionButton>
@@ -89,7 +92,7 @@
         <Callout Tone="Tone.Failed" Announce="true" TestId="start-error" Title="@startError">
             <Actions>
                 <ActionButton Small="true" Href="models">Open Models</ActionButton>
-                <ActionButton Small="true" Kind="ButtonKind.Ghost" Icon="close" IconOnly="true" Label="Dismiss" OnClick="@(() => _startError = null)" TestId="start-error-dismiss" />
+                <ActionButton Small="true" Kind="ButtonKind.Ghost" Icon="close" IconOnly="true" Label="Dismiss" OnClick="DismissStartErrorAsync" TestId="start-error-dismiss" />
             </Actions>
         </Callout>
     }
@@ -821,6 +824,7 @@
         await LoadAsync();
         if (_readProblem is null)
         {
+            await FocusHeadAsync();
             _toasts?.Ok($"Read again: {_allRows.Count} {(_allRows.Count == 1 ? "node" : "nodes")} and {_definitions.Count} {(_definitions.Count == 1 ? "model" : "models")} read.");
         }
         else
@@ -1315,11 +1319,28 @@
         UrlQuery.For(Nav).Replace(ModelQueryKey, modelId);
     }
 
-    private void DismissAdded()
+    private async Task DismissAdded()
     {
         _addedDismissed = true;
         UrlQuery.For(Nav).Replace("added", null);
         _toasts?.Ok($"Dismissed. {_addedName} is on Models.");
+        await FocusHeadAsync();
+    }
+
+    private async Task DismissStartErrorAsync()
+    {
+        _startError = null;
+        await FocusHeadAsync();
+    }
+
+    private ElementReference _head;
+
+    /// <summary>A notice that goes away takes the button that had the focus with it, and the browser then starts the next
+    /// Tab at the top bar. The page head takes the focus first, so the keyboard stays on the page.</summary>
+    private async Task FocusHeadAsync()
+    {
+        try { await _head.FocusAsync(preventScroll: true); }
+        catch (Exception ex) when (ex is JSException or InvalidOperationException or TaskCanceledException) { }
     }
 
     // ================================================================ starting a model
