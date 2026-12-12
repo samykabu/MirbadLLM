@@ -668,8 +668,9 @@
         }
     }
 
-    private string PulseLoad => _latestKpis.Count == 0
-        ? $"{UiFormat.Missing} · {UiFormat.Missing}"
+    /// <summary>Running · waiting over the scope's Ready models; "not reported" when no engine reports a load (never two bare dashes).</summary>
+    private string PulseLoad => !_latestKpis.Values.Any(k => UiFormat.HasValue(k.Load.RunningRequests) || UiFormat.HasValue(k.Load.WaitingRequests))
+        ? "not reported"
         : $"{UiFormat.Whole(_pulse.Running)} · {UiFormat.Whole(_pulse.Waiting)}";
 
     /// <summary>Every Ready model of the scope is an embedding or reranking model: they generate nothing to plot.</summary>
@@ -2013,7 +2014,6 @@
                     }
                 </span>
                 <span class="c-muted c-push" data-testid="host-downloads">@(ScopedPending ? "Downloads are not read before approval" : DownloadText(nodeId))</span>
-                <span class="c-muted" data-testid="host-section-note">Last @FormatWindow(_window)@(MultiNode ? $" · {SelectedNodeName}" : "")</span>
             </div>
             @if (_history is null)
             {
@@ -2103,7 +2103,7 @@
             <LineChart Title="Host RAM" Unit="GiB" Stacked="true" Series="MonitoringSeries.HostRam(_hostSamples)" Help="@HostRamHelp" />
             @foreach (var gpu in gpus)
             {
-                <LineChart Title="@($"{gpu.Label} memory by model")" Unit="GiB" Stacked="true"
+                <LineChart Title="@($"{gpu.Label} memory")" Unit="GiB" Stacked="true"
                            Series="MonitoringSeries.GpuMemory(_hostSamples, gpu.Uuid, _modelColors, ServedNameFor)" Help="@GpuMemoryHelp" />
             }
         </div>

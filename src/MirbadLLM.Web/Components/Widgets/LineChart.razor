@@ -12,7 +12,7 @@
 {
 <div class="c-stack c-ov-ch" role="group" aria-label="@(Title ?? "Chart")" data-testid="@TestId">
     <div class="c-row c-row--wrap c-small c-ov-chh">
-        <b class="c-nowrap" data-testid="@($"{TestId}-title")">@Title</b>
+        <b data-testid="@($"{TestId}-title")">@Title</b>
         @if (!string.IsNullOrEmpty(Unit) || Stacked)
         {
             <span class="c-muted">@(string.IsNullOrEmpty(Unit) ? "stacked" : Stacked ? $"{Unit}, stacked" : Unit)</span>

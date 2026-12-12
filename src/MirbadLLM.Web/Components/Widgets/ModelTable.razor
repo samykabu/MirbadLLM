@@ -82,7 +82,16 @@
                                 <span class="c-muted">@UiFormat.Missing</span><span class="c-sub">not reported</span>
                             }
                         </td>
-                        <td class="c-r" data-testid="@($"model-ttft-{row.Id}")">@Seconds(row.TtftP95Seconds)</td>
+                        <td class="c-r" data-testid="@($"model-ttft-{row.Id}")">
+                            @if (UiFormat.HasValue(row.TtftP95Seconds))
+                            {
+                                @Seconds(row.TtftP95Seconds)
+                            }
+                            else
+                            {
+                                <span class="c-muted">@UiFormat.Missing</span><span class="c-sub">not measured</span>
+                            }
+                        </td>
                         <td class="c-r c-p2" data-testid="@($"model-req-{row.Id}")">
                             @UiFormat.Whole(row.Requests)
                             @if (row.ErrorPercent > ErrorWarnPercent)

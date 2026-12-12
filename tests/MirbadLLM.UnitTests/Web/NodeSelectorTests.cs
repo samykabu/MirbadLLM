@@ -145,7 +145,7 @@ public sealed class NodeSelectorTests
 
         Assert.Empty(cut.FindAll("[data-testid=monitoring-node-selector]"));
         Assert.Contains("dgx", history.NodeReads);
-        Assert.Equal("Last 15 min", cut.Find("[data-testid=host-section-note]").TextContent);
+        Assert.EndsWith("last 15 min", cut.Find("[data-testid=node-groups] .c-note").TextContent, StringComparison.Ordinal); // the card's head says the window once
         Assert.NotNull(cut.Find("[data-testid=line-chart-memory-by-model]"));
         Assert.NotNull(cut.Find("[data-testid=model-row-m1]"));
     }
@@ -184,7 +184,10 @@ public sealed class NodeSelectorTests
         Assert.Equal("false", cut.Find("[data-testid=node-option-all]").GetAttribute("aria-pressed"));
         Assert.Contains("pc", history.NodeReads);
         Assert.Contains("12", cut.Find("[data-testid=host-memory]").TextContent, StringComparison.Ordinal); // 32 − 20 on the PC
-        Assert.EndsWith("Office PC", cut.Find("[data-testid=host-section-note]").TextContent, StringComparison.Ordinal);
+        // The history is in the node's own card: its head names the node and the window, once.
+        Assert.Equal("Office PC", cut.Find("[data-testid=node-groups] h2").TextContent);
+        Assert.EndsWith("last 15 min", cut.Find("[data-testid=node-groups] .c-note").TextContent, StringComparison.Ordinal);
+        Assert.NotNull(cut.Find("[data-testid=node-groups] [data-testid=host-history]"));
         // Only the PC's model has a row; the DGX's and the unplaced (DGX) model do not.
         Assert.NotNull(cut.Find("[data-testid=model-row-on-pc]"));
         Assert.Empty(cut.FindAll("[data-testid=model-row-on-dgx]"));
@@ -242,7 +245,7 @@ public sealed class NodeSelectorTests
         var cut = ctx.Render<Dashboard>();
 
         Assert.Equal("true", cut.Find("[data-testid=node-option-all]").GetAttribute("aria-pressed"));
-        Assert.Empty(cut.FindAll("[data-testid=host-section-note]"));
+        Assert.Empty(cut.FindAll("[data-testid=host-history]"));
         Assert.Contains("dgx", history.NodeReads);
         Assert.Contains("pc", history.NodeReads);
         // Each node's own memory in the window, measured: 128 − 90 on the DGX, 32 − 20 on the PC.
@@ -283,6 +286,7 @@ public sealed class NodeSelectorTests
         Assert.Equal("dgx reports no GPU utilization (no GPU readout on this node)",
             cut.Find("[data-testid=line-chart-gpu-utilization-empty]").TextContent);
         var empty = cut.Find("[data-testid=signal-empty]");
+        Assert.Equal("not reported", cut.Find("[data-testid=pulse-run-wait]").TextContent); // no engine reports a load: words, not two dashes
         Assert.Contains("Nothing to plot", empty.TextContent, StringComparison.Ordinal);
         Assert.Contains("No model was Ready on dgx in the last 15 min, and no node sent a GPU reading.", empty.TextContent, StringComparison.Ordinal);
         Assert.NotNull(empty.QuerySelector("a[href=models]"));
@@ -291,7 +295,7 @@ public sealed class NodeSelectorTests
         cut.Find("[data-testid=node-option-all]").Click();
         cut.WaitForAssertion(() => Assert.Contains("not reported", cut.Find("[data-testid=node-facts-dgx]").TextContent, StringComparison.Ordinal));
         Assert.StartsWith("—", cut.Find("[data-testid=node-facts-dgx]").TextContent.Trim(), StringComparison.Ordinal);
-        Assert.Equal("—", cut.Find("[data-testid=node-peak-pc]").TextContent.Trim());
+        Assert.Equal("—no samples", cut.Find("[data-testid=node-peak-pc]").TextContent.Trim());
         Assert.Contains("no model placed", cut.Find("[data-testid=node-group-summary-pc]").TextContent, StringComparison.Ordinal);
     }
 
@@ -333,8 +337,8 @@ public sealed class NodeSelectorTests
         var cut = ctx.Render<Dashboard>();
 
         Assert.NotNull(cut.Find("[data-testid=host-tiles-discrete]"));
-        Assert.NotNull(cut.Find("[data-testid=line-chart-gpu-0-memory-by-model]"));
-        Assert.NotNull(cut.Find("[data-testid=line-chart-gpu-1-memory-by-model]"));
+        Assert.NotNull(cut.Find("[data-testid=line-chart-gpu-0-memory]"));
+        Assert.NotNull(cut.Find("[data-testid=line-chart-gpu-1-memory]"));
         Assert.NotNull(cut.Find("[data-testid=line-chart-host-ram]"));
         Assert.Empty(cut.FindAll("[data-testid=line-chart-memory-by-model]"));
         Assert.Contains("Host RAM used", cut.Find("[data-testid=host-memory]").TextContent, StringComparison.Ordinal);
@@ -346,7 +350,7 @@ public sealed class NodeSelectorTests
         // The unified DGX keeps the single-pool charts.
         cut.Find("[data-testid=node-option-dgx]").Click();
         cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=line-chart-memory-by-model]")));
-        Assert.Empty(cut.FindAll("[data-testid=line-chart-gpu-0-memory-by-model]"));
+        Assert.Empty(cut.FindAll("[data-testid=line-chart-gpu-0-memory]"));
     }
 
     [Fact]

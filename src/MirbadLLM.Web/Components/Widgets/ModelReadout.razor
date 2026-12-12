@@ -221,9 +221,9 @@
         value is double v && double.IsFinite(v) ? v.ToString("0.#", CultureInfo.InvariantCulture) + " %" : NotReported;
 
     private static string Latency(LatencyStats? stats) =>
-        stats is null ? "— / —" : string.Create(CultureInfo.InvariantCulture, $"{stats.P50 * 1000:0} / {stats.P95 * 1000:0} ms");
+        stats is null ? "not measured" : string.Create(CultureInfo.InvariantCulture, $"{stats.P50 * 1000:0} / {stats.P95 * 1000:0} ms");
 
     private static string Finished(ModelKpis kpis) => kpis.FinishedByReasonPerMinute.Count == 0
-        ? UiFormat.Missing
+        ? NotReported
         : string.Join(" · ", kpis.FinishedByReasonPerMinute.Select(r => $"{r.Key} {(double.IsFinite(r.Value) ? r.Value.ToString("0.#", CultureInfo.InvariantCulture) : UiFormat.Missing)}")) + " /min";
 }

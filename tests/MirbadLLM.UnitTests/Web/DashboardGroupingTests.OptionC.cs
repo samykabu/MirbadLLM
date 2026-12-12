@@ -653,6 +653,23 @@ public sealed partial class DashboardGroupingTests
         Assert.Empty(cut.FindAll("[data-testid=overview-loading]"));
     }
 
+    // ---------- what the tour and the one-time tip point at (BUILD-PHASE1, contracts) ----------
+
+    [Fact]
+    public void TheTourAndTheTip_FindTheirAnchorsOnThePage()
+    {
+        var runtime = new FakeModelRuntime();
+        runtime.SetStatus(new("qwen", ModelState.Ready));
+        using var ctx = Context([Model("qwen", "dgx")], runtime, new FakeNodeStatusCache(Dgx()), new ListOnlyNodeRegistry(Record("dgx", "DGX Spark")), new NodeMetricsHistory());
+
+        var cut = ctx.Render<Dashboard>();
+
+        Assert.NotNull(cut.Find("[data-testid=window-selector][data-tip=overview]"));
+        Assert.NotNull(cut.Find("[data-testid=add-model][data-tour=add-model]"));
+        Assert.NotNull(cut.Find("[data-testid=service-level][data-tour=overview-service-level]"));
+        Assert.NotNull(cut.Find("[data-testid=node-group-dgx] [data-tour=overview-headroom] [data-testid$=memory-bar]"));
+    }
+
     private sealed class WaitingProbe(Task<MemorySnapshot> answer) : IMemoryProbe
     {
         public Task<MemorySnapshot> GetAsync(CancellationToken ct = default) => answer.WaitAsync(ct);

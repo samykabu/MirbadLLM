@@ -94,7 +94,16 @@
                             }
                             <span class="c-sub">@TempPower(line)</span>
                         </td>
-                        <td class="c-r c-p2" data-testid="@($"node-peak-{key}")">@UiFormat.Decimal1(line.PeakUsedGiB)</td>
+                        <td class="c-r c-p2" data-testid="@($"node-peak-{key}")">
+                            @if (UiFormat.HasValue(line.PeakUsedGiB))
+                            {
+                                @UiFormat.Decimal1(line.PeakUsedGiB)
+                            }
+                            else
+                            {
+                                <span class="c-muted">@UiFormat.Missing</span><span class="c-sub">no samples</span>
+                            }
+                        </td>
                         <td class="c-r c-p2" data-testid="@($"node-disk-{key}")">
                             @if (line.DiskTotalBytes is > 0 && line.DiskFreeBytes is { } free)
                             {
@@ -102,7 +111,7 @@
                             }
                             else
                             {
-                                <span class="c-muted">@UiFormat.Missing</span>
+                                <span class="c-muted">@UiFormat.Missing</span><span class="c-sub">not reported</span>
                             }
                         </td>
                     </tr>

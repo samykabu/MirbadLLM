@@ -130,14 +130,14 @@ public sealed class MonitoringTests
 
         Assert.Contains("—", cut.Find("[data-testid=host-gpu-util]").TextContent);
         Assert.Contains("38", cut.Find("[data-testid=host-memory]").TextContent);
-        Assert.Equal("—", cut.Find("[data-testid=model-ttft-model-a]").TextContent.Trim());
+        // A dash never stands alone (missed.md 20): the cell says why there is no figure.
+        Assert.Equal("—not measured", cut.Find("[data-testid=model-ttft-model-a]").TextContent.Trim());
         Assert.Contains("none routed yet", cut.Find("[data-testid=model-req-model-a]").TextContent, StringComparison.Ordinal);
 
         cut.Find("[data-testid=model-row-open-model-a]").Click();
 
         var ttft = cut.Find("[data-testid=kpi-ttft-model-a]");
-        Assert.Contains("—", ttft.TextContent);
-        Assert.DoesNotContain("NaN", ttft.TextContent);
+        Assert.Equal("not measured", ttft.TextContent);
 
         // Spec-decode acceptance is null -> the whole row is hidden, not shown as "—".
         Assert.Empty(cut.FindAll("[data-testid=kpi-spec-decode-model-a]"));
@@ -473,7 +473,7 @@ public sealed class MonitoringTests
         {
             Assert.Equal("true", cut.Find("[data-testid=window-5]").GetAttribute("aria-pressed"));
             Assert.Equal("false", cut.Find("[data-testid=window-15]").GetAttribute("aria-pressed"));
-            Assert.Contains("Last 5 min", cut.Markup, StringComparison.Ordinal);
+            Assert.EndsWith("last 5 min", cut.Find("[data-testid=node-groups] .c-note").TextContent, StringComparison.Ordinal); // the host's history
             // The KPI strip and the leaderboard follow the window too.
             Assert.Equal("Figures for this host, last 5 min", cut.Find("[data-testid=kpi-strip] section").GetAttribute("aria-label"));
             Assert.Contains("last 5 min", cut.Find("[data-testid=model-table] .c-note").TextContent, StringComparison.Ordinal);

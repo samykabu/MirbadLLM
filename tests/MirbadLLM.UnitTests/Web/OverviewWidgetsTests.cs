@@ -326,6 +326,9 @@ public sealed class OverviewWidgetsTests
         Assert.Contains("97 % left", cut.Find("[data-testid=stamina-embed-small]").TextContent, StringComparison.Ordinal); // 30 ms against 1 s
         Assert.Equal("12 / 30 ms", cut.Find("[data-testid=kpi-ttft-embed-small]").TextContent);
         Assert.Equal("stop 13 · length 1 /min", cut.Find("[data-testid=kpi-finish-embed-small]").TextContent);
+        // A latency the engine did not measure is said in words, never as a pair of dashes (missed.md 20).
+        Assert.Equal(3, cut.FindAll("dd").Count(d => d.TextContent == "not measured")); // inter-token, end to end, queue
+        Assert.DoesNotContain("— / —", cut.Markup, StringComparison.Ordinal);
         // 60 of 1,000 failed since the master started: said with the mark it crossed and the way to the logs.
         var errors = cut.Find("[data-testid=readout-errors]");
         Assert.Contains("6.0 % of its requests failed since the master started", errors.TextContent, StringComparison.Ordinal);

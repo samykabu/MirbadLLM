@@ -105,9 +105,9 @@ public sealed partial class DashboardGroupingTests
         Assert.Contains("Downloading org/Qwen3-Coder · 50% · 2.0 MiB/s", download.TextContent, StringComparison.Ordinal);
         Assert.Equal("nodes/dgx", download.GetAttribute("href"));
         // The PC reports no disk and its downloads cannot be read here: a dash, and the words for it.
-        Assert.Equal("—", cut.Find("[data-testid=node-disk-pc]").TextContent.Trim());
+        Assert.Equal("—not reported", cut.Find("[data-testid=node-disk-pc]").TextContent.Trim());
         Assert.Equal("downloads not read", cut.Find("[data-testid=node-downloads-pc]").TextContent);
-        Assert.Equal("—", cut.Find("[data-testid=node-peak-pc]").TextContent.Trim());
+        Assert.Equal("—no samples", cut.Find("[data-testid=node-peak-pc]").TextContent.Trim());
     }
 
     [Fact]
