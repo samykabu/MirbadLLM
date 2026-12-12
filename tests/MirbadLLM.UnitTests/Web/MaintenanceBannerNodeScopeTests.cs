@@ -46,6 +46,11 @@ public sealed class MaintenanceBannerNodeScopeTests
         Assert.Equal(ObjectLinks.Node("dgx"), cut.Find("a[data-testid=maintenance-node]").GetAttribute("href"));
         Assert.Contains(banner.QuerySelectorAll("a"), a => a.TextContent == "qwen" && a.GetAttribute("href") == ObjectLinks.Model("qwen"));
         Assert.Equal("Still serving on dgx: ss-qwen3-embedding-4b.", cut.Find("[data-testid=maintenance-exempt]").TextContent);
+        // The whole sentence as the browser shows it (Razor drops line breaks around code blocks, so the spaces count).
+        Assert.Equal(
+            $"dgx paused for benchmarking: about 5 min left. MirbadLLM is running a benchmark on qwen on dgx; its models are paused until about {banner.QuerySelector("time")!.TextContent} " +
+            "and their clients get 503 with a Retry-After. Still serving on dgx: ss-qwen3-embedding-4b. Models on other nodes keep serving.",
+            System.Text.RegularExpressions.Regex.Replace(banner.QuerySelector(":scope > span")!.TextContent, @"\s+", " ").Trim());
     }
 
     [Fact]

@@ -101,7 +101,9 @@ public sealed partial class SystemMessagesTests
         Assert.False(banner.HasAttribute("data-needs-action"));
         Assert.Equal("tuning", banner.GetAttribute("data-kind"));
         Assert.Equal("API paused for tuning: about 5 min left.", banner.QuerySelector("b")!.TextContent);
-        Assert.Contains("Clients get 503 with a Retry-After.", banner.TextContent, StringComparison.Ordinal);
+        Assert.Equal(
+            $"API paused for tuning: about 5 min left. MirbadLLM is running a tuning run on qwen; the API is paused until about {banner.QuerySelector("time")!.TextContent}. Clients get 503 with a Retry-After.",
+            Squash(banner.QuerySelector(":scope > span")!.TextContent));
         var stop = cut.Find("[data-testid=maintenance-stop]");
         Assert.Equal(("Stop tuning…", "dialog"), (stop.TextContent.Trim(), stop.GetAttribute("aria-haspopup")));
         Assert.Equal("false", cut.Find("[data-testid=maintenance-stop-dialog]").GetAttribute("data-open"));
@@ -172,10 +174,13 @@ public sealed partial class SystemMessagesTests
 
         var banner = cut.Find("[data-testid=maintenance-banner]");
         Assert.Equal("restoration", banner.GetAttribute("data-kind"));
+        // The text as the browser shows it: Razor drops line breaks around code blocks, so the spaces are checked too.
+        Assert.Equal(
+            "dgx: a benchmark job has not restored its models yet. fake-coder, fake-chat are paused until the job has put back what dgx served. " +
+            "Clients of a paused model get 503 with a Retry-After. Models on other nodes keep serving. " +
+            "The job's page shows the restoration and has Retry serving restoration when it reads Recovery required.",
+            Squash(banner.QuerySelector(":scope > span")!.TextContent));
         string text = Squash(banner.TextContent);
-        Assert.StartsWith("dgx: a benchmark job has not restored its models yet.", text, StringComparison.Ordinal);
-        Assert.Contains("fake-coder, fake-chat are paused until the job has put back what dgx served; their clients get 503 with a Retry-After.", text, StringComparison.Ordinal);
-        Assert.Contains("has Retry serving restoration when it reads Recovery required.", text, StringComparison.Ordinal);
         Assert.DoesNotContain("serving restoration;", text, StringComparison.Ordinal);
         Assert.DoesNotContain("running a benchmark", text, StringComparison.Ordinal);
         Assert.DoesNotContain(" left", text, StringComparison.Ordinal); // its end is not an estimate of anything

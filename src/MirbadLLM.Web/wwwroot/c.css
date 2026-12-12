@@ -639,6 +639,8 @@ dialog.c-dlg::backdrop { background: var(--ss-overlay); }
 /* A banner is one row: the icon and the buttons keep their size, and the sentence between them wraps. */
 .c-banner > .icon { flex: none; }
 .c-banner > span { min-width: 0; }
+/* On a phone the sentence stays beside the icon and the buttons go under it. */
+@media (max-width: 640px) { .c-banner > span { flex: 1 1 0; } .c-banner > .c-btns { flex: 1 0 100%; } }
 /* Above the page a banner runs the full width of the window. A box (What's new; a one-time tip and the tour's
    waiting note, which js/tour.js puts in the tip slot) keeps the side room of the page under it: that of app.css's ".main"
    above a page that is not rebuilt, the rebuilt page's own above a rebuilt one. A dialog a notice
