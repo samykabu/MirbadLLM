@@ -388,7 +388,11 @@ def check_keys(run, model_id):
             run.press(letter, wait=600)
             s = run.state()
             if off:
-                run.ok("keys", f"{letter} moves to the page's own button when it is off", page.evaluate(f"document.activeElement.getAttribute('data-shortcut')") == kind, str(s))
+                # A button that is off takes no focus: the key shows it and moves to the reason written beside it.
+                shown = page.evaluate("""k => { const b = document.querySelector('[data-shortcut="' + k + '"]'); const r = b.getBoundingClientRect();
+                    const why = document.getElementById(b.getAttribute('aria-describedby') || '');
+                    return {inView: r.top >= 0 && r.bottom <= innerHeight, onReason: !!why && document.activeElement === why, reason: why ? why.textContent.trim().slice(0, 60) : null}; }""", kind)
+                run.ok("keys", f"{letter} shows the page's own button when it is off and moves to its reason", shown["inView"] and shown["onReason"], str(shown))
             else:
                 run.ok("keys", f"{letter} presses the page's own button, which asks first", s["dialog"] and page.url.endswith(f"/{kind}"), str(s))
                 run.press("Escape")
