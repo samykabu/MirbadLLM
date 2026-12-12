@@ -1,7 +1,11 @@
 {
   "_": "Routes of the demo image (deploy/demo: nodes demo-dgx and demo-pc, models fake-chat-large, fake-coder, fake-chat-small, fake-assistant). 'rebuilt' are checked in full by check.py and contrast.py and fail the run; 'others' are only counted. A phase moves a route to 'rebuilt' when it rebuilds the page.",
   "rebuilt": [
-    "/dev/kit"
+    "/dev/kit",
+    "/login",
+    "/profile",
+    "/not-found",
+    "/Error"
   ],
   "others": [
     "/",
@@ -30,9 +34,6 @@
     "/access/keys",
     "/access/tokens",
     "/access/mcp",
-    "/profile",
-    "/releases",
-    "/login",
-    "/not-found"
+    "/releases"
   ]
 }

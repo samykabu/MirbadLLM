@@ -24,6 +24,14 @@ starts the new one on `http://127.0.0.1:8090` and waits until it is healthy. The
 development PC. `--stop` (`-Stop`) stops it. A container on the port that is not a MirbadLLM preview is left
 running and the script stops with a message; set `PORT` (`-Port`) to use another port.
 
+The demo has no admin password, so Sign in, Admin profile's password form and Sign out cannot be used in it. To see
+them, start the image that `preview.sh` built with admin login on:
+
+    tools/ui-check/preview-signin.sh   # same PORT, NAME and IMAGE as preview.sh; prints the password
+
+It seeds the fake fleet as usual, then restarts the master with `MirbadLLM__AdminPassword` set. Run `check.py` and
+`contrast.py` against the ordinary preview: with login on they are sent to Sign in.
+
 ## Run the checks
 
     python tools/ui-check/check.py        # layout, clipping, dead controls, script errors
