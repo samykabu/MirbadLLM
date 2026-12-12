@@ -14,3 +14,12 @@
 @media (max-width: 760px) {
     .c-whatsnew-groups { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* A line of the notes can be a paragraph: the notice shows its first three rows, and Releases the whole of it. */
+.c-whatsnew-line {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    overflow: hidden;
+}
