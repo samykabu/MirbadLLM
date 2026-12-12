@@ -33,15 +33,17 @@ let focusInNotices = null;
 document.addEventListener("focusin", (event) => {
     focusInNotices = event.target instanceof Element && event.target.closest(".c-notices") ? event.target : null;
 });
+// A dialog that closes counts too: its opener can be gone with the banner (a takeover that is done), and the focus
+// is then left on nothing.
 new MutationObserver(() => {
-    if (focusInNotices && !focusInNotices.isConnected) {
+    if (focusInNotices && (!focusInNotices.isConnected || focusInNotices.closest("dialog:not([open])"))) {
         focusInNotices = null;
         const main = document.getElementById("main");
         if (main && (!document.activeElement || document.activeElement === document.body)) {
             main.focus({ preventScroll: true });
         }
     }
-}).observe(document.body, { childList: true, subtree: true });
+}).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["open"] });
 
 // Got it, after Help opened the notice: the focus goes back to the Help button.
 export function backToHelp() {
