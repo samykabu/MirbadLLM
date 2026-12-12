@@ -26,6 +26,23 @@ export function stop(id) {
     }
 }
 
+// Every notice above the page (".c-notices": the banners, this notice, a tip): when one goes away (Dismiss, Got it, a
+// job that stopped, a takeover that is done) it takes the button that had the focus with it, and the browser would
+// start the next Tab at the top bar. The page takes the focus instead, so the keyboard stays where the operator was.
+let focusInNotices = null;
+document.addEventListener("focusin", (event) => {
+    focusInNotices = event.target instanceof Element && event.target.closest(".c-notices") ? event.target : null;
+});
+new MutationObserver(() => {
+    if (focusInNotices && !focusInNotices.isConnected) {
+        focusInNotices = null;
+        const main = document.getElementById("main");
+        if (main && (!document.activeElement || document.activeElement === document.body)) {
+            main.focus({ preventScroll: true });
+        }
+    }
+}).observe(document.body, { childList: true, subtree: true });
+
 // Got it, after Help opened the notice: the focus goes back to the Help button.
 export function backToHelp() {
     const help = document.querySelector("[data-testid=help-toggle]");

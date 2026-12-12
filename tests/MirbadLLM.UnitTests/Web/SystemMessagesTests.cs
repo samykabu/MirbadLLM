@@ -294,6 +294,9 @@ public sealed partial class SystemMessagesTests
         Assert.Single(js.Invocations, i => i.Identifier == "listen");
         Assert.Contains("event.target.closest(\"[data-whatsnew-open]\")", RepoFile("src/MirbadLLM.Web/Components/Layout/WhatsNew.razor.js"), StringComparison.Ordinal);
         Assert.Contains("dotnet.invokeMethodAsync(\"ShowAgainAsync\")", RepoFile("src/MirbadLLM.Web/Components/Layout/WhatsNew.razor.js"), StringComparison.Ordinal);
+        // The same script keeps the keyboard on the page when a notice above it goes away with the focused button
+        // (seen in the browser; a script, so only its presence is checked here).
+        Assert.Contains("main.focus({ preventScroll: true });", RepoFile("src/MirbadLLM.Web/Components/Layout/WhatsNew.razor.js"), StringComparison.Ordinal);
 
         cut.Find("[data-testid=whats-new-dismiss]").Click();
 
