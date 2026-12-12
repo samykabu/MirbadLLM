@@ -12,3 +12,5 @@
    reason under it. The pair is drawn by a child component, hence ::deep. */
 .c-lg-form ::deep .c-btn { align-self: stretch; justify-content: center; }
 .c-lg-form ::deep .c-off-pair { flex-direction: column-reverse; align-items: stretch; gap: 6px; }
+/* The time left of a pause: the number and its unit stay on one line. */
+.c-lg [data-countdown] { white-space: nowrap; }

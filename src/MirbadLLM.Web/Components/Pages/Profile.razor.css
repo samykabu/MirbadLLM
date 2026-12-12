@@ -1,2 +1,4 @@
 /* Admin profile (layout only; the design's local rule, prefixed). */
 .c-pf-form { display: flex; flex-direction: column; gap: 10px; }
+/* The time left of a pause: the number and its unit stay on one line. */
+.c-pf-form [data-countdown] { white-space: nowrap; }

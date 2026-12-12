@@ -1,9 +1,12 @@
 using System.Net;
 using Bunit;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using MirbadLLM.Core;
 using MirbadLLM.UnitTests.Auth;
@@ -195,6 +198,47 @@ public sealed class AuthPagesTests
         Assert.True(cut.Find("[data-testid=error-way-find]").HasAttribute("data-find-open"));
     }
 
+    // A request that fails after the app's own pipeline found no endpoint for it: what a page that throws looks like to
+    // the exception handler, without adding a failing page to the product.
+    private sealed class FailingAddress : IStartupFilter
+    {
+        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+        {
+            next(app);
+            app.Use((http, following) => http.Request.Path.StartsWithSegments("/fails", StringComparison.Ordinal)
+                ? throw new InvalidOperationException("The page failed.")
+                : following(http));
+        };
+    }
+
+    [Fact]
+    public async Task Error_InTheRealApp_AnswersAFailedRequest_WithItsAddress_AndTheWaysOut()
+    {
+        // Outside Development, where Program.cs hands a failed request to this page.
+        using var factory = new AuthWebFactory { AdminPassword = null };
+        using var client = factory.WithWebHostBuilder(b => b.UseEnvironment("Production")
+            .ConfigureTestServices(services => services.AddSingleton<IStartupFilter>(new FailingAddress()))).CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/fails/%3Cb%3Ehere?lines=200");
+        request.Headers.Referrer = new Uri(client.BaseAddress!, "/models");
+
+        using var response = await client.SendAsync(request, Ct);
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        string html = await response.Content.ReadAsStringAsync(Ct);
+        Assert.Contains("Something went wrong", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("The page failed.", html, StringComparison.Ordinal); // the cause stays in the log
+        var cut = new BunitContext().Render(builder => builder.AddMarkupContent(0, html));
+        Assert.Equal("/fails/<b>here?lines=200", cut.Find("[data-testid=error-address]").TextContent);
+        Assert.Empty(cut.FindAll("[data-testid=error-address] b"));
+        Assert.Equal(cut.Find("[data-testid=error-request-id]").TextContent, cut.Find("[data-testid=error-copy]").GetAttribute("data-copy"));
+        Assert.Equal("/fails/<b>here?lines=200", cut.Find("[data-testid=error-reload]").GetAttribute("href"));
+        Assert.Equal("/models", cut.Find("[data-testid=error-way-back]").GetAttribute("href"));
+        Assert.True(cut.Find("[data-testid=error-way-activity]").HasAttribute("data-activity-open"));
+        Assert.True(cut.Find("[data-testid=error-way-find]").HasAttribute("data-find-open"));
+        // The top bar only: the menu works, and there is no second bar for a page outside the menu.
+        Assert.NotEmpty(cut.FindAll("[data-testid=activity-button]"));
+    }
+
     [Theory]
     [InlineData("https://evil.example/models")]
     [InlineData("http://console.lan:9999/models")]
@@ -267,10 +311,10 @@ public sealed class AuthPagesTests
         cut.WaitForAssertion(() => Assert.Contains("No model is called coder-31b.", cut.Find("[data-testid=not-found-text]").TextContent, StringComparison.Ordinal));
         var closest = cut.FindAll("[data-testid=not-found-closest] li");
         var first = closest[0];
-        Assert.Equal("coder-30b", first.QuerySelector(".c-t a")!.TextContent);
+        Assert.Equal("example-coder-30b", first.QuerySelector(".c-t a")!.TextContent);
         Assert.Equal(ObjectLinks.Model("coder-30b"), first.QuerySelector(".c-t a")!.GetAttribute("href"));
-        Assert.Contains("Ready", first.QuerySelector("small")!.TextContent, StringComparison.Ordinal);
-        Assert.Equal("Open coder-30b", first.QuerySelector("a.c-btn")!.GetAttribute("aria-label"));
+        Assert.StartsWith("coder-30b · Ready · node-a", first.QuerySelector("small")!.TextContent, StringComparison.Ordinal);
+        Assert.Equal("Open example-coder-30b", first.QuerySelector("a.c-btn")!.GetAttribute("aria-label"));
         Assert.DoesNotContain(closest, li => li.TextContent.Contains("embed-small", StringComparison.Ordinal));
     }
 
@@ -375,6 +419,8 @@ public sealed class AuthPagesTests
         string[] names = ["coder-30b", "coder-31b", "coder-32b", "coder-33b", "vision-12b"];
 
         Assert.Empty(Closest.To("zzzz-qqqq", names, n => n));
+        // Half of the letter pairs in common is a shared prefix, not a close name.
+        Assert.Empty(Closest.To("fake-codr", ["fake-chat-large"], n => n));
         Assert.Empty(Closest.To("", names, n => n));
         Assert.Equal(3, Closest.To("coder-3b", names, n => n).Count);
     }

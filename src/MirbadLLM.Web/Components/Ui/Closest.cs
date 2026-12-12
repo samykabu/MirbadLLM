@@ -7,7 +7,7 @@ namespace MirbadLLM.Web.Components.Ui;
 /// </summary>
 public static class Closest
 {
-    /// <summary>The closest candidates first, at most <paramref name="take"/>, and none that shares less than half of the pairs.</summary>
+    /// <summary>The closest candidates first, at most <paramref name="take"/>, and only those that share more than half of the pairs.</summary>
     /// <param name="wanted">The name or address that was not found.</param>
     /// <param name="candidates">What exists.</param>
     /// <param name="words">Everything a candidate is known by (its id, its name, its address), in one string.</param>
@@ -25,7 +25,7 @@ public static class Closest
 
         return [.. candidates
             .Select(c => (Item: c, Share: (double)pairs.Count(Pairs(words(c)).Contains) / pairs.Count))
-            .Where(x => x.Share >= 0.5)
+            .Where(x => x.Share > 0.5)
             .OrderByDescending(x => x.Share)
             .Take(take)
             .Select(x => x.Item)];

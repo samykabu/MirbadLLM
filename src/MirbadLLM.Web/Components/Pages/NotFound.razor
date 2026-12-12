@@ -189,7 +189,9 @@
             var state = snapshot.Statuses?.GetValueOrDefault(m.Id)?.State;
             var word = state is { } known ? StateBadge.ModelWord(known) : new StateBadge.StatusWord("unknown", "State not reported", "state-stopped", Tone.Idle);
             string where = m.Placement?.NodeId is { Length: > 0 } node ? $" · {NodeName(node)}" : "";
-            return new Near(word.Icon, CClass.ToneClass(word.Tone), m.Id, $"{word.Label}{where} · {LlamaCppEditing.RuntimeName(m.Runtime)}", ObjectLinks.Model(m.Id));
+            // Listed by the name clients use, like everywhere else; the id (what the address holds) follows when it differs.
+            string id = string.Equals(m.Id, m.ServedName, StringComparison.Ordinal) ? "" : $"{m.Id} · ";
+            return new Near(word.Icon, CClass.ToneClass(word.Tone), m.ServedName, $"{id}{word.Label}{where} · {LlamaCppEditing.RuntimeName(m.Runtime)}", ObjectLinks.Model(m.Id));
         })];
     }
 
