@@ -1,0 +1,26 @@
+{
+  "//": "The node demo-lab of the demo's 'attention' states (deploy/demo/demo.sh, DEMO_STATES): a fake node whose models take an hour to load, so one stays Starting. Its model ports begin at 18102, inside demo-dgx's range, on purpose: the model it loads holds the port demo-dgx gives its next model, whose start then fails. The script also starts the nodes demo-old and demo-away from this file, with their own id, port and state folder. Not a template for a real node.",
+  "Agent": {
+    "NodeId": "demo-lab",
+    "StateDirectory": "/tmp/mirbadllm-demo/demo-lab/state",
+    "ListenAddress": "127.0.0.1",
+    "Port": 9445,
+    "ModelsRoot": "/tmp/mirbadllm-demo/demo-lab/models",
+    "ModelsHostPath": "/tmp/mirbadllm-demo/demo-lab/models",
+    "CacheRoot": "/tmp/mirbadllm-demo/demo-lab/cache",
+    "CacheHostPath": "/tmp/mirbadllm-demo/demo-lab/cache",
+    "UseContainerNetwork": false,
+    "DockerStartupTimeout": "00:00:05",
+    "HostdSocket": "/tmp/mirbadllm-demo/demo-lab/no-hostd.sock",
+    "HostdExpected": false,
+    "ManageSystemdUnits": false,
+    "ManageContainers": false,
+    "ManageBackupMount": false,
+    "AllowTagPulls": true,
+    "PortRangeStart": 18102,
+    "PortRangeEnd": 18102,
+    "ShutdownTimeout": "00:00:10"
+  },
+  "DevFakeRuntime": { "Enabled": true, "Memory": "unified:64", "StartDelay": "01:00:00", "TokenDelay": "00:00:00.02" },
+  "Logging": { "LogLevel": { "Default": "Information", "Microsoft.AspNetCore": "Warning", "System.Net.Http.HttpClient": "Warning" } }
+}
