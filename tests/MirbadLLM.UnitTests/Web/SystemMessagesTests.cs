@@ -260,7 +260,7 @@ public sealed partial class SystemMessagesTests
         Squash(cut.Find($"[data-testid=whats-new-notes-{group}] > b").TextContent);
 
     [Fact]
-    public void AfterAnUpdate_WhatsNewHoldsSixLinesInTotal_TheNewestOfEachGroup_AndEachGroupSaysNOfM()
+    public void AfterAnUpdate_WhatsNewHoldsTheSixNewestLinesAcrossGroups_AndEachGroupSaysNOfM()
     {
         using var ctx = new BunitContext();
         var (cut, _) = WhatsNewWith(ctx, Notes(), Seen);
@@ -269,16 +269,16 @@ public sealed partial class SystemMessagesTests
         Assert.Equal(["c-ui", "c-callout", "c-callout--info", "c-whatsnew"], notice.ClassList);
         Assert.Equal("status", notice.GetAttribute("role"));
         Assert.StartsWith("MirbadLLM was updated to", Squash(cut.Find("#whats-new-title").TextContent), StringComparison.Ordinal);
-        Assert.Equal("· 11 changes since this browser last saw it. 6 are below, the newest of each kind; the full list is on Releases.",
+        Assert.Equal("· 11 changes since this browser last saw it. 6 are below, the newest first; the full list is on Releases.",
             cut.Find("[data-testid=whats-new-summary]").TextContent);
 
-        // The groups take a line in turn, each its newest first: the newest change has the most lines of one kind
-        // in real notes, and would otherwise fill the notice alone.
+        // Owner's decision, 12 Dec 2026: the six newest lines, change by change, whatever their group. #13 gives
+        // a1, a2 and f1, #12 gives a3, c1 and c2, and #11 is not reached.
         Assert.Equal(WhatsNew.LineLimit, cut.FindAll("[data-testid=whats-new-notes] li").Count);
-        Assert.Equal("Added · 2 of 3", Head(cut, "added"));
-        Assert.Equal(["#13 a1", "#13 a2"], Lines(cut, "added"));
-        Assert.Equal("Fixed · 2 of 3", Head(cut, "fixed"));
-        Assert.Equal(["#13 f1", "#11 f2"], Lines(cut, "fixed"));
+        Assert.Equal("Added · 3 of 3", Head(cut, "added"));
+        Assert.Equal(["#13 a1", "#13 a2", "#12 a3"], Lines(cut, "added"));
+        Assert.Equal("Fixed · 1 of 3", Head(cut, "fixed"));
+        Assert.Equal(["#13 f1"], Lines(cut, "fixed"));
         Assert.Equal("Changed · 2 of 5", Head(cut, "changed"));
         Assert.Equal(["#12 c1", "#12 c2"], Lines(cut, "changed"));
         Assert.DoesNotContain("old", notice.TextContent, StringComparison.Ordinal); // the build the browser saw is not news
@@ -288,7 +288,7 @@ public sealed partial class SystemMessagesTests
     }
 
     [Fact]
-    public void AGroupWithFewLinesLeavesItsTurnsToTheOthers_AndAShortListIsShownWhole()
+    public void AGroupWhoseLinesAreNotAmongTheNewestStillSaysItsCount_AndAShortListIsShownWhole()
     {
         using var ctx = new BunitContext();
         var notes = new ReleaseNotes(
@@ -298,8 +298,9 @@ public sealed partial class SystemMessagesTests
         ]);
         var (cut, _) = WhatsNewWith(ctx, notes, Seen);
 
-        Assert.Equal("Added · 5 of 7", Head(cut, "added"));
-        Assert.Equal("Fixed · 1 of 1", Head(cut, "fixed"));
+        Assert.Equal("Added · 6 of 7", Head(cut, "added"));
+        Assert.Equal("Fixed · 0 of 1", Head(cut, "fixed"));
+        Assert.Empty(Lines(cut, "fixed"));
         Assert.Empty(cut.FindAll("[data-testid=whats-new-notes-changed]")); // a group without lines is not drawn
         Assert.Equal(WhatsNew.LineLimit, cut.FindAll("[data-testid=whats-new-notes] li").Count);
 
@@ -361,9 +362,9 @@ public sealed partial class SystemMessagesTests
         await cut.InvokeAsync(() => cut.Instance.ShowAgainAsync());
 
         // The latest changes of this build: the notes hold twelve lines, the notice six of them.
-        Assert.Equal("· the latest 12 changes up to this build. 6 are below, the newest of each kind; the full list is on Releases.",
+        Assert.Equal("· the latest 12 changes up to this build. 6 are below, the newest first; the full list is on Releases.",
             cut.Find("[data-testid=whats-new-summary]").TextContent);
-        Assert.Equal("Added · 2 of 4", Head(cut, "added"));
+        Assert.Equal("Added · 3 of 4", Head(cut, "added"));
         Assert.Contains("not on a first visit, which only remembers the build", cut.Find("[data-testid=whats-new-how]").TextContent, StringComparison.Ordinal);
     }
 

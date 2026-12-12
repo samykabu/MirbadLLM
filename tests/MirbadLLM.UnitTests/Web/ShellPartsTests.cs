@@ -232,6 +232,14 @@ public sealed partial class ShellPartsTests
         Assert.Null(status.CountOf(NavMap.Evaluate, NavMap.Evaluate.Items.Single(i => i.Key == "run")));
         Assert.Equal("2 jobs running", (status with { RunningJobs = 2 }).CountOf(NavMap.Evaluate)!.Meaning);
 
+        // Owner's decision, 12 Dec 2026: a job that needs recovery counts on Evaluate, so the goals add up to Activity.
+        var job = new AttentionItem(AttentionKind.Job, "j1", "Benchmark job", "needs recovery", "jobs?job=j1");
+        var waiting = new ShellStatus { RunningJobs = 0, Fleet = FleetStatus.Empty with { Attention = [job] } };
+        Assert.Equal(new NavCount(1, Tone.Busy, "1 job needs recovery"), waiting.CountOf(NavMap.Evaluate));
+        Assert.Equal("2 jobs need recovery", (waiting with { Fleet = FleetStatus.Empty with { Attention = [job, job with { Id = "j2" }] } }).CountOf(NavMap.Evaluate)!.Meaning);
+        Assert.Equal(new NavCount(3, Tone.Busy, "2 jobs running, 1 needs recovery"), (waiting with { RunningJobs = 2 }).CountOf(NavMap.Evaluate));
+        Assert.Equal(waiting.CountOf(NavMap.Evaluate), waiting.CountOf(NavMap.Evaluate, NavMap.Evaluate.Items.Single(i => i.Key == "evidence")));
+
         // The Access goal has no count; its API keys page has a plain one.
         Assert.Null(status.CountOf(NavMap.Access));
         Assert.Equal(new NavCount(4, Tone.Idle, "4 active API keys"), status.CountOf(NavMap.Access, NavMap.Access.Items.Single(i => i.Key == "keys")));
