@@ -1,3 +1,98 @@
-@* Find (redesign changes.md shell item 8): a model, a node, a page or an action, opened with Ctrl K, with "/" on a
-   page that has no filter, and by any element that carries data-find-open. Placeholder written by the phase 1 spine
-   so the frame can name it; the panels-and-keys package builds it (it sets its own render mode in this file). *@
+@rendermode InteractiveServer
+@implements IAsyncDisposable
+@inject IServiceProvider ServiceProvider
+@inject NavigationManager Nav
+@using Microsoft.Extensions.Hosting
+@* Find (redesign changes.md shell item 8): a model, a node, a page or an action. It opens with Ctrl K from any page,
+   with "/" on a page that has no filter, and from any [data-find-open]. Typing filters, the arrow keys move, Enter
+   opens, Esc closes and focus returns to where it was: all of that happens in the browser (js/shell.js), so it is
+   instant and works before the circuit is up. This component keeps the lines current (FindIndex): every page of the
+   menu, the models with their state and node, the nodes, and the actions the product has a page for.
+   The input is a combobox that owns the list; the line the arrows are on is its aria-activedescendant. *@
+<div class="c-ui c-palette" id="find" role="dialog" aria-modal="true" aria-label="Find" data-find data-testid="find-palette">
+    <div class="c-box">
+        <input type="text" id="find-input" role="combobox" aria-expanded="true" aria-controls="find-list" aria-autocomplete="list"
+               aria-label="Find a model, node, page or action" placeholder="Type a model, node, page or action"
+               autocomplete="off" autocapitalize="off" spellcheck="false" data-find-input data-testid="find-input" />
+        <ul id="find-list" role="listbox" aria-label="Pages, models, nodes and actions" data-find-list data-testid="find-list">
+            @foreach (var group in _groups)
+            {
+                <li class="c-h" role="presentation" @key="@($"h-{group.Key}")" data-find-group="@group.Key">@group.Title</li>
+                @foreach (var item in group.Items)
+                {
+                    <li role="presentation" @key="item.Id" data-find-in="@group.Key">
+                        <a role="option" id="@($"find-{item.Id}")" href="@item.Href" tabindex="-1" aria-selected="false" data-find-words="@item.Words"
+                           data-testid="@($"find-{item.Id}")">@item.Label<span class="c-k">@item.Note</span></a>
+                    </li>
+                }
+            }
+        </ul>
+        <p class="c-find-none" role="status" data-find-none hidden data-testid="find-none">
+            Nothing matches <b data-find-typed></b>. Clear the text to see every page, model, node and action, or open
+            <a href="@ModelsHref">Models</a> or <a href="@NodesHref">Nodes</a>.
+        </p>
+        <div class="c-foot">
+            <span><kbd>↑</kbd> <kbd>↓</kbd> move</span><span><kbd>Enter</kbd> open</span><span><kbd>Esc</kbd> close</span>
+            <span class="c-find-hint">Ctrl K from any page</span>
+        </div>
+    </div>
+</div>
+
+@code {
+    private LiveDataService? _live;
+    private bool _ownsLive;
+    private IDisposable? _subscription;
+    private LiveSnapshot? _snapshot;
+    private FleetStatus _status = FleetStatus.Empty;
+    private IReadOnlyList<FindGroup> _groups = [];
+    private bool _development;
+
+    private static string ModelsHref => NavMap.Serve.Items.First(i => i.Key == "models").Href;
+
+    private static string NodesHref => NavMap.Operate.Items.First(i => i.Key == "nodes").Href;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _development = ServiceProvider.GetService<IHostEnvironment>()?.IsDevelopment() ?? false;
+        _live = LiveDataService.Resolve(ServiceProvider, out _ownsLive);
+        await ApplyAsync(await _live.GetAsync(LiveNeeds.Models | LiveNeeds.Statuses));
+        _subscription = _live.Subscribe(LiveNeeds.Models | LiveNeeds.Statuses, snapshot => InvokeAsync(async () =>
+        {
+            await ApplyAsync(snapshot);
+            StateHasChanged();
+        }));
+        Nav.LocationChanged += OnLocationChanged;
+    }
+
+    private async Task ApplyAsync(LiveSnapshot snapshot)
+    {
+        _snapshot = snapshot;
+        _status = await FleetStatus.ReadAsync(ServiceProvider, snapshot);
+        Rebuild();
+    }
+
+    private void Rebuild()
+    {
+        if (_snapshot is { } snapshot)
+        {
+            _groups = FindIndex.Build(_status, snapshot, NavMap.Find(Nav.Uri), _development);
+        }
+    }
+
+    // The layout keeps this component across pages, so the actions of "this model" follow the address.
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e) => _ = InvokeAsync(() =>
+    {
+        Rebuild();
+        StateHasChanged();
+    });
+
+    public async ValueTask DisposeAsync()
+    {
+        Nav.LocationChanged -= OnLocationChanged;
+        _subscription?.Dispose();
+        if (_ownsLive && _live is not null)
+        {
+            await _live.DisposeAsync();
+        }
+    }
+}

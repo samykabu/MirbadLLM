@@ -49,6 +49,18 @@ button inside a form, or one of the hooks of `wwwroot/js/shell.js`. The handler 
 on the element (`_blazorEvents_*`). That is an internal detail of the framework: if a framework update renames it,
 every button will read as dead and `blazorClick` in `check.py` is the one place to change.
 
+## The shell's keys
+
+    python tools/ui-check/keys.py --url http://127.0.0.1:8090
+
+`keys.py` drives the shell with the keyboard: the Activity panel, Find, every key of the shortcuts list, the tour and
+what `shell.js` did before the redesign that the pages still need (theme, skip link, row menus, stamps). It is the
+check of `wwwroot/js/shell.js` and `wwwroot/js/tour.js`, which no unit test can run. It reads the shortcuts list from
+the page and fails when a listed key has no check or does not do what the list says, so the list, the script and
+this check stay one. `--tour-steps N` says how many of the nine tour steps the build can show (a step whose element
+is not on the page is skipped); `--shots <dir>` saves each layer at 400, 1366 and 1920 px in both themes. It sends
+one chat message to a demo model, so run it against the preview only.
+
 ## Two more tools
 
     python tools/ui-check/measure.py                  # the built sample against the design
@@ -64,6 +76,20 @@ at the top says which selectors are compared.
 a screenshot and every element's computed styles, and compares two recordings. Styles and structure must be
 equal. Positions and pixels are reported and do not fail, because the demo's figures change every few seconds and
 a longer number moves its neighbours.
+
+`oldpages.py capture <dir> --root .page` records only the page body, keyed from that element. Use it when the change
+is the frame around the page (phase 1): the bodies must keep their classes and styles, while their place and width
+change.
+
+    python tools/ui-check/shellwidth.py                                    # the top bar, every 10 px from 360 to 1920
+    python tools/ui-check/shellwidth.py --routes all --widths 400,1366,1920 --no-stress
+
+`shellwidth.py` checks that the top bar gives up content before it scrolls: at every width nothing in the bar is cut
+or wraps, the five goals are on screen with a name, and the document is not wider than the window. It measures each
+width twice, as the page is and "stressed" with what a busy fleet adds (counts, a third chip, the Activity words),
+and prints the widths at which the bar changes what it shows. With `--routes all --widths ...` it is the check that
+no route is wider than its window because of the shell; a "wide" line says whether the widest element is in the
+shell or in the page.
 
 `prefix.py html <fragment>` turns a design fragment (`_src/pages/<name>.html`) into markup with the product's
 class names and `<Icon>` tags, as a starting point for a screen. `prefix.py css` documents how `wwwroot/c.css` was

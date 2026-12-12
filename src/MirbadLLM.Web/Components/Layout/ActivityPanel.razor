@@ -1,4 +1,184 @@
+@rendermode InteractiveServer
+@implements IAsyncDisposable
+@inject IServiceProvider ServiceProvider
 @* The Activity panel (redesign changes.md shell items 2 and 3; review SH-05): what needs the operator, each item with
-   its cause and its buttons, then what is running. Opened by ActivityButton, by the "." key and by any element that
-   carries data-activity-open. Placeholder written by the phase 1 spine so the frame can name it; the
-   panels-and-keys package builds it (it sets its own render mode in this file). *@
+   its cause and its buttons, then what is running and what finished today (ActivityFeed says which sources are read).
+   Opening and closing happen in the browser (js/shell.js): the Activity button, the "." key and any
+   [data-activity-open] open it; Esc, the Close button and a press outside (the scrim) close it; focus moves in and
+   returns to what opened it. This component only keeps the lists current, so its root attributes never change and
+   the open state set by the script survives every refresh.
+   It is mounted beside <main>, never inside the top bar: the bar's backdrop-filter would contain a fixed child. *@
+<div class="c-scrim" data-activity-scrim aria-hidden="true"></div>
+<aside class="c-ui c-drawer c-activity" id="activity" role="dialog" aria-modal="true" aria-labelledby="activity-title" aria-hidden="true"
+       tabindex="-1" data-activity data-testid="activity-panel">
+    <header>
+        <Icon Name="activity" />
+        <h2 id="activity-title">Activity</h2>
+        <span class="c-muted c-small">every page, live</span>
+        <button type="button" class="c-btn c-btn--ghost c-btn--icon" data-activity-close aria-label="Close Activity" title="Close (Esc)"
+                data-testid="activity-close">
+            <Icon Name="close" />
+        </button>
+    </header>
+    <div class="c-db">
+        @if (!_loaded)
+        {
+            <p class="c-muted c-small c-act-none" role="status" data-testid="activity-reading">Reading the fleet…</p>
+        }
+        else
+        {
+        <section class="c-act-sec" aria-labelledby="activity-needs" data-testid="activity-needs">
+            <h3 id="activity-needs"><Icon Name="warning" /> Needs you · @_feed.NeedsYou</h3>
+            @if (_feed.NeedsYou == 0)
+            {
+                <p class="c-muted c-small c-act-none">Nothing needs you.</p>
+            }
+            @foreach (var item in _feed.Status.Attention)
+            {
+                <div class="@(AttentionWords.ToneOf(item) == Tone.Failed ? "c-act-item c-bad" : "c-act-item c-warn")"
+                     @key="@($"{item.Kind}-{item.Id}")" data-testid="@($"activity-item-{item.Kind.ToString().ToLowerInvariant()}-{item.Id}")">
+                    <Icon Name="@AttentionWords.IconOf(item)" />
+                    <div>
+                        <div class="c-what">@AttentionWords.Sentence(item)</div>
+                        @if (!string.IsNullOrWhiteSpace(item.Detail))
+                        {
+                            <div class="c-why">@UiFormat.FailureSummary(item.Detail)</div>
+                        }
+                    </div>
+                    <div class="c-btns">
+                        @{ bool first = true; }
+                        @foreach (var action in AttentionWords.Actions(item))
+                        {
+                            <a class="@(first ? "c-btn c-btn--sm" : "c-btn c-btn--sm c-btn--ghost")" href="@action.Href">@action.Label</a>
+                            first = false;
+                        }
+                    </div>
+                </div>
+            }
+        </section>
+        <section class="c-act-sec" aria-labelledby="activity-running" data-testid="activity-running">
+            <h3 id="activity-running"><Icon Name="state-starting" /> Running · @_feed.Running.Count</h3>
+            @if (_feed.Running.Count == 0)
+            {
+                <p class="c-muted c-small c-act-none">Nothing is running.</p>
+            }
+            @foreach (var entry in _feed.Running)
+            {
+                @Entry(entry)
+            }
+        </section>
+        <section class="c-act-sec" aria-labelledby="activity-finished" data-testid="activity-finished">
+            <h3 id="activity-finished"><Icon Name="state-ready" /> Finished today</h3>
+            @if (_feed.Finished.Count == 0)
+            {
+                <p class="c-muted c-small c-act-none">Nothing finished today.</p>
+            }
+            @foreach (var entry in _feed.Finished)
+            {
+                @Entry(entry)
+            }
+        </section>
+        }
+    </div>
+</aside>
+
+@code {
+    private LiveDataService? _live;
+    private bool _ownsLive;
+    private IDisposable? _subscription;
+    private ActivityFeed _feed = ActivityFeed.Empty;
+    private bool _loaded;
+    private DateTimeOffset _now = DateTimeOffset.UtcNow;
+
+    private RenderFragment Entry(ActivityEntry entry) => @<div class="@($"c-act-item {ToneClass(entry.Tone)}")" @key="entry.Key" data-testid="@($"activity-entry-{entry.Key}")">
+        <Icon Name="@entry.Icon" />
+        <div>
+            <div class="c-what">
+                @entry.What
+                @if (entry.At is { } at)
+                {
+                    <text> at </text><time datetime="@UiFormat.IsoUtc(at)" data-fmt="hm">@UiFormat.ClockTimeUtc(at)</time>
+                }
+            </div>
+            @if (entry.Why is not null)
+            {
+                <div class="c-why">
+                    @entry.Why
+                    @if (entry.Until is { } until)
+                    {
+                        <text> until about </text><time datetime="@UiFormat.IsoUtc(until)" data-fmt="hm">@UiFormat.ClockTimeUtc(until)</time>
+                    }
+                </div>
+            }
+            @if (entry.Meta is not null)
+            {
+                <div class="c-meta">@entry.Meta</div>
+            }
+            @if (entry.Since is { } since)
+            {
+                <div class="c-meta c-num">@UiFormat.ElapsedClock(since, _now) elapsed</div>
+            }
+        </div>
+        @if (entry.Progress is { } progress)
+        {
+            int percent = (int)Math.Round(progress * 100);
+            <div class="c-progress" role="progressbar" aria-label="@entry.What" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@percent">
+                <i style="@($"width:{percent}%")"></i>
+            </div>
+        }
+        @if (entry.Actions.Count > 0)
+        {
+            <div class="c-btns">
+                @foreach (var action in entry.Actions)
+                {
+                    <a class="c-btn c-btn--sm" href="@action.Href">@action.Label</a>
+                }
+            </div>
+        }
+    </div>;
+
+    private static string ToneClass(ActivityTone tone) => tone switch
+    {
+        ActivityTone.Bad => "c-bad",
+        ActivityTone.Warn => "c-warn",
+        ActivityTone.Ok => "c-ok",
+        _ => "c-run",
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        _live = LiveDataService.Resolve(ServiceProvider, out _ownsLive);
+        await ApplyAsync(await _live.GetAsync(LiveNeeds.Models | LiveNeeds.Statuses));
+        _subscription = _live.Subscribe(LiveNeeds.Models | LiveNeeds.Statuses,
+            snapshot => InvokeAsync(async () =>
+            {
+                await ApplyAsync(snapshot);
+                StateHasChanged();
+            }),
+            now => InvokeAsync(() =>
+            {
+                // The clock of a model that is starting moves every second; nothing else needs the tick.
+                _now = now;
+                if (_feed.Running.Any(e => e.Since is not null))
+                {
+                    StateHasChanged();
+                }
+            }));
+    }
+
+    private async Task ApplyAsync(LiveSnapshot snapshot)
+    {
+        _feed = await ActivityFeed.ReadAsync(ServiceProvider, snapshot);
+        _loaded = true;
+        _now = (ServiceProvider.GetService<TimeProvider>() ?? TimeProvider.System).GetUtcNow();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _subscription?.Dispose();
+        if (_ownsLive && _live is not null)
+        {
+            await _live.DisposeAsync();
+        }
+    }
+}
