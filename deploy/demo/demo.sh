@@ -164,7 +164,6 @@ add_model() { wait_until 120 "node $2 to accept $1" http POST /api/models "$(def
 start_model() { wait_until 120 "a start of $1" http POST "/api/models/$1/start"; }
 
 model_is() { [[ "$(http GET /api/status)" == *"\"id\":\"$1\",\"state\":\"$2\""* ]]; } # <id> <state>
-node_is() { [[ "$(http GET "/api/nodes/$1")" == *"\"state\":\"$2\",\"draining\""* ]]; } # <id> <state>
 
 if has recovery; then
   step "Starting the master alone, in recovery mode (DEMO_STATES=recovery)"

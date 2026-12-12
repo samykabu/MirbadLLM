@@ -1,5 +1,5 @@
 {
-  "//": "The node demo-lab of the demo's 'attention' states (deploy/demo/demo.sh, DEMO_STATES): a fake node whose models take an hour to load, so one stays Starting. Its model ports begin at 18102, inside demo-dgx's range, on purpose: the model it loads holds the port demo-dgx gives its next model, whose start then fails. The script also starts the nodes demo-old and demo-away from this file, with their own id, port and state folder. Not a template for a real node.",
+  "//": "The node demo-lab of the demo's 'attention' states (deploy/demo/demo.sh, DEMO_STATES): a fake node whose models take an hour to load, so one stays Starting. Its model ports begin at 18102, inside demo-dgx's range, on purpose: the model it loads holds the port demo-dgx gives its next model, whose start then fails. The 'takeover' state starts the node demo-away from this file too, under its own id, port and state folder. Not a template for a real node.",
   "Agent": {
     "NodeId": "demo-lab",
     "StateDirectory": "/tmp/mirbadllm-demo/demo-lab/state",

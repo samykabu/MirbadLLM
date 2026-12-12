@@ -1,6 +1,6 @@
 # Phase 1, package E: demo states
 
-Branch `redesign/c-phase1-demo`, cut from `redesign/c-phase1` at beba343 and merged with it again at 1e24d1d (the
+Branch `redesign/c-phase1-demo`, cut from `redesign/c-phase1` at beba343 and merged with it again at 104a4f9 (the
 new frame). Files: `deploy/demo/demo.sh`, `deploy/demo/agent.demo-lab.json` (new), `tools/ui-check/preview.sh`,
 `tools/ui-check/preview.ps1`, `tools/ui-check/README.md`, and the tests in
 `tests/MirbadLLM.UnitTests/Deploy/DeployArtifactsTests.Release.cs`. Nothing under `src/` changed.
