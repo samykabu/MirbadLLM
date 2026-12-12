@@ -49,7 +49,7 @@ record of the interrupted job, and the file in which `demo-away`'s agent names t
 why at each. `docs/design/2026-12-redesign/option-c/phase1/demo.md` has how each state is produced and what was
 checked.
 
-Three messages need a step by hand:
+Four things need a step by hand:
 
 - **Pause banner for a running benchmark.** `curl -X POST http://127.0.0.1:8090/api/models/fake-coder/benchmark`
   starts one (about a minute on the fake model); `curl -X DELETE http://127.0.0.1:8090/api/benchmark` stops it. Or
@@ -57,6 +57,7 @@ Three messages need a step by hand:
 - **"MirbadLLM__Fencing__Takeover is still set".** The script hands its environment to the master, so start the
   image with that setting: `docker run -d --rm --name mirbadllm-preview -p 127.0.0.1:8090:8080
   -e MirbadLLM__Fencing__Takeover=true mirbadllm-demo:preview`.
+- **A draining node.** `curl -X POST http://127.0.0.1:8090/api/nodes/demo-pc/drain`, and `…/undrain` to end it.
 - **What's new.** It needs a build that knows its commit and carries release notes; a local build has neither.
   Collect the notes as the deploy job does, build with the commit, then put the placeholder back:
 
@@ -146,8 +147,8 @@ first produced; the product file is the source of truth now.
 ## Limits
 
 - The default demo has two nodes and four fake models, all Ready, and no jobs. `DEMO_STATES` (above) shows a failed
-  model, a pending node, an offline node and a job to recover. Still not shown by any state: a Degraded or draining
-  node, a stalled or slow model, the "recovery option still set" warning, and a job whose restoration fails on a
+  model, a pending node, an offline node and a job to recover. Still not shown by any state: a Degraded node, a
+  stalled or slow model, the "recovery option still set" warning, and a job whose restoration fails on a
   node that is online.
 - `contrast.py` reads the default state of a page only, and does not measure text over gradients, images or charts.
 - `check.py` presses the switches of a page's first state and, one level down, the switches that only appear after
