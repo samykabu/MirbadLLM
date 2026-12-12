@@ -24,6 +24,55 @@ starts the new one on `http://127.0.0.1:8090` and waits until it is healthy. The
 development PC. `--stop` (`-Stop`) stops it. A container on the port that is not a MirbadLLM preview is left
 running and the script stops with a message; set `PORT` (`-Port`) to use another port.
 
+## States the default demo does not show
+
+The default demo is a calm fleet: two nodes, four Ready models, no password, no job. `DEMO_STATES` starts the same
+image in other states, so a screen can be seen in a browser with something wrong in the fleet:
+
+    DEMO_STATES=attention tools/ui-check/preview.sh
+    tools/ui-check/preview.ps1 -States attention
+
+It is a list of words, separated by commas or spaces. The preview scripts pass it to the container, and
+`deploy/demo/demo.sh` reads it (the comment at its top is the reference). Without it the demo starts as before.
+
+| State | What the preview shows |
+|---|---|
+| `attention` | The calm fleet, plus: `fake-vision` Failed (its port is taken), `fake-reasoner` Starting for an hour on a third node `demo-lab`, `fake-embed` Stopped, the node `demo-new` waiting for approval, the node `demo-old` Offline with the model `fake-archive`, and a benchmark job on `demo-old` that needs recovery. That job keeps `demo-old` paused, so the pause banner shows too. Ready 4 of 8, 3 of 4 nodes online, 4 items need the operator. |
+| `takeover` | A node `demo-away` that follows another master: the takeover banner and its dialog. Taking over needs a signed-in session, so use `takeover,password` to go through with it. |
+| `empty` | The two nodes and no model: the first run. Not together with `attention`. |
+| `password` | The admin password is `demo`: Sign in, Sign out and the password change. The script seeds the fleet, then restarts the master with `MirbadLLM__AdminPassword`. |
+| `recovery` | The master alone in recovery mode: the recovery banner, the "backup is restored" pause and the Restore tab. No fleet. |
+
+The states come from the product's own code paths: more fake nodes and models, added through the same API as the
+calm fleet. Two things are written as files, in the formats the product writes, because no API produces them: the
+record of the interrupted job, and the file in which `demo-away`'s agent names the master it obeys. `demo.sh` says
+why at each. `docs/design/2026-12-redesign/option-c/phase1/demo.md` has how each state is produced and what was
+checked.
+
+Four things need a step by hand:
+
+- **Pause banner for a running benchmark.** `curl -X POST http://127.0.0.1:8090/api/models/fake-coder/benchmark`
+  starts one (about a minute on the fake model); `curl -X DELETE http://127.0.0.1:8090/api/benchmark` stops it. Or
+  press Run benchmark on the model's Benchmark page.
+- **"MirbadLLM__Fencing__Takeover is still set".** The script hands its environment to the master, so start the
+  image with that setting: `docker run -d --rm --name mirbadllm-preview -p 127.0.0.1:8090:8080
+  -e MirbadLLM__Fencing__Takeover=true mirbadllm-demo:preview`.
+- **A draining node.** `curl -X POST http://127.0.0.1:8090/api/nodes/demo-pc/drain`, and `…/undrain` to end it.
+- **What's new.** It needs a build that knows its commit and carries release notes; a local build has neither.
+  Collect the notes as the deploy job does, build with the commit, then put the placeholder back:
+
+      GITHUB_TOKEN="$(gh auth token)" python deploy/release-notes.py --repo samykabu/MirbadLLM \
+        --head "$(git rev-parse HEAD)" --output deploy/release-notes.json
+      docker build -f deploy/Dockerfile --target demo \
+        --build-arg "SOURCE_REVISION=$(git rev-parse --short=12 HEAD)" -t mirbadllm-demo:preview .
+      git checkout deploy/release-notes.json
+
+  Start that image, open the console once, then run `localStorage.setItem('mirbadllm.seenBuild', '0000000')` in
+  the browser's console and reload. The notice lists the latest 15 changes until "Got it" is pressed.
+
+The check scripts run against `attention` as they do against the calm fleet: its four models and two nodes keep
+their names. `keys.py` picks the first model Find lists, which is `fake-archive` there.
+
 ## Run the checks
 
     python tools/ui-check/check.py        # layout, clipping, dead controls, script errors
@@ -97,8 +146,10 @@ first produced; the product file is the source of truth now.
 
 ## Limits
 
-- The demo has two nodes and four fake models, all Ready, and no jobs. States it cannot show (a failed model, a
-  pending node, a job to recover) are covered by unit tests, not by these scripts.
+- The default demo has two nodes and four fake models, all Ready, and no jobs. `DEMO_STATES` (above) shows a failed
+  model, a pending node, an offline node and a job to recover. Still not shown by any state: a Degraded node, a
+  stalled or slow model, the "recovery option still set" warning, and a job whose restoration fails on a
+  node that is online.
 - `contrast.py` reads the default state of a page only, and does not measure text over gradients, images or charts.
 - `check.py` presses the switches of a page's first state and, one level down, the switches that only appear after
   a press. A state three presses deep is not visited.
