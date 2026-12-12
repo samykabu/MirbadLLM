@@ -1,0 +1,3 @@
+/* Page not found (layout only). The address is the request's own text: it wraps inside its box whatever its
+   length. */
+.c-nf-address { white-space: normal; overflow-wrap: anywhere; }

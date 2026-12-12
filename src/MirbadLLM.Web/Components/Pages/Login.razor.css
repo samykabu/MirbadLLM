@@ -1,35 +1,16 @@
-/* Sign in: the brand, one calm panel, and a line for the people who landed here looking for the API. */
-.login {
-    display: grid;
-    justify-items: center;
-    gap: var(--ss-sp-5);
-    width: min(400px, 100%);
-}
+/* Sign in (layout only; the design's local rules, prefixed). */
+.c-lg { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: var(--c-gap); }
+.c-lg-brand { align-self: center; margin: 0; }
+/* The top bar drops the wordmark on a phone to make room; Sign in has no top bar and keeps the name. */
+.c-lg-brand span { display: inline; }
+.c-lg-form { display: flex; flex-direction: column; gap: 10px; }
+.c-lg-foot { text-align: center; margin: 0; }
+/* An address is written by whoever made the link: it wraps inside the card whatever its length. */
+.c-lg-address { overflow-wrap: anywhere; }
 
-.login-brand { font-size: var(--ss-fs-300); }
-
-.login-panel {
-    width: 100%;
-    gap: var(--ss-sp-5);
-    padding: var(--ss-sp-6) var(--ss-sp-5) var(--ss-sp-5);
-}
-
-.login-head {
-    display: grid;
-    gap: var(--ss-sp-2);
-}
-
-.login-lede {
-    color: var(--ss-text-muted);
-    text-wrap: pretty;
-}
-
-.login-submit { width: 100%; }
-
-.login-foot {
-    max-width: 44ch;
-    color: var(--ss-text-muted);
-    font-size: var(--ss-fs-100);
-    text-align: center;
-    text-wrap: balance;
-}
+/* The button fills the form's width. Off, it comes with its reason (ActionButton's pair): the button first, the
+   reason under it. The pair is drawn by a child component, hence ::deep. */
+.c-lg-form ::deep .c-btn { align-self: stretch; justify-content: center; }
+.c-lg-form ::deep .c-off-pair { flex-direction: column-reverse; align-items: stretch; gap: 6px; }
+/* The time left of a pause: the number and its unit stay on one line. */
+.c-lg [data-countdown] { white-space: nowrap; }

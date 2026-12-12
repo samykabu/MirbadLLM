@@ -256,7 +256,7 @@ public sealed partial class HardeningTests
     [Fact]
     public async Task Login_Error_MarksThePasswordInvalid_AndDescribesIt()
     {
-        string html = await GetHtmlAsync("/login?error=1", adminPassword: "secret");
+        string html = await GetHtmlAsync("/login?state=wrong", adminPassword: "secret");
 
         Assert.Matches(InvalidPassword(), html);
         Assert.Contains("id=\"login-error\"", html, StringComparison.Ordinal);

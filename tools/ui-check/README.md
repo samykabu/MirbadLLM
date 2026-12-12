@@ -73,6 +73,8 @@ Four things need a step by hand:
 The check scripts run against `attention` as they do against the calm fleet: its four models and two nodes keep
 their names. `keys.py` picks the first model Find lists, which is `fake-archive` there.
 
+With `password` in the list, `check.py` and `contrast.py` are sent to Sign in: run them against a preview without it.
+
 ## Run the checks
 
     python tools/ui-check/check.py        # layout, clipping, dead controls, script errors

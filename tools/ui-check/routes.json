@@ -3,7 +3,11 @@
   "rebuilt": [
     "/dev/kit",
     "/",
-    "/monitoring"
+    "/monitoring",
+    "/login",
+    "/profile",
+    "/not-found",
+    "/Error"
   ],
   "others": [
     "/models",
@@ -30,9 +34,6 @@
     "/access/keys",
     "/access/tokens",
     "/access/mcp",
-    "/profile",
-    "/releases",
-    "/login",
-    "/not-found"
+    "/releases"
   ]
 }
