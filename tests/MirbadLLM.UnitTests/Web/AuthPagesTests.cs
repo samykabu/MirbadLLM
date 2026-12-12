@@ -116,9 +116,10 @@ public sealed class AuthPagesTests
 
     // ---------- Something went wrong ----------
 
-    private static IRenderedComponent<Error> RenderError(BunitContext ctx, string? failedPath = null, string? query = null, string? referer = null)
+    private static IRenderedComponent<Error> RenderError(BunitContext ctx, string? failedPath = null, string? query = null, string? referer = null,
+        string requestId = "0HN4TEST:00000001")
     {
-        var http = new DefaultHttpContext { TraceIdentifier = "0HN4TEST:00000001" };
+        var http = new DefaultHttpContext { TraceIdentifier = requestId };
         http.Request.Host = new HostString("console.lan", 8080);
         http.Request.Path = "/Error";
         if (failedPath is not null)
@@ -170,6 +171,20 @@ public sealed class AuthPagesTests
         Assert.True(cut.Find("[data-testid=error-way-activity]").HasAttribute("data-activity-open"));
         Assert.True(cut.Find("[data-testid=error-way-find]").HasAttribute("data-find-open"));
         Assert.DoesNotContain("Dashboard", cut.Markup, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Error_WithoutARequestId_SaysSo_AndPointsAtTheLogByTime()
+    {
+        using var ctx = NewContext();
+        System.Diagnostics.Activity.Current = null;
+
+        var cut = RenderError(ctx, "/jobs", requestId: "");
+
+        Assert.Equal("not reported for this request", cut.Find("[data-testid=error-no-request-id]").TextContent);
+        Assert.Empty(cut.FindAll("[data-testid=error-copy]"));
+        Assert.Contains("The master's log around", cut.Find("[data-testid=error-what]").TextContent, StringComparison.Ordinal);
+        Assert.Contains("UTC", cut.Find("[data-testid=page-stamp]").TextContent, StringComparison.Ordinal);
     }
 
     [Fact]

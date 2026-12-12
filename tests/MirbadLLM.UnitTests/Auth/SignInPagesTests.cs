@@ -451,6 +451,11 @@ public sealed partial class SignInPagesTests
         Assert.Contains("Change password and sign out…", html, StringComparison.Ordinal);
         Assert.Contains("data-testid=\"reset-steps\"", html, StringComparison.Ordinal);
         Assert.DoesNotContain("profile-login-off", html, StringComparison.Ordinal);
+
+        // A pause that is over, or a link made up with one, leaves the form as it is.
+        string over = await client.GetStringAsync("/profile?state=limit&until=1", Ct);
+        Assert.DoesNotContain("profile-paused", over, StringComparison.Ordinal);
+        Assert.Contains("data-password-ask", over, StringComparison.Ordinal);
     }
 
     [Fact]
