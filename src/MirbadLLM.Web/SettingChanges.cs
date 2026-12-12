@@ -41,6 +41,8 @@ public static class SettingChanges
         Add("Model path", before.ModelPath, after.ModelPath);
         Add("Basalt pack", before.Basalt?.ModelFile ?? "none", after.Basalt?.ModelFile ?? "none");
         Add("Basalt version", before.Basalt?.ExecutableVersion ?? "default", after.Basalt?.ExecutableVersion ?? "default");
+        Add("Basalt short read", before.Basalt?.ShortRead?.ToString(Culture) ?? "default", after.Basalt?.ShortRead?.ToString(Culture) ?? "default");
+        Add("Basalt image input", before.Basalt?.Vision ?? "off", after.Basalt?.Vision ?? "off");
         Add("Memory budget", UiFormat.GiB(before.MemoryBudgetGiB), UiFormat.GiB(after.MemoryBudgetGiB));
         Add("Max model len", Tokens(before.MaxModelLen), Tokens(after.MaxModelLen));
         Add("Max num seqs", before.MaxNumSeqs.ToString(Culture), after.MaxNumSeqs.ToString(Culture));
