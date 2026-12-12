@@ -38,6 +38,12 @@ public sealed record ModelPlace(
     public string Where => RuntimeName is { } runtime ? $"{NodeName} · {runtime}" : NodeName;
 
     public bool IsReady => State == ModelState.Ready;
+
+    /// <summary>
+    /// Set for a stable name (<see cref="ModelPlaces.StableAsync"/>): <see cref="ServedName"/> is then the stable name,
+    /// everything else describes the model that stands for it now, and this is that model's served name.
+    /// </summary>
+    public string? AnswersAs { get; init; }
 }
 
 public static class ModelPlaces
@@ -95,6 +101,26 @@ public static class ModelPlaces
                     images, thinks, starts, definition is null || !chat ? null : ModelCapabilities.ConfiguredEffort(definition), chat);
             }));
         return [.. places.OrderBy(p => p.ServedName, StringComparer.OrdinalIgnoreCase)];
+    }
+
+    /// <summary>
+    /// Each stable name as a place the pages can offer next to the models: the place of the model that stands for it
+    /// now (<see cref="MirbadLLM.Router.StableNameView.Preview"/>) under the stable name. A name with no model left is
+    /// not offered.
+    /// </summary>
+    public static async Task<List<ModelPlace>> StableAsync(
+        IServiceProvider services, IModelEndpointResolver resolver, IReadOnlyList<ModelPlace> places, CancellationToken ct = default)
+    {
+        if (services.GetService<MirbadLLM.Router.StableNameRouter>() is not { } router)
+        {
+            return [];
+        }
+
+        return [.. (await router.ListAsync(services, resolver, ct))
+            .Select(view => view.Preview is { Endpoint: { } endpoint } && places.FirstOrDefault(p => p.ModelId == endpoint.ModelId) is { } place
+                ? place with { ServedName = view.Name.Name, AnswersAs = endpoint.ServedName, StartsOnRequest = view.StartsFirst }
+                : null)
+            .OfType<ModelPlace>()];
     }
 
     /// <summary>"Ready", "Starting", "Stopped"… as a short phrase for a model that cannot take a request now.</summary>

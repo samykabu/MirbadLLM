@@ -38,6 +38,7 @@ namespace MirbadLLM.Orchestration.Recovery;
 /// <param name="dataPath">The master's data path, for the benchmark and tuning results (<see cref="BackupHistoryFiles"/>); null = none.</param>
 /// <param name="startupTimes">The start-time measurements, carried with the history.</param>
 /// <param name="hostServiceManagers">Each node's Services manager, for its managed units (<see cref="BackupDocument.HostUnits"/>).</param>
+/// <param name="stableNames">The stable names, for <see cref="BackupDocument.StableNames"/>.</param>
 public sealed partial class BackupService(
     IModelRegistry registry,
     IApiKeyStore apiKeys,
@@ -55,7 +56,8 @@ public sealed partial class BackupService(
     AgentUpdateSettingsStore? agentUpdates = null,
     string? dataPath = null,
     StartupTimeTracker? startupTimes = null,
-    INodeHostServiceManagers? hostServiceManagers = null)
+    INodeHostServiceManagers? hostServiceManagers = null,
+    StableNameStore? stableNames = null)
 {
     /// <summary>Largest backup file accepted for restore (a backup of a few dozen models is tens of kilobytes).</summary>
     public const long MaxFileBytes = 16 * 1024 * 1024;
@@ -124,6 +126,7 @@ public sealed partial class BackupService(
             Nodes = backupNodes,
             RunningModels = recovery?.RunningModels(),
             AgentUpdatesAutomatic = agentUpdates?.Automatic,
+            StableNames = stableNames?.List(),
             History = string.IsNullOrEmpty(dataPath)
                 ? null
                 : BackupHistoryFiles.Export(dataPath, startupTimes?.Export() ?? new Dictionary<string, double>()),

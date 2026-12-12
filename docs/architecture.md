@@ -230,6 +230,17 @@ The container, memory, metrics and endpoint contracts in this section run on the
 - `ApiKey` set → require `Authorization: Bearer {key}` on `/v1/*`, else 401 in OpenAI error shape.
 - `IRouterStats`: total, failed (non-2xx or exception), in-flight per served name; thread-safe. For swap on demand it
   also answers `InUse` and `LastRequestAt` per served name.
+- **Stable names** (`StableNameRouter`, [configuration](configuration.md#stable-names)): when `model` is no served
+  name but a stable name (`IStableNames`, read per request from `{DataPath}/stable-names.json` by `StableNameStore`),
+  `ProxyHandler` picks one model of its list, sets the body's `model` to that model's served name and continues on the
+  path above. Failover takes the first Ready model that no maintenance window pauses; Balance takes the least busy
+  (`RouterStats.Busy`: in flight plus waiting) or the next in turn, after the model a conversation was placed on
+  (kept in memory, at most 10,000 conversations, dropped after an hour without a request). With nothing Ready the
+  first model of the list is used when a request starts it, else 503 `model_not_ready`. A model that fails before the
+  first byte (node unreachable, agent 502/503, upstream 503) is replaced once by the next one. A served name wins over
+  a stable name, and `<stable name>-nothink` resolves the stable name first. Every proxied answer carries
+  `X-MirbadLLM-Model`. `GET /v1/models`, `/api/tags` and `/api/show` know the names; `/api/ps` does not list them.
+  The Playground (`RouterChatClient`) places a stable name the same way, without the second try.
 - Ollama-compatible routes (`OllamaApi`, mapped by `MapMirbadLLMRouter`): exact paths under `/api`, next to the admin
   API and anonymous to the admin login like `/v1`, behind the same maintenance gate and API-key filter (same key, same
   scope). No catch-all is mapped, so no admin route is shadowed.

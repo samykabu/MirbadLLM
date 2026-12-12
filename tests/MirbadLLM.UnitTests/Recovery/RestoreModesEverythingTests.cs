@@ -92,6 +92,7 @@ public sealed partial class RestoreModesTests
         {
             RunningModels = new Dictionary<string, IReadOnlyList<string>> { ["dgx"] = ["alpha"], ["pc-office"] = ["beta"], ["laptop"] = ["gone"] },
             AgentUpdatesAutomatic = true,
+            StableNames = [new StableName { Name = "home", Models = ["alpha", "beta"], Mode = StableNameMode.Balance }],
             History = new BackupHistory(
                 [new BackupRunFile("alpha", "20261001T030000Z", JsonDocument.Parse("""{"marker":"bench"}""").RootElement.Clone())],
                 [],
@@ -120,6 +121,10 @@ public sealed partial class RestoreModesTests
         Assert.False(state.RunningModels().ContainsKey("laptop")); // revoked: not seeded
 
         Assert.True(new AgentUpdateSettingsStore(Path.Combine(data, AgentUpdateSettingsStore.FileName)).Automatic);
+        var stableName = Assert.Single(new StableNameStore(Path.Combine(data, StableNameStore.FileName)).List());
+        Assert.Equal(("home", StableNameMode.Balance), (stableName.Name, stableName.Mode));
+        Assert.Equal(["alpha", "beta"], stableName.Models);
+        Assert.Contains("Stable names restored: 1.", result.Notes);
         Assert.Contains("bench", File.ReadAllText(Path.Combine(data, "benchmarks", "alpha", "20261001T030000Z.json")), StringComparison.Ordinal);
         Assert.Equal(TimeSpan.FromSeconds(140), new StartupTimeTracker(Data(data)).GetLast("alpha"));
         Assert.True(File.Exists(Path.Combine(data, "scenario-archive", archived.ToString("N"))));

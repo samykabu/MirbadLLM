@@ -336,6 +336,9 @@ public sealed class AuditTests
             ("POST", "/api/nodes/{id}/agent-update"), // NodeAdminService writes node.agent-update (docs/multinode/agent-updates.md)
             ("POST", "/api/agent-updates/"),          // update all: one node.agent-update line per node
             ("PUT", "/api/agent-updates/settings"),   // agent-updates.settings
+            // Stable names (StableNameSettings writes stable-names.settings, refusals included; AuthFlowTests checks the lines).
+            ("PUT", "/api/stable-names/{**name}"),
+            ("DELETE", "/api/stable-names/{**name}"),
             // MN-115 takeover (FencingApiEndpoints and TakeoverService write fencing.* lines).
             ("POST", "/api/fencing/takeover"),
             ("POST", "/api/fencing/takeover/continue"),

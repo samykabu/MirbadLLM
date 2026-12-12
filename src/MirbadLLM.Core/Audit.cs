@@ -132,6 +132,9 @@ public static class AuditActions
     /// <summary>The fleet's automatic agent updates turned on or off.</summary>
     public const string AgentUpdateSettings = "agent-updates.settings";
 
+    /// <summary>A stable name saved or deleted (the name is the target).</summary>
+    public const string StableNames = "stable-names.settings";
+
     /// <summary>Agent certificate rotated.</summary>
     public const string NodeRotateCert = "node.rotate-cert";
 

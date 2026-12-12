@@ -114,6 +114,10 @@ public sealed class RouterStats(TimeProvider? time = null) : IRouterStats
         _counters.TryGetValue(servedName, out var counters) &&
         (Volatile.Read(ref counters.Waiting) > 0 || Volatile.Read(ref counters.InFlight) > 0);
 
+    /// <summary>Requests in flight for the model plus those waiting for it: what a stable name's "least busy" compares.</summary>
+    public int Busy(string servedName) =>
+        _counters.TryGetValue(servedName, out var counters) ? Volatile.Read(ref counters.InFlight) + Volatile.Read(ref counters.Waiting) : 0;
+
     /// <inheritdoc />
     public DateTimeOffset? LastRequestAt(string servedName) =>
         _counters.TryGetValue(servedName, out var counters) && Interlocked.Read(ref counters.LastRequestTicks) is > 0 and var ticks

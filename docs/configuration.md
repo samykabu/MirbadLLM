@@ -116,6 +116,89 @@ What to expect:
 - Both kinds of stop are written to the audit log as `model.stop`, with the actor `system:idle-stop` or
   `system:make-room`.
 
+## Stable names
+
+A client such as n8n or a bot is set up with one model name. When you test many models, every switch means opening
+the client and changing that name. A stable name moves the choice into MirbadLLM: the client is set up once with a name
+such as `home`, and you decide here which real model answers it.
+
+```
+POST /v1/chat/completions   {"model": "home", ...}
+home  ->  [qwen-a, qwen-b, small-8b]     the list, in order
+```
+
+A stable name has an ordered list of models and one of two modes. You manage them on **Models**, in the **Stable
+names** card under the table: each name with its mode, its list, and which model answers right now and why.
+
+| Mode | Who answers |
+|---|---|
+| **Failover** (default) | The first model in the list that is Ready. A list of one pins the name to that model |
+| **Balance** | Every Ready model in the list takes requests. **Least busy** (default) sends a request to the model with the fewest requests in flight through the router, ties going to list order. **Round robin** takes the models in turn |
+
+In Balance mode, **Keep a conversation on one model** is on by default. Requests whose conversation starts the same
+way go to the same model while it stays Ready, so that model's prompt cache is reused. "Starts the same way" means the
+first system message and the first user message of a chat request, or the first 2,000 characters of a completion's
+prompt. With the option off, every request is placed on its own. Embedding requests are always placed on their own.
+
+What to expect:
+
+- **The request runs as the real model.** The router picks the model, rewrites the request's `model` to that model's
+  served name, and from there nothing differs from a request that named the model itself: maintenance windows, start
+  on request, the default reasoning effort and the request statistics are the real model's. The answer carries the
+  real model's name, and every proxied answer has the header `X-MirbadLLM-Model: <served name>`, so a log shows what
+  answered.
+- **A change applies to the next request.** Saving a list, or a model becoming Ready or stopping, takes effect on the
+  next request. A request already running stays on its model. Nothing restarts.
+- **Nothing in the list is Ready.** The router looks at the first model of the list only. If that model starts on
+  request (its own switch or `MirbadLLM:AutoStartOnRequest`), the request starts it and waits, as a request naming
+  that model would. Otherwise the answer is 503 `model_not_ready` naming the stable name and its list:
+  `No model behind 'home' is ready: qwen-a (Stopped), qwen-b (Failed).`
+- **One second try.** If the chosen model fails before anything was answered (its node cannot be reached, the node
+  answers 502 or 503, or the model itself answers 503), the request goes once to the next model that can answer. It
+  never moves after the answer started, and an error the model answered itself (400, 500) is passed on as it is.
+- **Maintenance.** A model paused by a node's maintenance window is passed over like a model that is not Ready.
+- **`<stable name>-nothink`** works as it does for a served name: the stable name is resolved first, then thinking is
+  switched off on the model that was picked.
+- **Names.** A stable name is 1 to 100 letters, digits, `.`, `_`, `-` or `/`, and is matched without regard to case.
+  It cannot be a model's served name or end in `-nothink`, and a model cannot be saved under a served name that is a
+  stable name. The list needs at least one model.
+- **Lists.** `GET /v1/models` keeps every real model and adds each stable name, marked with
+  `"stable_name": {"mode": "failover", "models": ["qwen-a", "qwen-b"]}`. Its capabilities and context length are those
+  of the model that answers now. Ollama's `/api/tags` lists the stable names too, with that model in
+  `details.parent_model`. A stable name stays listed while nothing behind it is Ready, so a client that checks the
+  list at startup still finds it. The Playground and **Access** offer the stable names next to the models.
+- **A deleted model** stays in the list as its id, shown as Deleted, and is passed over. Remove it from the list in
+  the card.
+
+A stable name does not check that the models of a list are interchangeable. If one model of the list has a shorter
+context, no tool calling or no vision, a request that needs it fails on that model and works on the others. Put
+models in one list that your client can use the same way. A chat name and an embedding name are two stable names.
+
+**The file.** The stable names are kept in `stable-names.json` in the master's data folder (`MIRBADLLM_DATA`). It is
+included in backups and restored with them; a configuration import skips a stable name whose models are not all on
+this master and says so. Every save and delete is written to the audit log as `stable-names.settings`. The file can
+be edited by hand, and the next request reads it:
+
+```json
+{
+  "names": [
+    { "name": "home", "models": ["qwen-a", "qwen-b"], "mode": "failover" },
+    { "name": "home-fast", "models": ["small-8b", "small-8b-pc"], "mode": "balance", "balancing": "leastBusy", "keepConversation": true }
+  ]
+}
+```
+
+`models` holds model ids, not served names. `mode` is `failover` or `balance`; `balancing` is `leastBusy` or
+`roundRobin`; `keepConversation` is `true` or `false`. Only `name` and `models` are required. A file edited by hand
+is not checked the way a save is: if it gives a stable name the served name of a model, the model wins.
+
+**API and MCP.** `GET /api/stable-names` lists them with what each does right now, `GET /api/stable-names/{name}`
+returns one, `PUT /api/stable-names/{name}` creates or replaces one
+(`{"models": ["qwen-a"], "mode": "balance", "balancing": "roundRobin", "keepConversation": false}`), and
+`DELETE /api/stable-names/{name}` removes it. They sit behind the admin login like the rest of `/api`. The MCP tools
+are `mirbad_list_stable_names`, `mirbad_get_stable_name`, `mirbad_set_stable_name` and `mirbad_delete_stable_name`;
+the last two need an **MCP Operator** key.
+
 ## MCP clients
 
 The master exposes a stateless Streamable HTTP endpoint at `/mcp`. It has no environment-variable key setting: create revocable keys with the **MCP Read** or **MCP Operator** scope in **Access → API keys**. Keys without an MCP scope and browser credentials do not authenticate MCP. Requests are limited to 256 KiB and 120 per minute per server instance; tool pagination is capped at 100 items.

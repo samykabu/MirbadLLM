@@ -82,6 +82,28 @@
             </p>
         }
     }
+    @if (_stable.Count > 0)
+    {
+        <div class="served-others">
+            <div class="section-head">
+                <h3>Stable names · @_stable.Count</h3>
+                <a href="models">Manage on Models <Icon Name="chevron-right" /></a>
+            </div>
+            <ul class="panel served-list" data-testid="stable-names">
+            @foreach (var model in _stable)
+            {
+                <li class="served-row" data-testid="@($"stable-name-{model.ServedName}")">
+                    <code class="served-name">@model.ServedName</code>
+                    <span class="served-where">@(model.IsReady ? $"now answered by {model.AnswersAs}" : model.StartsOnRequest ? $"a request starts {model.AnswersAs}" : $"nothing Ready behind it; first in line is {model.AnswersAs}")</span>
+                    <button type="button" class="btn btn-sm btn-ghost" aria-label="@($"Copy stable name {model.ServedName}")" data-testid="@($"copy-stable-{model.ServedName}")" @onclick="() => CopyAsync(model.ServedName, CopyTarget.ServedName)"><Icon Name="copy" /><span class="visually-hidden">Copy</span></button>
+                </li>
+            }
+            </ul>
+            <p class="field-hint connect-prose">
+                Set a client up with a stable name once. Which model answers it is chosen on Models and can change without touching the client.
+            </p>
+        </div>
+    }
     @if (_onRequest.Count > 0)
     {
         <div class="served-others">
@@ -139,7 +161,7 @@
                     value="@_snippetModel" @onchange="OnSnippetModelChanged">
                 @foreach (var model in _callable)
                 {
-                    <option value="@model.ServedName" selected="@(model.ServedName == _snippetModel)">@model.ServedName — @model.Where@(model.IsReady ? "" : " · starts on request")</option>
+                    <option value="@model.ServedName" selected="@(model.ServedName == _snippetModel)">@model.ServedName — @(model.AnswersAs is { } real ? $"stable name, now {real}" : model.Where)@(model.IsReady ? "" : " · starts on request")</option>
                 }
             </select>
             <span class="field-hint" id="snippet-model-hint">
@@ -265,6 +287,7 @@
     private List<ModelPlace> _ready = [];
     private List<ModelPlace> _notReady = [];
     private List<ModelPlace> _onRequest = [];
+    private List<ModelPlace> _stable = [];
 
     /// <summary>What a client can name: the Ready models, then the stopped ones a request starts. The client settings offer these.</summary>
     private List<ModelPlace> _callable = [];
@@ -299,7 +322,8 @@
         // A stopped model that a request starts is callable: clients see it in /v1/models.
         _onRequest = places.Where(p => p.StartsOnRequest && p.State is ModelState.Stopped or ModelState.Failed).ToList();
         _notReady = places.Where(p => !p.IsReady && !_onRequest.Contains(p)).ToList();
-        _callable = [.. _ready, .. _onRequest];
+        _stable = await ModelPlaces.StableAsync(ServiceProvider, EndpointResolver, places);
+        _callable = [.. _ready, .. _onRequest, .. _stable.Where(p => p.IsReady || p.StartsOnRequest)];
         _colors = ModelColors.Assign(places.Select(p => p.ModelId));
 
         // ?model= keeps the snippet model across a reload or a shared link; otherwise the first callable model, a Ready one first.

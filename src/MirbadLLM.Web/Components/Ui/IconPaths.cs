@@ -37,6 +37,7 @@ public static class IconPaths
         ["send"] = """<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>""",
         ["back"] = """<path d="m12 19-7-7 7-7M19 12H5"/>""",
         ["chevron-down"] = """<path d="m6 9 6 6 6-6"/>""",
+        ["chevron-up"] = """<path d="m18 15-6-6-6 6"/>""",
         ["chevron-left"] = """<path d="m15 18-6-6 6-6"/>""",
         ["chevron-right"] = """<path d="m9 18 6-6-6-6"/>""",
         ["chevrons-left"] = """<path d="m11 17-5-5 5-5M18 17l-5-5 5-5"/>""",

@@ -169,6 +169,7 @@ public sealed class RestoreJobOptions
 /// <param name="dataPath">The master's data path, where benchmark and tuning results go; null = history is not imported.</param>
 /// <param name="startupTimes">The start-time measurements the history adds to.</param>
 /// <param name="hostServiceManagers">Each node's Services manager, to add back managed units with the Services list.</param>
+/// <param name="stableNames">Saves the backup's stable names, with the check an admin's save gets.</param>
 public sealed partial class RestoreJobService(
     IModelRegistry registry,
     IApiKeyStore apiKeys,
@@ -189,7 +190,8 @@ public sealed partial class RestoreJobService(
     AgentUpdateSettingsStore? agentUpdates = null,
     string? dataPath = null,
     StartupTimeTracker? startupTimes = null,
-    INodeHostServiceManagers? hostServiceManagers = null)
+    INodeHostServiceManagers? hostServiceManagers = null,
+    StableNameSettings? stableNames = null)
 {
     private const string SharedLane = "";
 
@@ -590,6 +592,7 @@ public sealed partial class RestoreJobService(
         }
 
         AddNote(job, $"Restored {restored.Count} model definition{(restored.Count == 1 ? "" : "s")}.");
+        await ImportStableNamesAsync(job, request.Backup, ct).ConfigureAwait(false);
 
         if (request.ImportApiKeys && request.Secrets is { ApiKeys.Count: > 0 } secrets)
         {
@@ -699,6 +702,35 @@ public sealed partial class RestoreJobService(
             agentUpdates.SetAutomatic(automatic);
             AddNote(job, $"Automatic agent updates turned {(automatic ? "on" : "off")}, as in the backup.");
         }
+    }
+
+    /// <summary>
+    /// The backup's stable names, saved like an admin's save (<see cref="StableNameSettings"/>): one with the same name
+    /// here is replaced, and one whose list names a model that is not here, or whose name a model here is served under,
+    /// is skipped and noted. Stable names only this master has are kept.
+    /// </summary>
+    private async Task ImportStableNamesAsync(Job job, BackupDocument backup, CancellationToken ct)
+    {
+        if (stableNames is null || backup.StableNames is not { Count: > 0 } names)
+        {
+            return;
+        }
+
+        int restored = 0;
+        foreach (var name in names)
+        {
+            try
+            {
+                await stableNames.SaveAsync(name, mustBeNew: false, AuditActors.SystemRestore, ct).ConfigureAwait(false);
+                restored++;
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                AddNote(job, $"Stable name '{name.Name}' was not restored: {ex.Message}");
+            }
+        }
+
+        AddNote(job, $"Stable names restored: {restored}.");
     }
 
     /// <summary>
