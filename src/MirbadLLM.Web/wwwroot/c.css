@@ -661,3 +661,4 @@ dialog.c-dlg::backdrop { background: var(--ss-overlay); }
 /* The page error bar (#blazor-error-ui in MainLayout; app.css keeps it hidden and fixed until Blazor shows it) runs
    the full width at the foot of the window, over the page. */
 #blazor-error-ui.c-banner { left: 0; right: 0; bottom: 0; padding: var(--ss-sp-2) var(--ss-sp-4); border-width: 1px 0 0; border-radius: 0; box-shadow: var(--ss-shadow-2); }
+#blazor-error-ui.c-banner .c-btn .icon { color: inherit; } /* app.css paints every icon of the bar in the failed tone */
