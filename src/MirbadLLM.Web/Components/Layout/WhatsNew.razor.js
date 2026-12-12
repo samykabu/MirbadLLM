@@ -35,13 +35,20 @@ document.addEventListener("focusin", (event) => {
 });
 // A dialog that closes counts too: its opener can be gone with the banner (a takeover that is done), and the focus
 // is then left on nothing.
-new MutationObserver(() => {
+// The check waits one task: a closing dialog gives the focus back to its opener by itself, and while the browser is
+// doing that the focus reads as nothing.
+function pageTakesTheFocus() {
     if (focusInNotices && (!focusInNotices.isConnected || focusInNotices.closest("dialog:not([open])"))) {
         focusInNotices = null;
         const main = document.getElementById("main");
         if (main && (!document.activeElement || document.activeElement === document.body)) {
             main.focus({ preventScroll: true });
         }
+    }
+}
+new MutationObserver(() => {
+    if (focusInNotices) {
+        setTimeout(pageTakesTheFocus, 0);
     }
 }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["open"] });
 
