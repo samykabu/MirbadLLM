@@ -655,6 +655,7 @@ dialog.c-dlg::backdrop { background: var(--ss-overlay); }
    at the top of the page. On a phone the bars scroll with the page, so the banner is at the top of the window and the
    whole frame moves down. */
 .c-offline .c-notices { padding-top: var(--c-conn-h, 0px); }
+:root:has(.c-bare) { --c-bars: 0px; } /* Sign in has no bars: there the banner is at the top of the window, over the page */
 @media (max-width: 640px) { .c-offline .c-notices { padding-top: 0; } .c-offline .c-app { padding-top: var(--c-conn-h, 0px); } }
 /* A reason beside a button of a banner stays on one line. */
 .c-banner .c-why-off { white-space: nowrap; }
