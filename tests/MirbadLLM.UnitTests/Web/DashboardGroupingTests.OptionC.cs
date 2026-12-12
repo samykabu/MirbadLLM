@@ -236,6 +236,9 @@ public sealed partial class DashboardGroupingTests
         runtime.SetStatus(new("asleep", ModelState.Stopped));
         var history = new NodeMetricsHistory();
         history.Kpis["ready"] = Gen(10);
+        // The last sample of a model stays fresh for a minute after it stops or fails: its state decides, not the sample.
+        history.Kpis["broken"] = Gen(10);
+        history.Kpis["asleep"] = Gen(10);
         using var ctx = Context(
             [Model("asleep", "dgx") with { StartOnRequest = true }, Model("measured", "dgx"), Model("leaving", "dgx"), Model("loading", "dgx"), Model("broken", "dgx"), Model("ready", "dgx")],
             runtime, new FakeNodeStatusCache(Dgx()), new ListOnlyNodeRegistry(Record("dgx", "DGX Spark")), history);
@@ -246,6 +249,7 @@ public sealed partial class DashboardGroupingTests
 
         // Always open, never a fold: the failed one first, then the ones on their way, then the stopped by name.
         Assert.Equal("Not running · 5", cut.Find("[data-testid=model-table-off]").TextContent);
+        Assert.Equal(["model-row-ready"], cut.FindAll("tr[data-testid^=model-row-]").Select(r => r.GetAttribute("data-testid")));
         Assert.Equal(["model-off-broken", "model-off-loading", "model-off-leaving", "model-off-asleep", "model-off-measured"],
             cut.FindAll("tr[data-testid^=model-off-]").Select(r => r.GetAttribute("data-testid")));
         Assert.All(cut.FindAll("tr[data-testid^=model-off-]"), row => Assert.StartsWith("models/", row.QuerySelector("a.c-name")!.GetAttribute("href"), StringComparison.Ordinal));

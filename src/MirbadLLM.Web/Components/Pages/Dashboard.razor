@@ -1137,7 +1137,9 @@
         // ---- leaderboard and Signal ----
         _stats = _statsStore?.Snapshot();
         // A Ready model belongs on the leaderboard even without figures: MLX has no engine metrics, and SGLang needs a restart to start them.
-        bool OnBoard(ModelDefinition d) => _latestKpis.ContainsKey(d.Id) || _statusById.GetValueOrDefault(d.Id)?.State == ModelState.Ready;
+        // A model whose state is known and is not Ready never does: its last sample counts as fresh for a minute after it
+        // stops or fails, and its row read "Ready" beside a Ready tile that already counted it out.
+        bool OnBoard(ModelDefinition d) => _statusById.GetValueOrDefault(d.Id) is { } known ? known.State == ModelState.Ready : _latestKpis.ContainsKey(d.Id);
         _tableRows = definitions.Where(d => InScope(d.Id) && OnBoard(d)).Select(d => RowFor(d.Id, _latestKpis.GetValueOrDefault(d.Id))).ToList();
         // Models that are not running are always listed (review FL-04): failed first, then the ones on their way, then the stopped.
         _off = definitions.Where(d => InScope(d.Id) && !OnBoard(d))
