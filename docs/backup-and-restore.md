@@ -9,7 +9,7 @@ source, so the file stays small.
 | Every model definition, including its **tags**, **download sources** and placement | Checkpoint weights (re-downloaded from each model's source) |
 | Which models were running, so a restore can start them again | `deploy/.env` (admin password, passphrases, paths): keep your own copy |
 | Node settings, managed host services and their restart policies | The host agent's systemd whitelist (`/var/lib/mirbadllm-hostd/whitelist.json`, root-owned on the host) |
-| Benchmark, tuning and start-time history, and the agent-update setting | Login cookies' signing keys (everyone signs in again) |
+| Benchmark, tuning and start-time history, the agent-update setting and the [stable names](configuration.md#stable-names) | Login cookies' signing keys (everyone signs in again) |
 | With a passphrase, encrypted: API key records (SHA-256 hashes and metadata), saved access tokens, the backup share's password, and recoverable private scenario history | Active scenario jobs and recovery instructions |
 | Where scheduled backups go (the share's server, share, user and version) | |
 

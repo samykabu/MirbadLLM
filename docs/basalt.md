@@ -1,21 +1,21 @@
 # Serving Basalt packs
 
-MirbadLLM runs Basalt v0.7.1 as a native Windows x64 process on Blackwell (SM 12.0) or a Linux Arm64 container on DGX Spark (GB10, SM 12.1). Each deployment serves one .basalt pack on one GPU. Use a pack published for Basalt and a context and slot count that fit its architecture and the node's available memory.
+MirbadLLM runs Basalt v0.7.3 as a native Windows x64 process on Blackwell (SM 12.0) or a Linux Arm64 container on DGX Spark (GB10, SM 12.1). Each deployment serves one .basalt pack on one GPU. Use a pack published for Basalt and a context and slot count that fit its architecture and the node's available memory.
 
 ## DGX Spark
 
 Build the image on the DGX from the MirbadLLM checkout. The Dockerfile checks the upstream Arm64 archive's SHA-256 and uses CUDA 13.0.2. The host needs NVIDIA Container Toolkit and a compatible NVIDIA driver (Linux 580.95.05 or newer).
 
 ```sh
-docker build --platform linux/arm64 -f deploy/basalt.Dockerfile -t basalt:0.7.1 deploy
+docker build --platform linux/arm64 -f deploy/basalt.Dockerfile -t basalt:0.7.3 deploy
 ```
 
-Select **Basalt** on the DGX node and enter `basalt:0.7.1` as the image. If the node uses digest-pinned images, push the image to the node's configured registry and approve its digest first. The image starts the Basalt CLI with MirbadLLM's arguments and is served through the agent's private container network.
+Select **Basalt** on the DGX node and enter `basalt:0.7.3` as the image. If the node uses digest-pinned images, push the image to the node's configured registry and approve its digest first. The image starts the Basalt CLI with MirbadLLM's arguments and is served through the agent's private container network.
 
 ## Windows x64
 
-1. Download basalt-v0.7.1-windows-x64.zip from the [Basalt v0.7.1 release](https://github.com/jesdga95/basalt/releases/tag/v0.7.1). Its SHA-256 is bc39b60e2929ca274f693b7c7a76e988698a052a37c36f90765d9bac1aebe65c.
-2. Extract the complete archive to an administrator-managed version directory accessible to the agent service. Install Python 3.12 for the machine, the Visual C++ redistributable, and the CUDA 13 runtime libraries. Place the CUDA runtime and cuBLAS DLLs beside `bin\basalt.exe` so the service can load them with its private PATH. The [Basalt platform guide](https://github.com/jesdga95/basalt/blob/v0.7.1/docs/platforms.md) lists the required libraries and driver versions.
+1. Download basalt-v0.7.3-windows-x64.zip from the [Basalt v0.7.3 release](https://github.com/jesdga95/basalt/releases/tag/v0.7.3). Its SHA-256 is 7da2e73c36262bec8d7d320eea5ac13eb8257989ff031332bd4975535ab11fbb.
+2. Extract the complete archive to an administrator-managed version directory accessible to the agent service. Install Python 3.12 for the machine, the Visual C++ redistributable, and the CUDA 13 runtime libraries. Place the CUDA runtime and cuBLAS DLLs beside `bin\basalt.exe` so the service can load them with its private PATH. The [Basalt platform guide](https://github.com/jesdga95/basalt/blob/v0.7.3/docs/platforms.md) lists the required libraries and driver versions.
 3. From the version directory, create its Python environment and agent manifest. Use a Python installation readable by the agent service.
 
 ```powershell
@@ -32,7 +32,7 @@ $files = Get-ChildItem -LiteralPath $root -Recurse -File -Force |
             sha256 = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
         }
     }
-@{ schemaVersion = 1; name = 'basalt'; version = 'v0.7.1'; cuda = '13.0'; allFiles = $true; files = @($files) } |
+@{ schemaVersion = 1; name = 'basalt'; version = 'v0.7.3'; cuda = '13.0'; allFiles = $true; files = @($files) } |
     ConvertTo-Json -Depth 4 | ForEach-Object { [IO.File]::WriteAllText((Join-Path $root 'manifest.json'), $_) }
 ```
 
@@ -41,13 +41,13 @@ $files = Get-ChildItem -LiteralPath $root -Recurse -File -Force |
 ```json
 {
   "Name": "basalt",
-  "Default": "v0.7.1",
+  "Default": "v0.7.3",
   "Versions": [
     {
-      "Version": "v0.7.1",
+      "Version": "v0.7.3",
       "Cuda": "13.0",
-      "Path": "C:/MirbadLLM/runtimes/basalt/v0.7.1/bin/basalt.exe",
-      "Manifest": "C:/MirbadLLM/runtimes/basalt/v0.7.1/manifest.json"
+      "Path": "C:/MirbadLLM/runtimes/basalt/v0.7.3/bin/basalt.exe",
+      "Manifest": "C:/MirbadLLM/runtimes/basalt/v0.7.3/manifest.json"
     }
   ]
 }

@@ -699,6 +699,83 @@ public sealed class AgentRouterTests
         Assert.Equal(1, Assert.Single(env.Stats.Snapshot()).FailedRequests);
     }
 
+    // ---- A stable name through the agent: one retry before the first byte ----
+
+    private sealed class OneStableName : IStableNames
+    {
+        public IReadOnlyList<StableName> List() => [new StableName { Name = "home", Models = [ModelId, "spare"] }];
+    }
+
+    /// <summary>"home" over the usual model and a second Ready one ("spare-chat") on the same node.</summary>
+    private static async Task<StubEnv> StartWithStableNameAsync(ModelState spare = ModelState.Ready)
+    {
+        var env = await StubEnv.StartAsync(services: s => s.AddSingleton<IStableNames>(new OneStableName()));
+        env.Registry.Add(Model("spare", "spare-chat", NodeId));
+        env.Cache.SetRuntime("spare", NodeId, spare);
+        return env;
+    }
+
+    private static bool IsFor(HttpRequestMessage request, string modelId) =>
+        request.RequestUri!.AbsolutePath.Contains($"/proxy/{modelId}/", StringComparison.Ordinal);
+
+    [Theory]
+    [InlineData("unreachable")]
+    [InlineData("agent-503")]
+    [InlineData("agent-502")]
+    [InlineData("model-503")]
+    public async Task StableName_AModelThatFailsBeforeAnswering_IsReplacedByTheNextReadyOne(string failure)
+    {
+        await using var env = await StartWithStableNameAsync();
+        env.Data.Respond = request => !IsFor(request, ModelId) ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"ok\":true}") }
+            : failure switch
+            {
+                "unreachable" => throw new AgentUnreachableException(NodeId, "connection refused", null),
+                "agent-503" => AgentErrorAnswer(ErrorCodes.ModelNotRunning, marked: true),
+                "agent-502" => AgentErrorAnswer(ErrorCodes.UpstreamUnavailable, marked: true),
+                _ => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable) { Content = new StringContent("loading") },
+            };
+
+        using var response = await env.PostChatAsync("home");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("{\"ok\":true}", await response.Content.ReadAsStringAsync(Ct));
+        Assert.Equal("spare-chat", Assert.Single(response.Headers.GetValues("X-MirbadLLM-Model")));
+        var sent = env.Data.Requests.ToArray();
+        Assert.Equal(2, sent.Length);
+        Assert.Contains($"\"model\":\"{ServedName}\"", sent[0].Body, StringComparison.Ordinal);
+        Assert.Contains("\"model\":\"spare-chat\"", sent[1].Body, StringComparison.Ordinal);
+        var stats = env.Stats.Snapshot().ToDictionary(s => s.ServedName);
+        Assert.Equal(1, stats[ServedName].FailedRequests);
+        Assert.Equal(0, stats["spare-chat"].FailedRequests);
+        // model_not_running means the status cache was late: it is refreshed, as without a stable name.
+        Assert.Equal(failure == "agent-503" ? [ModelId] : [], env.Cache.Refreshes.ToArray());
+    }
+
+    [Fact]
+    public async Task StableName_WithNoOtherReadyModel_TheFailureIsAnsweredAsBefore()
+    {
+        await using var env = await StartWithStableNameAsync(spare: ModelState.Stopped);
+        env.Data.Respond = _ => throw new AgentUnreachableException(NodeId, "connection refused", null);
+
+        using var response = await env.PostChatAsync("home");
+
+        await AssertErrorAsync(response, HttpStatusCode.ServiceUnavailable, "node_unreachable", "service_unavailable_error", 10);
+        Assert.Single(env.Data.Requests);
+    }
+
+    [Fact]
+    public async Task StableName_AnErrorTheModelAnswered_IsPassedOn_NotRetried()
+    {
+        await using var env = await StartWithStableNameAsync();
+        env.Data.Respond = _ => new HttpResponseMessage(HttpStatusCode.BadRequest) { Content = new StringContent("{\"error\":\"bad\"}") };
+
+        using var response = await env.PostChatAsync("home");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Single(env.Data.Requests);
+        Assert.Equal(ServedName, Assert.Single(response.Headers.GetValues("X-MirbadLLM-Model")));
+    }
+
     // ---- Helpers ----
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -785,7 +862,8 @@ public sealed class AgentRouterTests
         IAgentClientFactory clients,
         FakeModelRuntime runtime,
         Action<MirbadLLMOptions>? configure,
-        Action<RouterOptions>? router)
+        Action<RouterOptions>? router,
+        Action<IServiceCollection>? services = null)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
@@ -799,6 +877,7 @@ public sealed class AgentRouterTests
         builder.Services.AddSingleton<IApiKeyStore>(new FakeApiKeyStore());
         builder.Services.Configure<MirbadLLMOptions>(o => configure?.Invoke(o));
         builder.Services.Configure<RouterOptions>(o => router?.Invoke(o));
+        services?.Invoke(builder.Services);
 
         var app = builder.Build();
         app.MapMirbadLLMRouter();
@@ -843,14 +922,15 @@ public sealed class AgentRouterTests
         public static async Task<StubEnv> StartAsync(
             string? placement = NodeId,
             Action<MirbadLLMOptions>? configure = null,
-            Action<RouterOptions>? router = null)
+            Action<RouterOptions>? router = null,
+            Action<IServiceCollection>? services = null)
         {
             var env = new StubEnv();
             env.Factory = new StubClientFactory(env.Data);
             env.Registry.Add(Model(ModelId, ServedName, placement));
             env.Cache.SetNode(NodeId, NodeState.Online);
             env.Cache.SetRuntime(ModelId, NodeId, ModelState.Ready);
-            env.App = await StartRouterAsync(env.Registry, env.Cache, env.Factory, env.Runtime, configure, router);
+            env.App = await StartRouterAsync(env.Registry, env.Cache, env.Factory, env.Runtime, configure, router, services);
             env.Client = env.App.GetTestClient();
             return env;
         }

@@ -23,8 +23,8 @@ public sealed class McpSetupTests
     [Fact]
     public void Catalog_SplitsReadAndOperatorTools_AndMarksDestructiveOnes()
     {
-        Assert.Equal(14, McpToolCatalog.All.Count(t => !t.NeedsOperator));
-        Assert.Equal(12, McpToolCatalog.All.Count(t => t.NeedsOperator));
+        Assert.Equal(16, McpToolCatalog.All.Count(t => !t.NeedsOperator));
+        Assert.Equal(14, McpToolCatalog.All.Count(t => t.NeedsOperator));
         Assert.True(McpToolCatalog.All.Single(t => t.Name == "mirbad_install_recipe").NeedsOperator);
         McpToolInfo refresh = McpToolCatalog.All.Single(t => t.Name == "mirbad_refresh_recipe_image");
         Assert.True(refresh.NeedsOperator);
@@ -34,8 +34,8 @@ public sealed class McpSetupTests
         Assert.True(McpToolCatalog.All.Single(t => t.Name == "mirbad_preview_recipe").ReadOnly);
         Assert.True(McpToolCatalog.All.Single(t => t.Name == "mirbad_get_model_logs").ReadOnly);
         Assert.Equal(
-            ["mirbad_stop_model", "mirbad_delete_model", "mirbad_cancel_job"],
-            McpToolCatalog.All.Where(t => t.Destructive).Select(t => t.Name));
+            ["mirbad_cancel_job", "mirbad_delete_model", "mirbad_delete_stable_name", "mirbad_stop_model"],
+            McpToolCatalog.All.Where(t => t.Destructive).Select(t => t.Name).Order(StringComparer.Ordinal));
 
         McpToolInfo start = McpToolCatalog.All.Single(t => t.Name == "mirbad_start_model");
         Assert.Equal(["modelId", "force?"], start.Arguments);

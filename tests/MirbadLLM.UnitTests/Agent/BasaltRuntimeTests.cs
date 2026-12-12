@@ -52,6 +52,25 @@ public sealed class BasaltRuntimeTests
                 spec with { Argv = [.. spec.Argv, "--python", "other.exe"] }, options, catalog));
             Assert.Throws<AgentException>(() => ProcessLaunchValidator.Validate("basalt-test",
                 spec with { Env = new Dictionary<string, string> { ["PYTHONPATH"] = "other" } }, options, catalog));
+
+            // The typed options, in BasaltArgs.Build's order, each at most once, with checked values
+            Assert.Equal("test", ProcessLaunchValidator.Validate("basalt-test",
+                spec with { Argv = [.. spec.Argv, "--kv", "int8", "--short-read", "0", "--vision", "dynamic"] }, options, catalog).Alias);
+            Assert.Equal("test", ProcessLaunchValidator.Validate("basalt-test",
+                spec with { Argv = [.. spec.Argv, "--vision", "cpu"] }, options, catalog).Alias);
+            foreach (string[] tail in new[]
+            {
+                new[] { "--vision", "1" },                          // a GPU sidecar is not offered
+                new[] { "--short-read", "-1" },
+                new[] { "--short-read", "99999" },
+                new[] { "--vision", "dynamic", "--short-read", "0" }, // out of order
+                new[] { "--short-read", "0", "--short-read", "0" },   // twice
+                new[] { "--vision-exe", "other.exe" },
+            })
+            {
+                Assert.Throws<AgentException>(() => ProcessLaunchValidator.Validate("basalt-test",
+                    spec with { Argv = [.. spec.Argv, .. tail] }, options, catalog));
+            }
         }
         finally
         {

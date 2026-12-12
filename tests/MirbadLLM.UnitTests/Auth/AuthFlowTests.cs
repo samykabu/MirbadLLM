@@ -1,3 +1,4 @@
+using MirbadLLM.Core;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.RegularExpressions;
@@ -18,6 +19,8 @@ public sealed class AuthFlowTests
 {
     private static readonly Regex AntiforgeryTokenPattern = new(
         """name="__RequestVerificationToken" value="([^"]+)""", RegexOptions.Compiled);
+
+    private static readonly string[] OneModel = ["m"];
 
     private static async Task<string> GetAntiforgeryTokenAsync(HttpClient client, CancellationToken ct)
     {
@@ -81,6 +84,64 @@ public sealed class AuthFlowTests
     }
 
     [Fact]
+    public async Task StableNames_AreListedSetAndDeletedThroughTheApi_Audited_AndServedByTheRouter()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var factory = new AuthWebFactory();
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        using var anonymous = await client.GetAsync("/api/stable-names", ct);
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+        string token = await GetAntiforgeryTokenAsync(client, ct);
+        using var login = await client.PostAsync("/login/submit", LoginForm(token, factory.AdminPassword!), ct);
+        var registry = factory.Services.GetRequiredService<IModelRegistry>();
+        await registry.UpsertAsync(new ModelDefinition { Id = "m", ServedName = "m-served", ModelPath = "m" }, ct);
+
+        using var empty = await client.PutAsJsonAsync("/api/stable-names/home", new { models = Array.Empty<string>() }, ct);
+        using var clash = await client.PutAsJsonAsync("/api/stable-names/m-served", new { models = OneModel }, ct);
+        using var saved = await client.PutAsJsonAsync("/api/stable-names/team/home", new { models = OneModel, mode = "balance", balancing = "roundRobin", keepConversation = false }, ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, empty.StatusCode);
+        Assert.Contains("needs at least one model", await empty.Content.ReadAsStringAsync(ct), StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.BadRequest, clash.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        using (var answer = System.Text.Json.JsonDocument.Parse(await saved.Content.ReadAsStringAsync(ct)))
+        {
+            Assert.Equal(("team/home", "Balance", "RoundRobin", false), (
+                answer.RootElement.GetProperty("name").GetString(), answer.RootElement.GetProperty("mode").GetString(),
+                answer.RootElement.GetProperty("balancing").GetString(), answer.RootElement.GetProperty("keepConversation").GetBoolean()));
+            Assert.Equal("Nothing Ready: requests get 503", answer.RootElement.GetProperty("answersNow").GetString());
+            Assert.Equal("m-served", answer.RootElement.GetProperty("targets")[0].GetProperty("servedName").GetString());
+        }
+
+        // One file in the data folder, and the real composition routes by it: the router answers for the name, and the
+        // registry refuses a model that would take it.
+        Assert.True(File.Exists(Path.Combine(factory.DataDir, MirbadLLM.Orchestration.StableNameStore.FileName)));
+        using var list = await client.GetAsync("/api/stable-names", ct);
+        Assert.Contains("\"team/home\"", await list.Content.ReadAsStringAsync(ct), StringComparison.Ordinal);
+        using var one = await client.GetAsync("/api/stable-names/TEAM/HOME", ct);
+        Assert.Equal(HttpStatusCode.OK, one.StatusCode);
+        using var models = await client.GetAsync("/v1/models", ct);
+        Assert.Contains("\"stable_name\":{\"mode\":\"balance\",\"models\":[\"m-served\"]}", await models.Content.ReadAsStringAsync(ct), StringComparison.Ordinal);
+        using var chat = await client.PostAsJsonAsync("/v1/chat/completions", new { model = "team/home", messages = new[] { new { role = "user", content = "hi" } } }, ct);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, chat.StatusCode);
+        Assert.Contains("No model behind 'team/home' is ready: m-served (Stopped).", await chat.Content.ReadAsStringAsync(ct), StringComparison.Ordinal);
+        await Assert.ThrowsAsync<ArgumentException>(() => registry.UpsertAsync(new ModelDefinition { Id = "n", ServedName = "team/home", ModelPath = "n" }, ct));
+
+        using var deleted = await client.DeleteAsync("/api/stable-names/team/home", ct);
+        using var again = await client.DeleteAsync("/api/stable-names/team/home", ct);
+        using var gone = await client.GetAsync("/api/stable-names/team/home", ct);
+        Assert.Equal((HttpStatusCode.NoContent, HttpStatusCode.NotFound, HttpStatusCode.NotFound), (deleted.StatusCode, again.StatusCode, gone.StatusCode));
+
+        var audit = await factory.Services.GetRequiredService<IAuditLog>().ReadAsync(new AuditQuery { Max = 50 }, ct);
+        var lines = audit.Where(r => r.Action == AuditActions.StableNames).Reverse().ToArray();
+        Assert.Equal(
+            [("home", AuditResults.Refused), ("m-served", AuditResults.Refused), ("team/home", AuditResults.Succeeded), ("team/home", AuditResults.Succeeded)],
+            lines.Select(r => (r.Target!, r.Result)));
+        Assert.Equal("deleted", lines[^1].Detail);
+        Assert.All(lines, r => Assert.StartsWith("admin:", r.Actor, StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task PortalMutations_RejectAnonymousRequests_EvenWithTheAdminPasswordOrForgedUser()
     {
         var ct = TestContext.Current.CancellationToken;
@@ -96,6 +157,7 @@ public sealed class AuthFlowTests
             ("POST", "/api/fencing/takeover"), ("POST", "/api/fencing/takeover/continue"),
             ("POST", "/api/models/example/move"), ("POST", "/api/models/example/move/force-commit"),
             ("POST", "/api/models/example/unplace"), ("DELETE", "/api/models/example"),
+            ("PUT", "/api/stable-names/home"), ("DELETE", "/api/stable-names/home"),
         ];
         foreach (var (method, path) in actions)
         {

@@ -839,6 +839,25 @@ public sealed class LaunchSpecBuilderLlamaCppTests
         }
     }
 
+    [Fact]
+    public void BasaltLaunch_PassesShortReadAndImageInput()
+    {
+        var model = ContainerModel(RuntimeKind.Basalt) with
+        {
+            Basalt = new BasaltSettings { ModelFile = "pack.basalt", Delivery = LaunchDelivery.Container, ShortRead = 0, Vision = "dynamic" },
+            Container = new ContainerRuntimeSettings { Image = "basalt:0.7.3" },
+            MaxModelLen = 32768,
+            MaxNumSeqs = 10,
+            KvCacheDtype = "int8",
+        };
+        var spec = LaunchSpecBuilder.Build(model, ContainerNode(), "unused", 120, false, nodeFeatures: [AgentFeatures.RuntimeBasaltContainer]).Spec;
+
+        Assert.Equal(["--kv", "int8", "--short-read", "0", "--vision", "dynamic", "--allowed-host", "ss-runtime-model"], spec.Argv.Skip(15));
+        Assert.Null(BasaltArgs.Problem(model));
+        Assert.NotNull(BasaltArgs.Problem(model with { Basalt = model.Basalt with { ShortRead = -1 } }));
+        Assert.NotNull(BasaltArgs.Problem(model with { Basalt = model.Basalt with { Vision = "1" } }));
+    }
+
     private static ModelDefinition ContainerModel(RuntimeKind runtime) => new()
     {
         Id = "runtime-model",

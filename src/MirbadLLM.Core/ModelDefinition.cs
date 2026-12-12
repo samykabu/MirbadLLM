@@ -298,6 +298,12 @@ public enum RuntimeKind
 /// <summary>One Basalt pack, as a native process or a container.</summary>
 public sealed record BasaltSettings
 {
+    /// <summary>The largest <see cref="ShortRead"/> accepted.</summary>
+    public const int MaxShortRead = 4096;
+
+    /// <summary>The <see cref="Vision"/> modes accepted. A GPU sidecar (a GPU number) is not offered.</summary>
+    public static readonly IReadOnlySet<string> VisionModes = new HashSet<string>(StringComparer.Ordinal) { "dynamic", "cpu" };
+
     /// <summary>The .basalt filename inside the model folder.</summary>
     public required string ModelFile { get; init; }
 
@@ -306,6 +312,20 @@ public sealed record BasaltSettings
     /// <summary>Optional pin of the node's native Basalt executable.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? ExecutableVersion { get; init; }
+
+    /// <summary>
+    /// <c>--short-read N</c>: a fresh prompt part of at most N tokens is read through decode windows instead of the batched
+    /// prompt path. 0 sends every part through the batched path. Null = Basalt's default (64).
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? ShortRead { get; init; }
+
+    /// <summary>
+    /// <c>--vision MODE</c>: image input, <c>dynamic</c> (inside the engine, borrowing expert-cache slots while it reads an
+    /// image) or <c>cpu</c>. Null = off, Basalt's default.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Vision { get; init; }
 }
 
 /// <summary>Minimal settings shared by the additional container runtimes.</summary>

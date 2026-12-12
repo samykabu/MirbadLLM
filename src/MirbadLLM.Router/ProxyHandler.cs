@@ -24,6 +24,9 @@ namespace MirbadLLM.Router;
 /// buffer under the global <see cref="UploadBudget"/>.</para></summary>
 internal static partial class ProxyHandler
 {
+    /// <summary>Response header of every proxied answer: the served name of the model that answered (the real one behind a stable name).</summary>
+    internal const string ModelHeader = "X-MirbadLLM-Model";
+
     private const int MaxBodyBytes = (int)Protocol.MaxProxyRequestBodyBytes;
     private const int InitialChunkedBufferBytes = 16 * 1024;
     private static readonly TimeSpan AutoStartPollInterval = TimeSpan.FromMilliseconds(500);
@@ -85,6 +88,52 @@ internal static partial class ProxyHandler
             return;
         }
 
+        if (context.RequestServices.GetService<StableNameRouter>() is not { } stableNames ||
+            await stableNames.MatchAsync(context.RequestServices, resolver, modelName, ct) is not { } stable)
+        {
+            await ServeAsync(context, path, modelName, body, lease, httpClientFactory, resolver, runtime, options.Value, stats, mayTryAnother: false, ct);
+            return;
+        }
+
+        // A stable name (StableNameRouter): the request goes on under the served name of the model picked for it, or of
+        // the list's first model when none is Ready and a request starts that one. "<stable name>-nothink" switches
+        // thinking off on the picked model. A model that fails before anything was answered is replaced once.
+        var view = stable.View;
+        bool chat = string.Equals(path, "chat/completions", StringComparison.OrdinalIgnoreCase);
+        string? conversation = view.Name is { Mode: StableNameMode.Balance, KeepConversation: true } ? StableNameRouter.ConversationKey(path, body) : null;
+        string? failedModel = null;
+        while (true)
+        {
+            if (stableNames.Pick(view, conversation, failedModel) is not { Endpoint: { } target } pick)
+            {
+                context.Response.Headers.RetryAfter = "30";
+                await OpenAiError.WriteAsync(
+                    context, StatusCodes.Status503ServiceUnavailable, view.NothingReadyMessage, "service_unavailable_error", "model_not_ready");
+                return;
+            }
+
+            // NoThinking.Rewrite sets "model", and switches thinking off only when asked to.
+            var targetBody = NoThinking.Rewrite(body, target.ServedName, chat && stable.NoThinking);
+            bool another = failedModel is null && view.Targets.Any(t => t.Eligible && t.ModelId != pick.ModelId);
+            if (!await ServeAsync(context, path, target.ServedName, targetBody, lease, httpClientFactory, resolver, runtime, options.Value, stats, another, ct))
+            {
+                return;
+            }
+
+            failedModel = pick.ModelId;
+        }
+    }
+
+    /// <summary>
+    /// Serves a request that names a real model (or its "-nothink" name). True only with <paramref name="mayTryAnother"/>:
+    /// the model failed before anything was answered (its node unreachable, a 502 or 503 from its node, a 503 from the
+    /// model), nothing was written, and the caller sends the request to another model.
+    /// </summary>
+    private static async Task<bool> ServeAsync(
+        HttpContext context, string path, string modelName, ArraySegment<byte> body, UploadBudget.Lease lease,
+        IHttpClientFactory httpClientFactory, IModelEndpointResolver resolver, IModelRuntime runtime, MirbadLLMOptions options,
+        RouterStats stats, bool mayTryAnother, CancellationToken ct)
+    {
         // "<served>-nothink" (NoThinking): the same model with thinking off, unless a model is really served under that name.
         if (NoThinking.BaseName(modelName) is { } baseName &&
             await resolver.ResolveAsync(modelName, ct) is null &&
@@ -96,26 +145,25 @@ internal static partial class ProxyHandler
 
         if (context.RequestServices.GetService<AgentEndpointResolver>() is { } agentResolver)
         {
-            await HandleThroughAgentAsync(context, path, modelName, body, lease, agentResolver, runtime, options.Value, stats, ct);
-            return;
+            return await HandleThroughAgentAsync(context, path, modelName, body, lease, agentResolver, runtime, options, stats, mayTryAnother, ct);
         }
 
         var endpoint = await resolver.ResolveAsync(modelName, ct);
         if (endpoint is null)
         {
             await WriteModelNotFoundAsync(context, modelName);
-            return;
+            return false;
         }
 
         using var waiting = stats.BeginWaiting(endpoint.ServedName);
         if (await PausedByMaintenanceAsync(context, endpoint.ModelId, ct))
         {
-            return;
+            return false;
         }
         if (endpoint.State != ModelState.Ready)
         {
-            if (await StartsOnRequestAsync(context, endpoint.ModelId, options.Value, ct) &&
-                await StartAndWaitAsync(context, endpoint.ModelId, endpoint.State, runtime, options.Value, ct))
+            if (await StartsOnRequestAsync(context, endpoint.ModelId, options, ct) &&
+                await StartAndWaitAsync(context, endpoint.ModelId, endpoint.State, runtime, options, ct))
             {
                 endpoint = await resolver.ResolveAsync(endpoint.ServedName, ct);
             }
@@ -123,27 +171,28 @@ internal static partial class ProxyHandler
             if (endpoint is null || endpoint.State != ModelState.Ready)
             {
                 await WriteNotReadyAsync(context, modelName, endpoint?.State.ToString() ?? "Unknown");
-                return;
+                return false;
             }
         }
 
         body = await ApplyDefaultEffortAsync(context,path,endpoint.ModelId,body,ct);
         stats.RequestStarted(endpoint.ServedName);
         waiting.Dispose();
-        var failed = true;
+        bool? succeeded = false;
         try
         {
-            failed = !await ProxyRequestAsync(context, endpoint, path, body, lease, httpClientFactory, ct);
+            succeeded = await ProxyRequestAsync(context, endpoint, path, body, lease, httpClientFactory, mayTryAnother, ct);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             // Client disconnected; the upstream call was cancelled with it. Nothing left to write.
-            failed = true;
         }
         finally
         {
-            stats.RequestCompleted(endpoint.ServedName, failed);
+            stats.RequestCompleted(endpoint.ServedName, failed: succeeded != true);
         }
+
+        return succeeded is null;
     }
 
     private static async Task<ArraySegment<byte>> ApplyDefaultEffortAsync(HttpContext context,string path,string modelId,ArraySegment<byte> body,CancellationToken ct)
@@ -155,7 +204,8 @@ internal static partial class ProxyHandler
 
     // ---- Agent path (design §7.1, §7.2, §7.4) ----
 
-    private static async Task HandleThroughAgentAsync(
+    /// <returns>True: the model failed before anything was answered and <paramref name="mayTryAnother"/> lets the caller try another one.</returns>
+    private static async Task<bool> HandleThroughAgentAsync(
         HttpContext context,
         string path,
         string modelName,
@@ -165,20 +215,21 @@ internal static partial class ProxyHandler
         IModelRuntime runtime,
         MirbadLLMOptions options,
         RouterStats stats,
+        bool mayTryAnother,
         CancellationToken ct)
     {
         var route = await resolver.ResolveRouteAsync(modelName, ct);
         if (route.Outcome == AgentRouteOutcome.NotFound)
         {
             await WriteModelNotFoundAsync(context, modelName);
-            return;
+            return false;
         }
 
         // Register before testing maintenance so a request already accepted by the router counts toward the drain.
         using var waiting = stats.BeginWaiting(route.ServedName);
         if (await PausedByMaintenanceAsync(context, route.ModelId!, ct))
         {
-            return;
+            return false;
         }
         if (route.Outcome == AgentRouteOutcome.NotReady && await StartsOnRequestAsync(context, route.ModelId!, options, ct) &&
             await StartAndWaitAsync(context, route.ModelId!, route.ModelState, runtime, options, ct))
@@ -189,7 +240,7 @@ internal static partial class ProxyHandler
         if (route.Outcome != AgentRouteOutcome.Ready)
         {
             await WriteRouteErrorAsync(context, modelName, route);
-            return;
+            return false;
         }
 
         string modelId = route.ModelId!;
@@ -204,7 +255,7 @@ internal static partial class ProxyHandler
             await WriteClientErrorAsync(
                 context, ErrorMappings.ClientErrors[ErrorCodes.NodeUnreachable],
                 $"Node '{nodeId}' of model '{modelName}' has no agent connection.");
-            return;
+            return false;
         }
 
         // MN-217 (design-p3p4 §A.3, D119): `dimensions` emulation, only for a request that carries the field and goes to a
@@ -218,7 +269,7 @@ internal static partial class ProxyHandler
             if (prepared.IsRefused)
             {
                 await EmbeddingsCompat.WriteRefusalAsync(context, prepared.Error!);
-                return;
+                return false;
             }
 
             emulatedDimensions = prepared.Dimensions;
@@ -242,6 +293,7 @@ internal static partial class ProxyHandler
 
         stats.RequestStarted(route.ServedName);
         waiting.Dispose();
+        context.Response.Headers[ModelHeader] = route.ServedName;
         var failed = true;
         try
         {
@@ -253,21 +305,39 @@ internal static partial class ProxyHandler
             catch (AgentUnreachableException ex) when (!ct.IsCancellationRequested)
             {
                 LogNodeUnreachable(Logger(context), nodeId, modelId, ex.Message);
+                if (mayTryAnother)
+                {
+                    return true;
+                }
+
                 // The cause (address, TLS refusal detail) is logged above, not sent to API clients (W3 review MN-094).
                 await WriteClientErrorAsync(
                     context, ErrorMappings.ClientErrors[ErrorCodes.NodeUnreachable],
                     $"Node '{nodeId}' of model '{modelName}' could not be reached; try again shortly.");
-                return;
+                return false;
             }
 
             // Every response is disposed, translated errors included: the node's in-flight slot is released on dispose.
             using (response)
             {
-                lease.Dispose(); // the body is with the agent now
-                if (response.Headers.TryGetValues(Protocol.AgentErrorHeader, out var codes))
+                string? agentCode = response.Headers.TryGetValues(Protocol.AgentErrorHeader, out var codes) ? codes.FirstOrDefault() ?? "" : null;
+                if (mayTryAnother && (agentCode is null
+                        ? response.StatusCode == HttpStatusCode.ServiceUnavailable
+                        : ErrorMappings.TranslateProxyError(agentCode).StatusCode is StatusCodes.Status502BadGateway or StatusCodes.Status503ServiceUnavailable))
                 {
-                    await WriteAgentErrorAsync(context, response, codes.FirstOrDefault() ?? "", modelName, modelId, nodeId, resolver, ct);
-                    return;
+                    if (agentCode is not null && ErrorMappings.TranslateProxyError(agentCode).ClientCode == ErrorCodes.ModelNotReady)
+                    {
+                        await TryRefreshAsync(context, resolver, modelId, ct); // as WriteAgentErrorAsync does: the cache was one event late
+                    }
+
+                    return true; // the lease is kept: the body goes to another model
+                }
+
+                lease.Dispose(); // the body is with the agent now
+                if (agentCode is not null)
+                {
+                    await WriteAgentErrorAsync(context, response, agentCode, modelName, modelId, nodeId, resolver, ct);
+                    return false;
                 }
 
                 failed = emulatedDimensions > 0 && EmbeddingsCompat.CanRewrite(response)
@@ -284,6 +354,8 @@ internal static partial class ProxyHandler
         {
             stats.RequestCompleted(route.ServedName, failed);
         }
+
+        return false;
     }
 
     /// <summary>
@@ -724,9 +796,10 @@ internal static partial class ProxyHandler
         return null;
     }
 
-    private static async Task<bool> ProxyRequestAsync(
+    /// <returns>True: answered with a success status; false: failed; null: failed before anything was answered and <paramref name="mayTryAnother"/> lets the caller try another model.</returns>
+    private static async Task<bool?> ProxyRequestAsync(
         HttpContext context, ModelEndpoint endpoint, string path, ArraySegment<byte> body, UploadBudget.Lease lease,
-        IHttpClientFactory httpClientFactory, CancellationToken ct)
+        IHttpClientFactory httpClientFactory, bool mayTryAnother, CancellationToken ct)
     {
         var targetUri = new Uri(endpoint.BaseUri, $"v1/{path}{context.Request.QueryString}");
         using var upstreamRequest = new HttpRequestMessage(new HttpMethod(context.Request.Method), targetUri);
@@ -738,6 +811,7 @@ internal static partial class ProxyHandler
         CopyRequestHeaders(context.Request.Headers, upstreamRequest, dropProtocolHeaders: false);
 
         var client = httpClientFactory.CreateClient(RouterExtensions.UpstreamHttpClientName);
+        context.Response.Headers[ModelHeader] = endpoint.ServedName;
         HttpResponseMessage response;
         try
         {
@@ -745,6 +819,11 @@ internal static partial class ProxyHandler
         }
         catch (HttpRequestException ex)
         {
+            if (mayTryAnother)
+            {
+                return null;
+            }
+
             await OpenAiError.WriteAsync(
                 context, StatusCodes.Status502BadGateway,
                 $"Upstream request failed: {ex.Message}", "api_error", "upstream_unavailable");
@@ -753,6 +832,11 @@ internal static partial class ProxyHandler
 
         using (response)
         {
+            if (mayTryAnother && response.StatusCode == HttpStatusCode.ServiceUnavailable)
+            {
+                return null;
+            }
+
             lease.Dispose(); // the body is with the upstream now
             context.Response.StatusCode = (int)response.StatusCode;
             CopyResponseHeaders(response, context.Response.Headers);
