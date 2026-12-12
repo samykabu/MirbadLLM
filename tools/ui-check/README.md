@@ -52,7 +52,7 @@ checked.
 Three messages need a step by hand:
 
 - **Pause banner for a running benchmark.** `curl -X POST http://127.0.0.1:8090/api/models/fake-coder/benchmark`
-  starts one (about 30 s on the fake model); `curl -X DELETE http://127.0.0.1:8090/api/benchmark` stops it. Or
+  starts one (about a minute on the fake model); `curl -X DELETE http://127.0.0.1:8090/api/benchmark` stops it. Or
   press Run benchmark on the model's Benchmark page.
 - **"MirbadLLM__Fencing__Takeover is still set".** The script hands its environment to the master, so start the
   image with that setting: `docker run -d --rm --name mirbadllm-preview -p 127.0.0.1:8090:8080
