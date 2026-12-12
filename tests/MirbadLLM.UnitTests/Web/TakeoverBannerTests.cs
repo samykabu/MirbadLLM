@@ -16,6 +16,7 @@ using MirbadLLM.Orchestration.Nodes;
 using MirbadLLM.UnitTests.Web.Fakes;
 using MirbadLLM.Web;
 using MirbadLLM.Web.Components.Layout;
+using MirbadLLM.Web.Components.Ui;
 
 namespace MirbadLLM.UnitTests.Web;
 
@@ -99,13 +100,19 @@ public sealed class TakeoverBannerTests
 
         var banner = cut.Find("[data-testid=takeover-banner]");
         Assert.Equal("alert", banner.GetAttribute("role"));
-        Assert.Equal("A node follows another master: a takeover is needed", cut.Find("[data-testid=takeover-banner-title]").TextContent);
+        // A full-width banner of option C in the failed tone; it needs the operator first, so the tour waits for it.
+        Assert.Equal(["c-ui", "c-banner", "c-banner--bad", "c-takeover"], banner.ClassList);
+        Assert.True(banner.HasAttribute("data-needs-action"));
+        Assert.Equal("A node follows another master: a takeover is needed.", cut.Find("[data-testid=takeover-banner-title]").TextContent);
         Assert.Equal("1", cut.Find("[data-testid=takeover-banner-epoch]").TextContent);
         var node = Assert.Single(cut.FindAll("[data-testid=takeover-node]"));
         Assert.Equal(Dgx, node.GetAttribute("data-node"));
         Assert.Equal(env.Cache.GetNode(Dgx)!.Reasons[0], node.QuerySelector("[data-testid=takeover-node-reason]")!.TextContent);
         Assert.StartsWith("Stale master: the agent accepted epoch 9", node.QuerySelector("[data-testid=takeover-node-reason]")!.TextContent, StringComparison.Ordinal);
-        Assert.NotNull(cut.Find("[data-testid=takeover-open]"));
+        // The node's name is a link to the node (changes.md 0.2).
+        var link = node.QuerySelector("a[data-testid=takeover-node-link]")!;
+        Assert.Equal((Dgx, ObjectLinks.Node(Dgx)), (link.TextContent, link.GetAttribute("href")));
+        Assert.Equal("dialog", cut.Find("[data-testid=takeover-open]").GetAttribute("aria-haspopup"));
         Assert.Empty(cut.FindAll("[data-testid^=continue-open-]"));
         Assert.Empty(cut.FindAll("[data-testid=takeover-option-warning]"));
     }
@@ -190,7 +197,10 @@ public sealed class TakeoverBannerTests
         cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[data-testid=takeover-banner]")), TimeSpan.FromSeconds(10));
         var notice = cut.Find("[data-testid=takeover-done]");
         Assert.Equal("status", notice.GetAttribute("role"));
-        Assert.Contains($"Takeover {record.TakeoverId} done: this master now runs epoch 10.", notice.TextContent, StringComparison.Ordinal);
+        Assert.Equal(["c-ui", "c-banner", "c-banner--ok"], notice.ClassList);
+        Assert.False(notice.HasAttribute("data-needs-action"));
+        Assert.Equal($"Takeover {record.TakeoverId} is done.", notice.QuerySelector("b")!.TextContent);
+        Assert.Contains("This master now runs epoch 10.", notice.TextContent, StringComparison.Ordinal);
         Assert.Contains("pc did not answer and show Pending takeover until they return. Nothing to do now.", notice.TextContent, StringComparison.Ordinal);
 
         cut.ClickAt("[data-testid=takeover-done-dismiss]");
@@ -257,9 +267,68 @@ public sealed class TakeoverBannerTests
 
         cut.ClickAt("[data-testid=takeover-open]");
 
-        Assert.Contains("{DataPath}/takeover", cut.Find("[data-testid=takeover-login-disabled]").TextContent, StringComparison.Ordinal);
+        // The file is named with the data folder of this master's options (the default here), never a placeholder.
+        string note = cut.Find("[data-testid=takeover-login-disabled]").TextContent;
+        Assert.Contains("Admin login is off", note, StringComparison.Ordinal);
+        string flag = Path.Combine(Path.GetFullPath(new MirbadLLMOptions().DataPath), MasterStateDocument.TakeoverFlagFileName);
+        Assert.Contains($"create the takeover flag file {flag} after confirming the previous master is stopped", note, StringComparison.Ordinal);
+        Assert.DoesNotContain("{DataPath}", note, StringComparison.Ordinal);
         Assert.Empty(cut.FindAll("[data-testid=takeover-password]"));
+        Assert.Empty(cut.FindAll("[data-testid=takeover-confirm-input]")); // the note takes the field's place
         Assert.True(ConfirmDisabled(cut, "takeover-confirm"));
+        // The button that is off says what turns it on, next to it.
+        var confirm = cut.Find("[data-testid=takeover-confirm]");
+        Assert.Equal("Needs admin login", cut.Find("#" + confirm.GetAttribute("aria-describedby")).TextContent);
+    }
+
+    [Fact]
+    public async Task WithAdminLoginDisabledTheDialogPrintsTheRealFolderOfTheFlagFile()
+    {
+        // changes.md 1.17: the text read "{DataPath}/takeover".
+        await using var env = await Env.CreateAsync(adminPassword: null);
+        string data = Path.Combine(Path.GetTempPath(), "mirbadllm-data-" + Guid.NewGuid().ToString("N"));
+        env.Ctx.Services.AddSingleton(Options.Create(new MirbadLLMOptions { DataPath = data }));
+        env.Agent(Dgx).AcceptedEpoch = 9;
+        await env.SyncAsync(Dgx);
+        var cut = env.Render();
+
+        cut.ClickAt("[data-testid=takeover-open]");
+
+        string flag = Path.Combine(Path.GetFullPath(data), MasterStateDocument.TakeoverFlagFileName);
+        Assert.Contains($"create the takeover flag file {flag} after confirming", cut.Find("[data-testid=takeover-login-disabled]").TextContent, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task TheTakeoverDialogIsOptionCsAndKeepsItsPlanAndTypedPhrase()
+    {
+        await using var env = await Env.CreateAsync();
+        env.Agent(Dgx).AcceptedEpoch = 9;
+        await env.SyncAsync(Dgx);
+        var cut = env.Render();
+
+        cut.ClickAt("[data-testid=takeover-open]");
+
+        var dialog = cut.Find("[data-testid=takeover-dialog]");
+        Assert.Equal(["c-ui", "c-dlg"], dialog.ClassList); // option C's dialog, whatever page is under it
+        Assert.Equal("Take over the nodes?", dialog.QuerySelector("header h2")!.TextContent);
+        var warning = dialog.QuerySelector(".c-callout--warn")!;
+        Assert.Equal("Only if the previous master is stopped", warning.QuerySelector(".c-ct")!.TextContent);
+        Assert.Contains("both masters keep taking the nodes from each other", Squash(warning.TextContent), StringComparison.Ordinal);
+        string plan = Squash(cut.Find("[data-testid=takeover-plan]").TextContent);
+        Assert.Contains("This master's epoch moves from 1 to at least 10, above every agent that answers, and is saved in master.json before any agent sees it.", plan, StringComparison.Ordinal);
+        Assert.Contains("From then on those agents accept commands only from this master.", plan, StringComparison.Ordinal);
+        Assert.Contains("A node that does not answer within 5 s becomes Pending takeover and serves nothing until it returns.", plan, StringComparison.Ordinal);
+        Assert.Equal("A refusal is shown here and nothing is changed.", dialog.QuerySelector("footer .c-left")!.TextContent);
+
+        // The typed phrase: the button is off, and says why, until the text matches.
+        var input = cut.Find("[data-testid=takeover-confirm-input]");
+        Assert.Equal("takeover-confirm-input", dialog.QuerySelector(".c-field label")!.GetAttribute("for"));
+        Assert.Equal(TakeoverConfirmations.PreviousMasterStopped, input.GetAttribute("placeholder"));
+        Assert.True(ConfirmDisabled(cut, "takeover-confirm"));
+        Assert.Equal("Type the phrase to confirm", cut.Find("#" + cut.Find("[data-testid=takeover-confirm]").GetAttribute("aria-describedby")).TextContent);
+        InputAt(cut, "[data-testid=takeover-confirm-input]", TakeoverConfirmations.PreviousMasterStopped);
+        Assert.False(ConfirmDisabled(cut, "takeover-confirm"));
+        Assert.False(cut.Find("[data-testid=takeover-confirm]").HasAttribute("aria-describedby"));
     }
 
     // ---- the continuation -------------------------------------------------------------------------------------------
@@ -275,14 +344,22 @@ public sealed class TakeoverBannerTests
         Assert.True(env.Service.GetStatus().ActionNeeded);
         var cut = env.Render();
 
-        Assert.Equal("A node returned holding a higher epoch: continue the takeover for it", cut.Find("[data-testid=takeover-banner-title]").TextContent);
+        Assert.Equal("A node returned holding a higher epoch: continue the takeover for it.", cut.Find("[data-testid=takeover-banner-title]").TextContent);
         Assert.Contains("continues the takeover", cut.Find("[data-testid=takeover-node-reason]").TextContent, StringComparison.Ordinal);
         Assert.Empty(cut.FindAll("[data-testid=takeover-open]")); // no stale node: only the continuation
-        Assert.Contains("Continue takeover for Office PC (pc)", cut.Find("[data-testid=continue-open-pc]").TextContent, StringComparison.Ordinal);
+        Assert.Equal("Continue for Office PC (pc)…", cut.Find("[data-testid=continue-open-pc]").TextContent.Trim());
+        Assert.Equal(ObjectLinks.Node(Pc), cut.Find("[data-testid=takeover-node-link]").GetAttribute("href"));
 
         cut.ClickAt("[data-testid=continue-open-pc]");
-        Assert.Equal("true", cut.Find("[data-testid=continue-dialog]").GetAttribute("data-open"));
-        Assert.Contains(takeover.TakeoverId, cut.Find("[data-testid=continue-plan]").TextContent, StringComparison.Ordinal);
+        var dialog = cut.Find("[data-testid=continue-dialog]");
+        Assert.Equal("true", dialog.GetAttribute("data-open"));
+        Assert.Equal("Continue the takeover for Office PC (pc)?", dialog.QuerySelector("header h2")!.TextContent);
+        // The takeover and the epoch the operator sees are the ones sent.
+        var warning = dialog.QuerySelector(".c-callout--warn")!;
+        Assert.Equal("Only if every other master is stopped", warning.QuerySelector(".c-ct")!.TextContent);
+        Assert.Contains(takeover.TakeoverId, warning.TextContent, StringComparison.Ordinal);
+        Assert.Contains("If that other master still runs, it loses Office PC (pc) and the two take it from each other.",
+            Squash(cut.Find("[data-testid=continue-plan]").TextContent), StringComparison.Ordinal);
         Assert.Equal("20", cut.Find("[data-testid=continue-agent-epoch]").TextContent);
         Assert.Equal("21", cut.Find("[data-testid=continue-plan-epoch]").TextContent);
 
@@ -296,7 +373,8 @@ public sealed class TakeoverBannerTests
         Assert.Equal((Pc, 20L, 21L, Actor), (continuation.NodeId, continuation.AgentEpoch, continuation.NewEpoch, continuation.Operator));
         Assert.Equal("false", cut.Find("[data-testid=continue-dialog]").GetAttribute("data-open"));
         cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[data-testid=takeover-banner]")), TimeSpan.FromSeconds(10));
-        Assert.Contains("continued for Office PC (pc): this master now runs epoch 21.", cut.Find("[data-testid=takeover-done]").TextContent, StringComparison.Ordinal);
+        Assert.Equal($"Takeover {takeover.TakeoverId} continued for Office PC (pc).", cut.Find("[data-testid=takeover-done] b").TextContent);
+        Assert.Contains("This master now runs epoch 21.", cut.Find("[data-testid=takeover-done]").TextContent, StringComparison.Ordinal);
         Assert.Equal(
             [(AuditActions.FencingTakeover, AuditResults.Succeeded), (AuditActions.FencingContinue, AuditResults.Succeeded)],
             env.Audit.Lines.Select(l => (l.Action, l.Result)).ToArray());
@@ -327,7 +405,7 @@ public sealed class TakeoverBannerTests
     // ---- the takeover option ----------------------------------------------------------------------------------------
 
     [Fact]
-    public async Task TheTakeoverOptionWithoutAnIdShowsTheRedEveryBootWarning()
+    public async Task TheTakeoverOptionWithoutAnIdShowsTheEveryBootWarningAsAStatusLine()
     {
         await using var env = await Env.CreateAsync(fencing: new FencingOptions { Takeover = true });
         await env.SyncAsync(Dgx);
@@ -335,7 +413,12 @@ public sealed class TakeoverBannerTests
         var cut = env.Render();
 
         var warning = cut.Find("[data-testid=takeover-option-warning]");
-        Assert.Equal("alert", warning.GetAttribute("role"));
+        // It stays on every page until the configuration changes: a status line, not an alert on every page (XC-12),
+        // and nothing the tour has to wait for.
+        Assert.Equal("status", warning.GetAttribute("role"));
+        Assert.Equal(["c-ui", "c-banner", "c-banner--warn"], warning.ClassList);
+        Assert.False(warning.HasAttribute("data-needs-action"));
+        Assert.Equal("MirbadLLM__Fencing__Takeover is still set.", warning.QuerySelector("b")!.TextContent);
         Assert.Contains("every restart of MirbadLLM takes over the nodes again", warning.TextContent, StringComparison.Ordinal);
         Assert.Empty(cut.FindAll("[data-testid=takeover-banner]")); // no node needs action
     }
@@ -380,10 +463,15 @@ public sealed class TakeoverBannerTests
         Assert.DoesNotContain(-1, order);
         Assert.Equal(order.Order(), order);
 
+        // The banner is option C's "c-banner": c.css wraps it on a narrow window and gives its buttons the kit's phone
+        // height, so the component's own styles hold layout only and borrow nothing from another component (D-13, XC-13).
+        string c = RepoFile("src/MirbadLLM.Web/wwwroot/c.css");
+        Assert.Contains(".c-card > .c-cf, .c-savebar, .c-banner { flex-wrap: wrap; }", c, StringComparison.Ordinal);
+        Assert.Contains(".c-btn--sm { min-height: 36px; }", c, StringComparison.Ordinal);
         string css = RepoFile("src/MirbadLLM.Web/Components/Layout/TakeoverBanner.razor.css");
-        Assert.Contains("flex-wrap: wrap", css, StringComparison.Ordinal);
-        int phone = css.IndexOf("@media (max-width: 639.98px)", StringComparison.Ordinal);
-        Assert.True(phone > 0 && css.IndexOf("min-height: 44px", phone, StringComparison.Ordinal) > phone, "44px targets on phones");
+        Assert.DoesNotContain("takeover-banner", css, StringComparison.Ordinal);
+        Assert.DoesNotContain("color", css, StringComparison.Ordinal);
+        Assert.DoesNotContain("background", css, StringComparison.Ordinal);
     }
 
     // ---- helpers ------------------------------------------------------------------------------------------------------
@@ -395,6 +483,9 @@ public sealed class TakeoverBannerTests
         Assert.Empty(cut.FindAll("[data-testid=takeover-done]"));
         Assert.Empty(cut.FindAll("[role=alert]"));
     }
+
+    /// <summary>One space where the markup wraps a sentence over lines.</summary>
+    private static string Squash(string text) => System.Text.RegularExpressions.Regex.Replace(text, @"\s+", " ").Trim();
 
     private static bool ConfirmDisabled(IRenderedComponent<TakeoverBanner> cut, string testId) =>
         cut.Find($"[data-testid={testId}]").HasAttribute("disabled");

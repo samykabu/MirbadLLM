@@ -1,5 +1,6 @@
 // Connection-loss UI (see ReconnectModal.razor): a non-blocking banner first, the blocking dialog only once
-// the first reconnect attempt has failed, and no Esc-dismissal of that dialog while disconnected.
+// the first reconnect attempt has failed, and no Esc-dismissal of that dialog while disconnected. The countdown has
+// "Try now", and the two dead ends (retries ran out, session not resumed) have "Reload page".
 const reconnectModal = document.getElementById("components-reconnect-modal");
 const banner = document.getElementById("connection-banner");
 const bannerAge = banner ? banner.querySelector("[data-conn-age]") : null;
@@ -11,6 +12,10 @@ retryButton.addEventListener("click", retry);
 
 const resumeButton = document.getElementById("components-resume-button");
 resumeButton.addEventListener("click", resume);
+
+// During the countdown: the same attempt as Retry, without waiting for the next one.
+document.getElementById("components-reconnect-now").addEventListener("click", retry);
+document.getElementById("components-reload-button").addEventListener("click", () => location.reload());
 
 let circuitDown = false;
 let browserOffline = typeof navigator !== "undefined" && navigator.onLine === false;
@@ -30,16 +35,21 @@ function formatAge(seconds) {
     }
 
     if (seconds < 60) {
-        return seconds + "s ago";
+        return seconds + " s ago";
     }
 
     const minutes = Math.floor(seconds / 60);
-    return minutes < 60 ? minutes + "m " + (seconds % 60) + "s ago" : Math.floor(minutes / 60) + "h " + (minutes % 60) + "m ago";
+    return minutes < 60 ? minutes + " min " + (seconds % 60) + " s ago" : Math.floor(minutes / 60) + " h " + (minutes % 60) + " min ago";
 }
 
 function tickAge() {
     if (bannerAge) {
         bannerAge.textContent = formatAge(Math.max(0, Math.round((Date.now() - lastUpdate()) / 1000)));
+    }
+
+    // The page moves down by the banner's height (c.css, "c-offline"); the height changes when the sentence wraps.
+    if (banner && !banner.hidden) {
+        document.documentElement.style.setProperty("--c-conn-h", banner.offsetHeight + "px");
     }
 }
 
@@ -51,14 +61,15 @@ function syncBanner() {
     const show = circuitDown || browserOffline;
     if (show && banner.hidden) {
         lostAt = lostAt || Date.now();
-        tickAge();
         banner.hidden = false;
-        document.documentElement.classList.add("is-disconnected");
+        tickAge();
+        document.documentElement.classList.add("is-disconnected", "c-offline");
         ageTimer = ageTimer || setInterval(tickAge, 1000);
     } else if (!show && !banner.hidden) {
         banner.hidden = true;
         lostAt = null;
-        document.documentElement.classList.remove("is-disconnected");
+        document.documentElement.classList.remove("is-disconnected", "c-offline");
+        document.documentElement.style.removeProperty("--c-conn-h");
         clearInterval(ageTimer);
         ageTimer = null;
     }
@@ -68,12 +79,23 @@ function showDialog() {
     if (!reconnectModal.open) {
         reconnectModal.showModal();
     }
+
+    // A change of state hides the button that had the focus (Try now, when the retries run out): the focus goes to
+    // the first button of the new state, not to the page behind the dialog.
+    const active = document.activeElement;
+    if (!active || !reconnectModal.contains(active) || active.getClientRects().length === 0) {
+        const first = [...reconnectModal.querySelectorAll("button")].find((button) => button.getClientRects().length > 0);
+        if (first) {
+            first.focus();
+        }
+    }
 }
 
 // The framework's own reconnection handler can leave a previous state's class on the modal when it
 // moves to the next one (e.g. "show" lingering once "retrying" starts), which renders two state
 // messages at once. Our JS is the single source of truth for this class: every dispatch replaces it
-// outright with exactly one state class, so exactly one message can ever match.
+// outright with exactly one state class, so exactly one message can ever match. The dialog's own look ("c-ui c-dlg")
+// stays in front of it.
 const RECONNECT_STATE_CLASSES = {
     show: "components-reconnect-show",
     retrying: "components-reconnect-retrying",
@@ -85,7 +107,7 @@ const RECONNECT_STATE_CLASSES = {
 function applyReconnectClass(state) {
     const className = RECONNECT_STATE_CLASSES[state];
     if (className) {
-        reconnectModal.className = className;
+        reconnectModal.className = "c-ui c-dlg " + className;
     }
 }
 
