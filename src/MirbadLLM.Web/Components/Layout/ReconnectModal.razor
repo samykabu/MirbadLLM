@@ -3,7 +3,8 @@
 @* Losing the live connection, in two steps (ReconnectModal.razor.js; redesign changes.md 1.15):
    1. A banner the moment the browser goes offline or Blazor starts its first reconnect attempt (the client notices
       a dead circuit within ~4 s, see App.razor): the page stays readable, and the banner says how old the figures on
-      it are, on the viewer's own clock. A status line: it is read out once, not as an alert.
+      it are, on the viewer's own clock. A status line, full width under the bars, that moves the page down while it
+      shows: it is read out once, not as an alert.
    2. If that first attempt fails, the blocking dialog with the retry countdown. While disconnected it cannot be
       dismissed with Esc: a page that looks usable but silently drops every click is worse than a modal.
    The dialog has five states and shows one at a time. The countdown has Try now, and each dead end (the retries ran

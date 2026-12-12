@@ -162,6 +162,9 @@ public sealed partial class HardeningTests
         Assert.Contains("document.getElementById(\"components-reconnect-now\").addEventListener(\"click\", retry);", js, StringComparison.Ordinal);
         Assert.Contains("document.getElementById(\"components-reload-button\").addEventListener(\"click\", () => location.reload());", js, StringComparison.Ordinal);
         Assert.Contains("reconnectModal.className = \"c-ui c-dlg \" + className;", js, StringComparison.Ordinal);
+        // The banner is outside the page's frame: while it shows, the root element says so and c.css moves the page down.
+        Assert.Contains("document.documentElement.classList.add(\"is-disconnected\", \"c-offline\");", js, StringComparison.Ordinal);
+        Assert.Contains(".c-offline .c-notices { padding-top: var(--c-conn-h, 0px); }", RepoFile("src/MirbadLLM.Web/wwwroot/c.css"), StringComparison.Ordinal);
 
         // Each state shows its own message and buttons only: the styles name every state's pair.
         string css = RepoFile("src/MirbadLLM.Web/Components/Layout/ReconnectModal.razor.css");

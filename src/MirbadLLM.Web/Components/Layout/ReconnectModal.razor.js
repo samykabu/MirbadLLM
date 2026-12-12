@@ -46,6 +46,11 @@ function tickAge() {
     if (bannerAge) {
         bannerAge.textContent = formatAge(Math.max(0, Math.round((Date.now() - lastUpdate()) / 1000)));
     }
+
+    // The page moves down by the banner's height (c.css, "c-offline"); the height changes when the sentence wraps.
+    if (banner && !banner.hidden) {
+        document.documentElement.style.setProperty("--c-conn-h", banner.offsetHeight + "px");
+    }
 }
 
 function syncBanner() {
@@ -56,14 +61,15 @@ function syncBanner() {
     const show = circuitDown || browserOffline;
     if (show && banner.hidden) {
         lostAt = lostAt || Date.now();
-        tickAge();
         banner.hidden = false;
-        document.documentElement.classList.add("is-disconnected");
+        tickAge();
+        document.documentElement.classList.add("is-disconnected", "c-offline");
         ageTimer = ageTimer || setInterval(tickAge, 1000);
     } else if (!show && !banner.hidden) {
         banner.hidden = true;
         lostAt = null;
-        document.documentElement.classList.remove("is-disconnected");
+        document.documentElement.classList.remove("is-disconnected", "c-offline");
+        document.documentElement.style.removeProperty("--c-conn-h");
         clearInterval(ageTimer);
         ageTimer = null;
     }
@@ -72,6 +78,16 @@ function syncBanner() {
 function showDialog() {
     if (!reconnectModal.open) {
         reconnectModal.showModal();
+    }
+
+    // A change of state hides the button that had the focus (Try now, when the retries run out): the focus goes to
+    // the first button of the new state, not to the page behind the dialog.
+    const active = document.activeElement;
+    if (!active || !reconnectModal.contains(active) || active.getClientRects().length === 0) {
+        const first = [...reconnectModal.querySelectorAll("button")].find((button) => button.getClientRects().length > 0);
+        if (first) {
+            first.focus();
+        }
     }
 }
 

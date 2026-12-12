@@ -1,15 +1,13 @@
 /* Connection lost, layout only: the banner and the dialog are c.css's "c-banner" and "c-dlg". */
 
-/* The banner floats under the bars (c.css gives it its edge): it is not part of the page's flow, because it comes
-   and goes with the connection and the page under it must not jump. */
+/* The banner is fixed under the bars, the full width of the window, below the bars' own menus. It is drawn outside
+   the page's frame (App.razor), so c.css moves the page down by its height while it shows ("c-offline"). */
 .c-conn {
     position: fixed;
-    top: calc(var(--c-bars) + var(--ss-sp-2));
-    left: 50%;
-    z-index: 55;
-    width: max-content;
-    max-width: calc(100vw - 32px);
-    transform: translateX(-50%);
+    top: var(--c-bars);
+    left: 0;
+    right: 0;
+    z-index: 25;
 }
 
 .c-conn[hidden] { display: none; }

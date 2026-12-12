@@ -650,8 +650,14 @@ dialog.c-dlg::backdrop { background: var(--ss-overlay); }
 .c-notices--c > .c-callout, .c-notices--c > :not(.c-ui):not(dialog):not(:empty) { margin-top: var(--c-gap); }
 @media (max-width: 639.98px) { .c-notices--c > .c-callout, .c-notices--c > :not(.c-ui):not(dialog):not(:empty) { margin-inline: 12px; } }
 .c-notices > :not(.c-ui) > .c-callout + .c-callout { margin-top: var(--ss-sp-2); }
-/* The connection banner floats under the bars (ReconnectModal.razor.css places it), so it has an edge of its own. */
-.c-banner.c-conn { border: 1px solid var(--ss-border); border-radius: var(--ss-radius); box-shadow: var(--ss-shadow-2); }
+/* The connection banner (ReconnectModal) is fixed under the bars. While it shows, its script puts "c-offline" on the
+   root element and the banner's height in --c-conn-h, and the page moves down by that much: the banner covers nothing
+   at the top of the page. On a phone the bars scroll with the page, so the banner is at the top of the window and the
+   whole frame moves down. */
+.c-offline .c-notices { padding-top: var(--c-conn-h, 0px); }
+@media (max-width: 640px) { .c-offline .c-notices { padding-top: 0; } .c-offline .c-app { padding-top: var(--c-conn-h, 0px); } }
+/* A reason beside a button of a banner stays on one line. */
+.c-banner .c-why-off { white-space: nowrap; }
 /* The page error bar (#blazor-error-ui in MainLayout; app.css keeps it hidden and fixed until Blazor shows it) runs
    the full width at the foot of the window, over the page. */
 #blazor-error-ui.c-banner { left: 0; right: 0; bottom: 0; padding: var(--ss-sp-2) var(--ss-sp-4); border-width: 1px 0 0; border-radius: 0; box-shadow: var(--ss-shadow-2); }
