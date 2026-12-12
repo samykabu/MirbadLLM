@@ -99,7 +99,7 @@
 
     private static string Page(NavGoal goal, string key) => goal.Items.First(i => i.Key == key).Href;
 
-    protected override async Task OnInitializedAsync()
+    protected override void OnInitialized()
     {
         // An address no route matched is answered by running this page in its place (status-code pages); the address
         // that was asked for is kept in the feature. Without it the page was opened by its own address.
@@ -115,18 +115,36 @@
             return;
         }
 
+        // Read before the first render, and not in OnInitializedAsync: a page run in place of a 404 is sent as it is
+        // first rendered, without waiting for its asynchronous work (seen on ASP.NET Core 10.0.16), and the first
+        // render would say "No model is called X" before the models were read. The read is the registry and the
+        // status cache, in memory; it runs off the renderer's context so that waiting for it cannot deadlock.
+        // shortcut: a blocking wait of at most 2 s per 404 for a model or node address, move to OnInitializedAsync when the framework waits for it.
+        var reading = Task.Run(ReadFleetAsync);
+        if (reading.Wait(TimeSpan.FromSeconds(2)) && reading.Result is var (snapshot, status))
+        {
+            _closest = _missing.Word == "model" ? ClosestModels(snapshot, status) : ClosestNodes(status);
+        }
+        else
+        {
+            // Not read in time: the page cannot say that no object has this name.
+            _missing = null;
+        }
+    }
+
+    private async Task<(LiveSnapshot Snapshot, FleetStatus Status)> ReadFleetAsync()
+    {
         var live = LiveDataService.Resolve(Services, out bool owned);
         try
         {
-            var snapshot = await live.GetAsync(LiveNeeds.Models | LiveNeeds.Statuses);
-            var status = await FleetStatus.ReadAsync(Services, snapshot);
-            _closest = _missing.Word == "model" ? ClosestModels(snapshot, status) : ClosestNodes(status);
+            var snapshot = await live.GetAsync(LiveNeeds.Models | LiveNeeds.Statuses).ConfigureAwait(false);
+            return (snapshot, await FleetStatus.ReadAsync(Services, snapshot).ConfigureAwait(false));
         }
         finally
         {
             if (owned)
             {
-                await live.DisposeAsync();
+                await live.DisposeAsync().ConfigureAwait(false);
             }
         }
     }

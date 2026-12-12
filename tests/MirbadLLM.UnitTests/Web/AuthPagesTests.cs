@@ -344,9 +344,16 @@ public sealed class AuthPagesTests
         Assert.DoesNotContain("<img src=x", html, StringComparison.Ordinal);
         Assert.DoesNotContain("<script>alert(2)", html, StringComparison.Ordinal);
         Assert.Contains("/nodes/dgxx/&lt;img src=x onerror=alert(1)&gt;", html, StringComparison.Ordinal);
-        // The address names a node that does not exist (the closest names are checked above, on a fleet with nodes).
+        // The address names a node that does not exist; the node the test fleet has is the closest name. A page run in
+        // place of a 404 is sent as first rendered, so this also proves the fleet is read before that render.
         Assert.Contains("No node is called", html, StringComparison.Ordinal);
+        Assert.Contains($"href=\"{ObjectLinks.Node("dgx")}\"", html, StringComparison.Ordinal);
         Assert.Contains("data-testid=\"not-found-moved\"", html, StringComparison.Ordinal);
+
+        // A node that exists, at an address that has no page: the page does not say the node is missing.
+        using var exists = await client.GetAsync("/nodes/dgx/nothing/here", Ct);
+        Assert.Equal(HttpStatusCode.NotFound, exists.StatusCode);
+        Assert.Contains("exists, but it has no page at this address", await exists.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
     }
 
     // ---------- The closest names ----------
