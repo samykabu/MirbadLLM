@@ -159,7 +159,7 @@ build" is the tree of 1fbb372, all packages merged. The demo states are those of
 | 26 routes of pages not rebuilt, at 1366 and 400 px, dark (lead's Playwright script) | final build, `attention` | each has one H1, no console error, no sideways scroll, the right goal and page marked, the right trail |
 | Help and account menus by keyboard at 1366 and 400 (lead's script) | after the frame merge | Enter and Space open, arrows, Home and End move, Esc closes and the focus returns |
 | Sign-in flow (lead's script, `DEMO_STATES=attention,password`) | after the auth merge | signed-out visit lands on Sign in with the address kept; wrong password under the field; a return address of another site is dropped; sign-in opens the page first asked for; Sign out from the account menu; the session is gone after it |
-| CI on the pull request | 03ee303 (frame, demo, overview, auth) | Build and test on Linux and on Windows, Deploy artifacts (lint), Changed files: success |
+| CI on the pull request | 74c346c (every package and every fix; the only later commit changes this line) | Build and test on Linux and on Windows, Deploy artifacts (lint), Changed files: success. macOS is skipped by the workflow |
 
 Seen by the lead in a browser, besides the scripts: the Overview in `attention` at 1366 dark and 400 light (Needs
 you with four items, the Not running group, the pending and the offline node, scoped to a node, the readout), the
