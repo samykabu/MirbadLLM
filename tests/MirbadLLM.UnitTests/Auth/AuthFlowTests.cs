@@ -164,7 +164,8 @@ public sealed class AuthFlowTests
         using var loginResponse = await client.PostAsync("/login/submit", LoginForm(token, "wrong-password"), ct);
 
         Assert.Equal(HttpStatusCode.Redirect, loginResponse.StatusCode);
-        Assert.Contains("error=1", loginResponse.Headers.Location!.ToString(), StringComparison.Ordinal);
+        // The wrong password is a state of the Sign in page (SignInPagesTests checks what the page then shows).
+        Assert.Equal("/login?state=wrong", loginResponse.Headers.Location!.ToString());
 
         using var api = await client.GetAsync("/api/models", ct);
         Assert.Equal(HttpStatusCode.Unauthorized, api.StatusCode);
@@ -179,17 +180,24 @@ public sealed class AuthFlowTests
 
         string token = await GetAntiforgeryTokenAsync(client, ct);
 
-        HttpStatusCode? sixthStatus = null;
-        for (int attempt = 1; attempt <= 6; attempt++)
+        for (int attempt = 1; attempt <= 5; attempt++)
         {
             using var response = await client.PostAsync("/login/submit", LoginForm(token, "wrong-password"), ct);
-            if (attempt == 6)
-            {
-                sixthStatus = response.StatusCode;
-            }
+            Assert.Equal("/login?state=wrong", response.Headers.Location!.ToString());
         }
 
-        Assert.Equal(HttpStatusCode.TooManyRequests, sixthStatus);
+        // The sixth try is not let through to the endpoint, even with the right password: the limiter answers with the
+        // Sign in page in its "too many tries" state, and that page keeps the limiter's status, 429.
+        using var sixth = await client.PostAsync("/login/submit", LoginForm(token, "correct-password"), ct);
+        Assert.Equal(HttpStatusCode.Redirect, sixth.StatusCode);
+        string paused = sixth.Headers.Location!.ToString();
+        Assert.StartsWith("/login?state=limit&until=", paused, StringComparison.Ordinal);
+
+        using var page = await client.GetAsync(paused, ct);
+        Assert.Equal(HttpStatusCode.TooManyRequests, page.StatusCode);
+
+        using var api = await client.GetAsync("/api/models", ct);
+        Assert.Equal(HttpStatusCode.Unauthorized, api.StatusCode);
     }
 
     [Fact]
@@ -203,6 +211,12 @@ public sealed class AuthFlowTests
 
         using var apiBeforeLogout = await client.GetAsync("/api/models", ct);
         Assert.Equal(HttpStatusCode.OK, apiBeforeLogout.StatusCode);
+
+        // Signed in, the account menu of every page holds Sign out, a POST to /logout, and no chip says login is off.
+        string page = await client.GetStringAsync("/models", ct);
+        Assert.Contains("<form method=\"post\" action=\"logout\">", page, StringComparison.Ordinal);
+        Assert.Contains("data-testid=\"logout\"", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("Admin login is off", page, StringComparison.Ordinal);
 
         await client.PostAsync("/logout", content: null, ct);
 
@@ -286,7 +300,7 @@ public sealed class AuthFlowTests
         Assert.Equal(HttpStatusCode.OK, api.StatusCode);
 
         string html = await page.Content.ReadAsStringAsync(ct);
-        Assert.Contains("Admin login disabled", html, StringComparison.Ordinal);
+        Assert.Contains("Admin login is off", html, StringComparison.Ordinal); // the top bar's chip, a link to Admin profile
     }
 
     [Fact]
@@ -300,7 +314,7 @@ public sealed class AuthFlowTests
         using var loginResponse = await client.PostAsync("/login/submit", LoginForm(token, "anything"), ct);
 
         Assert.Equal(HttpStatusCode.Redirect, loginResponse.StatusCode);
-        Assert.Contains("error=1", loginResponse.Headers.Location!.ToString(), StringComparison.Ordinal);
+        Assert.Equal("/login?state=wrong", loginResponse.Headers.Location!.ToString());
     }
 
     // ---- The Ollama-compatible routes share the /api prefix with the admin API ----

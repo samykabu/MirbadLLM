@@ -1,27 +1,26 @@
 @using MirbadLLM.Orchestration.Recovery
 @inject IServiceProvider ServiceProvider
-@* Recovery-mode notices (design §9.4, D76; MN-130), from the MasterBoot the composition decided at startup:
-   - recovery mode: the master serves only the Restore tab until a backup is installed;
-   - a red warning while MirbadLLM__Recovery__Mode=FleetRestore is still set after a fleet recovery finished on this
-     volume (the option is one-shot and ignored now; remove it). Nothing renders on a normal boot. *@
+@* Recovery-mode notices (design §9.4, D76; MN-130; redesign changes.md 1.12), from the MasterBoot the composition
+   decided at startup. Each is a full-width banner of option C with a button to Restore:
+   - recovery mode: the master serves only Restore until a backup is installed. It needs the operator before anything
+     else, so it is an alert and carries data-needs-action (the tour waits while it is on the page);
+   - MirbadLLM__Recovery__Mode=FleetRestore is still set after a fleet recovery finished on this volume (the option is
+     one-shot and ignored now; remove it). It stays on every page, so it is a status line, not an alert.
+   Nothing renders on a normal boot. *@
 @if (_boot is { IsRecovery: true })
 {
-    <div class="takeover-banner takeover-banner--option" role="alert" data-testid="recovery-mode-banner">
-        <span class="takeover-icon" aria-hidden="true"><Icon Name="warning" /></span>
-        <div class="takeover-text">
-            <strong>Recovery mode.</strong>
-            <span>MirbadLLM serves only the Restore tab and answers /v1 with 503 until a fleet backup is installed; then it restarts in normal mode.</span>
-        </div>
+    <div class="c-ui c-banner c-banner--bad" role="alert" data-needs-action data-testid="recovery-mode-banner">
+        <Icon Name="warning" />
+        <span><b>Recovery mode.</b> MirbadLLM serves only Restore and answers /v1 with 503 until a fleet backup is installed; then it restarts in normal mode.</span>
+        <div class="c-btns"><a class="c-btn c-btn--sm c-btn--primary" href="@ObjectLinks.Restore" data-testid="recovery-open-restore">Open Restore</a></div>
     </div>
 }
 else if (_boot is { RecoveryOptionStillSet: true })
 {
-    <div class="takeover-banner takeover-banner--option" role="alert" data-testid="recovery-option-warning">
-        <span class="takeover-icon" aria-hidden="true"><Icon Name="warning" /></span>
-        <div class="takeover-text">
-            <strong>MirbadLLM__Recovery__Mode is still set.</strong>
-            <span>The fleet recovery on this volume finished, so the option is ignored. Remove it from the master's configuration.</span>
-        </div>
+    <div class="c-ui c-banner c-banner--warn" role="status" data-testid="recovery-option-warning">
+        <Icon Name="warning" />
+        <span><b>MirbadLLM__Recovery__Mode is still set.</b> The fleet recovery on this volume finished, so the option is ignored. Remove it from the master's configuration.</span>
+        <div class="c-btns"><a class="c-btn c-btn--sm" href="@ObjectLinks.Restore" data-testid="recovery-option-restore">Open Restore</a></div>
     </div>
 }
 

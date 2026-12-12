@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
@@ -211,7 +212,8 @@ public sealed partial class DeployArtifactsTests
         Assert.True(join.AutoApprove);
         Assert.Equal(root + "/join", join.OutputDirectory);
         DevJoinTokens.Validate(join, new DemoEnvironment("Development"), dgx.NodeId);
-        Assert.Contains($"--node-id {pc.NodeId} --state-dir \"$ROOT/{pc.NodeId}/state\" --address https://127.0.0.1:{pc.Port} ", script, StringComparison.Ordinal);
+        Assert.Contains("--node-id \"$1\" --state-dir \"$ROOT/$1/state\" --address \"https://127.0.0.1:$2\" ", script, StringComparison.Ordinal);
+        Assert.Contains($"\njoin {pc.NodeId} {pc.Port}\n", script, StringComparison.Ordinal);
 
         // Why the demo is Development: both switches refuse to start anywhere else, and the script says what that means.
         Assert.Contains("export ASPNETCORE_ENVIRONMENT=Development DOTNET_ENVIRONMENT=Development", script, StringComparison.Ordinal);
@@ -224,6 +226,68 @@ public sealed partial class DeployArtifactsTests
             Assert.StartsWith("fake-", m[0], StringComparison.Ordinal);
             Assert.Contains(m[1], new[] { dgx.NodeId, pc.NodeId });
         });
+    }
+
+    /// <summary>
+    /// DEMO_STATES (deploy/demo/demo.sh): the states the calm demo cannot show come from more fake nodes and models, never
+    /// from product code, and an image started without the variable runs none of it.
+    /// </summary>
+    [Fact]
+    public async Task DemoStates_AddFakeNodesAndModelsOnly_AndRefuseAnUnknownState()
+    {
+        string script = File.ReadAllText(RepoFile("deploy", "demo", "demo.sh")).ReplaceLineEndings("\n");
+        string root = Regex.Match(script, @"^ROOT=(\S+)$", RegexOptions.Multiline).Groups[1].Value;
+        string[] states = [.. Regex.Match(script, @"^ +(\w+(?: \| \w+)+)\) ;;$", RegexOptions.Multiline).Groups[1].Value.Split(" | ")];
+        Assert.Equal(["attention", "takeover", "empty", "password", "recovery"], states);
+        // Each state is documented where the script is described and where the preview is.
+        string readme = File.ReadAllText(RepoFile("tools", "ui-check", "README.md"));
+        Assert.All(states, state =>
+        {
+            Assert.Matches(new Regex($@"^#   {state} ", RegexOptions.Multiline), script);
+            Assert.Contains($"| `{state}` |", readme, StringComparison.Ordinal);
+            // A state's steps run only behind its own test.
+            Assert.Contains($"has {state}", script, StringComparison.Ordinal);
+        });
+        Assert.Contains("${DEMO_STATES:+-e \"DEMO_STATES=$DEMO_STATES\"}", File.ReadAllText(RepoFile("tools", "ui-check", "preview.sh")), StringComparison.Ordinal);
+
+        // The third agent file is a development fake on loopback like the other two (DemoAgent checks that it refuses to
+        // start outside Development). Its one model port is the port demo-dgx gives the model after its own two: that
+        // collision is what makes fake-vision fail to start.
+        (AgentOptions dgx, AgentOptions pc, AgentOptions lab) = (DemoAgent("demo-dgx", root), DemoAgent("demo-pc", root), DemoAgent("demo-lab", root));
+        string[][] calm = [.. Regex.Match(script, @"^MODELS=""([^""]+)""$", RegexOptions.Multiline).Groups[1].Value.Split(' ').Select(m => m.Split(':'))];
+        Assert.Equal(dgx.PortRangeStart + calm.Count(m => m[1] == dgx.NodeId), lab.PortRangeStart);
+        Assert.Equal(lab.PortRangeStart, lab.PortRangeEnd);
+        Assert.Contains($"start agent-{lab.NodeId} \"$AGENT\" --config \"$HERE/agent.{lab.NodeId}.json\"", script, StringComparison.Ordinal);
+
+        // Every node a state adds listens on its own loopback port, and every model it adds is named as a fake and placed
+        // on a demo node. The calm fleet's names stay: the UI checks read them.
+        var joins = Regex.Matches(script, @"^ *join (demo-[a-z]+) (\d+)$", RegexOptions.Multiline).Select(m => (Node: m.Groups[1].Value, Port: int.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture))).ToList();
+        Assert.Equal(["demo-pc", "demo-lab", "demo-new", "demo-old", "demo-away"], joins.Select(j => j.Node));
+        Assert.Equal(joins.Count + 1, joins.Select(j => j.Port).Append(dgx.Port).Distinct().Count());
+        Assert.Equal((pc.Port, lab.Port), (joins[0].Port, joins[1].Port));
+        var added = Regex.Matches(script, @"^ +add_model (\S+) (\S+) ", RegexOptions.Multiline).Where(m => !m.Groups[1].Value.StartsWith('"')).ToList();
+        Assert.Equal(["fake-reasoner", "fake-vision", "fake-embed", "fake-archive"], added.Select(m => m.Groups[1].Value));
+        Assert.All(added, m => Assert.Contains(m.Groups[2].Value, new[] { dgx.NodeId, lab.NodeId, "demo-old" }));
+        Assert.DoesNotContain(added, m => calm.Any(c => c[0] == m.Groups[1].Value));
+
+        // The password and recovery states are the product's own settings, given to the master's process and nowhere else.
+        Assert.Contains("${password:+MirbadLLM__AdminPassword=demo}", script, StringComparison.Ordinal);
+        Assert.Contains("start_master MirbadLLM__Recovery__Mode=FleetRestore", script, StringComparison.Ordinal);
+
+        if (ReleaseBash() is not { } bash)
+        {
+            Assert.Skip("Runs deploy/demo/demo.sh with a state it refuses: needs bash (Linux, macOS, or Git for Windows).");
+            return;
+        }
+
+        // A refusal comes before the script touches anything (it would clear its state folder and start a master next).
+        foreach (string bad in new[] { "calm", "attention,bogus", "empty attention" })
+        {
+            var refused = await RunAsync(bash, ["deploy/demo/demo.sh"], new() { ["DEMO_STATES"] = bad });
+            Assert.Equal(1, refused.Exit);
+            Assert.StartsWith("DEMO_STATES: ", refused.Error, StringComparison.Ordinal);
+            Assert.Equal("", refused.Output);
+        }
     }
 
     /// <summary>A demo node's agent.json, checked as the agent checks it at start: the fake runtime, on loopback only.</summary>

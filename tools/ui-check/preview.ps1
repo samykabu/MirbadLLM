@@ -8,11 +8,13 @@
   tools/ui-check/preview.ps1
   tools/ui-check/preview.ps1 -Stop
   tools/ui-check/preview.ps1 -Port 8091 -Name mirbadllm-c-phase2
+  tools/ui-check/preview.ps1 -States attention    # the states the calm fleet does not show (README.md here)
 #>
 param(
     [int]$Port = 8090,
     [string]$Name = 'mirbadllm-preview',
     [string]$Image = 'mirbadllm-demo:preview',
+    [string]$States = $env:DEMO_STATES,
     [switch]$Stop
 )
 $ErrorActionPreference = 'Stop'
@@ -40,7 +42,8 @@ docker build -f (Join-Path $root 'deploy/Dockerfile') --target demo -t $Image $r
 if ($LASTEXITCODE -ne 0) { throw 'The image did not build.' }
 Stop-Preview
 Write-Host "==> starting $Name on http://127.0.0.1:$Port"
-docker run -d --rm --name $Name -p "127.0.0.1:${Port}:8080" $Image | Out-Null
+$stateArgs = if ($States) { @('-e', "DEMO_STATES=$States") } else { @() }
+docker run -d --rm --name $Name -p "127.0.0.1:${Port}:8080" @stateArgs $Image | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'The container did not start.' }
 
 $deadline = (Get-Date).AddSeconds(240)

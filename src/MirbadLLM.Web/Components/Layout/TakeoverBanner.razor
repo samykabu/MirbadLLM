@@ -8,18 +8,18 @@
 @* App-wide fencing notices (design §12.1 "Fencing banner", §4.2 step 3; MN-121), from IFencingCoordinator (MN-115):
    - a failed-state banner while FencingStatus.ActionNeeded: nodes that answer stale_master/competing_master (Take over…)
      and nodes that returned holding an epoch not below this master's (Continue takeover…, per node);
-   - a red warning while MirbadLLM:Fencing:Takeover is set (TakeoverOptionSet, W1 review MN-090 / D90).
+   - a warning while MirbadLLM:Fencing:Takeover is set (TakeoverOptionSet, W1 review MN-090 / D90). It stays on every
+     page until the configuration changes, so it is a status line, not an alert.
+   Each notice is a full-width banner of option C (redesign changes.md 1.12 to 1.17). The action banner needs the
+   operator before anything else: it is the alert and carries data-needs-action (the tour waits while it shows).
    Both dialogs require a typed confirmation and the signed-in session, like POST /api/fencing/takeover[/continue].
    Nodes that are only Pending takeover (unreachable during the takeover) or Unknown (right after a takeover or
    continuation, until their next /info, D90) need no action and show nothing. With no fencing issue nothing renders. *@
 @if (_status is { TakeoverOptionSet: true } optionStatus)
 {
-    <div class="takeover-banner takeover-banner--option" role="alert" data-testid="takeover-option-warning">
-        <span class="takeover-icon" aria-hidden="true"><Icon Name="warning" /></span>
-        <div class="takeover-text">
-            <strong>MirbadLLM__Fencing__Takeover is still set.</strong>
-            <span data-testid="takeover-option-text">@OptionText(optionStatus)</span>
-        </div>
+    <div class="c-ui c-banner c-banner--warn" role="status" data-testid="takeover-option-warning">
+        <Icon Name="warning" />
+        <span><b>MirbadLLM__Fencing__Takeover is still set.</b> <span data-testid="takeover-option-text">@OptionText(optionStatus)</span></span>
     </div>
 }
 
@@ -27,147 +27,155 @@
 {
     var blocked = status.Nodes.Where(n => n.State is NodeFencingState.Stale or NodeFencingState.Competing).ToList();
     var returning = status.Nodes.Where(n => n.State == NodeFencingState.NeedsContinuation).ToList();
-    <div class="takeover-banner" role="alert" data-testid="takeover-banner">
-        <span class="takeover-icon" aria-hidden="true"><Icon Name="state-failed" /></span>
-        <div class="takeover-text">
-            <strong data-testid="takeover-banner-title">@Headline(blocked.Count, returning.Count)</strong>
-            <span>
-                This master runs epoch <span class="num" data-testid="takeover-banner-epoch">@status.Epoch</span>.
-                @(blocked.Count + returning.Count == 1 ? "That node runs nothing for it and its models stay unreachable" : "Those nodes run nothing for it and their models stay unreachable")
-                until you act.
-            </span>
-            <ul class="takeover-nodes" data-testid="takeover-banner-nodes">
+    <div class="c-ui c-banner c-banner--bad c-takeover" role="alert" data-needs-action data-testid="takeover-banner">
+        <Icon Name="state-failed" />
+        <div class="c-takeover-text">
+            <b data-testid="takeover-banner-title">@Headline(blocked.Count, returning.Count).</b>
+            This master runs epoch <span class="c-num" data-testid="takeover-banner-epoch">@status.Epoch</span>.
+            @(blocked.Count + returning.Count == 1 ? "That node runs nothing for it and its models stay unreachable" : "Those nodes run nothing for it and their models stay unreachable")
+            until you act.
+            <ul class="c-takeover-nodes" data-testid="takeover-banner-nodes">
                 @foreach (var node in blocked.Concat(returning))
                 {
                     <li data-testid="takeover-node" data-node="@node.NodeId">
-                        <span class="takeover-node-name">@NameOf(node.NodeId)</span>
-                        <span class="takeover-node-reason" data-testid="takeover-node-reason">@ReasonOf(node, status)</span>
+                        <a href="@ObjectLinks.Node(node.NodeId)" data-testid="takeover-node-link">@NameOf(node.NodeId)</a>:
+                        <span data-testid="takeover-node-reason">@ReasonOf(node, status)</span>
                     </li>
                 }
             </ul>
         </div>
-        <div class="takeover-actions">
+        <div class="c-btns">
             @if (blocked.Count > 0)
             {
-                <button type="button" class="btn btn-sm btn-outline-danger" data-testid="takeover-open" @onclick="OpenTakeover">
+                <button type="button" class="c-btn c-btn--sm c-btn--danger" aria-haspopup="dialog" data-testid="takeover-open" @onclick="OpenTakeover">
                     Take over…
                 </button>
             }
             @foreach (var node in returning)
             {
-                <button type="button" class="btn btn-sm btn-outline-danger" data-testid="@($"continue-open-{node.NodeId}")"
+                <button type="button" class="c-btn c-btn--sm c-btn--danger" aria-haspopup="dialog" data-testid="@($"continue-open-{node.NodeId}")"
                         @onclick="() => OpenContinue(node)">
-                    Continue takeover for @NameOf(node.NodeId)…
+                    Continue for @NameOf(node.NodeId)…
                 </button>
             }
         </div>
     </div>
 }
 
-@if (_notice is not null)
+@if (_notice is { } notice)
 {
-    <div class="takeover-banner takeover-banner--done" role="status" data-testid="takeover-done">
-        <span class="takeover-icon" aria-hidden="true"><Icon Name="state-ready" /></span>
-        <div class="takeover-text"><span>@_notice</span></div>
-        <div class="takeover-actions">
-            <button type="button" class="icon-btn" aria-label="Dismiss" data-testid="takeover-done-dismiss" @onclick="() => _notice = null">
+    <div class="c-ui c-banner c-banner--ok" role="status" data-testid="takeover-done">
+        <Icon Name="state-ready" />
+        <span><b>@notice.Title</b> @notice.Text</span>
+        <div class="c-btns">
+            <button type="button" class="c-btn c-btn--sm c-btn--ghost c-btn--icon" aria-label="Dismiss" title="Dismiss. The takeover stays in the audit log."
+                    data-testid="takeover-done-dismiss" @onclick="() => _notice = null">
                 <Icon Name="close" />
             </button>
         </div>
     </div>
 }
 
-<ConfirmDialog @bind-Open="_takeoverOpen" Title="Take over the nodes? Only if the previous master is stopped"
-               ConfirmLabel="@(_running ? "Taking over…" : "Take over")" Destructive="true" CloseOnConfirm="false"
-               ConfirmDisabled="@(!CanConfirmTakeover)" OnConfirm="TakeOverAsync" OnCancel="ClearInputs"
-               TestId="takeover-dialog" ConfirmTestId="takeover-confirm">
-    @if (_status is { } s)
-    {
-        <ul class="takeover-plan" data-testid="takeover-plan">
-            <li>
-                This master's epoch moves from <span class="num">@s.Epoch</span> to at least
-                <span class="num" data-testid="takeover-plan-epoch">@TakeoverEpoch(s)</span> (above every agent that answers), saved in
-                master.json before any agent sees it. From then on those agents accept commands only from this master.
-            </li>
-            <li>
+@* The two dialogs are option C's whatever page is under them. Every safety is as it was: the typed phrase, the node
+   id to type, the signed-in session, the epochs the operator saw. *@
+<CascadingValue Value="UiKit.C" IsFixed="true">
+    <ConfirmDialog @bind-Open="_takeoverOpen" Title="Take over the nodes?"
+                   ConfirmLabel="@(_running ? "Taking over…" : "Take over")" Destructive="true" CloseOnConfirm="false"
+                   ConfirmDisabled="@(!CanConfirmTakeover)" ConfirmDisabledReason="@WhyOff("Type the phrase to confirm")"
+                   OnConfirm="TakeOverAsync" OnCancel="ClearInputs" TestId="takeover-dialog" ConfirmTestId="takeover-confirm">
+        <FooterNote>A refusal is shown here and nothing is changed.</FooterNote>
+        <ChildContent>
+            <Callout Tone="Tone.Busy" Title="Only if the previous master is stopped">
                 A master that still runs elsewhere loses these nodes. If it is not stopped, both masters keep taking the nodes
                 from each other and models restart under both.
-            </li>
-            <li>
-                A node that does not answer within <span class="num">@InfoTimeoutText</span> becomes Pending takeover and serves
-                nothing until it returns.
-            </li>
-        </ul>
-    }
-    @if (!_loginEnabled)
-    {
-        <div class="callout callout--failed" data-testid="takeover-login-disabled">
-            <Icon Name="lock" />
-            <div class="callout-body">@LoginDisabledText</div>
-        </div>
-    }
-    else
-    {
-        <div class="field confirm-field">
-            <label class="field-label" for="takeover-confirm-input">Type <code>@TakeoverConfirmations.PreviousMasterStopped</code> to confirm</label>
-            <input id="takeover-confirm-input" class="form-control" autocomplete="off" autocapitalize="off" spellcheck="false"
-                   data-testid="takeover-confirm-input" value="@_typed" @oninput="e => _typed = e.Value?.ToString() ?? string.Empty" />
-        </div>
-    }
-    @if (_error is not null)
-    {
-        <div class="callout callout--failed" role="alert" data-testid="takeover-error">
-            <Icon Name="state-failed" /><div class="callout-body">@_error</div>
-        </div>
-    }
-</ConfirmDialog>
+            </Callout>
+            @if (_status is { } s)
+            {
+                <ul class="c-small c-takeover-plan" data-testid="takeover-plan">
+                    <li>
+                        This master's epoch moves from <span class="c-num">@s.Epoch</span> to at least
+                        <span class="c-num" data-testid="takeover-plan-epoch">@TakeoverEpoch(s)</span>, above every agent that answers, and is
+                        saved in master.json before any agent sees it.
+                    </li>
+                    <li>From then on those agents accept commands only from this master.</li>
+                    <li>
+                        A node that does not answer within <span class="c-num">@InfoTimeoutText</span> becomes Pending takeover and serves
+                        nothing until it returns.
+                    </li>
+                </ul>
+            }
+            @if (!_loginEnabled)
+            {
+                <Callout Tone="Tone.Failed" Icon="lock" Title="Admin login is off" TestId="takeover-login-disabled">@LoginOffText</Callout>
+            }
+            else
+            {
+                <div class="c-field c-takeover-field">
+                    <label for="takeover-confirm-input">Type <code>@TakeoverConfirmations.PreviousMasterStopped</code> to confirm</label>
+                    <input id="takeover-confirm-input" class="c-input c-mono" autocomplete="off" autocapitalize="off" spellcheck="false"
+                           placeholder="@TakeoverConfirmations.PreviousMasterStopped"
+                           data-testid="takeover-confirm-input" value="@_typed" @oninput="e => _typed = e.Value?.ToString() ?? string.Empty" />
+                </div>
+            }
+            @if (_error is not null)
+            {
+                <Callout Tone="Tone.Failed" Title="@_error" Announce="true" TestId="takeover-error" />
+            }
+        </ChildContent>
+    </ConfirmDialog>
 
-<ConfirmDialog @bind-Open="_continueOpen" Title="@($"Continue the takeover for {NameOf(_continueNode?.NodeId ?? "")}? Only if every other master is stopped")"
-               ConfirmLabel="@(_running ? "Continuing…" : "Continue takeover")" Destructive="true" CloseOnConfirm="false"
-               ConfirmDisabled="@(!CanConfirmContinue)" OnConfirm="ContinueAsync" OnCancel="ClearInputs"
-               TestId="continue-dialog" ConfirmTestId="continue-confirm">
-    @if (_continueNode is { } node && _status is { } cs)
-    {
-        <ul class="takeover-plan" data-testid="continue-plan">
-            <li>
-                @NameOf(node.NodeId) was unreachable during takeover <code>@_continueTakeoverId</code> and returned holding epoch
-                <span class="num" data-testid="continue-agent-epoch">@EpochText(node.AgentEpoch)</span>, not below this master's
-                <span class="num">@cs.Epoch</span>: another master drove it after this master's data was saved.
-            </li>
-            <li>
-                Continuing raises this master's epoch to <span class="num" data-testid="continue-plan-epoch">@EpochText(node.AgentEpoch + 1)</span>;
-                @NameOf(node.NodeId) then accepts commands only from this master. If that other master still runs, it loses
-                @NameOf(node.NodeId) and the two take it from each other.
-            </li>
-        </ul>
-    }
-    @if (!_loginEnabled)
-    {
-        <div class="callout callout--failed" data-testid="continue-login-disabled">
-            <Icon Name="lock" />
-            <div class="callout-body">@LoginDisabledText</div>
-        </div>
-    }
-    else
-    {
-        <div class="field confirm-field">
-            <label class="field-label" for="continue-confirm-input">Type the node id <code>@_continueNode?.NodeId</code> to confirm</label>
-            <input id="continue-confirm-input" class="form-control" autocomplete="off" autocapitalize="off" spellcheck="false"
-                   data-testid="continue-confirm-input" value="@_typed" @oninput="e => _typed = e.Value?.ToString() ?? string.Empty" />
-        </div>
-    }
-    @if (_error is not null)
-    {
-        <div class="callout callout--failed" role="alert" data-testid="continue-error">
-            <Icon Name="state-failed" /><div class="callout-body">@_error</div>
-        </div>
-    }
-</ConfirmDialog>
+    <ConfirmDialog @bind-Open="_continueOpen" Title="@($"Continue the takeover for {NameOf(_continueNode?.NodeId ?? "")}?")"
+                   ConfirmLabel="@(_running ? "Continuing…" : "Continue takeover")" Destructive="true" CloseOnConfirm="false"
+                   ConfirmDisabled="@(!CanConfirmContinue)" ConfirmDisabledReason="@WhyOff(_continueTakeoverId is null || _continueNode?.AgentEpoch is null ? "Nothing to continue" : "Type the node id to confirm")"
+                   OnConfirm="ContinueAsync" OnCancel="ClearInputs" TestId="continue-dialog" ConfirmTestId="continue-confirm">
+        <FooterNote>A refusal is shown here and nothing is changed.</FooterNote>
+        <ChildContent>
+            @if (_continueNode is { } node && _status is { } cs)
+            {
+                <Callout Tone="Tone.Busy" Title="Only if every other master is stopped">
+                    @NameOf(node.NodeId) was unreachable during takeover <code>@_continueTakeoverId</code> and returned holding epoch
+                    <span class="c-num" data-testid="continue-agent-epoch">@EpochText(node.AgentEpoch)</span>, not below this master's
+                    <span class="c-num">@cs.Epoch</span>: another master drove it after this master's data was saved.
+                </Callout>
+                <ul class="c-small c-takeover-plan" data-testid="continue-plan">
+                    <li>
+                        Continuing raises this master's epoch to <span class="c-num" data-testid="continue-plan-epoch">@EpochText(node.AgentEpoch + 1)</span>;
+                        @NameOf(node.NodeId) then accepts commands only from this master.
+                    </li>
+                    <li>If that other master still runs, it loses @NameOf(node.NodeId) and the two take it from each other.</li>
+                </ul>
+            }
+            @if (!_loginEnabled)
+            {
+                <Callout Tone="Tone.Failed" Icon="lock" Title="Admin login is off" TestId="continue-login-disabled">@LoginOffText</Callout>
+            }
+            else
+            {
+                <div class="c-field c-takeover-field">
+                    <label for="continue-confirm-input">Type the node id <code>@_continueNode?.NodeId</code> to confirm</label>
+                    <input id="continue-confirm-input" class="c-input c-mono" autocomplete="off" autocapitalize="off" spellcheck="false"
+                           data-testid="continue-confirm-input" value="@_typed" @oninput="e => _typed = e.Value?.ToString() ?? string.Empty" />
+                </div>
+            }
+            @if (_error is not null)
+            {
+                <Callout Tone="Tone.Failed" Title="@_error" Announce="true" TestId="continue-error" />
+            }
+        </ChildContent>
+    </ConfirmDialog>
+</CascadingValue>
 
 @code {
-    private const string LoginDisabledText =
-        "Admin login is disabled (no MirbadLLM__AdminPassword), so a signed-in session is required. Set an admin password " +
-        "and restart MirbadLLM, or create the takeover flag file {DataPath}/takeover after confirming the previous master is stopped.";
+    /// <summary>
+    /// What to do when admin login is off (changes.md 1.17): the flag file is named with its real folder, where the
+    /// text read "{DataPath}/takeover".
+    /// </summary>
+    private string LoginOffText =>
+        "A takeover from this page needs a signed-in admin, and no MirbadLLM__AdminPassword is set. Set an admin password " +
+        $"and restart MirbadLLM, or create the takeover flag file {_flagFile} after confirming the previous master is stopped.";
+
+    /// <summary>The takeover flag file as the master reads it; a description when this host does not say where its data is.</summary>
+    private string _flagFile = "named \"takeover\" in MirbadLLM's data folder";
 
     private IFencingCoordinator? _coordinator;
     private INodeStatusCache? _cache;
@@ -193,7 +201,7 @@
     private string _typed = "";
     private string? _error;
     private bool _running;
-    private string? _notice;
+    private (string Title, string Text)? _notice;
 
     [CascadingParameter]
     private Task<AuthenticationState>? AuthenticationState { get; set; }
@@ -209,6 +217,9 @@
     private bool CanConfirmContinue =>
         _loginEnabled && !_running && _continueNode is { AgentEpoch: not null } &&
         _continueTakeoverId is not null && string.Equals(_typed.Trim(), _continueNode.NodeId, StringComparison.Ordinal);
+
+    /// <summary>What turns a dialog's confirm button on, printed next to it while it is off (changes.md 0.5).</summary>
+    private string? WhyOff(string whenLoginIsOn) => _running ? null : _loginEnabled ? whenLoginIsOn : "Needs admin login";
 
     private string InfoTimeoutText => _infoTimeout.TotalSeconds.ToString("0.#", CultureInfo.InvariantCulture) + " s";
 
@@ -227,6 +238,14 @@
         _time = Services.GetService<TimeProvider>() ?? TimeProvider.System;
         _fencing = Services.GetService<IOptions<FencingOptions>>()?.Value ?? new FencingOptions();
         _infoTimeout = Services.GetService<TakeoverServiceOptions>()?.InfoTimeout ?? _infoTimeout;
+        if ((Services.GetService<IMasterIdentity>() as MasterIdentity)?.TakeoverFlagPath is { Length: > 0 } flagPath)
+        {
+            _flagFile = flagPath;
+        }
+        else if (Services.GetService<IOptions<MirbadLLMOptions>>()?.Value.DataPath is { Length: > 0 } dataPath)
+        {
+            _flagFile = Path.Combine(Path.GetFullPath(dataPath), MasterStateDocument.TakeoverFlagFileName);
+        }
 
         // One caller rule with the API (AdminCallers, W8 review MN-128): the actor is admin:{hash of the session id}, so UI
         // and API lines of one session match.
@@ -390,11 +409,11 @@
             TakeoverRecord record = await _coordinator.TakeOverAsync(_actor);
             _takeoverOpen = false;
             ClearInputs();
-            _notice = string.Create(CultureInfo.InvariantCulture,
-                $"Takeover {record.TakeoverId} done: this master now runs epoch {record.Epoch}. Nodes reconnect on their next check; ") +
+            _notice = ($"Takeover {record.TakeoverId} is done.", string.Create(CultureInfo.InvariantCulture,
+                $"This master now runs epoch {record.Epoch}. Nodes reconnect on their next check; ") +
                 (record.Unreachable.Count == 0
                     ? "nothing else to do."
-                    : $"{string.Join(", ", record.Unreachable.Select(NameOf))} did not answer and show Pending takeover until they return. Nothing to do now.");
+                    : $"{string.Join(", ", record.Unreachable.Select(NameOf))} did not answer and show Pending takeover until they return. Nothing to do now."));
         }
         catch (InvalidOperationException ex)
         {
@@ -446,9 +465,9 @@
             ClearInputs();
             // The record keeps the takeover's own epoch; the continuation raised the master's (agentEpoch + 1 or more).
             long epoch = _coordinator.GetStatus().Epoch;
-            _notice = string.Create(CultureInfo.InvariantCulture,
-                $"Takeover {record.TakeoverId} continued for {NameOf(node.NodeId)}: this master now runs epoch {epoch}. ") +
-                "It may show Pending takeover for a few seconds until its next check; nothing else to do.";
+            _notice = ($"Takeover {record.TakeoverId} continued for {NameOf(node.NodeId)}.", string.Create(CultureInfo.InvariantCulture,
+                $"This master now runs epoch {epoch}. ") +
+                "It may show Pending takeover for a few seconds until its next check; nothing else to do.");
         }
         catch (InvalidOperationException ex)
         {
@@ -479,7 +498,7 @@
         }
 
         await RefuseAsync(action, nodeId, target, refusal);
-        return refusal.Outcome == AdminReauthOutcome.LoginDisabled ? LoginDisabledText : $"{refusal.Message} {nothingDone}";
+        return refusal.Outcome == AdminReauthOutcome.LoginDisabled ? $"Admin login is off. {LoginOffText}" : $"{refusal.Message} {nothingDone}";
     }
 
     /// <summary>The refused line the fencing API writes for the same refusal (the coordinator writes the others).</summary>

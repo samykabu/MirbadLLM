@@ -5,6 +5,7 @@
 #   tools/ui-check/preview.sh            build, replace, wait until healthy
 #   tools/ui-check/preview.sh --stop     stop the preview
 #   PORT=8091 NAME=mirbadllm-c-phase2 tools/ui-check/preview.sh
+#   DEMO_STATES=attention tools/ui-check/preview.sh    the states the calm fleet does not show (README.md here)
 #
 # The demo runs in the Development environment with no admin password: keep it on loopback. Downloads, image pulls
 # and host services do not work in it. It never touches a real node or the live console.
@@ -37,7 +38,7 @@ echo "==> building $IMAGE from $ROOT"
 docker build -f "$ROOT/deploy/Dockerfile" --target demo -t "$IMAGE" "$ROOT"
 stop_previews
 echo "==> starting $NAME on http://127.0.0.1:$PORT"
-docker run -d --rm --name "$NAME" -p "127.0.0.1:$PORT:8080" "$IMAGE" >/dev/null
+docker run -d --rm --name "$NAME" -p "127.0.0.1:$PORT:8080" ${DEMO_STATES:+-e "DEMO_STATES=$DEMO_STATES"} "$IMAGE" >/dev/null
 
 deadline=$(( $(date +%s) + 240 ))
 while :; do

@@ -744,13 +744,19 @@ public sealed class PerNodeJobTests
         var gemmaJob = await h.Jobs.StartBenchmarkAsync(Gemma.Id, Ct);
 
         using var ctx = new BunitContext();
+        ctx.JSInterop.Mode = JSRuntimeMode.Loose; // the confirm dialog opens through its script
         ctx.Services.AddSingleton<IMaintenanceMode>(h.Maintenance);
         ctx.Services.AddSingleton<IModelRegistry>(h.Registry);
         ctx.Services.AddSingleton(h.Jobs);
         var cut = ctx.Render<MaintenanceBanner>();
 
+        // Stop asks first (redesign changes.md 1.13): the dialog names the office job, and nothing stops before Confirm.
         var office = cut.FindAll("[data-testid=maintenance-banner]").Single(b => b.GetAttribute("data-node") == Office);
         office.QuerySelector("[data-testid=maintenance-stop]")!.Click();
+        Assert.Equal("true", cut.Find("[data-testid=maintenance-stop-dialog]").GetAttribute("data-open"));
+        Assert.Equal($"Stop the benchmark on {Gemma.Id}?", cut.Find("[data-testid=maintenance-stop-dialog] header h2").TextContent);
+        Assert.NotNull(h.Jobs.JobOnNode(Office));
+        cut.Find("[data-testid=maintenance-stop-dialog-confirm]").Click();
 
         await UntilAsync(() => h.Jobs.JobOnNode(Office) is null, "the office job to stop");
         Assert.NotNull(h.Jobs.JobOnNode(Dgx));

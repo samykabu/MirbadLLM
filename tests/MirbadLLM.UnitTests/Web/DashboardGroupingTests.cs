@@ -233,7 +233,7 @@ public sealed partial class DashboardGroupingTests
     }
 
     private static string[] GroupIds(IRenderedComponent<Dashboard> cut) =>
-        cut.FindAll("[data-testid=node-groups] > section.node-group").Select(g => g.GetAttribute("data-testid")!).ToArray();
+        cut.FindAll("[data-testid=node-groups] table.c-ov-nodes > tbody > tr").Select(g => g.GetAttribute("data-testid")!).ToArray();
 
     private static string[] RowIds(IRenderedComponent<Models> cut) =>
         cut.FindAll("[data-testid=models-table] tbody tr.models-row").Select(r => r.GetAttribute("data-testid")!["models-row-".Length..]).ToArray();
@@ -285,17 +285,14 @@ public sealed partial class DashboardGroupingTests
     private static partial Regex EventHandlerId();
 
     [Fact]
-    public void SingleNode_KeepsMemoryHeadroom_AndAddsTheSharedAttentionReadout()
+    public void SingleNode_KeepsMemoryHeadroom()
     {
+        // The single node's top bar is in DashboardGroupingTests.Shell.cs (SingleNode_TheTopBarShowsReadyAndNodes).
         using var ctx = Context([], cache: new FakeNodeStatusCache(Dgx()));
 
         var bar = ctx.Render<MemoryHeadroom>(p => p
             .Add(x => x.TotalGiB, 119.7).Add(x => x.AvailableGiB, 80.5).Add(x => x.ModelsGiB, 36).Add(x => x.ReserveGiB, 8));
         Normalize(bar.Markup).MarkupMatches(Normalize(Fixture("memory-headroom-unified.html")));
-
-        using var status = Context([Model("a", "dgx"), Model("b", "dgx")], cache: new FakeNodeStatusCache(Dgx()));
-        var readout = status.Render<StatusReadout>();
-        Normalize(readout.Markup).MarkupMatches(Normalize(Fixture("status-readout-single-node.html")));
     }
 
     // ---------- Several nodes ----------
@@ -309,14 +306,14 @@ public sealed partial class DashboardGroupingTests
             var cut = ctx.Render<Dashboard>();
 
             var bar = cut.Find("[data-testid=node-dgx-memory-bar]");
-            Assert.Equal("node-dgx-headroom-title", bar.GetAttribute("aria-labelledby"));
-            Assert.Equal("H4", cut.Find("#node-dgx-headroom-title").TagName);
-            Assert.Contains("119.7 GiB total", cut.Find("#node-dgx-headroom-title").TextContent, StringComparison.Ordinal);
-            // 80.5 free minus the node's 8 GiB reserve.
-            Assert.Equal("72.5 GiB", cut.Find("[data-testid=node-dgx-memory-admittable]").TextContent);
-            var legend = cut.Find("[data-testid=node-dgx-memory-legend]").TextContent;
-            Assert.Contains("36.0 GiB", legend, StringComparison.Ordinal); // qwen is Ready, gemma Stopped
-            Assert.DoesNotContain("56.0 GiB", legend, StringComparison.Ordinal);
+            Assert.Contains("Unified", bar.TextContent, StringComparison.Ordinal);
+            // The bar says every part in words; the cell prints what a new model can get: 80.5 free minus the node's 8 GiB reserve.
+            string label = cut.Find("[data-testid=node-dgx-memory-bar-track]").GetAttribute("aria-label")!;
+            Assert.Contains("Memory of 119.7 GiB", label, StringComparison.Ordinal);
+            Assert.Contains("MirbadLLM models 36.0 GiB", label, StringComparison.Ordinal); // qwen is Ready, gemma Stopped
+            Assert.DoesNotContain("56.0 GiB", label, StringComparison.Ordinal);
+            Assert.Equal("72.5", cut.Find("[data-testid=node-dgx-memory-admittable]").TextContent);
+            Assert.Equal("80.5 free − 8.0 reserve", cut.Find("[data-testid=node-dgx-memory-legend]").TextContent);
             Assert.Empty(bar.QuerySelectorAll("[data-testid^=node-dgx-memory-gpu-]"));
         }
     }
@@ -330,20 +327,28 @@ public sealed partial class DashboardGroupingTests
             var cut = ctx.Render<Dashboard>();
 
             var bar = cut.Find("[data-testid=node-pc-memory-bar]");
-            Assert.Contains("2 GPUs", cut.Find("#node-pc-headroom-title").TextContent, StringComparison.Ordinal);
-            Assert.Contains("40.0 GiB", cut.Find("[data-testid=node-pc-memory-host]").TextContent, StringComparison.Ordinal);
+            Assert.Contains("40.0", cut.Find("[data-testid=node-pc-memory-host]").TextContent, StringComparison.Ordinal);
 
             var gpu0 = cut.Find("[data-testid=node-pc-memory-gpu-0]");
             Assert.Equal("GPU-a", gpu0.GetAttribute("data-uuid"));
-            Assert.Contains("RTX 4060 Ti", gpu0.TextContent, StringComparison.Ordinal);
-            Assert.Contains("16.0 GiB total", gpu0.TextContent, StringComparison.Ordinal);
-            Assert.Equal("5.0 GiB", cut.Find("[data-testid=node-pc-memory-gpu-0-admittable]").TextContent); // 6 free − 1 reserve
-            // small (8 GiB on GPU-a) + half of coder (12 GiB over two GPUs) = 14 GiB on GPU 0; 6 on GPU 1.
-            Assert.Contains("14.0 GiB", cut.Find("[data-testid=node-pc-memory-gpu-0-legend]").TextContent, StringComparison.Ordinal);
-            Assert.Contains("6.0 GiB", cut.Find("[data-testid=node-pc-memory-gpu-1-legend]").TextContent, StringComparison.Ordinal);
-            Assert.Equal("13.0 GiB", cut.Find("[data-testid=node-pc-memory-gpu-1-admittable]").TextContent); // 15 free − 2 reserve
+            Assert.Equal("GPU 0", gpu0.TextContent);
+            Assert.Equal("5.0", cut.Find("[data-testid=node-pc-memory-gpu-0-admittable]").TextContent); // 6 free − 1 reserve
+            // small (8 GiB on GPU-a) + half of coder (12 GiB over two GPUs) = 14 GiB budgeted on GPU 0, where 10 is in use; 6 on GPU 1.
+            Assert.Contains("MirbadLLM models 10.0 GiB measured, budget 14.0 GiB", cut.Find("[data-testid=node-pc-memory-gpu-0-track]").GetAttribute("aria-label"), StringComparison.Ordinal);
+            Assert.Equal("budget 14.0 · 10.0 used", cut.Find("[data-testid=node-pc-memory-gpu-0-mismatch]").TextContent);
+            Assert.Contains("budget 6.0 GiB", cut.Find("[data-testid=node-pc-memory-gpu-1-track]").GetAttribute("aria-label"), StringComparison.Ordinal);
+            Assert.Equal("13.0", cut.Find("[data-testid=node-pc-memory-gpu-1-admittable]").TextContent); // 15 free − 2 reserve
             Assert.Contains("GPU 1 memory of 16.0 GiB", cut.Find("[data-testid=node-pc-memory-gpu-1-track]").GetAttribute("aria-label"), StringComparison.Ordinal);
-            Assert.Equal(2, bar.QuerySelectorAll(".headroom-gpu").Length);
+            Assert.Equal(2, bar.QuerySelectorAll(".c-meter").Length);
+
+            // Scoped to the node, each bar's parts are printed under it, with the GPU's name and size.
+            cut.Find("[data-testid=node-option-pc]").Click();
+            string legend0 = cut.Find("[data-testid=node-pc-memory-gpu-0-legend]").TextContent;
+            Assert.Contains("RTX 4060 Ti · 16.0 GiB total", legend0, StringComparison.Ordinal);
+            Assert.Contains("models 10.0 · budget 14.0", legend0, StringComparison.Ordinal);
+            Assert.StartsWith("Budgets total 14.0 GiB, but 10.0 GiB is measured in use", cut.Find("[data-testid=node-pc-memory-gpu-0-mismatch]").TextContent, StringComparison.Ordinal);
+            Assert.Contains("free 6.0 − 1.0 reserve", legend0, StringComparison.Ordinal);
+            Assert.Contains("budget 6.0", cut.Find("[data-testid=node-pc-memory-gpu-1-legend]").TextContent, StringComparison.Ordinal);
         }
     }
 
@@ -367,9 +372,9 @@ public sealed partial class DashboardGroupingTests
         {
             var cut = ctx.Render<Dashboard>();
 
-            Assert.Contains("9.8 GiB", cut.Find("[data-testid=node-pc-memory-gpu-0-legend]").TextContent, StringComparison.Ordinal);
+            Assert.Contains("MirbadLLM models 9.8 GiB", cut.Find("[data-testid=node-pc-memory-gpu-0-track]").GetAttribute("aria-label"), StringComparison.Ordinal);
             // GPU 1 has no measured split: the budget share stays.
-            Assert.Contains("6.0 GiB", cut.Find("[data-testid=node-pc-memory-gpu-1-legend]").TextContent, StringComparison.Ordinal);
+            Assert.Contains("6.0 GiB", cut.Find("[data-testid=node-pc-memory-gpu-1-track]").GetAttribute("aria-label"), StringComparison.Ordinal);
         }
     }
 
@@ -385,8 +390,11 @@ public sealed partial class DashboardGroupingTests
             Assert.Equal("degraded", cut.Find("[data-testid=node-group-state-pc]").GetAttribute("data-state"));
             Assert.Contains("Docker is unreachable.", cut.Find("[data-testid=node-group-reasons-pc]").TextContent, StringComparison.Ordinal);
             Assert.Equal("draining", cut.Find("[data-testid=node-group-state-dgx]").GetAttribute("data-state"));
-            Assert.DoesNotContain("node-group--stale", cut.Find("[data-testid=node-group-pc]").ClassList);
-            Assert.DoesNotContain("node-group--stale", cut.Find("[data-testid=node-group-dgx]").ClassList);
+            Assert.Null(cut.Find("[data-testid=node-group-pc]").GetAttribute("data-stale"));
+            Assert.Null(cut.Find("[data-testid=node-group-dgx]").GetAttribute("data-stale"));
+            // The Scope control says the same states as words.
+            Assert.Equal("Office PC · Degraded", cut.Find("[data-testid=node-option-pc]").TextContent);
+            Assert.Equal("DGX Spark · Draining", cut.Find("[data-testid=node-option-dgx]").TextContent);
         }
     }
 
@@ -411,9 +419,9 @@ public sealed partial class DashboardGroupingTests
 
             // dgx 80.5 free of 119.7 (unified) + pc 6 + 15 free of 32 VRAM (discrete).
             Assert.Equal("101.5", cut.Find("[data-testid=kpi-memory-value]").TextContent);
-            Assert.Contains("50.2 of 151.7 GiB used across 2 nodes", cut.Find("[data-testid=kpi-memory-detail]").TextContent, StringComparison.Ordinal);
+            Assert.Equal("of 151.7 · 2 of 2 nodes", cut.Find("[data-testid=kpi-memory-detail]").TextContent);
             Assert.Equal("90", cut.Find("[data-testid=kpi-gpu-value]").TextContent);
-            Assert.Contains("Busiest of 2 nodes: Office PC", cut.Find("[data-testid=kpi-gpu-detail]").TextContent, StringComparison.Ordinal);
+            Assert.Equal("busiest: Office PC", cut.Find("[data-testid=kpi-gpu-detail]").TextContent);
         }
     }
 
@@ -495,139 +503,7 @@ public sealed partial class DashboardGroupingTests
 
     // ---------- Status bar ----------
 
-    [Fact]
-    public void RailGeneration_SumsOnlyReadyGenerationModels_AndIgnoresNonfiniteReadings()
-    {
-        var runtime = new FakeModelRuntime();
-        foreach (string id in new[] { "chat", "embed", "unknown" })
-        {
-            runtime.SetStatus(new(id, ModelState.Ready));
-        }
-        static ModelKpis Kpis(double rate) => new(new ModelMetrics(0, 0, 0, rate, 0), 0, null, null, null, null, null, null, 0, new Dictionary<string, double>(), 0);
-        var history = new FakeMetricsHistory
-        {
-            LatestKpis = new Dictionary<string, ModelKpis>
-            {
-                ["chat"] = Kpis(12.5), ["embed"] = Kpis(900), ["unknown"] = Kpis(double.NaN), ["stopped"] = Kpis(100),
-            },
-        };
-        using var ctx = Context([Model("chat", "dgx"), Model("embed", "dgx", tags: ["embedding"]), Model("unknown", "dgx"), Model("stopped", "dgx")], runtime, history: history);
-        // Overview's rail item shows the fleet's generation while nothing needs attention (Monitoring's old count).
-        var cut = ctx.Render<RailCounts>(p => p.Add(x => x.Kind, "overview"));
-        Assert.Equal("12.5", cut.Find("[data-testid=rail-generation]").TextContent);
-        Assert.Empty(cut.FindAll("[data-testid=rail-attention]"));
-        Assert.Single(cut.FindAll(".nav-meta--live"));
-    }
-
-    [Fact]
-    public async Task Attention_RailAndStatusAgree_AndRefreshTogether()
-    {
-        var runtime = new FakeModelRuntime();
-        runtime.SetStatus(new("failed", ModelState.Failed));
-        runtime.SetStatus(new("starting", ModelState.Starting));
-        runtime.SetStatus(new("stopping", ModelState.Stopping));
-        runtime.SetStatus(new("stalled", ModelState.Ready));
-        var history = new FakeMetricsHistory();
-        var kpis = new ModelKpis(new ModelMetrics(2, 0, 0.1, 0, 0), 0, null, null, null, null, null, null, 0, new Dictionary<string, double>(), 0);
-        history.ModelSamplesById["stalled"] = Enumerable.Range(0, 73)
-            .Select(i => new ModelSample(DateTimeOffset.UtcNow.AddMinutes(-6).AddSeconds(i * 5), kpis)).ToList();
-        var cache = new FakeNodeStatusCache(Dgx(draining: true), Pc(NodeState.Offline), Simple("lab", "Lab", NodeState.Degraded));
-        await using var ctx = Context([Model("failed", "dgx"), Model("starting", "dgx"), Model("stopping", "dgx"), Model("stalled", "dgx")], runtime, cache, history: history);
-        ctx.Services.AddScoped<LiveDataService>();
-        var rail = ctx.Render<RailCounts>(p => p.Add(x => x.Kind, "overview"));
-        var status = ctx.Render<StatusReadout>();
-        // Owner's rule (11 Dec 2026): the failed and the stalled model and the three node problems; a model that is only
-        // Starting or Stopping is running, not an attention item.
-        Assert.Equal("5", rail.Find("[data-testid=rail-attention]").TextContent);
-        Assert.Equal("5", status.Find("[data-testid=status-attention] summary").TextContent.Trim());
-        Assert.Equal(["models/failed/overview", "models/stalled/overview"],
-            status.FindAll(".issue-list a[href^='models/']").Select(a => a.GetAttribute("href")).ToArray());
-        Assert.Equal(["failed Failed", "stalled Stalled"], status.FindAll(".issue-list a[href^='models/']").Select(a => Words(a.TextContent)).ToArray());
-        Assert.Equal(["DGX Spark Draining", "Lab Degraded", "Office PC Offline"],
-            status.FindAll(".issue-list a[href^='nodes/']").Select(a => Words(a.TextContent)).ToArray());
-        Assert.Equal(["Models (2)", "Nodes (3)", "Jobs (0)"], status.FindAll(".issue-list strong").Select(s => s.TextContent).ToArray());
-
-        foreach (string id in new[] { "failed", "starting", "stopping", "stalled" })
-        {
-            runtime.SetStatus(new(id, ModelState.Stopped));
-        }
-        cache.Set(Dgx(), Pc());
-        await ctx.Services.GetRequiredService<LiveDataService>().RefreshAsync(Xunit.TestContext.Current.CancellationToken);
-        rail.WaitForAssertion(() => Assert.Empty(rail.FindAll("[data-testid=rail-attention]")));
-        status.WaitForAssertion(() => Assert.Equal("0", status.Find("[data-testid=status-attention]").TextContent.Trim()));
-    }
-
-    [Fact]
-    public async Task Rail_CountsAndNodeTree_UseRealStatesAndMemory_AndKeepTheActiveLeaf()
-    {
-        var (ctx, _, _) = TwoNodes(Pc(NodeState.Offline));
-        await using (ctx)
-        {
-            ctx.Services.AddScoped<LiveDataService>();
-            ctx.Services.GetRequiredService<NavigationManager>().NavigateTo("nodes/dgx");
-            var models = ctx.Render<RailCounts>(p => p.Add(x => x.Kind, "models"));
-            var nodes = ctx.Render<RailCounts>(p => p.Add(x => x.Kind, "nodes"));
-            var tree = ctx.Render<RailNodes>();
-            Assert.Equal("3/5", models.Find("[data-testid=rail-models]").TextContent);
-            Assert.Equal("1/2", nodes.Find("[data-testid=rail-node-count]").TextContent);
-            Assert.NotNull(tree.Find("[data-testid=rail-nodes][data-tour=rail-nodes]"));
-            var dgx = tree.Find("[data-testid=rail-node-dgx]");
-            Assert.Equal("page", dgx.GetAttribute("aria-current"));
-            Assert.Contains("Online", dgx.GetAttribute("title"), StringComparison.OrdinalIgnoreCase);
-            Assert.NotNull(dgx.QuerySelector(".rail-node-memory > span[style]"));
-            Assert.NotNull(tree.Find("[data-testid=rail-node-pc] .rail-node-memory--missing"));
-        }
-    }
-
-    [Fact]
-    public void StatusBar_SeveralNodes_ShowsTheNodeCount_AndChipsForDownAndDegradedNodes()
-    {
-        var cache = new FakeNodeStatusCache(
-            Dgx(),
-            Pc(NodeState.Offline),
-            Simple("lab", "Lab", NodeState.Degraded),
-            Simple("new", "New", NodeState.PendingApproval));
-        using var ctx = Context([Model("a", "dgx"), Model("b", "pc")], cache: cache);
-
-        var cut = ctx.Render<StatusReadout>();
-
-        Assert.Contains("0 / 2", cut.Find("[data-testid=status-ready]").TextContent, StringComparison.Ordinal);
-        Assert.Equal("2 / 3 online", Words(cut.Find("[data-testid=status-nodes]").TextContent));
-        // One node offline, one degraded and one waiting for approval; the pending node holds no models, so it is not
-        // one of the three nodes of the Nodes readout.
-        Assert.Equal("3", cut.Find("[data-testid=status-attention] summary").TextContent.Trim());
-        Assert.Equal("nodes/new", cut.Find("[data-testid=status-issue-nodes-new]").GetAttribute("href"));
-        Assert.Equal("New Pending approval", Words(cut.Find("[data-testid=status-issue-nodes-new]").TextContent));
-        Assert.Empty(cut.FindAll("[data-testid=status-free]")); // one node's free memory would mislead
-        Assert.Empty(cut.FindAll("[data-testid=status-gpu]"));
-
-        var down = cut.Find("[data-testid=status-nodes-down]");
-        Assert.Contains("chip--failed", down.ClassList);
-        Assert.Equal("nodes", down.GetAttribute("href"));
-        Assert.Contains("1 node offline", down.TextContent, StringComparison.Ordinal);
-        Assert.NotNull(down.QuerySelector("svg"));
-
-        var degraded = cut.Find("[data-testid=status-nodes-degraded]");
-        Assert.Contains("chip--busy", degraded.ClassList);
-        Assert.Contains("Node degraded", degraded.TextContent, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void StatusBar_IncompatibleNode_CountsAsNotServing_AndHealthyFleetHasNoChips()
-    {
-        var cache = new FakeNodeStatusCache(Dgx(), Pc(NodeState.Incompatible), Simple("lab", "Lab", NodeState.Offline));
-        using var ctx = Context([Model("a", "dgx")], cache: cache);
-
-        var cut = ctx.Render<StatusReadout>();
-        Assert.Contains("2 nodes not serving", cut.Find("[data-testid=status-nodes-down]").TextContent, StringComparison.Ordinal);
-
-        using var healthy = Context([Model("a", "dgx")], cache: new FakeNodeStatusCache(Dgx(), Pc()));
-        var ok = healthy.Render<StatusReadout>();
-        Assert.Empty(ok.FindAll("[data-testid=status-nodes-down]"));
-        Assert.Empty(ok.FindAll("[data-testid=status-nodes-degraded]"));
-        Assert.Equal("2 / 2 online", Words(ok.Find("[data-testid=status-nodes]").TextContent));
-        Assert.Equal("0", ok.Find("[data-testid=status-attention]").TextContent.Trim());
-    }
+    // The shell on this fleet (the top bar's counts and readouts, the second bar): DashboardGroupingTests.Shell.cs.
 
     // ---------- MemoryHeadroom per-GPU variant ----------
 

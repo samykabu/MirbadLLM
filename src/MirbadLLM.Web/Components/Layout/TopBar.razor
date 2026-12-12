@@ -1,0 +1,26 @@
+@* The top bar of every page (redesign changes.md 0.1 and shell items 1 and 11): the brand, the five goals with their
+   counts, the fleet readouts and the status chips (one live island, TopBarLive), Find, Activity, Help, the theme and
+   the account. 44 px, sticky; under 640 px it is not sticky and the goals are its second row. It carries "c-ui"
+   itself: the page body is never inside an option C scope the page did not write. Rendered statically; everything
+   that is not the island is plain markup driven by js/shell.js and js/frame.js. *@
+<header class="c-ui c-topbar" data-topbar data-testid="topbar">
+    <a class="c-brand" href="/" aria-label="MirbadLLM, Overview"><img src="@Assets["brand/mirbadllm-mark.png"]" alt="" width="24" height="24" /><span>Mirbad<b>LLM</b></span></a>
+    <TopBarLive Goal="@Goal" @rendermode="InteractiveServer" />
+    <button class="c-searchbtn" type="button" data-find-open aria-label="Search or run a command" data-testid="find-open">
+        <Icon Name="search" /><span class="c-lbl">Find a model, node or action</span><kbd>Ctrl K</kbd>
+    </button>
+    <ActivityButton />
+    <HelpMenu />
+    <button class="c-btn c-btn--ghost c-btn--icon" type="button" data-theme-toggle aria-pressed="false" aria-label="Dark theme" title="Dark theme"
+            data-testid="theme-toggle">
+        <span class="theme-icon-dark"><Icon Name="moon" Class="icon--lg" /></span>
+        <span class="theme-icon-light"><Icon Name="sun" Class="icon--lg" /></span>
+    </button>
+    <AccountMenu />
+</header>
+
+@code {
+    /// <summary>The key of the goal the page belongs to; null on a page outside the five goals.</summary>
+    [Parameter]
+    public string? Goal { get; set; }
+}
