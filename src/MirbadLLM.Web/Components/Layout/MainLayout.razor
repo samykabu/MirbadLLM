@@ -57,11 +57,21 @@
    content, so a tour survives moving between pages. *@
 <div id="tour-root" data-permanent></div>
 
-<div id="blazor-error-ui" data-nosnippet role="alert">
+@* The page error bar (redesign changes.md 1.16): Blazor shows it when a page throws an error it did not handle, and
+   gives ".reload" and ".dismiss" their behaviour. The page keeps its last content but no longer reacts, so the bar
+   says that Dismiss only hides it, and Overview is a second way out (a full page load: the page's circuit is gone). *@
+<div id="blazor-error-ui" class="c-ui c-banner c-banner--bad" data-nosnippet role="alert" data-testid="page-error">
     <Icon Name="state-failed" />
-    <span>Something went wrong on this page. Reload to continue.</span>
-    <a href="." class="reload btn btn-sm btn-outline-secondary">Reload</a>
-    <button type="button" class="dismiss icon-btn" aria-label="Dismiss"><Icon Name="close" /></button>
+    <span>
+        <b>Something went wrong on this page.</b> Reload to continue: the page no longer reacts, and Dismiss only hides this bar.
+        If it happens again, open Overview and check Activity for what failed.
+    </span>
+    <div class="c-btns">
+        <a href="." class="reload c-btn c-btn--sm c-btn--primary" data-testid="page-error-reload">Reload</a>
+        <a href="" class="c-btn c-btn--sm" data-enhance-nav="false" data-testid="page-error-overview">Overview</a>
+        <button type="button" class="dismiss c-btn c-btn--sm c-btn--ghost c-btn--icon" aria-label="Dismiss: hides this bar, the page still needs a reload"
+                title="Dismiss. The page still needs a reload." data-testid="page-error-dismiss"><Icon Name="close" /></button>
+    </div>
 </div>
 
 @code {

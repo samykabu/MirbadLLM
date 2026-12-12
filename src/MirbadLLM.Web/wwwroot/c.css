@@ -590,15 +590,7 @@ dialog.c-dlg::backdrop { background: var(--ss-overlay); }
 /* Beside the rail the old page was 1,440 px wide at most. It gets the rail's width at every window width, so on a wide
    screen the room left at its right is what it was, not a rail wider. */
 .c-oldframe > * { max-width: calc(1440px + var(--ss-sidenav-w)); }
-/* The system messages above the page. A notice that is not rebuilt yet (no "c-ui" on it) gets the side padding of the
-   page under it, and that page gives up its own top padding, so the notice sits where it sat inside the old frame.
-   A rebuilt notice is a full-width c-banner and needs none of this, and neither does a dialog a notice keeps closed
-   in the page (the takeover notice has two). */
-.c-notices:has(> :not(:empty):not(.c-ui):not(dialog)) { padding: var(--ss-sp-4) var(--ss-sp-5) 0; }
-.c-notices--c:has(> :not(:empty):not(.c-ui):not(dialog)) { padding: var(--c-gap) var(--ss-sp-4) 0; }
-.c-notices:has(> :not(:empty):not(.c-ui):not(dialog)) + main > .c-oldframe, .c-notices--c:has(> :not(:empty):not(.c-ui):not(dialog)) + main > .c-page { padding-top: 0; }
-@media (max-width: 959.98px) { .c-notices:has(> :not(:empty):not(.c-ui):not(dialog)) { padding: var(--ss-sp-5) var(--ss-sp-4) 0; } }
-@media (max-width: 639.98px) { .c-notices:has(> :not(:empty):not(.c-ui):not(dialog)) { padding: var(--ss-sp-4) var(--ss-sp-4) 0; } .c-notices--c:has(> :not(:empty):not(.c-ui):not(dialog)) { padding: 12px 12px 0; } }
+/* The system messages above the page are in "product additions, phase 1: system messages", at the end of the file. */
 
 /* ---------- top bar and second bar (product additions, phase 1) ---------- */
 /* Status chips, left of Find: each is a link drawn as a state badge (Components/Layout/TopBarLive.razor). */
@@ -641,3 +633,23 @@ dialog.c-dlg::backdrop { background: var(--ss-overlay); }
 .c-topbar[data-fit~=tight] .c-goals a { padding: 0 6px; }
 /* Phones: the chips are a row of their own between the buttons and the goals, with their words. */
 @media (max-width: 640px) { .c-chips { order: 8; flex: 1 0 100%; flex-wrap: wrap; padding: 2px 0 6px; } .c-chips .c-badge { min-height: 28px; } }
+
+/* ---------- product additions, phase 1: system messages (Components/Layout: RecoveryBanner, TakeoverBanner,
+   MaintenanceBanner, WhatsNew, ReconnectModal, and the page error bar in MainLayout) ---------- */
+/* A banner is one row: the icon and the buttons keep their size, and the sentence between them wraps. */
+.c-banner > .icon { flex: none; }
+.c-banner > span { min-width: 0; }
+/* Above the page a banner runs the full width of the window. A box (What's new; a one-time tip and the tour's
+   waiting note, which js/tour.js puts in the tip slot) keeps the side room of the page under it: that of app.css's ".main"
+   above a page that is not rebuilt, the rebuilt page's own above a rebuilt one. A dialog a notice
+   keeps closed in the page takes no room. */
+.c-notices > .c-callout, .c-notices > :not(.c-ui):not(dialog):not(:empty) { margin: var(--ss-sp-4) var(--ss-sp-4) 0; }
+@media (min-width: 960px) { .c-notices:not(.c-notices--c) > .c-callout, .c-notices:not(.c-notices--c) > :not(.c-ui):not(dialog):not(:empty) { margin-inline: var(--ss-sp-5); max-width: calc(1440px + var(--ss-sidenav-w)); } }
+.c-notices--c > .c-callout, .c-notices--c > :not(.c-ui):not(dialog):not(:empty) { margin-top: var(--c-gap); }
+@media (max-width: 639.98px) { .c-notices--c > .c-callout, .c-notices--c > :not(.c-ui):not(dialog):not(:empty) { margin-inline: 12px; } }
+.c-notices > :not(.c-ui) > .c-callout + .c-callout { margin-top: var(--ss-sp-2); }
+/* The connection banner floats under the bars (ReconnectModal.razor.css places it), so it has an edge of its own. */
+.c-banner.c-conn { border: 1px solid var(--ss-border); border-radius: var(--ss-radius); box-shadow: var(--ss-shadow-2); }
+/* The page error bar (#blazor-error-ui in MainLayout; app.css keeps it hidden and fixed until Blazor shows it) runs
+   the full width at the foot of the window, over the page. */
+#blazor-error-ui.c-banner { left: 0; right: 0; bottom: 0; padding: var(--ss-sp-2) var(--ss-sp-4); border-width: 1px 0 0; border-radius: 0; box-shadow: var(--ss-shadow-2); }

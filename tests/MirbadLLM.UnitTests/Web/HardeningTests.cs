@@ -124,9 +124,29 @@ public sealed partial class HardeningTests
         string html = await GetHtmlAsync("/");
 
         Assert.Matches(ConnectionBanner(), html);
-        Assert.Contains("Connection lost — reconnecting…", html, StringComparison.Ordinal);
-        Assert.Contains("data-conn-age", html, StringComparison.Ordinal);
-        Assert.Contains("id=\"components-reconnect-modal\"", html, StringComparison.Ordinal);
+        using var doc = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(html);
+        // A status line: the page stays readable under it, and it says how old the page's figures are.
+        var banner = doc.QuerySelector("#connection-banner")!;
+        Assert.Equal("Connection lost, reconnecting…", banner.QuerySelector("b")!.TextContent);
+        Assert.Contains("The figures on this page are from", banner.TextContent, StringComparison.Ordinal);
+        Assert.NotNull(banner.QuerySelector("[data-conn-age]"));
+
+        // The dialog (redesign changes.md 1.15): the countdown has Try now, and each dead end has Reload page next to
+        // its own retry, so no state leaves the operator with nothing to press.
+        var dialog = doc.QuerySelector("dialog#components-reconnect-modal")!;
+        Assert.Equal(["c-ui", "c-dlg"], dialog.ClassList);
+        Assert.Equal("reconnect-title", dialog.GetAttribute("aria-labelledby"));
+        Assert.Equal("Connection to the server lost", dialog.QuerySelector("#reconnect-title")!.TextContent);
+        string[] States(string id) => [.. dialog.QuerySelector("#" + id)!.ClassList.Where(c => c.StartsWith("components-", StringComparison.Ordinal))];
+        Assert.Equal(["components-reconnect-repeated-attempt-visible"], States("components-reconnect-now"));
+        Assert.Equal("Try now", dialog.QuerySelector("#components-reconnect-now")!.TextContent.Trim());
+        Assert.Equal(["components-reconnect-failed-visible"], States("components-reconnect-button"));
+        Assert.Equal(["components-pause-visible", "components-resume-failed-visible"], States("components-resume-button"));
+        Assert.Equal(["components-reconnect-failed-visible", "components-resume-failed-visible"], States("components-reload-button"));
+        Assert.Equal("Reload page", dialog.QuerySelector("#components-reload-button")!.TextContent.Trim());
+        Assert.All(dialog.QuerySelectorAll("button"), b => Assert.Equal("button", b.GetAttribute("type")));
+        Assert.Contains("is lost on reload", dialog.QuerySelector("p.components-resume-failed-visible")!.TextContent, StringComparison.Ordinal);
+        Assert.Equal("Esc does not close this while the connection is down.", dialog.QuerySelector("footer .c-left")!.TextContent);
 
         // The client gives up on a silent server after 4 s (the server pings every second), not SignalR's 30 s.
         Assert.Contains("withServerTimeout(4000)", html, StringComparison.Ordinal);
@@ -138,6 +158,34 @@ public sealed partial class HardeningTests
         Assert.Contains("window.addEventListener(\"offline\"", js, StringComparison.Ordinal);
         // First attempt: banner only; the blocking dialog comes with "retrying".
         Assert.Matches(ShowIsBannerOnly(), js);
+        // Try now runs the same attempt as Retry; Reload page loads the page again; a state change keeps the dialog's look.
+        Assert.Contains("document.getElementById(\"components-reconnect-now\").addEventListener(\"click\", retry);", js, StringComparison.Ordinal);
+        Assert.Contains("document.getElementById(\"components-reload-button\").addEventListener(\"click\", () => location.reload());", js, StringComparison.Ordinal);
+        Assert.Contains("reconnectModal.className = \"c-ui c-dlg \" + className;", js, StringComparison.Ordinal);
+
+        // Each state shows its own message and buttons only: the styles name every state's pair.
+        string css = RepoFile("src/MirbadLLM.Web/Components/Layout/ReconnectModal.razor.css");
+        Assert.Contains("#components-reconnect-modal.components-reconnect-retrying button.components-reconnect-repeated-attempt-visible,", css, StringComparison.Ordinal);
+        Assert.Contains("#components-reconnect-modal.components-reconnect-resume-failed button.components-resume-failed-visible {", css, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ThePageErrorBar_OffersReloadAndOverview_AndSaysWhatDismissLeaves()
+    {
+        // Redesign changes.md 1.16. Blazor shows the bar and gives ".reload" and ".dismiss" their behaviour.
+        using var doc = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(await GetHtmlAsync("/"));
+
+        var bar = doc.QuerySelector("#blazor-error-ui")!;
+        Assert.Equal("alert", bar.GetAttribute("role"));
+        Assert.Equal(["c-ui", "c-banner", "c-banner--bad"], bar.ClassList);
+        Assert.Contains("Reload to continue: the page no longer reacts, and Dismiss only hides this bar.", bar.TextContent, StringComparison.Ordinal);
+        var reload = bar.QuerySelector("a.reload")!;
+        Assert.Equal("Reload", reload.TextContent);
+        var overview = bar.QuerySelector("[data-testid=page-error-overview]")!;
+        Assert.Equal(("Overview", "", "false"), (overview.TextContent, overview.GetAttribute("href"), overview.GetAttribute("data-enhance-nav")));
+        var dismiss = bar.QuerySelector("button.dismiss")!;
+        Assert.Equal("Dismiss: hides this bar, the page still needs a reload", dismiss.GetAttribute("aria-label"));
+        Assert.Equal(3, bar.QuerySelectorAll(".c-btns > *").Length);
     }
 
     [Fact]
@@ -301,7 +349,7 @@ public sealed partial class HardeningTests
     [GeneratedRegex("<dialog id=\"shortcuts-dialog\" class=\"c-ui c-dlg c-dlg--wide\" aria-labelledby=\"shortcuts-title\"")]
     private static partial Regex ShortcutsDialog();
 
-    [GeneratedRegex("<div id=\"connection-banner\" class=\"conn-banner\" role=\"status\" aria-live=\"polite\" hidden")]
+    [GeneratedRegex("<div id=\"connection-banner\" class=\"c-ui c-banner c-banner--warn c-conn\" role=\"status\" aria-live=\"polite\" hidden")]
     private static partial Regex ConnectionBanner();
 
     [GeneratedRegex("state === \"show\"\\) \\{\\s*// First attempt: banner only[^}]*syncBanner\\(\\);\\s*\\}")]
