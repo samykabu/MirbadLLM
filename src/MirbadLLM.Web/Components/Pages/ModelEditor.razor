@@ -794,6 +794,19 @@ else
                                 <label class="field-label" for="field-basalt-kv">KV cache type</label>
                                 <InputText class="form-control num" id="field-basalt-kv" @bind-Value="_model.KvCacheDtype" placeholder="auto" />
                             </div>
+                            <div class="field">
+                                <label class="field-label" for="field-basalt-short-read">Short read (tokens)</label>
+                                <InputNumber class="form-control num" id="field-basalt-short-read" @bind-Value="_basaltShortRead" placeholder="64" aria-describedby="field-basalt-short-read-hint" />
+                            </div>
+                            <div class="field">
+                                <label class="field-label" for="field-basalt-vision">Image input</label>
+                                <InputSelect class="form-select" id="field-basalt-vision" @bind-Value="_basaltVision">
+                                    <option value="">Off</option>
+                                    <option value="dynamic">In the engine (dynamic)</option>
+                                    <option value="cpu">On the CPU</option>
+                                </InputSelect>
+                            </div>
+                            <div class="field field--wide"><div class="field-hint" id="field-basalt-short-read-hint">Prompt parts up to this many tokens are read through decode windows. Leave it empty for Basalt's default (64). 0 reads every part through the batched prompt path.</div></div>
                         }
                         @if (IsTensorFold)
                         {
@@ -1971,6 +1984,8 @@ else
             {
                 _runtime = existing.Runtime;
                 _basaltFile = existing.Basalt?.ModelFile ?? "";
+                _basaltShortRead = existing.Basalt?.ShortRead;
+                _basaltVision = existing.Basalt?.Vision ?? "";
                 _model.Image = existing.Container?.Image ?? "";
                 _model.ImageDigest = existing.Container?.ImageDigest ?? "";
                 _model.ExtraArgsText = LlamaCppEditing.FormatExtraArgs(existing.Container?.ExtraArgs);
@@ -3384,6 +3399,10 @@ else
 
     private string _basaltFile = "";
 
+    private int? _basaltShortRead;
+
+    private string _basaltVision = "";
+
     private LaunchDelivery BasaltDelivery => (SelectedNode ?? _singleNode)?.Record.LastCapabilities?.Runtimes
         .FirstOrDefault(r => r.Kind == RuntimeKind.Basalt && r.Available)?.Delivery
         ?? _original?.Basalt?.Delivery ?? LaunchDelivery.Container;
@@ -3410,6 +3429,8 @@ else
                     ModelFile = _basaltFile.Trim(),
                     Delivery = BasaltDelivery,
                     ExecutableVersion = BasaltDelivery == LaunchDelivery.Process ? _original?.Basalt?.ExecutableVersion : null,
+                    ShortRead = _basaltShortRead,
+                    Vision = string.IsNullOrEmpty(_basaltVision) ? null : _basaltVision,
                 } : null,
                 Container = IsBasalt && BasaltDelivery == LaunchDelivery.Process ? null : new ContainerRuntimeSettings
                 {

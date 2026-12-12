@@ -41,6 +41,14 @@ public static class BasaltArgs
         {
             return "Basalt KV cache type must be auto or a format name supported by the pack.";
         }
+        if (settings.ShortRead is < 0 or > BasaltSettings.MaxShortRead)
+        {
+            return $"Basalt short read must be 0 to {BasaltSettings.MaxShortRead} tokens.";
+        }
+        if (settings.Vision is not null && !BasaltSettings.VisionModes.Contains(settings.Vision))
+        {
+            return "Basalt image input must be dynamic or cpu. Leave it unset for no image input.";
+        }
 
         // shortcut: one GPU per model until per-GPU Basalt placement and admission are supported.
         if (model.Placement?.GpuUuids?.Count > 1 || model.Placement?.GpuIndices?.Count > 1)
@@ -78,6 +86,8 @@ public static class BasaltArgs
                 ModelFile = path is null ? model.Basalt?.ModelFile ?? "" : path[(split + 1)..],
                 Delivery = launch.Kind,
                 ExecutableVersion = launch.Kind == LaunchDelivery.Process ? launch.ExecutableVersion : null,
+                ShortRead = int.TryParse(Value("--short-read"), NumberStyles.None, CultureInfo.InvariantCulture, out int shortRead) ? shortRead : null,
+                Vision = Value("--vision"),
             },
             Container = launch.Kind == LaunchDelivery.Container
                 ? (model.Container ?? new ContainerRuntimeSettings { Image = "" }) with { Image = launch.Image ?? "", ImageDigest = launch.ImageDigest }
@@ -98,6 +108,8 @@ public static class BasaltArgs
             "--max-context", model.MaxModelLen.ToString(CultureInfo.InvariantCulture),
             "--max-running", model.MaxNumSeqs.ToString(CultureInfo.InvariantCulture), "--gpu", "0",
             .. model.KvCacheDtype == "auto" ? Array.Empty<string>() : new[] { "--kv", model.KvCacheDtype },
+            .. settings.ShortRead is { } shortRead ? new[] { "--short-read", shortRead.ToString(CultureInfo.InvariantCulture) } : Array.Empty<string>(),
+            .. settings.Vision is { } vision ? new[] { "--vision", vision } : Array.Empty<string>(),
             .. container ? new[] { "--allowed-host", "ss-" + model.Id } : Array.Empty<string>()];
     }
 }
