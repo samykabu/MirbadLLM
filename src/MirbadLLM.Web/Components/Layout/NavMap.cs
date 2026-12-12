@@ -52,7 +52,8 @@ public sealed record NavGoal(string Key, string Label, string Icon, string Href,
 /// <param name="Old">The old address, with its leading slash.</param>
 /// <param name="Now">The address it is the same as today, with its leading slash.</param>
 /// <param name="Name">The menu name of the page it opens ("Access › API keys").</param>
-public sealed record NavAlias(string Old, string Now, string Name);
+/// <param name="Keeps">What of the old address is carried over, as Not found prints it.</param>
+public sealed record NavAlias(string Old, string Now, string Name, string Keeps = "nothing to keep");
 
 /// <summary>Where an address sits in the menu.</summary>
 /// <param name="Goal">The goal marked in the top bar; null for a page that belongs to no goal (Sign in, Error, Not found).</param>
@@ -137,7 +138,7 @@ public static class NavMap
     /// <summary>Old addresses that still work (Not found lists them).</summary>
     public static readonly IReadOnlyList<NavAlias> Aliases =
     [
-        new("/monitoring", "/", "Overview"),
+        new("/monitoring", "/", "Overview", "the node and the model in the address"),
         new("/connect", "/access", "Access › Connect"),
         new("/keys", "/access/keys", "Access › API keys"),
     ];
