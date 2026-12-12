@@ -65,6 +65,8 @@ public sealed partial class HardeningTests
         Assert.Matches(ShortcutsDialog(), html);
         Assert.Contains("id=\"shortcuts-title\"", html, StringComparison.Ordinal);
         Assert.Contains("aria-label=\"Close keyboard shortcuts\"", html, StringComparison.Ordinal);
+        // Its one opener on the page is the Help menu's entry (it was a status bar button and a rail button).
+        Assert.Contains("data-shortcuts-open aria-haspopup=\"dialog\" aria-controls=\"shortcuts-dialog\"", html, StringComparison.Ordinal);
         using var doc = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(html);
         var dialog = doc.QuerySelector("#shortcuts-dialog")!;
         string[] destinations = [.. dialog.QuerySelectorAll("[data-testid=shortcuts-go-list] dd").Select(d => string.Join(' ', d.TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)))];
@@ -293,7 +295,7 @@ public sealed partial class HardeningTests
     [GeneratedRegex("<a class=\"skip-link\" href=\"#main\" data-skip-link")]
     private static partial Regex SkipLink();
 
-    [GeneratedRegex("<main class=\"main\" id=\"main\" tabindex=\"-1\"")]
+    [GeneratedRegex("<main id=\"main\" tabindex=\"-1\"")]
     private static partial Regex MainTarget();
 
     [GeneratedRegex("<dialog id=\"shortcuts-dialog\" class=\"c-ui c-dlg c-dlg--wide\" aria-labelledby=\"shortcuts-title\"")]

@@ -11,6 +11,8 @@ using MirbadLLM.Orchestration.Benchmarking;
 using MirbadLLM.Orchestration.Multinode;
 using MirbadLLM.UnitTests.Benchmarking.Fakes;
 using MirbadLLM.UnitTests.Web.Fakes;
+using MirbadLLM.Web;
+using MirbadLLM.Web.Components.Layout;
 using MirbadLLM.Web.Components.Pages;
 using FakeModelRegistry = MirbadLLM.UnitTests.Orchestration.Fakes.FakeModelRegistry;
 
@@ -178,6 +180,14 @@ public sealed class ModelJobServiceTests : IDisposable
             await Task.WhenAny(h.Suite.ScenarioEntered.Task, h.Jobs.WhenIdleAsync()).WaitAsync(TimeSpan.FromSeconds(15), ct);
             var job = Assert.Single(await h.Store.ScenarioJobsAsync(ct));
             Assert.True(h.Suite.ScenarioEntered.Task.IsCompleted, job.Note ?? job.Evaluation);
+
+            // While its runner is live the top bar counts the job on Evaluate (redesign shell item 1).
+            Assert.Equal(1, h.Jobs.ScenarioPlansRunning);
+            Assert.Equal("1 job running", firstView.Render<TopBarLive>().Find("[data-testid=goal-count-evaluate]").GetAttribute("title"));
+            // On the job's Evidence Board the second bar counts it too and names it as the board does.
+            var bar = firstView.Render<SubNav>(p => p.Add(x => x.Address, $"jobs?job={job.Id:N}"));
+            bar.WaitForAssertion(() => Assert.Equal(JobRecovery.Title(job), bar.Find(".c-here b").TextContent));
+            Assert.Equal("1", bar.Find("[data-testid=subnav-count-evidence]").TextContent);
         }
 
         Assert.Equal(ModelState.Stopped, (await h.Cluster.GetStatusAsync(serving.Id, ct)).State);
@@ -186,6 +196,8 @@ public sealed class ModelJobServiceTests : IDisposable
         reconnected.WaitForAssertion(() => Assert.False(Button(reconnected, "Cancel remaining trials").HasAttribute("disabled")));
         await Button(reconnected, "Cancel remaining trials").ClickAsync(new MouseEventArgs());
         await h.Jobs.WhenIdleAsync().WaitAsync(TimeSpan.FromSeconds(5), ct);
+        Assert.Equal(0, h.Jobs.ScenarioPlansRunning);
+        Assert.Empty(secondView.Render<TopBarLive>().FindAll("[data-testid=goal-count-evaluate]"));
         Button(reconnected, "Refresh results").Click();
         reconnected.WaitForAssertion(() => Assert.Contains("Evaluation: Cancelled · Serving restoration: Verified", reconnected.Markup, StringComparison.Ordinal));
         Assert.Equal(ModelState.Ready, (await h.Cluster.GetStatusAsync(serving.Id, ct)).State);
