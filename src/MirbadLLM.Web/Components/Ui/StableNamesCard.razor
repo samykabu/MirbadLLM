@@ -96,8 +96,8 @@
         <div class="field">
             <label class="field-label" for="stable-name-mode">Mode</label>
             <select id="stable-name-mode" class="form-select" data-testid="stable-name-mode" @bind="_mode">
-                <option value="@StableNameMode.Failover">Failover: the first Ready model in the list answers</option>
-                <option value="@StableNameMode.Balance">Balance: requests are spread over the Ready models in the list</option>
+                <option value="@StableNameMode.Failover">Failover: the first Ready model answers</option>
+                <option value="@StableNameMode.Balance">Balance: spread over the Ready models</option>
             </select>
         </div>
         @if (_mode == StableNameMode.Balance)

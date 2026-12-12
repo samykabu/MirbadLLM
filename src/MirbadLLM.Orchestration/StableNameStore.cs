@@ -165,7 +165,7 @@ public sealed class StableNameClashValidator(IStableNames names) : IModelDefinit
             StableNameRules.Find(names.List(), model.ServedName) is { } stable)
         {
             throw new ArgumentException(
-                $"ServedName '{model.ServedName}' is the stable name '{stable.Name}'. Pick another served name, or rename that stable name on Models.");
+                $"ServedName '{model.ServedName}' is the stable name '{stable.Name}'. Pick another served name, or delete that stable name on Models.");
         }
 
         return Task.FromResult(change.Proposed);

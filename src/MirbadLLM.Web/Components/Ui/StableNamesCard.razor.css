@@ -22,3 +22,6 @@
     max-width: 100%;
     overflow-wrap: anywhere;
 }
+
+/* A ghost button has no disabled colours of its own, so Bootstrap's would draw a border on the move that is not possible. */
+.stable-names-edit .btn:disabled { border-color: transparent; }
