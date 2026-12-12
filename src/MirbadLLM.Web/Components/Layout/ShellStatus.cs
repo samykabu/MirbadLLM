@@ -185,7 +185,7 @@ public sealed record ShellStatus
 
     /// <summary>
     /// The paused chip (review SH-06, SH-11, D-14): "API paused · 18 min" while a window pauses every model (a restore
-    /// included), "node-a paused · 18 min" for one node, "2 nodes paused" for several. It leads where
+    /// included, without the time), "node-a paused · 18 min" for one node, "2 nodes paused" for several. It leads where
     /// <see cref="ObjectLinks.Paused"/> says for the window it names (with several nodes, the oldest window); its title
     /// lists every open window. Null when nothing is paused.
     /// </summary>
@@ -201,16 +201,25 @@ public sealed record ShellStatus
         var global = windows.FirstOrDefault(w => w.IsGlobal);
         if (global is not null)
         {
-            return new("paused", $"API paused · {Left(global, now)}", ObjectLinks.Paused(global), Tone.Busy, "pause", title);
+            return new("paused", Timed("API paused", global, now), ObjectLinks.Paused(global), Tone.Busy, "pause", title);
         }
 
         var nodes = windows.Select(w => w.NodeId!).Distinct(StringComparer.Ordinal).ToList();
         var first = windows[0];
         string text = nodes.Count == 1
-            ? $"{nodes[0]} paused · {Left(windows.MaxBy(w => w.EstimatedEnd)!, now)}"
+            ? Timed($"{nodes[0]} paused", windows.MaxBy(w => w.EstimatedEnd)!, now)
             : string.Create(CultureInfo.InvariantCulture, $"{nodes.Count} nodes paused");
         return new("paused", text, ObjectLinks.Paused(first), Tone.Busy, "pause", title);
     }
+
+    /// <summary>
+    /// The chip's words with the time left. A restore and a job's serving restoration end when their work is done:
+    /// their end is a rolling estimate, so no time is printed for them (the banner prints none either).
+    /// </summary>
+    private static string Timed(string words, MaintenanceState window, DateTimeOffset now) =>
+        window.JobKind == MaintenanceJobKinds.Restore || window.JobId.StartsWith(ModelJobService.ScenarioRecoveryWindowPrefix, StringComparison.Ordinal)
+            ? words
+            : $"{words} · {Left(window, now)}";
 
     /// <summary>"18 min", "1 h 05 min", "under a minute": the time a window has left.</summary>
     private static string Left(MaintenanceState window, DateTimeOffset now)

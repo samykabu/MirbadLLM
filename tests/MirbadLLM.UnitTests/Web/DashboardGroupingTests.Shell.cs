@@ -93,17 +93,17 @@ public sealed partial class DashboardGroupingTests
     public void ThePausedChip_OpensRestoreForARestore_AndTheJobForItsServingRestoration()
     {
         var job = Guid.Parse("7c9e6679-7425-40de-944b-e07fc1f90ae7");
-        (MaintenanceState Window, string Href, string Words)[] cases =
+        (MaintenanceState Window, string Href, string Words, bool Timed)[] cases =
         [
             // A restore window has no model: the chip built "models//benchmark" (review D-14, SH-11).
-            (new MaintenanceState("recovery", MaintenanceJobKinds.Restore, "", Now, Now.AddMinutes(5)), "backup?tab=restore", "API paused"),
-            (new MaintenanceState("job-1", MaintenanceJobKinds.Benchmark, "qwen", Now, Now.AddMinutes(5)), "models/qwen/benchmark", "API paused"),
-            (new MaintenanceState("job-2", MaintenanceJobKinds.Tuning, "qwen", Now, Now.AddMinutes(5)), "models/qwen/tune", "API paused"),
+            (new MaintenanceState("recovery", MaintenanceJobKinds.Restore, "", Now, Now.AddMinutes(5)), "backup?tab=restore", "API paused", false),
+            (new MaintenanceState("job-1", MaintenanceJobKinds.Benchmark, "qwen", Now, Now.AddMinutes(5)), "models/qwen/benchmark", "API paused", true),
+            (new MaintenanceState("job-2", MaintenanceJobKinds.Tuning, "qwen", Now, Now.AddMinutes(5)), "models/qwen/tune", "API paused", true),
             (new MaintenanceState($"{ModelJobService.ScenarioRecoveryWindowPrefix}{job:N}", MaintenanceJobKinds.Benchmark, "serving restoration", Now,
-                Now.AddMinutes(5), "dgx", ["qwen"]), $"jobs?job={job:N}", "dgx paused"),
+                Now.AddMinutes(5), "dgx", ["qwen"]), $"jobs?job={job:N}", "dgx paused", false),
         ];
 
-        foreach (var (window, href, words) in cases)
+        foreach (var (window, href, words, timed) in cases)
         {
             using var ctx = Context([Model("qwen", "dgx")]);
             ctx.Services.AddSingleton<IMaintenanceMode>(new OneWindow(window));
@@ -111,8 +111,8 @@ public sealed partial class DashboardGroupingTests
             var chip = ctx.Render<TopBarLive>().Find("[data-testid=status-maintenance]");
             Assert.Equal("a", chip.LocalName);
             Assert.Equal(href, chip.GetAttribute("href"));
-            // What is paused, then the time left ("API paused · 5 min").
-            Assert.Matches($"^{words} · (5|4) min$", chip.TextContent.Trim());
+            // What is paused, then the time left ("API paused · 5 min"); no time for a window whose end is an estimate.
+            Assert.Matches(timed ? $"^{words} · (5|4) min$" : $"^{words}$", chip.TextContent.Trim());
             Assert.Contains("c-badge--busy", chip.ClassList);
 
             // The banner's "View progress" goes to the same place (it has no such button for a restore).

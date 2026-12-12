@@ -457,13 +457,13 @@ public sealed partial class ShellPartsTests
 
         // A restore has no model: it opens Restore (the old chip built "models//benchmark": review SH-11, D-14).
         chip = ShellStatus.Paused([restore], Now)!;
-        Assert.Equal(("API paused · under a minute", "backup?tab=restore"), (chip.Text, chip.Href));
+        Assert.Equal(("API paused", "backup?tab=restore"), (chip.Text, chip.Href)); // no time: its end is a rolling estimate
 
         // One node: the node is named; its models are paused, the others serve.
         chip = ShellStatus.Paused([nodeA], Now)!;
         Assert.Equal(("node-a paused · 18 min", "models/coder/benchmark"), (chip.Text, chip.Href));
         chip = ShellStatus.Paused([recovery], Now)!;
-        Assert.Equal(("node-a paused · 4 min", $"jobs?job={job:N}"), (chip.Text, chip.Href));
+        Assert.Equal(("node-a paused", $"jobs?job={job:N}"), (chip.Text, chip.Href)); // no time: it ends when the models are back
 
         // Two nodes: the count, the oldest window's page, and every window in the title.
         chip = ShellStatus.Paused([nodeA, nodeB], Now)!;
