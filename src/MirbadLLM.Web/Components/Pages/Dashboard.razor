@@ -125,7 +125,8 @@
             @ScopeRow()
         }
         <GridRow Fill="true" TestId="overview-first-run">
-            <Card Span="8" Title="Start here" Note="no model is added yet" Label="No models yet">
+            @* Half and half under 1700 px: the Nodes table needs 570 px, as in the row it has on the full page. *@
+            <Card Span="6" Wide="8" Title="Start here" Note="no model is added yet" Label="No models yet">
                 <EmptyState Title="No models yet" TestId="dashboard-empty">
                     <ChildContent>
                         A model is one runtime (such as vLLM, llama.cpp or SGLang) serving one checkpoint under a served name, on one node.
@@ -155,7 +156,7 @@
                     </Callout>
                 </div>
             </Card>
-            <div class="c-ov-cell c-s4">
+            <div class="c-ov-cell c-s6 c-w4">
                 @NodesCard()
                 <FleetStatsPanel Requests="_stats?.Requests" TokensToday="TokensToday" CrashFree="CrashFree" CrashedEver="@(_stats?.LastCrashAt is not null)"
                                  CountingSince="_stats?.StartedAt" Routed="_fleetRouted" Failed="_fleetRouterFailed" Now="_now" Note="nothing served yet" />
