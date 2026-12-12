@@ -1,0 +1,16 @@
+/* What's new, layout only: the three groups side by side, one under the other on a narrow window. */
+.c-whatsnew-groups {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--c-gap);
+    margin-bottom: 4px;
+}
+
+.c-whatsnew-groups ul {
+    margin: 2px 0 0;
+    padding-left: 18px;
+}
+
+@media (max-width: 760px) {
+    .c-whatsnew-groups { grid-template-columns: minmax(0, 1fr); }
+}
