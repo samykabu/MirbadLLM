@@ -101,7 +101,7 @@ public sealed class OverviewWidgetsTests
     {
         using var ctx = Context();
         var data = SignalChart.Build(4,
-            [new("coder", "var(--ss-cat-2)", [40, 60, null, 62]), new("chat", "var(--ss-cat-1)", [30, 30, 30, 48])],
+            [new("coder", "var(--ss-cat-2)", [40, 60, null, 62]), new("chat", "var(--ss-cat-1)", [30, 30, 30, 48]), new("gone", "var(--ss-cat-3)", [20, null, null, null])],
             [new("node-a", [10, 85, null, 40])]);
 
         var cut = ctx.Render<SignalChart>(p => p.AddCascadingValue(UiKit.C).Add(x => x.Data, data).Add(x => x.WindowLabel, "15 min").Add(x => x.ColumnSeconds, 5));
@@ -111,7 +111,8 @@ public sealed class OverviewWidgetsTests
         Assert.Equal("200", cut.Find("[data-testid=signal-max]").TextContent);
         Assert.Contains("stacked per model, last 15 min", cut.Find("[data-testid=signal-chart]").GetAttribute("aria-label"), StringComparison.Ordinal);
         // Under the chart: each model with its colour and its figures.
-        Assert.Equal(["62", "54", "62", "48", "34.5", "48"], cut.FindAll("[data-testid=signal-legend] .c-num").Select(n => n.TextContent));
+        // "now" is the newest reading: a model whose samples stopped three steps ago has none, whatever it ran at before.
+        Assert.Equal(["62", "54", "62", "48", "34.5", "48", "—", "20", "20"], cut.FindAll("[data-testid=signal-legend] .c-num").Select(n => n.TextContent));
         Assert.Equal("color:var(--ss-cat-2)", cut.Find("[data-testid=signal-legend] .c-sw").GetAttribute("style"));
         // The strip: one cell per column, the one above 80 % marked, the moment without a reading empty.
         var heat = cut.Find("[data-testid=signal-heat]");
@@ -122,7 +123,7 @@ public sealed class OverviewWidgetsTests
         Assert.Contains("c-hot", cells[1].ClassList);
         Assert.Equal("--p:0", cells[2].GetAttribute("style"));
         // The same numbers as a table for a screen reader.
-        Assert.Equal(["coder, tok/s", "chat, tok/s", "node-a, GPU %"], cut.FindAll("[data-testid=signal-table] tbody th").Select(th => th.TextContent));
+        Assert.Equal(["coder, tok/s", "chat, tok/s", "gone, tok/s", "node-a, GPU %"], cut.FindAll("[data-testid=signal-table] tbody th").Select(th => th.TextContent));
     }
 
     [Fact]

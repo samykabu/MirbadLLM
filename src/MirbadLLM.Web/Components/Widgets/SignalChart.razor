@@ -249,7 +249,9 @@
         return shapes;
     }
 
-    private static string Last(IReadOnlyList<double?> values) => UiFormat.Number(values.LastOrDefault(v => UiFormat.HasValue(v)));
+    /// <summary>"now": the newest reading. The sampler may be a step or two behind, so the last three steps count; a
+    /// model that stopped has no reading there and reads "—", never the rate it had when it stopped.</summary>
+    private static string Last(IReadOnlyList<double?> values) => UiFormat.Number(values.Skip(Math.Max(0, values.Count - 3)).LastOrDefault(v => UiFormat.HasValue(v)));
 
     private static string Average(IReadOnlyList<double?> values)
     {
