@@ -41,7 +41,7 @@ public sealed class W7CompositionTests
         Assert.IsType<TakeoverService>(services.GetRequiredService<IFencingCoordinator>());
         Assert.IsType<OwnershipStore>(services.GetRequiredService<IOwnershipStore>());
         Assert.Equal(
-            [typeof(OwnershipValidator), typeof(PlacementValidator)],
+            [typeof(OwnershipValidator), typeof(PlacementValidator), typeof(MirbadLLM.Orchestration.StableNameClashValidator)],
             services.GetServices<IModelDefinitionValidator>().Select(v => v.GetType()).ToArray());
 
         Assert.IsType<MirbadLLM.Web.NodeHostServices>(services.GetRequiredService<MirbadLLM.Web.INodeHostServices>());
