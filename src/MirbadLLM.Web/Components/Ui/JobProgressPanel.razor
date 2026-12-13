@@ -32,7 +32,7 @@
                 @if (Total > 0)
                 {
                     <div class="c-progress" role="progressbar" aria-label="@(Tuning ? "Tuning candidates" : "Benchmark steps")"
-                         aria-valuemin="0" aria-valuemax="@Total" aria-valuenow="@Done" aria-valuetext="@($"{(Tuning ? "Candidate" : "Step")} {Current} of {Total}")">
+                         aria-valuemin="0" aria-valuemax="@Total" aria-valuenow="@Done" aria-valuetext="@($"{(Tuning ? "Candidate" : "Step")} {Current} of {(Tuning ? "about " : "")}{Total}")">
                         <i style="width:@((100.0 * Done / Total).ToString("0.#", CultureInfo.InvariantCulture))%"></i>
                     </div>
                 }
