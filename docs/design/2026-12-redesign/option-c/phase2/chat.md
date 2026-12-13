@@ -11,7 +11,7 @@ Done. Route `/chat` is option C's screen `chat`: `<CPage>` at the root, `@attrib
 window (model list, conversation with the composer at its bottom, settings always open).
 
 - Build of the test project: 0 warnings, 0 errors.
-- Last full run of `dotnet test tests/MirbadLLM.UnitTests`: see the end of this section.
+- Last full run of `dotnet test tests/MirbadLLM.UnitTests`: 6,231 tests, 0 failed, 13 skipped.
 - `tools/ui-check/check.py --only chat --no-others` and `contrast.py` the same way: 0 problems in the calm demo and in
   `DEMO_STATES=attention`.
 - `tools/ui-check/keys.py`: 186 of 186, with a real chat sent to a demo model (not the marker fallback).
@@ -42,8 +42,8 @@ By bUnit test only, because the demo cannot produce them (section 4 names the te
 - the "Replying" state on return to the page (the fake runtime ends a reply in about a second);
 - Max tokens for a model whose definition cannot be read; the notice when the model list cannot be read.
 
-Full runs of the unit tests: 6,230 tests, 0 failed, 6,217 passed, 13 skipped at 7e97b91. The final run is in
-section 5 under "Last run".
+Full runs of the unit tests: 6,230 tests, 0 failed at 7e97b91; 6,231 tests, 0 failed, 6,218 passed, 13 skipped
+on the final tree (section 5, "Last run").
 
 ## 2. What another package may rely on
 
@@ -245,4 +245,6 @@ readers themselves; only the announcer's text was read.
 **Wishes for the demo.** A Ready vision model and a Ready model that takes no chat in the calm fleet, and a model
 with a default reasoning effort, so the states that rest on tests alone can be seen.
 
-**Last run.** FILL
+**Last run.** `dotnet build tests/MirbadLLM.UnitTests`: 0 warnings, 0 errors. `dotnet test tests/MirbadLLM.UnitTests`
+on the final tree (0bc2869): 6,231 tests, 0 failed, 6,218 passed, 13 skipped. The browser checks of section 1 were
+run on previews built from that tree, calm and `attention`; the preview is stopped.
