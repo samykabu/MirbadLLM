@@ -28,16 +28,17 @@ public sealed class PagesTests
         var alpha = cut.Find("[data-testid=models-row-alpha]");
         Assert.Contains("Alpha-9B", alpha.TextContent, StringComparison.Ordinal);
         Assert.Contains("Ready", alpha.TextContent, StringComparison.Ordinal);
-        alpha.Click();
-        Assert.Contains("131,072", cut.Find("[data-testid=models-drawer]").TextContent, StringComparison.Ordinal);
+        Assert.Equal("131,072", cut.Find("[data-testid=models-context-alpha]").TextContent);
+        Assert.Empty(cut.FindAll("[data-testid=models-drawer]")); // the drawer is gone: the name opens the model
         Assert.Contains("Stopped", cut.Find("[data-testid=models-row-beta]").TextContent, StringComparison.Ordinal);
         Assert.Equal("models/beta", cut.Find("[data-testid=models-edit-beta]").GetAttribute("href"));
         // Repeated actions have distinct accessible names.
-        Assert.Equal("Edit Beta-4B", cut.Find("[data-testid=models-edit-beta]").GetAttribute("aria-label"));
+        Assert.Equal("Start Beta-4B", cut.Find("[data-testid=start-beta]").GetAttribute("aria-label"));
+        Assert.Equal("More actions for Beta-4B", cut.Find("[data-testid=models-more-beta]").GetAttribute("aria-label"));
     }
 
     [Fact]
-    public void Models_EmptyStateOffersBothSources()
+    public void Models_EmptyStateOffersAddModelAndInstallFromRecipe()
     {
         using var ctx = new Bunit.BunitContext();
         ctx.Services.AddSingleton<IModelRegistry>(new FakeModelRegistry());
@@ -45,7 +46,10 @@ public sealed class PagesTests
 
         var cut = ctx.Render<Models>();
 
-        Assert.NotNull(cut.Find("[data-testid=models-empty] a[href='models/new?source=download']"));
+        // Add model asks for the source (a folder or a download) as its first choice; a recipe is the other way in.
+        Assert.Equal(["models/new", "models/install"], cut.FindAll("[data-testid=models-empty] a").Select(a => a.GetAttribute("href")));
+        Assert.Contains("download it from Hugging Face", cut.Find("[data-testid=models-empty]").TextContent, StringComparison.Ordinal);
+        Assert.Empty(cut.FindAll("[data-testid=models-table]")); // the state replaces the table
     }
 
     [Fact]

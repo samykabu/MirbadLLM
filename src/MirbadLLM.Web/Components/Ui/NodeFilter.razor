@@ -1,79 +1,32 @@
 @namespace MirbadLLM.Web.Components.Ui
-@* Narrows a list to one node (design §8.3 "a ?node= filter"): a Segmented radio group of "All nodes" plus each node
-   while there are at most four, a labelled select otherwise. The caller keeps the choice (in ?node=); this only
-   renders it and reports changes. Native radios, so arrow keys move and select in the browser. *@
-@if (Kit == UiKit.C)
+@* Narrows a list to one node (design §8.3 "a ?node= filter"), as a part of a card's filter bar in option C: a
+   segmented control of "All nodes" plus each node while there are at most four, a select otherwise. Each count is
+   printed once, after the name ("node-a · 3"; D-08). The caller keeps the choice (in ?node=); this only renders it and
+   reports changes. *@
+@if (Nodes.Count <= SegmentedMax)
 {
-    @* Option C: a part of a card's filter bar. Each count is printed once, after the name ("node-a · 3"; D-08). *@
-    @if (Nodes.Count <= SegmentedMax)
-    {
-        <div class="c-seg" role="group" aria-label="Node" data-testid="@TestId">
-            <button type="button" aria-pressed="@(Selected is null ? "true" : "false")" data-testid="@($"{TestId}-all")" @onclick="() => SelectAsync(null)">All nodes · @Nodes.Sum(n => n.Count)</button>
-            @foreach (var node in Nodes)
-            {
-                <button type="button" aria-pressed="@(Selected == node.Id ? "true" : "false")" data-testid="@($"{TestId}-{node.Id}")" @onclick="() => SelectAsync(node.Id)">@node.Name · @node.Count</button>
-            }
-        </div>
-    }
-    else
-    {
-        <select class="c-input c-nf-select" aria-label="Node" data-testid="@($"{TestId}-select")" @onchange="OnSelectChanged">
-            <option value="" selected="@(Selected is null)">All nodes · @Nodes.Sum(n => n.Count)</option>
-            @foreach (var node in Nodes)
-            {
-                <option value="@node.Id" selected="@(Selected == node.Id)">@node.Name · @node.Count</option>
-            }
-        </select>
-    }
+    <div class="c-seg" role="group" aria-label="Node" data-testid="@TestId">
+        <button type="button" aria-pressed="@(Selected is null ? "true" : "false")" data-testid="@($"{TestId}-all")" @onclick="() => SelectAsync(null)">All nodes · @Nodes.Sum(n => n.Count)</button>
+        @foreach (var node in Nodes)
+        {
+            <button type="button" aria-pressed="@(Selected == node.Id ? "true" : "false")" data-testid="@($"{TestId}-{node.Id}")" @onclick="() => SelectAsync(node.Id)">@node.Name · @node.Count</button>
+        }
+    </div>
 }
 else
 {
-<div class="node-filter" data-testid="@TestId">
-    @if (Nodes.Count <= SegmentedMax)
-    {
-        <span class="node-filter-label" id="@LabelId"><Icon Name="server" /> Node</span>
-        <div class="segmented" role="radiogroup" aria-labelledby="@LabelId">
-            <label class="segmented-option">
-                <input type="radio" name="@GroupName" value="" checked="@(Selected is null)" data-testid="@($"{TestId}-all")"
-                       @onchange="() => SelectAsync(null)" />
-                <span>All nodes</span>
-            </label>
-            @foreach (var node in Nodes)
-            {
-                <label class="segmented-option">
-                    <input type="radio" name="@GroupName" value="@node.Id" checked="@(Selected == node.Id)" data-testid="@($"{TestId}-{node.Id}")"
-                           @onchange="() => SelectAsync(node.Id)" />
-                    <span>@node.Name <span class="num">@node.Count</span></span>
-                    <span class="visually-hidden">, </span>
-                    <span class="node-filter-count num">@node.Count</span>
-                    <span class="visually-hidden">@(node.Count == 1 ? " model" : " models")</span>
-                </label>
-            }
-        </div>
-    }
-    else
-    {
-        <label class="node-filter-label" for="@SelectId"><Icon Name="server" /> Node</label>
-        <select class="form-select node-filter-select" id="@SelectId" data-testid="@($"{TestId}-select")" @onchange="OnSelectChanged">
-            <option value="" selected="@(Selected is null)">All nodes</option>
-            @foreach (var node in Nodes)
-            {
-                <option value="@node.Id" selected="@(Selected == node.Id)">@node.Name (@node.Count)</option>
-            }
-        </select>
-    }
-</div>
+    <select class="c-input c-nf-select" aria-label="Node" data-testid="@($"{TestId}-select")" @onchange="OnSelectChanged">
+        <option value="" selected="@(Selected is null)">All nodes · @Nodes.Sum(n => n.Count)</option>
+        @foreach (var node in Nodes)
+        {
+            <option value="@node.Id" selected="@(Selected == node.Id)">@node.Name · @node.Count</option>
+        }
+    </select>
 }
 
 @code {
-    [CascadingParameter]
-    public UiKit Kit { get; set; }
-
-    /// <summary>Most nodes shown as a Segmented control; more switch to a select (design §8.3).</summary>
+    /// <summary>Most nodes shown as a segmented control; more switch to a select (design §8.3).</summary>
     public const int SegmentedMax = 4;
-
-    private static int _nextId;
-    private readonly int _id = Interlocked.Increment(ref _nextId);
 
     /// <summary>One choice: node id, display name and how many models it holds.</summary>
     public sealed record Option(string Id, string Name, int Count);
@@ -90,12 +43,6 @@ else
 
     [Parameter]
     public string TestId { get; set; } = "node-filter";
-
-    private string LabelId => $"node-filter-{_id}-label";
-
-    private string SelectId => $"node-filter-{_id}-select";
-
-    private string GroupName => $"node-filter-{_id}";
 
     private Task OnSelectChanged(ChangeEventArgs e) =>
         SelectAsync(e.Value?.ToString() is { Length: > 0 } id ? id : null);

@@ -1,13 +1,13 @@
 @namespace MirbadLLM.Web.Components.Ui
 @inject NavigationManager Nav
-@* Filter a model list by tag: one toggle button per tag in use (aria-pressed, with its count), multi-select
-   where a model must carry ALL selected tags, a Clear action and a live "N of M models" line. The selection
-   lives in the URL query (?tags=embedding,vision, replaced in place like Tabs' ?tab=) so a reload, a shared
-   link or Back from a model's page keeps it. Renders nothing while no model has a tag. *@
-@if (Items.Count > 0 && Kit == UiKit.C)
+@* Filter a model list by tag, as chips in a card's filter bar (option C): one toggle per tag in use (aria-pressed)
+   with its count once, multi-select where a model must carry ALL selected tags. The list's own "Showing X of Y" is
+   the only total (D-08), and a pressed chip turns off when pressed again, so there is no Clear button; the list's
+   "no match" state calls ClearAsync. The selection lives in the URL query (?tags=embedding,vision, replaced in place
+   like Tabs' ?tab=) so a reload, a shared link or Back from a model's page keeps it. Renders nothing while no model
+   has a tag. *@
+@if (Items.Count > 0)
 {
-    @* Option C: chips in a card's filter bar, each with its count once. The list's own "Showing X of Y" is the only
-       total (D-08), and a pressed chip turns off when pressed again, so there is no Clear button. *@
     <div class="c-tags" role="group" aria-label="Tags" data-testid="@TestId">
         @foreach (var (tag, count) in Items)
         {
@@ -17,43 +17,8 @@
         }
     </div>
 }
-else if (Items.Count > 0)
-{
-    <div class="tag-filter" role="group" aria-labelledby="@LabelId" data-testid="@TestId">
-        <span class="tag-filter-label" id="@LabelId"><Icon Name="tag" /> Filter by tag</span>
-        <div class="tag-filter-chips">
-            @foreach (var (tag, count) in Items)
-            {
-                bool on = Selected.Contains(tag);
-                <button type="button" class="tag-toggle" aria-pressed="@(on ? "true" : "false")" data-testid="@($"{TestId}-{tag}")"
-                        @onclick="() => ToggleAsync(tag)">
-                    @if (on)
-                    {
-                        <Icon Name="check" />
-                    }
-                    <span>@ModelTags.Label(tag)</span>
-                    <span class="visually-hidden">, </span>
-                    <span class="tag-toggle-count num">@count</span>
-                    <span class="visually-hidden">@(count == 1 ? " model" : " models")</span>
-                </button>
-            }
-        </div>
-        @if (Selected.Count > 0)
-        {
-            <button type="button" class="btn btn-sm btn-ghost" data-testid="@($"{TestId}-clear")" @onclick="ClearAsync">
-                <Icon Name="close" /> Clear
-            </button>
-        }
-        <span class="filter-count num" role="status" data-testid="@($"{TestId}-count")">@Matching of @Total @(Total == 1 ? "model" : "models")</span>
-    </div>
-}
 
 @code {
-    [CascadingParameter]
-    public UiKit Kit { get; set; }
-
-    private static int _nextId;
-    private readonly int _id = Interlocked.Increment(ref _nextId);
     private bool _resolvedFromQuery;
 
     /// <summary>Every tag in use with how many models carry it (see <see cref="ModelTags.Counts"/>).</summary>
@@ -66,21 +31,12 @@ else if (Items.Count > 0)
     [Parameter]
     public EventCallback<IReadOnlyList<string>> SelectedChanged { get; set; }
 
-    /// <summary>Models shown after filtering.</summary>
-    [Parameter]
-    public int Matching { get; set; }
-
-    [Parameter]
-    public int Total { get; set; }
-
     /// <summary>Query-string key the selection is kept under; null/empty turns URL persistence off.</summary>
     [Parameter]
     public string? QueryKey { get; set; } = "tags";
 
     [Parameter]
     public string TestId { get; set; } = "tag-filter";
-
-    private string LabelId => $"tag-filter-{_id}-label";
 
     /// <summary>Tags in use, plus any selected tag no model carries any more (count 0) so it can still be turned off.</summary>
     private IReadOnlyList<(string Tag, int Count)> Items =>

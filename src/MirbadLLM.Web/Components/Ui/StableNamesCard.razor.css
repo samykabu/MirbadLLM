@@ -1,27 +1,45 @@
-/* The card sits under the models table and its pager. */
-.stable-names { margin-top: 1.5rem; }
+/* Stable names (option C): layout only. Colours, type, radius and shadow come from c.css. */
 
-.stable-names-models {
+/* A name's models on one line, numbered, wrapping when the cell is narrow. */
+.c-sn-models {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px var(--ss-sp-4);
     margin: 0;
-    padding-left: 1.25rem;
+    padding: 0;
+    list-style: none;
+    counter-reset: c-sn;
 }
 
-/* The editor's list: one row per model, its name taking the room, the three small buttons at the end. */
-.stable-names-edit {
-    margin: 0 0 .5rem;
-    padding-left: 1.5rem;
+.c-sn-models > li {
+    counter-increment: c-sn;
 }
 
-.stable-names-edit > li { padding: .15rem 0; }
+.c-sn-models > li::before {
+    content: counter(c-sn) ". ";
+}
 
-.stable-names-edit > li::marker { color: var(--ss-text-muted, inherit); }
+/* The editor's list: one row per model, its name taking the room, then up, down and remove, each in its own place. */
+.c-sn-edit {
+    display: grid;
+    gap: 2px;
+    margin: 0;
+    padding-left: var(--ss-sp-5);
+}
 
-.stable-names-edit-name {
+.c-sn-edit > li {
+    padding: 0;
+}
+
+.c-sn-edit-name {
     display: inline-block;
-    min-width: 12rem;
-    max-width: 100%;
+    width: calc(100% - 3 * 32px);
     overflow-wrap: anywhere;
+    vertical-align: middle;
 }
 
-/* A ghost button has no disabled colours of its own, so Bootstrap's would draw a border on the move that is not possible. */
-.stable-names-edit .btn:disabled { border-color: transparent; }
+.c-sn-slot {
+    display: inline-block;
+    width: 28px;
+    vertical-align: middle;
+}
