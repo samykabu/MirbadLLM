@@ -130,14 +130,8 @@
             <Footer><span>A published recipe file is imported under <a href="models/new">Add model</a>.</span></Footer>
         </Card>
 
-        <Card Title="2 · Requirements" Label="Step 2, requirements on the target" Span="5" Busy="@_checking" Table="@ShowsTable" TestId="install-requirements">
+        <Card Title="2 · Requirements" Label="Step 2, requirements on the target" Span="5" Busy="@(_checking || _sweeping)" Table="@ShowsTable" TestId="install-requirements">
             <State><StateBadge Badge="true" Text="@Verdict.Text" Tone="@Verdict.Tone" Icon="@Verdict.Icon" TestId="install-verdict" /></State>
-            <NoteContent>
-                @if (_preview is not null && _previewAt is { } at)
-                {
-                    <LiveStamp At="at" IntervalSeconds="86400" TestId="install-checked" />
-                }
-            </NoteContent>
             <Actions>
                 <ActionButton Small="true" Icon="refresh" DisabledReason="@RefreshOff" OnClick="_ => RefreshAsync()" TestId="install-refresh">Refresh inventory</ActionButton>
             </Actions>
@@ -154,7 +148,7 @@
                     else
                     {
                         <table class="c-tbl" data-testid="install-no-fit">
-                            <thead><tr><th>Node</th><th>Can take this recipe</th><th>Why not</th></tr></thead>
+                            <thead><tr><th>Node</th><th>Can take this recipe</th><th class="c-install-why">Why not</th></tr></thead>
                             <tbody>
                                 @foreach (var node in _nodes)
                                 {
@@ -221,7 +215,7 @@
                 }
                 else if (_preview is not null)
                 {
-                    <RecipeTargetReport Preview="_preview" Recipe="Recipe" />
+                    <RecipeTargetReport Kit="UiKit.C" Preview="_preview" Recipe="Recipe" />
                 }
             </ChildContent>
             <Footer>
@@ -259,6 +253,8 @@
                         {
                             <text>@read.Requirements.Count checked · 0 block@(notes.Count > 0 ? $" · {notes.Count} {(notes.Count == 1 ? "note" : "notes")}: {string.Join(", ", notes.Select(n => $"{n.Item} {n.State.ToLowerInvariant()}"))}" : "").</text>
                         }
+                        @* How old the reading is. In the footer, where a line may wrap: the header has no room for it at 1366 px. *@
+                        <LiveStamp At="_previewAt" IntervalSeconds="86400" TestId="install-checked" />
                     </span>
                 }
                 else
@@ -269,7 +265,7 @@
             <FooterActions>
                 @if (_target.Length == 0 && NoNodeFits)
                 {
-                    <ActionButton Small="true" Icon="refresh" DisabledReason="@(_sweeping ? "Asking the nodes" : null)" OnClick="_ => SweepAsync()" TestId="install-sweep">Check again</ActionButton>
+                    <ActionButton Small="true" Icon="refresh" OnClick="_ => SweepAsync()" TestId="install-sweep">Check again</ActionButton>
                     <ActionButton Small="true" Href="nodes">Open Nodes</ActionButton>
                 }
                 else if (!Locked && _preview is { CanPrepare: false } blocked && !RecipeTargetReport.NotRead(blocked) && Fitting.FirstOrDefault() is { } other)
@@ -288,7 +284,7 @@
                 }
             </Actions>
             <ChildContent>
-                <ul class="c-timeline" data-testid="install-steps">
+                <ul class="c-timeline" tabindex="-1" @ref="_steps" aria-label="Steps of the install" data-testid="install-steps">
                     @{ int number = 0; }
                     @foreach (var step in Steps)
                     {
@@ -459,6 +455,7 @@
     private Outcome? _result;
     private bool _cancelOpen;
     private ModelLifecycle? _lifecycle;
+    private ElementReference _steps;
 
     private readonly CancellationTokenSource _gone = new();
     private Task? _follow;
@@ -524,15 +521,15 @@
         _ => ("Not started", Tone.Idle, "state-stopped"),
     };
 
+    // A button that is working stays on (ActionButton drops a second click): one that turns off under the finger takes
+    // the keyboard focus with it.
     private string? RefreshOff =>
-        Locked ? "locked while it installs"
+        Now == Phase.Running ? "locked while it installs"
         : _target.Length == 0 ? "choose a target node first"
-        : _checking ? "a check is running"
         : null;
 
     private string? InstallOff =>
-        _sending ? "Sending the request"
-        : _target.Length == 0 ? "Choose a target node first"
+        _target.Length == 0 ? "Choose a target node first"
         : _checking || _preview is not { } preview || RecipeTargetReport.NotRead(preview) ? "Needs a finished check"
         : !preview.CanPrepare ? "Blocked by the requirements"
         : null;
@@ -556,6 +553,9 @@
             _target = InstallNode;
         }
 
+        // The first interactive render starts these reads; the page says so from its first line.
+        _checking = _target.Length > 0;
+        _sweeping = Now != Phase.Running;
         _loaded = true;
     }
 
@@ -700,6 +700,7 @@
         _refusal = null;
         _refusedExists = false;
         _result = null;
+        bool started = false;
         try
         {
             var caller = await AdminCallers.ResolveAsync(Services, AuthenticationState);
@@ -708,6 +709,7 @@
             _view = new MoveStatusView { Record = record, Active = true, TargetServing = true };
             _dismissed = false;
             _lastStep = null;
+            started = true;
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or KeyNotFoundException)
         {
@@ -725,6 +727,13 @@
         if (_refusal is not null)
         {
             await RefreshAsync(); // the requirements may be what changed
+        }
+
+        if (started)
+        {
+            // The button that was pressed is now "Installing…" and off; the steps take the focus, so the keyboard stays here.
+            try { await _steps.FocusAsync(preventScroll: true); }
+            catch (Exception ex) when (ex is JSException or InvalidOperationException or TaskCanceledException) { }
         }
     }
 

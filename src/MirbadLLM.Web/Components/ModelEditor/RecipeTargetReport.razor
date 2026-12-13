@@ -1,13 +1,13 @@
 @namespace MirbadLLM.Web.Components.ModelEditor
 @using MirbadLLM.Orchestration.Multinode
 @* What a recipe needs on a node, as the product computes it (MoveService.CompareRecipe): its rows and its state
-   words. Inside a rebuilt page (CPage) it is option C's table, a state word with an icon per row, and a row that
-   blocks is marked; the page around it prints the verdict and the counts (Blocking, Notes). Elsewhere (the move
-   dialog on pages that are not rebuilt) it keeps the list it always drew. *@
+   words. With Kit="UiKit.C" it is option C's table, a state word with an icon per row, and a row that blocks is
+   marked; the page around it prints the verdict and the counts (Blocking, Notes). Without it (the move dialog) it
+   keeps the list it always drew, also when the page around that dialog is rebuilt. *@
 @if (Preview is { } result && Kit == UiKit.C)
 {
     <table class="c-tbl" data-testid="recipe-target-report">
-        <thead><tr><th>Requirement</th><th>State on @result.NodeId</th><th>Detail</th></tr></thead>
+        <thead><tr><th>Requirement</th><th>State on @result.NodeId</th><th class="c-rtr-detail">Detail</th></tr></thead>
         <tbody>
             @foreach (var item in result.Requirements)
             {
@@ -41,8 +41,8 @@ else if (Preview is { } classic)
 }
 
 @code {
-    [CascadingParameter]
-    public UiKit Kit { get; set; }
+    /// <summary>The look. The caller says it; it is not taken from the page around, so an old dialog keeps the old list.</summary>
+    [Parameter] public UiKit Kit { get; set; }
 
     [Parameter] public RecipePreview? Preview { get; set; }
 

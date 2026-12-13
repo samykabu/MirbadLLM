@@ -1,0 +1,2 @@
+/* The requirements table in option C: layout only. On a phone the table scrolls sideways (c.css), so the detail keeps lines a person can read. */
+.c-rtr-detail { min-width: 15rem; }

@@ -32,8 +32,14 @@ public sealed class InstallModelTests
 
     private static CancellationToken Ct => Xunit.TestContext.Current.CancellationToken;
 
-    private static void Loaded(IRenderedComponent<InstallModel> cut) =>
-        cut.WaitForAssertion(() => Assert.True(cut.FindAll("[data-testid=install-target] option").Count > 1), Wait);
+    /// <summary>
+    /// Waits until the page has read its nodes and the checks it starts by itself have ended. It reads the markup as text:
+    /// the fakes answer within milliseconds, and a <c>Find</c> from the test thread while the page still renders can leave
+    /// bUnit with the parsed nodes of the render before the last one, which no later render would then correct.
+    /// </summary>
+    private static Task SettledAsync(IRenderedComponent<InstallModel> cut) => ExitEnv.UntilAsync(
+        () => cut.Markup.Contains("<option value=\"dgx\"", StringComparison.Ordinal) && !cut.Markup.Contains("aria-busy=\"true\"", StringComparison.Ordinal),
+        "the page to load its nodes and end its first checks");
 
     // ---- card 1: what and where ----
 
@@ -48,7 +54,7 @@ public sealed class InstallModelTests
         using var ctx = fleet.Context();
         var cut = ctx.Render<InstallModel>(p => p.Add(x => x.PollInterval, TimeSpan.FromMilliseconds(50)));
 
-        cut.WaitForAssertion(() => Assert.Equal(3, cut.FindAll("[data-testid=install-target] option").Count), Wait);
+        await SettledAsync(cut);
         Assert.Equal("Install from recipe", cut.Find("[data-testid=page-title]").TextContent);
         Assert.Contains("1 bundled recipe", cut.Find("[data-testid=page-stamp]").TextContent, StringComparison.Ordinal);
 
@@ -88,7 +94,7 @@ public sealed class InstallModelTests
         Assert.Single(cut.FindAll(".c-btn--primary"));
 
         // The page asked each approved node; the one that fits is offered.
-        cut.WaitForAssertion(() => Assert.Contains("1 of 2 approved nodes can take this recipe now", cut.Find("[data-testid=install-requirements-foot]").TextContent, StringComparison.Ordinal), Wait);
+        Assert.Contains("1 of 2 approved nodes can take this recipe now", cut.Find("[data-testid=install-requirements-foot]").TextContent, StringComparison.Ordinal);
         Assert.Equal("Use dgx", cut.Find("[data-testid=install-use-dgx]").TextContent.Trim());
         Assert.Equal("Not checked", cut.Find("[data-testid=install-verdict]").TextContent.Trim());
     }
@@ -102,7 +108,7 @@ public sealed class InstallModelTests
         using var ctx = fleet.Context();
         var cut = ctx.Render<InstallModel>();
 
-        Loaded(cut);
+        await SettledAsync(cut);
         cut.ChangeAt("[data-testid=install-target]", "dgx");
         cut.WaitForAssertion(() => Assert.Equal("Can install", cut.Find("[data-testid=install-verdict]").TextContent.Trim()), Wait);
 
@@ -136,7 +142,7 @@ public sealed class InstallModelTests
         using var ctx = fleet.Context();
         var cut = ctx.Render<InstallModel>();
 
-        Loaded(cut);
+        await SettledAsync(cut);
         cut.ChangeAt("[data-testid=install-target]", "pc-office");
         cut.WaitForAssertion(() => Assert.Equal("Blocked", cut.Find("[data-testid=install-verdict]").TextContent.Trim()), Wait);
 
@@ -165,7 +171,8 @@ public sealed class InstallModelTests
         using var ctx = fleet.Context();
         var cut = ctx.Render<InstallModel>();
 
-        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-testid=install-no-fit]")), Wait);
+        await SettledAsync(cut);
+        Assert.NotEmpty(cut.FindAll("[data-testid=install-no-fit]"));
         Assert.Equal("Blocked", cut.Find("[data-testid=install-verdict]").TextContent.Trim());
         Assert.Contains("No node can take this recipe now.", cut.Find("[data-testid=install-requirements-foot]").TextContent, StringComparison.Ordinal);
 
@@ -193,11 +200,11 @@ public sealed class InstallModelTests
         await using var fleet = await Fleet.StartAsync();
         using var ctx = fleet.Context();
         var cut = ctx.Render<InstallModel>();
-        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-testid=install-use-dgx]")), Wait);
+        await SettledAsync(cut);
+        Assert.NotEmpty(cut.FindAll("[data-testid=install-use-dgx]"));
 
         // The inventory read fails while the master still counts the node as online: the product's "Unknown".
         fleet.Cluster.Dgx.SetPartitioned(true);
-        Loaded(cut);
         cut.ChangeAt("[data-testid=install-target]", "dgx");
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-testid=install-not-read]")), Wait);
         var notice = cut.Find("[data-testid=install-not-read]");
@@ -231,7 +238,7 @@ public sealed class InstallModelTests
         await fleet.Cluster.Dgx.SetDownloadsHeldAsync(true);
         using var ctx = fleet.Context();
         var cut = ctx.Render<InstallModel>(p => p.Add(x => x.PollInterval, TimeSpan.FromMilliseconds(50)));
-        Loaded(cut);
+        await SettledAsync(cut);
         cut.ChangeAt("[data-testid=install-target]", "dgx");
         cut.WaitForAssertion(() => Assert.False(cut.Find("[data-testid=install-go]").HasAttribute("disabled")), Wait);
 
@@ -247,6 +254,7 @@ public sealed class InstallModelTests
         Assert.Equal("Running: it cannot be sent twice", cut.Find("[data-testid=install-go-why]").TextContent);
         Assert.Equal("locked while it installs", cut.Find("[data-testid=install-refresh-why]").TextContent);
         Assert.Contains("You can leave this page", cut.Find("[data-testid=install-leave]").TextContent, StringComparison.Ordinal);
+        Assert.Contains(ctx.JSInterop.Invocations, call => call.Identifier.EndsWith(".focus", StringComparison.Ordinal)); // the steps took the focus the button lost
 
         // The steps: the model is added, the download is the current one with the node's own bytes and speed.
         Assert.Equal("done", cut.Find("[data-testid=install-step-add]").GetAttribute("data-state"));
@@ -306,7 +314,8 @@ public sealed class InstallModelTests
         // Opened again after it ended: the master still has the finished record, so the result is still on the page.
         using var later = fleet.Context();
         var again = later.Render<InstallModel>();
-        again.WaitForAssertion(() => Assert.Equal("Installed", again.Find("[data-testid=install-state]").TextContent.Trim()), Wait);
+        await SettledAsync(again);
+        Assert.Equal("Installed", again.Find("[data-testid=install-state]").TextContent.Trim());
         Assert.Contains("is installed on dgx and stopped", again.Find("[data-testid=install-done]").TextContent, StringComparison.Ordinal);
 
         // Another target is another question: the model exists now, and Install is not offered for it.
@@ -322,7 +331,7 @@ public sealed class InstallModelTests
         await using var fleet = await Fleet.StartAsync(dgx: o => Fleet.Fits(o) with { AllowTagPulls = false });
         using var ctx = fleet.Context();
         var cut = ctx.Render<InstallModel>(p => p.Add(x => x.PollInterval, TimeSpan.FromMilliseconds(20)));
-        Loaded(cut);
+        await SettledAsync(cut);
         cut.ChangeAt("[data-testid=install-target]", "dgx");
         cut.WaitForAssertion(() => Assert.False(cut.Find("[data-testid=install-go]").HasAttribute("disabled")), Wait);
         cut.ClickAt("[data-testid=install-go]");
@@ -345,7 +354,8 @@ public sealed class InstallModelTests
         using (var later = fleet.Context())
         {
             var again = later.Render<InstallModel>();
-            again.WaitForAssertion(() => Assert.Equal("Failed", again.Find("[data-testid=install-state]").TextContent.Trim()), Wait);
+            await SettledAsync(again);
+            Assert.Equal("Failed", again.Find("[data-testid=install-state]").TextContent.Trim());
             Assert.Contains("refused the image", again.Find("[data-testid=install-failed]").TextContent, StringComparison.Ordinal);
             Assert.Equal("done", again.Find("[data-testid=install-step-download]").GetAttribute("data-state"));
             Assert.Equal("notdone", again.Find("[data-testid=install-step-image]").GetAttribute("data-state"));
@@ -368,7 +378,7 @@ public sealed class InstallModelTests
         await fleet.Cluster.Dgx.SetDownloadsHeldAsync(true);
         using var ctx = fleet.Context();
         var cut = ctx.Render<InstallModel>(p => p.Add(x => x.PollInterval, TimeSpan.FromMilliseconds(50)));
-        Loaded(cut);
+        await SettledAsync(cut);
         cut.ChangeAt("[data-testid=install-target]", "dgx");
         cut.WaitForAssertion(() => Assert.False(cut.Find("[data-testid=install-go]").HasAttribute("disabled")), Wait);
         cut.ClickAt("[data-testid=install-go]");
@@ -400,7 +410,8 @@ public sealed class InstallModelTests
         using var ctx = fleet.Context();
         var cut = ctx.Render<InstallModel>();
 
-        cut.WaitForAssertion(() => Assert.Equal("Exists", cut.Find("[data-testid=install-state]").TextContent.Trim()), Wait);
+        await SettledAsync(cut);
+        Assert.Equal("Exists", cut.Find("[data-testid=install-state]").TextContent.Trim());
         var notice = cut.Find("[data-testid=install-exists]");
         Assert.Contains($"A model with the id {Recipe.Model.Id} already exists", notice.TextContent, StringComparison.Ordinal);
         Assert.Contains("It is placed on dgx", notice.TextContent, StringComparison.Ordinal);
@@ -416,7 +427,7 @@ public sealed class InstallModelTests
         await using var fleet = await Fleet.StartAsync();
         using var ctx = fleet.Context();
         var cut = ctx.Render<InstallModel>();
-        Loaded(cut);
+        await SettledAsync(cut);
         cut.ChangeAt("[data-testid=install-target]", "dgx");
         cut.WaitForAssertion(() => Assert.False(cut.Find("[data-testid=install-go]").HasAttribute("disabled")), Wait);
 
@@ -440,7 +451,7 @@ public sealed class InstallModelTests
     // ---- the requirements report on a page that is not rebuilt ----
 
     [Fact]
-    public void TheReport_KeepsItsListOutsideOptionC_AndIsATableInside()
+    public void TheReport_KeepsItsList_AndIsATableWhenOptionCIsAskedFor()
     {
         var preview = new RecipePreview(Recipe.Id, "dgx",
         [
@@ -456,7 +467,12 @@ public sealed class InstallModelTests
             [.. classic.FindAll("li").Select(li => li.TextContent)]);
         Assert.Empty(classic.FindAll("table"));
 
-        var c = ctx.Render<CScope>(p => p.AddChildContent<RecipeTargetReport>(r => r.Add(x => x.Preview, preview)));
+        // Inside a rebuilt page an old caller (the move dialog) still gets the list: the look is asked for, not inherited.
+        var inherited = ctx.Render<CScope>(p => p.AddChildContent<RecipeTargetReport>(r => r.Add(x => x.Preview, preview)));
+        Assert.Empty(inherited.FindAll("table"));
+        Assert.Equal(3, inherited.FindAll("[data-testid=recipe-target-report] li").Count);
+
+        var c = ctx.Render<CScope>(p => p.AddChildContent<RecipeTargetReport>(r => r.Add(x => x.Preview, preview).Add(x => x.Kit, UiKit.C)));
         Assert.Equal(3, c.FindAll("table.c-tbl tbody tr").Count);
         Assert.Single(c.FindAll("tr.c-bad"));
         Assert.NotNull(c.Find("[data-testid='requirement-Platform'] .c-st--ready"));

@@ -1,0 +1,2 @@
+/* Install from recipe: layout only. On a phone the table scrolls sideways (c.css), so the reason keeps lines a person can read. */
+.c-install-why { min-width: 15rem; }
