@@ -176,7 +176,8 @@
                     <EmptyState Icon="server" Title="Choose a target node" TestId="install-choose">
                         <ChildContent>The check reads the node's platform, runtimes, images, model folders, disk and memory. Nothing changes on a node until you press Install.</ChildContent>
                         <Actions>
-                            @foreach (var node in Fitting.Take(3))
+                            @* Not when the model exists: there is nothing to install, so no node is suggested. *@
+                            @foreach (var node in Fitting.Take(Now == Phase.Exists ? 0 : 3))
                             {
                                 <ActionButton Small="true" OnClick="_ => UseAsync(node.Id)" TestId="@($"install-use-{node.Id}")">Use @node.Id</ActionButton>
                             }

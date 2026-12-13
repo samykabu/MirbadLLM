@@ -89,7 +89,8 @@ A page that wants to show an install elsewhere (the model's Overview) can call t
    placed. A page opened after a failure does not know which step after the downloads failed, because the record
    keeps no stage history; it then marks those steps "not done" and prints the cause.
 4. **"Exists" is found before the click.** The page reads the model registry when it opens, so a recipe whose model
-   is already there shows state "Exists" (idle tone) with "Open the model" and "Settings", and no Install button. It
+   is already there shows state "Exists" (idle tone) with "Open the model" and "Settings", no Install button and no
+   suggested node. It
    turns red with "Not installed: …" only when a click was refused, for a model added while the page was open.
 5. **Cancel is built.** The product has the call: `MoveService.CancelAsync` works while the record is at
    `downloading` or `stopping-source`. It cancels the install's downloads; it does not stop an image build that
@@ -162,8 +163,9 @@ as the kit does for every table, with the first column fixed.
 
 For the states the demo cannot reach I also drew the markup that the tests produce inside the running console, at
 400, 1366 and 1920 px dark, to look at the layout. That found a long address in the "Engine image" detail that
-pushed the table out of its card; it now wraps. These pictures are not demo states. They are saved as
-`install-<state>-1366-test-markup.png`.
+pushed the table out of its card; it now wraps. These pictures are not demo states. Four are saved as
+`install-<state>-1366-test-markup.png`: can-install, installing, installed, failed. In them the two scoped rules for
+the table were added by hand, because a test build and the demo build give scoped rules different ids.
 
 **Rows of `_src/cov/20-serve.tsv`**
 
@@ -241,5 +243,5 @@ at `downloading` or `stopping-source` (`MoveService.CancelAsync`); read in the c
    agents answer within milliseconds), and the test then failed about one run in three. If the lead adds tests for
    this page, use the same helper.
 8. **Screenshots** in this folder, 1366 dark: `install-no-node-fits-1366.png`, `install-blocked-1366.png`,
-   `install-no-node-fits-attention-1366.png`, `install-not-read-1366.png` from the demo, and
-   `install-<state>-1366-test-markup.png` from the tests' markup (section 4).
+   `install-no-node-fits-attention-1366.png`, `install-not-read-1366.png` from the demo, and four
+   `install-<state>-1366-test-markup.png` drawn from the tests' markup (section 4).

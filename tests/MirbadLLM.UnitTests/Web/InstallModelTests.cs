@@ -431,6 +431,7 @@ public sealed class InstallModelTests
         Assert.Contains("It is placed on dgx", notice.TextContent, StringComparison.Ordinal);
         Assert.Contains("Nothing was changed", notice.TextContent, StringComparison.Ordinal);
         Assert.Empty(cut.FindAll("[data-testid=install-go]"));
+        Assert.Empty(cut.FindAll("[data-testid^=install-use-]")); // no node is suggested for a model that is there
         Assert.Equal($"models/{Recipe.Model.Id}/overview", cut.Find("[data-testid=install-open]").GetAttribute("href"));
         Assert.Equal($"models/{Recipe.Model.Id}", cut.Find("[data-testid=install-open-settings]").GetAttribute("href"));
     }
