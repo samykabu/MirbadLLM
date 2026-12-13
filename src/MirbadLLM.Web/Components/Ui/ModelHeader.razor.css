@@ -41,3 +41,10 @@
     }
 }
 
+
+/* A phone has no room for five tabs in one line. They wrap there, so the current tab is never scrolled out of view. */
+@media (max-width: 640px) {
+    .c-mh .c-tabs {
+        flex-wrap: wrap;
+    }
+}
