@@ -390,7 +390,7 @@
                         <ActionButton Kind="ButtonKind.Primary" Icon="download" DisabledReason="Running: it cannot be sent twice" TestId="install-go">Installing…</ActionButton>
                         break;
                     case Phase.Installed:
-                        <ActionButton Icon="play" OnClick="_ => StartAsync()" TestId="install-start">Start</ActionButton>
+                        <ActionButton Icon="play" OnClick="_ => StartAsync()" aria-haspopup="dialog" TestId="install-start">Start…</ActionButton>
                         <ActionButton Kind="ButtonKind.Primary" Href="@ObjectLinks.Model(Recipe.Model.Id)" TestId="install-open">Open the model</ActionButton>
                         break;
                     case Phase.Exists:
@@ -416,7 +416,7 @@
     </ConfirmDialog>
     @if (_model is not null)
     {
-        <ModelLifecycle @ref="_lifecycle" Models="@(new[] { _model })" />
+        <ModelLifecycle @ref="_lifecycle" Models="@(new[] { _model })" Changed="OnStartAnsweredAsync" />
     }
 </CPage>
 
@@ -773,25 +773,23 @@
         return null;
     }
 
+    // Start… is the lifecycle's own dialog: the fit check on the node first, a refusal as a state of that dialog.
     private async Task StartAsync()
     {
-        if (_lifecycle is not { } lifecycle)
-        {
-            return;
-        }
-
-        string id = Recipe.Model.Id;
         _result = null;
-        await lifecycle.StartAsync(id);
-        if (lifecycle.Error is { } error)
+        if (_lifecycle is { } lifecycle)
         {
-            _result = Outcome.Fail(error);
-            lifecycle.ClearError();
+            await lifecycle.AskStartAsync(Recipe.Model.Id);
         }
-        else if (Services.GetService<IModelRuntime>() is { } runtime && (await runtime.GetStatusAsync(id)).State is ModelState.Starting or ModelState.Ready)
-        {
-            _result = Outcome.Ok($"{Recipe.Model.ServedName} is starting. Its page shows the progress.");
-        }
+    }
+
+    // After every attempt the result stays in the card's footer; the lifecycle's toast leaves after a few seconds.
+    private async Task OnStartAnsweredAsync()
+    {
+        _result = _lifecycle?.Error is { } error ? Outcome.Fail(error)
+            : Services.GetService<IModelRuntime>() is { } runtime && (await runtime.GetStatusAsync(Recipe.Model.Id)).State is ModelState.Starting or ModelState.Ready
+                ? Outcome.Ok($"{Recipe.Model.ServedName} is starting. Its page shows the progress.")
+                : _result;
     }
 
     // ---- following a running install ----

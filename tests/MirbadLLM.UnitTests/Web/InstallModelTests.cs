@@ -296,8 +296,10 @@ public sealed class InstallModelTests
         // The requirements were read again: they say what the node holds now.
         Assert.DoesNotContain("Download required", cut.Find("[data-testid=recipe-target-report]").TextContent, StringComparison.Ordinal);
 
-        // Start follows the product's start path.
+        // Start… asks first with the fit check on the node (the lifecycle's dialog), then follows the product's start path.
         cut.ClickAt("[data-testid=install-start]");
+        cut.WaitForAssertion(() => Assert.Equal($"Start {Recipe.Model.ServedName} on dgx?", cut.Find("[data-testid=ask-start-dialog] h2").TextContent), Wait);
+        cut.ClickAt("[data-testid=ask-start-dialog-confirm]");
         cut.WaitForAssertion(() => Assert.Contains("is starting", cut.Find("[data-testid=install-result]").TextContent, StringComparison.Ordinal), Wait);
         await ExitEnv.UntilAsync(async () => await fleet.Master.Client("dgx").GetRuntimeAsync(Recipe.Model.Id, Ct) is not null, "the installed model started on dgx");
     }
@@ -526,7 +528,12 @@ public sealed class InstallModelTests
         Assert.Equal(["add:Done", "download:Done", "image:Done", "place:Current"], States(InstallProgress.Steps(Recipe, "dgx", View(MoveStages.SourceStopped, done: true))));
         Assert.Equal(["add:Done", "download:Done", "image:Done", "place:Done"], States(InstallProgress.Steps(Recipe, "dgx", View(MoveStages.Done, done: true, active: false))));
 
-        // Failed: at the step it was last seen at; without that, at the downloads when a folder is incomplete.
+        // Failed: at the downloads when a folder is incomplete; after them, at the step it was last seen at. A last look
+        // from while the downloads still ran (a slow poll) does not name the step: the folders say the downloads ended.
+        Assert.Equal(["add:Done", "download:Done", "image:NotDone", "place:NotDone"],
+            States(InstallProgress.Steps(Recipe, "dgx", View(MoveStages.Failed, done: true, active: false), InstallProgress.Download)));
+        Assert.Equal(["add:Done", "download:Failed", "image:NotDone", "place:NotDone"],
+            States(InstallProgress.Steps(Recipe, "dgx", View(MoveStages.Failed, done: false, active: false), InstallProgress.Place)));
         Assert.Equal(["add:Done", "download:Done", "image:Failed", "place:NotDone"],
             States(InstallProgress.Steps(Recipe, "dgx", View(MoveStages.Failed, done: true, active: false), InstallProgress.Image)));
         Assert.Equal(["add:Done", "download:Failed", "image:NotDone", "place:NotDone"],

@@ -66,11 +66,11 @@ public static class InstallProgress
     }
 
     /// <summary>
-    /// The steps. <paramref name="view"/> null is the plan. <paramref name="failedAt"/> is the step a failed install was
-    /// last seen at; without it (the page was opened after the install ended) a failed record marks the download step when
-    /// a folder is incomplete, and otherwise leaves the steps after the downloads as not done, because the record does
-    /// not say which of them stopped it. <paramref name="imagePresent"/>: the node already has the image, so the node
-    /// verifies it.
+    /// The steps. <paramref name="view"/> null is the plan. A failed record marks the download step when a folder is
+    /// incomplete. With every folder complete the install stopped after its downloads, and the record does not say at
+    /// which step: <paramref name="failedAt"/>, the step the page last saw the open record at, names it when it is one
+    /// of those steps; when the page was opened later, or last looked while the downloads still ran, they are left as
+    /// not done. <paramref name="imagePresent"/>: the node already has the image, so the node verifies it.
     /// </summary>
     public static IReadOnlyList<InstallStep> Steps(InstallRecipe recipe, string? nodeId, MoveStatusView? view, string? failedAt = null, bool imagePresent = false)
     {
@@ -84,7 +84,7 @@ public static class InstallProgress
         bool known = true;
         if (failed)
         {
-            string? step = failedAt ?? (FoldersDone(record!) ? null : Download);
+            string? step = !FoldersDone(record!) ? Download : failedAt is Image or Place ? failedAt : null;
             known = step is not null;
             at = Array.IndexOf(keys, step ?? keys[2]);
         }
