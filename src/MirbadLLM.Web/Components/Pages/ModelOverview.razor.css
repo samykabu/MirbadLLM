@@ -15,6 +15,13 @@
 .c-mo ::deep .c-mo-pane { min-height: 132px; }
 .c-mo ::deep .c-mo-kv3 { grid-template-columns: repeat(3, auto minmax(0, 1fr)); }
 
+@media (min-width: 1101px) {
+    /* The first row is as high as the Live card needs or the window leaves: Configuration and a long list of
+       capability results scroll inside their cards and never stretch the row. */
+    .c-mo ::deep .c-mo-top > .c-card > .c-scroll { flex: 1 1 0; }
+    .c-mo ::deep .c-mo-pane { max-height: 232px; overflow: auto; }
+}
+
 @media (max-width: 1100px) {
     .c-mo ::deep .c-mo-kv3 { grid-template-columns: repeat(2, auto minmax(0, 1fr)); }
 }
@@ -22,5 +29,8 @@
 @media (max-width: 760px) {
     .c-mo ::deep .c-mo-charts { grid-template-columns: minmax(0, 1fr); grid-auto-rows: 96px; }
     .c-mo ::deep .c-mo-figs .c-figs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .c-mo ::deep .c-mo-figs .c-figs > :last-child { grid-column: 1 / -1; }
+    .c-mo ::deep .c-mo-about .c-tabs { flex-wrap: wrap; }
+    .c-mo ::deep .c-mo-log { flex: 0 0 auto; min-height: 0; max-height: 320px; }
     .c-mo ::deep .c-mo-kv3 { grid-template-columns: auto minmax(0, 1fr); }
 }

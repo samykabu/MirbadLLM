@@ -15,21 +15,19 @@
     @if (Bare)
     {
         <div class="c-stack" data-testid="overview-capabilities">
-            <p class="c-muted c-small" data-testid="capability-summary">@CapabilitySummary</p>
             <div class="c-tbl-wrap">@Rows</div>
-            <div class="c-row"><span class="c-muted c-small c-grow">Not offered = not tagged</span>@CheckMenu</div>
+            <div class="c-row"><span class="c-muted c-small c-grow"><span data-testid="capability-summary">@CapabilitySummary</span> Not offered = not tagged.</span>@CheckMenu</div>
             @Refusal
         </div>
     }
     else
     {
-        <Card Span="Span" Title="Capabilities" Table="true" TestId="overview-capabilities">
-            <NoteContent><span data-testid="capability-summary">@CapabilitySummary</span></NoteContent>
+        <Card Span="Span" Title="Capabilities" Table="true" Scroll="true" TestId="overview-capabilities">
             <ChildContent>
                 @Rows
                 @Refusal
             </ChildContent>
-            <Footer><span>Not offered = not tagged</span></Footer>
+            <Footer><span><span data-testid="capability-summary">@CapabilitySummary</span> Not offered = not tagged.</span></Footer>
             <FooterActions>@CheckMenu</FooterActions>
         </Card>
     }
@@ -51,17 +49,17 @@
                             <span class="c-sub">was @Word(evidence with { State = previous }) before</span>
                         }
                     </td>
-                    <td>
+                    <td class="c-wrap">
                         <span class="c-st c-st--@(word switch { "Works" => "ready", "Failed" => "failed", _ => "idle" })" data-testid="@($"capability-{TestName(evidence.Task)}-state")">
                             <Icon Name="@(word switch { "Works" => "state-ready", "Failed" => "state-failed", "Not offered" => "state-stopped", _ => "info" })" />@word
                         </span>
-                        @if (word != "Not offered" && !string.IsNullOrWhiteSpace(evidence.Reason))
+                        @if (word != "Not offered" && !string.IsNullOrWhiteSpace(evidence.Reason) && (word != "Not checked" || evidence.CheckedAt is not null || _byHand.Contains(evidence.Task)))
                         {
-                            <span class="c-sub c-wrap">@evidence.Reason</span>
+                            <span class="c-sub">@evidence.Reason</span>
                         }
-                        @if (automatic is not null && AutomaticSummary(automatic) is { } auto)
+                        @if (word != "Not offered" && automatic is not null && AutomaticSummary(automatic) is { } auto)
                         {
-                            <span class="c-sub c-wrap" data-testid="@($"automatic-{TestName(evidence.Task)}")">@auto</span>
+                            <span class="c-sub" data-testid="@($"automatic-{TestName(evidence.Task)}")">@auto</span>
                         }
                     </td>
                     <td class="c-r c-txt c-small">
@@ -104,7 +102,7 @@
                     @foreach (var task in _evidence.Select(e => e.Task).Where(t => DeploymentQualificationService.SupportsProbe(Model, t)))
                     {
                         <button type="button" role="menuitem" tabindex="-1" data-testid="@($"check-{TestName(task)}-support")" @onclick="() => CheckAsync(task)">
-                            Check @TaskLabel(task).ToLowerInvariant() support
+                            Check @Lower(TaskLabel(task)) support
                         </button>
                     }
                 </div>
@@ -147,7 +145,7 @@
 
     /// <summary>Why "Check…" is off; null when a check can be run.</summary>
     private string? CheckOff => State != ModelState.Ready ? "Start the model to check"
-        : _activeTask is { } active ? $"Checking {TaskLabel(active).ToLowerInvariant()}…"
+        : _activeTask is { } active ? $"Checking {Lower(TaskLabel(active))}…"
         : null;
 
     /// <summary>
@@ -274,6 +272,9 @@
         DeploymentProbeTask.Coding => "Coding exercise",
         _ => task.ToString(),
     };
+
+    /// <summary>A task's name inside a sentence: "vision (PNG)".</summary>
+    private static string Lower(string label) => char.ToLowerInvariant(label[0]) + label[1..];
 
     private static string TestName(DeploymentProbeTask task) => task switch
     {

@@ -19,7 +19,7 @@
         {
             <span>@Model.ServedName is placed on no node.</span>
         }
-        @(C && Running ? "Clients get 503. " : "")It can't start or serve until you move it to a node again. Its checkpoint folder stays on @NodeId.
+        @(C && Running ? " Clients get 503." : "") It can't start or serve until you move it to a node again. Its checkpoint folder stays on @NodeId.
     </p>
     @if (C)
     {

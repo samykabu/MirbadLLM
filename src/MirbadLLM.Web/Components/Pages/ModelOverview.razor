@@ -95,7 +95,7 @@ else
                         }
                     </ChildContent>
                 </Card>
-                <Card Span="0" Label="About this model" TestId="overview-about">
+                <Card Span="0" Label="About this model" Class="c-mo-about" TestId="overview-about">
                     <State>
                         <Tabs Items="AboutTabs" SelectedId="@_tab" SelectedIdChanged="@(id => _tab = id)" AriaLabel="About this model" TestId="overview-about" />
                     </State>
@@ -140,7 +140,7 @@ else
     }
     else
     {
-        <GridRow Fill="true">
+        <GridRow Fill="true" Class="c-mo-top">
             <Card Span="5" Title="Live" Note="@(NodeId is { } liveNode ? $"this model on {liveNode}" : "this model")" TestId="overview-state">
                 <Actions>
                     @if (Live == LiveKind.Figures)
@@ -158,7 +158,7 @@ else
                 <Footer><span>@LiveFooter</span></Footer>
             </Card>
 
-            <Card Span="4" Title="Configuration" Note="as saved" TestId="overview-config">
+            <Card Span="4" Title="Configuration" Note="as saved" Scroll="true" TestId="overview-config">
                 <Actions><ActionButton Small="true" Icon="edit" Href="@ObjectLinks.ModelSettings(Id)" TestId="overview-change">Change</ActionButton></Actions>
                 <ChildContent>
                     <KeyValues>@ConfigMain</KeyValues>
@@ -285,21 +285,21 @@ else
                     <Kpis Inline="true" Columns="5" Label="@($"Live figures of {_model!.ServedName}")">
                         <StatTile Label="@(pooling ? "Input" : "Speed")" TestId="overview-tok-s" Accent="true"
                                   Value="@UiFormat.Number(pooling ? load?.PromptTokensPerSecond : load?.GenerationTokensPerSecond)" Unit="tok/s"
-                                  Detail="@(load is null ? "not reported" : load.GenerationRateOnCompletion ? "updates when a request ends" : "all requests together")" />
+                                  Detail="@(load is null ? "not reported" : load.GenerationRateOnCompletion ? "as requests end" : "all requests")" />
                         @if (load is not null)
                         {
                             <StatTile Label="In flight" TestId="overview-running-waiting" Value="@($"{UiFormat.Whole(load.RunningRequests)} / {UiFormat.Whole(load.WaitingRequests)}")"
-                                      Unit="run / wait" Detail="@AtOnce" />
+                                      Detail="@AtOnce" />
                         }
                         else
                         {
                             <StatTile Label="In flight" TestId="overview-running-waiting" Value="@(router is null ? null : UiFormat.Whole(router.InFlight))"
-                                      Unit="at the router" Detail="@(router is null ? "not reported" : "the runtime reports no queue")" />
+                                      Detail="@(router is null ? "not reported" : "at the router")" />
                         }
                         <StatTile Label="First token" TestId="overview-ttft" Value="@ttft.Value" Unit="@($"{ttft.Unit} p95")"
-                                  Detail="@(kpis?.TimeToFirstToken is { } first ? $"p50 {UiFormat.LatencyText(first.P50)}" : "nothing finished yet")" />
-                        <StatTile Label="KV cache" TestId="overview-kv" Value="@(NoKvReport || load is null ? null : UiFormat.Number(load.KvCacheUsage * 100))" Unit="% in use"
-                                  Detail="@(NoKvReport ? $"not reported by {ModelHeader.RuntimeLabel(_model.Runtime)}" : kpis?.PrefixCacheHitRate is { } hit ? $"prefix hit {UiFormat.Percent(hit * 100)}" : "prefix hits not reported")" />
+                                  Detail="@(kpis?.TimeToFirstToken is { } first ? $"p50 {UiFormat.LatencyText(first.P50)}" : "none finished")" />
+                        <StatTile Label="KV cache" TestId="overview-kv" Value="@(NoKvReport || load is null ? null : UiFormat.Number(load.KvCacheUsage * 100))" Unit="%"
+                                  Detail="@(NoKvReport ? "not reported" : kpis?.PrefixCacheHitRate is { } hit ? $"prefix hit {UiFormat.Percent(hit * 100)}" : "in use")" />
                         <StatTile Label="Failed" TestId="overview-failed" Value="@UiFormat.Number(failedPercent)" Unit="%" Tone="@(failedPercent is > 5 ? Tone.Failed : Tone.Ready)"
                                   Detail="@(router is { TotalRequests: > 0 } ? $"{UiFormat.Whole(router.FailedRequests)} of {UiFormat.Whole(router.TotalRequests)}" : "no request yet")" />
                     </Kpis>
@@ -307,9 +307,9 @@ else
                 <div class="c-g c-mo-charts" data-testid="overview-charts">
                     <ModelLiveChart Title="@(pooling ? "Input · tok/s" : "Generation · tok/s")" Unit="tokens per second" Now="_now" Window="Window" TestId="overview-chart-speed"
                                     Solid="@Points(s => s.HasRates ? (pooling ? s.Kpis.Load.PromptTokensPerSecond : s.Kpis.Load.GenerationTokensPerSecond) : null)" />
-                    <ModelLiveChart Title="First token · s" Key="solid p95, dashed p50" Unit="seconds" Now="_now" Window="Window" TestId="overview-chart-ttft"
+                    <ModelLiveChart Title="First token · s" Key="p95 · dashed p50" Unit="seconds" Now="_now" Window="Window" TestId="overview-chart-ttft"
                                     Solid="@Points(s => s.Kpis.TimeToFirstToken?.P95)" Dashed="@Points(s => s.Kpis.TimeToFirstToken?.P50)" Empty="nothing finished" />
-                    <ModelLiveChart Title="Requests" Key="solid running, dashed waiting" Unit="requests" Now="_now" Window="Window" TestId="overview-chart-requests"
+                    <ModelLiveChart Title="Requests" Key="run · dashed wait" Unit="requests" Now="_now" Window="Window" TestId="overview-chart-requests"
                                     Solid="@Points(s => s.Kpis.Load.RunningRequests)" Dashed="@Points(s => s.Kpis.Load.WaitingRequests)" />
                     <ModelLiveChart Title="KV cache in use · %" Unit="percent" Top="100" Now="_now" Window="Window" TestId="overview-chart-kv"
                                     Solid="@(NoKvReport ? [] : Points(s => s.Kpis.Load.KvCacheUsage * 100))" Empty="@(NoKvReport ? "not reported" : null)" />
@@ -390,10 +390,10 @@ else
     /// <summary>How many requests the runtime runs at once, in the words of the model's own setting.</summary>
     private string AtOnce => _model switch
     {
-        { Runtime: RuntimeKind.Vllm } vllm => $"of {vllm.MaxNumSeqs} at once",
-        { Runtime: RuntimeKind.Mlx, Mlx: { } mlx } => $"of {mlx.Parallel} at once",
-        { Runtime: RuntimeKind.LlamaCpp, LlamaCpp: { } llama } => $"of {llama.Parallel} slots",
-        _ => "generating / queued",
+        { Runtime: RuntimeKind.Vllm } vllm => $"run / wait · of {vllm.MaxNumSeqs}",
+        { Runtime: RuntimeKind.Mlx, Mlx: { } mlx } => $"run / wait · of {mlx.Parallel}",
+        { Runtime: RuntimeKind.LlamaCpp, LlamaCpp: { } llama } => $"run / wait · {llama.Parallel} slots",
+        _ => "run / wait",
     };
 
     /// <summary>What the Starting state says: the runtime's usual time where the product states one, and this model's last measured start.</summary>
@@ -415,28 +415,28 @@ else
     /// <summary>The card's one line of meaning: where the counts come from, and why a figure is a dash.</summary>
     private RenderFragment LiveFooter => __builder =>
     {
-        var router = _router;
         if (Live != LiveKind.Figures)
         {
-            <span data-testid="overview-router">@(router is { TotalRequests: > 0 }
-                ? $"Router, since the controller started: {UiFormat.Whole(router.TotalRequests)} requests, {UiFormat.Whole(router.FailedRequests)} failed, {UiFormat.Whole(router.InFlight)} in flight."
-                : "Router, since the controller started: no request for this model.")</span>
+            <span data-testid="overview-router">@RouterLine</span>
         }
         else if (_model!.Runtime == RuntimeKind.Mlx)
         {
-            <span data-testid="overview-no-metrics">mlx_lm.server has no metrics endpoint, so the live figures stay empty. Failed is the router's count since the controller started@(RouterInFlight).</span>
+            <span data-testid="overview-no-metrics">mlx_lm.server has no metrics endpoint, so the live figures stay empty. @RouterLine</span>
         }
         else if (_model.Runtime == RuntimeKind.Sglang && Load is null)
         {
-            <span data-testid="overview-no-metrics">No live figures yet. A model started before MirbadLLM turned on SGLang's metrics needs a restart to report them. Failed is the router's count@(RouterInFlight).</span>
+            <span data-testid="overview-no-metrics">No live figures yet. A model started before MirbadLLM turned on SGLang's metrics needs a restart to report them. @RouterLine</span>
         }
         else
         {
-            <span data-testid="overview-router">Failed is the router's count since the controller started@(RouterInFlight). A dash: not reported.</span>
+            <span data-testid="overview-router">@RouterLine A dash: not reported.</span>
         }
     };
 
-    private string RouterInFlight => _router is { } router && Load is not null ? $"; it has {UiFormat.Whole(router.InFlight)} in flight now" : "";
+    /// <summary>The router's counts for this model (what the Models drawer showed).</summary>
+    private string RouterLine => _router is { TotalRequests: > 0 } router
+        ? $"Router, since the controller started: {UiFormat.Whole(router.TotalRequests)} requests, {UiFormat.Whole(router.FailedRequests)} failed, {UiFormat.Whole(router.InFlight)} in flight."
+        : "Router, since the controller started: no request for this model.";
 
     private TimeSpan Window => TimeSpan.FromMinutes(_minutes);
 
@@ -469,7 +469,7 @@ else
                 <a href="@ObjectLinks.Node(id)">@id</a>
                 @if (caps is not null)
                 {
-                    <span> · @Nodes.GpuText(caps) · @Nodes.OsText(caps)</span>
+                    <span>@(Nodes.GpuText(caps) is { } gpus && gpus != "None" ? $" · {gpus}" : "") · @Nodes.OsText(caps)</span>
                 }
             }
             else
@@ -717,8 +717,9 @@ else
     {
         var model = _model!;
         string? startOff = ModelControls.StartOff(Facts);
-        bool primaryGiven = false;
-        <table class="c-tbl c-tbl--nw">
+        bool fitsAsItIs = _ownFit?.Fits == true; // then memory is not the cause: starting again is the first thing to try
+        bool primaryGiven = fitsAsItIs;
+        <table class="c-tbl">
             <thead><tr><th>Fix</th><th>Needs @UiFormat.GiB(_ownFit?.NeedGiB ?? model.MemoryBudgetGiB)</th><th class="c-r">Action</th></tr></thead>
             <tbody>
                 @foreach (var (node, fit) in _moveFits)
@@ -734,7 +735,7 @@ else
                         </td>
                     </tr>
                 }
-                @foreach (var other in _neighbours)
+                @foreach (var other in fitsAsItIs ? [] : _neighbours)
                 {
                     double? then = _ownFit is { Model: MemoryModel.Unified, FreeGiB: { } free } ? free + other.MemoryBudgetGiB : null;
                     <tr data-testid="@($"overview-fix-stop-{other.Id}")">
@@ -752,7 +753,7 @@ else
                     <td>Start it again as it is<span class="c-sub">with the settings that failed</span></td>
                     <td>@Verdict(_ownFit, "now")</td>
                     <td class="c-act">
-                        <ActionButton Small="true" Icon="play" DisabledReason="@startOff" OnClick="@(() => AskAsync(l => l.AskStartAsync(Id)))" TestId="overview-fix-start-button"
+                        <ActionButton Small="true" Icon="play" Kind="@(fitsAsItIs ? ButtonKind.Primary : ButtonKind.Default)" DisabledReason="@startOff" OnClick="@(() => AskAsync(l => l.AskStartAsync(Id)))" TestId="overview-fix-start-button"
                                       aria-haspopup="@(startOff is null ? "dialog" : null)" Label="@($"Start {model.ServedName}")">Start…</ActionButton>
                     </td>
                 </tr>
@@ -806,14 +807,14 @@ else
             var tabs = new List<TabItem>
             {
                 new("config", "Configuration"),
-                new("capabilities", "Capabilities") { Count = _works, CountNoun = "work" },
+                new("capabilities", "Capabilities") { Count = _works > 0 ? _works : null, CountNoun = "work" },
             };
             if (_multiNode)
             {
                 tabs.Add(new("placement", "Placement"));
             }
 
-            tabs.Add(new("results", "Results") { Count = _savedCount, CountNoun = "saved runs" });
+            tabs.Add(new("results", "Results") { Count = _savedCount > 0 ? _savedCount : null, CountNoun = "saved runs" });
             return tabs;
         }
     }
