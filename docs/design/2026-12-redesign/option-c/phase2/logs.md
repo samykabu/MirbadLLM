@@ -188,7 +188,7 @@ were seen that way, the 2,000-line limit rests on its test.
 | Check | Result |
 |---|---|
 | `dotnet build tests/MirbadLLM.UnitTests` | 0 warnings, 0 errors |
-| `dotnet test tests/MirbadLLM.UnitTests` (whole project) | still running when this was committed; the totals are added in the next commit |
+| `dotnet test tests/MirbadLLM.UnitTests` (whole project) | 6,325 tests: 6,312 passed, 13 skipped, 0 failed (11 min 58 s), run on 840a6cd; only notes and screenshots changed after it |
 | `check.py --only models/fake-coder/logs,models/fake-vision/logs --no-others`, calm | 0 problems; both routes 1.00x at 1366 and 1920; 3 states pressed and 3 dialogs opened on fake-coder |
 | the same, `attention` | 0 problems; both 1.00x |
 | `check.py` on `models/fake-embed/logs`, `fake-archive/logs`, `fake-reasoner/logs`, `attention` (Stopped, offline node, Starting) | 0 problems; all 1.00x |
