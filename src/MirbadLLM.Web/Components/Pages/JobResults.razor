@@ -875,7 +875,7 @@
         }
         else if (cells.FirstOrDefault(c => c.State == TrialCellState.Failed) is { } failed)
         {
-            <b>Trial @JobWords.Cell(failed.Window, failed.Repetition) failed: @(failed.Reason ?? "no reason was recorded").</b>
+            <b>Trial @JobWords.Cell(failed.Window, failed.Repetition) failed: @((failed.Reason ?? "no reason was recorded").TrimEnd('.')).</b>
             <span class="c-sub">@(stoppedHere ? "The job stopped there. " : "")@(notReached > 0 ? $"{JobWords.Plural(notReached, "trial")} were not reached." : "")</span>
         }
         else if (outcome?.Reason is { } reason)

@@ -116,7 +116,8 @@ public sealed class EvidenceBoardPageTests : IDisposable
     {
         var job = Job("Failed", "Verified");
         await _store.SaveScenarioJobAsync(job);
-        await _store.SaveExecutionAsync(Execution(job.Id, Alpha, First, [Ok(4096, 1), new ScenarioTrial(4096, 2, null, "HTTP 500")], "Failed"));
+        // The saved error carries the runtime's raw body; the page shows its message, one sentence, never the JSON (XC-05).
+        await _store.SaveExecutionAsync(Execution(job.Id, Alpha, First, [Ok(4096, 1), new ScenarioTrial(4096, 2, null, """The model returned HTTP 500: {"error":{"message":"Out of memory."}}""")], "Failed"));
 
         using (var ctx = Page($"jobs?job={job.Id:N}"))
         {
@@ -129,7 +130,9 @@ public sealed class EvidenceBoardPageTests : IDisposable
             Assert.Equal("tabpanel-failed", page.Find("[role=tabpanel]").Id);
             // The step where the job stopped is marked, and the reason is in the table, not a tooltip.
             Assert.Contains("Failed at 4K·2", page.Find("[data-testid=failed-steps] [aria-current=step]").TextContent, StringComparison.Ordinal);
-            Assert.Contains("Trial 4K·2 failed: HTTP 500.", Text(page, "failed-alpha"), StringComparison.Ordinal);
+            Assert.Contains("Trial 4K·2 failed: The model returned HTTP 500: Out of memory.", Text(page, "failed-alpha"), StringComparison.Ordinal);
+            Assert.DoesNotContain("memory..", Text(page, "failed-alpha"), StringComparison.Ordinal);
+            Assert.DoesNotContain("{", Text(page, "failed-alpha"), StringComparison.Ordinal);
             Assert.Contains("Not reached", Text(page, "failed-beta"), StringComparison.Ordinal);
         }
 

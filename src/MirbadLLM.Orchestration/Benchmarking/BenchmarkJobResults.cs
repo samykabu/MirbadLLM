@@ -92,7 +92,7 @@ public static partial class BenchmarkJobResults
                 : root.TryGetProperty("detail", out m) && m.ValueKind == System.Text.Json.JsonValueKind.String ? m.GetString()
                 : null;
             string head = match.Groups["head"].Value;
-            return string.IsNullOrWhiteSpace(message) ? head + "." : $"{head}: {message.Trim().TrimEnd('.')}.";
+            return string.IsNullOrWhiteSpace(message) ? head : $"{head}: {message.Trim()}"; // the page ends the sentence, as with any saved error
         }
         catch (System.Text.Json.JsonException)
         {

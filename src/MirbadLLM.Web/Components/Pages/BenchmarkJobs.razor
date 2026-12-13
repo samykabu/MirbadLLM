@@ -212,7 +212,7 @@
                                             <td class="c-small c-jr-does" data-testid="@($"runner-does-{m.Id}")">
                                                 @if (facts.Off is { } off)
                                                 {
-                                                    <span class="c-why-off" id="@whyId">@off@if (facts.Failed) {<text> </text><a href="@ObjectLinks.Model(m.Id)">Open it</a>}</span>
+                                                    <span class="c-why-off" id="@whyId">@(facts.Failed ? off + " " : off)@if (facts.Failed) {<a href="@ObjectLinks.Model(m.Id)">Open it</a>}</span>
                                                 }
                                                 else
                                                 {

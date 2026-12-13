@@ -189,6 +189,7 @@ public sealed class RunASuiteTests : IDisposable
         Assert.True(failedBox.HasAttribute("disabled"));
         Assert.StartsWith("Off: it failed", page.Find($"#{failedBox.GetAttribute("aria-describedby")}").TextContent.Trim(), StringComparison.Ordinal);
         Assert.Equal("models/failed/overview", page.Find("[data-testid=runner-does-failed] a").GetAttribute("href"));
+        Assert.Contains("starts again. Open it", Does("failed"), StringComparison.Ordinal); // a space before the link
         var startingBox = page.Find("input[data-target='starting']");
         Assert.True(startingBox.HasAttribute("disabled"));
         Assert.Equal("Off until it is Ready or Stopped.", page.Find($"#{startingBox.GetAttribute("aria-describedby")}").TextContent.Trim());

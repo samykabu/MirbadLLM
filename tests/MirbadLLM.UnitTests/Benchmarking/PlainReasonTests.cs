@@ -9,10 +9,10 @@ namespace MirbadLLM.UnitTests.Benchmarking;
 public sealed class PlainReasonTests
 {
     [Theory]
-    [InlineData("""The model returned HTTP 503: {"error":{"message":"The fake model is still loading","type":"server_error"}}""", "The model returned HTTP 503: The fake model is still loading.")]
+    [InlineData("""The model returned HTTP 503: {"error":{"message":"The fake model is still loading","type":"server_error"}}""", "The model returned HTTP 503: The fake model is still loading")]
     [InlineData("""The model returned HTTP 400: {"error":"context too long."}""", "The model returned HTTP 400: context too long.")]
-    [InlineData("""The model returned HTTP 422: {"detail":"bad request"}""", "The model returned HTTP 422: bad request.")]
-    [InlineData("""The model returned HTTP 500: {"code":7}""", "The model returned HTTP 500.")]
+    [InlineData("""The model returned HTTP 422: {"detail":"bad request"}""", "The model returned HTTP 422: bad request")]
+    [InlineData("""The model returned HTTP 500: {"code":7}""", "The model returned HTTP 500")]
     [InlineData("The model returned HTTP 502: {not json", "The model returned HTTP 502: {not json")]
     [InlineData("The model returned HTTP 503: Service Unavailable", "The model returned HTTP 503: Service Unavailable")]
     [InlineData("Timed out after 600 s.", "Timed out after 600 s.")]
@@ -34,7 +34,7 @@ public sealed class PlainReasonTests
             .SelectMany(g => g.Models).SelectMany(m => m.Scenarios).SelectMany(sc => sc.Cells).Single(c => c.State == TrialCellState.Failed);
 
         Assert.Equal(TrialCellState.Failed, cell.State);
-        Assert.Equal("The model returned HTTP 503: Still loading.", cell.Reason);
+        Assert.Equal("The model returned HTTP 503: Still loading", cell.Reason);
         Assert.Equal(raw, cell.Trial!.Error);
     }
 }
