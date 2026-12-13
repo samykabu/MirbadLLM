@@ -2,6 +2,7 @@
    wwwroot/c.css (.c-obar, .c-swbtn, .c-tabs, .c-facts, .c-chip, .c-badge, .c-stamp, .c-pop.c-sw). */
 .c-mh-scope {
     display: grid;
+    grid-template-columns: minmax(0, 1fr); /* the bar may be narrower than its tabs: they scroll inside it */
     gap: var(--ss-sp-2);
     min-width: 0;
 }

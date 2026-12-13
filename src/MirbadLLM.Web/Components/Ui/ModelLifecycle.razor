@@ -175,6 +175,7 @@
     private bool _applyMounted;
     private bool _applyPlain;
     private ModelDefinition? _applyRequest;
+    private string _applyName = "";
 
     /// <summary>The last refusal of a start, stop, restart or delete, in plain words; null after a clean attempt.</summary>
     public string? Error { get; private set; }
@@ -438,6 +439,7 @@
 
         Error = null;
         _applyPlain = plain;
+        _applyName = model.ServedName;
         if (_apply is null)
         {
             // Mounted on first use, so a page that has its own Apply dialog keeps the only one until then.
@@ -463,7 +465,7 @@
     {
         if (restarted)
         {
-            _toasts?.Ok("Restart sent. The model is loading with its saved settings.");
+            _toasts?.Ok($"Restart sent. {_applyName} is loading with its saved settings.");
         }
 
         await Changed.InvokeAsync();

@@ -356,6 +356,22 @@ public sealed class ModelWorkspaceTests
     }
 
     [Fact]
+    public void Header_ModelAMoveHolds_TurnsStartOff_WithTheReason_AndAnnouncesNoDialog()
+    {
+        using var ctx = MakeContext(new FakeModelRuntime(), Alpha);
+        ctx.Services.AddSingleton<IOwnershipStore>(new DashboardGroupingTests.OneRecordStore(DashboardGroupingTests.Holder(OwnershipKind.Move, "alpha")));
+
+        var cut = ctx.Render<ModelHeader>(p => p.Add(x => x.ModelId, "alpha").Add(x => x.Current, "overview"));
+
+        var start = cut.Find("[data-testid=header-start]");
+        Assert.True(start.HasAttribute("disabled"));
+        Assert.False(start.HasAttribute("aria-haspopup")); // a button that is off opens nothing
+        Assert.Equal("A move holds it", cut.Find("[data-testid=header-start-why]").TextContent);
+        Assert.Equal("Moving", cut.Find("[data-testid=model-header-held]").TextContent.Trim()); // this record names no target node
+        Assert.Equal("Delete: a move holds it", cut.Find("[data-testid=header-menu-delete-off]").TextContent.Trim());
+    }
+
+    [Fact]
     public void Header_Stopping_TurnsStartOff_WithTheReason()
     {
         var runtime = new FakeModelRuntime();
@@ -388,7 +404,7 @@ public sealed class ModelWorkspaceTests
         Assert.Equal("model-switch", trigger.GetAttribute("popovertarget"));
         Assert.True(trigger.HasAttribute("data-row-menu-trigger"));
         var menu = cut.Find("#model-switch[popover][data-row-menu]");
-        Assert.Equal(["Needs attention · 1", "Running · 1", "Stopped · 1"], menu.QuerySelectorAll(".c-grp").Select(g => g.TextContent).ToArray());
+        Assert.Equal(["Needs attention · 1", "Running · 1", "Stopped · 1", "Models"], menu.QuerySelectorAll(".c-grp").Select(g => g.TextContent).ToArray());
         Assert.Equal(["model-switch-beta", "model-switch-alpha", "model-switch-gamma"],
             menu.QuerySelectorAll("a[data-testid^=model-switch-]:not([data-testid=model-switch-add])").Select(a => a.GetAttribute("data-testid")!).ToArray());
         Assert.Equal("true", cut.Find("[data-testid=model-switch-alpha]").GetAttribute("aria-current"));
@@ -397,7 +413,8 @@ public sealed class ModelWorkspaceTests
         Assert.Contains("vLLM · 6.0 GiB", cut.Find("[data-testid=model-switch-beta]").TextContent, StringComparison.Ordinal);
         Assert.All(menu.QuerySelectorAll("a"), a => Assert.Equal("menuitem", a.GetAttribute("role")));
         Assert.Equal("models", cut.Find("[data-testid=model-header-back]").GetAttribute("href"));
-        Assert.Equal("All models", cut.Find("[data-testid=model-header-back]").TextContent);
+        Assert.Equal("All models", cut.Find("[data-testid=model-header-back]").TextContent.Trim());
+        Assert.Equal("models/new", cut.Find("[data-testid=model-switch-add]").GetAttribute("href"));
     }
 
     [Fact]
@@ -483,7 +500,9 @@ public sealed class ModelWorkspaceTests
         cut.Find("[data-testid=ask-restart-dialog-confirm]").Click();
 
         cut.WaitForAssertion(() => Assert.Equal("false", cut.Find("[data-testid=ask-restart-dialog]").GetAttribute("data-open")), Wait);
-        Assert.Contains(toasts.Entries, e => e.Outcome.Text.StartsWith("Restart sent.", StringComparison.Ordinal));
+        Assert.Contains(toasts.Entries, e => e.Outcome.Text == "Restart sent. Alpha-9B is loading with its saved settings.");
+        Assert.Equal(["alpha"], runtime.StopCalls); // the runtime's restart is a stop, then a start
+        Assert.Single(runtime.StartCalls);
     }
 
     private static string NormalizeSpace(string text) => System.Text.RegularExpressions.Regex.Replace(text, @"\s+", " ").Trim();

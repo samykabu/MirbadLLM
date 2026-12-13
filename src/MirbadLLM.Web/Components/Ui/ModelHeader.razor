@@ -44,10 +44,10 @@
                             </a>
                         }
                     }
-                    <div class="c-foot">
-                        <a role="menuitem" tabindex="-1" class="c-btn c-btn--sm" href="models" data-testid="model-header-back">All models</a>
-                        <a role="menuitem" tabindex="-1" class="c-btn c-btn--sm" href="models/new" data-testid="model-switch-add"><Icon Name="plus" />Add model</a>
-                    </div>
+                    @* Two more rows, not the design's two buttons: c.css draws every link of the list as a row (notes, section 5). *@
+                    <div class="c-grp" role="presentation">Models</div>
+                    <a role="menuitem" tabindex="-1" href="models" data-testid="model-header-back"><span class="c-n"><Icon Name="layers" /> All models</span></a>
+                    <a role="menuitem" tabindex="-1" href="models/new" data-testid="model-switch-add"><span class="c-n"><Icon Name="plus" /> Add model</span></a>
                 </div>
             </div>
             <span class="c-id" data-testid="model-header-id">@ModelId</span>
@@ -124,10 +124,10 @@
                 @if (_status?.State is ModelState.Ready or ModelState.Starting)
                 {
                     <ActionButton Icon="restart" DisabledReason="@restartOff" OnClick="@(() => AskAsync(l => l.AskRestartAsync(ModelId)))"
-                                  Label="@($"Restart {ServedName}")" TestId="header-restart" aria-haspopup="dialog">Restart…</ActionButton>
+                                  Label="@($"Restart {ServedName}")" TestId="header-restart" aria-haspopup="@Opens(restartOff)">Restart…</ActionButton>
                     <ActionButton Icon="stop" DisabledReason="@stopOff" OnClick="@(() => AskAsync(l => l.AskStopAsync(ModelId)))"
                                   Class="@(stopOff is not null && stopOff == restartOff ? "c-mh-same" : null)"
-                                  Label="@($"Stop {ServedName}")" TestId="header-stop" aria-haspopup="dialog">Stop…</ActionButton>
+                                  Label="@($"Stop {ServedName}")" TestId="header-stop" aria-haspopup="@Opens(stopOff)">Stop…</ActionButton>
                 }
                 else if (_status?.State == ModelState.Stopping)
                 {
@@ -141,7 +141,7 @@
                 else
                 {
                     <ActionButton Icon="play" DisabledReason="@ModelControls.StartOff(facts)" OnClick="@(() => AskAsync(l => l.AskStartAsync(ModelId)))"
-                                  Label="@($"Start {ServedName}")" TestId="header-start" aria-haspopup="dialog">Start…</ActionButton>
+                                  Label="@($"Start {ServedName}")" TestId="header-start" aria-haspopup="@Opens(ModelControls.StartOff(facts))">Start…</ActionButton>
                     @if (Unplaced)
                     {
                         <ActionButton Icon="arrow-right" Href="@ObjectLinks.ModelSettings(ModelId)" TestId="header-place">Place on a node</ActionButton>
@@ -355,6 +355,9 @@
     private static string LowerFirst(string text) => text.Length == 0 ? text : char.ToLowerInvariant(text[0]) + text[1..];
 
     /// <summary>The runtime as operators name it.</summary>
+    // A button that is off opens nothing, so it does not announce a dialog.
+    private static string? Opens(string? off) => off is null ? "dialog" : null;
+
     public static string RuntimeLabel(RuntimeKind runtime) => LlamaCppEditing.RuntimeName(runtime);
 
     protected override async Task OnInitializedAsync()
