@@ -17,14 +17,20 @@ the repository, next to the phase briefs. A merged package's branch and worktree
 | Package | Wave | Port | State | Owner of | Notes |
 |---|---|---|---|---|---|
 | Spine | 0 | 8090 | done | this file, `tools/ui-check/routes.json`, `wwwroot/c.css`, `wwwroot/js/shell.js`, `Layout/*`, `deploy/demo/*`, the shared parts of `Components/Ui/` (BUILD-PHASE0 section 2), the two owner decisions on phase 1, `phase2/coverage.md` | this file |
-| header | 1 | 8092 | not started | `Ui/ModelHeader.razor` and `.css`, `Ui/ModelLifecycle.razor`, `Ui/ApplyChangesDialog.razor`, the model switcher, the header menu, the Start, Stop, Restart and Delete dialogs, their tests | `phase2/header.md` |
-| chat | 1 | 8093 | not started | `Pages/Chat.razor` and `.css`, `ChatContentSplitter.cs`, the service that keeps the conversation, `ChatTests.cs` | `phase2/chat.md` |
-| install | 1 | 8094 | not started | `Pages/InstallModel.razor`, `ModelEditor/RecipeTargetReport.razor`, their tests | `phase2/install.md` |
-| models | 2 | 8092 | not started | `Pages/Models.razor` and `.css`, `Ui/StableNamesCard.razor` and `.css`, `Ui/NodeFilter`, `Ui/TagFilter`, `Ui/TagList`, `Ui/NodeGroupView.cs`, the "status not read" reading of `LiveDataService`, their tests | `phase2/models.md` |
-| overview | 2 | 8093 | not started | `Pages/ModelOverview.razor` and `.css` (the model's Overview and its failed form), `Ui/ModelCapabilityPanel.razor`, what the Overview needs of `ModelEditor/MoveModelDialog.razor` and `UnplaceModelDialog.razor`, their tests | `phase2/overview.md` |
-| logs | 2 | 8094 | not started | `Pages/Logs.razor` and `.css`, its tests | `phase2/logs.md` |
+| header | 1 | 8092 | merged (64cc554) | `Ui/ModelHeader.razor` and `.css`, `Ui/ModelLifecycle.razor`, `Ui/ApplyChangesDialog.razor`, the model switcher, the header menu, the Start, Stop, Restart and Delete dialogs, their tests | `phase2/header.md` |
+| chat | 1 | 8093 | merged (5af8d9d) | `Pages/Chat.razor` and `.css`, `ChatContentSplitter.cs`, the service that keeps the conversation, `ChatTests.cs` | `phase2/chat.md` |
+| install | 1 | 8094 | in work | `Pages/InstallModel.razor`, `ModelEditor/RecipeTargetReport.razor`, their tests | `phase2/install.md` |
+| models | 2 | 8092 | in work | `Pages/Models.razor` and `.css`, `Ui/StableNamesCard.razor` and `.css`, `Ui/NodeFilter`, `Ui/TagFilter`, `Ui/TagList`, `Ui/NodeGroupView.cs`, the "status not read" reading of `LiveDataService`, their tests | `phase2/models.md` |
+| overview | 2 | 8093 | in work | `Pages/ModelOverview.razor` and `.css` (the model's Overview and its failed form), `Ui/ModelCapabilityPanel.razor`, what the Overview needs of `ModelEditor/MoveModelDialog.razor` and `UnplaceModelDialog.razor`, their tests | `phase2/overview.md` |
+| logs | 2 | 8094 | in work (from 13 Dec, after install is finished by the same worker) | `Pages/Logs.razor` and `.css`, its tests | `phase2/logs.md` |
 
-Wave 2 starts when wave 1 is merged, because Models, the Overview and Logs all sit on the header and its dialogs.
+A wave 2 package starts when the header is merged, because Models, the Overview and Logs all sit on the header
+and its dialogs; at most three workers run at a time.
+
+History: the first lead session wrote the spine and merged header and chat; it was stopped by an account limit on
+13 Dec 2026 with install nearly done and models and overview just begun (each left a WIP commit). The second lead
+session kept the plan and the split, and ran three workers: models, overview, and one that finishes install and then
+builds logs. What the header offers them is in `phase2/header.md`, section 2.
 
 ## 2. Routes
 

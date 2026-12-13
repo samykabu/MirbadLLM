@@ -228,9 +228,12 @@ public sealed class StableNamesCardTests : IDisposable
 
         var cut = _ctx.Render<Chat>(p => p.AddCascadingValue(http));
 
-        var stable = cut.Find("[data-testid=chat-stable-names]").QuerySelectorAll("option");
-        Assert.Equal("home — now qwen-b", Assert.Single(stable).TextContent);
-        Assert.Contains("Served on", cut.Find("[data-testid=chat-model-where]").TextContent, StringComparison.Ordinal); // the place of qwen-b
+        // Option C's Playground: the names are cards in the model list; the link's name is the chosen one.
+        var stable = Assert.Single(cut.Find("[data-testid=chat-stable-names]").QuerySelectorAll("button"));
+        Assert.Equal("chat-pick-stable-home", stable.GetAttribute("data-testid"));
+        Assert.Equal("true", stable.GetAttribute("aria-pressed"));
+        Assert.Contains("stable name", stable.TextContent, StringComparison.Ordinal);
+        Assert.Contains("now qwen-b · ", stable.TextContent, StringComparison.Ordinal); // and the place of qwen-b after it
         cut.Find("[data-testid=chat-input]").Input("hi");
         cut.Find("[data-testid=chat-send]").Click();
         cut.WaitForAssertion(() => Assert.Equal("home", chat.LastRequest?.ServedName));

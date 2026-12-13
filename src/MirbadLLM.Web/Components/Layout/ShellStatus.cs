@@ -122,8 +122,8 @@ public sealed record ShellStatus
         : "The model states were not read";
 
     /// <summary>
-    /// The count on a goal of the top bar: Serve, the failed models; Evaluate, the jobs that run; Operate, the
-    /// nodes on the attention list. Null for a goal without a count and for a count of zero.
+    /// The count on a goal of the top bar: Serve, the failed models; Evaluate, the jobs that run and the jobs that
+    /// need recovery; Operate, the nodes on the attention list. Null for a goal without a count and for a count of zero.
     /// </summary>
     public NavCount? CountOf(NavGoal goal)
     {
@@ -131,10 +131,32 @@ public sealed record ShellStatus
         return goal.Key switch
         {
             "serve" => NavCount.Of(Fleet.ModelStatesKnown ? Fleet.Models.Failed : null, Tone.Failed, "model failed", "models failed"),
-            "evaluate" => NavCount.Of(RunningJobs, Tone.Busy, "job running", "jobs running"),
+            "evaluate" => EvaluateCount(),
             "operate" => NavCount.Of(Fleet.AttentionOf(AttentionKind.Node).Count(), Tone.Busy, "node needs you", "nodes need you"),
             _ => null,
         };
+    }
+
+    /// <summary>
+    /// Evaluate's count (owner's decision, 12 Dec 2026): the jobs that run plus the jobs on the attention list, so the
+    /// goals add up to what Activity says. A job that needs recovery has no live runner, so none is counted twice.
+    /// </summary>
+    private NavCount? EvaluateCount()
+    {
+        int recovery = Fleet.AttentionOf(AttentionKind.Job).Count();
+        if (recovery == 0)
+        {
+            return NavCount.Of(RunningJobs, Tone.Busy, "job running", "jobs running");
+        }
+
+        if (RunningJobs is not > 0)
+        {
+            return NavCount.Of(recovery, Tone.Busy, "job needs recovery", "jobs need recovery");
+        }
+
+        string running = RunningJobs == 1 ? "1 job running" : string.Create(CultureInfo.InvariantCulture, $"{RunningJobs} jobs running");
+        string needs = recovery == 1 ? "1 needs recovery" : string.Create(CultureInfo.InvariantCulture, $"{recovery} need recovery");
+        return new NavCount(RunningJobs.Value + recovery, Tone.Busy, $"{running}, {needs}");
     }
 
     /// <summary>

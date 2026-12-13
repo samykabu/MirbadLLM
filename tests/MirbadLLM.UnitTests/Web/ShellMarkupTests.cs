@@ -155,7 +155,6 @@ public sealed partial class ShellMarkupTests
 
     [Theory]
     [InlineData("/models", "Serve", "Models", "Serve / Models")]
-    [InlineData("/chat", "Serve", "Playground", "Serve / Playground")]
     [InlineData("/benchmark-jobs", "Evaluate", "Run a suite", "Evaluate / Run a suite")]
     [InlineData("/services", "Operate", "Services", "Operate / Services")]
     [InlineData("/backup?tab=restore", "Operate", "Restore", "Operate / Restore")]
@@ -194,6 +193,17 @@ public sealed partial class ShellMarkupTests
 
         // No goal of the five is marked: the page is reached from the account menu.
         AssertPlace(doc, null, "Admin profile", "Account / Admin profile");
+        var main = doc.QuerySelector("main#main")!;
+        Assert.Null(main.QuerySelector(".c-oldframe"));
+        Assert.Contains("c-ui", main.QuerySelector(":scope > .c-page")!.ClassList);
+    }
+
+    [Fact]
+    public async Task ThePlayground_IsRebuilt_KeepsItsPlaceUnderServe_AndLeavesTheOldFrame()
+    {
+        using var doc = await GetAsync("/chat", TestContext.Current.CancellationToken);
+
+        AssertPlace(doc, "Serve", "Playground", "Serve / Playground");
         var main = doc.QuerySelector("main#main")!;
         Assert.Null(main.QuerySelector(".c-oldframe"));
         Assert.Contains("c-ui", main.QuerySelector(":scope > .c-page")!.ClassList);
