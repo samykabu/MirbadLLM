@@ -163,26 +163,33 @@ public sealed class ModelJobServiceTests : IDisposable
             var page = firstView.Render<BenchmarkJobs>();
             page.WaitForAssertion(() => Assert.Contains("First", page.Markup, StringComparison.Ordinal));
             page.FindAll("label").Single(label => label.TextContent.Trim().StartsWith("First", StringComparison.Ordinal)).QuerySelector("input")!.Change(true);
-            page.FindAll("label").Single(label => label.TextContent.Trim().StartsWith("Benchmark target", StringComparison.Ordinal)).QuerySelector("input")!.Change(true);
+            page.Find("input[data-target='target']").Change(true);
 
             Button(page, "Check serving impact").Click();
-            page.WaitForAssertion(() => Assert.Contains("Eligible idle deployments cannot free enough memory", page.Find("[role=alert]").TextContent, StringComparison.Ordinal));
-            Assert.True(Button(page, "Queue benchmark job").HasAttribute("disabled"));
+            page.WaitForAssertion(() => Assert.Contains("Eligible idle deployments cannot free enough memory", page.Find("[data-testid=runner-blocker-node-a]").TextContent, StringComparison.Ordinal));
+            Assert.True(Button(page, "Queue job").HasAttribute("disabled"));
+            Assert.Contains("node-a reports a blocker", page.Find("[data-testid=runner-queue-why]").TextContent, StringComparison.Ordinal);
             Assert.Empty(h.Cluster.Stops);
 
             router.InFlight = false;
-            Button(page, "Check serving impact").Click();
-            page.WaitForAssertion(() => Assert.Contains("Proposed pauses: Serving chat", page.Markup, StringComparison.Ordinal));
-            Assert.True(Button(page, "Queue benchmark job").HasAttribute("disabled"));
-            page.Find("section[aria-label='Serving impact'] input[type=checkbox]").Change(true);
-            Assert.False(Button(page, "Queue benchmark job").HasAttribute("disabled"));
-            await Button(page, "Queue benchmark job").ClickAsync(new MouseEventArgs());
+            Button(page, "Check again").Click();
+            page.WaitForAssertion(() => Assert.Contains("Serving chat", page.Find("[data-testid=runner-impact-node-a]").TextContent, StringComparison.Ordinal));
+            Assert.True(Button(page, "Queue job").HasAttribute("disabled"));
+            Assert.Contains("until the pauses are allowed", page.Find("[data-testid=runner-queue-why]").TextContent, StringComparison.Ordinal);
+            page.Find("[data-testid=runner-allow-pauses]").Change(true);
+            page.WaitForAssertion(() => Assert.False(Button(page, "Queue job").HasAttribute("disabled")));
+            await Button(page, "Queue job").ClickAsync(new MouseEventArgs());
             await Task.WhenAny(h.Suite.ScenarioEntered.Task, h.Jobs.WhenIdleAsync()).WaitAsync(TimeSpan.FromSeconds(15), ct);
             var job = Assert.Single(await h.Store.ScenarioJobsAsync(ct));
             Assert.True(h.Suite.ScenarioEntered.Task.IsCompleted, job.Note ?? job.Evaluation);
 
             // While its runner is live the top bar counts the job on Evaluate (redesign shell item 1).
             Assert.Equal(1, h.Jobs.ScenarioPlansRunning);
+            // The runner lists it under Current jobs, with Cancel… and the count the top bar uses.
+            Assert.Equal("Job queued. You can close this page while it runs.", page.Find("[data-testid=runner-queue-result]").TextContent.Trim());
+            page.WaitForAssertion(() => Assert.NotNull(page.Find($"[data-testid=runner-job-cancel-{job.Id:N}]")));
+            Assert.Matches("^(Queued|Running)$", page.Find($"[data-testid=runner-job-state-{job.Id:N}]").TextContent.Trim());
+            Assert.StartsWith("1 job running or queued", page.Find("[data-testid=runner-jobs-note]").TextContent, StringComparison.Ordinal);
             Assert.Equal("1 job running", firstView.Render<TopBarLive>().Find("[data-testid=goal-count-evaluate]").GetAttribute("title"));
             // On the job's Evidence Board the second bar counts it too and names it as the board does.
             var bar = firstView.Render<SubNav>(p => p.Add(x => x.Address, $"jobs?job={job.Id:N}"));
@@ -193,13 +200,21 @@ public sealed class ModelJobServiceTests : IDisposable
         Assert.Equal(ModelState.Stopped, (await h.Cluster.GetStatusAsync(serving.Id, ct)).State);
         await using var secondView = RenderConsole(h);
         var reconnected = secondView.Render<BenchmarkJobs>();
-        reconnected.WaitForAssertion(() => Assert.False(Button(reconnected, "Cancel remaining trials").HasAttribute("disabled")));
-        await Button(reconnected, "Cancel remaining trials").ClickAsync(new MouseEventArgs());
+        var key = (await h.Store.ScenarioJobsAsync(ct)).Single().Id.ToString("N");
+        // Cancel asks first: the row's Cancel… opens the dialog and nothing is cancelled until it is confirmed.
+        reconnected.WaitForAssertion(() => Assert.NotNull(reconnected.Find($"[data-testid=runner-job-cancel-{key}]")));
+        await reconnected.Find($"[data-testid=runner-job-cancel-{key}]").ClickAsync(new MouseEventArgs());
+        Assert.Equal(1, h.Jobs.ScenarioPlansRunning);
+        Assert.Equal("true", reconnected.Find("[data-testid=runner-cancel-dialog]").GetAttribute("data-open"));
+        await reconnected.Find("[data-testid=runner-cancel-dialog-confirm]").ClickAsync(new MouseEventArgs());
         await h.Jobs.WhenIdleAsync().WaitAsync(TimeSpan.FromSeconds(5), ct);
         Assert.Equal(0, h.Jobs.ScenarioPlansRunning);
         Assert.Empty(secondView.Render<TopBarLive>().FindAll("[data-testid=goal-count-evaluate]"));
-        Button(reconnected, "Refresh results").Click();
-        reconnected.WaitForAssertion(() => Assert.Contains("Evaluation: Cancelled · Serving restoration: Verified", reconnected.Markup, StringComparison.Ordinal));
+        var cancelled = (await h.Store.ScenarioJobsAsync(ct)).Single();
+        Assert.Equal(("Cancelled", "Verified"), (cancelled.Evaluation, cancelled.Restoration));
+        // A finished job leaves the runner's Current jobs; it is on the Evidence Board under All jobs.
+        reconnected.Find("[data-testid=runner-jobs-refresh]").Click();
+        reconnected.WaitForAssertion(() => Assert.NotNull(reconnected.Find("[data-testid=runner-jobs-empty]")));
         Assert.Equal(ModelState.Ready, (await h.Cluster.GetStatusAsync(serving.Id, ct)).State);
         Assert.Equal(ModelState.Stopped, (await h.Cluster.GetStatusAsync(target.Id, ct)).State);
     }
