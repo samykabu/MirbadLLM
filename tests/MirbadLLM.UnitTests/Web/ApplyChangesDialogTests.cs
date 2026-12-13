@@ -278,6 +278,105 @@ public sealed class ApplyChangesDialogTests : IDisposable
         Assert.Contains("503", cut.Find("[data-testid=apply-estimate]").TextContent, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task BeforeSave_AsksOnce_ListsWhatChanges_SavesNothingUntilChosen_AndSaveOnlyRestartsNothing()
+    {
+        var runtime = new FakeModelRuntime();
+        using var ctx = Context(runtime);
+        bool? finished = null;
+        int saves = 0;
+        var cut = ctx.Render<ApplyChangesDialog>(p => p.Add(x => x.OnFinished, (bool restarted) => finished = restarted));
+
+        await cut.InvokeAsync(() => cut.Instance.OpenBeforeSaveAsync(Qwen, [new SettingChange("Speculative", "MTP × 1", "MTP × 2")], 10, running: true, "MTP × 2",
+            () => { saves++; return Task.FromResult<Outcome?>(null); }));
+
+        // changes.md 4.8: one question before anything is saved, with what changes and the two ways to apply it.
+        Assert.Equal("Apply MTP × 2 to qwen?", cut.Find("[data-testid=apply-dialog] h2").TextContent);
+        Assert.Equal(["Setting", "Running", "After"], cut.FindAll("[data-testid=apply-changes] th").Select(th => th.TextContent).ToArray());
+        Assert.Equal("Speculative|MTP × 1|MTP × 2",
+            string.Join('|', cut.Find("[data-testid=apply-changes] tbody tr").QuerySelectorAll("td").Select(td => td.TextContent)));
+        Assert.Equal("Save, apply at next restart", cut.Find("[data-testid=apply-dialog-save-only]").TextContent.Trim());
+        Assert.Equal("Save and restart now", cut.Find("[data-testid=apply-dialog-confirm]").TextContent.Trim());
+        Assert.Equal("Cancel", cut.Find("[data-testid=apply-dialog-cancel]").TextContent.Trim());
+        Assert.Contains("503", cut.Find("[data-testid=apply-estimate]").TextContent, StringComparison.Ordinal);
+        Assert.Equal(0, saves);
+
+        await cut.Find("[data-testid=apply-dialog-save-only]").ClickAsync(new());
+
+        Assert.Equal(1, saves);
+        Assert.False(finished);
+        Assert.Equal("false", cut.Find("[data-testid=apply-dialog]").GetAttribute("data-open"));
+        Assert.Empty(runtime.StartCalls);
+        Assert.Empty(runtime.StopCalls);
+    }
+
+    [Fact]
+    public async Task BeforeSave_SaveAndRestartNow_SavesFirst_ThenRestartsOnce()
+    {
+        var runtime = new FakeModelRuntime();
+        using var ctx = Context(runtime);
+        bool? finished = null;
+        var order = new List<string>();
+        var cut = ctx.Render<ApplyChangesDialog>(p => p.Add(x => x.OnFinished, (bool restarted) => finished = restarted));
+        await cut.InvokeAsync(() => cut.Instance.OpenBeforeSaveAsync(Qwen, [new SettingChange("Max num seqs", "16", "32")], 10, running: true, "Max num seqs 32",
+            () => { order.Add($"save, {runtime.StartCalls.Count} starts"); return Task.FromResult<Outcome?>(null); }));
+
+        await cut.Find("[data-testid=apply-dialog-confirm]").ClickAsync(new());
+
+        Assert.Equal(["save, 0 starts"], order);
+        Assert.Equal([("qwen", false)], runtime.StartCalls);
+        Assert.True(finished);
+        Assert.Equal("false", cut.Find("[data-testid=apply-dialog]").GetAttribute("data-open"));
+    }
+
+    [Fact]
+    public async Task BeforeSave_ARefusedSave_StaysInTheDialog_AndRestartsNothing_ThenCancelRaisesNothing()
+    {
+        var runtime = new FakeModelRuntime();
+        using var ctx = Context(runtime);
+        bool? finished = null;
+        var cut = ctx.Render<ApplyChangesDialog>(p => p.Add(x => x.OnFinished, (bool restarted) => finished = restarted));
+        await cut.InvokeAsync(() => cut.Instance.OpenBeforeSaveAsync(Qwen, [], 10, running: true, "MTP × 2",
+            () => Task.FromResult<Outcome?>(Outcome.Fail("Couldn't apply MTP × 2: a benchmark on qwen is in progress."))));
+
+        await cut.Find("[data-testid=apply-dialog-confirm]").ClickAsync(new());
+
+        Assert.Equal("true", cut.Find("[data-testid=apply-dialog]").GetAttribute("data-open"));
+        Assert.Equal("Couldn't apply MTP × 2: a benchmark on qwen is in progress.", cut.Find("[data-testid=apply-error]").TextContent.Trim());
+        Assert.Equal("Save and restart now", cut.Find("[data-testid=apply-dialog-confirm]").TextContent.Trim()); // still before the save
+        Assert.Empty(runtime.StartCalls);
+
+        await cut.Find("[data-testid=apply-dialog-cancel]").ClickAsync(new());
+
+        Assert.Null(finished);
+        Assert.Equal("false", cut.Find("[data-testid=apply-dialog]").GetAttribute("data-open"));
+    }
+
+    [Fact]
+    public async Task BeforeSave_AModelThatIsNotRunning_IsAskedOnce_WithOneSave_AndNothingRestarts()
+    {
+        var runtime = new FakeModelRuntime();
+        using var ctx = Context(runtime);
+        bool? finished = null;
+        int saves = 0;
+        var cut = ctx.Render<ApplyChangesDialog>(p => p.Add(x => x.OnFinished, (bool restarted) => finished = restarted));
+        await cut.InvokeAsync(() => cut.Instance.OpenBeforeSaveAsync(Qwen, [new SettingChange("Max num seqs", "16", "32")], 10, running: false, "Max num seqs 32",
+            () => { saves++; return Task.FromResult<Outcome?>(null); }));
+
+        Assert.Equal(["Setting", "Saved", "After"], cut.FindAll("[data-testid=apply-changes] th").Select(th => th.TextContent).ToArray());
+        Assert.Contains("the settings apply the next time it starts", cut.Find("[data-testid=apply-stopped]").TextContent, StringComparison.Ordinal);
+        Assert.Empty(cut.FindAll("[data-testid=apply-dialog-save-only]"));
+        Assert.Equal("Save settings", cut.Find("[data-testid=apply-dialog-confirm]").TextContent.Trim());
+        Assert.DoesNotContain("c-btn--confirm-danger", cut.Find("[data-testid=apply-dialog-confirm]").ClassName, StringComparison.Ordinal);
+
+        await cut.Find("[data-testid=apply-dialog-confirm]").ClickAsync(new());
+
+        Assert.Equal(1, saves);
+        Assert.False(finished);
+        Assert.Empty(runtime.StartCalls);
+        Assert.Equal("false", cut.Find("[data-testid=apply-dialog]").GetAttribute("data-open"));
+    }
+
     /// <summary>A job service whose benchmark waits on <paramref name="gate"/>, so a job stays running during the test.</summary>
     private ModelJobService Jobs(FakeModelRegistry registry, FakeCluster cluster, TaskCompletionSource gate)
     {
