@@ -29,7 +29,7 @@
         </Card>
     </GridRow>
 }
-else
+else if (_servedName is not null)
 {
     <ModelHeader ModelId="@(Id ?? "")" Current="logs" StatusChanged="OnHeaderStatus" />
 
@@ -76,7 +76,7 @@ else
                 <button type="button" class="c-switch" role="switch" aria-checked="@(_times ? "true" : "false")" data-testid="log-times" @onclick="() => _times = !_times"><i></i>Timestamps</button>
                 <div class="c-right">
                     <ActionButton Small="true" Icon="download" DisabledReason="@(_lines.Count == 0 ? "nothing to download yet" : null)" OnClick="_ => DownloadAsync()"
-                                  Label="@($"Download the {Count(_lines.Count)} lines on this page as a text file")" TestId="log-download">Download</ActionButton>
+                                  Label="@($"Download the {Count(_all)} {(_all == 1 ? "line" : "lines")} on this page as a text file")" TestId="log-download">Download</ActionButton>
                 </div>
             </Tools>
             <ChildContent>
@@ -86,16 +86,16 @@ else
                         @if (_paused)
                         {
                             <Callout Tone="Tone.Idle" Icon="pause" Announce="true" TestId="log-paused"
-                                     Title="@($"Paused · {Count(_waitingCount)} new {(_waitingCount == 1 ? "line is" : "lines are")} waiting")">
-                                <ChildContent>Paused at @Time(_pausedAt). The stream stays open and keeps its lines; only the view stands still, so you can read and select. Resume adds them and follows again.</ChildContent>
+                                     Title="@($"Paused at {Time(_pausedAt)} · {Count(_waitingCount)} new {(_waitingCount == 1 ? "line is" : "lines are")} waiting")">
+                                <ChildContent>The stream stays open and keeps its lines; only the view stands still, so you can read and select. Resume adds them and follows again.</ChildContent>
                                 <Actions><ActionButton Small="true" OnClick="_ => Resume()">Resume</ActionButton></Actions>
                             </Callout>
                         }
                         @if (_stopped == StreamState.Lost)
                         {
-                            <Callout Tone="Tone.Failed" Icon="wifi-off" Announce="true" Title="@($"Log stream lost: {_cause}")" TestId="log-lost">
+                            <Callout Tone="Tone.Failed" Icon="wifi-off" Announce="true" Title="@($"Log stream lost at {Time(_stoppedAt)}: {_cause}")" TestId="log-lost">
                                 <ChildContent>
-                                    Lost at @Time(_stoppedAt). @(_lines.Count > 0 ? "The lines below are kept; nothing newer is shown." : "No line was read.")
+                                    @(_lines.Count > 0 ? "The lines below are kept; nothing newer is shown." : "No line was read.")
                                     The model's state in the header comes from another reading and is still current. @Tries
                                 </ChildContent>
                                 <Actions>
@@ -109,9 +109,9 @@ else
                         }
                         else if (_stopped == StreamState.Ended && _lines.Count > 0)
                         {
-                            <Callout Tone="Tone.Busy" Icon="info" Announce="true" Title="The stream ended: the runtime closed its output" TestId="log-ended">
+                            <Callout Tone="Tone.Busy" Icon="info" Announce="true" Title="@($"The stream ended at {Time(_stoppedAt)}: the runtime closed its output")" TestId="log-ended">
                                 <ChildContent>
-                                    Ended at @Time(_stoppedAt). That happens when the model stops or restarts, or its container or process is replaced. The lines below are
+                                    That happens when the model stops or restarts, or its container or process is replaced. The lines below are
                                     from the run that ended. Reconnect reads the last @Tail lines the node has now and adds them under these. @Tries
                                 </ChildContent>
                                 <Actions>
@@ -123,7 +123,7 @@ else
                         @if (NoMatch)
                         {
                             <Callout Tone="Tone.Busy" Icon="search" Title="@($"No line matches \"{_find}\"")" TestId="log-no-match">
-                                <ChildContent>The search covers the @Count(_shown.Count) lines shown on this page, not older output. Download holds the lines on this page and goes no further back either.</ChildContent>
+                                <ChildContent>The search covers the @Count(_shown.Count) @(_shown.Count == 1 ? "line" : "lines") shown on this page, not older output. Download holds the lines on this page and goes no further back either.</ChildContent>
                                 <Actions><ActionButton Small="true" OnClick="_ => ClearFind()" TestId="log-find-clear">Clear the find box</ActionButton></Actions>
                             </Callout>
                         }
@@ -131,7 +131,7 @@ else
                         {
                             <Callout Tone="Tone.Idle" Icon="info" Title="@(_level == LogLineLevel.Error ? "No line on this page carries an error word" : "No line on this page carries a warning word")" TestId="log-no-level">
                                 <ChildContent>A line counts as an error when it carries ERROR, CRITICAL or FATAL, and as a warning when it carries WARNING or WARN. A line that continues one without such a word is under All.</ChildContent>
-                                <Actions><ActionButton Small="true" OnClick="_ => SetLevel(LogLineLevel.None)" TestId="log-level-clear">Show all @Count(_all) lines</ActionButton></Actions>
+                                <Actions><ActionButton Small="true" OnClick="_ => SetLevel(LogLineLevel.None)" TestId="log-level-clear">Show all lines</ActionButton></Actions>
                             </Callout>
                         }
                     </div>
@@ -167,7 +167,7 @@ else
                     {
                         <EmptyState Icon="clock" Title="No output yet" TestId="log-quiet">
                             <ChildContent>
-                                No line has arrived in @((int)QuietAfter.TotalSeconds) s. The stream is open: a line shows here as soon as @Source prints one.
+                                No line has arrived in @Seconds(QuietAfter). The stream is open: a line shows here as soon as @Source prints one.
                                 A model that has just started may still be loading; the header says which state it is in.
                             </ChildContent>
                             <Actions>
@@ -256,12 +256,12 @@ else
     private string _runtime = "";
     private CancellationTokenSource? _cts;
     private CancellationTokenSource? _run;
-    private readonly List<CancellationTokenSource> _runs = [];
     private Task? _flushTask;
     private readonly List<Task> _streams = [];
     private IJSObjectReference? _module;
     private DotNetObjectReference<Logs>? _self;
     private ElementReference _pane;
+    private bool _watching;
     private bool _syncPane;
     private bool _showMatch;
     private Toasts? _toasts;
@@ -303,9 +303,8 @@ else
 
     private static string Count(long value) => value.ToString("#,0", System.Globalization.CultureInfo.InvariantCulture);
 
-    // A clock time in the viewer's zone: shell.js rewrites it from the UTC instant (the master's own clock is UTC).
-    private static RenderFragment Time(DateTimeOffset at) =>
-        @<time data-fmt="hm" datetime="@UiFormat.IsoUtc(at)">@UiFormat.ClockTimeUtc(at)</time>;
+    // One clock on this page, said each time: UTC to the second, as the stamp of a line and the note of a reconnect.
+    private static string Time(DateTimeOffset at) => at.UtcDateTime.ToString("HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture) + " UTC";
 
     private static string Stamp(LogLine line) => line.At.UtcDateTime.ToString("HH:mm:ss ", System.Globalization.CultureInfo.InvariantCulture);
 
@@ -336,15 +335,16 @@ else
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (_notFound)
+        if (_servedName is null)
         {
-            return;
+            return; // the model is not read yet, or there is none: no pane on the page
         }
 
         try
         {
-            if (firstRender)
+            if (!_watching)
             {
+                _watching = true;
                 _module = await JS.InvokeAsync<IJSObjectReference>("import", "./Components/Pages/Logs.razor.js");
                 if (_module is null)
                 {
@@ -398,8 +398,7 @@ else
     {
         _run?.Cancel();
         Drain(); // what the stream before this one still delivered
-        _run = CancellationTokenSource.CreateLinkedTokenSource(_cts!.Token);
-        _runs.Add(_run);
+        _run = new CancellationTokenSource(); // not linked to the page's: a page that asks again for days keeps none of the old ones
         _delivered = false;
         _state = StreamState.Open;
         _openedAt = Clock.GetUtcNow();
@@ -593,7 +592,7 @@ else
         {
             // The stream was opened again: the node sends its last lines again, so some repeat the lines above.
             _joined = false;
-            target.Add(new(++_number, $"… reconnected at {batch[0].At.UtcDateTime.ToString("HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture)} UTC: the last {Tail} lines the node has now follow, so lines from before the break may repeat",
+            target.Add(new(++_number, $"… reconnected at {Time(batch[0].At)}: the last {Tail} lines the node has now follow, so lines from before the break may repeat",
                 batch[0].At, LogLineLevel.None, Note: true));
         }
 
@@ -753,7 +752,7 @@ else
                 await interop.InvokeVoidAsync("downloadUrl", url, $"{Id}.log");
             }
 
-            _toasts?.Ok($"Saved the {Count(_lines.Count)} lines on this page as {Id}.log.{(_level != LogLineLevel.None || _paused ? " The file holds every line the view has, not only the ones the filter shows." : "")}");
+            _toasts?.Ok($"Saved the {Count(_all)} {(_all == 1 ? "line" : "lines")} on this page as {Id}.log.{(_level != LogLineLevel.None || _paused ? " The file holds every line the view has, not only the ones the filter shows." : "")}");
         }
         catch (JSDisconnectedException)
         {
@@ -768,6 +767,7 @@ else
     public async ValueTask DisposeAsync()
     {
         _cts?.Cancel();
+        _run?.Cancel();
         foreach (var task in _streams.Append(_flushTask))
         {
             if (task is null)
@@ -785,7 +785,7 @@ else
             }
         }
 
-        _runs.ForEach(run => run.Dispose());
+        _run?.Dispose();
         _cts?.Dispose();
         _self?.Dispose();
         if (_module is not null)
