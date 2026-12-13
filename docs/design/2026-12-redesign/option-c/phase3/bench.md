@@ -216,4 +216,5 @@ Findings (`_src/findings/30-evaluate.tsv`, `00-cross.tsv`), this screen's part:
   `?preset=InteractiveChat` for a workload run).
 - Tune (wave 2): see section 2. Its page keeps working in its old look with the new parts (seen on the demo, start
   dialog opened and closed).
-- The full suite and its totals are in the report of this package.
+- Last full run on this branch (commit before this line): `dotnet build tests/MirbadLLM.UnitTests` 0 warnings, 0 errors;
+  `dotnet test tests/MirbadLLM.UnitTests` 6,436 tests, 0 failed, 6,423 passed, 13 skipped.
