@@ -2,49 +2,133 @@
 @using MirbadLLM.Orchestration.Benchmarking
 @inject IServiceProvider Services
 
+@* What the running deployment was checked for (option C, screen "model"; changes.md 2.21, findings D-12 and XC-13):
+   one compact table, a row for every task, in four words. Works and Failed are results of a check. A task the model
+   is not tagged for reads Not offered, never Failed. Not checked is a tagged task without a result on the running
+   settings. One "Check…" menu runs a check by hand; it is off, with the reason beside it, while the model is not
+   Ready and while a check runs. The evidence record does not store who ran a check, so "by hand" is said only of a
+   check run from this page while it is open, and "auto n/m" only where the automatic check's own result is the one
+   shown. Bare draws the table without the card, for a tab of the failed form. No rule of another component's
+   scoped CSS is used: every class is of wwwroot/c.css. *@
 @if (_probe is not null)
 {
-    <section class="panel overview-panel" aria-labelledby="ov-capabilities" data-testid="overview-capabilities">
-        <h2 class="panel-label" id="ov-capabilities">Capabilities</h2>
-        <p class="muted">@CapabilitySummary</p>
-        <dl class="overview-facts" aria-live="polite">
-            @foreach (var evidence in _evidence.Where(e => e.CheckedAt is not null || DeploymentQualificationService.SupportsProbe(Model, e.Task)))
-            {
-                <dt>@TaskLabel(evidence.Task)</dt>
-                <dd data-testid="@($"capability-{evidence.Task.ToString().ToLowerInvariant()}")">
-                    <strong>@evidence.State</strong>
-                    @if (evidence.CheckedAt is { } checkedAt)
-                    {
-                        <time datetime="@checkedAt.ToString("O", System.Globalization.CultureInfo.InvariantCulture)">@UiFormat.RunTime(checkedAt)</time>
-                    }
-                    <div class="muted">@evidence.Reason</div>
-                    @if (evidence.LastKnownState is { } previous)
-                    {
-                        <div class="muted">Last recorded result was @previous.ToString().ToLowerInvariant().</div>
-                    }
-                    @if (_automatic.FirstOrDefault(a => a.Task == evidence.Task) is { } automatic)
-                    {
-                        <div class="muted" data-testid="@($"automatic-{TestName(evidence.Task)}")">@AutomaticSummary(automatic)</div>
-                    }
-                    <button type="button" class="btn btn-outline-secondary btn-sm" data-testid="@($"check-{TestName(evidence.Task)}-support")"
-                            disabled="@(_activeTask is not null || State != ModelState.Ready)" @onclick="() => CheckAsync(evidence.Task)">
-                        @(_activeTask == evidence.Task ? "Checking…" : $"Check {TaskLabel(evidence.Task).ToLowerInvariant()} support")
-                    </button>
-                </dd>
-            }
-        </dl>
-        @if (State != ModelState.Ready)
-        {
-            <p class="muted">Start the deployment to check support.</p>
-        }
-        @if (_error is not null)
-        {
-            <p role="alert" class="muted" data-testid="capability-error">@_error</p>
-        }
-    </section>
+    @if (Bare)
+    {
+        <div class="c-stack" data-testid="overview-capabilities">
+            <p class="c-muted c-small" data-testid="capability-summary">@CapabilitySummary</p>
+            <div class="c-tbl-wrap">@Rows</div>
+            <div class="c-row"><span class="c-muted c-small c-grow">Not offered = not tagged</span>@CheckMenu</div>
+            @Refusal
+        </div>
+    }
+    else
+    {
+        <Card Span="Span" Title="Capabilities" Table="true" TestId="overview-capabilities">
+            <NoteContent><span data-testid="capability-summary">@CapabilitySummary</span></NoteContent>
+            <ChildContent>
+                @Rows
+                @Refusal
+            </ChildContent>
+            <Footer><span>Not offered = not tagged</span></Footer>
+            <FooterActions>@CheckMenu</FooterActions>
+        </Card>
+    }
 }
 
 @code {
+    private RenderFragment Rows => @<table class="c-tbl c-tbl--nw" aria-live="polite">
+        <thead><tr><th>Task</th><th>State · result</th><th class="c-r">When <small>by</small></th></tr></thead>
+        <tbody>
+            @foreach (var evidence in _evidence)
+            {
+                var automatic = _automatic.FirstOrDefault(a => a.Task == evidence.Task);
+                string word = Word(evidence);
+                <tr data-testid="@($"capability-{evidence.Task.ToString().ToLowerInvariant()}")">
+                    <td>
+                        @TaskLabel(evidence.Task)
+                        @if (evidence.LastKnownState is { } previous)
+                        {
+                            <span class="c-sub">was @Word(evidence with { State = previous }) before</span>
+                        }
+                    </td>
+                    <td>
+                        <span class="c-st c-st--@(word switch { "Works" => "ready", "Failed" => "failed", _ => "idle" })" data-testid="@($"capability-{TestName(evidence.Task)}-state")">
+                            <Icon Name="@(word switch { "Works" => "state-ready", "Failed" => "state-failed", "Not offered" => "state-stopped", _ => "info" })" />@word
+                        </span>
+                        @if (word != "Not offered" && !string.IsNullOrWhiteSpace(evidence.Reason))
+                        {
+                            <span class="c-sub c-wrap">@evidence.Reason</span>
+                        }
+                        @if (automatic is not null && AutomaticSummary(automatic) is { } auto)
+                        {
+                            <span class="c-sub c-wrap" data-testid="@($"automatic-{TestName(evidence.Task)}")">@auto</span>
+                        }
+                    </td>
+                    <td class="c-r c-txt c-small">
+                        @if (evidence.CheckedAt is { } checkedAt)
+                        {
+                            <time datetime="@checkedAt.ToString("O", System.Globalization.CultureInfo.InvariantCulture)">@UiFormat.RunTime(checkedAt)</time>
+                            @if (Who(evidence, automatic) is { } who)
+                            {
+                                <span class="c-sub" data-testid="@($"capability-{TestName(evidence.Task)}-by")">@who</span>
+                            }
+                        }
+                        else if (automatic is { Settled: false, NextAttemptAt: { } next })
+                        {
+                            <span>@UiFormat.RunTime(next)</span><span class="c-sub">next try</span>
+                        }
+                        else
+                        {
+                            <span class="c-muted">—</span>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>;
+
+    private RenderFragment CheckMenu => @<text>
+        @if (CheckOff is { } off)
+        {
+            <ActionButton Small="true" Icon="refresh" DisabledReason="@off" TestId="capability-check">Check…</ActionButton>
+        }
+        else
+        {
+            <div class="c-menu">
+                <button type="button" class="c-btn c-btn--sm" popovertarget="capability-check-menu" aria-haspopup="menu" aria-expanded="false"
+                        aria-controls="capability-check-menu" style="anchor-name: --capability-check-menu" data-row-menu-trigger data-testid="capability-check">
+                    <Icon Name="refresh" />Check…
+                </button>
+                <div class="c-pop" id="capability-check-menu" popover role="menu" aria-label="Run a capability check" data-row-menu
+                     style="position-anchor: --capability-check-menu" data-testid="capability-check-menu">
+                    @foreach (var task in _evidence.Select(e => e.Task).Where(t => DeploymentQualificationService.SupportsProbe(Model, t)))
+                    {
+                        <button type="button" role="menuitem" tabindex="-1" data-testid="@($"check-{TestName(task)}-support")" @onclick="() => CheckAsync(task)">
+                            Check @TaskLabel(task).ToLowerInvariant() support
+                        </button>
+                    }
+                </div>
+            </div>
+        }
+    </text>;
+
+    private RenderFragment Refusal => @<text>
+        @if (_error is not null)
+        {
+            <Callout Tone="Tone.Failed" Title="@_error" Announce="true" TestId="capability-error" />
+        }
+        else if (_done is not null)
+        {
+            <p class="c-sr" role="status" data-testid="capability-done">@_done</p>
+        }
+    </text>;
+
+    /// <summary>The card's width in the row's twelve columns.</summary>
+    [Parameter] public int Span { get; set; } = 3;
+
+    /// <summary>The table without the card around it (a tab of the failed form).</summary>
+    [Parameter] public bool Bare { get; set; }
+
     [Parameter, EditorRequired] public ModelDefinition Model { get; set; } = default!;
     [Parameter] public ModelState State { get; set; }
     [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
@@ -55,6 +139,44 @@
     private IReadOnlyList<AutomaticProbeStatus> _automatic = [];
     private DeploymentProbeTask? _activeTask;
     private string? _error;
+    private string? _done;
+    private readonly HashSet<DeploymentProbeTask> _byHand = [];
+
+    /// <summary>Why "Check…" is off; null when a check can be run.</summary>
+    private string? CheckOff => State != ModelState.Ready ? "Start the model to check"
+        : _activeTask is { } active ? $"Checking {TaskLabel(active).ToLowerInvariant()}…"
+        : null;
+
+    /// <summary>True when the model's tags and settings say it does the task.</summary>
+    private bool Offered(DeploymentProbeTask task)
+    {
+        var kind = ModelCapabilities.Task(Model).Task;
+        return task switch
+        {
+            DeploymentProbeTask.Chat or DeploymentProbeTask.Coding => ModelCapabilities.IsChat(Model) || kind == ModelTask.Planner,
+            DeploymentProbeTask.ToolCalling => ModelCapabilities.ToolCalling(Model),
+            DeploymentProbeTask.Vision or DeploymentProbeTask.VisionJpeg => ModelCapabilities.IsChat(Model) && ModelCapabilities.Vision(Model),
+            DeploymentProbeTask.Embedding => kind == ModelTask.Embedding,
+            DeploymentProbeTask.Reranking => kind == ModelTask.Reranking,
+            _ => false,
+        };
+    }
+
+    /// <summary>The four words of the capability vocabulary (KIT).</summary>
+    private string Word(DeploymentProbeEvidence evidence) => evidence.State switch
+    {
+        DeploymentProbeState.Supported => "Works",
+        _ when !Offered(evidence.Task) => "Not offered",
+        DeploymentProbeState.Failed => "Failed",
+        _ => "Not checked",
+    };
+
+    /// <summary>Who ran the check that is shown, where the product knows it.</summary>
+    private string? Who(DeploymentProbeEvidence evidence, AutomaticProbeStatus? automatic) =>
+        _byHand.Contains(evidence.Task) ? "by hand"
+        : automatic is { Attempts: > 0, LastResult: { State: DeploymentProbeState.Supported or DeploymentProbeState.Failed } last } && last.CheckedAt == evidence.CheckedAt
+            ? $"auto {automatic.Attempts}/{automatic.MaxAttempts}"
+            : null;
 
     private string CapabilitySummary => ModelCapabilities.Task(Model) is { Task: ModelTask.Planner }
         ? _evidence.Any(e => e.Task == DeploymentProbeTask.Chat && e.State == DeploymentProbeState.Supported)
@@ -90,6 +212,7 @@
         if (_activeTask is not null || State != ModelState.Ready || _probe is null) return;
         _activeTask = task;
         _error = null;
+        _done = null;
         AdminCaller? caller = null;
         string result = AuditResults.Failed;
         try
@@ -106,6 +229,9 @@
             _evidence = [.. (await _probe.ReadAsync(Model.Id)).Select(e => e.Task == outcome.Task &&
                 (outcome.State == DeploymentProbeState.Unavailable || outcome.State == DeploymentProbeState.Unverified) ? outcome : e)];
             result = AuditResults.ForProbe(outcome.State);
+            _byHand.Add(task);
+            var shown = _evidence.FirstOrDefault(e => e.Task == task) ?? outcome;
+            _done = $"{TaskLabel(task)}: {Word(shown).ToLowerInvariant()}. {shown.Reason}".TrimEnd();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or KeyNotFoundException)
         {
@@ -140,19 +266,18 @@
         _ => task.ToString().ToLowerInvariant(),
     };
 
-    /// <summary>What automatic qualification did with the task on the running digest.</summary>
-    private static string AutomaticSummary(AutomaticProbeStatus status)
+    /// <summary>What the automatic check still does with the task on the running settings; null once its result is the one shown.</summary>
+    private static string? AutomaticSummary(AutomaticProbeStatus status)
     {
-        string attempts = $"{status.Attempts} of {status.MaxAttempts} automatic attempts";
+        string attempts = $"{status.Attempts}/{status.MaxAttempts}";
         if (status.LastResult?.State is DeploymentProbeState.Supported or DeploymentProbeState.Failed)
-            return status.Attempts == 0 ? "The deployment already has a recorded result."
-                : $"Automatic check: {status.LastResult.State.ToString().ToLowerInvariant()} ({attempts}).";
+            return null;
         if (status.Settled)
-            return $"Automatic check stopped after {attempts}. Last result: {status.LastResult?.Reason ?? "none"} Use the check button to retry.";
-        return status.NextAttemptAt is { } next
-            ? $"Automatic check pending: {attempts} used, next at {UiFormat.RunTime(next)}. Last result: {status.LastResult?.Reason}"
+            return $"auto stopped after {attempts}: {status.LastResult?.Reason ?? "no result"} Use Check… to try again.";
+        return status.NextAttemptAt is not null
+            ? $"auto pending {attempts}{(status.LastResult is { Reason.Length: > 0 } last ? ": " + last.Reason : "")}"
             : status.Attempts == 0 && status.LastResult is { } skipped
-                ? $"Automatic check waiting: {skipped.Reason}"
-                : $"Automatic check pending ({attempts} used).";
+                ? $"auto waits: {skipped.Reason}"
+                : $"auto pending {attempts}";
     }
 }
