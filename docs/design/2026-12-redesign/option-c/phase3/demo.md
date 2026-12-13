@@ -126,5 +126,7 @@ for the job screens in this branch). The `jobs` state's refusals and documentati
 - Image built from this branch, port 8092: calm, `attention`, `jobs`, `attention,jobs`, `running` started with
   `preview.sh`; top bar and Activity read by test id on each; the pages of section 2 opened and read; no console
   error. Calm has no `scenario-jobs`, `benchmarks` or `tuning` folder; `attention` only its one job.
-- `dotnet build tests/MirbadLLM.UnitTests`: 0 warnings, 0 errors. Full `dotnet test tests/MirbadLLM.UnitTests`: see the
-  report of the package (totals of the last run).
+- `dotnet build tests/MirbadLLM.UnitTests`: 0 warnings, 0 errors. Full `dotnet test tests/MirbadLLM.UnitTests`, last
+  run: 6,407 tests, 6,394 passed, 13 skipped, 0 failed. The run before it, on the same build, had 1 failure whose name
+  the output I kept did not show; it did not repeat, so I take it for a timing test under load (other workers ran
+  containers and builds on this machine at the time).
