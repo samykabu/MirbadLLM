@@ -165,10 +165,6 @@ else
                 {
                     <span>newest first</span>
                 }
-                else if (_part == "compare" && CompareRuns is { } notePair)
-                {
-                    <span>A @UiFormat.RunTime(notePair.A.StartedAt) · B @UiFormat.RunTime(notePair.B.StartedAt)</span>
-                }
             </NoteContent>
             <Actions>
                 @if (_part is "result" or "checks" && _selected is { } shown)
@@ -361,7 +357,9 @@ else
 
     /// <summary>Why Run benchmark… is off, in a few words beside it; null when it is on.</summary>
     private string? RunBlockedReason =>
-        _job is not null
+        OwnJob is not null
+            ? "A benchmark of this model is running. Wait for it to end."
+        : _job is not null
             ? "Wait for it, or cancel it on its page."
             : _model is not null && ModelCapabilities.Task(_model) is { Callable: false } unsupported
                 ? unsupported.Reason
@@ -401,7 +399,7 @@ else
         if (profile.LongPromptTokens.Count == 0) names.Add("long prompts");
         if (!profile.SharedPrefix) names.Add("shared prefix");
         if (!profile.Tools) names.Add("tool calls");
-        return names.Count == 0 ? "" : JobPause.And(names) + (profile.Tools ? "" : " (Agents & tools runs shared prefix and tool calls)");
+        return names.Count == 0 ? "" : JobPause.And(names) + (profile.Tools ? "" : names.Count == 2 ? " (Agents & tools runs both)" : "; Agents & tools runs shared prefix and tool calls");
     }
 
     // Resolved once (MN-132): the poll loop reloads until DisposeAsync awaits it, and a lookup from a scope that is being
@@ -601,7 +599,7 @@ else
                                    aria-label="@($"Compare the run of {UiFormat.RunTime(run.StartedAt)}")"
                                    data-testid="@($"compare-{run.Id}")" @onchange="() => ToggleCompare(run.Id)" />
                         </td>
-                        <td>
+                        <td class="c-wrap">
                             @if (r is null && run.Error is null)
                             {
                                 <span class="c-name c-num">@UiFormat.RunTime(run.StartedAt)</span>

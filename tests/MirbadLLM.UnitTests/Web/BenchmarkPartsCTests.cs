@@ -227,6 +227,17 @@ public sealed class BenchmarkPartsCTests : IDisposable
         Assert.Empty(cut.FindAll("[data-testid=compare-hardware]"));
     }
 
+    [Fact]
+    public void Compare_AZeroBaseline_StillGetsAVerdict_AndAMissingValueIsNotMeasured()
+    {
+        static string String(double? v) => v?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "-";
+        Assert.Equal("same", BenchmarkCompare.VerdictOf(new("qa", "Objective answers", 0, 0, true, String)));
+        Assert.Equal("better", BenchmarkCompare.VerdictOf(new("qa", "Objective answers", 0, 6, true, String)));
+        Assert.Equal("worse", BenchmarkCompare.VerdictOf(new("t", "First token", 0, 0.2, false, String)));
+        Assert.Equal("unmeasured", BenchmarkCompare.VerdictOf(new("t", "First token", null, 0.2, false, String)));
+        Assert.Equal("better", BenchmarkCompare.VerdictOf(new("n", "Total", 100, 120, true, String)));
+    }
+
     // ---- Almanac dialogs ----
 
     private BunitContext Publisher(Func<HttpRequestMessage, HttpResponseMessage> answer, out FakeHttpMessageHandler http)

@@ -45,7 +45,7 @@
             @foreach (var row in Rows)
             {
                 var delta = Delta(row.A, row.B);
-                var verdict = Verdict(delta, row.HigherIsBetter);
+                var verdict = VerdictOf(row);
                 <tr>
                     <td>@row.Label</td>
                     <td class="c-r">@row.Format(row.A)</td>
@@ -61,7 +61,7 @@
                                 <StateBadge Text="Worse" Tone="Tone.Failed" Icon="state-failed" />
                                 break;
                             default:
-                                <StateBadge Text="@(delta is null ? "Not measured" : "Same")" Tone="Tone.Idle" Icon="state-stopped" />
+                                <StateBadge Text="@(verdict == "same" ? "Same" : "Not measured")" Tone="Tone.Idle" Icon="state-stopped" />
                                 break;
                         }
                     </td>
@@ -226,6 +226,23 @@ else
         rows.Add(new("qa", "Objective answers", a?.Guardrails.QaCorrect, b?.Guardrails.QaCorrect, true,
             v => UiFormat.HasValue(v) ? $"{UiFormat.Whole(v)} / {a?.Guardrails.QaTotal ?? b?.Guardrails.QaTotal}" : UiFormat.Missing));
         return rows;
+    }
+
+    /// <summary>
+    /// The verdict of a row, also when the change has no percentage (A is zero): equal values are "same", a move from
+    /// zero is better or worse by its direction, and a missing value is "unmeasured".
+    /// </summary>
+    public static string VerdictOf(CompareRow row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        if (Delta(row.A, row.B) is { } delta)
+        {
+            return Verdict(delta, row.HigherIsBetter);
+        }
+
+        return !UiFormat.HasValue(row.A) || !UiFormat.HasValue(row.B) ? "unmeasured"
+            : Math.Abs(row.A!.Value - row.B!.Value) < 1e-9 ? "same"
+            : (row.B > row.A) == row.HigherIsBetter ? "better" : "worse";
     }
 
     /// <summary>(B − A) ÷ A in percent; null when either is missing or A is zero.</summary>

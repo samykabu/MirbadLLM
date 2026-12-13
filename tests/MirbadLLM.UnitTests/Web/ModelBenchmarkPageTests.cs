@@ -373,6 +373,6 @@ public sealed class ModelBenchmarkPageTests : IDisposable
         var cut = Render(h);
 
         cut.WaitForAssertion(() => Assert.True(cut.Find("[data-testid=benchmark-publish]").HasAttribute("disabled")), TimeSpan.FromSeconds(5));
-        Assert.Equal("Pair this installation under Publishing first", cut.Find("[data-testid=benchmark-publish-why]").TextContent);
+        Assert.Equal("Pair under Publishing first", cut.Find("[data-testid=benchmark-publish-why]").TextContent);
     }
 }
