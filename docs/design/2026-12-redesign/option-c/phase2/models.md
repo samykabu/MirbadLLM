@@ -16,11 +16,11 @@ only").
 
 Checks, last runs:
 
-- `dotnet build tests/MirbadLLM.UnitTests`: 0 warnings, 0 errors, on commit a911093 (the last change to code or
+- `dotnet build tests/MirbadLLM.UnitTests`: 0 warnings, 0 errors, on commit 4de21fd (the last change to code or
   tests).
-- `dotnet test tests/MirbadLLM.UnitTests`, whole suite, on commit a911093: TEST-TOTALS. At the start of phase 2 the
-  suite had 6,207 tests.
-- Calm fleet, image built from a911093: `check.py --only models --no-others`: 0 problems, 5 states pressed, 5 dialogs
+- `dotnet test tests/MirbadLLM.UnitTests`, whole suite, on commit 4de21fd: 6,302 tests, 6,289 passed, 13 skipped, 0
+  failed, in 11 min 40 s. At the start of phase 2 the suite had 6,207 tests; the header package reported 6,249.
+- Calm fleet, image built from a911093 (the last change to the product's code; 4de21fd after it adds tests only): `check.py --only models --no-others`: 0 problems, 5 states pressed, 5 dialogs
   opened. `contrast.py` the same way: 318 text nodes in two themes, 0 under the floor. `keys.py`: 186 of 186.
   `check.py` over every route: 0 problems on the 14 rebuilt routes.
 - Attention fleet (`DEMO_STATES=attention`), the same image: `check.py --only models --no-others`: 0 problems, 7
@@ -36,8 +36,8 @@ Checks, last runs:
   with tags). No sideways scroll of the page or of the table. Stable names with three names: 1,139 px calm, 1,376 px
   attention.
 - Seen with Playwright, no console error in any run: the list at 400, 1366 and 1920, dark and light, calm and
-  attention (the screenshots of calm 400 light, calm 1920 dark and light, attention 400 light and attention 1920
-  dark were taken and measured, not opened and read); the stable names view empty, with three names, and with one
+  attention (the screenshots of calm 400 light, calm 1920 dark and light and attention 1920 dark were taken and
+  measured, not opened and read); the stable names view empty, with three names, and with one
   name that gets 503, at 1366 and 400; the add, edit and delete dialogs of a name (edit read at 1366 and 400; add
   and delete by their text); the no-match state for a find text and for a node with a tag; tags on two models; the
   row menu of a Ready, a Starting, a Failed, a Stopped model and one held by a job; the Start and Stop dialogs.
