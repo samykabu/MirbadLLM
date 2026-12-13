@@ -212,7 +212,7 @@
                                             <td class="c-small c-jr-does" data-testid="@($"runner-does-{m.Id}")">
                                                 @if (facts.Off is { } off)
                                                 {
-                                                    <span class="c-why-off" id="@whyId">@off @if (facts.Failed) {<a href="@ObjectLinks.Model(m.Id)">Open it</a>}</span>
+                                                    <span class="c-why-off" id="@whyId">@off@if (facts.Failed) {<text> </text><a href="@ObjectLinks.Model(m.Id)">Open it</a>}</span>
                                                 }
                                                 else
                                                 {
@@ -426,7 +426,7 @@
             {
                 <KeyValues><KeyValue Label="Last attempt">@note</KeyValue></KeyValues>
             }
-            <p class="c-small c-muted">If a deployment still does not come back, the job keeps reading Needs recovery. Its page has the steps to fix it by hand.</p>
+            <p class="c-small c-muted">If a deployment still does not come back, the job keeps reading Needs recovery; its page shows what was not put back.</p>
         }
     </ConfirmDialog>
 
@@ -841,7 +841,7 @@
         }
         catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
         {
-            return Outcome.Fail($"The retry could not run: {(ex is InvalidOperationException ? ex.Message : "a node did not answer")}. The job's page has the steps to fix it by hand.");
+            return Outcome.Fail($"The retry could not run: {(ex is InvalidOperationException ? ex.Message : "a node did not answer")}. The job's page shows what was not put back.");
         }
         await RefreshJobsAsync();
         var after = _jobs.FirstOrDefault(j => j.Id == job.Id);
