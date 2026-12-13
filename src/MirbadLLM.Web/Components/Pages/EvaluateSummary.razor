@@ -71,7 +71,7 @@
                                     {
                                         <span data-testid="evaluate-last-job">Last: <a href="@ObjectLinks.Job(last.Id)">@JobRecovery.Title(last)</a>, @JobWord(last).Word. </span>
                                     }
-                                    Run a suite starts the next one; a model's Benchmark and Tune pages run one model.
+                                    Run a suite starts the next one.
                                 </ChildContent>
                                 <Actions>
                                     <ActionButton Small="true" Href="benchmark-jobs" Icon="play">Run a suite</ActionButton>
@@ -640,7 +640,7 @@
                 @if (tuningNow is not null)
                 {
                     <a href="@ObjectLinks.ModelTune(model.Id)">@When(tuningNow.StartedAt)</a> <StateBadge Text="Running" Tone="Tone.Busy" Icon="state-starting" />
-                    <span class="c-sub">@(tuningNow.CandidateCount > 0 ? $"candidate {tuningNow.CandidateNumber} of {tuningNow.CandidateCount}" : tuningNow.Phase)</span>
+                    <span class="c-sub">@(tuningNow.CandidateNumber > 0 && tuningNow.CandidateCount > 0 ? $"candidate {tuningNow.CandidateNumber} of {tuningNow.CandidateCount}" : tuningNow.Phase)</span>
                 }
                 else if (tune is not null)
                 {
