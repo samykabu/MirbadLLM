@@ -426,8 +426,10 @@
         {
             _status = statuses.TryGetValue(ModelId, out var s) ? s : new ModelStatus(ModelId, ModelState.Stopped);
         }
-        else if (_status is null && _runtime is not null)
+        else if (_runtime is not null && (_status is null || snapshot.StatusesNotRead))
         {
+            // The list read failed (D-06): the earlier state is not shown as today's. Ask for this one model; when that
+            // fails too the header reads "State not read" and its controls say "Needs a state reading".
             try
             {
                 _status = await _runtime.GetStatusAsync(ModelId);
