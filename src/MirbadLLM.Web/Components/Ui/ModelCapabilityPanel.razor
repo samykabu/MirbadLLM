@@ -46,7 +46,7 @@
                 string? auto = word != "Not offered" && automatic is not null ? AutomaticSummary(automatic) : null;
                 bool result = reason is not null || auto is not null;
                 <tr class="@(result ? "c-cap-head" : null)" data-testid="@($"capability-{evidence.Task.ToString().ToLowerInvariant()}")">
-                    <td>
+                    <td class="c-wrap">
                         @TaskLabel(evidence.Task)
                         @if (evidence.LastKnownState is { } previous)
                         {
