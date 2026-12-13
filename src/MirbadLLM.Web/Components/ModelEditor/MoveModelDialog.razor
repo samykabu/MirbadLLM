@@ -36,7 +36,7 @@
                     @foreach (var (name, note, done, current) in Stepper)
                     {
                         <li class="@(done ? "c-done" : null)" data-testid="@($"move-stepper-{name.ToLowerInvariant()}")">
-                            <a aria-current="@(current ? "step" : null)"><b>@name</b><span>@note</span></a>
+                            <div aria-current="@(current ? "step" : null)"><b>@name</b><span>@note</span></div>
                         </li>
                     }
                 </ol>

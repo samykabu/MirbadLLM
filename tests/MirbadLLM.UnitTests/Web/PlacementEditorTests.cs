@@ -694,8 +694,8 @@ public sealed class PlacementEditorTests
         var dialog = cut.Find("[data-testid=move-dialog]");
         Assert.Contains("c-dlg", dialog.ClassList);
         Assert.Equal("Move m1 to another node", cut.Find("[data-testid=move-dialog-title]").TextContent);
-        Assert.Equal("step", cut.Find("[data-testid=move-stepper-target] a").GetAttribute("aria-current"));
-        Assert.Null(cut.Find("[data-testid=move-stepper-progress] a").GetAttribute("aria-current"));
+        Assert.Equal("step", cut.Find("[data-testid=move-stepper-target] div").GetAttribute("aria-current"));
+        Assert.Null(cut.Find("[data-testid=move-stepper-progress] div").GetAttribute("aria-current"));
         Assert.True(cut.Find("[data-testid=move-confirm]").HasAttribute("disabled"));
         Assert.Equal("Choose a target node first", cut.Find("[data-testid=move-confirm-why]").TextContent);
         Assert.Equal(cut.Find("[data-testid=move-confirm-why]").Id, cut.Find("[data-testid=move-confirm]").GetAttribute("aria-describedby"));
@@ -727,7 +727,7 @@ public sealed class PlacementEditorTests
         cut.WaitForAssertion(() =>
         {
             Assert.NotNull(cut.Find("[data-testid=move-cancel]"));
-            Assert.Equal("step", cut.Find("[data-testid=move-stepper-progress] a").GetAttribute("aria-current"));
+            Assert.Equal("step", cut.Find("[data-testid=move-stepper-progress] div").GetAttribute("aria-current"));
             Assert.Contains("c-done", cut.Find("[data-testid=move-stepper-target]").ClassList);
         }, Wait);
         Assert.Empty(cut.FindAll("[data-testid=move-cancel-why]"));
@@ -744,7 +744,7 @@ public sealed class PlacementEditorTests
         cut.WaitForAssertion(() =>
         {
             Assert.Contains("Nothing changed: m1 stays on dgx", cut.Find("[data-testid=move-failed]").TextContent, StringComparison.Ordinal);
-            Assert.Equal("step", cut.Find("[data-testid=move-stepper-result] a").GetAttribute("aria-current"));
+            Assert.Equal("step", cut.Find("[data-testid=move-stepper-result] div").GetAttribute("aria-current"));
         }, Wait);
         Assert.Equal(("dgx", 0L), PlacementOf(await cluster.Master.Models.GetAsync("m1", Ct)));
         await cluster.Cluster.Pc.SetDownloadsHeldAsync(false);

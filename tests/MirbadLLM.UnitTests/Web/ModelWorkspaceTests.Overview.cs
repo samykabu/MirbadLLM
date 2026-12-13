@@ -594,7 +594,10 @@ public sealed partial class ModelWorkspaceTests
             Assert.Empty(cut.FindAll("[data-testid=capability-group-works]"));
             string notChecked = cut.Find("[data-testid=capability-group-not-checked]").TextContent;
             Assert.Contains("Chat", notChecked, StringComparison.Ordinal);
-            Assert.Contains($"{ModelCapabilityPanel.When(checkedAt)}, was Works before", notChecked, StringComparison.Ordinal);
+            Assert.Contains($"Chat ({ModelCapabilityPanel.When(checkedAt)}, was Works before)", notChecked, StringComparison.Ordinal);
+            Assert.Contains("The last result is not counted: the model is not running", notChecked, StringComparison.Ordinal);
+            Assert.DoesNotContain("digest", notChecked, StringComparison.Ordinal); // the record's own sentence stays out of the page
+            Assert.DoesNotContain("No task probe was recorded", notChecked, StringComparison.Ordinal); // "Not checked" already says it
             string notOffered = cut.Find("[data-testid=capability-group-not-offered]").TextContent;
             Assert.Contains("Embedding", notOffered, StringComparison.Ordinal);
             Assert.Contains("not tagged, so not a failure", notOffered, StringComparison.Ordinal);

@@ -52,9 +52,9 @@
                     </td>
                     <td class="c-wrap">
                         <span class="c-st c-st--@ToneOf(word)" data-testid="@($"capability-{TestName(evidence.Task)}-state")"><Icon Name="@IconOf(word)" />@word</span>
-                        @if (word != "Not offered" && !string.IsNullOrWhiteSpace(evidence.Reason) && (word != "Not checked" || evidence.CheckedAt is not null || _byHand.Contains(evidence.Task)))
+                        @if (ReasonOf(evidence, word) is { } reason)
                         {
-                            <span class="c-sub">@evidence.Reason</span>
+                            <span class="c-sub">@reason</span>
                         }
                         @if (word != "Not offered" && automatic is not null && AutomaticSummary(automatic) is { } auto)
                         {
@@ -103,10 +103,10 @@
                     var evidence = group[i];
                     <span data-testid="@($"capability-{evidence.Task.ToString().ToLowerInvariant()}")">@(i > 0 ? " · " : "")@TaskLabel(evidence.Task)@if (Aside(evidence) is { } aside)
                         {
-                            <span class="c-muted c-small"> (@aside)</span>
+                            <span class="c-muted c-small">@($" ({aside})")</span>
                         }</span>
                 }
-                <span class="c-muted c-small"> @(word == "Not offered" ? "not tagged, so not a failure" : string.Join(' ', group.Select(e => e.Reason).Where(r => !string.IsNullOrWhiteSpace(r)).Distinct(StringComparer.Ordinal)))</span>
+                <span class="c-muted c-small">@(" " + (word == "Not offered" ? "not tagged, so not a failure" : string.Join(' ', group.Select(e => ReasonOf(e, word)).Where(r => r is not null).Distinct(StringComparer.Ordinal))))</span>
             </dd>
         }
     </dl>;
@@ -164,6 +164,17 @@
     private static string IconOf(string word) => word switch { "Works" => "state-ready", "Failed" => "state-failed", "Not offered" => "state-stopped", _ => "info" };
 
     private static string Slug(string word) => word.ToLowerInvariant().Replace(' ', '-');
+
+    /// <summary>
+    /// What a check said, where there was one: a task that is not offered has none, and "Not checked" has one only when
+    /// a check ran and could not tell (the record's own "no check was recorded" repeats the word). A result that no
+    /// longer counts says why in plain words; the record's own sentence names the configuration digest.
+    /// </summary>
+    private string? ReasonOf(DeploymentProbeEvidence evidence, string word) =>
+        word == "Not offered" || string.IsNullOrWhiteSpace(evidence.Reason) || (word == "Not checked" && evidence.CheckedAt is null && !_byHand.Contains(evidence.Task)) ? null
+        : evidence.LastKnownState is null ? evidence.Reason
+        : evidence.State == DeploymentProbeState.Unavailable ? "The last result is not counted: the model is not running, or its running settings were not read."
+        : "The last result was measured with other settings.";
 
     /// <summary>When a task of the failed form's list was checked, and what it read before, when the product has either.</summary>
     private string? Aside(DeploymentProbeEvidence evidence)
