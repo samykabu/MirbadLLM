@@ -41,7 +41,3 @@
     }
 }
 
-/* Restart… and Stop… are off for the same reason: it is printed once, before the pair (both stay described by it). */
-.c-mh ::deep .c-off-pair:has(> .c-mh-same) > .c-why-off {
-    display: none;
-}

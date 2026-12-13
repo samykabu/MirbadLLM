@@ -126,7 +126,6 @@
                     <ActionButton Icon="restart" DisabledReason="@restartOff" OnClick="@(() => AskAsync(l => l.AskRestartAsync(ModelId)))"
                                   Label="@($"Restart {ServedName}")" TestId="header-restart" aria-haspopup="@Opens(restartOff)">Restart…</ActionButton>
                     <ActionButton Icon="stop" DisabledReason="@stopOff" OnClick="@(() => AskAsync(l => l.AskStopAsync(ModelId)))"
-                                  Class="@(stopOff is not null && stopOff == restartOff ? "c-mh-same" : null)"
                                   Label="@($"Stop {ServedName}")" TestId="header-stop" aria-haspopup="@Opens(stopOff)">Stop…</ActionButton>
                 }
                 else if (_status?.State == ModelState.Stopping)

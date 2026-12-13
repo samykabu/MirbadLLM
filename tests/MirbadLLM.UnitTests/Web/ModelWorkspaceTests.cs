@@ -372,6 +372,28 @@ public sealed class ModelWorkspaceTests
     }
 
     [Fact]
+    public void Header_RunningModelAMoveHolds_RestartAndStopAreOff_EachWithItsOwnVisibleReason()
+    {
+        var runtime = new FakeModelRuntime();
+        runtime.SetStatus(new ModelStatus("alpha", ModelState.Ready));
+        using var ctx = MakeContext(runtime, Alpha);
+        ctx.Services.AddSingleton<IOwnershipStore>(new DashboardGroupingTests.OneRecordStore(DashboardGroupingTests.Holder(OwnershipKind.Move, "alpha")));
+
+        var cut = ctx.Render<ModelHeader>(p => p.Add(x => x.ModelId, "alpha").Add(x => x.Current, "overview"));
+
+        foreach (string id in new[] { "header-restart", "header-stop" })
+        {
+            var button = cut.Find($"[data-testid={id}]");
+            Assert.True(button.HasAttribute("disabled"));
+            var why = cut.Find($"[data-testid={id}-why]");
+            Assert.Equal("A move holds it", why.TextContent);
+            Assert.Equal(why.Id, button.GetAttribute("aria-describedby"));
+        }
+
+        Assert.NotNull(cut.Find("[data-testid=header-chat]")); // it still serves, so Chat stays on
+    }
+
+    [Fact]
     public void Header_Stopping_TurnsStartOff_WithTheReason()
     {
         var runtime = new FakeModelRuntime();
