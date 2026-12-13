@@ -9,6 +9,7 @@ using MirbadLLM.Orchestration.Benchmarking;
 using MirbadLLM.UnitTests.Benchmarking.Fakes;
 using MirbadLLM.UnitTests.Web.Fakes;
 using MirbadLLM.Web.Components.Pages;
+using MirbadLLM.Web.Components.Ui;
 using FakeModelRegistry = MirbadLLM.UnitTests.Orchestration.Fakes.FakeModelRegistry;
 
 namespace MirbadLLM.UnitTests.Web;
@@ -72,6 +73,7 @@ public sealed class ModelTuneApplyTests : IDisposable
         ctx.Services.AddSingleton<IModelLauncher>(cluster);
         ctx.Services.AddSingleton(jobs);
         ctx.Services.AddSingleton(store);
+        ctx.Services.AddSingleton<Toasts>();
         return (ctx, registry, cluster, store);
     }
 
@@ -81,9 +83,22 @@ public sealed class ModelTuneApplyTests : IDisposable
     private static Bunit.IRenderedComponent<ModelTune> RenderReady(Bunit.BunitContext ctx, string id)
     {
         var cut = ctx.Render<ModelTune>(p => p.Add(x => x.Id, id));
-        cut.WaitForState(() => cut.FindAll("[data-testid=tune-results]").Count > 0, TimeSpan.FromSeconds(10)); // MN-090: the 1 s default flakes under CI load
+        cut.WaitForState(() => cut.FindAll("[data-testid=tune-results]").Count > 0 && cut.FindAll("[data-testid=tune-runs][aria-busy]").Count == 0, TimeSpan.FromSeconds(10)); // MN-090: the 1 s default flakes under CI load
         return cut;
     }
+
+    /// <summary>Opens a part of the Runs card (Result, Scores and notes, Plan, Past runs).</summary>
+    private static void Part(Bunit.IRenderedComponent<ModelTune> cut, string part)
+    {
+        cut.ClickAt($"[data-testid=tune-parts-tab-{part}]");
+        cut.WaitForState(() => cut.FindAll($"[data-testid=tune-part-{part}]").Count > 0, TimeSpan.FromSeconds(5));
+    }
+
+    private static int Candidates(Bunit.IRenderedComponent<ModelTune> cut) =>
+        int.Parse(cut.Find("[data-testid=tune-candidates] .c-num").TextContent, CultureInfo.InvariantCulture);
+
+    private static bool Pressed(Bunit.IRenderedComponent<ModelTune> cut, string key) =>
+        cut.Find($"[data-testid=search-{key}]").GetAttribute("aria-pressed") == "true";
 
     /// <summary>A llama.cpp model whose tune page shows the small tune's four steps (MN-230).</summary>
     private static readonly ModelDefinition LlamaCppModel = new()
@@ -115,18 +130,21 @@ public sealed class ModelTuneApplyTests : IDisposable
         using var _ = ctx;
         // The history belongs to another model, so this page has no results table: wait for the plan itself.
         var cut = ctx.Render<ModelTune>(p => p.Add(x => x.Id, LlamaCppModel.Id));
+        cut.WaitForElement("[data-testid=tune-runs]", TimeSpan.FromSeconds(10));
+        Part(cut, "plan");
         cut.WaitForElement("[data-testid=tune-plan]", TimeSpan.FromSeconds(10));
 
         Assert.All(LlamaCppTuning.Dimensions, d => Assert.True(cut.Find($"[data-testid=step-{d}]").HasAttribute("checked"), d.ToString()));
         Assert.Empty(cut.FindAll("[data-testid=search-Quick]")); // no Quick preset for the small tune
-        Assert.True(cut.Find("[data-testid=search-Full]").HasAttribute("checked"));
+        Assert.True(Pressed(cut, "Full"));
         Assert.Contains("whole small tune", cut.Find("[data-testid=search-description]").TextContent, StringComparison.Ordinal);
-        int all = int.Parse(cut.Find("[data-testid=tune-candidates] .num").TextContent, CultureInfo.InvariantCulture);
+        Assert.Contains("No Quick search on llama.cpp, MLX or SGLang", cut.Find("[data-testid=search-no-quick]").TextContent, StringComparison.Ordinal); // missed.md 4.15
+        int all = Candidates(cut);
 
         cut.ChangeAt($"[data-testid=step-{TuningDimension.Parallel}]", false);
 
         cut.WaitForAssertion(
-            () => Assert.True(int.Parse(cut.Find("[data-testid=tune-candidates] .num").TextContent, CultureInfo.InvariantCulture) < all),
+            () => Assert.True(Candidates(cut) < all),
             TimeSpan.FromSeconds(5));
         Assert.False(cut.Find($"[data-testid=step-{TuningDimension.Parallel}]").HasAttribute("checked"));
         Assert.All(LlamaCppTuning.Dimensions.Where(d => d != TuningDimension.Parallel),
@@ -139,25 +157,27 @@ public sealed class ModelTuneApplyTests : IDisposable
         var (ctx, _, _, _) = MakeContext(LlamaCppModel, MakeRun("run-1", MakeCandidate(0, CandidateOutcome.Accepted, LlamaCppModel)));
         using var _ = ctx;
         var cut = ctx.Render<ModelTune>(p => p.Add(x => x.Id, LlamaCppModel.Id));
+        cut.WaitForElement("[data-testid=tune-runs]", TimeSpan.FromSeconds(10));
+        Part(cut, "plan");
         cut.WaitForElement("[data-testid=tune-plan]", TimeSpan.FromSeconds(10));
         string values = $"[data-testid^=value-{TuningDimension.Parallel}-]";
 
         // A preset tries every value of its steps, so it offers none to untick.
         Assert.Empty(cut.FindAll("[data-testid^=value-]"));
 
-        cut.ChangeAt("[data-testid=search-Custom]", true);
+        cut.ClickAt("[data-testid=search-Custom]");
 
         cut.WaitForAssertion(() => Assert.True(cut.FindAll(values).Count > 1), TimeSpan.FromSeconds(5));
         Assert.All(cut.FindAll(values), v => Assert.True(v.HasAttribute("checked")));
         Assert.Contains("steps and values ticked", cut.Find("[data-testid=search-description]").TextContent, StringComparison.Ordinal);
         int offered = cut.FindAll(values).Count;
-        int all = int.Parse(cut.Find("[data-testid=tune-candidates] .num").TextContent, CultureInfo.InvariantCulture);
+        int all = Candidates(cut);
         string first = cut.FindAll(values)[0].GetAttribute("data-testid")!;
 
         cut.ChangeAt($"[data-testid='{first}']", false);
 
         cut.WaitForAssertion(
-            () => Assert.Equal(all - 1, int.Parse(cut.Find("[data-testid=tune-candidates] .num").TextContent, CultureInfo.InvariantCulture)),
+            () => Assert.Equal(all - 1, Candidates(cut)),
             TimeSpan.FromSeconds(5));
         // The unticked value stays on the page, so it can be ticked again.
         Assert.Equal(offered, cut.FindAll(values).Count);
@@ -166,9 +186,9 @@ public sealed class ModelTuneApplyTests : IDisposable
         Assert.True(cut.Find($"[data-testid=step-{TuningDimension.Parallel}]").HasAttribute("checked"));
 
         // Back on a preset every value runs again.
-        cut.ChangeAt("[data-testid=search-Full]", true);
+        cut.ClickAt("[data-testid=search-Full]");
         cut.WaitForAssertion(
-            () => Assert.Equal(all, int.Parse(cut.Find("[data-testid=tune-candidates] .num").TextContent, CultureInfo.InvariantCulture)),
+            () => Assert.Equal(all, Candidates(cut)),
             TimeSpan.FromSeconds(5));
         Assert.Empty(cut.FindAll("[data-testid^=value-]"));
     }
@@ -246,75 +266,123 @@ public sealed class ModelTuneApplyTests : IDisposable
     }
 
     [Fact]
-    public async Task ClickingApply_SavesOnlyTunedFields_AndOpensTheDialogWithTheChanges()
+    public async Task ClickingApply_AsksFirst_SavesNothing_UntilSaveIsChosen_ThenOnlyTheTunedFields()
     {
         var run = MakeRun("run-3",
             MakeCandidate(0, CandidateOutcome.Accepted, Baseline),
             MakeCandidate(1, CandidateOutcome.Accepted, Tuned));
-        var (ctx, registry, _, _) = MakeContext(Baseline, run);
+        var (ctx, registry, cluster, _) = MakeContext(Baseline, run);
+        using var _ = ctx;
+        var cut = RenderReady(ctx, "qwen");
+        var ct = Xunit.TestContext.Current.CancellationToken;
+
+        cut.ClickAt("[data-testid=candidate-apply-1]");
+
+        // changes.md 4.8, missed.md 4.11: the question comes first, with what changes; nothing is saved yet.
+        cut.WaitForAssertion(() => Assert.Equal("true", cut.Find("[data-testid=apply-dialog]").GetAttribute("data-open")), TimeSpan.FromSeconds(5));
+        Assert.Equal("Apply MTP × 1 to Qwen?", cut.Find("[data-testid=apply-dialog] h2").TextContent);
+        var items = cut.FindAll("[data-testid=apply-changes] tbody tr").Select(tr => tr.TextContent).ToList();
+        Assert.Contains(items, i => i.Contains("Speculative", StringComparison.Ordinal));
+        Assert.Null((await registry.GetAsync("qwen", ct))!.Speculative);
+
+        cut.ClickAt("[data-testid=apply-dialog-save-only]");
+
+        cut.WaitForAssertion(() => Assert.Equal("false", cut.Find("[data-testid=apply-dialog]").GetAttribute("data-open")), TimeSpan.FromSeconds(5));
+        var saved = await registry.GetAsync("qwen", ct);
+        Assert.Equal(new SpeculativeDecoding("mtp", 2), saved!.Speculative);
+        Assert.Equal(Baseline.MaxModelLen, saved.MaxModelLen);
+        Assert.Equal(Baseline.MemoryBudgetGiB, saved.MemoryBudgetGiB);
+        Assert.Empty(cluster.Restarts);
+        Assert.Contains(ctx.Services.GetRequiredService<Toasts>().Entries,
+            t => t.Outcome.Text == "Saved MTP × 1. Qwen keeps its current settings until it restarts.");
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=candidate-current-1]")), TimeSpan.FromSeconds(5));
+    }
+
+    [Fact]
+    public async Task ClickingApply_ThenCancel_SavesNothing_AndRestartsNothing()
+    {
+        var run = MakeRun("run-3", MakeCandidate(0, CandidateOutcome.Accepted, Baseline), MakeCandidate(1, CandidateOutcome.Accepted, Tuned));
+        var (ctx, registry, cluster, _) = MakeContext(Baseline, run);
         using var _ = ctx;
         var cut = RenderReady(ctx, "qwen");
 
         cut.ClickAt("[data-testid=candidate-apply-1]");
+        cut.WaitForAssertion(() => Assert.Equal("true", cut.Find("[data-testid=apply-dialog]").GetAttribute("data-open")), TimeSpan.FromSeconds(5));
+        cut.ClickAt("[data-testid=apply-dialog-cancel]");
 
-        // The click's handler does real async file I/O (the store lookup and registry upsert), so wait for
-        // it to settle rather than reading the registry immediately after the synchronous Click() returns.
-        cut.WaitForAssertion(() => Assert.Equal("true", cut.Find("[data-testid=apply-dialog]").GetAttribute("data-open")));
-
-        var saved = await registry.GetAsync("qwen", Xunit.TestContext.Current.CancellationToken);
-        Assert.Equal(new SpeculativeDecoding("mtp", 2), saved!.Speculative);
-        Assert.Equal(Baseline.MaxModelLen, saved.MaxModelLen);
-        Assert.Equal(Baseline.MemoryBudgetGiB, saved.MemoryBudgetGiB);
-        var items = cut.FindAll("[data-testid=apply-changes] tbody tr").Select(tr => tr.TextContent).ToList();
-        Assert.Contains(items, i => i.Contains("Speculative", StringComparison.Ordinal));
+        cut.WaitForAssertion(() => Assert.Equal("false", cut.Find("[data-testid=apply-dialog]").GetAttribute("data-open")), TimeSpan.FromSeconds(5));
+        Assert.Null((await registry.GetAsync("qwen", Xunit.TestContext.Current.CancellationToken))!.Speculative);
+        Assert.Empty(cluster.Restarts);
+        Assert.Empty(ctx.Services.GetRequiredService<Toasts>().Entries);
     }
 
     [Fact]
-    public void GoalSelector_IsARadioGroup_DescribedByTheGoalText()
+    public async Task ApplyOnAStoppedModel_AsksOnce_WithOneSave_AndSaysItAppliesAtTheNextStart()
+    {
+        var run = MakeRun("run-3", MakeCandidate(0, CandidateOutcome.Accepted, Baseline), MakeCandidate(1, CandidateOutcome.Accepted, Tuned));
+        var (ctx, registry, cluster, _) = MakeContext(Baseline, run);
+        using var _ = ctx;
+        await cluster.StopAsync("qwen", Xunit.TestContext.Current.CancellationToken);
+        var cut = RenderReady(ctx, "qwen");
+
+        cut.ClickAt("[data-testid=candidate-apply-1]");
+        cut.WaitForAssertion(() => Assert.Equal("Save settings", cut.Find("[data-testid=apply-dialog-confirm]").TextContent.Trim()), TimeSpan.FromSeconds(5));
+        Assert.Empty(cut.FindAll("[data-testid=apply-dialog-save-only]"));
+        cut.ClickAt("[data-testid=apply-dialog-confirm]");
+
+        cut.WaitForAssertion(() => Assert.Equal("false", cut.Find("[data-testid=apply-dialog]").GetAttribute("data-open")), TimeSpan.FromSeconds(5));
+        Assert.Equal(new SpeculativeDecoding("mtp", 2), (await registry.GetAsync("qwen", Xunit.TestContext.Current.CancellationToken))!.Speculative);
+        Assert.Empty(cluster.Restarts);
+        Assert.Contains(ctx.Services.GetRequiredService<Toasts>().Entries, t => t.Outcome.Text == "Saved MTP × 1. It applies the next time Qwen starts.");
+    }
+
+    [Fact]
+    public void GoalSelector_IsASelect_DescribedByTheGoalText_AndThePlanShowsItsScoring()
     {
         var run = MakeRun("run-1", MakeCandidate(0, CandidateOutcome.Accepted, Baseline));
         var (ctx, _, _, _) = MakeContext(Baseline, run);
         using var _ = ctx;
         var cut = RenderReady(ctx, "qwen");
 
-        var group = cut.Find("[data-testid=goal-selector]");
-        Assert.Equal("radiogroup", group.GetAttribute("role"));
-        Assert.Equal("goal-description", group.GetAttribute("aria-describedby"));
+        var select = cut.Find("[data-testid=goal-selector]");
+        Assert.Equal("SELECT", select.TagName);
+        Assert.Equal("goal-description", select.GetAttribute("aria-describedby"));
+        Assert.Equal("tune", select.GetAttribute("data-tip")); // the one-time tip's host (tour.js)
         // The goals are the four generation workload presets (R2-5) for a chat model.
-        Assert.Equal(4, group.QuerySelectorAll("input[type=radio][name=tuning-goal]").Length);
-        Assert.True(cut.Find("[data-testid=goal-InteractiveChat]").HasAttribute("checked"));
+        Assert.Equal(4, select.QuerySelectorAll("option").Length);
+        Assert.True(cut.Find("[data-testid=goal-InteractiveChat]").HasAttribute("selected"));
         Assert.Contains("One person chatting", cut.Find("[data-testid=goal-description]").TextContent, StringComparison.Ordinal);
 
-        cut.ChangeAt("[data-testid=goal-AgentsTools]", true);
+        cut.ChangeAt("[data-testid=goal-selector]", "AgentsTools");
+        Part(cut, "plan");
 
         cut.WaitForAssertion(() =>
         {
-            Assert.True(cut.Find("[data-testid=goal-AgentsTools]").HasAttribute("checked"));
+            Assert.True(cut.Find("[data-testid=goal-AgentsTools]").HasAttribute("selected"));
             Assert.Contains("tool calls", cut.Find("[data-testid=goal-description]").TextContent, StringComparison.Ordinal);
             Assert.Contains("shared-prefix TTFT", cut.Find("[data-testid=goal-scoring]").TextContent, StringComparison.Ordinal);
             Assert.Contains("tool calls 100 % valid", cut.Find("[data-testid=goal-scoring]").TextContent, StringComparison.Ordinal);
-        });
+        }, TimeSpan.FromSeconds(5));
         Assert.Equal("tune", cut.Find("[data-testid=start-tuning]").GetAttribute("data-shortcut"));
     }
 
     [Fact]
-    public void CandidateTable_HeadersExplainTheColumns_AndALegendFollows()
+    public void CandidateTable_PutsTheUnitUnderEachColumnName_EveryFigureHasAColumn_AndALegendFollows()
     {
         var run = MakeRun("run-1", MakeCandidate(0, CandidateOutcome.Accepted, Baseline));
         var (ctx, _, _, _) = MakeContext(Baseline, run);
         using var _ = ctx;
         var cut = RenderReady(ctx, "qwen");
 
-        foreach (string key in new[] { "settings", "n1", "n16", "ttft95", "answers", "score" })
-        {
-            Assert.NotNull(cut.Find($"[data-testid=colhelp-tune-run-1-{key}]"));
-        }
-
+        // MB-02, changes.md 4.5: first token p95 and Answers are columns at every width; units sit under the names.
+        Assert.Equal(["Candidatewhat it varies", "1 clienttok/s", "16 clientstotal tok/s", "First tokenp95 s, N = 16", "Answerscorrect", "Score× baseline", "Outcome", "Apply"],
+            cut.FindAll("[data-testid=tune-results] thead th").Select(th => th.TextContent).ToArray());
         Assert.Contains("N = concurrent streaming requests", cut.Find("[data-testid=tune-legend]").TextContent, StringComparison.Ordinal);
+        Assert.Contains("× baseline on the goal's weights", cut.Find("[data-testid=tune-legend]").TextContent, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void LongFailureReasons_ShowOneLineInline_AndTheFullOutputBehindDetails()
+    public void FailureReasons_AreAFewWordsInResult_TheCauseInScoresAndNotes_AndTheFullOutputBehindDetails()
     {
         const string raw = "Traceback (most recent call last):\n  File \"vllm/engine.py\", line 12\nRuntimeError: CUDA error: out of memory";
         var failed = MakeCandidate(1, CandidateOutcome.Failed, Baseline with { MaxNumSeqs = 8 }) with { Reason = raw };
@@ -324,8 +392,12 @@ public sealed class ModelTuneApplyTests : IDisposable
         using var _ = ctx;
         var cut = RenderReady(ctx, "qwen");
 
+        Assert.Equal("RuntimeError: CUDA error: out of memory", cut.Find("[data-testid=candidate-brief-1]").TextContent);
+        Assert.Contains("c-bad", cut.Find("[data-testid=candidate-1]").ClassName, StringComparison.Ordinal);
+
+        Part(cut, "notes");
         var reason = cut.Find("[data-testid=candidate-reason-1]");
-        Assert.Equal("RuntimeError: CUDA error: out of memory", reason.QuerySelector(".outcome-reason-summary")!.TextContent);
+        Assert.Equal("RuntimeError: CUDA error: out of memory", cut.Find("[data-testid=candidate-reason-summary-1]").TextContent);
         Assert.Equal("Full output", reason.QuerySelector("details summary")!.TextContent);
         Assert.Contains("Traceback", reason.QuerySelector("details pre")!.TextContent, StringComparison.Ordinal);
 
@@ -334,6 +406,19 @@ public sealed class ModelTuneApplyTests : IDisposable
         Assert.Null(shortReason.QuerySelector("details"));
         Assert.Contains("below the baseline", shortReason.TextContent, StringComparison.Ordinal);
     }
+
+    [Theory]
+    [InlineData("did not clear the guardrail", "did not clear the guardrail")]
+    [InlineData("Tool-call check failed: No tool call; replied: this is a fake answer from the runtime", "Tool-call check failed: No tool call")]
+    [InlineData("A reason that runs on for longer than sixty characters without any break at all here", "A reason that runs on for longer than sixty characters with…")]
+    public void Brief_KeepsTheFirstClause_AtMostSixtyCharacters(string reason, string expected) =>
+        Assert.Equal(expected, ModelTune.Brief(reason));
+
+    [Theory]
+    [InlineData("Decode up to 8 requests together. Tradeoff: a middle ground.", "Decode up to 8 requests together.")]
+    [InlineData("Measure the saved settings as the reference.", "Measure the saved settings as the reference.")]
+    public void WithoutTradeoff_LeavesTheTradeoffToTheStepsRow(string description, string expected) =>
+        Assert.Equal(expected, ModelTune.WithoutTradeoff(description));
 
     [Theory]
     [InlineData("did not clear the guardrail", "did not clear the guardrail")]
@@ -356,9 +441,10 @@ public sealed class ModelTuneApplyTests : IDisposable
 
         var nav = ctx.Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>();
         var cut = RenderReady(ctx, "qwen");
+        Part(cut, "history");
 
-        Assert.Equal(25, cut.FindAll("[data-testid=tune-history] tbody tr").Count);
-        Assert.Equal("1–25 of 30 runs", cut.Find("[data-testid=tune-history-pager-range]").TextContent);
+        Assert.Equal(6, cut.FindAll("[data-testid=tune-history] tbody tr").Count);
+        Assert.Equal("1–6 of 30 runs", cut.Find("[data-testid=tune-history-pager-range]").TextContent);
 
         cut.ClickAt("[data-testid=tune-history-pager-next]");
         cut.WaitForAssertion(() => Assert.Contains("runs-page=2", nav.Uri, StringComparison.Ordinal), TimeSpan.FromSeconds(5));
@@ -376,11 +462,11 @@ public sealed class ModelTuneApplyTests : IDisposable
 
         var cut = RenderReady(ctx, "qwen");
 
-        Assert.Equal(25, cut.FindAll("[data-testid=tune-results] tbody tr").Count);
-        Assert.Equal("1–25 of 30 candidates", cut.Find("[data-testid=tune-results-pager-range]").TextContent);
-        cut.ClickAt("[data-testid=tune-results-pager-page-2]");
-        cut.WaitForAssertion(() => Assert.Equal(5, cut.FindAll("[data-testid=tune-results] tbody tr").Count), TimeSpan.FromSeconds(5));
-        Assert.NotNull(cut.Find("[data-testid=candidate-29]"));
+        Assert.Equal(6, cut.FindAll("[data-testid=tune-results] tbody tr").Count);
+        Assert.Equal("1–6 of 30 candidates", cut.Find("[data-testid=tune-results-pager-range]").TextContent);
+        cut.ClickAt("[data-testid=tune-results-pager-next]");
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=candidate-6]")), TimeSpan.FromSeconds(5));
+        Assert.Equal(6, cut.FindAll("[data-testid=tune-results] tbody tr").Count);
     }
 
     // ------------------------------------------------------------ search presets and descriptions (D1/D2)
@@ -392,9 +478,10 @@ public sealed class ModelTuneApplyTests : IDisposable
         var (ctx, _, _, _) = MakeContext(Baseline, run);
         using var _ = ctx;
         var cut = RenderReady(ctx, "qwen");
+        Part(cut, "plan");
 
         cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=tune-plan]")), TimeSpan.FromSeconds(5));
-        Assert.True(cut.Find("[data-testid=search-Quick]").HasAttribute("checked"));
+        Assert.True(Pressed(cut, "Quick"));
         Assert.True(cut.Find("[data-testid=step-MaxNumSeqs]").HasAttribute("checked"));
         Assert.True(cut.Find("[data-testid=step-SpeculativeDecoding]").HasAttribute("checked"));
         Assert.False(cut.Find("[data-testid=step-KvCacheDtype]").HasAttribute("checked"));
@@ -404,17 +491,17 @@ public sealed class ModelTuneApplyTests : IDisposable
         Assert.Contains("reference", cut.Find("[data-testid=preview-candidate-0]").TextContent, StringComparison.Ordinal);
         Assert.Contains("Decode up to", cut.Find("[data-testid=tune-candidate-list]").TextContent, StringComparison.Ordinal);
 
-        cut.ChangeAt("[data-testid=search-Full]", true);
+        cut.ClickAt("[data-testid=search-Full]");
 
         cut.WaitForAssertion(() =>
         {
-            Assert.True(cut.Find("[data-testid=search-Full]").HasAttribute("checked"));
+            Assert.True(Pressed(cut, "Full"));
             Assert.All(SearchPlanner.Full, d => Assert.True(cut.Find($"[data-testid=step-{d}]").HasAttribute("checked"), d.ToString()));
             Assert.Contains("every phase", cut.Find("[data-testid=search-description]").TextContent, StringComparison.Ordinal);
         }, TimeSpan.FromSeconds(5));
 
         cut.ChangeAt("[data-testid=step-AsyncScheduling]", false);
-        cut.WaitForAssertion(() => Assert.True(cut.Find("[data-testid=search-Custom]").HasAttribute("checked")), TimeSpan.FromSeconds(5));
+        cut.WaitForAssertion(() => Assert.True(Pressed(cut, "Custom")), TimeSpan.FromSeconds(5));
     }
 
     [Fact]
@@ -424,45 +511,46 @@ public sealed class ModelTuneApplyTests : IDisposable
         var (ctx, _, _, _) = MakeContext(Baseline, run);
         using var _ = ctx;
         var cut = RenderReady(ctx, "qwen");
+        Part(cut, "plan");
         cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=tune-plan]")), TimeSpan.FromSeconds(5));
-        string quickCount = cut.Find("[data-testid=tune-candidates] .num").TextContent;
+        string quickCount = cut.Find("[data-testid=tune-candidates] .c-num").TextContent;
         var quickTicks = SearchPlanner.Full.Where(d => cut.Find($"[data-testid=step-{d}]").HasAttribute("checked")).ToList();
 
         Assert.False(cut.Find("[data-testid=search-Custom]").HasAttribute("disabled"));
-        cut.ChangeAt("[data-testid=search-Custom]", true);
+        cut.ClickAt("[data-testid=search-Custom]");
 
         cut.WaitForAssertion(() =>
         {
-            Assert.True(cut.Find("[data-testid=search-Custom]").HasAttribute("checked"));
-            Assert.False(cut.Find("[data-testid=search-Quick]").HasAttribute("checked"));
+            Assert.True(Pressed(cut, "Custom"));
+            Assert.False(Pressed(cut, "Quick"));
             Assert.StartsWith("Custom:", cut.Find("[data-testid=search-description]").TextContent, StringComparison.Ordinal);
         }, TimeSpan.FromSeconds(5));
         // The ticks are kept, and stay editable.
         Assert.Equal(quickTicks, SearchPlanner.Full.Where(d => cut.Find($"[data-testid=step-{d}]").HasAttribute("checked")).ToList());
         Assert.All(SearchPlanner.Full, d => Assert.False(cut.Find($"[data-testid=step-{d}]").HasAttribute("disabled")));
-        Assert.Equal(quickCount, cut.Find("[data-testid=tune-candidates] .num").TextContent);
+        Assert.Equal(quickCount, cut.Find("[data-testid=tune-candidates] .c-num").TextContent);
 
         // Adding a step updates the candidate count, and the plan stays Custom.
         cut.ChangeAt("[data-testid=step-MaxNumBatchedTokens]", true);
         cut.WaitForAssertion(() =>
         {
             Assert.True(cut.Find("[data-testid=step-MaxNumBatchedTokens]").HasAttribute("checked"));
-            Assert.NotEqual(quickCount, cut.Find("[data-testid=tune-candidates] .num").TextContent);
-            Assert.True(cut.Find("[data-testid=search-Custom]").HasAttribute("checked"));
+            Assert.NotEqual(quickCount, cut.Find("[data-testid=tune-candidates] .c-num").TextContent);
+            Assert.True(Pressed(cut, "Custom"));
         }, TimeSpan.FromSeconds(5));
 
         // Unticking it again matches Quick's steps, but a hand-made plan stays Custom.
         cut.ChangeAt("[data-testid=step-MaxNumBatchedTokens]", false);
         cut.WaitForAssertion(() =>
         {
-            Assert.Equal(quickCount, cut.Find("[data-testid=tune-candidates] .num").TextContent);
-            Assert.True(cut.Find("[data-testid=search-Custom]").HasAttribute("checked"));
+            Assert.Equal(quickCount, cut.Find("[data-testid=tune-candidates] .c-num").TextContent);
+            Assert.True(Pressed(cut, "Custom"));
         }, TimeSpan.FromSeconds(5));
 
         // Choosing Quick again resets to its preset.
-        cut.ChangeAt("[data-testid=search-Quick]", true);
-        cut.WaitForAssertion(() => Assert.True(cut.Find("[data-testid=search-Quick]").HasAttribute("checked")), TimeSpan.FromSeconds(5));
-        Assert.False(cut.Find("[data-testid=search-Custom]").HasAttribute("checked"));
+        cut.ClickAt("[data-testid=search-Quick]");
+        cut.WaitForAssertion(() => Assert.True(Pressed(cut, "Quick")), TimeSpan.FromSeconds(5));
+        Assert.False(Pressed(cut, "Custom"));
     }
 
     [Fact]
@@ -472,13 +560,14 @@ public sealed class ModelTuneApplyTests : IDisposable
         var (ctx, _, _, _) = MakeContext(Baseline, run);
         using var _ = ctx;
         var cut = RenderReady(ctx, "qwen");
-        cut.WaitForAssertion(() => Assert.True(cut.Find("[data-testid=search-Quick]").HasAttribute("checked")), TimeSpan.FromSeconds(5));
+        Part(cut, "plan");
+        cut.WaitForAssertion(() => Assert.True(Pressed(cut, "Quick")), TimeSpan.FromSeconds(5));
 
         cut.ChangeAt("[data-testid=step-KvCacheDtype]", true);
 
         cut.WaitForAssertion(() =>
         {
-            Assert.True(cut.Find("[data-testid=search-Custom]").HasAttribute("checked"));
+            Assert.True(Pressed(cut, "Custom"));
             Assert.True(cut.Find("[data-testid=step-KvCacheDtype]").HasAttribute("checked"));
             Assert.True(cut.Find("[data-testid=step-MaxNumSeqs]").HasAttribute("checked"));
         }, TimeSpan.FromSeconds(5));
@@ -498,6 +587,7 @@ public sealed class ModelTuneApplyTests : IDisposable
         var (ctx, _, _, _) = MakeContext(Baseline, run);
         using var _ = ctx;
         var cut = RenderReady(ctx, "qwen");
+        Part(cut, "notes");
 
         Assert.Contains("draft 2 tokens", cut.Find("[data-testid=candidate-desc-1]").TextContent, StringComparison.Ordinal);
         Assert.Equal("MTP × 2 · graphs FULL_AND_PIECEWISE · seqs 16", cut.Find("[data-testid=candidate-effective-1]").TextContent);
@@ -520,28 +610,28 @@ public sealed class ModelTuneApplyTests : IDisposable
     }
 
     [Fact]
-    public void Intro_LeadsWithGoalCostAndStart_SearchAndPhasesWaitUnderCustomize()
+    public void ThePlanIsOnThePage_BeforeAnythingStarts_AndNothingIsCollapsed()
     {
         var run = MakeRun("run-1", MakeCandidate(0, CandidateOutcome.Accepted, Baseline));
         var (ctx, _, _, _) = MakeContext(Baseline, run);
         using var _ = ctx;
         var cut = RenderReady(ctx, "qwen");
 
-        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=tune-cost-value]")), TimeSpan.FromSeconds(5));
-        string markup = cut.Markup;
-        int goal = markup.IndexOf("data-testid=\"goal-selector\"", StringComparison.Ordinal);
-        int cost = markup.IndexOf("data-testid=\"tune-cost-value\"", StringComparison.Ordinal);
-        int start = markup.IndexOf("data-testid=\"start-tuning\"", StringComparison.Ordinal);
-        int search = markup.IndexOf("data-testid=\"search-selector\"", StringComparison.Ordinal);
-        Assert.True(goal < cost && cost < start && start < search, "goal, then cost, then Start, then the search options");
+        // BT-03, changes.md 4.7: the form states the plan, the candidates and the time, in view.
+        var form = cut.Find("[data-testid=tune-start]");
+        Assert.Empty(form.QuerySelectorAll("details"));
+        Assert.StartsWith("baseline, then 2 of", cut.Find("[data-testid=tune-plan-summary]").TextContent.Trim(), StringComparison.Ordinal);
+        Assert.Contains("if the baseline stays best", cut.Find("[data-testid=tune-candidates]").TextContent, StringComparison.Ordinal);
         Assert.StartsWith("about", cut.Find("[data-testid=tune-cost-value]").TextContent, StringComparison.Ordinal);
+        Assert.Equal("measured on the running model, no restart", cut.Find("[data-testid=tune-baseline]").TextContent.Trim());
+        Assert.Equal("dialog", cut.Find("[data-testid=start-tuning]").GetAttribute("aria-haspopup"));
 
-        // Search mode and the phase checkboxes live in a closed native disclosure.
-        var customize = cut.Find("details[data-testid=tune-customize]");
-        Assert.False(customize.HasAttribute("open"));
-        Assert.NotNull(customize.QuerySelector("[data-testid=search-selector]"));
-        Assert.NotNull(customize.QuerySelector("[data-testid=tune-plan]"));
-        Assert.Null(customize.QuerySelector("[data-testid=start-tuning]"));
+        // The Plan part lists every step and the candidates in order, with no disclosure; its count is the candidates.
+        Part(cut, "plan");
+        Assert.Empty(cut.Find("[data-testid=tune-part-plan]").QuerySelectorAll("details"));
+        Assert.NotNull(cut.Find("[data-testid=plan-baseline]"));
+        Assert.Equal(cut.FindAll("[data-testid^=preview-candidate-]").Count.ToString(CultureInfo.InvariantCulture),
+            cut.Find("[data-testid=tune-parts-tab-plan-count]").TextContent);
     }
 
     [Fact]
@@ -551,21 +641,21 @@ public sealed class ModelTuneApplyTests : IDisposable
         var (ctx, _, _, _) = MakeContext(Baseline, run);
         using var _ = ctx;
         var cut = RenderReady(ctx, "qwen");
+        Part(cut, "plan");
         cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=tune-plan]")), TimeSpan.FromSeconds(5));
 
         // "KV cache × prefix caching" heads its own row, ahead of the two dimensions it ticks, not under one of them.
-        var combined = cut.FindAll("[data-testid=tune-plan] li.plan-step--multi");
+        var combined = cut.FindAll("[data-testid=tune-plan] tr.c-tu-multi");
         Assert.NotEmpty(combined);
         foreach (var row in combined)
         {
-            var first = row.FirstElementChild!;
-            Assert.Contains("plan-step-title", first.ClassName, StringComparison.Ordinal);
-            Assert.Contains("×", first.TextContent, StringComparison.Ordinal);
-            Assert.Null(first.Closest("label"));
-            Assert.Equal(2, row.QuerySelectorAll(".plan-step-checks input[type=checkbox]").Length);
+            var title = row.QuerySelector(".c-tu-title")!;
+            Assert.Contains("×", title.TextContent, StringComparison.Ordinal);
+            Assert.Null(title.Closest("label"));
+            Assert.Equal(2, row.QuerySelectorAll("label input[type=checkbox]").Length);
         }
 
-        // A phase's line is printed once, on the phase heading: no step under it repeats it.
+        // A phase's line is printed once, on the phase row: no step under it repeats it.
         foreach (string phase in TuningDescriptions.Phases)
         {
             string text = TuningDescriptions.Phase(phase).Text;

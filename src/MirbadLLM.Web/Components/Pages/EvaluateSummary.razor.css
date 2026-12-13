@@ -1,0 +1,42 @@
+/* Evaluate › Summary (option C's "evaluate"): layout only. Colours, type, radius and shadow come from c.css. */
+
+/* "Needs you": icon, the condition with its reason under it, and its one action. */
+.c-ev-need {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: 18px minmax(0, 1fr) max-content;
+    gap: 8px;
+    align-items: start;
+}
+
+.c-ev-need > li {
+    display: contents;
+}
+
+.c-ev-act {
+    align-self: center;
+}
+
+.c-ev-why {
+    display: block;
+}
+
+/* Fixed shares for the wide columns of the model table, top-aligned cells. */
+.c-ev-model {
+    width: 14%;
+}
+
+.c-ev-bench,
+.c-ev-tune {
+    width: 15%;
+}
+
+.c-ev-job {
+    width: 17%;
+}
+
+.c-ev-table td {
+    vertical-align: top;
+}

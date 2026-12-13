@@ -117,7 +117,7 @@ public sealed partial class ShellMarkupTests
 
         var goals = bar.QuerySelectorAll("nav.c-goals a");
         Assert.Equal(["Overview", "Serve", "Evaluate", "Operate", "Access"], goals.Select(a => a.QuerySelector(".c-lbl")!.TextContent));
-        Assert.Equal(["", "models", "jobs", "nodes", "access"], goals.Select(a => a.GetAttribute("href")));
+        Assert.Equal(["", "models", "evaluate", "nodes", "access"], goals.Select(a => a.GetAttribute("href")));
         Assert.Equal(["Overview"], bar.QuerySelectorAll("nav.c-goals a[aria-current=page] .c-lbl").Select(l => l.TextContent));
         Assert.Equal("goals", bar.QuerySelector("nav.c-goals")!.GetAttribute("data-tour"));
         Assert.Equal(["Fleet now"], doc.QuerySelectorAll("nav.c-subnav a[aria-current=page]").Select(a => a.TextContent.Trim()));
@@ -154,7 +154,6 @@ public sealed partial class ShellMarkupTests
     }
 
     [Theory]
-    [InlineData("/benchmark-jobs", "Evaluate", "Run a suite", "Evaluate / Run a suite")]
     [InlineData("/services", "Operate", "Services", "Operate / Services")]
     [InlineData("/backup?tab=restore", "Operate", "Restore", "Operate / Restore")]
     [InlineData("/access/keys", "Access", "API keys", "Access / API keys")]
@@ -206,6 +205,41 @@ public sealed partial class ShellMarkupTests
         var main = doc.QuerySelector("main#main")!;
         Assert.Null(main.QuerySelector(".c-oldframe"));
         Assert.Contains("c-ui", main.QuerySelector(":scope > .c-page")!.ClassList);
+    }
+
+    [Fact]
+    public async Task RunASuite_IsRebuilt_KeepsItsPlaceUnderEvaluate_AndLeavesTheOldFrame()
+    {
+        using var doc = await GetAsync("/benchmark-jobs", TestContext.Current.CancellationToken);
+
+        AssertPlace(doc, "Evaluate", "Run a suite", "Evaluate / Run a suite");
+        var main = doc.QuerySelector("main#main")!;
+        Assert.Null(main.QuerySelector(".c-oldframe"));
+        Assert.Contains("c-ui", main.QuerySelector(":scope > .c-page")!.ClassList);
+    }
+
+    [Fact]
+    public async Task TheEvidenceBoard_IsRebuilt_KeepsItsPlaceUnderEvaluate_AndLeavesTheOldFrame()
+    {
+        using var doc = await GetAsync("/jobs", TestContext.Current.CancellationToken);
+
+        AssertPlace(doc, "Evaluate", "Evidence Board", "Evaluate / Evidence Board");
+        var main = doc.QuerySelector("main#main")!;
+        Assert.Null(main.QuerySelector(".c-oldframe"));
+        Assert.Contains("c-ui", main.QuerySelector(":scope > .c-page")!.ClassList);
+    }
+
+    [Fact]
+    public async Task TheSummary_IsRebuilt_IsEvaluatesFirstPage_AndEvaluatesLinkOpensIt()
+    {
+        using var doc = await GetAsync("/evaluate", TestContext.Current.CancellationToken);
+
+        AssertPlace(doc, "Evaluate", "Summary", "Evaluate / Summary");
+        var main = doc.QuerySelector("main#main")!;
+        Assert.Null(main.QuerySelector(".c-oldframe"));
+        Assert.Contains("c-ui", main.QuerySelector(":scope > .c-page")!.ClassList);
+        Assert.Equal("Summary", doc.QuerySelector("nav.c-subnav a")!.TextContent.Trim());
+        Assert.Equal("evaluate", doc.QuerySelectorAll("nav.c-goals a").Single(a => a.TextContent.Contains("Evaluate", StringComparison.Ordinal)).GetAttribute("href"));
     }
 
     [Fact]

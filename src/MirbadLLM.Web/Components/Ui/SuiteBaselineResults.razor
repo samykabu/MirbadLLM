@@ -1,41 +1,108 @@
+@using System.Globalization
 @using MirbadLLM.Orchestration.Benchmarking
-<section class="panel bench-panel" aria-label="Technical baseline">
-    <h2>Technical baseline</h2>
-    @foreach (var group in Jobs.Where(g => g.Job?.Plan.IncludeBaseline == true))
-    {
-        var job = group.Job!;
-        <h3>@UiFormat.RunTime(job.StartedAt)</h3>
-        @foreach (var model in group.Models)
-        {
-            @foreach (var window in job.Plan.Windows.Distinct())
-            {
-                var measured = job.Baselines?.FirstOrDefault(b => b.ModelId == model.ModelId && b.Window == window);
-                <h4>@model.ServedName · @window.ToString("N0") context</h4>
-                @if (measured?.Result is { } result)
-                {
-                    <table class="table"><thead><tr><th>Clients</th><th>Per-stream tok/s</th><th>Aggregate tok/s</th><th>First token p50 (s)</th><th>Errors</th></tr></thead>
-                    <tbody>@foreach (var level in result.Levels)
+@* The Baseline tab of a job (changes.md 4.17): the technical baseline, the model benchmark run once per deployment and
+   window, as one table with a block per deployment and window and its state (Done, Failed with the error, Pending
+   while the job runs, "No measurement recorded" after it). The prompt-cache trials of the selected block are the card
+   beside it, open, with the same five columns as before. A compared job's blocks name their job. *@
+@{
+    var blocks = Blocks.ToList();
+    var selected = blocks.ElementAtOrDefault(_selected) ?? blocks.FirstOrDefault();
+}
+<GridRow Fill="true">
+    <Card Span="7" Title="Technical baseline" Label="Technical baseline per deployment and window" Table="true" TestId="baseline"
+          Note="@($"the model benchmark, once per window · {blocks.Count(b => b.Measured?.Result is not null)} of {blocks.Count} measured")">
+        <ChildContent>
+            <div class="c-bl-scroll" tabindex="0" role="region" aria-label="Baseline table">
+            <table class="c-tbl" aria-label="Baseline throughput per deployment, context window and client count">
+                <thead><tr><th>Deployment · window</th><th class="c-r">Clients</th><th class="c-r">Per stream<small>tok/s</small></th><th class="c-r">Total<small>tok/s</small></th><th class="c-r">First token<small>p50 s</small></th><th class="c-r">Errors</th></tr></thead>
+                <tbody>
+                    @for (int i = 0; i < blocks.Count; i++)
                     {
-                        <tr><td>@level.Concurrency</td><td>@level.PerRequestTokS.ToString("0.##")</td><td>@level.AggregateTokS.ToString("0.##")</td><td>@level.TtftP50.ToString("0.###")</td><td>@level.Errors</td></tr>
-                    }</tbody></table>
-                    @if (result.PrefillSweep is { } sweep)
-                    {
-                        <details><summary>Prompt-cache trials</summary>
-                        <table class="table"><thead><tr><th>Input tokens</th><th>First request TTFT (s)</th><th>Repeat TTFT (s)</th><th>First / repeat cached tokens</th><th>Trial status</th></tr></thead>
-                        <tbody>@foreach (var point in sweep.Points)
-                        {
-                            @foreach (var pair in point.Pairs)
+                        var block = blocks[i];
+                        int index = i;
+                        bool on = block == selected;
+                        var state = StateOf(block);
+                        var levels = block.Measured?.Result?.Levels ?? [];
+                        <tr class="@(on ? "c-sel" : null)" data-testid="baseline-row">
+                            <td rowspan="@Math.Max(1, levels.Count)">
+                                <button type="button" class="c-btn c-btn--ghost c-btn--sm" aria-pressed="@(on ? "true" : "false")" @onclick="() => _selected = index">@block.Model.ServedName · @JobWords.Tokens(block.Window)</button>
+                                <span class="c-sub"><StateBadge Text="@state.Word" Tone="@state.Tone" Icon="@state.Icon" />@(Jobs.Count > 1 ? $" {UiFormat.RunTime(block.Group.StartedAt)}" : "")</span>
+                            </td>
+                            @if (levels.Count == 0)
                             {
-                                <tr><td>@(pair.PromptTokens?.ToString() ?? "—")</td><td>@(pair.ColdTtftSeconds?.ToString("0.###") ?? "—")</td><td>@(pair.WarmTtftSeconds?.ToString("0.###") ?? "—")</td><td>@(pair.ColdCachedTokens?.ToString() ?? "—") / @(pair.WarmCachedTokens?.ToString() ?? "—")</td><td>@(pair.Error ?? "Completed")</td></tr>
+                                <td class="c-r" colspan="5"><span class="c-muted">@(block.Measured?.Error ?? (state.Word == "Pending" ? "no measurement yet" : "No measurement recorded"))</span></td>
                             }
-                        }</tbody></table></details>
+                            else
+                            {
+                                @LevelCells(levels[0])
+                            }
+                        </tr>
+                        @foreach (var level in levels.Skip(1))
+                        {
+                            <tr class="@(on ? "c-sel" : null)">@LevelCells(level)</tr>
+                        }
                     }
-                }
-                else { <p>@(measured?.Error ?? (group.State == JobOutcomeState.Running ? "Pending" : "No measurement recorded"))</p> }
+                </tbody>
+            </table>
+            </div>
+        </ChildContent>
+        <Footer>A baseline that failed shows its error in the row; one that ended without figures reads "No measurement recorded".</Footer>
+    </Card>
+    <Card Span="5" Title="Prompt-cache trials" Label="Prompt-cache trials" Table="@(selected?.Measured?.Result?.PrefillSweep is not null)" TestId="baseline-cache"
+          Note="@(selected is null ? "" : $"{selected.Model.ServedName} · {JobWords.Tokens(selected.Window)}")">
+        <ChildContent>
+            @if (selected?.Measured?.Result?.PrefillSweep is { } sweep)
+            {
+                <table class="c-tbl" aria-label="@($"Prefix-cache sweep of {selected.Model.ServedName} at {JobWords.Tokens(selected.Window)}")">
+                    <thead><tr><th class="c-r">Input<small>tokens</small></th><th class="c-r">First request<small>first token s</small></th><th class="c-r">Repeat<small>first token s</small></th><th class="c-r">Cached<small>first · repeat</small></th><th>Status</th></tr></thead>
+                    <tbody>
+                        @foreach (var pair in sweep.Points.SelectMany(p => p.Pairs))
+                        {
+                            <tr>
+                                <td class="c-r">@(pair.PromptTokens?.ToString("N0", CultureInfo.InvariantCulture) ?? "—")</td>
+                                <td class="c-r">@(pair.ColdTtftSeconds?.ToString("0.###", CultureInfo.InvariantCulture) ?? "—")</td>
+                                <td class="c-r">@(pair.WarmTtftSeconds?.ToString("0.###", CultureInfo.InvariantCulture) ?? "—")</td>
+                                <td class="c-r">@(pair.ColdCachedTokens?.ToString("N0", CultureInfo.InvariantCulture) ?? "—") · @(pair.WarmCachedTokens?.ToString("N0", CultureInfo.InvariantCulture) ?? "—")</td>
+                                <td>@if (pair.Error is { } error) { <StateBadge Text="Failed" Tone="Tone.Failed" Icon="state-failed" /><span class="c-sub">@error</span> } else { <StateBadge Text="Done" Tone="Tone.Ready" Icon="state-ready" /> }</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
             }
-        }
-    }
-</section>
+            else
+            {
+                <p class="c-small c-muted">No prompt-cache trials for this measurement.</p>
+            }
+        </ChildContent>
+        <Footer>Repeat: the same prompt sent again, so the prefix cache can answer. The selected row on the left chooses the sweep shown.</Footer>
+    </Card>
+</GridRow>
 @code {
+    /// <summary>This job and, when compared, the other one; only jobs that include a baseline are read.</summary>
     [Parameter, EditorRequired] public IReadOnlyList<JobGroup> Jobs { get; set; } = [];
+
+    private int _selected;
+
+    private sealed record Block(JobGroup Group, ModelGroup Model, int Window, ScenarioBaseline? Measured);
+
+    private IEnumerable<Block> Blocks =>
+        from g in Jobs.Where(g => g.Job?.Plan.IncludeBaseline == true)
+        from m in g.Models
+        from w in g.Job!.Plan.Windows.Distinct()
+        select new Block(g, m, w, g.Job!.Baselines?.FirstOrDefault(b => b.ModelId == m.ModelId && b.Window == w));
+
+    private static StateWord StateOf(Block block) =>
+        block.Measured?.Result is not null ? new("Done", Tone.Ready, "state-ready")
+        : block.Measured?.Error is not null ? new("Failed", Tone.Failed, "state-failed")
+        : block.Group.State == JobOutcomeState.Running ? new("Pending", Tone.Idle, "clock")
+        : new("Not measured", Tone.Idle, "state-stopped");
+
+    private static RenderFragment LevelCells(LevelResult level) => __builder =>
+    {
+        <td class="c-r">@level.Concurrency</td>
+        <td class="c-r">@level.PerRequestTokS.ToString("0.##", CultureInfo.InvariantCulture)</td>
+        <td class="c-r">@level.AggregateTokS.ToString("0.##", CultureInfo.InvariantCulture)</td>
+        <td class="c-r">@level.TtftP50.ToString("0.###", CultureInfo.InvariantCulture)</td>
+        <td class="c-r">@level.Errors</td>
+    };
 }

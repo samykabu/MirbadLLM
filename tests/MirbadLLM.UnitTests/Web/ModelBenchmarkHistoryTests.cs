@@ -17,9 +17,9 @@ namespace MirbadLLM.UnitTests.Web;
 #pragma warning disable CA1707 // underscore test names read better for these scenarios.
 
 /// <summary>
-/// bUnit tests for the Benchmark page's History table: the settings summary renders as a small, muted
-/// second line under the "When" cell (the same treatment ModelTune's candidate table gives a candidate's
-/// settings), instead of its own wrapped "Settings" column.
+/// bUnit tests for the Benchmark page's History part (option C): the workload and the settings summary render as a
+/// small, muted second line under the "When" cell instead of their own column, every column carries its unit, and the
+/// history is paged. Also Saved runs' publication of a benchmark run, which keeps its look until phase 4.
 /// </summary>
 public sealed class ModelBenchmarkHistoryTests : IDisposable
 {
@@ -118,18 +118,26 @@ public sealed class ModelBenchmarkHistoryTests : IDisposable
             new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build());
         ctx.Services.AddHttpClient();
         ctx.Services.AddSingleton<AlmanacPublisher>();
+        ctx.Services.AddSingleton<IMaintenanceMode>(maintenance);
+        ctx.Services.AddSingleton<MirbadLLM.Web.Components.Ui.Toasts>();
         return (ctx, store);
     }
 
-    private static Bunit.IRenderedComponent<ModelBenchmark> RenderReady(Bunit.BunitContext ctx, string id)
+    private static Bunit.IRenderedComponent<ModelBenchmark> RenderReady(Bunit.BunitContext ctx, string id, string part = "history")
     {
         var cut = ctx.Render<ModelBenchmark>(p => p.Add(x => x.Id, id));
-        cut.WaitForState(() => cut.FindAll("[data-testid=benchmark-history]").Count > 0, TimeSpan.FromSeconds(10)); // MN-090: the 1 s default flakes under CI load
+        cut.WaitForState(() => cut.FindAll("[data-testid=benchmark-runs]").Count > 0, TimeSpan.FromSeconds(10)); // MN-090: the 1 s default flakes under CI load
+        if (part != "result")
+        {
+            cut.ClickAt($"[data-testid=benchmark-parts-tab-{part}]");
+            cut.WaitForState(() => cut.FindAll($"[data-testid=benchmark-part-{part}]").Count > 0, TimeSpan.FromSeconds(10));
+        }
+
         return cut;
     }
 
     [Fact]
-    public void HistoryRow_ShowsSettingsAsAMutedSecondLine_UnderWhen_NotItsOwnColumn()
+    public void HistoryRow_ShowsWorkloadAndSettingsAsAMutedSecondLine_UnderWhen_NotItsOwnColumn()
     {
         var tuned = Model with { Speculative = new SpeculativeDecoding("mtp", 2), MaxNumSeqs = 16 };
         var run = MakeRun("run-1", tuned);
@@ -140,34 +148,35 @@ public sealed class ModelBenchmarkHistoryTests : IDisposable
 
         var table = cut.Find("[data-testid=benchmark-history]");
 
-        // No standalone "Settings" column header or col-settings cell (and its 22ch wrap workaround) any more.
-        Assert.Empty(table.QuerySelectorAll("td.col-settings"));
-        var headerLabels = table.QuerySelectorAll("thead th span").Select(s => s.TextContent).ToList();
-        Assert.DoesNotContain("Settings", headerLabels);
+        // No standalone "Settings" column: the settings measured are the second line of When (option C: with the workload).
+        var headerLabels = table.QuerySelectorAll("thead th").Select(s => s.TextContent).ToList();
+        Assert.DoesNotContain(headerLabels, h => h.StartsWith("Settings", StringComparison.Ordinal));
 
         var row = cut.Find("[data-testid=history-row-run-1]");
-        var whenCell = row.QuerySelector("td.col-primary")!;
+        var whenCell = row.QuerySelectorAll("td")[1];
 
-        var timestamp = whenCell.QuerySelector(".num")!;
-        Assert.Equal(UiFormat.RunTime(run.StartedAt), timestamp.TextContent);
+        Assert.Equal(UiFormat.RunTime(run.StartedAt), whenCell.QuerySelector("a.c-name")!.TextContent);
 
-        // The settings summary sits as a second line, styled the same as Tune's candidate settings line.
-        var settingsLine = whenCell.QuerySelector(".model-card-id")!;
-        Assert.Equal(SettingChanges.Summary(tuned), settingsLine.TextContent);
+        var settingsLine = whenCell.QuerySelector(".c-sub")!;
+        Assert.Equal("Classic suite · " + SettingChanges.Summary(tuned), settingsLine.TextContent);
         Assert.Contains("MTP", settingsLine.TextContent, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void HistoryTable_KeepsColumnHelp_ForTheMergedWhenColumn()
+    public void HistoryTable_PutsTheUnitUnderEachColumnName_InPlaceOfHelpPopups()
     {
+        // Option C (cov 22): the unit and the meaning sit under each column name and in the footer, so no pop-up is needed.
         var run = MakeRun("run-1", Model);
         var (ctx, _) = MakeContext(run);
         using var _ = ctx;
 
         var cut = RenderReady(ctx, "qwen");
 
-        Assert.NotNull(cut.Find("[data-testid=colhelp-bench-history-settings]"));
-        Assert.NotNull(cut.Find("[data-testid=colhelp-bench-history-n1]"));
+        var headers = cut.FindAll("[data-testid=benchmark-history] thead th small").Select(s => s.TextContent).ToList();
+        Assert.Equal(["workload · settings measured", "tok/s", "total tok/s", "p95 s, N = 16", "correct", "and noise"], headers);
+        Assert.Empty(cut.FindAll("[data-testid^=colhelp-]"));
+        // First token p95 is a column at every desktop width (MB-02): no class hides it below 1500 px any more.
+        Assert.DoesNotContain("col-wide", cut.Find("[data-testid=benchmark-history]").OuterHtml, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -182,17 +191,20 @@ public sealed class ModelBenchmarkHistoryTests : IDisposable
 
         var cut = RenderReady(ctx, "qwen");
 
-        Assert.Equal(25, cut.FindAll("[data-testid=benchmark-history] tbody tr").Count);
-        Assert.Equal("1–25 of 30 runs", cut.Find("[data-testid=benchmark-history-pager-range]").TextContent);
+        // Six rows keep the page one window high (the design's pager offers 6, 12 and 25).
+        Assert.Equal(6, cut.FindAll("[data-testid=benchmark-history] tbody tr").Count);
+        Assert.Equal("1–6 of 30 runs", cut.Find("[data-testid=benchmark-history-pager-range]").TextContent);
         Assert.Equal("Pagination", cut.Find("[data-testid=benchmark-history-pager]").GetAttribute("aria-label"));
 
         var first = cut.Find("[data-testid=benchmark-history] tbody tr input[type=checkbox]");
         string firstId = first.GetAttribute("data-testid")!;
         cut.ChangeAt($"[data-testid={firstId}]", true);
         cut.ClickAt("[data-testid=benchmark-history-pager-next]");
-        cut.WaitForAssertion(() => Assert.Equal(5, cut.FindAll("[data-testid=benchmark-history] tbody tr").Count), TimeSpan.FromSeconds(5));
+        cut.WaitForAssertion(() => Assert.DoesNotContain(cut.FindAll("[data-testid=benchmark-history] tbody tr input[type=checkbox]"),
+            box => box.GetAttribute("data-testid") == firstId), TimeSpan.FromSeconds(5));
         cut.ClickAt("[data-testid=benchmark-history-pager-prev]");
         cut.WaitForAssertion(() => Assert.True(cut.Find($"[data-testid={firstId}]").HasAttribute("checked")), TimeSpan.FromSeconds(5));
+        Assert.Equal("1", cut.Find("[data-testid=benchmark-parts-tab-compare-count]").TextContent);
     }
 
     [Fact]
@@ -206,18 +218,20 @@ public sealed class ModelBenchmarkHistoryTests : IDisposable
         var cut = RenderReady(ctx, "qwen");
 
         var headers = cut.FindAll("[data-testid=benchmark-history] thead th").Select(th => th.TextContent).ToList();
-        Assert.Contains(headers, h => h.Contains("N=1 input", StringComparison.Ordinal));
-        Assert.Contains(headers, h => h.Contains("Latency p95 N=16", StringComparison.Ordinal));
+        Assert.Contains(headers, h => h.Contains("input tok/s", StringComparison.Ordinal));
+        Assert.Contains(headers, h => h.Contains("Latencyp95 ms, N = 16", StringComparison.Ordinal));
         Assert.Contains(headers, h => h.Contains("Vectors", StringComparison.Ordinal));
-        Assert.DoesNotContain(headers, h => h.Contains("TTFT", StringComparison.Ordinal) || h.Contains("Answers", StringComparison.Ordinal));
+        Assert.DoesNotContain(headers, h => h.Contains("First token", StringComparison.Ordinal) || h.Contains("Answers", StringComparison.Ordinal));
 
         var row = cut.Find("[data-testid=history-row-run-1]").TextContent;
-        Assert.Contains("1234 tok/s", row, StringComparison.Ordinal);
-        Assert.Contains("5678 tok/s", row, StringComparison.Ordinal);
+        Assert.Contains("1,234", row, StringComparison.Ordinal);
+        Assert.Contains("5,678", row, StringComparison.Ordinal);
+        Assert.Contains("250", row, StringComparison.Ordinal);
         Assert.Contains("Valid", row, StringComparison.Ordinal);
 
+        cut.ClickAt("[data-testid=benchmark-parts-tab-result]");
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=benchmark-result-embeddings]")), TimeSpan.FromSeconds(5));
         Assert.NotNull(cut.Find("[data-testid=benchmark-embedding-intro]"));
-        Assert.NotNull(cut.Find("[data-testid=benchmark-result-embeddings]"));
         Assert.Empty(cut.FindAll("[data-testid=benchmark-result-levels]"));
         Assert.Empty(cut.FindAll("[data-testid=benchmark-result-tool]"));
         Assert.Contains("Valid", cut.Find("[data-testid=benchmark-result-vectors]").TextContent, StringComparison.Ordinal);
@@ -228,14 +242,16 @@ public sealed class ModelBenchmarkHistoryTests : IDisposable
     {
         var (ctx, _) = MakeContext(MakeRun("run-1", Model));
         using var _ = ctx;
-        var cut = RenderReady(ctx, "qwen");
+        var cut = RenderReady(ctx, "qwen", part: "result");
 
         var options = cut.FindAll("[data-testid=benchmark-preset] option").Select(o => o.GetAttribute("value")).ToList();
         Assert.Equal(["InteractiveChat", "AgentsTools", "Throughput", "LongDocuments", "classic"], options);
-        Assert.Contains("One person chatting", cut.Find("[data-testid=benchmark-workload-intro]").TextContent, StringComparison.Ordinal);
+        Assert.Contains("One person chatting", cut.Find("[data-testid=benchmark-start] .c-hint").TextContent, StringComparison.Ordinal);
+        // The plan names what this workload leaves out (changes.md 4.10).
+        Assert.Contains("shared prefix and tool calls", cut.Find("[data-testid=benchmark-workload-intro]").TextContent, StringComparison.Ordinal);
 
         cut.ChangeAt("[data-testid=benchmark-preset]", "AgentsTools");
-        // The intro re-renders after the change event; wait for it instead of reading the previous markup.
+        // The plan re-renders after the change event; wait for it instead of reading the previous markup.
         cut.WaitForAssertion(() => Assert.Contains("JSON schema", cut.Find("[data-testid=benchmark-workload-intro]").TextContent, StringComparison.Ordinal),
             TimeSpan.FromSeconds(10));
         Assert.Contains("shared ~8K-token system prompt", cut.Find("[data-testid=benchmark-workload-intro]").TextContent, StringComparison.Ordinal);
@@ -247,7 +263,7 @@ public sealed class ModelBenchmarkHistoryTests : IDisposable
         var embedder = Model with { ExtraArgs = ["--runner", "pooling"], ToolCallParser = null, ReasoningParser = null };
         var (ctx, _) = MakeContext(MakeRun("run-1", embedder, Results.Embeddings(1000, 4000)), embedder);
         using var _ = ctx;
-        var cut = RenderReady(ctx, "qwen");
+        var cut = RenderReady(ctx, "qwen", part: "result");
 
         var options = cut.FindAll("[data-testid=benchmark-preset] option").Select(o => o.GetAttribute("value")).ToList();
         Assert.Equal(["Embeddings", "classic"], options);

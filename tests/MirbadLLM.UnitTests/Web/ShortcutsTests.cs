@@ -78,7 +78,7 @@ public sealed partial class ShortcutsTests
 
         Assert.Equal(
             [
-                ("g o", "Overview", ""), ("g m", "Serve › Models", "models"), ("g c", "Serve › Playground", "chat"), ("g e", "Evaluate", "jobs"),
+                ("g o", "Overview", ""), ("g m", "Serve › Models", "models"), ("g c", "Serve › Playground", "chat"), ("g e", "Evaluate", "evaluate"),
                 ("g n", "Operate › Nodes", "nodes"), ("g s", "Operate › Services", "services"), ("g b", "Operate › Backups", "backup"),
                 ("g k", "Access › Connect and API keys", "access"),
             ],
@@ -226,13 +226,13 @@ public sealed partial class ShortcutsTests
         Assert.Contains("closest('[data-tour-start]')", RepoFile("src/MirbadLLM.Web/wwwroot/js/tour.js"), StringComparison.Ordinal);
 
         // The side rail, its drawer and the phone bar are gone with the old shell.
-        foreach (string gone in new[] { "data-nav-toggle", "data-nav-close", "data-nav-backdrop", "sidenav", "bottomnav" })
+        foreach (string gone in new[] { "data-nav-toggle", "data-nav-close", "data-nav-backdrop", "sidenav", "bottomnav", ".jobs-workspace" })
         {
             Assert.DoesNotContain(gone, shell, StringComparison.Ordinal);
         }
 
         // What the pages still use stays.
-        foreach (string kept in new[] { "[data-theme-toggle]", "[data-skip-link]", "time[data-fmt=\"hm\"]", "[data-roving-tabs]", "[data-row-menu-trigger]", "[data-live-at]", "[data-count-up]", ".jobs-workspace a[href]" })
+        foreach (string kept in new[] { "[data-theme-toggle]", "[data-skip-link]", "time[data-fmt=\"hm\"]", "[data-roving-tabs]", "[data-row-menu-trigger]", "[data-live-at]", "[data-count-up]" })
         {
             Assert.Contains(kept, shell, StringComparison.Ordinal);
         }

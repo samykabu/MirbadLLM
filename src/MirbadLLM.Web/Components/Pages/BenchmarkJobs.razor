@@ -1,163 +1,537 @@
 @page "/benchmark-jobs"
 @rendermode InteractiveServer
+@attribute [RebuiltPage]
 @implements IAsyncDisposable
+@using System.Globalization
 @using MirbadLLM.Orchestration.Benchmarking
 @inject BenchmarkStore Store
 @inject ModelJobService Jobs
 @inject IModelRegistry Registry
+@inject IServiceProvider Services
+@* Evaluate > Run a suite (option C's screen "job-runner"): five steps in reading order with a stepper above them (What to
+   run, Settings, Targets, Serving impact, Queue) and the jobs that run, wait or need recovery under them. A suite locks
+   the settings (the product disables them, the suite's values are used). Context windows are checked while typing. A
+   target says what the job will do with it, by the job's own rules (ModelJobService.PlanScenarioTarget), and one that
+   cannot run is off with its reason. Every job, finished ones included, is on the Evidence Board. Nothing here acts on
+   load: Check, Queue, Cancel and Retry keep the product's calls, and Cancel and Retry ask first. Layout: .razor.css. *@
 
-<PageTitle>Benchmark job runner · MirbadLLM</PageTitle>
-<PageHeader Title="Benchmark job runner"><Subtitle>Run the same saved scenarios across deployments, one node at a time.</Subtitle></PageHeader>
-<div class="bench-work">
-    <fieldset class="panel bench-panel" disabled="@_busy">
-        <h2>Workload</h2>
-        <label>Run<select aria-label="Workload" class="form-control" @bind="_mode" @bind:after="ModeChanged">
-            <option value="scenarios">Scenarios only</option><option value="both">Scenarios and technical baseline</option>
-            <option value="baseline">Technical baseline only</option>
-        </select></label>
-        @if (_mode != "baseline")
+<PageTitle>Run a suite · MirbadLLM</PageTitle>
+
+<CPage TestId="runner-page">
+    <PageHeader Title="Run a suite">
+        <Actions>
+            <ActionButton Href="benchmarks" TestId="runner-library">Results library</ActionButton>
+            <ActionButton Href="scenarios" Icon="edit" TestId="runner-scenarios">Scenarios</ActionButton>
+        </Actions>
+    </PageHeader>
+
+    <ol class="c-stepper" aria-label="Steps to run a suite" data-testid="runner-steps">
+        @foreach (var step in Steps())
         {
-            <label>Scenario suite<select aria-label="Scenario suite" class="form-control" value="@_suite?.Id" @onchange="ChooseSuite">
-                <option value="">Choose scenarios manually</option>
-                @foreach (var suite in _suites.OrderBy(s => s.Name))
+            <li class="@step.Css" data-testid="@($"runner-step-{step.Key}")">
+                <a href="@($"benchmark-jobs#{step.Target}")" aria-current="@(step.Current ? "step" : null)"><b>@step.Name</b><span>@step.Summary</span></a>
+            </li>
+        }
+    </ol>
+
+    <GridRow Fill="true">
+        @* 1 WHAT TO RUN, 2 SETTINGS *@
+        <Card Span="4" Id="jr-what" Title="1 · What to run" Label="What to run and its settings" TestId="runner-what"
+              Note="@(_busy ? LockedNote : null)">
+            <Region Status="@(_scenarios is null ? RegionStatus.Loading : _loadFailed ? RegionStatus.Error : RegionStatus.Ready)" LoadingLines="4" TestId="runner-what-region">
+                <Error>
+                    <Callout Title="The scenarios and suites could not be read." TestId="runner-load-error">
+                        <ChildContent>The job store did not answer. Read again in a moment.</ChildContent>
+                        <Actions><ActionButton Small="true" Icon="refresh" OnClick="LoadAsync" TestId="runner-load-again">Read again</ActionButton></Actions>
+                    </Callout>
+                </Error>
+                <ChildContent>
+                    <fieldset class="c-jr-set c-stack" disabled="@_busy" aria-describedby="@(_busy ? "why-jr-busy" : null)">
+                        <div class="c-jr-two">
+                            <div class="c-field">
+                                <label for="jr-run">Run</label>
+                                <select class="c-input" id="jr-run" data-testid="runner-mode" @bind="_mode" @bind:after="ModeChanged">
+                                    <option value="scenarios">Scenarios only</option>
+                                    <option value="both">Scenarios and technical baseline</option>
+                                    <option value="baseline">Technical baseline only</option>
+                                </select>
+                            </div>
+                            @if (!BaselineOnly)
+                            {
+                                <div class="c-field">
+                                    <label for="jr-suite">Scenario suite @if (_suite is null)
+                                        {
+                                            <small>· <a href="scenarios" data-testid="runner-edit-scenarios">edit scenarios</a></small>
+                                        }
+                                    </label>
+                                    <select class="c-input" id="jr-suite" data-testid="runner-suite" value="@(_suite?.Id.ToString() ?? "")" @onchange="ChooseSuite">
+                                        <option value="">Choose scenarios by hand</option>
+                                        @foreach (var suite in _suites.OrderBy(s => s.Name, StringComparer.CurrentCulture))
+                                        {
+                                            <option value="@suite.Id">@suite.Name · @Short(suite.Id)</option>
+                                        }
+                                    </select>
+                                </div>
+                            }
+                        </div>
+
+                        @if (BaselineOnly)
+                        {
+                            <p class="c-small c-muted c-jr-p" data-testid="runner-baseline-note">No scenario is run, so there is no suite to choose. The technical baseline runs the model benchmark and the prefix-cache sweep once per selected context window, with the benchmark's own concurrency levels and repetitions.</p>
+                        }
+                        else if (_suite is { } pinned)
+                        {
+                            <div class="c-stack c-jr-tight">
+                                <p class="c-jr-p" data-testid="runner-suite-line"><b>@pinned.Revisions.Count</b> pinned scenario @(pinned.Revisions.Count == 1 ? "revision" : "revisions") · @Windows(pinned.Windows) context · @Plural(pinned.Repetitions, "repetition")</p>
+                                <ul class="c-jr-list c-small" aria-label="Pinned scenarios">
+                                    @foreach (var id in pinned.Revisions)
+                                    {
+                                        var title = _scenarios!.FirstOrDefault(s => s.Revision == id)?.Title;
+                                        <li>@(title ?? "Archived scenario") <span class="c-muted c-mono">@Revision(id)</span></li>
+                                    }
+                                </ul>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="c-stack c-jr-tight" role="group" aria-label="Scenarios" data-testid="runner-scenario-list">
+                                @if (_scenarios!.Count == 0)
+                                {
+                                    <p class="c-small c-muted c-jr-p">No scenario is saved yet. <a href="scenarios">Create one in Scenarios</a>.</p>
+                                }
+                                @foreach (var s in _scenarios)
+                                {
+                                    <label class="c-check"><input type="checkbox" data-revision="@s.Revision" checked="@_selected.Contains(s.Revision)"
+                                                                  @onchange="e => Toggle(_selected, s.Revision, e)" /> <span>@s.Title <span class="c-muted c-small c-mono">@Revision(s.Revision)</span></span></label>
+                                }
+                            </div>
+                            <div class="c-jr-row">
+                                <div class="c-field">
+                                    <label for="jr-name">Save these as a suite <small>(name, up to 90 characters)</small></label>
+                                    <input class="c-input c-jr-w22" id="jr-name" maxlength="90" placeholder="for example Weekly check" data-testid="runner-suite-name"
+                                           @bind="_suiteName" @bind:event="oninput" />
+                                </div>
+                                <ActionButton Small="true" DisabledReason="@SaveOff" OnClick="SaveSuiteAsync" TestId="runner-save-suite">Save suite</ActionButton>
+                            </div>
+                            <ResultLine Outcome="_saveOutcome" TestId="runner-save-result" />
+                        }
+
+                        <h3 class="c-h3" id="jr-settings">2 · Settings</h3>
+                        @if (SettingsLocked)
+                        {
+                            <div class="c-jr-row">
+                                <div class="c-field">
+                                    <label for="jr-win">Context windows <small>(tokens)</small></label>
+                                    <input class="c-input c-jr-w22" id="jr-win" value="@Windows(_suite!.Windows)" disabled aria-describedby="why-jr-lock" data-testid="runner-windows" />
+                                </div>
+                                <div class="c-field">
+                                    <label for="jr-rep">Repetitions</label>
+                                    <input class="c-input c-jr-w8" id="jr-rep" type="number" value="@_suite.Repetitions" disabled aria-describedby="why-jr-lock" data-testid="runner-repetitions" />
+                                </div>
+                            </div>
+                            <label class="c-check"><input type="checkbox" checked="@_suite.PresetProtocol" disabled aria-describedby="why-jr-lock" /> <span>Suite protocol for built-in scenarios</span></label>
+                            <span class="c-why-off" id="why-jr-lock" data-testid="runner-settings-locked">Locked: these come from @_suite.Name. Choose scenarios by hand to change them.</span>
+                        }
+                        else
+                        {
+                            <div class="c-jr-row">
+                                <div class="c-field">
+                                    <label for="jr-win">Context windows <small>(tokens, comma-separated)</small></label>
+                                    <input class="@(WindowsError is null ? "c-input c-jr-w22" : "c-input c-jr-w22 c-is-invalid")" id="jr-win" data-testid="runner-windows"
+                                           aria-invalid="@(WindowsError is null ? null : "true")" aria-describedby="@(WindowsError is null ? null : "err-jr-win")"
+                                           @bind="_windows" @bind:event="oninput" @bind:after="ClearPreview" />
+                                    @if (WindowsError is { } error)
+                                    {
+                                        <span class="c-err" id="err-jr-win" role="alert" data-testid="runner-windows-error"><Icon Name="state-failed" />@error</span>
+                                    }
+                                </div>
+                                @if (!BaselineOnly)
+                                {
+                                    <div class="c-field">
+                                        <label for="jr-rep">Repetitions <small>(1 to 10)</small></label>
+                                        <input class="@(RepeatError is null ? "c-input c-jr-w8" : "c-input c-jr-w8 c-is-invalid")" id="jr-rep" type="number" min="1" max="10" data-testid="runner-repetitions"
+                                               aria-invalid="@(RepeatError is null ? null : "true")" aria-describedby="@(RepeatError is null ? null : "err-jr-rep")"
+                                               @bind="_repeat" @bind:event="oninput" @bind:after="ClearPreview" />
+                                        @if (RepeatError is { } repeatError)
+                                        {
+                                            <span class="c-err" id="err-jr-rep" role="alert"><Icon Name="state-failed" />@repeatError</span>
+                                        }
+                                    </div>
+                                }
+                            </div>
+                            @if (BaselineOnly)
+                            {
+                                <p class="c-small c-muted c-jr-p">Repetitions and the suite protocol apply to scenarios, so they are not asked here.</p>
+                            }
+                            else
+                            {
+                                <label class="c-check"><input type="checkbox" data-testid="runner-protocol" @bind="_presetProtocol" @bind:after="ClearPreview" /> <span>Suite protocol for built-in scenarios <span class="c-muted c-small">(three trials at 4K; 8K for the game; 4K, 16K and 64K for the policy)</span></span></label>
+                            }
+                        }
+                        <label class="c-check"><input type="checkbox" data-testid="runner-reserve" @bind="_useMemoryReserve" @bind:after="ClearPreview" /> <span>Allow this job to use the node's memory reserve</span></label>
+                    </fieldset>
+                </ChildContent>
+            </Region>
+        </Card>
+
+        @* 3 TARGETS *@
+        <Card Span="4" Id="jr-targets" Title="3 · Targets" Label="Target deployments" TestId="runner-targets" Table="@(_models is { Count: > 0 })" Class="c-jr-targets"
+              Note="@(_models is { Count: > 0 } models ? $"{EffectiveTargets.Count} of {models.Count} ticked · one node at a time" : null)">
+            <Region Status="@TargetsStatus" LoadingLines="4" TestId="runner-targets-region">
+                <Empty>
+                    <EmptyState Icon="nodes" Title="No deployment can run scenarios" TestId="runner-no-targets">
+                        <ChildContent>A target is a model that is placed on a node and generates text. This installation has none yet: add a model, or place one that has no node.</ChildContent>
+                        <Actions>
+                            <ActionButton Small="true" Kind="ButtonKind.Primary" Href="models/new" Icon="plus">Add model</ActionButton>
+                            <ActionButton Small="true" Href="models">Models</ActionButton>
+                        </Actions>
+                    </EmptyState>
+                </Empty>
+                <Error>
+                    <Callout Title="The deployments could not be read." TestId="runner-targets-error">
+                        <ChildContent>The model list did not answer. Read again in a moment.</ChildContent>
+                        <Actions><ActionButton Small="true" Icon="refresh" OnClick="LoadAsync">Read again</ActionButton></Actions>
+                    </Callout>
+                </Error>
+                <ChildContent>
+                    <fieldset class="c-jr-set" disabled="@_busy" aria-describedby="@(_busy ? "why-jr-busy" : null)">
+                        <table class="c-tbl" aria-label="Deployments that can run scenarios, by node" data-testid="runner-target-table">
+                            <thead><tr><th class="c-min" aria-label="Test it"></th><th class="c-jr-dep">Deployment<small>runtime · state now</small></th><th>What the job does<small>models that generate text</small></th></tr></thead>
+                            <tbody>
+                                @foreach (var group in _models!.GroupBy(m => m.Placement!.NodeId))
+                                {
+                                    <tr class="c-group"><td colspan="3" data-testid="@($"runner-node-{group.Key}")">@group.Key@foreach (var why in NodeNotes(group.Key)) {<span class="c-jr-nn"> · @why</span>}</td></tr>
+                                    @foreach (var m in group)
+                                    {
+                                        var facts = Facts(m);
+                                        string whyId = $"why-jr-t-{m.Id}";
+                                        <tr data-testid="@($"runner-target-{m.Id}")">
+                                            <td><input type="checkbox" data-target="@m.Id" aria-label="@($"Test {m.ServedName}")" checked="@(facts.Off is null && _targets.Contains(m.Id))"
+                                                       disabled="@(facts.Off is not null)" aria-describedby="@(facts.Off is null ? null : whyId)" @onchange="e => Toggle(_targets, m.Id, e)" /></td>
+                                            <td class="c-jr-dep">@m.ServedName<span class="c-sub">@FleetNodes.RuntimeLabel(m.Runtime) · @StateOf(m)@if (Status(m) is { RestartPending: true, State: ModelState.Ready }) {<text> · restart pending</text>}</span></td>
+                                            <td class="c-small c-jr-does" data-testid="@($"runner-does-{m.Id}")">
+                                                @if (facts.Off is { } off)
+                                                {
+                                                    <span class="c-why-off" id="@whyId">@(facts.Failed ? off + " " : off)@if (facts.Failed) {<a href="@ObjectLinks.Model(m.Id)">Open it</a>}</span>
+                                                }
+                                                else
+                                                {
+                                                    @facts.Does
+                                                }
+                                                @if (facts.Skips is { Length: > 0 } skips)
+                                                {
+                                                    <span class="c-sub" data-testid="@($"runner-skips-{m.Id}")">@skips</span>
+                                                }
+                                            </td>
+                                        </tr>
+                                    }
+                                }
+                            </tbody>
+                        </table>
+                    </fieldset>
+                </ChildContent>
+            </Region>
+        </Card>
+
+        @* 4 SERVING IMPACT AND 5 QUEUE *@
+        <Card Span="4" Id="jr-impact" Title="4 · Serving impact and queue" Label="Serving impact and queue" TestId="runner-impact">
+            <State>
+                @if (_busy && _checking)
                 {
-                    <option value="@suite.Id">@suite.Name · @suite.Id.ToString("N")[..8]</option>
+                    <StateBadge Text="Checking" Tone="Tone.Busy" Icon="state-starting" TestId="runner-impact-state" />
                 }
-            </select></label>
-            @if (_suite is { } pinned)
-            {
-                <ul aria-label="Pinned scenarios">
-                    @foreach (var id in pinned.Revisions)
+                else if (_plan is not null && Blocked)
+                {
+                    <StateBadge Text="Blocked" Tone="Tone.Failed" Icon="state-failed" TestId="runner-impact-state" />
+                }
+                else if (_plan is not null)
+                {
+                    <StateBadge Text="@($"Checked {Clock(_checkedAt)}")" Tone="Tone.Ready" Icon="state-ready" TestId="runner-impact-state" />
+                }
+                else
+                {
+                    <StateBadge Text="Not checked" Tone="Tone.Idle" Icon="clock" TestId="runner-impact-state" />
+                }
+            </State>
+            <ChildContent>
+                <div class="c-stack" role="status" aria-live="polite" data-testid="runner-impact-body">
+                    @if (_busy && _checking)
                     {
-                        <li>@(_scenarios.FirstOrDefault(s => s.Revision == id)?.Title ?? "Archived scenario") · @id.ToString("N")[..8]</li>
+                        <div class="c-stack" aria-busy="true">
+                            <p class="c-jr-p">Asking @UiFormat.JoinNames(PlannedNodes, "and")… Steps 1 to 3 are locked until they answer.</p>
+                            <span class="c-skel"></span><span class="c-skel" style="width:80%"></span>
+                        </div>
                     }
-                </ul>
-                <p>@pinned.Revisions.Count pinned scenario revisions · @string.Join(", ", pinned.Windows) context · @pinned.Repetitions custom repetitions</p>
-            }
-            else
-            {
-                <h3>Scenarios</h3>
-                <a href="scenarios">Create or edit scenarios</a>
-                @foreach (var s in _scenarios)
+                    else if (_plan is not null)
+                    {
+                        @foreach (var node in _preview)
+                        {
+                            var keeps = node.Serving.Except(node.Pauses.Select(p => p.Name)).ToList();
+                            <KeyValues TestId="@($"runner-impact-{node.NodeId}")">
+                                <KeyValue Label="@node.NodeId">@(node.Serving.Count == 0 ? "serves nothing now" : $"serves {string.Join(", ", node.Serving)}")</KeyValue>
+                                <KeyValue Label="Pauses">@if (node.Pauses.Count == 0) {<text>nothing</text>} else {<b>@string.Join(", ", node.Pauses.Select(p => p.Name))</b><text>: each answers 503 while it is paused</text>}</KeyValue>
+                                <KeyValue Label="Keeps serving">@(keeps.Count == 0 ? $"none on {node.NodeId} during the job" : string.Join(", ", keeps))</KeyValue>
+                                @if (node.Capacity.Count > 0)
+                                {
+                                    <KeyValue Label="Capacity">@foreach (var reading in node.Capacity) {<span class="c-jr-line">@reading</span>}</KeyValue>
+                                }
+                            </KeyValues>
+                            @if (node.Blocker is { } blocker)
+                            {
+                                <div class="c-fitcheck c-bad" role="alert" data-testid="@($"runner-blocker-{node.NodeId}")"><Icon Name="state-failed" /><span><b>@node.NodeId:</b> @blocker Change the plan or wait, then check again.</span></div>
+                            }
+                        }
+                        @if (_preview.Any(n => n.Pauses.Count > 0))
+                        {
+                            <label class="c-check"><input type="checkbox" data-testid="runner-allow-pauses" @bind="_allowPauses" /> <span>Allow only the listed deployments to pause for this run <span class="c-muted c-small">· Queue stays off until this is ticked</span></span></label>
+                        }
+                    }
+                    else
+                    {
+                        <p class="c-jr-p">Before a job is queued, each node says what it serves now, what would pause and whether the memory is enough.</p>
+                        <p class="c-small c-muted c-jr-p">Any change in steps 1 to 3 clears the check, so the answer always fits the plan.</p>
+                    }
+                    <ResultLine Outcome="_checkOutcome" TestId="runner-check-result" />
+                    <ResultLine Outcome="_queueOutcome" TestId="runner-queue-result" />
+                </div>
+            </ChildContent>
+            <Footer>
+                @if (_plan is not null && !Blocked && PlanLine is { } plan)
                 {
-                    <label><input type="checkbox" data-revision="@s.Revision" checked="@_selected.Contains(s.Revision)" @onchange="e => Toggle(_selected,s.Revision,e)" /> @s.Title · @UiFormat.RunTime(s.SavedAt)</label>
+                    <span class="c-small" data-testid="runner-plan"><b>Plan:</b> @plan</span>
                 }
-                <label>Suite name<input class="form-control" maxlength="90" @bind="_suiteName" @bind:event="oninput" /></label>
-                <button class="btn btn-outline-secondary" disabled="@(_selected.Count == 0 || string.IsNullOrWhiteSpace(_suiteName))" @onclick="SaveSuite">Save scenarios and settings as a suite</button>
-            }
-        }
-        <h2>Target deployments</h2>
-        @foreach (var group in _models.GroupBy(m => m.Placement!.NodeId))
+                @if (_busy)
+                {
+                    <span class="c-why-off c-sr" id="why-jr-busy">@LockedNote</span>
+                }
+            </Footer>
+            <FooterActions>
+                @if (_plan is null)
+                {
+                    <ActionButton Small="true" Kind="ButtonKind.Primary" DisabledReason="@CheckOff" OnClick="CheckAsync" TestId="runner-check">@(_busy && _checking ? "Checking…" : "Check serving impact")</ActionButton>
+                }
+                else
+                {
+                    <ActionButton Small="true" DisabledReason="@CheckOff" OnClick="CheckAsync" TestId="runner-check">Check again</ActionButton>
+                }
+                @if (_plan is not null || CheckOff is null)
+                {
+                    @* While Check is off, Queue would only repeat that the check comes first. *@
+                    <ActionButton Small="true" Icon="play" Kind="@(_plan is not null ? ButtonKind.Primary : ButtonKind.Default)" DisabledReason="@QueueOff" OnClick="QueueAsync" TestId="runner-queue">Queue job</ActionButton>
+                }
+            </FooterActions>
+        </Card>
+
+        @* CURRENT JOBS *@
+        <Card Span="12" Id="jr-jobs" Title="Current jobs" Label="Current jobs" TestId="runner-jobs" Table="@(_current.Count > 0)" Class="c-jr-jobs">
+            <State>
+                @if (_current.Count > 0)
+                {
+                    <span class="@(RecoveryCount > 0 ? "c-count c-bad" : "c-count c-warn")" data-testid="runner-jobs-count">@_current.Count</span>
+                }
+            </State>
+            <NoteContent>
+                <span data-testid="runner-jobs-note">@Plural(RunningCount, "job") running or queued · @(RecoveryCount) @(RecoveryCount == 1 ? "needs" : "need") recovery · </span><LiveStamp At="_readAt" IntervalSeconds="2" TestId="runner-jobs-read" />
+            </NoteContent>
+            <Actions>
+                <ActionButton Small="true" IconOnly="true" Icon="refresh" Label="Read the jobs again" OnClick="ReadAgainAsync" TestId="runner-jobs-refresh" />
+                <ActionButton Small="true" Href="@ObjectLinks.AllJobs" TestId="runner-all-jobs">All jobs</ActionButton>
+            </Actions>
+            <ChildContent>
+                <div role="status" aria-live="polite" class="c-stack c-grow c-jr-jobsbody" data-testid="runner-jobs-body">
+                    <Region Status="@JobsStatus" LoadingLines="2" TestId="runner-jobs-region">
+                        <Empty>
+                            <EmptyState Icon="clock" Title="No job runs, waits or needs you" TestId="runner-jobs-empty">
+                                <ChildContent>A queued job appears here until it ends. Finished jobs are on the Evidence Board.</ChildContent>
+                                <Actions><ActionButton Small="true" Href="@ObjectLinks.AllJobs">All jobs</ActionButton></Actions>
+                            </EmptyState>
+                        </Empty>
+                        <Error>
+                            <Callout Title="The saved jobs could not be read." TestId="runner-jobs-error">
+                                <ChildContent>The job store did not answer. Read again in a moment.</ChildContent>
+                                <Actions><ActionButton Small="true" Icon="refresh" OnClick="ReadAgainAsync">Read again</ActionButton></Actions>
+                            </Callout>
+                        </Error>
+                        <ChildContent>
+                            <table class="c-tbl" aria-label="Jobs that are running, queued or need recovery" data-testid="runner-jobs-table">
+                                <thead><tr><th class="c-jr-job">Job</th><th>State</th><th class="c-jr-prog">Trials</th><th>Deployment now</th><th>Serving restoration</th><th class="c-min" aria-label="Actions"></th></tr></thead>
+                                <tbody>
+                                    @foreach (var group in _current)
+                                    {
+                                        var job = group.Job!;
+                                        bool live = Jobs.IsScenarioPlanRunning(job.Id);
+                                        bool recovering = NeedsRecovery(group);
+                                        var state = JobWord(group);
+                                        var restoration = RestorationWord(group, recovering);
+                                        <tr class="@(recovering ? "c-bad" : null)" @key="group.Key" data-testid="@($"runner-job-{group.Key}")">
+                                            <td><a class="c-name" href="@ObjectLinks.Job(job.Id)">@JobRecovery.Title(job)</a><span class="c-sub">@Plural(group.Models.Count, "deployment") · @Workload(job.Plan)</span></td>
+                                            <td><StateBadge Text="@state.Word" Tone="@state.Tone" Icon="@state.Icon" TestId="@($"runner-job-state-{group.Key}")" /></td>
+                                            <td>@TrialsCell(group, live)</td>
+                                            <td>@DeploymentCell(group, live)</td>
+                                            <td><StateBadge Text="@restoration.Word" Tone="@restoration.Tone" Icon="@restoration.Icon" TestId="@($"runner-job-restoration-{group.Key}")" />@if (RestorationNote(group, recovering) is { } why) {<span class="c-sub c-jr-wrap">@why</span>}</td>
+                                            <td class="c-act">
+                                                <div class="c-btns">
+                                                    <ActionButton Small="true" Href="@ObjectLinks.Job(job.Id)" TestId="@($"runner-job-open-{group.Key}")">Open</ActionButton>
+                                                    @if (live && job.Evaluation is "Queued" or "Running")
+                                                    {
+                                                        <ActionButton Small="true" Attributes="@DialogOpener" OnClick="() => AskCancel(job)" TestId="@($"runner-job-cancel-{group.Key}")">Cancel…</ActionButton>
+                                                    }
+                                                    @if (recovering)
+                                                    {
+                                                        <ActionButton Small="true" Href="@ObjectLinks.JobRecover(job.Id)" TestId="@($"runner-job-recover-{group.Key}")">Recover</ActionButton>
+                                                    }
+                                                    @if (!live && job.Restoration == JobRecovery.RecoveryRequired)
+                                                    {
+                                                        <ActionButton Small="true" Attributes="@DialogOpener" OnClick="() => AskRetry(job)" TestId="@($"runner-job-retry-{group.Key}")">Retry restoration…</ActionButton>
+                                                    }
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </ChildContent>
+                    </Region>
+                </div>
+            </ChildContent>
+        </Card>
+    </GridRow>
+
+    <ConfirmDialog @bind-Open="_cancelOpen" TestId="runner-cancel-dialog" Destructive="true" Action="CancelAsync"
+                   Title="@(_cancelJob is { Evaluation: "Queued" } q ? $"Cancel the queued job {JobRecovery.Title(q)}?" : $"Cancel the remaining trials of {(_cancelJob is null ? "" : JobRecovery.Title(_cancelJob))}?")"
+                   ConfirmLabel="@(_cancelJob is { Evaluation: "Queued" } ? "Cancel job" : "Cancel remaining trials")"
+                   CancelLabel="@(_cancelJob is { Evaluation: "Queued" } ? "Keep it queued" : "Keep it running")">
+        @if (_cancelJob is { Evaluation: "Queued" })
         {
-            <fieldset><legend>@group.Key</legend>
-                @foreach (var m in group)
-                {
-                    <label><input type="checkbox" data-target="@m.Id" checked="@_targets.Contains(m.Id)" @onchange="e => Toggle(_targets,m.Id,e)" /> @m.ServedName · @m.Runtime</label>
-                }
-            </fieldset>
+            <p>Nothing has run yet, so nothing is paused and nothing needs restoring. The job is kept under All jobs as Cancelled.</p>
         }
-        <fieldset disabled="@(_suite is not null && _mode != "baseline")"><legend>Run settings</legend>
-            @if (_mode != "baseline")
-            {
-                <label><input type="checkbox" @bind="_presetProtocol" @bind:after="ClearPreview" /> Use suite protocol for built-in scenarios (three trials, 4K context, 8K for game, 4K/16K/64K for policy)</label>
-            }
-            <label>Context windows (tokens, comma-separated)<input class="form-control" @bind="_windows" @bind:event="oninput" @bind:after="ClearPreview" /></label>
-            @if (_mode != "baseline")
-            {
-                <label>Repetitions per window<input class="form-control" type="number" min="1" max="10" @bind="_repeat" @bind:event="oninput" @bind:after="ClearPreview" /></label>
-            }
-        </fieldset>
-        @if (_mode != "scenarios")
+        else if (_cancelJob is { } running)
         {
-            <p>The technical baseline runs the model benchmark and prefix-cache sweep once per selected context window. It uses the benchmark’s configured concurrency levels and repetitions.</p>
+            var group = _current.FirstOrDefault(g => g.Job?.Id == running.Id);
+            <p>The trial running now stops and is not recorded. @(group is null ? "The trials already done are kept" : $"The {Plural(group.TrialsDone, "trial")} already done are kept"); the trials not yet started are recorded as not reached.</p>
+            <KeyValues>
+                <KeyValue Label="Then">@(running.NodeId is { } node ? $"the serving set of {node} is put back as the job found it, and checked" : "the serving set the job found is put back and checked")</KeyValue>
+                <KeyValue Label="Cannot be undone">a cancelled job is not resumed; run the suite again to measure the rest</KeyValue>
+            </KeyValues>
         }
-        <label><input type="checkbox" @bind="_useMemoryReserve" @bind:after="ClearPreview" /> Allow this benchmark to use the node’s memory reserve</label>
-        <button class="btn btn-outline-secondary" disabled="@(_targets.Count == 0 || (_mode != "baseline" && _suite is null && _selected.Count == 0))" @onclick="Preview">Check serving impact</button>
-    </fieldset>
-    @if (_plan is not null)
-    {
-        <section class="panel bench-panel" aria-label="Serving impact">
-            <h2>Serving impact</h2>
-            @foreach (var node in _preview)
+    </ConfirmDialog>
+
+    <ConfirmDialog @bind-Open="_retryOpen" TestId="runner-retry-dialog" Action="RetryAsync" ConfirmLabel="Retry restoration"
+                   Title="@($"Retry the serving restoration of {(_retryJob is null ? "" : JobRecovery.Title(_retryJob))}?")">
+        @if (_retryJob is { } stuck)
+        {
+            <p>MirbadLLM tries again to put back the serving set the job found on @(stuck.NodeId ?? "its node"), and checks it. While it runs, the models it starts answer 503.</p>
+            @if (stuck.RecoveryNote is { } note)
             {
-                <h3>@node.NodeId</h3>
-                <p>Currently serving: @(node.Serving.Count == 0 ? "None" : string.Join(", ", node.Serving))</p>
-                <p>Continue serving: @string.Join(", ", node.Serving.Except(node.Pauses.Select(p => p.Name)))</p>
-                @foreach (var reading in node.Capacity) { <p>@reading</p> }
-                @if (node.Pauses.Count > 0)
-                {
-                    <p>Proposed pauses: @string.Join(", ", node.Pauses.Select(p => p.Name))</p>
-                }
-                @if (node.Blocker is { } blocker) { <p role="alert">@blocker</p> }
+                <KeyValues><KeyValue Label="Last attempt">@note</KeyValue></KeyValues>
             }
-            @if (_preview.Any(n => n.Pauses.Count > 0))
-            {
-                <label><input type="checkbox" @bind="_allowPauses" /> Allow only the listed deployments to pause for this run</label>
-            }
-            <button class="btn btn-primary" disabled="@(_busy || _preview.Any(n => n.Blocker is not null) ||
-                (!_allowPauses && _preview.Any(n => n.Pauses.Count > 0)))" @onclick="Run">Queue benchmark job</button>
-        </section>
-    }
-    <p role="status">@_message</p>
-    @foreach (var batch in _jobs)
-    {
-        <section class="panel bench-panel" aria-label="Benchmark job">
-            <h2>@(batch.SuiteName ?? "Benchmark plan") · @UiFormat.RunTime(batch.StartedAt)</h2>
-            <a href="@ObjectLinks.Job(batch.Id)">Open Evidence Board</a>
-            <p>Evaluation: @batch.Evaluation · Serving restoration: @batch.Restoration</p>
-            @if (batch.NodeId is { } node) { <p>@node @batch.ActiveModel</p> }
-            @if (batch.Note is { } note) { <p>@note</p> }
-            @if (batch.RecoveryNote is { } recovery) { <p role="alert">@recovery</p> }
-            @foreach (var outcome in batch.Outcomes?.Where(o => o.Reason is not null) ?? [])
-            {
-                <p role="alert"><strong>@outcome.Name: @outcome.State.ToLowerInvariant().</strong> @outcome.Reason @outcome.Next</p>
-            }
-            @if (batch.Evaluation is "Queued" or "Running")
-            {
-                <button class="btn btn-outline-secondary" @onclick="() => Cancel(batch.Id)">Cancel remaining trials</button>
-            }
-            @if (batch.Restoration == "Recovery required")
-            {
-                <button class="btn btn-outline-secondary" disabled="@_busy" @onclick="() => Recover(batch.Id)">Retry serving restoration</button>
-            }
-        </section>
-    }
-    <div class="bench-actions"><a class="btn btn-outline-secondary" href="benchmarks">View model benchmarks</a><button class="btn btn-outline-secondary" @onclick="Refresh">Refresh results</button></div>
-    <ScenarioExecutions Runs="_runs" />
-</div>
+            <p class="c-small c-muted">If a deployment still does not come back, the job keeps reading Needs recovery; its page shows what was not put back.</p>
+        }
+    </ConfirmDialog>
+
+</CPage>
+
 @code {
+    private const string LockedNote = "Locked while the nodes answer.";
+    private const int MaxTargets = 8, MaxScenarios = 32;
+    private static readonly IReadOnlyDictionary<string, object> DialogOpener = new Dictionary<string, object> { ["aria-haspopup"] = "dialog" };
+
     [SupplyParameterFromQuery(Name = "model")] public string? InitialModel { get; set; }
+
     private IReadOnlyList<ScenarioSuite> _suites = [];
     private ScenarioSuite? _suite;
     private string _suiteName = "", _mode = "scenarios";
-    private IReadOnlyList<ScenarioRevision> _scenarios = [];
-    private IReadOnlyList<ModelDefinition> _models = [];
-    private IReadOnlyList<ScenarioExecution> _runs = [];
+    private IReadOnlyList<ScenarioRevision>? _scenarios;
+    private IReadOnlyList<ModelDefinition> _registryModels = [];
+    private IReadOnlyList<ModelDefinition>? _models;
+    private IReadOnlyList<ModelDefinition> _allModels = [];
+    private IReadOnlyDictionary<string, ModelStatus>? _statuses;
     private readonly HashSet<Guid> _selected = [];
     private readonly HashSet<string> _targets = [];
-    private string _windows = "4096", _message = "";
+    private string _windows = "4096";
     private int _repeat = 1;
-    private bool _busy, _presetProtocol = true;
+    private bool _busy, _checking, _presetProtocol = true, _loadFailed;
     private ScenarioPlan? _plan;
+    private DateTimeOffset? _checkedAt, _queuedAt, _readAt;
     private IReadOnlyList<ScenarioPreflight> _preview = [];
     private IReadOnlyList<ScenarioJob> _jobs = [];
+    private IReadOnlyList<JobGroup> _current = [];
+    private IReadOnlyList<JobRecovery> _recoveries = [];
+    private bool _jobsRead, _jobsFailed;
     private bool _allowPauses;
     private bool _useMemoryReserve;
+    private Outcome? _saveOutcome, _checkOutcome, _queueOutcome;
+    private ScenarioJob? _cancelJob, _retryJob;
+    private bool _cancelOpen, _retryOpen;
+    private DateTimeOffset _now = DateTimeOffset.UtcNow;
+    private LiveDataService? _live;
+    private bool _ownsLive;
+    private IDisposable? _subscription;
+    private Toasts? _toasts;
+    private readonly CancellationTokenSource _pollStop = new();
+    private Task? _poll;
+
+    private bool BaselineOnly => _mode == "baseline";
+
+    /// <summary>The product disables the settings when a suite is chosen for a run with scenarios: the suite's values are used.</summary>
+    private bool SettingsLocked => _suite is not null && !BaselineOnly;
 
     protected override async Task OnInitializedAsync()
     {
-        _scenarios = (await Store.ScenarioRevisionsAsync()).OrderByDescending(s => s.SavedAt).ToArray();
-        _models = (await Registry.ListAsync()).Where(m => m.Placement is not null && ScenarioInputs.Supports(m)).OrderBy(m => m.Placement!.NodeId).ThenBy(m => m.Id).ToArray();
-        _suites = await Store.ScenarioSuitesAsync();
-        if (_models.Any(m => m.Id == InitialModel)) _targets.Add(InitialModel!);
-        await Refresh();
+        _toasts = Services.GetService<Toasts>();
+        await LoadAsync();
+        _live = LiveDataService.Resolve(Services, out _ownsLive);
+        try { Apply(await _live.GetAsync(LiveNeeds.Models | LiveNeeds.Statuses, _pollStop.Token)); }
+        catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException) { /* the targets keep the registry's list and read "State not read" */ }
+        _subscription = _live.Subscribe(LiveNeeds.Models | LiveNeeds.Statuses,
+            snapshot => InvokeAsync(() => { Apply(snapshot); StateHasChanged(); }),
+            now => _models?.Any(m => StateKnown(m) is ModelState.Starting or ModelState.Stopping) == true
+                ? InvokeAsync(() => { _now = now; StateHasChanged(); }) : Task.CompletedTask);
+        await RefreshJobsAsync();
     }
-    private readonly CancellationTokenSource _pollStop = new();
-    private Task? _poll;
+
+    /// <summary>Reads the scenarios, the suites and the deployments; a failed read is a state of the page, never an exception.</summary>
+    private async Task LoadAsync()
+    {
+        try
+        {
+            _scenarios = (await Store.ScenarioRevisionsAsync()).OrderByDescending(s => s.SavedAt).ToArray();
+            _suites = await Store.ScenarioSuitesAsync();
+            _registryModels = await Registry.ListAsync();
+            _loadFailed = false;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidOperationException)
+        {
+            _scenarios ??= [];
+            _loadFailed = true;
+        }
+        Eligible(_allModels.Count > 0 ? _allModels : _registryModels);
+        if (InitialModel is { } wanted && _models?.Any(m => m.Id == wanted) == true) _targets.Add(wanted);
+    }
+
+    /// <summary>The deployments a job can test: placed, and generating text (the product's own filter).</summary>
+    private void Eligible(IReadOnlyList<ModelDefinition> all)
+    {
+        _allModels = all;
+        _models = all.Where(m => m.Placement is not null && ScenarioInputs.Supports(m))
+            .OrderBy(m => m.Placement!.NodeId, StringComparer.Ordinal).ThenBy(m => m.Id, StringComparer.Ordinal).ToArray();
+    }
+
+    private void Apply(LiveSnapshot snapshot)
+    {
+        _now = snapshot.At;
+        if (snapshot.Models is { } models) Eligible(models);
+        _statuses = snapshot.StatusesNotRead ? null : snapshot.Statuses;
+        // A target that can no longer run leaves the plan, so the check never answers for another plan.
+        if (_plan is not null && !_plan.ModelIds.ToHashSet(StringComparer.Ordinal).SetEquals(EffectiveTargets)) ClearPreview();
+    }
+
     protected override void OnAfterRender(bool firstRender)
     {
         if (firstRender) _poll = PollAsync();
     }
+
+    /// <summary>Reads the jobs every 2 s while one runs, waits or restores (today's rhythm), and once more after.</summary>
     private async Task PollAsync()
     {
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(2));
@@ -166,30 +540,84 @@
         {
             while (await timer.WaitForNextTickAsync(_pollStop.Token))
             {
-                bool running = _jobs.Any(j => j.Evaluation is "Queued" or "Running" || j.Restoration is "Pending" or "Restoring" or "Recovery required") || Jobs.Running.Any(j => j.Kind == JobKind.Benchmark);
-                if (running || wasRunning) await InvokeAsync(async () => { await Refresh(); StateHasChanged(); });
+                bool running = _jobs.Any(j => j.Evaluation is "Queued" or "Running" || j.Restoration is "Pending" or "Restoring" or JobRecovery.RecoveryRequired)
+                    || Jobs.Running.Any(j => j.Kind == JobKind.Benchmark);
+                if (running || wasRunning) await InvokeAsync(async () => { await RefreshJobsAsync(); StateHasChanged(); });
                 wasRunning = running;
             }
         }
         catch (OperationCanceledException) when (_pollStop.IsCancellationRequested) { }
     }
+
     public async ValueTask DisposeAsync()
     {
         await _pollStop.CancelAsync();
         if (_poll is not null) await _poll;
+        _subscription?.Dispose();
+        if (_ownsLive && _live is not null) await _live.DisposeAsync();
         _pollStop.Dispose();
     }
-    private async Task Refresh()
+
+    /// <summary>
+    /// The current jobs: those with a live runner (queued or running) and those that need recovery, by the reading the
+    /// top bar and Activity use (<see cref="JobRecoveryWatch"/>), so the counts agree.
+    /// </summary>
+    private async Task RefreshJobsAsync()
     {
-        _runs = await Store.ScenarioExecutionsAsync();
-        _jobs = await Store.ScenarioJobsAsync();
+        try
+        {
+            _jobs = await Store.ScenarioJobsAsync();
+            _recoveries = Services.GetService<JobRecoveryWatch>() is { } watch
+                ? await watch.GetAsync(_allModels)
+                : JobRecovery.From(_jobs, Jobs.IsScenarioPlanRunning, _allModels);
+            var recovering = _recoveries.Select(r => r.Key).ToHashSet(StringComparer.Ordinal);
+            var current = _jobs.Where(j => Jobs.IsScenarioPlanRunning(j.Id) || recovering.Contains(j.Id.ToString("N"))).ToArray();
+            var ids = current.Select(j => j.Id).ToHashSet();
+            IReadOnlyList<ScenarioExecution> runs = current.Length == 0 ? []
+                : [.. (await Store.ScenarioExecutionsAsync()).Where(r => r.JobId is { } id && ids.Contains(id))];
+            var byId = _allModels.GroupBy(m => m.Id, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Last(), StringComparer.Ordinal);
+            _current = BenchmarkJobResults.Build(current, runs, _scenarios ?? [], [], Jobs.IsScenarioPlanRunning, _ => false, byId)
+                .Where(g => g.Job is not null).ToArray();
+            _jobsFailed = false;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidOperationException)
+        {
+            _jobsFailed = true;
+        }
+        _jobsRead = true;
+        _readAt = DateTimeOffset.UtcNow;
     }
+
+    private async Task ReadAgainAsync()
+    {
+        await RefreshJobsAsync();
+        if (_jobsFailed) _toasts?.Fail("The saved jobs could not be read.");
+        else _toasts?.Ok($"Jobs read again: {Plural(_current.Count, "current job")}.");
+    }
+
+    private RegionStatus JobsStatus => !_jobsRead ? RegionStatus.Loading : _jobsFailed ? RegionStatus.Error
+        : _current.Count == 0 ? RegionStatus.Empty : RegionStatus.Ready;
+
+    private RegionStatus TargetsStatus => _models is null || _scenarios is null ? RegionStatus.Loading
+        : _loadFailed && _models.Count == 0 ? RegionStatus.Error
+        : _models.Count == 0 ? RegionStatus.Empty : RegionStatus.Ready;
+
+    private int RunningCount => Jobs.ScenarioPlansRunning;
+
+    private int RecoveryCount => _recoveries.Count;
+
+    private bool NeedsRecovery(JobGroup group) => _recoveries.Any(r => r.Key == group.Key);
+
+    // ---- the form ----
 
     private void ClearPreview()
     {
         _plan = null;
         _preview = [];
         _allowPauses = false;
+        _checkOutcome = null;
+        _queueOutcome = null;
+        _checkedAt = null;
     }
 
     private void Toggle<T>(HashSet<T> set, T value, ChangeEventArgs e)
@@ -198,8 +626,6 @@
         else set.Remove(value);
         ClearPreview();
     }
-
-    private int[] Windows() => _windows.Split(',').Select(s => int.Parse(s.Trim(), System.Globalization.CultureInfo.InvariantCulture)).Distinct().ToArray();
 
     private void ModeChanged() => LoadSuite(_suite);
 
@@ -218,68 +644,451 @@
         _repeat = selected.Repetitions;
         _presetProtocol = selected.PresetProtocol;
         _selected.Clear();
-        _selected.UnionWith(selected.Revisions.Where(id => _scenarios.Any(s => s.Revision == id)));
+        _selected.UnionWith(selected.Revisions.Where(id => _scenarios?.Any(s => s.Revision == id) == true));
     }
 
-    private async Task SaveSuite()
+    /// <summary>The context windows as typed, checked as the product's job checks them (1 to 8 windows of 256 to 2,097,152 tokens).</summary>
+    internal static (int[] Windows, string? Error) ParseWindows(string? text)
     {
+        var parts = (text ?? "").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length == 0) return ([], "Enter at least one window. Example: 4096, 8192");
+        var windows = new List<int>();
+        foreach (string part in parts)
+        {
+            string shown = part.Length > 20 ? part[..20] + "…" : part;
+            if (!part.All(char.IsAsciiDigit)) return ([], $"\"{shown}\" is not a number. Example: 4096, 8192");
+            if (!int.TryParse(part, NumberStyles.None, CultureInfo.InvariantCulture, out int window) || window is < 256 or > 2097152)
+                return ([], $"{shown} is outside 256 to 2,097,152 tokens.");
+            if (!windows.Contains(window)) windows.Add(window);
+        }
+        return windows.Count > 8 ? ([], "Up to 8 windows.") : ([.. windows], null);
+    }
+
+    private string? WindowsError => SettingsLocked ? null : ParseWindows(_windows).Error;
+
+    private string? RepeatError => SettingsLocked || BaselineOnly || _repeat is >= 1 and <= 10 ? null : "Repetitions are 1 to 10.";
+
+    private string? SaveOff => _busy ? LockedNote
+        : _selected.Count == 0 ? "Save is off until a scenario is ticked."
+        : string.IsNullOrWhiteSpace(_suiteName) ? "Save is off until the suite has a name."
+        : _selected.Count > MaxScenarios ? "Save is off: a suite holds at most 32 scenarios."
+        : WindowsError is not null || RepeatError is not null ? "Save is off until the settings are right."
+        : null;
+
+    /// <summary>The targets the plan uses: ticked, and not off for a reason the product would refuse anyway.</summary>
+    private IReadOnlyList<string> EffectiveTargets => _models is null ? []
+        : [.. _models.Where(m => _targets.Contains(m.Id) && Facts(m).Off is null).Select(m => m.Id)];
+
+    private IReadOnlyList<string> PlannedNodes => _models is null ? []
+        : [.. _models.Where(m => EffectiveTargets.Contains(m.Id)).Select(m => m.Placement!.NodeId).Distinct(StringComparer.Ordinal)];
+
+    private string? CheckOff => _busy ? (_checking ? "Off while the nodes answer." : LockedNote)
+        : _models is { Count: 0 } ? "Check is off: no deployment can run scenarios."
+        : EffectiveTargets.Count == 0 ? "Check is off: tick at least one target."
+        : EffectiveTargets.Count > MaxTargets ? "Check is off: tick at most 8 targets."
+        : !BaselineOnly && _suite is null && _selected.Count == 0 ? "Check is off: tick at least one scenario or choose a suite."
+        : !BaselineOnly && _suite is null && _selected.Count > MaxScenarios ? "Check is off: tick at most 32 scenarios."
+        : WindowsError is not null ? "Check is off until the context windows are numbers from 256 to 2,097,152."
+        : RepeatError is not null ? "Check is off until the repetitions are 1 to 10."
+        : null;
+
+    private bool Blocked => _preview.Any(n => n.Blocker is not null);
+
+    private string? QueueOff => _busy ? (_checking ? "Off while the nodes answer." : LockedNote)
+        : _plan is null ? "Off until the serving impact is checked."
+        : Blocked ? $"Queue is off: {_preview.First(n => n.Blocker is not null).NodeId} reports a blocker."
+        : !_allowPauses && _preview.Any(n => n.Pauses.Count > 0) ? "Queue is off until the pauses are allowed."
+        : null;
+
+    /// <summary>The plan the form describes now; null while a setting is wrong.</summary>
+    private ScenarioPlan? Draft(IReadOnlyList<string> targets)
+    {
+        if (SettingsLocked) return _suite!.Plan(targets, _mode == "both", _useMemoryReserve);
+        var (windows, error) = ParseWindows(_windows);
+        if (error is not null || RepeatError is not null) return null;
+        return new ScenarioPlan(BaselineOnly ? [] : _selected.ToArray(), targets, windows, _repeat, _presetProtocol, _useMemoryReserve,
+            IncludeBaseline: _mode != "scenarios");
+    }
+
+    /// <summary>The scenario revisions a plan names that are still listed (an archived one is decided by the job itself).</summary>
+    private IReadOnlyList<ScenarioRevision> PlanScenarios(ScenarioPlan plan) =>
+        [.. plan.Revisions.Select(id => _scenarios?.FirstOrDefault(s => s.Revision == id)).OfType<ScenarioRevision>()];
+
+    private async Task SaveSuiteAsync()
+    {
+        var (windows, error) = ParseWindows(_windows);
+        if (error is not null || SaveOff is not null) return;
         _busy = true;
+        _saveOutcome = null;
         try
         {
-            var saved = await Store.SaveSuiteAsync(_suiteName, _selected.ToArray(), Windows(), _repeat, _presetProtocol);
+            var saved = await Store.SaveSuiteAsync(_suiteName, _selected.ToArray(), windows, _repeat, _presetProtocol);
             _suites = await Store.ScenarioSuitesAsync();
             LoadSuite(saved);
             _suiteName = "";
-            _message = $"Saved {saved.Name}. Choose the deployments to test.";
+            _toasts?.Ok($"Saved {saved.Name}. Choose the deployments to test.");
         }
-        catch (Exception ex) { _message = ex.Message; }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            _saveOutcome = Outcome.Fail(ex.Message); // the store's own sentences ("A selected revision is unavailable. Refresh the scenario list.")
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _saveOutcome = Outcome.Fail("The suite could not be saved: the data folder did not accept the file.");
+        }
         finally { _busy = false; }
     }
 
-    private async Task Preview()
+    private async Task CheckAsync()
     {
+        if (CheckOff is not null || Draft(EffectiveTargets) is not { } plan) return;
         ClearPreview();
-        _message = "";
-        _busy = true;
+        _busy = _checking = true;
         try
         {
-            var targets = _targets.ToArray();
-            var plan = _suite is not null && _mode != "baseline"
-                ? _suite.Plan(targets, _mode == "both", _useMemoryReserve)
-                : new ScenarioPlan(_mode == "baseline" ? [] : _selected.ToArray(), targets, Windows(), _repeat,
-                    _presetProtocol, _useMemoryReserve, IncludeBaseline: _mode != "scenarios");
             _preview = await Jobs.PreviewScenarioPlanAsync(plan);
             _plan = plan;
+            _checkedAt = DateTimeOffset.UtcNow;
         }
-        catch (Exception ex) { _message = ex.Message; }
-        finally { _busy = false; }
+        catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
+        {
+            _checkOutcome = Outcome.Fail(Plain(ex, "The check could not run"));
+        }
+        finally { _busy = _checking = false; }
     }
 
-    private async Task Run()
+    private async Task QueueAsync()
     {
-        if (_busy || _plan is null) return;
+        if (_busy || _plan is null || QueueOff is not null) return;
         _busy = true;
         try
         {
             await Jobs.QueueScenarioPlanAsync(_plan, _allowPauses ? _preview.SelectMany(n => n.Pauses).ToArray() : []);
             ClearPreview();
-            _message = "Benchmark queued. You can close this page while it runs.";
+            _queuedAt = DateTimeOffset.UtcNow;
+            _queueOutcome = Outcome.Ok("Job queued. You can close this page while it runs.");
         }
-        catch (Exception ex) { _message = ex.Message; }
-        finally { _busy = false; await Refresh(); }
+        catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
+        {
+            _queueOutcome = Outcome.Fail(Plain(ex, "The job was not queued"));
+        }
+        finally
+        {
+            _busy = false;
+            await RefreshJobsAsync();
+        }
     }
 
-    private async Task Cancel(Guid id)
+    /// <summary>
+    /// The product's refusals (ArgumentException, InvalidOperationException) are its own sentences and are shown; anything
+    /// else is a fault below the page and is said in plain words.
+    /// </summary>
+    private static string Plain(Exception ex, string what) => ex is ArgumentException or InvalidOperationException
+        ? $"{what}: {ex.Message}"
+        : $"{what}: a node or the job store did not answer. Try again in a moment.";
+
+    // ---- the jobs ----
+
+    private void AskCancel(ScenarioJob job)
     {
-        if (Jobs.CancelScenarioPlan(id)) _message = "Cancelling remaining trials and restoring the serving set.";
-        await Refresh();
+        _cancelJob = job;
+        _cancelOpen = true;
     }
 
-    private async Task Recover(Guid id)
+    private async Task<Outcome?> CancelAsync()
     {
-        _busy = true;
-        try { await Jobs.RetryScenarioRecoveryAsync(id); }
-        catch (Exception ex) { _message = ex.Message; }
-        finally { _busy = false; await Refresh(); }
+        if (_cancelJob is not { } job) return null;
+        if (!Jobs.CancelScenarioPlan(job.Id))
+            return Outcome.Fail("This job has no live runner any more: it ended or was interrupted. Read the jobs again.");
+        _toasts?.Warn(job.Evaluation == "Queued" ? $"Cancelling the queued job {JobRecovery.Title(job)}."
+            : $"Cancelling the remaining trials of {JobRecovery.Title(job)} and restoring the serving set.");
+        await RefreshJobsAsync();
+        return null;
     }
+
+    private void AskRetry(ScenarioJob job)
+    {
+        _retryJob = job;
+        _retryOpen = true;
+    }
+
+    private async Task<Outcome?> RetryAsync()
+    {
+        if (_retryJob is not { } job) return null;
+        try
+        {
+            await Jobs.RetryScenarioRecoveryAsync(job.Id);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
+        {
+            return Outcome.Fail($"The retry could not run: {(ex is InvalidOperationException ? ex.Message : "a node did not answer")}. The job's page shows what was not put back.");
+        }
+        await RefreshJobsAsync();
+        var after = _jobs.FirstOrDefault(j => j.Id == job.Id);
+        if (after?.Restoration == JobRecovery.RecoveryRequired)
+            return Outcome.Fail($"Tried again; the serving set is still not back{(after.RecoveryNote is { } note ? $": {note}" : ".")}");
+        _toasts?.Ok($"Serving restoration of {JobRecovery.Title(job)}: {Restoration(after?.Restoration).Word}.");
+        return null;
+    }
+
+
+    // ---- words ----
+
+    private sealed record Step(string Key, string Name, string Target, string Summary, string? Css, bool Current);
+
+    private IEnumerable<Step> Steps()
+    {
+        var steps = new List<(string Key, string Name, string Target, string Summary, string? State)>();
+        // 1 What to run
+        if (BaselineOnly) steps.Add(("what", "What to run", "jr-what", "technical baseline only, no scenarios", "done"));
+        else if (_suite is { } suite) steps.Add(("what", "What to run", "jr-what", $"{suite.Name} · {Workload(_mode)}", "done"));
+        else if (_selected.Count > 0) steps.Add(("what", "What to run", "jr-what", $"{Plural(_selected.Count, "scenario")} picked by hand, not saved as a suite", "done"));
+        else steps.Add(("what", "What to run", "jr-what", "tick a scenario or choose a suite", null));
+        // 2 Settings
+        if (SettingsLocked) steps.Add(("settings", "Settings", "jr-settings", $"{Windows(_suite!.Windows)} · {Plural(_suite.Repetitions, "repetition")}, from the suite", "done"));
+        else if ((WindowsError ?? RepeatError) is { } wrong) steps.Add(("settings", "Settings", "jr-settings", wrong, "fail"));
+        else steps.Add(("settings", "Settings", "jr-settings",
+            BaselineOnly ? $"{Windows(ParseWindows(_windows).Windows)} · once per window" : $"{Windows(ParseWindows(_windows).Windows)} · {Plural(_repeat, "repetition")}", "done"));
+        // 3 Targets
+        if (_models is { Count: 0 }) steps.Add(("targets", "Targets", "jr-targets", "no deployment can run scenarios", "fail"));
+        else if (EffectiveTargets.Count == 0) steps.Add(("targets", "Targets", "jr-targets", "tick at least one", null));
+        else steps.Add(("targets", "Targets", "jr-targets", $"{Plural(EffectiveTargets.Count, "deployment")} on {UiFormat.JoinNames(PlannedNodes, "and")}", "done"));
+        // 4 Serving impact
+        if (_busy && _checking) steps.Add(("impact", "Serving impact", "jr-impact", $"asking {UiFormat.JoinNames(PlannedNodes, "and")}…", "run"));
+        else if (_plan is not null && Blocked) { var b = _preview.First(n => n.Blocker is not null); steps.Add(("impact", "Serving impact", "jr-impact", $"{b.NodeId}: {b.Blocker}", "fail")); }
+        else if (_plan is not null) steps.Add(("impact", "Serving impact", "jr-impact", PauseSummary(), "done"));
+        else steps.Add(("impact", "Serving impact", "jr-impact", "not checked yet", null));
+        // 5 Queue
+        if (_queuedAt is { } queued && _plan is null && _queueOutcome is { Tone: Tone.Ready }) steps.Add(("queue", "Queue", "jr-jobs", $"queued at {Clock(queued)}", "done"));
+        else if (_plan is not null && !Blocked) steps.Add(("queue", "Queue", "jr-impact", PlanLine ?? "ready to queue", null));
+        else steps.Add(("queue", "Queue", "jr-impact", "after the serving-impact check", null));
+
+        int current = steps.FindIndex(s => s.State != "done");
+        for (int i = 0; i < steps.Count; i++)
+        {
+            var s = steps[i];
+            yield return new Step(s.Key, s.Name, s.Target, s.Summary, s.State is null ? null : $"c-{s.State}", i == current);
+        }
+    }
+
+    private string PauseSummary()
+    {
+        var pausing = _preview.Where(n => n.Pauses.Count > 0).ToList();
+        if (pausing.Count == 0) return "nothing pauses";
+        return string.Join("; ", pausing.Select(n => $"pauses {Plural(n.Pauses.Count, "model")} on {n.NodeId}{(n.Pauses.Count > 1 ? ", in turn" : "")}"));
+    }
+
+    /// <summary>"up to 15 trials and 5 baselines · node-a, then node-c": counted by the job's own rules for each target.</summary>
+    private string? PlanLine
+    {
+        get
+        {
+            if (_plan is null || _models is null) return null;
+            var scenarios = PlanScenarios(_plan);
+            int trials = 0, baselines = 0;
+            foreach (var m in _models.Where(m => _plan.ModelIds.Contains(m.Id)))
+            {
+                var p = ModelJobService.PlanScenarioTarget(m, _plan, scenarios);
+                trials += p.Trials;
+                baselines += p.Baselines;
+            }
+            var parts = new List<string>();
+            if (_plan.Revisions.Count > 0) parts.Add(Plural(trials, "trial"));
+            if (_plan.IncludeBaseline) parts.Add(Plural(baselines, "baseline"));
+            string what = parts.Count == 0 ? "nothing to run" : "up to " + string.Join(" and ", parts);
+            var nodes = _models.Where(m => _plan.ModelIds.Contains(m.Id)).Select(m => m.Placement!.NodeId).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
+            return $"{what} · {string.Join(", then ", nodes)}";
+        }
+    }
+
+    private ModelStatus? Status(ModelDefinition m) => _statuses?.GetValueOrDefault(m.Id);
+
+    private ModelState? StateKnown(ModelDefinition m) => Status(m)?.State;
+
+    private RenderFragment StateOf(ModelDefinition m) => Status(m) is { } status
+        ? @<StateBadge State="status.State" Since="status.Since" Now="_now" TestId="@($"runner-state-{m.Id}")" />
+        : @<StateBadge Text="State not read" Tone="Tone.Idle" Icon="info" TestId="@($"runner-state-{m.Id}")" />;
+
+    private sealed record TargetFacts(string? Off, bool Failed, string Does, string? Skips);
+
+    /// <summary>
+    /// What the job will do with a target, by the product's rules: a deployment that is Ready and keeps its settings at
+    /// every window is tested as it runs; one that is Ready and needs other settings is paused, relaunched and put back;
+    /// a stopped one is started and stopped by the job. The check refuses a deployment that is not Ready or Stopped, so
+    /// such a target is off with the reason (ScenarioBatches.cs: "must be ready or stopped").
+    /// </summary>
+    private TargetFacts Facts(ModelDefinition m)
+    {
+        var state = StateKnown(m);
+        if (state == ModelState.Failed) return new("Off: it failed and cannot run until it starts again.", true, "", null);
+        if (state is ModelState.Starting or ModelState.Stopping) return new("Off until it is Ready or Stopped.", false, "", null);
+
+        var draft = Draft([m.Id]);
+        // With nothing picked yet, the windows alone still say whether the job relaunches the deployment.
+        if (draft is { Revisions.Count: 0, IncludeBaseline: false }) draft = draft with { IncludeBaseline = true };
+        var plan = draft is null ? null : ModelJobService.PlanScenarioTarget(m, draft, PlanScenarios(draft));
+        string does = state switch
+        {
+            ModelState.Ready when plan is null => "Tests it as it runs, or restarts it at windows other than its own.",
+            ModelState.Ready when plan.Runs.Count == 0 => "Nothing to run: every window is skipped.",
+            ModelState.Ready when plan.KeepsSettings => "Tests it as it runs.",
+            ModelState.Ready => "Restarts it at each window, then puts it back.",
+            ModelState.Stopped when plan is { Runs.Count: 0 } => "Nothing to run: every window is skipped.",
+            ModelState.Stopped => "Starts it for the test, then stops it.",
+            _ => "State not read: the check reads it.",
+        };
+        if (Status(m) is { RestartPending: true, State: ModelState.Ready })
+            does += " The check refuses it while it runs other settings than its saved ones.";
+        return new(null, false, does, plan is null ? null : SkipText(plan.Skips));
+    }
+
+    /// <summary>"Skips 16K: over its 8,192-token context. Skips 4K for Build a playable reaction game: no room for its output."</summary>
+    private static string? SkipText(IReadOnlyList<ScenarioWindowSkip> skips)
+    {
+        if (skips.Count == 0) return null;
+        var lines = new List<string>();
+        foreach (var over in skips.Where(s => s.OverContext).GroupBy(s => s.Window).OrderBy(g => g.Key))
+            lines.Add($"Skips {Tokens(over.Key)}: over its advertised context.");
+        foreach (var room in skips.Where(s => !s.OverContext).GroupBy(s => s.Window).OrderBy(g => g.Key))
+            lines.Add($"Skips {Tokens(room.Key)} for {string.Join(", ", room.Select(s => s.Scenario).Distinct())}: no room for its output.");
+        return string.Join(" ", lines);
+    }
+
+    /// <summary>What the check would refuse on this node, by the product's preflight rules (ScenarioBatches.cs).</summary>
+    private IEnumerable<string> NodeNotes(string node)
+    {
+        if (_allModels.Any(m => m.Placement?.NodeId == node && StateKnown(m) is ModelState.Starting or ModelState.Stopping))
+            yield return "a model is starting or stopping";
+        if (Jobs.Running.Any(j => j.NodeId == node))
+            yield return "a job runs here";
+        if (_jobs.Any(j => j.NodeId == node && j.Roster is not null))
+            yield return "a job waits for restoration here";
+    }
+
+    private static (string Word, Tone Tone, string Icon) JobWord(JobGroup group) => group.Stale
+        ? ("Interrupted", Tone.Failed, "state-failed")
+        : group.Job!.Evaluation switch
+        {
+            "Queued" => ("Queued", Tone.Idle, "clock"),
+            "Running" => ("Running", Tone.Busy, "state-starting"),
+            "Completed" => ("Completed", Tone.Ready, "state-ready"),
+            "Partial" => ("Partial", Tone.Busy, "warning"),
+            "Cancelled" => ("Cancelled", Tone.Idle, "state-stopped"),
+            "Interrupted" => ("Interrupted", Tone.Failed, "state-failed"),
+            "Failed" => ("Failed", Tone.Failed, "state-failed"),
+            var other => (other, Tone.Idle, "info"),
+        };
+
+    /// <summary>The product's restoration words in the area's vocabulary (Verified is Restored, No changes is Not needed...).</summary>
+    private static (string Word, Tone Tone, string Icon) Restoration(string? saved) => saved switch
+    {
+        "No changes" => ("Not needed", Tone.Idle, "state-stopped"),
+        "Pending" => ("Pending", Tone.Idle, "clock"),
+        "Restoring" => ("Restoring", Tone.Busy, "state-starting"),
+        "Verified" => ("Restored", Tone.Ready, "state-ready"),
+        "Operator takeover" => ("With the operator", Tone.Busy, "warning"),
+        JobRecovery.RecoveryRequired => ("Needs recovery", Tone.Failed, "state-failed"),
+        null => ("Not known", Tone.Idle, "info"),
+        var other => (other, Tone.Idle, "info"),
+    };
+
+    private static (string Word, Tone Tone, string Icon) RestorationWord(JobGroup group, bool recovering) =>
+        // An interrupted job's restoration reads Not verified, as on its job page (changes.md 4.24), even while it counts as needing recovery.
+        group.Stale && group.Job!.Restoration is "Pending" or "Restoring" ? ("Not verified", Tone.Busy, "warning")
+        : recovering ? ("Needs recovery", Tone.Failed, "state-failed")
+        : Restoration(group.Job!.Restoration);
+
+    private static string? RestorationNote(JobGroup group, bool recovering)
+    {
+        var job = group.Job!;
+        if (job.RecoveryNote is { } note) return note;
+        if (recovering) return group.Models.FirstOrDefault(m => m.Restoration == RestorationState.Failed)?.RestorationNote;
+        return job.Restoration == "Pending" && job.NodeId is { } node ? $"{node}, when its trials end" : null;
+    }
+
+    private RenderFragment TrialsCell(JobGroup group, bool live) => __builder =>
+    {
+        var cells = group.Models.SelectMany(m => m.Scenarios).SelectMany(s => s.Cells).ToList();
+        int done = cells.Count(c => c.State == TrialCellState.Done), running = cells.Count(c => c.State == TrialCellState.Running),
+            queued = cells.Count(c => c.State == TrialCellState.Queued), failed = cells.Count(c => c.State == TrialCellState.Failed),
+            notReached = cells.Count(c => c.State == TrialCellState.NotRun), windows = cells.Count(c => c.State == TrialCellState.Skipped && c.Repetition == 0),
+            skipped = cells.Count(c => c.State == TrialCellState.Skipped && c.Repetition > 0);
+        var parts = new List<string>();
+        if (live) { parts.Add($"{done} done"); if (running > 0) parts.Add($"{running} running"); if (queued > 0) parts.Add($"{queued} queued"); }
+        if (failed > 0) parts.Add($"{failed} failed");
+        if (!live && notReached > 0) parts.Add($"{notReached} not reached");
+        if (skipped > 0) parts.Add($"{skipped} skipped");
+        if (windows > 0) parts.Add(windows == 1 ? "1 window skipped" : $"{windows} windows skipped");
+        if (cells.Count == 0)
+        {
+            <span>baseline only</span><span class="c-sub">@Plural(group.Job!.Baselines?.Count ?? 0, "baseline") recorded</span>
+        }
+        else if (live)
+        {
+            int total = Math.Max(1, cells.Count);
+            <div class="c-progress" role="progressbar" aria-label="Trials done" aria-valuemin="0" aria-valuemax="@cells.Count" aria-valuenow="@done"><i style="@($"width:{(done * 100 / total).ToString(CultureInfo.InvariantCulture)}%")"></i></div>
+            <span class="c-sub c-jr-wrap" data-testid="@($"runner-job-trials-{group.Key}")">@string.Join(" · ", parts)</span>
+        }
+        else
+        {
+            <span data-testid="@($"runner-job-trials-{group.Key}")">@done of @cells.Count done</span>
+            @if (parts.Count > 0) { <span class="c-sub c-jr-wrap">@string.Join(" · ", parts)</span> }
+        }
+    };
+
+    private RenderFragment DeploymentCell(JobGroup group, bool live) => __builder =>
+    {
+        var job = group.Job!;
+        var stopped = job.Outcomes?.Where(o => o.Reason is not null).ToList() ?? [];
+        if (live && job.ActiveModel is { } active)
+        {
+            string? phase = Jobs.Running.FirstOrDefault(j => j.NodeId == job.NodeId && j.Kind == JobKind.Benchmark)?.Phase;
+            <span>@active</span><span class="c-sub c-jr-wrap">@job.NodeId@(phase is null ? "" : $" · {phase}")</span>
+        }
+        else if (live && job.Evaluation == "Queued")
+        {
+            <span class="c-muted">none yet</span>
+        }
+        else if (job.NodeId is { } node && job.ActiveModel is { } last)
+        {
+            <span>@last</span><span class="c-sub">@node</span>
+        }
+        else if (job.NodeId is { } nodeOnly)
+        {
+            <span>@nodeOnly</span>
+        }
+        else
+        {
+            <span class="c-muted">none</span>
+        }
+        @foreach (var outcome in stopped)
+        {
+            <span class="c-sub c-jr-wrap" data-testid="@($"runner-job-outcome-{group.Key}")">@outcome.Name: @outcome.State.ToLowerInvariant(). @outcome.Reason</span>
+        }
+        @if (job.Note is { } note)
+        {
+            <span class="c-sub c-jr-wrap">@note</span>
+        }
+    };
+
+    private static string Workload(ScenarioPlan plan) => plan.Revisions.Count == 0 ? "technical baseline only"
+        : plan.IncludeBaseline ? "scenarios and baseline" : "scenarios only";
+
+    private static string Workload(string mode) => mode switch { "both" => "scenarios and baseline", "baseline" => "technical baseline only", _ => "scenarios only" };
+
+    private static string Short(Guid id) => id.ToString("N")[..8];
+
+    /// <summary>
+    /// A scenario revision's short id: the last 8 hex digits. The built-in scenarios share their first 8
+    /// ("f9548a1d"), so the product's first-8 form would print five equal ids side by side.
+    /// </summary>
+    private static string Revision(Guid id) => id.ToString("N")[^8..];
+
+    private static string Tokens(int window) => window % 1024 == 0 ? $"{window / 1024}K" : window.ToString("#,0", CultureInfo.InvariantCulture);
+
+    private static string Windows(IEnumerable<int> windows) => string.Join(", ", windows.Select(Tokens));
+
+    private static string Plural(int n, string word) => n == 1 ? $"1 {word}" : $"{n.ToString("#,0", CultureInfo.InvariantCulture)} {word}s";
+
+    private static string Clock(DateTimeOffset? at) => at is { } t ? t.ToLocalTime().ToString("HH:mm", CultureInfo.InvariantCulture) : "";
 }

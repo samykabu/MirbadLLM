@@ -1,0 +1,420 @@
+@using System.Globalization
+@using MirbadLLM.Orchestration.Benchmarking
+@* The Trials tab of a job (changes.md 4.18, review EB-05, EB-07, EB-08, EB-16): one grid, a row per deployment (and
+   scenario), a column per window and repetition. Every trial is a cell button with a written state (Queued, Running,
+   Done, Failed, Skipped, Not reached) and a figure or its label; a whole skipped window is one wide cell; the pressed
+   cell is the selected trial, read under the grid with its reason, timings, prompt, response and field checks (never a
+   tooltip). Serving restoration and publication are one column each. Layout: JobTrials.razor.css. *@
+@{
+    var rows = Rows;
+    var columns = Columns(rows);
+    bool wrap = columns.Count > MaxColumns;
+    var windows = columns.Select(c => c.Window).Distinct().ToList();
+    var selected = Selected(rows);
+    var scenarios = Group.Models.SelectMany(m => m.Scenarios).DistinctBy(s => s.Revision).ToList();
+}
+<GridRow Fill="true" Class="c-jt">
+    <Card Span="12" Title="Trials" Label="Trials of every deployment" Table="true" Class="c-jt-grid" TestId="jobs-tree">
+        <NoteContent>
+            <span role="status" aria-live="polite" data-testid="trials-note">@Note(scenarios, rows)</span>
+        </NoteContent>
+        <Actions><span class="c-small c-muted" data-testid="trials-plan">@PlanLine · pick a trial to read it</span></Actions>
+        <ChildContent>
+            <table class="c-tbl c-jt-table" aria-label="Trials by deployment, context window and repetition">
+                <thead>
+                    <tr>
+                        <th class="c-jt-dep">Deployment</th>
+                        @if (wrap)
+                        {
+                            <th>Trials</th>
+                        }
+                        else
+                        {
+                            @foreach (var column in columns)
+                            {
+                                <th>@(column.Repetition == 0 ? JobWords.Tokens(column.Window) : JobWords.Cell(column.Window, column.Repetition))</th>
+                            }
+                        }
+                        <th class="c-r">Median<small>decode tok/s</small></th>
+                        <th class="c-p2">Serving restoration</th>
+                        <th class="c-p2">Published<small>trials</small></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in rows)
+                    {
+                        var restoration = JobWords.Restoration(row.Model.Restoration, Group.Stale);
+                        <tr @key="row.Scenario.Key" data-testid="@($"model-{row.Model.ModelId}")">
+                            <td>
+                                <a class="c-name" href="@ObjectLinks.Model(row.Model.ModelId)">@row.Model.ServedName</a>
+                                <span class="c-sub">@Where(row.Model)@(scenarios.Count > 1 ? $" · {row.Scenario.Title}" : "")</span>
+                            </td>
+                            @if (wrap)
+                            {
+                                <td><div class="c-jt-wrap">@foreach (var cell in row.Cells) { @CellButton(row, cell, selected) }</div></td>
+                            }
+                            else if (row.Cells is [{ Window: 0 } none])
+                            {
+                                <td colspan="@Math.Max(1, columns.Count)">@CellButton(row, none, selected)</td>
+                            }
+                            else
+                            {
+                                @foreach (var window in windows)
+                                {
+                                    var span = columns.Count(c => c.Window == window);
+                                    if (row.Cells.FirstOrDefault(c => c.Window == window && c.Repetition == 0) is { } whole)
+                                    {
+                                        <td colspan="@span">@CellButton(row, whole, selected)</td>
+                                        continue;
+                                    }
+                                    @foreach (var column in columns.Where(c => c.Window == window))
+                                    {
+                                        <td>
+                                            @if (row.Cells.FirstOrDefault(c => c.Window == column.Window && c.Repetition == column.Repetition) is { } cell)
+                                            {
+                                                @CellButton(row, cell, selected)
+                                            }
+                                        </td>
+                                    }
+                                }
+                            }
+                            <td class="c-r">
+                                @if (Median(row.Scenario) is { } median)
+                                {
+                                    <b class="c-num">@JobWords.Num(median)</b>
+                                    <span class="c-sub">@string.Join(" · ", row.Scenario.Windows.Where(w => w.DecodeMedian is not null).Select(w => $"{JobWords.Tokens(w.Window)} {JobWords.Num(w.DecodeMedian)}"))</span>
+                                }
+                                else
+                                {
+                                    <span class="c-muted">none yet</span>
+                                }
+                            </td>
+                            <td class="c-p2"><StateBadge Text="@restoration.Word" Tone="@restoration.Tone" Icon="@restoration.Icon" TestId="@($"restoration-{row.Model.ModelId}")" /></td>
+                            <td class="c-p2" data-testid="@($"publication-{row.Scenario.Key}")">@Published(row)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </ChildContent>
+    </Card>
+
+    <Card Span="12" Label="Selected trial" Class="c-jt-detail" TestId="trial-detail">
+        @if (selected is { } pick)
+        {
+            @Detail(pick.Row, pick.Cell)
+        }
+    </Card>
+</GridRow>
+
+@code {
+    private const int MaxColumns = 9;
+
+    /// <summary>The job (or the standalone records) whose trials are shown.</summary>
+    [Parameter, EditorRequired]
+    public JobGroup Group { get; set; } = default!;
+
+    /// <summary>The selected scenario group's key (the address's <c>scenario</c>); null picks one.</summary>
+    [Parameter]
+    public string? ScenarioKey { get; set; }
+
+    /// <summary>The selected trial (the address's <c>trial</c>); null picks one.</summary>
+    [Parameter]
+    public (int Window, int Repetition)? Trial { get; set; }
+
+    /// <summary>A cell was pressed: the scenario key, the window and the repetition.</summary>
+    [Parameter]
+    public EventCallback<(string Scenario, int Window, int Repetition)> OnSelect { get; set; }
+
+    /// <summary>A publish, status check or withdrawal changed the ledger.</summary>
+    [Parameter]
+    public EventCallback PublicationChanged { get; set; }
+
+    private sealed record Row(ModelGroup Model, ScenarioGroup Scenario, IReadOnlyList<TrialCell> Cells);
+
+    /// <summary>
+    /// A row per deployment and scenario. An execution that recorded no trial at all (a refused start) still gets one
+    /// cell, window 0, so its state, its note and its base prompt can be read.
+    /// </summary>
+    private IReadOnlyList<Row> Rows => [.. Group.Models.SelectMany(m => m.Scenarios.Select(s => new Row(m, s, s.Cells.Count > 0 ? s.Cells
+        : [new TrialCell(0, 0, s.Execution?.Status switch { "Failed" => TrialCellState.Failed, "Skipped" => TrialCellState.Skipped, _ => TrialCellState.NotRun },
+            null, s.Execution?.Note ?? "No trial was recorded.", false)])))];
+
+    /// <summary>The columns: every (window, repetition) recorded or planned; a window known only as a whole cell gets one column.</summary>
+    private static List<(int Window, int Repetition)> Columns(IReadOnlyList<Row> rows)
+    {
+        var cells = rows.SelectMany(r => r.Cells).Where(c => c.Window > 0).ToList();
+        var numbered = cells.Where(c => c.Repetition > 0).Select(c => (c.Window, c.Repetition)).Distinct();
+        var wholeOnly = cells.Where(c => c.Repetition == 0).Select(c => c.Window).Distinct()
+            .Where(w => !cells.Any(c => c.Window == w && c.Repetition > 0)).Select(w => (w, 0));
+        return [.. numbered.Concat(wholeOnly).OrderBy(c => c.Item1).ThenBy(c => c.Item2)];
+    }
+
+    /// <summary>
+    /// The trial read under the grid: the one in the address, else the first failed trial, else the one running, else the
+    /// first done, else the first cell. So a trial is always selected (the old "Select a scenario" has no case left).
+    /// </summary>
+    private (Row Row, TrialCell Cell)? Selected(IReadOnlyList<Row> rows)
+    {
+        var all = rows.SelectMany(r => r.Cells.Select(c => (Row: r, Cell: c))).ToList();
+        if (all.Count == 0)
+        {
+            return null;
+        }
+
+        if (all.FirstOrDefault(p => p.Row.Scenario.Key == ScenarioKey && Trial is { } t && p.Cell.Window == t.Window && p.Cell.Repetition == t.Repetition) is { Row: not null } chosen)
+        {
+            return chosen;
+        }
+
+        if (ScenarioKey is not null && all.FirstOrDefault(p => p.Row.Scenario.Key == ScenarioKey) is { Row: not null } scenario)
+        {
+            return scenario;
+        }
+
+        foreach (var state in new[] { TrialCellState.Failed, TrialCellState.Running, TrialCellState.Done })
+        {
+            if (all.FirstOrDefault(p => p.Cell.State == state) is { Row: not null } first)
+            {
+                return first;
+            }
+        }
+
+        return all[0];
+    }
+
+    private RenderFragment CellButton(Row row, TrialCell cell, (Row Row, TrialCell Cell)? selected) => __builder =>
+    {
+        var word = JobWords.Trial(cell.State);
+        bool on = selected is { } s && s.Row.Scenario.Key == row.Scenario.Key && s.Cell.Window == cell.Window && s.Cell.Repetition == cell.Repetition;
+        string label = Label(cell);
+        string figure = cell.State == TrialCellState.Done ? Figure(cell) : label;
+        <button type="button" class="c-ocard" aria-pressed="@(on ? "true" : "false")"
+                aria-label="@($"{label} on {row.Model.ServedName}: {word.Word}{(cell.State == TrialCellState.Done && cell.DecodeTokensPerSecond is { } d ? $", {JobWords.Num(d)} tokens per second" : "")}")"
+                data-testid="@($"trial-{row.Scenario.Key}-{cell.Window}-{cell.Repetition}")"
+                @onclick="() => OnSelect.InvokeAsync((row.Scenario.Key, cell.Window, cell.Repetition))">
+            <StateBadge Text="@word.Word" Tone="@word.Tone" Icon="@word.Icon" />
+            <span class="@(cell.State == TrialCellState.Done ? "c-num" : "c-muted")">@figure</span>
+        </button>
+    };
+
+    private static string Figure(TrialCell cell) => cell.DecodeTokensPerSecond is { } d
+        ? $"{JobWords.Num(d)} tok/s"
+        : cell.Trial?.Sample is { } s ? $"{s.ElapsedSeconds.ToString("0.0", CultureInfo.InvariantCulture)} s" : Label(cell);
+
+    private static string Label(TrialCell cell) => cell.Window == 0 ? "no trial recorded" : JobWords.Cell(cell.Window, cell.Repetition);
+
+    private RenderFragment Detail(Row row, TrialCell cell) => __builder =>
+    {
+        var word = JobWords.Trial(cell.State);
+        var run = row.Scenario.Execution;
+        var sample = cell.Trial?.Sample;
+        var window = row.Scenario.Windows.FirstOrDefault(w => w.Window == cell.Window);
+        var restoration = JobWords.Restoration(row.Model.Restoration, Group.Stale);
+        string label = Label(cell);
+        <div class="c-stack" data-testid="trial-selected">
+            <div class="c-row c-row--wrap">
+                <b data-testid="trial-title">@label on @row.Model.ServedName</b>
+                <StateBadge Text="@word.Word" Tone="@word.Tone" Icon="@word.Icon" TestId="trial-state" />
+                @if (cell.Published)
+                {
+                    <span class="c-tag c-tag--on" data-testid="trial-publication">Published</span>
+                }
+                else if (sample is not null)
+                {
+                    <span class="c-small c-muted" data-testid="trial-publication">@NoPublicationRecorded</span>
+                }
+                <span class="c-small c-muted">@Where(row.Model)</span>
+                <div class="c-btns">
+                    @if (run is not null && cell.Trial is { Sample: not null } trial)
+                    {
+                        <ScenarioShare @key="(run.Id, cell.Window, cell.Repetition)" Run="run" Trial="trial" Label="@($"{label} of {row.Model.ServedName}")"
+                                       DisabledReason="@ShareOff(row)" PublicationChanged="PublicationChanged" />
+                        @if (run.Scenario.Rubric is { Count: > 0 } && run.FinishedAt.HasValue)
+                        {
+                            <ActionButton Small="true" Href="@($"scenario-reviews?run={run.Id}&window={cell.Window}&repetition={cell.Repetition}")" TestId="trial-review">Review this output</ActionButton>
+                        }
+                    }
+                </div>
+            </div>
+            @if (sample is null)
+            {
+                <KeyValues TestId="trial-facts">
+                    <KeyValue Label="Reason" TestId="trial-reason">@(cell.Reason ?? Waiting(cell))</KeyValue>
+                    @if (run?.Note is { } note && note != cell.Reason)
+                    {
+                        <KeyValue Label="Execution" TestId="trial-note">@run.Status: @note</KeyValue>
+                    }
+                    @if (window is not null)
+                    {
+                        <KeyValue Label="@($"Window {JobWords.Tokens(cell.Window)}")">@WindowLine(window)</KeyValue>
+                    }
+                    <KeyValue Label="Restoration">@restoration.Word: @row.Model.RestorationNote</KeyValue>
+                </KeyValues>
+                @if (cell.State == TrialCellState.Skipped)
+                {
+                    <p class="c-small c-muted">A whole scenario is skipped for a deployment with "This scenario requires a vision model." or "The latest vision probe failed."; a deployment that cannot run fails with "Start the model before running a scenario." or "The running configuration differs from the saved model. Reconcile it before a context sweep."</p>
+                }
+                @if (run is not null)
+                {
+                    <div class="c-stack">
+                        <h3 class="c-h3">Prompt <span class="c-muted">· base prompt, then this trial's input</span></h3>
+                        <pre class="c-log c-log--wrap c-jt-pre" tabindex="0" aria-label="Prompt of this trial" data-testid="trial-prompt">@PromptOf(run, cell)</pre>
+                    </div>
+                }
+            }
+            else
+            {
+                <div class="c-jt-three">
+                    <KeyValues TestId="trial-facts">
+                        <KeyValue Label="Decode" Numeric="true"><b>@(sample.DecodeTokensPerSecond is { } rate ? $"{JobWords.Num(rate)} tok/s" : "unavailable")</b> · elapsed @sample.ElapsedSeconds.ToString("0.###", CultureInfo.InvariantCulture) s</KeyValue>
+                        <KeyValue Label="First token" Numeric="true">@Seconds(sample.FirstTokenSeconds)</KeyValue>
+                        <KeyValue Label="Tokens" Numeric="true">@Count(sample.InputTokens) in@(sample.CachedTokens is { } cached ? $" · {Count(cached)} cached" : "") · @Count(sample.OutputTokens) out</KeyValue>
+                        <KeyValue Label="Finish">@(sample.FinishReason switch { "length" => "output token limit reached", null => "not reported", var other => other })</KeyValue>
+                        <KeyValue Label="Contention">@(sample.Noisy switch { true => "Observed", false => "None observed", null => "Unknown" })</KeyValue>
+                        @if (cell.Trial!.QualityScore is { } quality)
+                        {
+                            <KeyValue Label="Quality">@quality</KeyValue>
+                        }
+                        @if (cell.Trial.Checks is { Count: > 0 } checks)
+                        {
+                            <KeyValue Label="Fields" TestId="trial-fields">@checks.Count(c => c.Passed) of @checks.Count matched</KeyValue>
+                        }
+                        @if (run?.Scenario.Rubric is { Count: > 0 })
+                        {
+                            <KeyValue Label="Review"><TrialReviewSummary Run="run" Trial="cell.Trial" @key="(run.Id, cell.Window, cell.Repetition)" /></KeyValue>
+                        }
+                        @if (window is not null)
+                        {
+                            <KeyValue Label="@($"Window {JobWords.Tokens(cell.Window)}")">@WindowLine(window)</KeyValue>
+                        }
+                        @if (run?.Note is { } note)
+                        {
+                            <KeyValue Label="Execution" TestId="trial-note">@run.Status: @note</KeyValue>
+                        }
+                        <KeyValue Label="Restoration">@restoration.Word: @row.Model.RestorationNote</KeyValue>
+                    </KeyValues>
+                    <div class="c-stack">
+                        @if (run is not null)
+                        {
+                            <h3 class="c-h3">Prompt <span class="c-muted">· base prompt, then this trial's input</span></h3>
+                            <pre class="c-log c-log--wrap c-jt-pre" tabindex="0" aria-label="Prompt of this trial" data-testid="trial-prompt">@PromptOf(run, cell)</pre>
+                        }
+                        <h3 class="c-h3">Response</h3>
+                        <pre class="c-log c-log--wrap c-jt-pre" tabindex="0" aria-label="Response of this trial" data-testid="trial-response">@sample.Output</pre>
+                    </div>
+                    @if (cell.Trial!.Checks is { Count: > 0 } fields)
+                    {
+                        <div class="c-tbl-wrap">
+                            <table class="c-tbl" aria-label="Expected fields of this trial" data-testid="trial-checks">
+                                <thead><tr><th>Field</th><th>Check</th></tr></thead>
+                                <tbody>
+                                    @foreach (var check in fields)
+                                    {
+                                        <tr><td class="c-mono c-small">@check.Field</td><td><StateBadge Text="@(check.Passed ? "Match" : "Mismatch")" Tone="@(check.Passed ? Tone.Ready : Tone.Failed)" Icon="@(check.Passed ? "state-ready" : "state-failed")" /></td></tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                    else
+                    {
+                        <p class="c-small c-muted">This scenario has no expected fields to check.</p>
+                    }
+                </div>
+            }
+        </div>
+    };
+
+    /// <summary>No active ledger row is not proof nothing left the instance (earlier publications, failed ledger writes).</summary>
+    internal const string NoPublicationRecorded = "No publication recorded here";
+
+    private string? ShareOff(Row row)
+    {
+        if (row.Scenario.Execution is { FinishedAt: not null })
+        {
+            return null;
+        }
+
+        int left = row.Cells.Count(c => c.State is TrialCellState.Running or TrialCellState.Queued);
+        return left > 0
+            ? $"Publishing opens once this execution has finished: {JobWords.Plural(left, "trial")} of {row.Model.ServedName} still to run."
+            : "Publishing opens once this execution has finished.";
+    }
+
+    private string Waiting(TrialCell cell) => cell.State switch
+    {
+        TrialCellState.Running => "Running now. The response and the field checks appear here when the trial ends.",
+        TrialCellState.Queued => "Queued: it runs after the trials before it in the plan.",
+        _ => "No record for this trial.",
+    };
+
+    private static string PromptOf(ScenarioExecution run, TrialCell cell)
+    {
+        string prompt = cell.Repetition == 0 ? run.Scenario.Prompt : run.Scenario.TrialPrompt(cell.Window, cell.Repetition);
+        return run.Scenario.Inputs is { Count: > 0 } inputs
+            ? prompt + "\n" + string.Join("\n", inputs.Select(i => $"--- {i.Name} ({i.Mode}, {i.Selection}) ---"))
+            : prompt;
+    }
+
+    private static string WindowLine(WindowSummary w)
+    {
+        string done = w.Planned is { } planned ? $"{w.Completed} of {planned} done" : $"{w.Completed} done";
+        return w.DecodeMedian is null
+            ? $"{done} · no median yet"
+            : $"{done} · median {JobWords.Num(w.DecodeMedian)} tok/s ({JobWords.Num(w.DecodeMin)}–{JobWords.Num(w.DecodeMax)}) · elapsed {Seconds(w.ElapsedMedian)} · first token {Seconds(w.FirstTokenMedian)}";
+    }
+
+    private RenderFragment Published(Row row) => __builder =>
+    {
+        int done = row.Scenario.Done;
+        var published = row.Cells.Where(c => c.Published).ToList();
+        if (done == 0)
+        {
+            <span class="c-muted">none yet</span>
+        }
+        else if (published.Count == 0)
+        {
+            <span>0 of @done</span>
+        }
+        else
+        {
+            <a href="almanac-publisher">@published.Count of @done</a>
+            <span class="c-sub">@string.Join(", ", published.Select(c => JobWords.Cell(c.Window, c.Repetition)))</span>
+        }
+    };
+
+    private static double? Median(ScenarioGroup scenario)
+    {
+        var rates = scenario.Cells.Where(c => c.State == TrialCellState.Done).Select(c => c.DecodeTokensPerSecond).OfType<double>().Order().ToArray();
+        return rates.Length == 0 ? null : (rates[(rates.Length - 1) / 2] + rates[rates.Length / 2]) / 2;
+    }
+
+    private static string Where(ModelGroup model) =>
+        $"{model.NodeId ?? "node unknown"}{(model.Runtime is { } runtime ? $" · {FleetNodes.RuntimeLabel(runtime)}" : "")}";
+
+    private string Note(IReadOnlyList<ScenarioGroup> scenarios, IReadOnlyList<Row> rows)
+    {
+        string what = scenarios.Count switch
+        {
+            0 => "no scenario",
+            1 => $"{scenarios[0].Title} · {JobWords.ShortId(scenarios[0].Revision)}",
+            var n => $"{n} scenarios",
+        };
+        var running = rows.SelectMany(r => r.Cells.Where(c => c.State == TrialCellState.Running).Select(c => (r, c))).FirstOrDefault();
+        if (running.r is not null)
+        {
+            return $"{what} · now {JobWords.Cell(running.c.Window, running.c.Repetition)} on {running.r.Model.ServedName}";
+        }
+
+        int notReached = rows.Sum(r => r.Cells.Count(c => c.State == TrialCellState.NotRun));
+        return notReached > 0 ? $"{what} · {JobWords.Plural(notReached, "trial")} not reached" : what;
+    }
+
+    private string PlanLine => Group.Job is { } job
+        ? $"plan: {JobWords.Plural(job.Plan.Windows.Count, "window")} × {job.Plan.Repetitions}{(job.Plan.PresetProtocol ? ", suite protocol" : "")}{(job.Plan.IncludeBaseline ? ", baseline" : ", no baseline")}"
+        : "saved without a job: no plan";
+
+    private static string Count(int? value) => value?.ToString("N0", CultureInfo.InvariantCulture) ?? "?";
+
+    private static string Seconds(double? value) => value is { } v ? $"{v.ToString("0.###", CultureInfo.InvariantCulture)} s" : "unavailable";
+}

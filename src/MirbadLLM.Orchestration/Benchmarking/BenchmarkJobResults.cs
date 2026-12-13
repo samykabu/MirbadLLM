@@ -66,9 +66,42 @@ public sealed record JobGroup(string Key, ScenarioJob? Job, DateTimeOffset Start
 /// measurement. Executions outside any saved job (single sweeps, records older than durable jobs) form one standalone
 /// group, so no historical record disappears.
 /// </summary>
-public static class BenchmarkJobResults
+public static partial class BenchmarkJobResults
 {
     public const string StandaloneKey = "standalone";
+
+    /// <summary>
+    /// A trial's saved error in plain words: "The model returned HTTP 503: {json body}" keeps the status and the body's
+    /// own message ("…HTTP 503: The model is still loading"), never the raw body (review XC-05). Anything else is kept as saved.
+    /// </summary>
+    public static string? PlainReason(string? error)
+    {
+        if (error is null || HttpBody().Match(error) is not { Success: true } match)
+        {
+            return error;
+        }
+
+        try
+        {
+            using var body = System.Text.Json.JsonDocument.Parse(match.Groups["body"].Value);
+            var root = body.RootElement;
+            string? message = root.ValueKind != System.Text.Json.JsonValueKind.Object ? null
+                : root.TryGetProperty("error", out var e) && e.ValueKind == System.Text.Json.JsonValueKind.Object && e.TryGetProperty("message", out var m) && m.ValueKind == System.Text.Json.JsonValueKind.String ? m.GetString()
+                : root.TryGetProperty("error", out e) && e.ValueKind == System.Text.Json.JsonValueKind.String ? e.GetString()
+                : root.TryGetProperty("message", out m) && m.ValueKind == System.Text.Json.JsonValueKind.String ? m.GetString()
+                : root.TryGetProperty("detail", out m) && m.ValueKind == System.Text.Json.JsonValueKind.String ? m.GetString()
+                : null;
+            string head = match.Groups["head"].Value;
+            return string.IsNullOrWhiteSpace(message) ? head : $"{head}: {message.Trim()}"; // the page ends the sentence, as with any saved error
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return error; // not JSON after all: the saved text is all there is
+        }
+    }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"^(?<head>.*\bHTTP \d{3})\s*:\s*(?<body>[\{\[].*)$", System.Text.RegularExpressions.RegexOptions.Singleline | System.Text.RegularExpressions.RegexOptions.CultureInvariant, 1000)]
+    private static partial System.Text.RegularExpressions.Regex HttpBody();
 
     public static IReadOnlyList<JobGroup> Build(IReadOnlyList<ScenarioJob> jobs, IReadOnlyList<ScenarioExecution> runs,
         IReadOnlyList<ScenarioRevision> revisions, IReadOnlyList<PublicationRecord> publications,
@@ -230,14 +263,14 @@ public static class BenchmarkJobResults
             var recorded = run.Trials.Where(t => t.Window == window).ToList();
             if (recorded.FirstOrDefault(t => t.Repetition == 0) is { } whole)
             {
-                cells.Add(new(window, 0, PublicationEvidence.IsSkip(whole) ? TrialCellState.Skipped : TrialCellState.Failed, whole, whole.Error, false));
+                cells.Add(new(window, 0, PublicationEvidence.IsSkip(whole) ? TrialCellState.Skipped : TrialCellState.Failed, whole, PlainReason(whole.Error), false));
                 continue;
             }
             int last = Math.Max(reps, recorded.Select(t => t.Repetition).DefaultIfEmpty(0).Max());
             for (int r = 1; r <= last; r++)
             {
                 if (recorded.FirstOrDefault(t => t.Repetition == r) is { } trial)
-                    cells.Add(new(window, r, trial.Sample is null ? TrialCellState.Failed : TrialCellState.Done, trial, trial.Error,
+                    cells.Add(new(window, r, trial.Sample is null ? TrialCellState.Failed : TrialCellState.Done, trial, PlainReason(trial.Error),
                         trial.Sample is not null && published.Contains((run.Id, window, r))));
                 else
                     cells.Add(Missing(window, r));

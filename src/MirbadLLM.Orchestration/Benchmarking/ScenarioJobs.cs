@@ -2,6 +2,20 @@ using MirbadLLM.Core;
 
 namespace MirbadLLM.Orchestration.Benchmarking;
 
+/// <summary>A context window a job skips for one deployment.</summary>
+/// <param name="Window">The window, in tokens.</param>
+/// <param name="Scenario">The scenario's title; null for the technical baseline.</param>
+/// <param name="OverContext">True when the window is over the deployment's advertised context; false when the scenario leaves no room for its output.</param>
+public sealed record ScenarioWindowSkip(int Window, string? Scenario, bool OverContext);
+
+/// <summary>What a job plans for one deployment (<see cref="ModelJobService.PlanScenarioTarget"/>).</summary>
+/// <param name="Runs">The windows it runs, ascending.</param>
+/// <param name="Skips">The windows it skips, with the scenario and the reason.</param>
+/// <param name="KeepsSettings">Every window it runs leaves the deployment's settings as saved.</param>
+/// <param name="Trials">Scenario trials planned.</param>
+/// <param name="Baselines">Technical baselines planned.</param>
+public sealed record ScenarioTargetPlan(IReadOnlyList<int> Runs, IReadOnlyList<ScenarioWindowSkip> Skips, bool KeepsSettings, int Trials, int Baselines);
+
 public sealed partial class ModelJobService
 {
     internal static ModelDefinition ScenarioSettings(ModelDefinition model, int window)
@@ -116,6 +130,46 @@ public sealed partial class ModelJobService
 
     private static bool ScenarioWindowSupported(ModelDefinition model, ScenarioCatalog? preset, int window) =>
         (preset is null || window > preset.OutputLimit) && (model.AdvertisedContext is not > 0 || window <= model.AdvertisedContext);
+
+    /// <summary>
+    /// What a job will do with one deployment, told before it runs by the rules the job runs with
+    /// (<see cref="ScenarioWindowSupported"/>, <see cref="ScenarioWindows"/>, <see cref="ScenarioSettings"/>): the windows it
+    /// skips and why, the trials and baselines it plans, and whether every window it runs keeps the deployment's settings
+    /// (a ready deployment is then tested as it runs). A scenario's vision requirement is decided by the deployment's probe
+    /// evidence when the job runs and is not part of this answer.
+    /// </summary>
+    public static ScenarioTargetPlan PlanScenarioTarget(ModelDefinition model, ScenarioPlan plan, IReadOnlyList<ScenarioRevision> scenarios)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        ArgumentNullException.ThrowIfNull(plan);
+        ArgumentNullException.ThrowIfNull(scenarios);
+        var runs = new List<int>();
+        var skips = new List<ScenarioWindowSkip>();
+        int trials = 0, baselines = 0;
+        bool Over(int window) => model.AdvertisedContext is > 0 && window > model.AdvertisedContext;
+        foreach (var scenario in scenarios)
+        {
+            var preset = ScenarioCatalog.Find(scenario.Id);
+            int repetitions = plan.PresetProtocol && preset is not null ? 3 : plan.Repetitions;
+            foreach (int window in ScenarioWindows(plan, scenario).Distinct())
+            {
+                if (!ScenarioWindowSupported(model, preset, window)) skips.Add(new(window, scenario.Title, Over(window)));
+                else { runs.Add(window); trials += repetitions; }
+            }
+        }
+        if (plan.IncludeBaseline)
+        {
+            foreach (int window in plan.Windows.Distinct())
+            {
+                if (!ScenarioWindowSupported(model, null, window)) skips.Add(new(window, null, true));
+                else { runs.Add(window); baselines++; }
+            }
+        }
+        bool keeps;
+        try { keeps = runs.Distinct().All(w => ReferenceEquals(ScenarioSettings(model, w), model)); }
+        catch (InvalidOperationException) { keeps = false; } // an SGLang deployment without a container cannot be swept
+        return new([.. runs.Distinct().Order()], skips, keeps, trials, baselines);
+    }
 
     private async Task<ScenarioExecution> RunScenarioWindowsAsync(JobState job, ModelDefinition model, ScenarioRevision scenario,
         IReadOnlyList<int> windows, int repetitions, bool unload, Func<Task>? beforeLaunch = null, Guid? batchId = null,

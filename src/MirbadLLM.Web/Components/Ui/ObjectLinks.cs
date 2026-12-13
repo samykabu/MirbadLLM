@@ -33,17 +33,32 @@ public static class ObjectLinks
     /// <summary>A model's Tune page.</summary>
     public static string ModelTune(string id) => $"models/{Escape(id)}/tune";
 
+    /// <summary>One tuning run of a model: its Tune page with that run in Result.</summary>
+    public static string TuningRun(string modelId, string runId) => $"{ModelTune(modelId)}?run={Escape(runId)}";
+
     /// <summary>The page that shows a benchmark or tuning job running on a model: Tune for tuning, else Benchmark.</summary>
     public static string ModelJob(string id, bool tuning) => tuning ? ModelTune(id) : ModelBenchmark(id);
 
     /// <summary>A node.</summary>
     public static string Node(string id) => $"nodes/{Escape(id)}";
 
+    /// <summary>The Services page opened on a node (it reads <c>?node=</c>): where other GPU work on that node is stopped.</summary>
+    public static string NodeServices(string nodeId) => $"services?node={Escape(nodeId)}";
+
     /// <summary>A job: its Evidence Board. <paramref name="key"/> is the job's key there (the job id in "N" format).</summary>
     public static string Job(string key) => $"jobs?job={Escape(key)}";
 
     /// <summary>A job: its Evidence Board.</summary>
     public static string Job(Guid id) => Job(id.ToString("N"));
+
+    /// <summary>A job's recovery section on its Evidence Board (changes.md 4.15): the job's address with <c>#recover</c>.</summary>
+    public static string JobRecover(Guid id) => Job(id) + "#recover";
+
+    /// <summary>Every job, finished ones included: the "All jobs" tab of the Evidence Board (changes.md 4.16).</summary>
+    public const string AllJobs = "jobs#all";
+
+    /// <summary>The Evaluate Summary (changes.md 4.28).</summary>
+    public const string EvaluateSummary = "evaluate";
 
     /// <summary>The saved runs of one model.</summary>
     public static string SavedRuns(string modelId) => $"benchmark-history/{Escape(modelId)}";

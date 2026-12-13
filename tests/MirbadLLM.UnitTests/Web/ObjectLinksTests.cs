@@ -20,6 +20,7 @@ public sealed class ObjectLinksTests
         Assert.Equal("models/qwen/benchmark", ObjectLinks.ModelBenchmark("qwen"));
         Assert.Equal("models/qwen/tune", ObjectLinks.ModelTune("qwen"));
         Assert.Equal("models/qwen/tune", ObjectLinks.ModelJob("qwen", tuning: true));
+        Assert.Equal("models/qwen/tune?run=r%201", ObjectLinks.TuningRun("qwen", "r 1"));
         Assert.Equal("models/qwen/benchmark", ObjectLinks.ModelJob("qwen", tuning: false));
     }
 
@@ -31,10 +32,14 @@ public sealed class ObjectLinksTests
         Assert.Equal("nodes/node-b", ObjectLinks.Node("node-b"));
         Assert.Equal("jobs?job=0f8fad5bd9cb469fa16570867728950e", ObjectLinks.Job(job));
         Assert.Equal(ObjectLinks.Job(job), ObjectLinks.Job(job.ToString("N")));
+        Assert.Equal("jobs?job=0f8fad5bd9cb469fa16570867728950e#recover", ObjectLinks.JobRecover(job));
         Assert.Equal("jobs?job=standalone", ObjectLinks.Job("standalone"));
+        Assert.Equal("jobs#all", ObjectLinks.AllJobs);
         Assert.Equal("benchmark-history/qwen", ObjectLinks.SavedRuns("qwen"));
         // Today a run opens the saved runs of its model; the run id joins the address in a later phase.
         Assert.Equal("benchmark-history/qwen", ObjectLinks.Run("qwen", "20261209-221000"));
+        // The GPU check's Services link opens the busy node (changes.md 4.3, review D-02).
+        Assert.Equal("services?node=node-b", ObjectLinks.NodeServices("node-b"));
     }
 
     [Fact]
@@ -46,7 +51,7 @@ public sealed class ObjectLinksTests
         string[] links =
         [
             ObjectLinks.Model(id), ObjectLinks.ModelSettings(id), ObjectLinks.ModelLogs(id), ObjectLinks.ModelBenchmark(id),
-            ObjectLinks.ModelTune(id), ObjectLinks.Node(id), ObjectLinks.Job(id), ObjectLinks.SavedRuns(id), ObjectLinks.Run(id, "r"),
+            ObjectLinks.ModelTune(id), ObjectLinks.Node(id), ObjectLinks.Job(id), ObjectLinks.SavedRuns(id), ObjectLinks.Run(id, "r"), ObjectLinks.NodeServices(id),
         ];
 
         Assert.All(links, link =>

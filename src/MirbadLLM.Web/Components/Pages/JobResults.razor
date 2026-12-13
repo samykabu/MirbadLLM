@@ -1,358 +1,352 @@
 @page "/jobs"
 @rendermode InteractiveServer
+@attribute [RebuiltPage]
 @implements IAsyncDisposable
 @using System.Globalization
 @using MirbadLLM.Orchestration.Benchmarking
+@using MirbadLLM.Orchestration.Multinode
 @inject BenchmarkStore Store
 @inject ModelJobService Jobs
 @inject IModelRegistry Registry
 @inject NavigationManager Nav
+@inject IServiceProvider Services
+@* Evaluate > Evidence Board (option C's screens "evidence" and "evidence-failed"): a job is an object page (changes.md
+   4.17). The job bar holds the job switcher, the job's outcome and its serving restoration as two words (4.19), the
+   progress and the actions; the tabs carry counts: What failed (a job that failed, stopped part way or needs recovery,
+   and the page opens on it, 4.25), Trials, Compare, Outputs, Baseline and All jobs, the one list of every job (4.16).
+   A tab opens from the address (ObjectLinks.Job plus #<tab>), and #recover opens What failed at "What to do next".
+   Cancel, Retry restoration and Re-run keep the product's calls and ask first; nothing acts on load. *@
 
-<PageTitle>Evidence Board · MirbadLLM</PageTitle>
-<PageHeader Title="Evidence Board">
-    <Subtitle>Compare models on the same task and inspect the trials behind each result.</Subtitle>
-    <Actions><a class="btn btn-primary" href="benchmark-jobs">Run a job</a></Actions>
-</PageHeader>
+<PageTitle>@(_selected is { } current ? $"{JobWords.Title(current)} · Evidence Board" : "Evidence Board") · MirbadLLM</PageTitle>
 
-@if (_groups is null)
-{
-    <p role="status">Loading saved results…</p>
-}
-else if (_groups.Count == 0)
-{
-    <section class="panel jobs-empty" data-testid="jobs-empty">
-        <h2>No benchmark results yet</h2>
-        <p>Queue a job in the <a href="benchmark-jobs">Job runner</a>. Its trials appear here as they are recorded.</p>
-    </section>
-}
-else
-{
-    <div class="jobs-workspace">
-        <details class="jobs-history panel">
-            <summary>Job history <span>@(_selected is { } current ? JobTitle(current) : "Choose a job")</span></summary>
-        <nav class="jobs-groups" aria-label="Benchmark jobs" data-testid="jobs-groups">
-            @foreach (var group in _groups)
-            {
-                bool on = group.Key == _selected?.Key;
-                <button @key="group.Key" type="button" class="job-card @(on ? "is-on" : "")" aria-current="@(on ? "true" : null)" data-testid="@($"job-{group.Key}")"
-                        @onclick="() => SelectJob(group.Key)">
-                    <span class="job-state job-state--@StateClass(group.State)">@StateLabel(group)</span>
-                    <strong>@JobTitle(group)</strong>
-                    <small>@JobWhy(group)</small>
-                    <span class="job-pair">
-                        <span title="Deployments with no restoration pending or failed">settled @group.SettledModels/@group.Models.Count</span>
-                        <span title="Deployments with an active publication recorded in this instance's ledger">publication recorded @group.PublishedModels/@group.Models.Count</span>
-                    </span>
-                    <small>@Plural(group.Models.Count, "deployment") · @group.TrialsDone/@group.TrialsTotal trials done</small>
-                    @if (RestorationSummary(group) is { Length: > 0 } restoredSummary)
-                    {
-                        <small data-testid="@($"job-restoration-{group.Key}")">@restoredSummary</small>
-                    }
-                </button>
-            }
-        </nav>
-        </details>
-
-        @if (_selected is { } job)
-        {
-                <header class="panel job-head">
-                    <div>
-                        <h2>@JobTitle(job)</h2>
-                        @if (job.Job is { } saved)
+<CPage TestId="jobs-page">
+    @if (_groups is null || _loadFailed)
+    {
+        <GridRow Fill="true">
+            <Card Span="12" Label="Saved results" TestId="jobs-loading">
+                <Region Status="@(_loadFailed ? RegionStatus.Error : RegionStatus.Loading)" LoadingLabel="Loading saved results…" TestId="jobs-region">
+                    <Error>
+                        <Callout Title="The saved jobs could not be read." TestId="jobs-error">
+                            <ChildContent>The job store did not answer. Read again in a moment.</ChildContent>
+                            <Actions><ActionButton Small="true" Icon="refresh" OnClick="ReadAgainAsync" TestId="jobs-read-again">Read again</ActionButton></Actions>
+                        </Callout>
+                    </Error>
+                </Region>
+            </Card>
+        </GridRow>
+    }
+    else if (_groups.Count == 0)
+    {
+        <GridRow Fill="true">
+            <Card Span="12" Label="No jobs yet" TestId="jobs-empty">
+                <EmptyState Icon="archive" Title="No job has run yet">
+                    <ChildContent>A job runs the scenarios of one suite on the deployments you tick and keeps every trial here: timings, tokens, the output and its checks.</ChildContent>
+                    <Actions>
+                        <ActionButton Kind="ButtonKind.Primary" Icon="play" Href="benchmark-jobs">Run a suite</ActionButton>
+                        <ActionButton Href="scenarios">Scenarios</ActionButton>
+                    </Actions>
+                </EmptyState>
+            </Card>
+        </GridRow>
+    }
+    else if (_selected is not { } job)
+    {
+        <GridRow Fill="true">
+            <Card Span="12" Label="Job not found" TestId="jobs-not-found">
+                <EmptyState Icon="search" Title="This job could not be found">
+                    <ChildContent>The link names job @JobKey, which is not among the @JobWords.Plural(_groups.Count(g => g.Job is not null), "saved job"). It may have been deleted with its suite.</ChildContent>
+                    <Actions>
+                        <ActionButton Kind="ButtonKind.Primary" Icon="archive" Href="@ObjectLinks.AllJobs">All jobs</ActionButton>
+                        <ActionButton Href="@ObjectLinks.EvaluateSummary">Summary</ActionButton>
+                    </Actions>
+                </EmptyState>
+            </Card>
+        </GridRow>
+    }
+    else
+    {
+        var tabs = TabsOf(job);
+        var state = JobWords.State(job);
+        var restoration = JobWords.Restoration(job);
+        bool live = job.State == JobOutcomeState.Running && job.Job is not null;
+        <header class="c-obar c-jb" data-testid="job-bar">
+            <div class="c-o1">
+                <div class="c-menu c-jb-name">
+                    <h1 tabindex="-1" data-testid="page-title"><button type="button" class="c-swbtn" popovertarget="job-switch" aria-haspopup="menu" aria-expanded="false"
+                            aria-controls="job-switch" aria-label="@($"Switch job, now {JobWords.Title(job)}")" style="anchor-name: --job-switch"
+                            data-row-menu-trigger data-testid="job-switch">@JobWords.Title(job)<Icon Name="chevron-down" /></button></h1>
+                    <div class="c-pop c-sw" id="job-switch" popover role="menu" aria-label="Jobs" data-row-menu style="position-anchor: --job-switch" data-testid="job-switch-menu">
+                        @foreach (var (name, members) in SwitchGroups)
                         {
-                            <p data-testid="job-outcome">Outcome: <strong>@(job.Stale ? $"Interrupted (saved as {saved.Evaluation.ToLowerInvariant()}, no live runner)" : saved.Evaluation)</strong> · Serving restoration: <strong>@(job.Stale && saved.Restoration is "Pending" or "Restoring" ? "Unverified" : saved.Restoration)</strong></p>
-                            @if (saved.Note is { } note) { <p class="muted">@note</p> }
-                            @if (saved.RecoveryNote is { } recovery) { <p role="alert">@recovery</p> }
-                            @if (saved.Outcomes?.Where(o => o.Reason is not null).ToList() is { Count: > 0 } stopped)
+                            <div class="c-grp" role="presentation">@name</div>
+                            @foreach (var other in members)
                             {
-                                <ul class="job-outcomes" role="alert" data-testid="job-model-outcomes">
-                                    @foreach (var outcome in stopped)
-                                    {
-                                        <li><strong>@outcome.Name: @outcome.State.ToLowerInvariant().</strong> @outcome.Reason @outcome.Next</li>
-                                    }
-                                </ul>
+                                var otherState = JobWords.State(other);
+                                <a role="menuitem" tabindex="-1" href="@ObjectLinks.Job(other.Key)" aria-current="@(other.Key == job.Key ? "true" : null)" data-testid="@($"job-switch-{other.Key}")">
+                                    <span class="c-n">@JobWords.Title(other)</span>
+                                    <StateBadge Text="@otherState.Word" Tone="@otherState.Tone" Icon="@otherState.Icon" />
+                                    <span class="c-m">@TrialsText(other) · restoration @JobWords.Restoration(other).Word.ToLowerInvariant()</span>
+                                </a>
                             }
-                            <p class="muted">Plan: @string.Join(", ", saved.Plan.Windows.Select(Tokens)) context · @Plural(saved.Plan.Repetitions, "repetition") per window@(saved.Plan.PresetProtocol ? " · suite protocol for built-in scenarios" : "")</p>
                         }
-                        else
-                        {
-                            <p class="muted">Scenario sweeps recorded outside a durable job, including records older than durable jobs. Each row is one saved execution.</p>
-                        }
+                        <div class="c-grp" role="presentation">Jobs</div>
+                        <a role="menuitem" tabindex="-1" href="@ObjectLinks.AllJobs" data-testid="job-switch-all"><span class="c-n"><Icon Name="archive" /> All @JobWords.Plural(_groups.Count(g => g.Job is not null), "job")</span></a>
+                        <a role="menuitem" tabindex="-1" href="benchmark-jobs" data-testid="job-switch-run"><span class="c-n"><Icon Name="play" /> Run a suite</span></a>
                     </div>
-                    <div class="job-actions">
-                        @if (job.Job is { } running && Jobs.IsScenarioPlanRunning(running.Id))
-                        {
-                            <button type="button" class="btn btn-outline-secondary" disabled="@_busy" @onclick="() => Cancel(running.Id)">Cancel remaining trials</button>
-                        }
-                        @if (job.Job is { Restoration: JobRecovery.RecoveryRequired } stuck)
-                        {
-                            <button type="button" class="btn btn-outline-secondary" disabled="@_busy" @onclick="() => Recover(stuck.Id)">Retry serving restoration</button>
-                        }
-                    </div>
-                </header>
-                @if (_message is not null) { <p role="status">@_message</p> }
-
-            var related = _groups.Where(g => job.Job?.Plan.SuiteId is { } id && g.Job?.Plan.SuiteId == id && g.Key != job.Key).ToArray();
-            var previous = related.FirstOrDefault(g => g.Key == _compareJob);
-            var board = previous is null ? job : job with { Models = [.. job.Models, .. previous.Models] };
-            @if (related.Length > 0)
-            {
-                <label>Compare with another run of this suite<select aria-label="Comparison job" class="form-control" @bind="_compareJob">
-                    <option value="">This job only</option>
-                    @foreach (var other in related)
-                    {
-                        <option value="@other.Key">@UiFormat.RunTime(other.StartedAt) · @string.Join(", ", other.Models.Select(m => m.ServedName))</option>
-                    }
-                </select></label>
-            }
-            @if (job.Job?.Plan.IncludeBaseline == true || previous?.Job?.Plan.IncludeBaseline == true)
-            {
-                <SuiteBaselineResults Jobs="@(previous is null ? new[] { job } : new[] { job, previous })" />
-            }
-            @if (board.Models.Any(m => m.Scenarios.Count > 0))
-            {
-                <EvidenceBoard Job="board" @key="job.Key" />
-            }
-
-            <details class="jobs-records" open="@(!string.IsNullOrEmpty(ScenarioKey))">
-                <summary>Trial records and publication</summary>
-                <div class="jobs-grid">
-                <section class="jobs-tree" aria-label="Deployments and scenarios" data-testid="jobs-tree">
-                @foreach (var model in job.Models)
+                </div>
+                @if (job.Job is { } saved)
                 {
-                    <details class="panel job-model" open @key="model.ModelId" data-testid="@($"model-{model.ModelId}")">
-                        <summary>
-                            <div class="job-model-id">
-                                <code>@model.ServedName</code>
-                                <small>@(model.NodeId is { } node ? $"on {node}" : "node unknown")@(model.Runtime is { } runtime ? $" · {runtime}" : "")</small>
-                            </div>
-                            <div class="job-tracks">
-                                <div class="job-track" aria-label="@($"Restoration: {RestorationLabel(model.Restoration)}")">
-                                    <span>Restoration · @RestorationLabel(model.Restoration).ToLowerInvariant()</span>
-                                    <ol>
-                                        @for (int i = 0; i < RestorationSteps.Length; i++)
-                                        {
-                                            <li class="@StepClass(i, RestorationIndex(model.Restoration), model.Restoration == RestorationState.Failed, model.Restoration == RestorationState.Settled)">@RestorationSteps[i]</li>
-                                        }
-                                    </ol>
-                                </div>
-                                <div class="job-track" aria-label="@($"Publication: {model.PublishedTrials} of {model.CompletedTrials} completed trials published")">
-                                    <span>Publication</span>
-                                    <ol>
-                                        @* The ledger only proves what it recorded: earlier publications or a failed ledger write can exist, so absence is not "private". *@
-                                        <li class="@(model.PublishedTrials > 0 ? "done" : "cur")" data-testid="@($"publication-none-{model.ModelId}")">@(model.PublishedTrials > 0 ? "Recorded" : NoPublicationRecorded)</li>
-                                        <li class="@(model.PublishedTrials > 0 ? "done" : "")">Published @(model.PublishedTrials > 0 ? $"· {model.PublishedTrials}" : "")</li>
-                                    </ol>
-                                </div>
-                            </div>
-                        </summary>
-                        @foreach (var scenario in model.Scenarios)
-                        {
-                            bool on = scenario.Key == _scenarioKey;
-                            <div class="job-scenario @(on ? "is-on" : "")" @key="scenario.Key">
-                                <button type="button" class="job-scenario-name" aria-pressed="@(on ? "true" : "false")" data-testid="@($"scenario-{scenario.Key}")"
-                                        @onclick="() => SelectScenario(scenario.Key, null)">
-                                    <strong>@scenario.Title</strong>
-                                    <small>@scenario.Outcome · @scenario.Done/@scenario.Cells.Count trials@(scenario.Execution is { } e && job.Standalone ? $" · {UiFormat.RunTime(e.StartedAt)}" : "")</small>
-                                </button>
-                                <span class="job-trials">
-                                    @foreach (var cell in scenario.Cells)
-                                    {
-                                        <button type="button" class="trial-chip trial-chip--@cell.State.ToString().ToLowerInvariant() @(on && _trial == (cell.Window, cell.Repetition) ? "is-on" : "")"
-                                                title="@CellTitle(cell)" data-testid="@($"trial-{scenario.Key}-{cell.Window}-{cell.Repetition}")"
-                                                @onclick="() => SelectScenario(scenario.Key, (cell.Window, cell.Repetition))">
-                                            @CellLabel(cell)
-                                        </button>
-                                    }
-                                </span>
-                                @if (on)
-                                {
-                                    @* Narrow layouts stack the inspector below every deployment; this moves focus (and the view) there. Hidden on wide layouts. *@
-                                    <button type="button" class="job-jump" data-testid="jump-to-selection" @onclick="RevealSelectionAsync">
-                                        @(SelectedCell(scenario) is not null ? "Show selected trial details" : "Show scenario details")
-                                    </button>
-                                }
-                                <span class="job-median">
-                                    @if (scenario.Windows.FirstOrDefault(w => w.DecodeMedian is not null) is { } best)
-                                    {
-                                        <b>@Num(best.DecodeMedian)</b><small>median decode tok/s · @Tokens(best.Window)@(scenario.Windows.Count(w => w.DecodeMedian is not null) > 1 ? " (more in panel)" : "")</small>
-                                    }
-                                    else
-                                    {
-                                        <b>—</b><small>no median yet</small>
-                                    }
-                                </span>
-                            </div>
-                        }
-                    </details>
+                    <span class="c-id" data-testid="job-id">job @JobWords.ShortId(saved.Id)</span>
                 }
-            </section>
-
-            <aside class="panel jobs-inspector" id="jobs-inspector" tabindex="-1" @ref="_inspectorRef" aria-label="Selected scenario" data-testid="jobs-inspector">
-                @if (SelectedScenario is { } pick)
-                {
-                    var (model, scenario) = pick;
-                    <h2>@scenario.Title <small>scenario</small></h2>
-                    <p class="muted"><code>@model.ServedName</code>@(model.NodeId is { } n ? $" on {n}" : "")</p>
-                    @foreach (var w in scenario.Windows)
+                <StateBadge Badge="true" Text="@state.Word" Tone="@state.Tone" Icon="@state.Icon" TestId="job-outcome" />
+                <StateBadge Badge="true" Text="@($"Restoration: {restoration.Word}")" Tone="@restoration.Tone" Icon="@restoration.Icon" TestId="job-restoration" />
+                <span class="c-stamp" role="status" aria-live="polite" data-testid="job-stamp">@TrialsText(job)@(live ? " · " : "")@if (live) {<LiveStamp At="_readAt" IntervalSeconds="2" TestId="job-read" />}@(job.Stale ? " · no live runner" : "")</span>
+                <div class="c-btns" role="group" aria-label="Actions for this job">
+                    @if (job.Stale)
                     {
-                        <div class="kv-row">
-                            <span>@Tokens(w.Window) · @w.Completed@(w.Planned is { } p ? $"/{p}" : "") done · @w.State</span>
-                            <b>@(w.DecodeMedian is null ? "—" : $"{Num(w.DecodeMedian)} tok/s")</b>
-                        </div>
-                        @if (w.DecodeMedian is not null)
-                        {
-                            <p class="muted small">Decode range @Num(w.DecodeMin)–@Num(w.DecodeMax) tok/s · median elapsed @Seconds(w.ElapsedMedian) · median first token @Seconds(w.FirstTokenMedian)</p>
-                        }
+                        <span class="c-why-off" data-testid="job-no-cancel">No Cancel: nothing runs this job.</span>
                     }
-                    <h3>Trials</h3>
-                    @foreach (var cell in scenario.Cells)
+                    <ActionButton Small="true" Icon="play" Href="benchmark-jobs" TestId="job-run-again">Run again</ActionButton>
+                    @if (live && job.Job is { Evaluation: "Queued" or "Running" })
                     {
-                        bool on = _trial == (cell.Window, cell.Repetition);
-                        <button type="button" class="kv-row kv-row--button @(on ? "is-on" : "")" aria-pressed="@(on ? "true" : "false")"
-                                @onclick="() => SelectScenario(scenario.Key, (cell.Window, cell.Repetition))">
-                            <span>@Tokens(cell.Window) · @(cell.Repetition == 0 ? "window" : $"trial {cell.Repetition}") · @StateText(cell)@(cell.Trial?.Sample is { } s ? $" · {s.ElapsedSeconds:0.##} s" : "")</span>
-                            <b>@(cell.DecodeTokensPerSecond is { } d ? $"{Num(d)} tok/s" : "—")</b>
+                        <ActionButton Small="true" Icon="stop" OnClick="() => _cancelOpen = true" aria-haspopup="dialog" TestId="job-cancel">@(job.Job.Evaluation == "Queued" ? "Cancel job…" : "Cancel remaining trials…")</ActionButton>
+                    }
+                    @if (CanRetry(job))
+                    {
+                        <ActionButton Small="true" Kind="ButtonKind.Primary" Icon="refresh" OnClick="OpenRetryAsync" aria-haspopup="dialog" TestId="job-retry">Retry restoration…</ActionButton>
+                    }
+                    else if (job.Stale && job.Job?.NodeId is { } staleNode)
+                    {
+                        <ActionButton Small="true" Kind="ButtonKind.Primary" Icon="server" Href="@ObjectLinks.NodeServices(staleNode)" TestId="job-check-node">Check @staleNode</ActionButton>
+                    }
+                    @if (RerunOf(job) is { } rerun)
+                    {
+                        <ActionButton Small="true" Icon="play" OnClick="OpenRerunAsync" aria-haspopup="dialog" TestId="job-rerun">Re-run @JobWords.Plural(rerun.Trials, "trial")…</ActionButton>
+                    }
+                </div>
+            </div>
+            <div class="c-o2">
+                <div class="c-tabs" role="tablist" aria-label="Parts of this job" data-roving-tabs data-testid="job-tabs">
+                    @foreach (var tab in tabs)
+                    {
+                        bool on = tab.Id == _tab;
+                        <button type="button" role="tab" id="@($"tab-{tab.Id}")" aria-selected="@(on ? "true" : "false")" aria-controls="@($"tabpanel-{tab.Id}")"
+                                tabindex="@(on ? "0" : "-1")" data-testid="@($"job-tab-{tab.Id}")" @onclick="() => _tab = tab.Id">
+                            @tab.Label<span class="c-sr">, </span><span class="@CClass.Join("c-count", tab.Css)" data-testid="@($"job-tab-{tab.Id}-count")">@tab.Count</span>
                         </button>
                     }
-
-                    @if (SelectedCell(scenario) is { } detail)
-                    {
-                        <section class="trial-detail" id="trial-detail" tabindex="-1" @ref="_detailRef" aria-label="Selected trial" data-testid="trial-detail">
-                            <h3>@Tokens(detail.Window) · @(detail.Repetition == 0 ? "whole window" : $"trial {detail.Repetition}")</h3>
-                            <p data-testid="trial-publication">@StateText(detail) · @(detail.Published ? "publication recorded here" : NoPublicationRecorded)</p>
-                            @if (detail.Reason is { } reason) { <p class="muted">@reason</p> }
-                            @if (detail.Trial?.Sample is { } sample)
-                            {
-                                <dl class="kv">
-                                    <dt>Elapsed</dt><dd class="num">@sample.ElapsedSeconds.ToString("0.###", CultureInfo.InvariantCulture) s</dd>
-                                    <dt>First token</dt><dd class="num">@Seconds(sample.FirstTokenSeconds)</dd>
-                                    <dt>Tokens</dt><dd class="num">@(sample.InputTokens?.ToString(CultureInfo.InvariantCulture) ?? "?") in / @(sample.OutputTokens?.ToString(CultureInfo.InvariantCulture) ?? "?") out</dd>
-                                    <dt>Decode</dt><dd class="num">@(sample.DecodeTokensPerSecond is { } rate ? $"{Num(rate)} tok/s" : "unavailable")</dd>
-                                    <dt>Finish</dt><dd>@(sample.FinishReason switch { "length" => "output token limit reached", null => "not reported", var other => other })</dd>
-                                    @if (sample.Noisy is { } noisy) { <dt>Contention</dt><dd>@(noisy ? "observed" : "none observed")</dd> }
-                                    @if (detail.Trial!.QualityScore is { } quality) { <dt>Quality</dt><dd>@quality</dd> }
-                                    @if (detail.Trial!.Checks is { Count: > 0 } checks) { <dt>Expected fields</dt><dd class="num">@checks.Count(c => c.Passed) / @checks.Count matched</dd> }
-                                </dl>
-                                @if (scenario.Execution is { } run)
-                                {
-                                    <details><summary>Trial prompt</summary><pre>@run.Scenario.TrialPrompt(detail.Window, detail.Repetition)</pre></details>
-                                    <details><summary>Response</summary><pre>@sample.Output</pre></details>
-                                    @if (run.Scenario.Rubric is { Count: > 0 } && run.FinishedAt.HasValue)
-                                    {
-                                        <a href="@($"scenario-reviews?run={run.Id}&window={detail.Window}&repetition={detail.Repetition}")">Review this output</a>
-                                    }
-                                    @if (run.FinishedAt.HasValue)
-                                    {
-                                        <ScenarioShare @key="(run.Id, detail.Window, detail.Repetition)" Run="run" Trial="detail.Trial!" PublicationChanged="OnPublicationChangedAsync" />
-                                    }
-                                    else
-                                    {
-                                        <p class="muted">Publishing opens once this execution has finished.</p>
-                                    }
-                                }
-                            }
-                        </section>
-                    }
-
-                    <div class="note">
-                        <strong>Restoration.</strong> @RestorationLabel(model.Restoration). @model.RestorationNote
-                    </div>
-                    <div class="note note--plain">
-                        <strong>Publication.</strong>
-                        @(model.PublishedTrials == 0
-                            ? $"{NoPublicationRecorded} for this deployment. Select a completed trial to review its public snapshot."
-                            : $"{model.PublishedTrials} of {model.CompletedTrials} completed trials have an active publication recorded here.")
-                        Publications made before this ledger existed, or whose local record could not be written, show only after a status check in the trial's share panel. The check answers for the sharing options selected there.
-                    </div>
-                }
-                else
-                {
-                    <p class="muted">Select a scenario to see its trials.</p>
-                }
-            </aside>
                 </div>
-            </details>
-        }
-        else
-        {
-            <p class="panel jobs-empty" role="status">This job could not be found. Choose another run from Job history.</p>
-        }
-    </div>
-}
+                <div class="c-facts" role="group" aria-label="Key facts">
+                    @if (job.Job is { } facts)
+                    {
+                        @if (facts.SuiteName is { } suite)
+                        {
+                            <span class="c-chip" data-testid="job-suite"><i>suite</i><b>@suite@(facts.Plan.SuiteId is { } suiteId ? $" · {JobWords.ShortId(suiteId)}" : "")</b></span>
+                        }
+                        <span class="c-chip" data-testid="job-plan"><i>plan</i><b>@PlanText(facts.Plan)</b></span>
+                        <span class="c-chip" data-testid="job-nodes"><i>nodes</i><b>@string.Join(", ", job.Models.Select(m => m.NodeId).OfType<string>().Distinct().Order(StringComparer.Ordinal))</b></span>
+                    }
+                    else
+                    {
+                        <span class="c-chip"><i>records</i><b>saved without a job: no plan, no serving restoration</b></span>
+                    }
+                </div>
+            </div>
+        </header>
+
+        <div class="c-tabpane c-jb-pane" role="tabpanel" id="@($"tabpanel-{_tab}")" aria-labelledby="@($"tab-{_tab}")" data-testid="@($"job-panel-{_tab}")">
+            @switch (_tab)
+            {
+                case "failed":
+                    @WhatFailed(job)
+                    break;
+                case "compare":
+                case "outputs":
+                    @Board(job, _tab)
+                    break;
+                case "baseline":
+                    <SuiteBaselineResults Jobs="@(Compared(job) is { } other ? new[] { job, other } : new[] { job })" />
+                    break;
+                case "all":
+                    @AllJobs(job)
+                    break;
+                default:
+                    @if (job.Models.Any(m => m.Scenarios.Count > 0))
+                    {
+                        <JobTrials Group="job" ScenarioKey="@ScenarioKey" Trial="@ParseTrial(TrialKey)" OnSelect="SelectTrial" PublicationChanged="OnPublicationChangedAsync" />
+                    }
+                    else
+                    {
+                        <GridRow Fill="true">
+                            <Card Span="12" Label="Trials" TestId="jobs-tree">
+                                <EmptyState Icon="gauge" Title="Baseline only, no trials">
+                                    <ChildContent>This job measured the technical baseline and ran no scenario, so it has no trials to count.</ChildContent>
+                                    <Actions><ActionButton Small="true" OnClick="@(() => _tab = "baseline")">Baseline</ActionButton></Actions>
+                                </EmptyState>
+                            </Card>
+                        </GridRow>
+                    }
+                    break;
+            }
+        </div>
+
+        <ConfirmDialog @bind-Open="_cancelOpen" TestId="job-cancel-dialog" Destructive="true" Action="CancelAsync"
+                       Title="@(job.Job is { Evaluation: "Queued" } ? $"Cancel the queued job {JobWords.Title(job)}?" : $"Cancel the remaining trials of {JobWords.Title(job)}?")"
+                       ConfirmLabel="@(job.Job is { Evaluation: "Queued" } ? "Cancel job" : "Cancel remaining trials")"
+                       CancelLabel="@(job.Job is { Evaluation: "Queued" } ? "Keep it queued" : "Keep it running")">
+            @if (job.Job is { Evaluation: "Queued" })
+            {
+                <p>Nothing has run yet, so nothing is paused and nothing needs restoring. The job is kept under All jobs as Cancelled.</p>
+            }
+            else if (job.Job is { } running)
+            {
+                <p>The trial running now stops and is not recorded. @(job.TrialsDone switch { 0 => "No trial is done yet", 1 => "The one trial already done is kept", var n => $"The {n} trials already done are kept" }); the trials not yet started are recorded as Not reached.</p>
+                <KeyValues>
+                    <KeyValue Label="Then">@(running.NodeId is { } node ? $"the serving set of {node} is put back as the job found it, and checked" : "the serving set the job found is put back and checked")</KeyValue>
+                    <KeyValue Label="Cannot be undone">a cancelled job is not resumed; run the suite again to measure the rest</KeyValue>
+                </KeyValues>
+            }
+        </ConfirmDialog>
+
+        <ConfirmDialog @bind-Open="_retryOpen" TestId="job-retry-dialog" Action="RetryAsync" ConfirmLabel="Retry restoration" CancelLabel="Not now"
+                       Title="@($"Retry serving restoration on {job.Job?.NodeId ?? "its node"}?")">
+            <p>MirbadLLM tries again to put back the serving set the job found on @(job.Job?.NodeId ?? "its node"), and checks it. While it runs, the models it starts answer 503.</p>
+            @if (job.Job?.RecoveryNote is { } note)
+            {
+                <KeyValues><KeyValue Label="Last attempt">@note</KeyValue></KeyValues>
+            }
+            @if (_fits is null)
+            {
+                <p class="c-small c-muted" role="status">Checking whether it fits now…</p>
+            }
+            else if (_fits.Count == 0)
+            {
+                <p class="c-small c-muted" data-testid="job-retry-fit-unknown">Whether it fits now is not known here: the retry checks it when it starts the model.</p>
+            }
+            else
+            {
+                @foreach (var fit in _fits)
+                {
+                    <div class="@CClass.Join("c-fitcheck", fit.Fits switch { true => "c-ok", false => "c-bad", _ => "c-warn" })" data-testid="job-retry-fit">
+                        <Icon Name="@(fit.Fits switch { true => "state-ready", false => "state-failed", _ => "info" })" />
+                        <span><b>@fit.Name: @(fit.Fits switch { true => "fits now.", false => "does not fit now.", _ => "not known whether it fits now." })</b> @fit.Message
+                            @if (fit.Fits == false && job.Job?.NodeId is { } busyNode)
+                            {
+                                <text> A retry now would fail the same way. </text><a href="@ObjectLinks.NodeServices(busyNode)">Services on @busyNode</a><text> shows what holds the memory.</text>
+                            }
+                        </span>
+                    </div>
+                }
+            }
+            <KeyValues>
+                <KeyValue Label="If it fails again">the job stays at Needs recovery and Retry restoration… stays; you can also start the model yourself on its page</KeyValue>
+            </KeyValues>
+        </ConfirmDialog>
+
+        <ConfirmDialog @bind-Open="_rerunOpen" TestId="job-rerun-dialog" Action="RerunAsync" CancelLabel="Close"
+                       ConfirmLabel="@(RerunOf(job) is { } r ? $"Queue {JobWords.Plural(r.Trials, "trial")}" : "Queue")"
+                       ConfirmDisabled="@(RerunOff is not null)" ConfirmDisabledReason="@RerunOff"
+                       Title="@(RerunOf(job) is { } plan ? $"Run {JobWords.Plural(plan.Trials, "trial")} of {JobWords.Title(job)} again?" : "Run again?")">
+            @if (RerunOf(job) is { } again)
+            {
+                <p>A new job runs the same scenarios with the same settings (@PlanText(again.Plan)) on @string.Join(" and ", again.Models.Select(m => m.ServedName)): @JobWords.Plural(again.Trials, "trial").
+                    @(again.Repeats > 0 ? $"Of these, {again.Repeats} already {(again.Repeats == 1 ? "has" : "have")} a result here: a job runs every window and repetition of its plan on each deployment, so it cannot run only the {again.Missing} without one." : "")
+                    No technical baseline is taken. @(job.TrialsDone switch { 0 => "This job has no result to keep", 1 => "The one result of this job is kept", var n => $"The {n} results of this job are kept" }), and the new job is listed under All jobs.</p>
+                @if (_rerunPreview is null && _rerunRefusal is null)
+                {
+                    <p class="c-small c-muted" role="status">Checking what the job would pause…</p>
+                }
+                @foreach (var node in _rerunPreview ?? [])
+                {
+                    <div class="@CClass.Join("c-fitcheck", node.Blocker is null ? "c-warn" : "c-bad")" data-testid="job-rerun-node">
+                        <Icon Name="@(node.Blocker is null ? "clock" : "state-failed")" />
+                        <span><b>@node.NodeId:</b> @(node.Blocker ?? (node.Pauses.Count == 0 ? "nothing is paused." : $"pauses {string.Join(", ", node.Pauses.Select(p => p.Name))}; {(node.Pauses.Count == 1 ? "it answers" : "they answer")} 503 while paused and {(node.Pauses.Count == 1 ? "comes" : "come")} back after."))</span>
+                    </div>
+                }
+            }
+        </ConfirmDialog>
+    }
+</CPage>
 
 @code {
     [SupplyParameterFromQuery(Name = "job")] public string? JobKey { get; set; }
     [SupplyParameterFromQuery(Name = "scenario")] public string? ScenarioKey { get; set; }
     [SupplyParameterFromQuery(Name = "trial")] public string? TrialKey { get; set; }
+    [SupplyParameterFromQuery(Name = "compare")] public string? CompareKey { get; set; }
+    // revision, window, node and repetition are read by EvidenceBoard from the same address.
 
-    private static readonly string[] RestorationSteps = ["Snapshot", "Trials", "Restore", "Verified"];
-
-    /// <summary>No active ledger row is not proof nothing left the instance (earlier publications, failed ledger writes).</summary>
-    internal const string NoPublicationRecorded = "No publication recorded here";
-    private string? _compareJob;
+    private const int SwitchFinished = 5;
     private IReadOnlyList<JobGroup>? _groups;
+    private IReadOnlyDictionary<string, ModelDefinition> _models = new Dictionary<string, ModelDefinition>(StringComparer.Ordinal);
+    private IReadOnlyList<ScenarioRevision> _revisions = [];
     private JobGroup? _selected;
-    private string? _scenarioKey;
-    private (int Window, int Repetition)? _trial;
-    private bool _busy;
-    private string? _message;
+    private string _tab = "trials";
+    private string? _tabFor;
+    private string? _hashRead;
+    private bool _loadFailed, _cancelOpen, _retryOpen, _rerunOpen;
+    private DateTimeOffset? _readAt;
+    private IReadOnlyList<(string Name, bool? Fits, string Message)>? _fits;
+    private IReadOnlyList<ScenarioPreflight>? _rerunPreview;
+    private string? _rerunRefusal;
     private readonly CancellationTokenSource _pollStop = new();
     private Task? _poll;
-    private string? _renderedUri;
-    private ElementReference _inspectorRef;
-    private ElementReference _detailRef;
+    private Toasts? _toasts;
 
-    /// <summary>
-    /// Narrow layouts only (the button is hidden otherwise): focus the selected trial, or the inspector when no trial is
-    /// selected. Focusing scrolls the target into view at once, with no animation, and leaves keyboard focus there.
-    /// </summary>
-    private Task RevealSelectionAsync()
+    // All jobs: filters and pager.
+    private string _find = "";
+    private string _stateFilter = "";
+    private string _suiteFilter = "";
+    private int _page = 1;
+    private int? _size;
+    private static readonly IReadOnlyList<int> PageSizes = [8, 16, 25];
+
+    private sealed record Tab(string Id, string Label, string Count, string? Css);
+
+    /// <summary>What a re-run would queue: the plan, the deployments, the trials it runs and how many of them lack a result.</summary>
+    private sealed record Rerun(ScenarioPlan Plan, IReadOnlyList<ModelGroup> Models, int Trials, int Missing)
     {
-        bool trial = SelectedScenario is { } pick && SelectedCell(pick.Item2) is not null;
-        return FocusAsync(trial ? _detailRef : _inspectorRef);
+        public int Repeats => Math.Max(0, Trials - Missing);
     }
 
-    private static async Task FocusAsync(ElementReference target)
+    protected override async Task OnInitializedAsync()
     {
-        try { await target.FocusAsync(); }
-        catch (Exception ex) when (ex is JSException or InvalidOperationException or TaskCanceledException) { }
+        _toasts = Services.GetService<Toasts>();
+        await Refresh();
     }
-
-    /// <summary>A publish, status check or withdrawal changed the ledger: re-read it while keeping the selection.</summary>
-    private async Task OnPublicationChangedAsync()
-    {
-        try { await Refresh(); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        { _message = "Saved results could not be re-read. Reload this page to see the publication state."; }
-        StateHasChanged();
-    }
-
-    protected override async Task OnInitializedAsync() => await Refresh();
 
     protected override void OnParametersSet()
     {
-        _scenarioKey = ScenarioKey;
-        _trial = ParseTrial(TrialKey);
         Reselect();
+        ReadTab();
     }
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
+    protected override void OnAfterRender(bool firstRender)
     {
         if (firstRender) _poll = PollAsync();
-        if (_groups is null || Nav.Uri == _renderedUri) return;
-        _renderedUri = Nav.Uri;
-        if (SelectedScenario is not { } selected || selected.Item2.Key != ScenarioKey) return;
+    }
 
-        // Enhanced navigation may scroll before the selected trial has rendered.
-        switch (Nav.ToAbsoluteUri(_renderedUri).Fragment)
+    /// <summary>
+    /// The tab: the address's #name when it names one (#recover is What failed), else the job's first tab when the job
+    /// changed. Choosing a trial or a filter changes the address without a #name and keeps the tab.
+    /// </summary>
+    private void ReadTab()
+    {
+        if (_selected is not { } job) return;
+        var tabs = TabsOf(job);
+        string hash = new Uri(Nav.Uri).Fragment.TrimStart('#');
+        if (hash == "recover") hash = "failed";
+        if (hash.Length > 0 && Nav.Uri != _hashRead && tabs.Any(t => t.Id == hash))
         {
-            case "#trial-detail" when SelectedCell(selected.Item2) is not null:
-                await FocusAsync(_detailRef);
-                break;
-            case "#jobs-inspector":
-                await FocusAsync(_inspectorRef);
-                break;
+            _hashRead = Nav.Uri;
+            _tab = hash;
+            _tabFor = job.Key;
+            return;
+        }
+
+        if (_tabFor != job.Key || tabs.All(t => t.Id != _tab))
+        {
+            _tabFor = job.Key;
+            _tab = tabs[0].Id;
         }
     }
 
@@ -379,18 +373,35 @@ else
         _pollStop.Dispose();
     }
 
+    private async Task ReadAgainAsync()
+    {
+        _loadFailed = false;
+        _groups = null;
+        await Refresh();
+    }
+
     private async Task Refresh()
     {
-        var jobs = await Store.ScenarioJobsAsync();
-        var runs = await Store.ScenarioExecutionsAsync();
-        var revisions = await Store.ScenarioRevisionsAsync();
-        var publications = await Store.PublicationsAsync();
-        var models = (await Registry.ListAsync()).ToDictionary(m => m.Id, StringComparer.Ordinal);
-        // A standalone sweep is live only while a benchmark job on its model runs that started no later than it did:
-        // an interrupted older record never borrows a later job's activity.
-        var live = Jobs.Running.Where(j => j.Kind == JobKind.Benchmark).ToList();
-        _groups = BenchmarkJobResults.Build(jobs, runs, revisions, publications, Jobs.IsScenarioPlanRunning,
-            r => live.Any(j => j.ModelId == r.Model.Id && j.StartedAt <= r.StartedAt), models);
+        try
+        {
+            var jobs = await Store.ScenarioJobsAsync();
+            var runs = await Store.ScenarioExecutionsAsync();
+            _revisions = await Store.ScenarioRevisionsAsync();
+            var publications = await Store.PublicationsAsync();
+            _models = (await Registry.ListAsync()).ToDictionary(m => m.Id, StringComparer.Ordinal);
+            // A standalone sweep is live only while a benchmark job on its model runs that started no later than it did:
+            // an interrupted older record never borrows a later job's activity.
+            var live = Jobs.Running.Where(j => j.Kind == JobKind.Benchmark).ToList();
+            _groups = BenchmarkJobResults.Build(jobs, runs, _revisions, publications, Jobs.IsScenarioPlanRunning,
+                r => live.Any(j => j.ModelId == r.Model.Id && j.StartedAt <= r.StartedAt), _models);
+            _readAt = DateTimeOffset.UtcNow;
+            _loadFailed = false;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            _loadFailed = _groups is null; // a failed re-read keeps what is shown
+        }
+
         Reselect();
     }
 
@@ -398,33 +409,112 @@ else
     {
         if (_groups is null) return;
         _selected = string.IsNullOrWhiteSpace(JobKey) ? _groups.FirstOrDefault() : _groups.FirstOrDefault(g => g.Key == JobKey);
-        var scenarios = _selected?.Models.SelectMany(m => m.Scenarios).ToList() ?? [];
-        if (scenarios.All(s => s.Key != _scenarioKey)) { _scenarioKey = scenarios.FirstOrDefault()?.Key; _trial = null; }
     }
 
-    private (ModelGroup, ScenarioGroup)? SelectedScenario =>
-        _selected?.Models.SelectMany(m => m.Scenarios.Select(s => (m, s))).FirstOrDefault(p => p.s.Key == _scenarioKey) is { m: not null } pick ? pick : null;
-
-    private TrialCell? SelectedCell(ScenarioGroup scenario) =>
-        _trial is { } t ? scenario.Cells.FirstOrDefault(c => c.Window == t.Window && c.Repetition == t.Repetition) : null;
-
-    private void SelectJob(string key)
+    /// <summary>A publish, status check or withdrawal changed the ledger: re-read it while keeping the selection.</summary>
+    private async Task OnPublicationChangedAsync()
     {
-        _message = null;
-        Nav.NavigateTo(ObjectLinks.Job(key));
+        await Refresh();
+        StateHasChanged();
     }
 
-    private void SelectScenario(string key, (int Window, int Repetition)? trial) => Navigate(_selected?.Key, key, trial);
-
-    /// <summary>Selection lives in the URL, so a link or a reload opens the same job, scenario and trial.</summary>
-    private void Navigate(string? job, string? scenario, (int Window, int Repetition)? trial)
+    private IReadOnlyList<Tab> TabsOf(JobGroup job)
     {
-        _message = null;
+        var tabs = new List<Tab>();
+        bool scenarios = job.Models.Any(m => m.Scenarios.Count > 0);
+        if (Failed(job) is { } failed)
+        {
+            tabs.Add(new("failed", "What failed", failed.ToString(CultureInfo.InvariantCulture), "c-bad"));
+        }
+
+        tabs.Add(new("trials", "Trials", scenarios ? $"{job.TrialsDone}/{job.TrialsTotal}" : "baseline only",
+            scenarios && job.TrialsDone < job.TrialsTotal ? "c-warn" : null));
+        if (scenarios)
+        {
+            var withScenarios = job.Models.Where(m => m.Scenarios.Count > 0).ToList();
+            tabs.Add(new("compare", "Compare", $"{withScenarios.Count(m => m.CompletedTrials > 0)} of {withScenarios.Count}", null));
+            tabs.Add(new("outputs", "Outputs", job.TrialsDone.ToString(CultureInfo.InvariantCulture), null));
+        }
+
+        if (job.Job?.Plan.IncludeBaseline == true)
+        {
+            var planned = job.Models.Count * job.Job.Plan.Windows.Distinct().Count();
+            tabs.Add(new("baseline", "Baseline", $"{job.Job.Baselines?.Count(b => b.Result is not null) ?? 0}/{planned}", null));
+        }
+
+        tabs.Add(new("all", "All jobs", _groups!.Count(g => g.Job is not null).ToString(CultureInfo.InvariantCulture), null));
+        // A failed job opens on What failed; a baseline-only job on its baseline; every other job on its trials.
+        if (!scenarios && tabs.FirstOrDefault(t => t.Id == "baseline") is { } baseline && tabs[0].Id != "failed")
+        {
+            tabs.Remove(baseline);
+            tabs.Insert(0, baseline);
+        }
+
+        return tabs;
+    }
+
+    /// <summary>
+    /// How many deployments a job that needs the operator did not finish or did not put back (a failed or not reached
+    /// trial, an outcome with a reason, a restoration that needs recovery, a paused model outside the plan that is not
+    /// back); null for a job that runs, or completed and is back, which has no What failed tab.
+    /// </summary>
+    private static int? Failed(JobGroup job)
+    {
+        if (job.Job is not { } saved || job.State == JobOutcomeState.Running || !JobWords.NeedsAttention(job))
+        {
+            return null;
+        }
+
+        int models = job.Models.Count(m => m.Restoration == RestorationState.Failed
+            || m.Scenarios.Any(s => s.Cells.Any(c => c.State is TrialCellState.Failed or TrialCellState.NotRun))
+            || saved.Outcomes?.Any(o => o.ModelId == m.ModelId && o.Reason is not null) == true);
+        return models + (saved.Roster?.Unverified?.Count(id => job.Models.All(m => m.ModelId != id)) ?? 0);
+    }
+
+    private IEnumerable<(string Name, IReadOnlyList<JobGroup> Members)> SwitchGroups
+    {
+        get
+        {
+            var jobs = _groups!.Where(g => g.Job is not null).ToList();
+            var running = jobs.Where(g => g.State == JobOutcomeState.Running).ToList();
+            var needs = jobs.Where(g => g.State != JobOutcomeState.Running && JobWords.NeedsAttention(g)).ToList();
+            var finished = jobs.Except(running).Except(needs).Take(SwitchFinished).ToList();
+            if (running.Count > 0) yield return ($"Running · {running.Count}", running);
+            if (needs.Count > 0) yield return ($"Needs you · {needs.Count}", needs);
+            if (finished.Count > 0) yield return ($"Finished · {jobs.Count - running.Count - needs.Count}, newest first", finished);
+            if (_groups!.FirstOrDefault(g => g.Job is null) is { } standalone) yield return ("Without a job", [standalone]);
+        }
+    }
+
+    private static string TrialsText(JobGroup group) =>
+        group.Job is { Plan.Revisions.Count: 0 } job
+            ? $"baseline only · {JobWords.Plural(job.Baselines?.Count(b => b.Result is not null) ?? 0, "measurement")}"
+            : $"{group.TrialsDone} of {group.TrialsTotal} trials";
+
+    private static string PlanText(ScenarioPlan plan) =>
+        $"{string.Join(", ", plan.Windows.Select(JobWords.Tokens))} × {plan.Repetitions}{(plan.PresetProtocol && plan.Revisions.Count > 0 ? " · suite protocol" : "")} · {(plan.IncludeBaseline ? "with baseline" : "no baseline")}";
+
+    private JobGroup? Compared(JobGroup job) =>
+        string.IsNullOrEmpty(CompareKey) ? null : Related(job).FirstOrDefault(g => g.Key == CompareKey);
+
+    /// <summary>Other runs of this job's suite: the jobs it can be compared with.</summary>
+    private IReadOnlyList<JobGroup> Related(JobGroup job) =>
+        [.. _groups!.Where(g => job.Job?.Plan.SuiteId is { } id && g.Job?.Plan.SuiteId == id && g.Key != job.Key)];
+
+    private RenderFragment Board(JobGroup job, string part) => __builder =>
+    {
+        var other = Compared(job);
+        var board = other is null ? job : job with { Models = [.. job.Models, .. other.Models] };
+        <EvidenceBoard Job="board" Part="@part" Related="Related(job)" Compare="@other?.Key" @key="(job.Key, part)" />
+    };
+
+    private void SelectTrial((string Scenario, int Window, int Repetition) pick)
+    {
         var target = Nav.GetUriWithQueryParameters(new Dictionary<string, object?>
         {
-            ["job"] = job,
-            ["scenario"] = scenario,
-            ["trial"] = trial is { } t ? $"{t.Window.ToString(CultureInfo.InvariantCulture)}-{t.Repetition.ToString(CultureInfo.InvariantCulture)}" : null,
+            ["job"] = _selected?.Key,
+            ["scenario"] = pick.Scenario,
+            ["trial"] = $"{pick.Window.ToString(CultureInfo.InvariantCulture)}-{pick.Repetition.ToString(CultureInfo.InvariantCulture)}",
         });
         Nav.NavigateTo(Nav.ToAbsoluteUri(target).GetLeftPart(UriPartial.Query), replace: true);
     }
@@ -436,113 +526,506 @@ else
             int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out int r) ? (w, r) : null;
     }
 
-    private async Task Cancel(Guid id)
+    // ------------------------------------------------------------------ actions
+
+    private bool CanRetry(JobGroup job) =>
+        job.Job is { Restoration: JobRecovery.RecoveryRequired } saved && !Jobs.IsScenarioPlanRunning(saved.Id);
+
+    private async Task<Outcome?> CancelAsync()
     {
-        if (Jobs.CancelScenarioPlan(id)) _message = "Cancelling remaining trials and restoring the serving set.";
+        if (_selected?.Job is not { } job) return null;
+        if (!Jobs.CancelScenarioPlan(job.Id))
+            return Outcome.Fail("This job has no live runner any more: it ended or was interrupted. Read the page again.");
+        _toasts?.Warn(job.Evaluation == "Queued" ? $"Cancelling the queued job {JobRecovery.Title(job)}."
+            : $"Cancelling the remaining trials of {JobRecovery.Title(job)} and restoring the serving set.");
         await Refresh();
+        return null;
     }
 
-    private async Task Recover(Guid id)
+    /// <summary>Opens the retry dialog and asks the fit preview, for each deployment not back, whether it fits now. Read only.</summary>
+    private async Task OpenRetryAsync()
     {
-        _busy = true;
-        try { await Jobs.RetryScenarioRecoveryAsync(id); }
-        catch (Exception ex) when (ex is InvalidOperationException or IOException) { _message = ex.Message; }
-        finally { _busy = false; await Refresh(); }
-    }
-
-    private static string JobTitle(JobGroup group) => group.Job is { } job ? JobRecovery.Title(job) : "Standalone records";
-
-    private static string JobWhy(JobGroup group) =>
-        group.ScenarioTitles.Count switch
+        _fits = null;
+        _retryOpen = true;
+        var list = new List<(string, bool?, string)>();
+        if (_selected is { Job: { NodeId: { } node } saved } job && FitCheck() is { } fit)
         {
-            0 when group.Job?.Plan.IncludeBaseline == true => "Technical baseline",
-            0 => "No scenarios recorded",
-            <= 2 => string.Join(" · ", group.ScenarioTitles),
-            var n => $"{group.ScenarioTitles[0]} and {n - 1} more scenarios",
-        };
+            var ids = saved.Roster?.Unverified ?? [.. job.Models.Where(m => m.Restoration == RestorationState.Failed).Select(m => m.ModelId)];
+            foreach (var id in ids)
+            {
+                try
+                {
+                    if (await fit.CheckAsync(node, new NodeFitRequest { ModelId = id }) is { } result)
+                        list.Add((_models.GetValueOrDefault(id)?.ServedName ?? id, result.Fits, result.Message));
+                }
+                catch (Exception ex) when (ex is KeyNotFoundException or ArgumentException or InvalidOperationException or HttpRequestException or IOException)
+                {
+                    list.Add((_models.GetValueOrDefault(id)?.ServedName ?? id, null, "The fit preview did not answer."));
+                }
+            }
+        }
 
-    private static string StateLabel(JobGroup group) => group.State switch
+        _fits = list;
+    }
+
+    /// <summary>The fit preview the editor and the start dialogs use: the composed one, else one built from the node services.</summary>
+    private PlacementFit? FitCheck() =>
+        Services.GetService<PlacementFit>()
+        ?? (Services.GetService<INodeRegistry>() is { } nodes
+            ? new PlacementFit(nodes, Registry, Services.GetService<INodeTelemetry>(), Services.GetService<INodeStatusCache>(), Services.GetService<TimeProvider>())
+            : null);
+
+    private async Task<Outcome?> RetryAsync()
     {
-        JobOutcomeState.Running => "running",
-        JobOutcomeState.Attention => group.Stale ? "interrupted" : "needs attention",
-        _ => group.Standalone ? "history" : "complete",
-    };
+        if (_selected?.Job is not { } job) return null;
+        try
+        {
+            await Jobs.RetryScenarioRecoveryAsync(job.Id);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
+        {
+            return Outcome.Fail($"The retry could not run: {(ex is InvalidOperationException ? ex.Message : "a node did not answer")}. What to do next shows what was not put back.");
+        }
 
-    private static string StateClass(JobOutcomeState state) => state switch
-    {
-        JobOutcomeState.Running => "running",
-        JobOutcomeState.Attention => "attention",
-        _ => "complete",
-    };
-
-    /// <summary>Steps done on the track; -1 when there was nothing to restore (no step is claimed).</summary>
-    private static int RestorationIndex(RestorationState state) => state switch
-    {
-        RestorationState.NotNeeded or RestorationState.Clear => -1,
-        RestorationState.Settled => 3,
-        RestorationState.Pending => 1,
-        RestorationState.Restoring or RestorationState.Failed => 2,
-        RestorationState.Handover => 3,
-        _ => 4,
-    };
-
-    /// <summary>A settled earlier node marks no step as current: whether it was verified or handed over is not recorded.</summary>
-    private static string StepClass(int step, int index, bool failed, bool settled) =>
-        step < index ? "done" : step == index && !settled ? (failed ? "fail" : "cur") : "";
-
-    private static string RestorationLabel(RestorationState state) => state switch
-    {
-        RestorationState.NotNeeded => "Not needed",
-        RestorationState.Clear => "Nothing pending",
-        RestorationState.Pending => "Pending",
-        RestorationState.Restoring => "Restoring",
-        RestorationState.Restored => "Restored",
-        RestorationState.Settled => "Settled, not verified",
-        RestorationState.Handover => "Left with the operator",
-        _ => "Needs recovery",
-    };
+        await Refresh();
+        var after = _selected?.Job;
+        if (after?.Restoration == JobRecovery.RecoveryRequired)
+            return Outcome.Fail($"Tried again; the serving set is still not back{(after.RecoveryNote is { } note ? $": {note}" : ".")}");
+        _toasts?.Ok($"Serving restoration of {JobRecovery.Title(job)}: {(_selected is { } now ? JobWords.Restoration(now).Word : "done")}.");
+        return null;
+    }
 
     /// <summary>
-    /// Keeps the counts apart: only a verified restoration counts as restored; an untouched deployment is unchanged, and a
-    /// settled one (earlier node, or not listed in a partial recovery) is not claimed as verified.
+    /// A re-run of a finished job (changes.md 4.26): the same scenarios and settings, without the technical baseline, on
+    /// the deployments that lack a result. A job request names deployments, windows and repetitions, not single trials,
+    /// so every planned trial of those deployments runs again; the dialog says how many already have a result.
+    /// Null when there is nothing to re-run.
     /// </summary>
-    private static string RestorationSummary(JobGroup group)
+    private Rerun? RerunOf(JobGroup job)
     {
-        int settled = group.Models.Count(m => m.Restoration == RestorationState.Settled);
-        int handover = group.Models.Count(m => m.Restoration == RestorationState.Handover);
-        var parts = new List<string>();
-        if (group.RestoredModels > 0) parts.Add($"{group.RestoredModels.ToString(CultureInfo.InvariantCulture)} restored and verified");
-        if (settled > 0) parts.Add($"{settled.ToString(CultureInfo.InvariantCulture)} settled, not verified");
-        if (handover > 0) parts.Add($"{handover.ToString(CultureInfo.InvariantCulture)} with the operator");
-        if (group.UnchangedModels > 0) parts.Add($"{group.UnchangedModels.ToString(CultureInfo.InvariantCulture)} unchanged");
-        return string.Join(" · ", parts);
+        if (job.Job is not { } saved || job.State == JobOutcomeState.Running || job.Stale || saved.Plan.Revisions.Count == 0)
+        {
+            return null;
+        }
+
+        var lacking = job.Models.Where(m => saved.Plan.ModelIds.Contains(m.ModelId, StringComparer.Ordinal)
+            && m.Scenarios.Any(s => s.Cells.Any(c => c.State is TrialCellState.Failed or TrialCellState.NotRun))).ToList();
+        if (lacking.Count == 0)
+        {
+            return null;
+        }
+
+        var plan = saved.Plan with { ModelIds = [.. lacking.Select(m => m.ModelId)], IncludeBaseline = false };
+        var scenarios = _revisions.Where(r => plan.Revisions.Contains(r.Revision)).ToList();
+        // shortcut: archived revisions are not in _revisions, so their trials are left out of the count; the queue still runs them.
+        int trials = lacking.Sum(m => _models.GetValueOrDefault(m.ModelId) is { } model
+            ? ModelJobService.PlanScenarioTarget(model, plan, scenarios).Trials
+            : m.Scenarios.Sum(s => s.Cells.Count));
+        int missing = lacking.Sum(m => m.Scenarios.Sum(s => s.Cells.Count(c => c.State is TrialCellState.Failed or TrialCellState.NotRun)));
+        return new Rerun(plan, lacking, Math.Max(trials, missing), missing);
     }
 
-    private static string CellLabel(TrialCell cell)
+    private string? RerunOff =>
+        _rerunRefusal ?? (_rerunPreview is null ? "Off while the nodes answer the check."
+            : _rerunPreview.FirstOrDefault(p => p.Blocker is not null) is { } blocked ? $"Off: {blocked.Blocker}" : null);
+
+    /// <summary>Opens the re-run dialog and asks the product's serving-impact check what the new job would pause. Read only.</summary>
+    private async Task OpenRerunAsync()
     {
-        string where = cell.Repetition == 0 ? Tokens(cell.Window) : $"{Tokens(cell.Window)}·{cell.Repetition}";
-        return cell.State == TrialCellState.Done ? $"{where} {Num(cell.DecodeTokensPerSecond)}" : $"{where} {StateText(cell)}";
+        _rerunPreview = null;
+        _rerunRefusal = null;
+        _rerunOpen = true;
+        if (_selected is not { } job || RerunOf(job) is not { } rerun) return;
+        try
+        {
+            _rerunPreview = await Jobs.PreviewScenarioPlanAsync(rerun.Plan);
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            _rerunRefusal = $"The check refused it: {ex.Message}";
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
+        {
+            _rerunRefusal = "The nodes did not answer the check. Try again in a moment.";
+        }
     }
 
-    private static string CellTitle(TrialCell cell) => cell.Reason is { } reason ? $"{StateText(cell)}: {reason}" : StateText(cell);
-
-    private static string StateText(TrialCell cell) => cell.State switch
+    private async Task<Outcome?> RerunAsync()
     {
-        TrialCellState.Done => "done",
-        TrialCellState.Running => "running",
-        TrialCellState.Queued => "queued",
-        TrialCellState.Failed => "failed",
-        TrialCellState.Skipped => "skipped",
-        _ => "not run",
+        if (_selected is not { } job || RerunOf(job) is not { } rerun || _rerunPreview is null) return null;
+        try
+        {
+            // The dialog named every pause of the check, so confirming it is the consent the queue asks for.
+            await Jobs.QueueScenarioPlanAsync(rerun.Plan, [.. _rerunPreview.SelectMany(p => p.Pauses)]);
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            return Outcome.Fail($"The job was not queued: {ex.Message}");
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
+        {
+            return Outcome.Fail("The job was not queued: a node did not answer. Try again in a moment.");
+        }
+
+        _toasts?.Ok($"{JobWords.Plural(rerun.Trials, "trial")} queued as a new job. It is listed under All jobs and starts when its nodes are free.");
+        await Refresh();
+        return null;
+    }
+
+    // ------------------------------------------------------------------ What failed
+
+    /// <summary>One line of the What failed table: a deployment of the plan, or one the job paused without testing it.</summary>
+    private sealed record Line(string ModelId, string Name, string? Node, RuntimeKind? Runtime, ModelGroup? Model, bool UnderTest);
+
+    /// <summary>The deployments in the order the job takes them (node, then id), and the untested ones that are not back.</summary>
+    private List<Line> Lines(JobGroup job)
+    {
+        var lines = job.Models.Select(m => new Line(m.ModelId, m.ServedName, m.NodeId, m.Runtime, m, true)).ToList();
+        foreach (var id in job.Job?.Roster?.Unverified ?? [])
+        {
+            if (lines.Any(l => l.ModelId == id)) continue;
+            var definition = job.Job!.Roster!.Serving.Concat(job.Job.Roster.Controlled).FirstOrDefault(d => d.Id == id) ?? _models.GetValueOrDefault(id);
+            lines.Add(new Line(id, definition?.ServedName ?? id, definition?.Placement?.NodeId ?? job.Job.NodeId, definition?.Runtime, null, false));
+        }
+
+        return [.. lines.OrderBy(l => l.Node ?? "", StringComparer.Ordinal).ThenBy(l => l.ModelId, StringComparer.Ordinal)];
+    }
+
+    private static IEnumerable<TrialCell> CellsOf(Line line) => line.Model?.Scenarios.SelectMany(s => s.Cells) ?? [];
+
+    /// <summary>The deployment where the job stopped: the last one with a record when deployments after it were not reached.</summary>
+    private static string? StoppedAt(List<Line> lines)
+    {
+        var tested = lines.Where(l => l.UnderTest).ToList();
+        int last = tested.FindLastIndex(l => CellsOf(l).Any(c => c.State is not (TrialCellState.NotRun or TrialCellState.Queued)));
+        return last >= 0 && tested.Skip(last).SelectMany(CellsOf).Any(c => c.State == TrialCellState.NotRun) ? tested[last].ModelId : null;
+    }
+
+    private StateWord LineRestoration(JobGroup job, Line line) =>
+        line.Model is { } m ? JobWords.Restoration(m.Restoration, job.Stale) : JobWords.Restoration(RestorationState.Failed, job.Stale);
+
+    private RenderFragment WhatFailed(JobGroup job) => __builder =>
+    {
+        var saved = job.Job!;
+        var lines = Lines(job);
+        string? stopped = StoppedAt(lines);
+        var notBack = lines.Where(l => LineRestoration(job, l).Tone == Tone.Failed || (job.Stale && LineRestoration(job, l).Word == "Not verified")).ToList();
+        var rerun = RerunOf(job);
+        int missing = lines.SelectMany(CellsOf).Count(c => c.State is TrialCellState.Failed or TrialCellState.NotRun);
+        <ol class="c-stepper" aria-label="What the job did, in order" data-testid="failed-steps">
+            @foreach (var group in lines.GroupBy(l => l.Node ?? "node unknown"))
+            {
+                @foreach (var line in group.Where(l => l.UnderTest))
+                {
+                    var cells = CellsOf(line).ToList();
+                    bool failedHere = cells.Any(c => c.State == TrialCellState.Failed);
+                    string css = failedHere ? "c-fail" : cells.Any(c => c.State is TrialCellState.Running or TrialCellState.Queued) ? "c-run"
+                        : cells.Count > 0 && cells.All(c => c.State is TrialCellState.Done or TrialCellState.Skipped) ? "c-done" : "";
+                    <li class="@css"><div aria-current="@(line.ModelId == stopped ? "step" : null)"><b>@group.Key · @line.Name</b><span>@StepSummary(cells, line.ModelId == stopped)</span></div></li>
+                }
+                var touched = group.Where(l => l.Model?.Restoration is not (RestorationState.NotNeeded or RestorationState.Clear) || !l.UnderTest).ToList();
+                @if (touched.Count > 0)
+                {
+                    var worst = touched.Select(l => LineRestoration(job, l)).OrderByDescending(w => w.Tone == Tone.Failed ? 3 : w.Tone == Tone.Busy ? 2 : 1).First();
+                    int open = touched.Count(l => LineRestoration(job, l).Tone == Tone.Failed);
+                    <li class="@(worst.Tone == Tone.Failed ? "c-fail" : worst.Word is "Restoring" or "Pending" ? "c-run" : "c-done")"><div><b>Restore serving, @group.Key</b><span>@worst.Word@(open > 0 ? $" · {JobWords.Plural(open, "model")}" : "")</span></div></li>
+                }
+            }
+        </ol>
+        <GridRow Fill="true">
+            <Card Span="8" Title="What failed and what came back" Label="Every deployment the job touched or planned" Table="true" TestId="failed-table"
+                  Note="in the order of the plan">
+                <ChildContent>
+                    <table class="c-tbl c-jb-what" aria-label="Deployments of the job, their trials and their serving restoration">
+                        <thead><tr><th class="c-jb-dep">Deployment</th><th class="c-jb-tr">Trials</th><th>What happened</th><th class="c-jb-rs">Serving restoration</th><th class="c-min" aria-label="Logs"></th></tr></thead>
+                        <tbody>
+                            @foreach (var line in lines)
+                            {
+                                var cells = CellsOf(line).ToList();
+                                var restoration = LineRestoration(job, line);
+                                bool bad = restoration.Tone == Tone.Failed || cells.Any(c => c.State == TrialCellState.Failed);
+                                <tr id="@($"f-{line.ModelId}")" class="@(bad ? "c-bad" : null)" data-testid="@($"failed-{line.ModelId}")">
+                                    <td><a class="c-name" href="@ObjectLinks.Model(line.ModelId)">@line.Name</a>
+                                        <span class="c-sub">@(line.Node ?? "node unknown")@(line.Runtime is { } rt ? $" · {FleetNodes.RuntimeLabel(rt)}" : "")@(line.UnderTest ? "" : " · not under test")</span></td>
+                                    <td>@TrialCounts(cells, line.UnderTest, saved.NodeId)</td>
+                                    <td>@Happened(job, line, cells, line.ModelId == stopped)</td>
+                                    <td><StateBadge Text="@restoration.Word" Tone="@restoration.Tone" Icon="@restoration.Icon" /><span class="c-sub">@(line.Model?.RestorationNote ?? saved.RecoveryNote ?? "Not back after the job.")</span></td>
+                                    <td class="c-act">@if (line.Node is not null) {<ActionButton Small="true" Href="@ObjectLinks.ModelLogs(line.ModelId)" Label="@($"Logs of {line.Name}")">Logs</ActionButton>}</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </ChildContent>
+                <Footer>
+                    <span>@(saved.Note is { } note ? $"Job note: {note} " : "")A deployment that came back is not checked while its node still needs recovery, so it reads Settled, not verified. One you took over during the job reads With the operator. A job that stops between nodes because a restoration did not settle ends Interrupted: "Serving restoration paused the remaining nodes."</span>
+                </Footer>
+            </Card>
+            <Card Span="4" Id="recover" Title="What to do next" TestId="recover"
+                  Note="@(notBack.Count > 0 && missing > 0 ? "two things are open" : notBack.Count + (missing > 0 ? 1 : 0) == 1 ? "one thing is open" : "nothing is open")">
+                <ChildContent>
+                    <div class="c-stack">
+                        @if (notBack.Count > 0)
+                        {
+                            var node = saved.NodeId ?? notBack[0].Node ?? "its node";
+                            var first = notBack[0];
+                            <h3 class="c-h3" data-testid="recover-serving">1 · Bring serving on @node back</h3>
+                            @if (job.Stale)
+                            {
+                                <p class="c-small">Not verified: the job lost its runner while it was restoring, so nothing proves the serving set came back. Recovery runs when the controller and the node reconnect.</p>
+                                <div class="c-btns">
+                                    <ActionButton Small="true" Icon="server" Href="@ObjectLinks.NodeServices(node)" TestId="recover-services">Services on @node</ActionButton>
+                                    <ActionButton Small="true" Icon="logs" Href="@ObjectLinks.ModelLogs(first.ModelId)">Logs of @first.Name</ActionButton>
+                                </div>
+                            }
+                            else
+                            {
+                                <p class="c-small">@(saved.RecoveryNote ?? first.Model?.RestorationNote ?? "Serving restoration needs a retry.") @string.Join(", ", notBack.Select(l => l.Name)) @(notBack.Count == 1 ? "is" : "are") not back; @(notBack.Count == 1 ? "its" : "their") clients get 503 until @(notBack.Count == 1 ? "it is" : "they are") Ready.</p>
+                                <div class="c-btns">
+                                    @if (CanRetry(job))
+                                    {
+                                        <ActionButton Small="true" Icon="refresh" OnClick="OpenRetryAsync" aria-haspopup="dialog" TestId="recover-retry">Retry restoration…</ActionButton>
+                                    }
+                                    <ActionButton Small="true" Icon="logs" Href="@ObjectLinks.ModelLogs(first.ModelId)" TestId="recover-logs">Logs of @first.Name</ActionButton>
+                                </div>
+                                <div class="c-btns">
+                                    <ActionButton Small="true" Icon="server" Href="@ObjectLinks.NodeServices(node)" TestId="recover-services">Services on @node</ActionButton>
+                                    <ActionButton Small="true" Href="@ObjectLinks.Model(first.ModelId)" TestId="recover-start">Start it yourself</ActionButton>
+                                </div>
+                            }
+                        }
+                        @if (missing > 0)
+                        {
+                            var failedLine = lines.FirstOrDefault(l => CellsOf(l).Any(c => c.State == TrialCellState.Failed));
+                            <h3 class="c-h3" data-testid="recover-missing">@(notBack.Count > 0 ? "2" : "1") · Get the @missing missing @(missing == 1 ? "result" : "results")</h3>
+                            <p class="c-small">@string.Join("; ", lines.Where(l => CellsOf(l).Any(c => c.State is TrialCellState.Failed or TrialCellState.NotRun)).Select(l => $"{l.Name} has no result for {MissingText(CellsOf(l))}")).@(failedLine is not null ? $" Read the log of {failedLine.Name} first: the same cause fails a re-run the same way." : "")</p>
+                            <div class="c-btns">
+                                @if (rerun is not null)
+                                {
+                                    <ActionButton Small="true" Icon="play" OnClick="OpenRerunAsync" aria-haspopup="dialog" TestId="recover-rerun">Re-run @JobWords.Plural(rerun.Trials, "trial")…</ActionButton>
+                                }
+                                @if (failedLine is not null)
+                                {
+                                    <ActionButton Small="true" Icon="logs" Href="@ObjectLinks.ModelLogs(failedLine.ModelId)">Logs of @failedLine.Name</ActionButton>
+                                }
+                            </div>
+                        }
+                        @if (notBack.Count == 0 && missing == 0)
+                        {
+                            <div class="c-fitcheck c-ok"><Icon Name="state-ready" /><span><b>Nothing left to do here.</b> Every deployment is back and every planned trial has a result.</span></div>
+                        }
+                    </div>
+                </ChildContent>
+                <Footer>@(job.TrialsDone switch
+                {
+                    0 => "No trial of this job finished, so it has no result to compare or share.",
+                    1 => "The one finished result stays and can be compared and shared as it is.",
+                    var n => $"The {n} finished results stay and can be compared and shared as they are.",
+                })</Footer>
+            </Card>
+        </GridRow>
     };
 
-    private static string Tokens(int window) => window % 1024 == 0
-        ? $"{(window / 1024).ToString(CultureInfo.InvariantCulture)}K"
-        : window.ToString("N0", CultureInfo.InvariantCulture);
+    private static string StepSummary(List<TrialCell> cells, bool stoppedHere)
+    {
+        if (cells.FirstOrDefault(c => c.State == TrialCellState.Failed) is { } failed)
+            return $"Failed at {JobWords.Cell(failed.Window, failed.Repetition)}{(stoppedHere ? " · the job stopped here" : "")}";
+        if (cells.Count > 0 && cells.All(c => c.State == TrialCellState.NotRun)) return "Not reached";
+        var counts = cells.GroupBy(c => c.State).Select(g => $"{JobWords.Trial(g.Key).Word} {g.Count()}");
+        return string.Join(" · ", counts) + (stoppedHere ? " · the job stopped here" : "");
+    }
 
-    private static string Num(double? value) => value is { } v ? v.ToString(v >= 100 ? "0" : "0.#", CultureInfo.InvariantCulture) : "—";
+    private static string MissingText(IEnumerable<TrialCell> cells)
+    {
+        var list = cells.Where(c => c.State is TrialCellState.Failed or TrialCellState.NotRun).ToList();
+        int failed = list.Count(c => c.State == TrialCellState.Failed);
+        return failed > 0 && failed < list.Count
+            ? $"{JobWords.Plural(list.Count, "trial")} ({failed} failed, {list.Count - failed} not reached)"
+            : $"{JobWords.Plural(list.Count, "trial")} ({(failed > 0 ? "failed" : "not reached")})";
+    }
 
-    private static string Seconds(double? value) => value is { } v ? $"{v.ToString("0.###", CultureInfo.InvariantCulture)} s" : "unavailable";
+    private static RenderFragment TrialCounts(List<TrialCell> cells, bool underTest, string? jobNode) => __builder =>
+    {
+        if (!underTest)
+        {
+            <span class="c-muted">no trials</span><span class="c-sub">paused while the job held @(jobNode ?? "its node")</span>
+            return;
+        }
+        if (cells.Count == 0)
+        {
+            <span class="c-muted">no trials</span>
+            return;
+        }
+        foreach (var state in new[] { TrialCellState.Failed, TrialCellState.Done, TrialCellState.Running, TrialCellState.Queued, TrialCellState.NotRun, TrialCellState.Skipped })
+        {
+            int n = cells.Count(c => c.State == state);
+            if (n == 0) continue;
+            var word = JobWords.Trial(state);
+            <span class="c-jb-line"><StateBadge Text="@($"{word.Word} {n}")" Tone="@word.Tone" Icon="@word.Icon" /></span>
+        }
+    };
 
-    private static string Plural(int n, string noun) => $"{n.ToString(CultureInfo.InvariantCulture)} {noun}{(n == 1 ? "" : "s")}";
+    private static RenderFragment Happened(JobGroup job, Line line, List<TrialCell> cells, bool stoppedHere) => __builder =>
+    {
+        var outcome = job.Job?.Outcomes?.FirstOrDefault(o => o.ModelId == line.ModelId);
+        var notes = line.Model?.Scenarios.Select(s => s.Execution?.Note).OfType<string>().Distinct().ToList() ?? [];
+        int notReached = cells.Count(c => c.State == TrialCellState.NotRun);
+        if (!line.UnderTest)
+        {
+            <b>Paused while the job ran; not back after it.</b><span class="c-sub">Its clients get 503 until it is Ready.</span>
+        }
+        else if (cells.FirstOrDefault(c => c.State == TrialCellState.Failed) is { } failed)
+        {
+            <b>Trial @JobWords.Cell(failed.Window, failed.Repetition) failed: @((failed.Reason ?? "no reason was recorded").TrimEnd('.')).</b>
+            <span class="c-sub">@(stoppedHere ? "The job stopped there. " : "")@(notReached > 0 ? $"{JobWords.Plural(notReached, "trial")} were not reached." : "")</span>
+        }
+        else if (outcome?.Reason is { } reason)
+        {
+            <b>@reason</b>@if (outcome.Next is { } next) {<span class="c-sub">@next</span>}
+        }
+        else if (cells.Count > 0 && cells.All(c => c.State == TrialCellState.NotRun))
+        {
+            <span>@(line.Model?.Restoration == RestorationState.NotNeeded && line.Model.RestorationNote.StartsWith("Not reached", StringComparison.Ordinal) ? line.Model.RestorationNote : cells[0].Reason)</span>
+            <span class="c-sub">This deployment was never started by the job.</span>
+        }
+        else if (notReached > 0)
+        {
+            <span>@JobWords.Plural(cells.Count - notReached, "trial") ran; @notReached not reached.</span><span class="c-sub">@cells.First(c => c.State == TrialCellState.NotRun).Reason</span>
+        }
+        else
+        {
+            <span>Every planned trial ran@(cells.Any(c => c.State == TrialCellState.Skipped) ? ", apart from the skipped windows" : "").</span>
+        }
+        foreach (var note in notes)
+        {
+            <span class="c-sub" data-testid="failed-note">@note</span>
+        }
+    };
+
+    // ------------------------------------------------------------------ All jobs
+
+    private IReadOnlyList<JobGroup> Filtered()
+    {
+        string find = _find.Trim();
+        return [.. _groups!.Where(g =>
+            (find.Length == 0 || JobWords.Title(g).Contains(find, StringComparison.OrdinalIgnoreCase) || g.Key.Contains(find, StringComparison.OrdinalIgnoreCase)
+                || g.Models.Any(m => m.ServedName.Contains(find, StringComparison.OrdinalIgnoreCase) || m.ModelId.Contains(find, StringComparison.OrdinalIgnoreCase)))
+            && (_stateFilter.Length == 0 || StateKey(g) == _stateFilter || (_stateFilter == "recovery" && JobWords.Restoration(g).Word == "Needs recovery"))
+            && (_suiteFilter.Length == 0 || SuiteKey(g) == _suiteFilter))];
+    }
+
+    private static string StateKey(JobGroup g) => JobWords.State(g).Word switch
+    {
+        "Running" or "Queued" => "running",
+        var word => word,
+    };
+
+    private static string SuiteKey(JobGroup g) => g.Job is null ? "standalone" : g.Job.SuiteName ?? (g.Job.Plan.Revisions.Count == 0 ? "baseline" : "none");
+
+    private RenderFragment AllJobs(JobGroup current) => __builder =>
+    {
+        var jobs = _groups!;
+        var filtered = Filtered();
+        var standalone = jobs.FirstOrDefault(g => g.Job is null);
+        var suites = jobs.Where(g => g.Job is not null).GroupBy(SuiteKey).OrderBy(g => g.Key, StringComparer.Ordinal).ToList();
+        string filterKey = $"{_find}|{_stateFilter}|{_suiteFilter}";
+        <GridRow Fill="true">
+            <Card Span="12" Label="All jobs" Table="true" TestId="jobs-groups">
+                <Tools>
+                    <input class="c-input c-jb-find" type="search" placeholder="Suite, deployment or job id" aria-label="Search jobs" @bind="_find" @bind:event="oninput" @bind:after="() => _page = 1" data-testid="jobs-find" />
+                    <select class="c-input c-jb-auto" aria-label="State" @bind="_stateFilter" @bind:after="() => _page = 1" data-testid="jobs-state">
+                        <option value="">All states</option>
+                        @foreach (var (key, label) in new[] { ("running", "Running or queued"), ("Failed", "Failed"), ("Partial", "Partial"), ("Interrupted", "Interrupted"), ("Cancelled", "Cancelled"), ("Completed", "Completed"), ("recovery", "Needs recovery") })
+                        {
+                            int n = jobs.Count(g => g.Job is not null && (StateKey(g) == key || (key == "recovery" && JobWords.Restoration(g).Word == "Needs recovery")));
+                            <option value="@key">@label · @n</option>
+                        }
+                    </select>
+                    <select class="c-input c-jb-auto" aria-label="Suite" @bind="_suiteFilter" @bind:after="() => _page = 1" data-testid="jobs-suite">
+                        <option value="">All suites</option>
+                        @foreach (var suite in suites)
+                        {
+                            <option value="@suite.Key">@(suite.Key switch { "baseline" => "Technical baseline", "none" => "Without a suite", var name => name }) · @suite.Count()</option>
+                        }
+                        @if (standalone is not null)
+                        {
+                            <option value="standalone">Standalone records · @standalone.Models.Sum(m => m.Scenarios.Count)</option>
+                        }
+                    </select>
+                    <span class="c-right" data-testid="jobs-count">@JobWords.Plural(filtered.Count(g => g.Job is not null), "job") · newest first</span>
+                </Tools>
+                <ChildContent>
+                    <Region Status="@(filtered.Count == 0 ? RegionStatus.NoMatch : RegionStatus.Ready)" TestId="jobs-list">
+                        <NoMatch>
+                            <EmptyState NoMatch="true" Icon="search" Title="No job matches">
+                                <ChildContent>No job matches the search and the filters.</ChildContent>
+                                <Actions><ActionButton Small="true" OnClick="ClearFilters" TestId="jobs-clear">Clear the filters</ActionButton></Actions>
+                            </EmptyState>
+                        </NoMatch>
+                        <ChildContent>
+                            <table class="c-tbl" aria-label="Every job, newest first">
+                                <thead><tr><th>Job</th><th>State</th><th>Trials<small>and what stopped it</small></th><th>Serving restoration</th><th class="c-p2">Published<small>of done trials</small></th></tr></thead>
+                                <tbody>
+                                    @foreach (var g in Pager.Slice(filtered, _page, _size, 8))
+                                    {
+                                        var state = JobWords.State(g);
+                                        var restoration = JobWords.Restoration(g);
+                                        bool baselineOnly = g.Job is { Plan.Revisions.Count: 0 };
+                                        <tr class="@(g.Key == current.Key ? "c-sel" : JobWords.NeedsAttention(g) && state.Tone == Tone.Failed ? "c-bad" : null)" @key="g.Key" data-testid="@($"job-{g.Key}")">
+                                            <td><a class="c-name" href="@ObjectLinks.Job(g.Key)">@JobWords.Title(g)</a>
+                                                <span class="c-sub">@JobWords.Plural(g.Models.Count, "deployment") · @(g.Job is null ? "saved without a job" : baselineOnly ? "no scenarios" : g.Job.Plan.IncludeBaseline ? "scenarios and baseline" : "scenarios only")</span></td>
+                                            <td><StateBadge Text="@state.Word" Tone="@state.Tone" Icon="@state.Icon" /></td>
+                                            <td>
+                                                @if (baselineOnly)
+                                                {
+                                                    <span>baseline only</span><span class="c-sub">@JobWords.Plural(g.Job!.Baselines?.Count(b => b.Result is not null) ?? 0, "measurement"), no trials to count</span>
+                                                }
+                                                else
+                                                {
+                                                    <span>@g.TrialsDone of @g.TrialsTotal</span>
+                                                    @if (Why(g) is { } why)
+                                                    {
+                                                        <span class="c-sub" data-testid="@($"job-why-{g.Key}")">@why</span>
+                                                    }
+                                                }
+                                            </td>
+                                            <td><StateBadge Text="@restoration.Word" Tone="@restoration.Tone" Icon="@restoration.Icon" TestId="@($"job-restoration-{g.Key}")" />
+                                                <span class="c-sub">@g.SettledModels of @g.Models.Count settled</span></td>
+                                            <td class="c-p2">@g.Models.Sum(m => m.PublishedTrials) of @g.TrialsDone</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </ChildContent>
+                    </Region>
+                </ChildContent>
+                <Footer>
+                    @if (standalone is not null)
+                    {
+                        <span><a href="@ObjectLinks.Job(standalone.Key)" data-testid="jobs-standalone-link">Standalone records · @standalone.Models.Sum(m => m.Scenarios.Count)</a>: scenario sweeps saved without a job, including records older than jobs, so they have no plan and no serving restoration.</span>
+                    }
+                    <Pager Total="filtered.Count" @bind-Page="_page" @bind-Size="_size" DefaultSize="8" Sizes="PageSizes" Noun="jobs" QueryPrefix="jobs" ResetKey="@filterKey" TestId="jobs-pager" />
+                </Footer>
+            </Card>
+        </GridRow>
+    };
+
+    private void ClearFilters()
+    {
+        _find = _stateFilter = _suiteFilter = "";
+        _page = 1;
+    }
+
+    /// <summary>The job's "why" line: what runs now, or the trial where it failed and why, or what was not reached (EB-01).</summary>
+    private static string? Why(JobGroup g)
+    {
+        var pairs = g.Models.SelectMany(m => m.Scenarios.SelectMany(s => s.Cells.Select(c => (m, c)))).ToList();
+        if (pairs.FirstOrDefault(p => p.c.State == TrialCellState.Running) is { m: not null } now)
+            return $"{JobWords.Cell(now.c.Window, now.c.Repetition)} on {now.m.ServedName} is running";
+        int notReached = pairs.Count(p => p.c.State == TrialCellState.NotRun);
+        if (pairs.FirstOrDefault(p => p.c.State == TrialCellState.Failed) is { m: not null } failed)
+            return $"failed at {JobWords.Cell(failed.c.Window, failed.c.Repetition)} on {failed.m.ServedName}: {failed.c.Reason ?? "no reason recorded"}{(notReached > 0 ? $" · {notReached} not reached" : "")}";
+        if (g.Job?.Evaluation == "Cancelled") return $"cancelled{(notReached > 0 ? $" · {notReached} not reached" : "")}";
+        if (g.Stale) return $"no live runner{(notReached > 0 ? $" · {notReached} not reached" : "")}";
+        return notReached > 0 ? $"{notReached} not reached" : null;
+    }
 }

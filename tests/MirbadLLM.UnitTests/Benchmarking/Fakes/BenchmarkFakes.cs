@@ -148,8 +148,11 @@ internal sealed class FakeCluster : IModelRuntime, IModelLauncher
     public Task<string?> GetLaunchedConfigHashAsync(string id, CancellationToken ct = default) => LaunchedHashThrows is { } failure
         ? Task.FromException<string?>(failure) : Task.FromResult(_containers.TryGetValue(id, out var c) ? c.Hash : null);
 
+    /// <summary>Set: computing a config hash fails with it (the node of the model is offline, say).</summary>
+    public Exception? ConfigHashThrows { get; set; }
+
     public Task<string> ComputeConfigHashAsync(ModelDefinition definition, CancellationToken ct = default) =>
-        Task.FromResult(Hash(definition));
+        ConfigHashThrows is { } failure ? Task.FromException<string>(failure) : Task.FromResult(Hash(definition));
 
     public Task<IReadOnlyList<string>> ListTuningContainersAsync(CancellationToken ct = default) =>
         Task.FromResult<IReadOnlyList<string>>(_containers.Where(kv => kv.Value.Tuning).Select(kv => kv.Key).ToList());

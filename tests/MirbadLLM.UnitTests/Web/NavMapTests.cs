@@ -80,7 +80,7 @@ public sealed partial class NavMapTests
     {
         Assert.Equal(["Fleet now"], NavMap.Overview.Items.Select(i => i.Label));
         Assert.Equal(["Models", "Add model", "Install from recipe", "Playground"], NavMap.Serve.Items.Select(i => i.Label));
-        Assert.Equal(["Run a suite", "Evidence Board", "Results library", "Scenarios", "Reviews", "Saved runs", "Publishing"], NavMap.Evaluate.Items.Select(i => i.Label));
+        Assert.Equal(["Summary", "Run a suite", "Evidence Board", "Results library", "Scenarios", "Reviews", "Saved runs", "Publishing"], NavMap.Evaluate.Items.Select(i => i.Label));
         Assert.Equal(["Nodes", "Services", "Backups", "Restore", "Releases"], NavMap.Operate.Items.Select(i => i.Label));
         Assert.Equal(["Connect", "API keys", "Tokens", "MCP"], NavMap.Access.Items.Select(i => i.Label));
         Assert.Equal(["Admin profile"], NavMap.Account.Items.Select(i => i.Label));
@@ -101,6 +101,7 @@ public sealed partial class NavMapTests
     [InlineData("/models/fake-coder/benchmark", "serve", "models")]
     [InlineData("/models/fake-coder/tune", "serve", "models")]
     [InlineData("/chat", "serve", "chat")]
+    [InlineData("/evaluate", "evaluate", "summary")]
     [InlineData("/benchmark-jobs", "evaluate", "run")]
     [InlineData("/jobs?job=7c9e66797425", "evaluate", "evidence")]
     [InlineData("/benchmarks", "evaluate", "library")]

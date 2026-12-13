@@ -99,7 +99,7 @@ public sealed partial class HardeningTests
         // which the server writes from the menu map (Layout/Shortcuts.cs).
         Assert.Contains("goToKey(event, 'g ' + id.toLowerCase());", shell, StringComparison.Ordinal);
         Assert.Equal(
-            [("g o", ""), ("g m", "models"), ("g c", "chat"), ("g e", "jobs"), ("g n", "nodes"), ("g s", "services"), ("g b", "backup"), ("g k", "access")],
+            [("g o", ""), ("g m", "models"), ("g c", "chat"), ("g e", "evaluate"), ("g n", "nodes"), ("g s", "services"), ("g b", "backup"), ("g k", "access")],
             MirbadLLM.Web.Components.Layout.Shortcuts.For(MirbadLLM.Web.Components.Layout.NavMap.Find("/")).Single(g => g.Key == "go").Keys.Select(k => (k.Id, k.Href!)).ToArray());
         Assert.Contains("[data-shortcut-filter]", shell, StringComparison.Ordinal);
         Assert.Contains("'b': modelShortcut,", shell, StringComparison.Ordinal);
