@@ -557,7 +557,7 @@ public sealed partial class ModelWorkspaceTests
             var rows = cut.Find("[data-testid=overview-capabilities]").QuerySelectorAll("tbody tr").Select(r => r.GetAttribute("data-testid")).ToList();
             Assert.Equal(["capability-chat", "capability-toolcalling", "capability-coding", "capability-vision", "capability-visionjpeg", "capability-embedding", "capability-reranking"], rows);
             Assert.Equal("Works", cut.Find("[data-testid=capability-chat-state]").TextContent.Trim());
-            Assert.Equal(ModelCapabilityPanel.When(checkedAt), cut.Find("[data-testid=capability-chat] time").TextContent);
+            Assert.Equal(ModelCapabilityPanel.When(checkedAt), cut.Find("[data-testid=capability-chat] time").TextContent.Replace('\u00A0', ' ')); // it breaks between day and hour only
             Assert.Empty(cut.FindAll("[data-testid=capability-chat-by]")); // the record does not say who ran it, so the page does not either
             var embedding = cut.Find("[data-testid=capability-embedding]");
             Assert.Equal("Not offered", cut.Find("[data-testid=capability-embedding-state]").TextContent.Trim());

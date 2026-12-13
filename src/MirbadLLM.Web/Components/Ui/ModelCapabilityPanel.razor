@@ -64,7 +64,7 @@
                     <td class="c-r c-txt c-small c-wrap">
                         @if (evidence.CheckedAt is { } checkedAt)
                         {
-                            <time datetime="@checkedAt.ToString("O", System.Globalization.CultureInfo.InvariantCulture)">@When(checkedAt)</time>
+                            <time datetime="@checkedAt.ToString("O", System.Globalization.CultureInfo.InvariantCulture)">@TwoLines(When(checkedAt))</time>
                             @if (Who(evidence, automatic) is { } who)
                             {
                                 <span class="c-sub" data-testid="@($"capability-{TestName(evidence.Task)}-by")">@who</span>
@@ -72,7 +72,7 @@
                         }
                         else if (word != "Not offered" && automatic is { Settled: false, NextAttemptAt: { } next })
                         {
-                            <span>@When(next)</span><span class="c-sub">next try</span>
+                            <span>@TwoLines(When(next))</span><span class="c-sub">next&nbsp;try</span>
                         }
                         else
                         {
@@ -194,6 +194,14 @@
         var culture = System.Globalization.CultureInfo.InvariantCulture;
         return local.ToString(local.Year == (now ?? DateTimeOffset.Now).ToLocalTime().Year ? "d MMM HH:mm" : "d MMM yyyy HH:mm", culture)
             + (local.Offset == TimeSpan.Zero ? " UTC" : "");
+    }
+
+    /// <summary>A time for the narrow last column: it breaks between the day and the hour only ("9 Dec" over "21:40").</summary>
+    private static string TwoLines(string when)
+    {
+        string[] parts = when.Split(' ');
+        int hour = Array.FindIndex(parts, p => p.Contains(':'));
+        return hour <= 0 ? when : string.Join('\u00A0', parts[..hour]) + " " + string.Join('\u00A0', parts[hour..]);
     }
 
     /// <summary>The card's width in the row's twelve columns.</summary>
