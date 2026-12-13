@@ -109,8 +109,15 @@ public sealed class InstallModelTests
         var cut = ctx.Render<InstallModel>();
 
         await SettledAsync(cut);
+
+        // While the node is read the card says what is read and for how long at most. The fake answers at once, so the
+        // state is caught as it is rendered.
+        bool checking = false;
+        cut.OnAfterRender += (_, _) => checking |= cut.Markup.Contains("data-testid=\"install-checking\"", StringComparison.Ordinal) &&
+            cut.Markup.Contains("reading its platform, images, model folders and downloads (up to 10 s)", StringComparison.Ordinal);
         cut.ChangeAt("[data-testid=install-target]", "dgx");
         cut.WaitForAssertion(() => Assert.Equal("Can install", cut.Find("[data-testid=install-verdict]").TextContent.Trim()), Wait);
+        Assert.True(checking);
 
         var expected = await fleet.Master.Moves.PreviewInstallAsync(Recipe, "dgx", Ct);
         var rows = cut.FindAll("[data-testid=recipe-target-report] tbody tr");
