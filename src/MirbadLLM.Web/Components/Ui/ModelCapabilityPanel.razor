@@ -8,14 +8,15 @@
    settings. One "Check…" menu runs a check by hand; it is off, with the reason beside it, while the model is not
    Ready and while a check runs. The evidence record does not store who ran a check, so "by hand" is said only of a
    check run from this page while it is open, and "auto n/m" only where the automatic check's own result is the one
-   shown. Bare draws the table without the card, for a tab of the failed form. No rule of another component's
-   scoped CSS is used: every class is of wwwroot/c.css. *@
+   shown. Bare is the form for a tab of the failed model (screen "model-failed"): no card, and the tasks grouped by
+   their word, three or four lines in place of seven rows. No rule of another component's scoped CSS is used: every
+   class is of wwwroot/c.css. *@
 @if (_probe is not null)
 {
     @if (Bare)
     {
         <div class="c-stack" data-testid="overview-capabilities">
-            <div class="c-tbl-wrap">@Rows</div>
+            @Groups
             <div class="c-row"><span class="c-muted c-small c-grow"><span data-testid="capability-summary">@CapabilitySummary</span> Not offered = not tagged.</span>@CheckMenu</div>
             @Refusal
         </div>
@@ -37,7 +38,7 @@
     private RenderFragment Rows => @<table class="c-tbl c-tbl--nw" aria-live="polite">
         <thead><tr><th>Task</th><th>State · result</th><th class="c-r">When <small>by</small></th></tr></thead>
         <tbody>
-            @foreach (var evidence in _evidence)
+            @foreach (var evidence in Ordered)
             {
                 var automatic = _automatic.FirstOrDefault(a => a.Task == evidence.Task);
                 string word = Word(evidence);
@@ -50,9 +51,7 @@
                         }
                     </td>
                     <td class="c-wrap">
-                        <span class="c-st c-st--@(word switch { "Works" => "ready", "Failed" => "failed", _ => "idle" })" data-testid="@($"capability-{TestName(evidence.Task)}-state")">
-                            <Icon Name="@(word switch { "Works" => "state-ready", "Failed" => "state-failed", "Not offered" => "state-stopped", _ => "info" })" />@word
-                        </span>
+                        <span class="c-st c-st--@ToneOf(word)" data-testid="@($"capability-{TestName(evidence.Task)}-state")"><Icon Name="@IconOf(word)" />@word</span>
                         @if (word != "Not offered" && !string.IsNullOrWhiteSpace(evidence.Reason) && (word != "Not checked" || evidence.CheckedAt is not null || _byHand.Contains(evidence.Task)))
                         {
                             <span class="c-sub">@evidence.Reason</span>
@@ -65,15 +64,15 @@
                     <td class="c-r c-txt c-small">
                         @if (evidence.CheckedAt is { } checkedAt)
                         {
-                            <time datetime="@checkedAt.ToString("O", System.Globalization.CultureInfo.InvariantCulture)">@UiFormat.RunTime(checkedAt)</time>
+                            <time datetime="@checkedAt.ToString("O", System.Globalization.CultureInfo.InvariantCulture)">@When(checkedAt)</time>
                             @if (Who(evidence, automatic) is { } who)
                             {
                                 <span class="c-sub" data-testid="@($"capability-{TestName(evidence.Task)}-by")">@who</span>
                             }
                         }
-                        else if (automatic is { Settled: false, NextAttemptAt: { } next })
+                        else if (word != "Not offered" && automatic is { Settled: false, NextAttemptAt: { } next })
                         {
-                            <span>@UiFormat.RunTime(next)</span><span class="c-sub">next try</span>
+                            <span>@When(next)</span><span class="c-sub">next try</span>
                         }
                         else
                         {
@@ -84,6 +83,33 @@
             }
         </tbody>
     </table>;
+
+    /// <summary>The failed form's list: one line for each word, with the tasks that read it, when each was checked and what the check said.</summary>
+    private RenderFragment Groups => @<dl class="c-kv" aria-live="polite" data-testid="capability-groups">
+        @foreach (string word in Words)
+        {
+            var group = Ordered.Where(e => Word(e) == word).ToList();
+            if (group.Count == 0)
+            {
+                continue;
+            }
+
+            <dt>
+                <span class="c-st c-st--@ToneOf(word)" data-testid="@($"capability-group-{Slug(word)}-state")"><Icon Name="@IconOf(word)" />@word</span>
+            </dt>
+            <dd data-testid="@($"capability-group-{Slug(word)}")">
+                @for (int i = 0; i < group.Count; i++)
+                {
+                    var evidence = group[i];
+                    <span data-testid="@($"capability-{evidence.Task.ToString().ToLowerInvariant()}")">@(i > 0 ? " · " : "")@TaskLabel(evidence.Task)@if (Aside(evidence) is { } aside)
+                        {
+                            <span class="c-muted c-small"> (@aside)</span>
+                        }</span>
+                }
+                <span class="c-muted c-small"> @(word == "Not offered" ? "not tagged, so not a failure" : string.Join(' ', group.Select(e => e.Reason).Where(r => !string.IsNullOrWhiteSpace(r)).Distinct(StringComparer.Ordinal)))</span>
+            </dd>
+        }
+    </dl>;
 
     private RenderFragment CheckMenu => @<text>
         @if (CheckOff is { } off)
@@ -99,7 +125,7 @@
                 </button>
                 <div class="c-pop" id="capability-check-menu" popover role="menu" aria-label="Run a capability check" data-row-menu
                      style="position-anchor: --capability-check-menu" data-testid="capability-check-menu">
-                    @foreach (var task in _evidence.Select(e => e.Task).Where(t => DeploymentQualificationService.SupportsProbe(Model, t)))
+                    @foreach (var task in Ordered.Select(e => e.Task).Where(t => DeploymentQualificationService.SupportsProbe(Model, t)))
                     {
                         <button type="button" role="menuitem" tabindex="-1" data-testid="@($"check-{TestName(task)}-support")" @onclick="() => CheckAsync(task)">
                             Check @Lower(TaskLabel(task)) support
@@ -120,6 +146,44 @@
             <p class="c-sr" role="status" data-testid="capability-done">@_done</p>
         }
     </text>;
+
+    /// <summary>The four words, in the order the failed form lists them.</summary>
+    private static readonly string[] Words = ["Works", "Failed", "Not checked", "Not offered"];
+
+    /// <summary>The order of the rows: what a chat model is asked first, then images, then the two other kinds of model.</summary>
+    private static readonly DeploymentProbeTask[] Order =
+    [
+        DeploymentProbeTask.Chat, DeploymentProbeTask.ToolCalling, DeploymentProbeTask.Coding, DeploymentProbeTask.Vision,
+        DeploymentProbeTask.VisionJpeg, DeploymentProbeTask.Embedding, DeploymentProbeTask.Reranking,
+    ];
+
+    private IEnumerable<DeploymentProbeEvidence> Ordered => _evidence.OrderBy(e => Array.IndexOf(Order, e.Task) is var at && at < 0 ? Order.Length : at);
+
+    private static string ToneOf(string word) => word switch { "Works" => "ready", "Failed" => "failed", _ => "idle" };
+
+    private static string IconOf(string word) => word switch { "Works" => "state-ready", "Failed" => "state-failed", "Not offered" => "state-stopped", _ => "info" };
+
+    private static string Slug(string word) => word.ToLowerInvariant().Replace(' ', '-');
+
+    /// <summary>When a task of the failed form's list was checked, and what it read before, when the product has either.</summary>
+    private string? Aside(DeploymentProbeEvidence evidence)
+    {
+        string? at = evidence.CheckedAt is { } checkedAt ? When(checkedAt) : null;
+        string? before = evidence.LastKnownState is { } previous ? $"was {Word(evidence with { State = previous })} before" : null;
+        return at is null ? before : before is null ? at : $"{at}, {before}";
+    }
+
+    /// <summary>
+    /// A time as KIT rule 11 writes one, in the controller's local time: "9 Dec 21:40", with the year when it is not
+    /// this year, and " UTC" when the controller's time is UTC (as <see cref="UiFormat.RunTime"/> marks it).
+    /// </summary>
+    internal static string When(DateTimeOffset at, DateTimeOffset? now = null)
+    {
+        var local = at.ToLocalTime();
+        var culture = System.Globalization.CultureInfo.InvariantCulture;
+        return local.ToString(local.Year == (now ?? DateTimeOffset.Now).ToLocalTime().Year ? "d MMM HH:mm" : "d MMM yyyy HH:mm", culture)
+            + (local.Offset == TimeSpan.Zero ? " UTC" : "");
+    }
 
     /// <summary>The card's width in the row's twelve columns.</summary>
     [Parameter] public int Span { get; set; } = 3;

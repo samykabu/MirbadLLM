@@ -38,7 +38,7 @@
         </Card>
     </GridRow>
 }
-else if (_model is null)
+else if (_model is null || !_read)
 {
     <PageHeader Title="@Id" />
     <GridRow Fill="true">
@@ -120,7 +120,7 @@ else
                                 <KeyValue Label="Last benchmark">
                                     @if (_lastRun is { Result: { } result } run)
                                     {
-                                        <a href="@ObjectLinks.ModelBenchmark(Id)">@UiFormat.RunTime(run.StartedAt)</a>
+                                        <a href="@ObjectLinks.ModelBenchmark(Id)">@ModelCapabilityPanel.When(run.StartedAt)</a>
                                         <span> · @BenchmarkCells.Labels(result.Embeddings is not null).N1 @BenchmarkCells.N1(result) · @BenchmarkCells.Labels(result.Embeddings is not null).N16 @BenchmarkCells.N16(result)</span>
                                     }
                                     else
@@ -131,6 +131,7 @@ else
                                 <KeyValue Label="Tuning">@TuningText <a href="@ObjectLinks.ModelTune(Id)">Open Tune</a></KeyValue>
                                 <KeyValue Label="Saved runs">@(_savedCount == 0 ? "None yet." : $"{_savedCount} of this model.") <a href="@ObjectLinks.SavedRuns(Id)">Saved runs</a></KeyValue>
                                 <KeyValue Label="Scenario jobs">Listed on the <a href="jobs">Evidence Board</a>.</KeyValue>
+                                <KeyValue Label="Requests" TestId="overview-router">@RouterLine</KeyValue>
                             </KeyValues>
                         </div>
                     </ChildContent>
@@ -192,7 +193,7 @@ else
                             <thead><tr><th>Run</th><th class="c-r">@labels.N1</th><th class="c-r">@labels.N16</th><th class="c-r c-p2">@labels.P95</th><th class="c-r">@labels.Check</th><th class="c-p2">Noise</th></tr></thead>
                             <tbody>
                                 <tr data-testid="overview-benchmark-summary">
-                                    <td><a href="@ObjectLinks.ModelBenchmark(Id)">@UiFormat.RunTime(run.StartedAt)</a>@if ((run.Preset ?? result.Preset) is { } preset)
+                                    <td><a href="@ObjectLinks.ModelBenchmark(Id)">@ModelCapabilityPanel.When(run.StartedAt)</a>@if ((run.Preset ?? result.Preset) is { } preset)
                                         {
                                             <span class="c-sub">@ModelTune.GoalName(preset)</span>
                                         }</td>
@@ -429,11 +430,11 @@ else
         }
         else
         {
-            <span data-testid="overview-router">@RouterLine A dash: not reported.</span>
+            <span data-testid="overview-router">Failed: the router's count since the controller started@(_router is { } router ? $"; {UiFormat.Whole(router.InFlight)} in flight at the router" : ""). A dash: not reported.</span>
         }
     };
 
-    /// <summary>The router's counts for this model (what the Models drawer showed).</summary>
+    /// <summary>The router's counts for this model (what the Models drawer showed), in full where the Failed figure is not on the page.</summary>
     private string RouterLine => _router is { TotalRequests: > 0 } router
         ? $"Router, since the controller started: {UiFormat.Whole(router.TotalRequests)} requests, {UiFormat.Whole(router.FailedRequests)} failed, {UiFormat.Whole(router.InFlight)} in flight."
         : "Router, since the controller started: no request for this model.";
@@ -481,7 +482,7 @@ else
             {
                 <span class="c-muted c-small"> (@reporter's report)</span>
             }</KeyValue>
-        <KeyValue Label="Runtime" TestId="overview-runtime">@ModelHeader.RuntimeLabel(model.Runtime)</KeyValue>
+        <KeyValue Label="Runtime" TestId="overview-runtime">@ModelHeader.RuntimeLabel(model.Runtime)@(model.Runtime != RuntimeKind.Vllm ? "" : model.Image is { Length: > 0 } image ? $" · image {image}" : " · node default image")</KeyValue>
         <KeyValue Label="Source"><span class="c-mono" data-testid="overview-source">@SourceText</span></KeyValue>
         <KeyValue Label="On demand" TestId="overview-on-demand">@(UiFormat.OnDemandLabel(model.StartOnRequest || _startOnRequestForAll, model.IdleStopMinutes, model.StopToMakeRoom) ?? "Off")</KeyValue>
         <KeyValue Label="Tags" TestId="overview-tags">
@@ -596,15 +597,15 @@ else
     {
         null => "No tuning run yet.",
         { Status: TuningRunStatus.Completed, Winner: { } winner } run when winner.Index == 0 =>
-            $"{UiFormat.RunTime(run.StartedAt)}, {ModelTune.GoalName(run.Goal)}: the saved settings are already the best of what was tried. Nothing to apply.",
+            $"{ModelCapabilityPanel.When(run.StartedAt)}, {ModelTune.GoalName(run.Goal)}: the saved settings are already the best of what was tried. Nothing to apply.",
         { Status: TuningRunStatus.Completed, Winner: { } winner } run when IsApplied(winner) =>
-            $"{UiFormat.RunTime(run.StartedAt)}, best for {ModelTune.GoalName(run.Goal)}: {winner.Label}. Already the model's settings.",
+            $"{ModelCapabilityPanel.When(run.StartedAt)}, best for {ModelTune.GoalName(run.Goal)}: {winner.Label}. Already the model's settings.",
         { Status: TuningRunStatus.Completed, Winner: { } winner } run =>
             $"Best for {ModelTune.GoalName(run.Goal)}: {winner.Label}, {UiFormat.SignedPercent(run.WinnerGainPercent)} vs the baseline on the goal's score. " +
-            $"Measured {UiFormat.RunTime(run.StartedAt)}. Saved, not applied: applying restarts the model.",
-        { Status: TuningRunStatus.Completed } run => $"{UiFormat.RunTime(run.StartedAt)}, {ModelTune.GoalName(run.Goal)}: the run ended without a best setting.",
-        { Status: TuningRunStatus.Cancelled } run => $"The last tuning run ({UiFormat.RunTime(run.StartedAt)}, {ModelTune.GoalName(run.Goal)}) was cancelled.",
-        { } run => $"The last tuning run ({UiFormat.RunTime(run.StartedAt)}, {ModelTune.GoalName(run.Goal)}) failed. Tune shows why.",
+            $"Measured {ModelCapabilityPanel.When(run.StartedAt)}. Saved, not applied: applying restarts the model.",
+        { Status: TuningRunStatus.Completed } run => $"{ModelCapabilityPanel.When(run.StartedAt)}, {ModelTune.GoalName(run.Goal)}: the run ended without a best setting.",
+        { Status: TuningRunStatus.Cancelled } run => $"The last tuning run ({ModelCapabilityPanel.When(run.StartedAt)}, {ModelTune.GoalName(run.Goal)}) was cancelled.",
+        { } run => $"The last tuning run ({ModelCapabilityPanel.When(run.StartedAt)}, {ModelTune.GoalName(run.Goal)}) failed. Tune shows why.",
     };
 
     // ------------------------------------------------------------------ Placement
@@ -624,7 +625,17 @@ else
         else if (NodeId is { } placed)
         {
             <KeyValues>
-                <KeyValue Label="Runs on" TestId="overview-placement-node"><a href="@ObjectLinks.Node(placed)">@placed</a>@(_model?.Placement?.GpuUuids is { Count: > 0 } uuids && Node is { } on ? $" · {PlacementEditing.GpuList(uuids, on.Gpus)}" : "")</KeyValue>
+                <KeyValue Label="Runs on" TestId="overview-placement-node">
+                    <a href="@ObjectLinks.Node(placed)">@placed</a>@(_model?.Placement?.GpuUuids is { Count: > 0 } uuids && Node is { } on ? $" · {PlacementEditing.GpuList(uuids, on.Gpus)}" : "")
+                    @if (Node is { State: { } nodeState } runsOn)
+                    {
+                        <span> · </span><StateBadge Node="nodeState" Draining="runsOn.Draining" TestId="overview-placement-node-state" />
+                    }
+                </KeyValue>
+                <KeyValue Label="During jobs" TestId="overview-during-jobs">
+                    @(_model?.KeepServingDuringJobs == true ? $"keeps serving while a job measures another model on {placed}" : $"API pauses with {placed}") ·
+                    <a href="@ObjectLinks.ModelSettings(Id)">change</a>
+                </KeyValue>
             </KeyValues>
             @if (_moves is not null)
             {
@@ -735,12 +746,20 @@ else
                         </td>
                     </tr>
                 }
+                @foreach (var (gpu, fit) in fitsAsItIs ? [] : _gpuFits)
+                {
+                    <tr data-testid="@($"overview-fix-gpu-{gpu.Index}")">
+                        <td>Use GPU @gpu.Index in place of @PlacementEditing.GpuList(model.Placement?.GpuUuids ?? [], Node?.Gpus ?? [])<span class="c-sub">@gpu.Name on @NodeId</span></td>
+                        <td>@Verdict(fit, "there")</td>
+                        <td class="c-act"><ActionButton Small="true" Href="@ObjectLinks.ModelSettings(Id)" Label="@($"Choose the GPUs of {model.ServedName} in Settings")">GPUs</ActionButton></td>
+                    </tr>
+                }
                 @foreach (var other in fitsAsItIs ? [] : _neighbours)
                 {
                     double? then = _ownFit is { Model: MemoryModel.Unified, FreeGiB: { } free } ? free + other.MemoryBudgetGiB : null;
                     <tr data-testid="@($"overview-fix-stop-{other.Id}")">
                         <td>Stop <a href="@ObjectLinks.Model(other.Id)">@other.ServedName</a><span class="c-sub">frees its @UiFormat.GiB(other.MemoryBudgetGiB) budget; its clients get 503</span></td>
-                        <td>@Verdict(then is null || _ownFit is null ? null : then >= _ownFit.NeedGiB, _ownFit?.NeedGiB, then, "then")</td>
+                        <td>@Verdict(then is null || _ownFit is null ? null : then >= _ownFit.NeedGiB, _ownFit?.NeedGiB, then, "then", _ownFit is { Model: MemoryModel.Discrete } ? "not computed: it depends on the GPUs the two use" : null)</td>
                         <td class="c-act"><ActionButton Small="true" Href="@ObjectLinks.Model(other.Id)" Label="@($"Open {other.ServedName}, where Stop is")">Open it</ActionButton></td>
                     </tr>
                 }
@@ -764,7 +783,7 @@ else
     private RenderFragment Verdict(NodeFitResult? fit, string when) => Verdict(fit?.Fits, fit?.NeedGiB, fit?.FreeGiB, when);
 
     /// <summary>"Fits" or "N short", with the free memory under it; "Not known" when the node's report says neither.</summary>
-    private RenderFragment Verdict(bool? fits, double? needGiB, double? freeGiB, string when) => __builder =>
+    private RenderFragment Verdict(bool? fits, double? needGiB, double? freeGiB, string when, string? unknown = null) => __builder =>
     {
         if (fits == true)
         {
@@ -779,7 +798,7 @@ else
             <StateBadge Text="Not known" Tone="Tone.Idle" Icon="info" />
         }
 
-        <span class="c-sub">@(freeGiB is { } known ? $"{UiFormat.GiB(Math.Max(0, known))} free {when}" : "its node reported no free memory")</span>
+        <span class="c-sub">@(freeGiB is { } known ? $"{UiFormat.GiB(Math.Max(0, known))} free {when}" : unknown ?? "its node reported no free memory")</span>
     };
 
     /// <summary>A model that Failed, or one that crashed and is starting again, shows the failed form.</summary>
@@ -792,7 +811,7 @@ else
 
     private string LogNote => LogLines.Count == 0 ? "nothing was captured"
         : Restarting ? $"{Lines(LogLines.Count)} kept at the last failure"
-        : $"{Lines(LogLines.Count)} kept at the failure{(_status?.Since is { } at ? $", {UiFormat.RunTime(at)}" : "")}";
+        : $"{Lines(LogLines.Count)} kept at the failure{(_status?.Since is { } at ? $", {ModelCapabilityPanel.When(at)}" : "")}";
 
     private static string Lines(int count) => count == 1 ? "1 line" : $"{count} lines";
 
@@ -845,6 +864,7 @@ else
     private int _savedCount;
     private TuningRun? _tuning;
     private bool _notFound;
+    private bool _read; // the model, its nodes and its first state reading are in: until then the page says it is reading
     private bool _copied;
     private string _tab = "config";
     private int _works;
@@ -852,6 +872,7 @@ else
 
     private NodeFitResult? _ownFit;
     private IReadOnlyList<(PlacementNode Node, NodeFitResult? Fit)> _moveFits = [];
+    private IReadOnlyList<(GpuCapability Gpu, NodeFitResult? Fit)> _gpuFits = [];
     private IReadOnlyList<ModelDefinition> _neighbours = [];
     private bool _fixesRead;
     private bool _fixesFor;
@@ -927,6 +948,7 @@ else
         _cts = new CancellationTokenSource();
         _live = LiveDataService.Resolve(Services, out _ownsLive);
         await ApplyAsync(await _live.GetAsync(Needs, _cts.Token));
+        _read = true;
         _subscription = _live.Subscribe(Needs,
             snapshot => InvokeAsync(async () =>
             {
@@ -1065,7 +1087,8 @@ else
 
     /// <summary>
     /// What each fix would leave free or short (changes.md 2.25), from the fit preview of the nodes' last reports: this
-    /// node as it is, every other node that can take the model, and the models that run beside it.
+    /// node as it is, every other node that can take the model, the other GPUs of its node, and the models that run
+    /// beside it.
     /// </summary>
     private async Task ReadFixesAsync()
     {
@@ -1091,7 +1114,18 @@ else
             }
         }
 
+        // Another GPU of its own node, for a model that runs on one GPU (a choice of several is the editor's to check).
+        var gpus = new List<(GpuCapability, NodeFitResult?)>();
+        if (fit is not null && Node is { Discrete: true } discrete && model.Placement?.GpuUuids is { Count: 1 } chosen)
+        {
+            foreach (var gpu in discrete.Gpus.Where(g => !string.Equals(g.Uuid, chosen[0], StringComparison.Ordinal)))
+            {
+                gpus.Add((gpu, await TryFitAsync(fit, discrete.Id, new NodeFitRequest { Definition = model, GpuUuids = [gpu.Uuid] })));
+            }
+        }
+
         _moveFits = moves;
+        _gpuFits = gpus;
         _neighbours = [.. _models.Where(m => m.Id != Id && NodeId is not null && (m.Placement?.NodeId ?? _singleNodeId) == NodeId
             && _statuses?.GetValueOrDefault(m.Id)?.State is ModelState.Ready or ModelState.Starting)];
         _fixesRead = true;

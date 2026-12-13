@@ -13,7 +13,8 @@
 .c-mo ::deep .c-mo-log { flex: 1 1 0; min-height: 190px; }
 .c-mo ::deep .c-mo-pad { display: flex; padding: 12px; }
 .c-mo ::deep .c-mo-pane { min-height: 132px; }
-.c-mo ::deep .c-mo-kv3 { grid-template-columns: repeat(3, auto minmax(0, 1fr)); }
+/* Configuration as a tab: two label-value pairs on a row, three in a wide window, one on a phone. */
+.c-mo ::deep .c-mo-kv3 { grid-template-columns: repeat(2, max-content minmax(0, 1fr)); }
 
 @media (min-width: 1101px) {
     /* The first row is as high as the Live card needs or the window leaves: Configuration and a long list of
@@ -22,8 +23,8 @@
     .c-mo ::deep .c-mo-pane { max-height: 232px; overflow: auto; }
 }
 
-@media (max-width: 1100px) {
-    .c-mo ::deep .c-mo-kv3 { grid-template-columns: repeat(2, auto minmax(0, 1fr)); }
+@media (min-width: 1700px) {
+    .c-mo ::deep .c-mo-kv3 { grid-template-columns: repeat(3, max-content minmax(0, 1fr)); }
 }
 
 @media (max-width: 760px) {
@@ -32,5 +33,5 @@
     .c-mo ::deep .c-mo-figs .c-figs > :last-child { grid-column: 1 / -1; }
     .c-mo ::deep .c-mo-about .c-tabs { flex-wrap: wrap; }
     .c-mo ::deep .c-mo-log { flex: 0 0 auto; min-height: 0; max-height: 320px; }
-    .c-mo ::deep .c-mo-kv3 { grid-template-columns: auto minmax(0, 1fr); }
+    .c-mo ::deep .c-mo-kv3 { grid-template-columns: max-content minmax(0, 1fr); }
 }
