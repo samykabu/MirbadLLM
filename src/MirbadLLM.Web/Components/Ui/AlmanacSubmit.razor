@@ -4,8 +4,45 @@
 @* Publishes a snapshot to Model Almanac. On a page that is not rebuilt (Saved runs) it is the "Review public snapshot"
    expander as before. Inside a rebuilt page (CPage or CScope) it is a Publish… button that opens a dialog (changes.md 4.6,
    4.23, review BT-11): the snapshot and its destination, a line that it becomes visible to everyone, and Publish. A
-   refusal stays in the dialog in plain words. Without a publisher credential the button is off and says why. *@
-@if (Kit == UiKit.C)
+   refusal stays in the dialog in plain words. Without a publisher credential the button is off and says why.
+   Embedded (the share dialog of a trial, changes.md 4.23): no button and no dialog of its own; it draws the snapshot
+   pane of the caller's dialog (destination, JSON with Copy, the line that it becomes visible to everyone, the status
+   check and Withdraw…), and the caller's confirm button calls PublishFromDialogAsync. *@
+@if (Kit == UiKit.C && Embedded)
+{
+    <h3 class="c-h3">Public snapshot <span class="c-muted">· goes to @(Publisher.Destination ?? "Model Almanac")</span></h3>
+    <div class="c-codebox">
+        <pre class="c-log" tabindex="0" aria-label="Public snapshot JSON" data-testid="@($"{TestId}-json")">@Json</pre>
+        <ActionButton Small="true" Icon="copy" data-copy="@Json" TestId="@($"{TestId}-copy")">Copy</ActionButton><span role="status" class="c-small"></span>
+    </div>
+    @if (_link is not null)
+    {
+        <Callout Tone="Tone.Ready" Title="Published with the options selected now" TestId="@($"{TestId}-published")">
+            <Actions><ActionButton Small="true" Icon="arrow-right" Href="@_link.ToString()" TestId="@($"{TestId}-open")">Open publication</ActionButton></Actions>
+        </Callout>
+    }
+    else if (!_configured)
+    {
+        <Callout Tone="Tone.Busy" Icon="key" Title="No publisher credential on this installation" TestId="@($"{TestId}-no-credential")">
+            <ChildContent>Pair under Publishing to publish. You can still download the files and copy the snapshot.</ChildContent>
+            <Actions><ActionButton Small="true" Href="almanac-publisher">Publishing</ActionButton></Actions>
+        </Callout>
+    }
+    else
+    {
+        <Callout Tone="Tone.Busy" Icon="upload" Title="Publishing makes this snapshot visible to everyone" TestId="@($"{TestId}-visible")">
+            It gets a public link on Model Almanac. @(Revision ? "Earlier versions remain available at their own links. " : "")You can withdraw it later; the link then stops working.
+        </Callout>
+    }
+    @if (_configured)
+    {
+        <div class="c-btns">
+            <AlmanacWithdrawal Source="@Source" AllRevisions="@AllowRevisions" PublicationChecked="Checked" PublicationChanged="PublicationChanged"
+                               Title="Withdraw every published revision of this trial?" TestId="@($"{TestId}-withdraw")" />
+        </div>
+    }
+}
+else if (Kit == UiKit.C)
 {
     @if (_link is not null)
     {
@@ -75,6 +112,12 @@ else
     [Parameter] public bool ShowWithdrawal { get; set; } = true;
     /// <summary>Option C: the button's test id; the dialog is "{TestId}-dialog".</summary>
     [Parameter] public string TestId { get; set; } = "almanac-publish";
+    /// <summary>Option C: draw only the snapshot pane of the caller's dialog; the caller publishes with <see cref="PublishFromDialogAsync"/>.</summary>
+    [Parameter] public bool Embedded { get; set; }
+    /// <summary>The confirm label the caller's dialog shows: a new revision once a status check found a publication.</summary>
+    public string PublishLabel => Revision ? "Publish as a new revision" : "Publish to Model Almanac";
+    /// <summary>Embedded: publish the snapshot; null when it went through, or the refusal in plain words.</summary>
+    public Task<Outcome?> PublishFromDialogAsync() => PublishCAsync();
     private Guid? _currentId;
     private void Checked(Guid? id) { _currentId = id; _link = null; }
     private Uri? _link;

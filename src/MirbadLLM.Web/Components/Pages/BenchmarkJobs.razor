@@ -335,7 +335,6 @@
             </NoteContent>
             <Actions>
                 <ActionButton Small="true" IconOnly="true" Icon="refresh" Label="Read the jobs again" OnClick="ReadAgainAsync" TestId="runner-jobs-refresh" />
-                <ActionButton Small="true" Icon="archive" Attributes="@DialogOpener" OnClick="OpenRecordsAsync" TestId="runner-records">Execution records</ActionButton>
                 <ActionButton Small="true" Href="jobs" TestId="runner-all-jobs">All jobs</ActionButton>
             </Actions>
             <ChildContent>
@@ -430,24 +429,6 @@
         }
     </ConfirmDialog>
 
-    <Drawer Open="_recordsOpen" OnClose="() => _recordsOpen = false" TitleId="runner-records-title" Width="760px" TestId="runner-records-drawer">
-        <Header><h2 id="runner-records-title">Execution records</h2></Header>
-        <ChildContent>
-            <p class="c-small c-muted">Every scenario execution saved on this installation, newest first, with its base prompt, notes and field checks. The trials of a job are also on its Evidence Board.</p>
-            @if (_recordsOutcome is not null)
-            {
-                <ResultLine Outcome="_recordsOutcome" TestId="runner-records-result" />
-            }
-            else if (_records is null)
-            {
-                <p role="status">Reading the records…</p>
-            }
-            else
-            {
-                <ScenarioExecutions Runs="_records" />
-            }
-        </ChildContent>
-    </Drawer>
 </CPage>
 
 @code {
@@ -479,10 +460,9 @@
     private bool _jobsRead, _jobsFailed;
     private bool _allowPauses;
     private bool _useMemoryReserve;
-    private Outcome? _saveOutcome, _checkOutcome, _queueOutcome, _recordsOutcome;
+    private Outcome? _saveOutcome, _checkOutcome, _queueOutcome;
     private ScenarioJob? _cancelJob, _retryJob;
-    private bool _cancelOpen, _retryOpen, _recordsOpen;
-    private IReadOnlyList<ScenarioExecution>? _records;
+    private bool _cancelOpen, _retryOpen;
     private DateTimeOffset _now = DateTimeOffset.UtcNow;
     private LiveDataService? _live;
     private bool _ownsLive;
@@ -851,17 +831,6 @@
         return null;
     }
 
-    private async Task OpenRecordsAsync()
-    {
-        _recordsOpen = true;
-        _records = null;
-        _recordsOutcome = null;
-        try { _records = await Store.ScenarioExecutionsAsync(); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
-        {
-            _recordsOutcome = Outcome.Fail("The execution records could not be read. Close this and try again in a moment.");
-        }
-    }
 
     // ---- words ----
 
