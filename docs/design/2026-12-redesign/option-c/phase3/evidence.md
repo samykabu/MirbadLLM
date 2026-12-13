@@ -5,8 +5,8 @@ Design screens `evidence` and `evidence-failed`. Route `/jobs`.
 
 ## 1. What it is and where it stands
 
-State: built, tested, seen in the browser on the `jobs` and `attention,jobs` demo states. Section 6 has the checks;
-section 5 what the lead must do.
+State: done. Built, tested, seen in the browser on the `jobs` and `attention,jobs` demo states, `check.py`,
+`contrast.py` and `keys.py` clean. Section 6 has the checks; section 5 what the lead must do.
 
 The Evidence Board is option C's job object page (`<CPage>`, `[RebuiltPage]`): a job bar (switcher, short id, the
 job's outcome and its serving restoration as two badges, the progress stamp as a live region, the actions) and tabs
@@ -148,12 +148,155 @@ No change to `Orchestration`: the re-run queues through the product's existing `
 
 ## 4. Coverage
 
-To be filled with the checks (section 6).
+Rows of `_src/cov/30-evaluate.tsv` by line number. "Seen" = seen in the browser at 1366 dark on the demo (`jobs`, and
+`attention,jobs` for the recovery job). Tests: E = `Web/EvidenceBoardPageTests`, J = `Benchmarking/JobResultsTests`,
+R = `Web/RunASuiteTests`, M = `ModelJobServiceTests.SharingAndRemovingAnOriginalKeepsOneWithdrawalReceipt`,
+S = `ShellMarkupTests.TheEvidenceBoard_IsRebuilt…`.
+
+| # | Row | State | How checked |
+|---|---|---|---|
+| 99 | Runner "Private executions" (note, base prompt, medians, trial lines, prompt, output limit, Match/Mismatch, review, response, share) | met (runner side removed; job side mine) | R `Execution_records_are_read_on_the_job_page…`, E `TheSelectedTrial_ShowsTheBasePrompt…`; seen (prompt, response, finish, window medians) |
+| 100 | Header, subtitle, "Run a job" | met: the job bar carries the title, the sub-menu keeps Evidence Board; "Run again" opens Run a suite | seen; S |
+| 101 | Loading | met: "Loading saved results…" in a Region | read in the code (the first render is too quick to see) |
+| 102 | Empty "No benchmark results yet" | met: "No job has run yet" with Run a suite and Scenarios | J `The_page_shows_an_honest_empty_state…` (no demo state has no job) |
+| 103 | Not found | met: names the id, All jobs and Summary | read in the code; `check.py` cannot reach it without an address; not seen |
+| 104 | Job history cards, URL selects | met: All jobs tab (table, search, State and Suite filters, pager) and the switcher | E `AllJobs_IsTheOneListOfJobs…`; seen |
+| 105 | settled x/y, publication x/y in a tooltip | met: "x of y settled" under the word; Published of done trials as a column | seen; E `ABaselineOnlyJob…` (row text) |
+| 106 | Standalone records with explanation | met: All jobs row, Suite filter entry, footer link with the explanation | J `The_page_drills…`, E `AllJobs…`; not seen (no standalone record in the demo) |
+| 107 | Job header panel (title, outcome, restoration, note, recovery note, plan line) | met: bar (title, id, two badges, stamp, chips); note in What failed's footer; recovery note in What to do next; plan in the Trials header and the plan chip | seen; J `The_page_says_which…` (note) |
+| 108 | Stale "Interrupted", restoration "Unverified" | met: Interrupted, "Restoration: Not verified", "Check <node>", "No Cancel: nothing runs this job." | E `AnInterruptedJob…` (no demo state keeps a stale job) |
+| 109 | Message line | met: stamp and Trials note are live regions; outcomes are toasts or dialog refusals | E `ARunningJob…` (role, toast) |
+| 110 | Cancel remaining trials, one click | met: only with a live runner, asks first | E `ARunningJob_CancelAsksFirst…` (no running job in the demo) |
+| 111 | Retry serving restoration, one click | met: primary in the bar and in What to do next, asks first, fit line from the product's preview | E `ADeploymentBack…`; seen in `attention,jobs` (dialog opened, not confirmed) |
+| 112 | Compare with another run of this suite, not in the URL | met: "Compare with", in the address as `compare`, Copy link | J `Suite_comparison…`; seen (select with the two other runs) |
+| 113 | URL job, scenario, trial, revision, window, node | met, plus `compare` and `repetition` | J `Evidence_board_compares…` |
+| 114 | Technical baseline tables, error, Pending, No measurement | met: one table, a block per deployment and window with its state | J `Suite_comparison…`, E `ABaselineOnlyJob…`; seen |
+| 115 | Prompt-cache trials expander | met: open card beside, of the selected block | seen |
+| 116 | Filters revision, node, window | met: Scenario, Window, Node (more than one), Compare with | J `Evidence_board_compares…`; seen |
+| 117 | Status lines when nothing to compare | met: "Not in this comparison" callout with each reason; empty state with Trials | J `Evidence_board_compares…` (callout); empty state read in the code |
+| 118 | Scatter chart with numbered markers | met: numbered as the table, link to the trial, dashed ring for the compared job | seen |
+| 119 | Matrix columns, Inspect | met, plus Job column; other job's Inspect opens that job | J both compare tests; seen |
+| 120 | Compare outputs toggle, Trial select | met: Outputs tab, Trial select, prompt once | J `Evidence_board_compares…`, `Suite_comparison…`; seen |
+| 121 | Output cards (prompt, decode, first token, legacy timing, tokens, quality, field checks, output, Inspect) | met; field checks "n of m matched" | J `Suite_comparison…`; seen (no legacy run or checks in the demo) |
+| 122 | Rubric review summary | met: Review line of each output and of the selected trial | read in the code (no rubric scenario in the demo or tests) |
+| 123 | No output reason | met: the cell's reason or "No output recorded for this trial." | read in the code; seen on the failed job's Outputs at 4K·2 |
+| 124 | Trial records per deployment | met: Trials grid, a row per deployment (and scenario) | seen; J `The_page_drills…` |
+| 125 | Restoration track and labels | met: one word per state in a column; steps in What failed | E `ADeploymentBack…`, `AnInterruptedJob…`; seen (Restored, Settled not verified, Not needed, With the operator) |
+| 126 | Publication track and note | met: Published column, trial's publication line, what a publication holds in the share dialog | J `The_page_drills…` |
+| 127 | Scenario name button, median decode | met: scenario in the Trials header (or the row when several), Median column with per-window medians | seen; E (several scenarios) |
+| 128 | Trial chips with tooltip, whole window | met: cell buttons with written states, no tooltip, one wide cell | E `EveryTrialIsACell…`; seen (Done, Failed, Not reached) |
+| 129 | Three "not reached" reasons | met | E `EveryTrialIsACell…` (two), `AnInterruptedJob…` (no live runner); seen ("The job stopped before this trial.") |
+| 130 | Jump button on narrow screens | met by design: the trial opens under the grid at every width | seen at 400 |
+| 131 | Inspector scenario, model, node, window lines | met: selected trial title, node and runtime, Window line | seen |
+| 132 | Trial detail facts | met; expected fields as Field / Check (Match, Mismatch); no Expected/Got (decision 7) | E `TheSelectedTrial…`; seen |
+| 133 | Trial prompt and Response expanders | met: open | seen; R |
+| 134 | Review this output | met: button in the head (rubric scenarios) | read in the code |
+| 135 | "Publishing opens once this execution has finished." | met: Share off with that sentence and the trials still to run | read in the code (no running job in the demo) |
+| 136 | Restoration note of the deployment | met: Restoration line of the selected trial | seen |
+| 137 | Placeholder "Select a scenario" | met by design: a trial is always selected | E `EveryTrialIsACell…` (failed one on load) |
+| 138 | Share toggle, inline block | met: wide dialog, options left, snapshot right | E `SharingATrial…`; seen (dialog opened) |
+| 139 | Download private files (.zip) | met: footer of the dialog | read in the code (the demo's outputs have no files) |
+| 140 | Public record text, conclusion 512, family 120 | met | E `SharingATrial…`; seen |
+| 141 | Seven ticks | met | M, J `The_page_drills…` (all unticked); seen |
+| 142 | Size-limit error, "Preparing selected inputs…" | met: alert with the way out, Publish off with its reason | read in the code; M covers the tick path |
+| 143 | AlmanacSubmit (shared with bench): snapshot open, visible-to-everyone line, Open publication, new revision, no credential | met for the share dialog (Embedded) | E `SharingATrial…` (no credential, credential, refusal stays); seen (no credential) |
+| 144 | AlmanacWithdrawal (shared): check status, Withdraw asks first | met for the share dialog (bench's part, embedded) | E `SharingATrial…` (check present); the confirmation is bench's test |
+| 146 | Jobs running, queued, needing recovery (All jobs side) | met: rows of All jobs with their state, switcher groups Running and Needs you | E `AllJobs…`; seen in `attention,jobs` |
+
+Findings (`_src/findings/30-evaluate.tsv` by id; `00-cross.tsv`), this screen's part:
+
+| Finding | State | How checked |
+|---|---|---|
+| EB-01 | met: What failed first, stepper with the stop, the table names deployment, trial and reason (no time: not recorded); the same "why" in All jobs | E `AFailedJob…`; seen |
+| EB-02 | partly: What to do next has a group per cause with Retry, logs, Services, start it yourself, Re-run, logs of the failed deployment; dialogs before retry and re-run. The busy-node ordering (Services first) is not drawn | E `ADeploymentBack…`, `ReRun…`; seen |
+| EB-03 | met: outcome and restoration words apart; All jobs filters by each | E `AllJobs…`, `AFailedJob…` |
+| EB-04 | met: badges in the bar on load, same words in All jobs and the switcher (runner differs for a stale job: section 5) | seen |
+| EB-05 | met | E `EveryTrialIsACell…`; seen |
+| EB-06 | met | J `Evidence_board_compares…`; seen |
+| EB-07 | met | E |
+| EB-08 | met: reason in the selected trial and in What failed; no tooltip | E (`[title]` absent) |
+| EB-09 | met: title once; restoration and publication one column each; each tab one window at 1366 (1.00x to 1.02x) | `check.py` heights; seen |
+| EB-10 | met | seen; E |
+| EB-11 | met: "title · last-8 id" in the Trials header, Compare and Outputs toolbars | seen |
+| EB-12, D-25 | met | J `Suite_comparison…` |
+| EB-13 | met | J both compare tests |
+| EB-14 | met | E `ABaselineOnlyJob…`; seen |
+| EB-15 | met | seen at 400 (Compare) |
+| EB-16 | met | J `The_page_drills…`; seen |
+| JR-01 | met: All jobs is the one list | E `AllJobs…` |
+| JR-02 | partly: the bar shows progress and the Trials note the trial running now; no progress bar | E `ARunningJob…` |
+| JR-04 | met: Cancel only with a live runner, asks first; the reason when no runner | E `ARunningJob…`, `AnInterruptedJob…` |
+| JR-07 | met: "job", "trials", "All jobs", "Run a suite" | seen |
+| MB-04 | met on this screen | seen |
+| BT-05 | met: served names in rows, titles, dialogs, toasts | seen; E |
+| BT-11 | met on this screen | E `SharingATrial…` |
+| CC-01 | met: Match / Mismatch, "n of m matched" | E `TheSelectedTrial…` |
+| CC-02 | met: no jobs, no match, nothing to compare, baseline only, each with a next step | J empty; E All jobs; `check.py` |
+| CC-04 | met: stamp and Trials note `role=status aria-live=polite`; refusals alerts | E `ARunningJob…` |
+| NAV-01 | met | seen |
+| NAV-02 | met: crumb Evaluate / Evidence Board / the job | seen; S |
+| NAV-03 | met | seen |
+| D-02 | met: Services links carry the node (What to do next, retry dialog, Check node) | E |
+| XC-05 | met: failures name the object and the cause; no exception text (product refusal sentences only) | read in the code |
+| XC-07 | met: nothing collapsed | seen |
+| XC-12 | partly (this screen met): states are icon plus word, no tooltip value, the selected trial pressed; contrast measured on the default states only | `contrast.py` |
+
+Rests on tests or code only: no job, not found, loading, a running job (Cancel, "Publishing opens once…"), a stale
+job, Settled not verified on an online node, a rubric review, a legacy timing, files in an output, the size limit,
+standalone records, a failed baseline, field checks (the demo's trials have none).
 
 ## 5. For the lead
 
-To be filled.
+- **routes.json**: move `/jobs` and the five job addresses (`jobs?job=…d3b001` to `…d3b004`, and `…d3a001` in
+  `attention`) to `rebuilt`. `check.py --only` passes on all of them in both states (section 6).
+- **Runner links** (`BenchmarkJobs.razor`, two places): `jobs` can become `ObjectLinks.AllJobs` now that All jobs is a
+  tab (`#all`). Not changed here: the brief allowed only the drawer's removal in that file.
+- **One word for an interrupted job's restoration.** The job page says "Not verified" (changes.md 4.24); the runner's
+  Current jobs says "Needs recovery" for the same stale job, because its `RestorationWord` asks the recovery list
+  first. `JobWords.Restoration(group)` is the job page's rule; the runner could call it.
+- **Shared change to check**: `AlmanacSubmit` gained `Embedded`, `PublishLabel` and `PublishFromDialogAsync()`; the
+  Benchmark page and Saved runs do not pass `Embedded` and look and act as before (their tests pass).
+- **shell.js**: the old hook "Inspect can point to the current URL after the operator manually collapses trial
+  records" (`.jobs-workspace`) has no element left; it can go.
+- **No c.css rule wanted.** Layout rules are in `JobResults.razor.css`, `JobTrials.razor.css`, `EvidenceBoard.razor.css`,
+  `SuiteBaselineResults.razor.css`, `ScenarioShare.razor.css`.
+- **Demo wishes**, so more rows can be seen: a standalone record, a scenario with expected fields (Match / Mismatch),
+  a rubric review, an output with files, a stale job (saved Running, no runner), a running job.
+- **Summary package**: `JobWords` gives the same words; `JobWords.NeedsAttention` is the job page's "Needs you".
+- **Product finding**: the demo's failed job is "Failed" although `fake-coder`'s run went on after its failed trial;
+  the stepper marks fake-coder as where the job stopped (the last deployment with records before one not reached).
 
 ## 6. Checks run
 
-To be filled.
+Previews built from this branch on port 8092 (`DEMO_STATES=jobs`, then `attention,jobs`), stopped at the end.
+
+| Check | State | Result |
+|---|---|---|
+| `check.py --only jobs,jobs?job=…d3b001,…d3b002,…d3b003,…d3b004,benchmark-jobs --no-others` (400, 1366, 1920, dark and light, every tab pressed, every dialog opened) | `jobs` | 0 problems on 6 routes |
+| the same plus `jobs?job=…d3a001` | `attention,jobs` | 0 problems on 7 routes |
+| `contrast.py`, same routes | `jobs`; `attention,jobs` | 1,506; 1,966 text nodes, 0 under the floor |
+| `keys.py` | `attention,jobs` | 184 of 184 (the two notes are the Tune page's) |
+| Keyboard by script at 1366 | `attention,jobs` | arrows move and select the tabs; Enter on a trial cell presses it and opens its trial, the focus stays on the cell; the switcher opens, arrows move through it, Esc closes it |
+| Nothing acted: the saved jobs after every run of `check.py` (which opens the Cancel, Retry and Re-run dialogs) | both | the four demo jobs (and `…d3a001`, still "Recovery required"); no job queued, nothing retried |
+| `dotnet build tests/MirbadLLM.UnitTests` | final code | 0 warnings, 0 errors |
+| `dotnet test tests/MirbadLLM.UnitTests` (whole project) | final code | see the report (last line of this file) |
+
+Heights at 1366 (KIT rule 1): every tab of every demo job is 768 px (1.00x), except the completed job's Trials at
+782 px (1.02x, the selected trial's three columns) and, in `attention`, 835 px (1.09x) and the cancelled job 783 px:
+the attention banner above the page. Run a suite after the drawer's removal: 942 px calm, 959 px `attention`, as the
+runner measured.
+
+Seen in the browser at 1366 dark: the completed job (Trials, Compare, Outputs, Baseline, All jobs, the share dialog),
+the failed job (What failed, Trials, the Re-run dialog), the baseline-only and cancelled jobs, the recovery job and
+its Retry dialog (`attention,jobs`; not confirmed), the list in `attention,jobs`. At 400 dark: Compare (each result
+a block). At 1366 light: the failed job's Outputs. Not looked at by eye: 1920 and the light theme of the other tabs
+(`check.py` and `contrast.py` measured them).
+
+Screenshots (1366 dark, this folder): `evidence-evidence-1366.png` (Trials), `-compare`, `-outputs`, `-baseline`,
+`-all`, `-baseline-only`, `-cancelled`, `-share-dialog`; `evidence-evidence-failed-1366.png` (What failed),
+`-trials`, `-rerun-dialog`, `-recovery` (`…d3a001`), `-retry-dialog`; `evidence-attention-jobs-1366.png`.
+
+Not checked: a real retry, cancel or re-run in the browser (the demo has no running job, and a retry or a queued job
+would change the demo's records). Cancel and Re-run are confirmed in bUnit tests; Retry's confirm (the product's
+`RetryScenarioRecoveryAsync`, unchanged) is not exercised by a test of this page, only its dialog. A screen reader;
+browsers other than Chromium.
