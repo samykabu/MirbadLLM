@@ -1256,12 +1256,20 @@ else
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender && _loaded && _cts is null)
+        // Once, after the first interactive render that shows the runs (the prerender never comes here). Not keyed on
+        // firstRender: when OnInitializedAsync yields, the first render is the loading card and _loaded is still false.
+        if (_loaded && _cts is null)
         {
             _cts = new CancellationTokenSource();
+            var token = _cts.Token; // DisposeAsync may dispose _cts while the node answers
             await LoadNodeAsync();
+            if (token.IsCancellationRequested)
+            {
+                return; // the page closed meanwhile
+            }
+
             StateHasChanged();
-            _loop = PollAsync(_cts.Token);
+            _loop = PollAsync(token);
         }
 
         if (!_focusPart)

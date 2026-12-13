@@ -360,6 +360,53 @@ public sealed class ModelTunePageTests : IDisposable
         Assert.Equal("tune", cut.Find("[data-testid=goal-selector]").GetAttribute("data-tip"));
     }
 
+    [Fact]
+    public async Task ASlowNode_DoesNotHoldThePage_TheRunsShowWithStartOffUntilThePlanIsRead()
+    {
+        // An offline node's agent took 10 s to fail: the page shows its runs at once, Start tuning… off with "Reading the
+        // plan…", and reads the plan, the deployment check and the config hash after it is on screen.
+        using var h = Create(true, Run("run-1", DateTimeOffset.UtcNow.AddHours(-1), TuningRunStatus.Completed, 1, null,
+            Candidate(0, CandidateOutcome.Accepted, Qwen), Candidate(1, CandidateOutcome.Accepted, Qwen with { MaxNumSeqs = 8 })));
+        var node = new GatedQualification();
+        h.Ctx.Services.AddSingleton<IDeploymentQualification>(node);
+
+        var cut = h.Ctx.Render<ModelTune>(p => p.Add(x => x.Id, "qwen"));
+        cut.WaitForState(() => cut.FindAll("[data-testid=tune-winner]").Count > 0, TimeSpan.FromSeconds(10));
+
+        await node.Asked.Task.WaitAsync(TimeSpan.FromSeconds(10), Xunit.TestContext.Current.CancellationToken); // the node is asked once the runs are on screen
+        Assert.Equal("true", cut.Find("[data-testid=tune-runs]").GetAttribute("aria-busy"));
+        Assert.Equal("Reading the plan…", cut.Find("[data-testid=start-tuning-why]").TextContent);
+        Assert.Empty(h.Jobs.Running);
+
+        node.Answer.SetResult();
+
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[data-testid=start-tuning-why]")), TimeSpan.FromSeconds(10));
+        Assert.Null(cut.Find("[data-testid=tune-runs]").GetAttribute("aria-busy"));
+        Assert.Equal(1, node.Reads);
+        Assert.Empty(h.Jobs.Running);
+    }
+
+    /// <summary>A node whose deployment check answers only when the test says so.</summary>
+    private sealed class GatedQualification : IDeploymentQualification
+    {
+        public TaskCompletionSource Asked { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public TaskCompletionSource Answer { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public int Reads { get; private set; }
+
+        public Task<IReadOnlyList<DeploymentProbeEvidence>> ReadAsync(string modelId, CancellationToken ct = default) =>
+            throw new NotSupportedException("The page reads for the configuration.");
+
+        public async Task<IReadOnlyList<DeploymentProbeEvidence>> ReadForConfigurationAsync(ModelDefinition model, CancellationToken ct = default)
+        {
+            Reads++;
+            Asked.TrySetResult();
+            await Answer.Task;
+            return [];
+        }
+    }
+
     [Theory]
     [InlineData(RuntimeKind.Nim, "Tuning isn't available for NIM")]
     [InlineData(RuntimeKind.TensorFold, "Configure a TensorFold container before tuning.")]
