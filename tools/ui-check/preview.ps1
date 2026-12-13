@@ -46,7 +46,7 @@ $stateArgs = if ($States) { @('-e', "DEMO_STATES=$States") } else { @() }
 docker run -d --rm --name $Name -p "127.0.0.1:${Port}:8080" @stateArgs $Image | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'The container did not start.' }
 
-$deadline = (Get-Date).AddSeconds(240)
+$deadline = (Get-Date).AddSeconds(330)
 while ($true) {
     $state = docker inspect -f '{{.State.Health.Status}}' $Name 2>$null
     if ($LASTEXITCODE -ne 0) { $state = 'gone' }

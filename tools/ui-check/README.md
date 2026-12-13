@@ -26,7 +26,7 @@ running and the script stops with a message; set `PORT` (`-Port`) to use another
 
 ## States the default demo does not show
 
-The default demo is a calm fleet: two nodes, four Ready models, no password, no job. `DEMO_STATES` starts the same
+The default demo is a calm fleet: two nodes, four Ready models, no password, no job, no saved benchmark or tuning run. `DEMO_STATES` starts the same
 image in other states, so a screen can be seen in a browser with something wrong in the fleet:
 
     DEMO_STATES=attention tools/ui-check/preview.sh
@@ -42,12 +42,29 @@ It is a list of words, separated by commas or spaces. The preview scripts pass i
 | `empty` | The two nodes and no model: the first run. Not together with `attention`. |
 | `password` | The admin password is `demo`: Sign in, Sign out and the password change. The script seeds the fleet, then restarts the master with `MirbadLLM__AdminPassword`. |
 | `recovery` | The master alone in recovery mode: the recovery banner, the "backup is restored" pause and the Restore tab. No fleet. |
+| `jobs` | The calm fleet with finished evaluation work. `fake-coder` has two completed benchmark runs (Compare), one failed run and a finished Quick tuning run whose four candidates are all rejected (the fake model makes no tool call, so there is no winner). The Evidence Board has four finished jobs of the suite "Ledger suite" (table below). The fake models answer at 4 ms a token in this state, and the start takes about 2 min 10 s. Not with `empty`. |
+| `running` | A tuning run of `fake-coder` that keeps going: a Full search of seven candidates (about 6 min, 3 with `jobs`), and the next one when it ends. demo-dgx stays paused for tuning. Not with `empty`. |
+
+The jobs of `jobs` (and of `attention`), with their addresses:
+
+| Job | Address | What it shows |
+|---|---|---|
+| Completed | `/jobs?job=00000000000000000000000000d3b001` | Three deployments on two nodes (`fake-coder`; `fake-assistant`, `fake-chat-small`), 4K and 8K, 3 repetitions: 18 trials done, a technical baseline at both windows, restoration Verified. |
+| Failed | `/jobs?job=00000000000000000000000000d3b002` | `fake-chat-large` done; `fake-coder`'s second 4K trial failed (HTTP 503 from the loading model), so it reads Partial; the job then failed on demo-dgx, so demo-pc was not reached and `fake-chat-small`'s six trials did not run. Restoration Verified. |
+| Baseline only | `/jobs?job=00000000000000000000000000d3b003` | A technical baseline of `fake-chat-small` at 8K, no scenario. |
+| Cancelled | `/jobs?job=00000000000000000000000000d3b004` | Cancelled after two of `fake-coder`'s trials; restoration "Operator takeover" (left with the operator); demo-pc not reached. |
+| Needs recovery (`attention`) | `/jobs?job=00000000000000000000000000d3a001` | Interrupted on the Offline node demo-old, "Recovery required". |
+
+Completed, Failed and Cancelled share the suite `00000000000000000000000000d3b100`, so "Compare with another run of this suite"
+lists the others. The calm top bar does not change with `jobs`: no job is running and none needs recovery.
 
 The states come from the product's own code paths: more fake nodes and models, added through the same API as the
-calm fleet. Two things are written as files, in the formats the product writes, because no API produces them: the
-record of the interrupted job, and the file in which `demo-away`'s agent names the master it obeys. `demo.sh` says
+calm fleet. Some things are written as files, in the formats the product writes, because no API produces them: the
+record of the interrupted job, the file in which `demo-away`'s agent names the master it obeys, and the suite, jobs,
+scenario runs and failed benchmark run of `jobs` (only the job runner page queues a job). The benchmark and tuning
+runs of `jobs` and `running` are real runs through the API. `demo.sh` says
 why at each. `docs/design/2026-12-redesign/option-c/phase1/demo.md` has how each state is produced and what was
-checked.
+checked; `phase3/demo.md` the same for `jobs` and `running`.
 
 Four things need a step by hand:
 

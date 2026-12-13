@@ -40,7 +40,7 @@ stop_previews
 echo "==> starting $NAME on http://127.0.0.1:$PORT"
 docker run -d --rm --name "$NAME" -p "127.0.0.1:$PORT:8080" ${DEMO_STATES:+-e "DEMO_STATES=$DEMO_STATES"} "$IMAGE" >/dev/null
 
-deadline=$(( $(date +%s) + 240 ))
+deadline=$(( $(date +%s) + 330 ))
 while :; do
   state="$(docker inspect -f '{{.State.Health.Status}}' "$NAME" 2>/dev/null || echo gone)"
   case "$state" in
