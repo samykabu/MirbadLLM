@@ -252,7 +252,8 @@ public sealed class EvaluateSummaryTests : IDisposable
             var running = page.Find($"[data-testid=evaluate-running-job-{id:N}]");
             Assert.Equal(ObjectLinks.Job(id), running.QuerySelector("a")!.GetAttribute("href"));
             Assert.Contains("Running", running.TextContent, StringComparison.Ordinal);
-            Assert.NotNull(page.Find("[data-testid=evaluate-deployment-alpha]"));
+            // The deployment the job works on now reads Running (the job names it by its served name).
+            Assert.Contains("Running", Text(page, "evaluate-deployment-alpha"), StringComparison.Ordinal);
             int jobsRunning = page.FindAll("[data-testid^=evaluate-running-job-]").Count;
             int recovering = page.FindAll("[data-kind=recovery]").Count;
             Assert.Equal((1, 1), (jobsRunning, recovering));
@@ -312,6 +313,17 @@ public sealed class EvaluateSummaryTests : IDisposable
         Assert.NotNull(page.Find("[data-testid=evaluate-read-again]"));
         Assert.Contains("not read in full", Text(page, "page-stamp"), StringComparison.Ordinal);
         Assert.DoesNotContain("secret disk detail", page.Markup, StringComparison.Ordinal); // never exception text
+    }
+
+    [Fact]
+    public void A_deployments_trials_name_the_failed_and_skipped_ones_and_a_baseline_only_deployment_says_so()
+    {
+        TrialCell Cell(int window, int repetition, TrialCellState state) => new(window, repetition, state, null, null, false);
+
+        Assert.Equal("baseline only", EvaluateSummary.TrialWords([]));
+        Assert.Equal("2 of 3 done", EvaluateSummary.TrialWords([Cell(4096, 1, TrialCellState.Done), Cell(4096, 2, TrialCellState.Done), Cell(8192, 1, TrialCellState.Queued)]));
+        Assert.Equal("1 of 4 done · 1 failed · 1 skipped · 1 window skipped", EvaluateSummary.TrialWords(
+            [Cell(4096, 1, TrialCellState.Done), Cell(4096, 2, TrialCellState.Failed), Cell(4096, 3, TrialCellState.Skipped), Cell(8192, 0, TrialCellState.Skipped)]));
     }
 
     private sealed class FailingSources(BenchmarkStore store) : EvaluateSources(store)

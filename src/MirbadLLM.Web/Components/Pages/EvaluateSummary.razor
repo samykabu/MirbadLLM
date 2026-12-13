@@ -298,7 +298,7 @@
             _runningGroups = BenchmarkJobResults.Build(live, runs, [], [], Jobs.IsScenarioPlanRunning, _ => false, byId).Where(g => g.Job is not null).ToArray();
             _jobsFailed = false;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidOperationException)
+        catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
         {
             _jobsFailed = true;
         }
@@ -317,7 +317,7 @@
 
             _runsFailed = false;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidOperationException)
+        catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
         {
             _runsFailed = true;
         }
@@ -332,7 +332,14 @@
             return;
         }
 
-        await ApplyAsync(await _live.GetAsync(LiveNeeds.Models | LiveNeeds.Statuses, _stop.Token), force: true);
+        try
+        {
+            await ApplyAsync(await _live.GetAsync(LiveNeeds.Models | LiveNeeds.Statuses, _stop.Token), force: true);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
+        {
+            _jobsFailed = true; // the page keeps what it showed and says it was not read; the cause stays out of the page
+        }
     }
 
     public async ValueTask DisposeAsync()
@@ -404,6 +411,18 @@
     private ModelState? StateOf(ModelDefinition model) => _snapshot?.Statuses?.GetValueOrDefault(model.Id)?.State;
 
     private string Served(string id) => Models.FirstOrDefault(m => m.Id == id)?.ServedName ?? id;
+
+    /// <summary>The node a model is placed on and the GPUs its placement names ("node-b GPU 1"), as the Overview writes it.</summary>
+    private string Where(ModelDefinition model)
+    {
+        if (model.Placement?.NodeId is not { } node)
+        {
+            return "not placed";
+        }
+
+        string? gpus = FleetNodes.GpuText(model, _shell.Fleet.Nodes.FirstOrDefault(n => n.Id == node));
+        return gpus is null ? _shell.NodeName(node) : $"{_shell.NodeName(node)} {gpus}";
+    }
 
     private static string Plural(int count, string noun) =>
         string.Create(CultureInfo.InvariantCulture, $"{count} {noun}{(count == 1 ? "" : "s")}");
@@ -521,8 +540,8 @@
                         @foreach (var deployment in group.Models)
                         {
                             var cells = deployment.Scenarios.SelectMany(s => s.Cells).ToList();
-                            int doneHere = cells.Count(c => c.State == TrialCellState.Done);
-                            bool running = cells.Any(c => c.State == TrialCellState.Running) || job.ActiveModel == deployment.ModelId;
+                            // ActiveModel is the served name of the deployment the job works on now (ScenarioBatches).
+                            bool running = cells.Any(c => c.State == TrialCellState.Running) || job.ActiveModel == deployment.ServedName;
                             bool queued = cells.Any(c => c.State == TrialCellState.Queued);
                             <tr data-testid="@($"evaluate-deployment-{deployment.ModelId}")">
                                 <td><a href="@ObjectLinks.Model(deployment.ModelId)">@deployment.ServedName</a></td>
@@ -536,11 +555,11 @@
                                     {
                                         <StateBadge Text="Queued" Tone="Tone.Idle" Icon="clock" />
                                     }
-                                    else
+                                    else if (cells.Count > 0)
                                     {
                                         <StateBadge Text="Done" Tone="Tone.Ready" Icon="state-ready" />
                                     }
-                                    <span class="c-small c-muted"> @doneHere of @cells.Count done</span>
+                                    <span class="c-small c-muted" data-testid="@($"evaluate-deployment-{deployment.ModelId}-trials")"> @TrialWords(cells)</span>
                                 </td>
                             </tr>
                         }
@@ -589,7 +608,7 @@
         <tr class="@(state == ModelState.Failed ? "c-bad" : null)" data-testid="@($"evaluate-model-{model.Id}")">
             <td>
                 <a class="c-name" href="@ObjectLinks.Model(model.Id)">@model.ServedName</a>
-                <span class="c-sub">@(model.Placement?.NodeId is { } node ? _shell.NodeName(node) : "not placed") · @LlamaCppEditing.RuntimeName(model.Runtime)</span>
+                <span class="c-sub">@Where(model) · @LlamaCppEditing.RuntimeName(model.Runtime)</span>
             </td>
             <td>
                 @if (state is { } known)
@@ -719,6 +738,24 @@
             <span class="c-sub">@text</span>
         }
     };
+
+    /// <summary>A deployment's trials in the runner's words: done of planned, then failed and skipped ones (a skipped window is one cell).</summary>
+    internal static string TrialWords(IReadOnlyList<TrialCell> cells)
+    {
+        if (cells.Count == 0)
+        {
+            return "baseline only";
+        }
+
+        int failed = cells.Count(c => c.State == TrialCellState.Failed);
+        int skipped = cells.Count(c => c.State == TrialCellState.Skipped && c.Repetition > 0);
+        int windows = cells.Count(c => c.State == TrialCellState.Skipped && c.Repetition == 0);
+        var parts = new List<string> { $"{cells.Count(c => c.State == TrialCellState.Done)} of {cells.Count} done" };
+        if (failed > 0) { parts.Add($"{failed} failed"); }
+        if (skipped > 0) { parts.Add($"{skipped} skipped"); }
+        if (windows > 0) { parts.Add(windows == 1 ? "1 window skipped" : $"{windows} windows skipped"); }
+        return string.Join(" · ", parts);
+    }
 
     private static string ShortDate(DateTimeOffset at) => at.ToLocalTime().ToString("d MMM", CultureInfo.InvariantCulture);
 
