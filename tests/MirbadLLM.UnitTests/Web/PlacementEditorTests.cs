@@ -16,6 +16,7 @@ using MirbadLLM.UnitTests.Web.Fakes;
 using MirbadLLM.Web;
 using MirbadLLM.Web.Components.ModelEditor;
 using MirbadLLM.Web.Components.Pages;
+using MirbadLLM.Web.Components.Ui;
 
 #pragma warning disable CA1707 // MethodUnderTest_Scenario_ExpectedBehavior test naming style, used throughout this project.
 
@@ -662,6 +663,188 @@ public sealed class PlacementEditorTests
         }
         await ExitEnv.UntilAsync(async () => (await cluster.Master.Models.GetAsync("m1", Ct))!.Placement is null, "m1 unplaced");
         Assert.Null(await cluster.Master.Client("dgx").GetRuntimeAsync("m1", Ct));
+    }
+
+    // ================================================================ the Overview (option C): Placement, Move and Unplace
+
+    private static IRenderedComponent<ModelOverview> OverviewOf(BunitContext ctx, string id)
+    {
+        var cut = ctx.Render<ModelOverview>(p => p.Add(x => x.Id, id));
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[data-testid=overview-loading]")), Wait);
+        return cut;
+    }
+
+    [Fact]
+    public async Task Overview_Placement_ShowsTheNodeWithItsState_WhatAJobDoesToIt_AndTheMoveDialogInOptionC()
+    {
+        await using var cluster = await PlacementCluster.StartAsync(MoveCluster.Model("m1", "m1-ckpt"));
+        using var ctx = cluster.Context();
+        var cut = OverviewOf(ctx, "m1");
+
+        var runsOn = cut.Find("[data-testid=overview-placement-node]");
+        Assert.Equal(ObjectLinks.Node("dgx"), runsOn.QuerySelector("a")!.GetAttribute("href"));
+        Assert.Equal("Online", cut.Find("[data-testid=overview-placement-node-state]").TextContent.Trim());
+        Assert.Contains("API pauses with dgx", cut.Find("[data-testid=overview-during-jobs]").TextContent, StringComparison.Ordinal);
+        Assert.Equal(ObjectLinks.ModelSettings("m1"), cut.Find("[data-testid=overview-during-jobs] a").GetAttribute("href"));
+        Assert.NotNull(cut.Find("[data-testid=overview-unplace]"));
+
+        cut.ClickAt("[data-testid=overview-move]");
+
+        // Option C's dialog: three steps, and the confirm button is off with the reason beside it until the move can be sent.
+        var dialog = cut.Find("[data-testid=move-dialog]");
+        Assert.Contains("c-dlg", dialog.ClassList);
+        Assert.Equal("Move m1 to another node", cut.Find("[data-testid=move-dialog-title]").TextContent);
+        Assert.Equal("step", cut.Find("[data-testid=move-stepper-target] div").GetAttribute("aria-current"));
+        Assert.Null(cut.Find("[data-testid=move-stepper-progress] div").GetAttribute("aria-current"));
+        Assert.True(cut.Find("[data-testid=move-confirm]").HasAttribute("disabled"));
+        Assert.Equal("Choose a target node first", cut.Find("[data-testid=move-confirm-why]").TextContent);
+        Assert.Equal(cut.Find("[data-testid=move-confirm-why]").Id, cut.Find("[data-testid=move-confirm]").GetAttribute("aria-describedby"));
+
+        cut.ChangeAt("[data-testid=move-target]", "pc-office");
+
+        cut.WaitForAssertion(() => Assert.Equal("Tick at least one GPU on pc-office", cut.Find("[data-testid=move-confirm-why]").TextContent), Wait);
+
+        cut.ChangeAt($"[data-testid=move-gpus-check-{Gpu0}]", true);
+
+        cut.WaitForAssertion(() => Assert.False(cut.Find("[data-testid=move-confirm]").HasAttribute("disabled")), Wait);
+        Assert.Empty(cut.FindAll("[data-testid=move-confirm-why]"));
+        Assert.Equal("Move to pc-office", cut.Find("[data-testid=move-confirm]").TextContent.Trim());
+    }
+
+    [Fact]
+    public async Task Overview_Move_CanBeCancelledDuringTheDownload_AndPlacementSaysWhereItIs()
+    {
+        await using var cluster = await PlacementCluster.StartAsync(MoveCluster.Model("m1", "m1-ckpt"));
+        await cluster.Cluster.Pc.SetDownloadsHeldAsync(true);
+        using var ctx = cluster.Context();
+        var cut = OverviewOf(ctx, "m1");
+        cut.ClickAt("[data-testid=overview-move]");
+        cut.ChangeAt("[data-testid=move-target]", "pc-office");
+        cut.ChangeAt($"[data-testid=move-gpus-check-{Gpu0}]", true);
+        cut.ClickAt("[data-testid=move-confirm]");
+        await ExitEnv.UntilAsync(async () => (await cluster.Master.Client("pc-office").GetDownloadAsync("m1-ckpt", Ct))?.State == DownloadState.Downloading, "the download");
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.NotNull(cut.Find("[data-testid=move-cancel]"));
+            Assert.Equal("step", cut.Find("[data-testid=move-stepper-progress] div").GetAttribute("aria-current"));
+            Assert.Contains("c-done", cut.Find("[data-testid=move-stepper-target]").ClassList);
+        }, Wait);
+        Assert.Empty(cut.FindAll("[data-testid=move-cancel-why]"));
+        // The page under the dialog: Placement says where the move is, and its button opens the progress again.
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Contains("pc-office", cut.Find("[data-testid=overview-move-active]").TextContent, StringComparison.Ordinal);
+            Assert.NotNull(cut.Find("[data-testid=overview-view-move]"));
+        }, Wait);
+        Assert.Empty(cut.FindAll("[data-testid=overview-unplace]"));
+
+        cut.ClickAt("[data-testid=move-cancel]");
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Contains("Nothing changed: m1 stays on dgx", cut.Find("[data-testid=move-failed]").TextContent, StringComparison.Ordinal);
+            Assert.Equal("step", cut.Find("[data-testid=move-stepper-result] div").GetAttribute("aria-current"));
+        }, Wait);
+        Assert.Equal(("dgx", 0L), PlacementOf(await cluster.Master.Models.GetAsync("m1", Ct)));
+        await cluster.Cluster.Pc.SetDownloadsHeldAsync(false);
+    }
+
+    [Fact]
+    public async Task Overview_Move_AfterTheSourceStopIsConfirmed_OffersNoCancel_AndSaysWhy()
+    {
+        await using var cluster = await PlacementCluster.StartAsync(MoveCluster.Model("m1", "m1-ckpt"));
+        var acquired = await cluster.Master.Get<IOwnershipStore>().TryAcquireAsync(new OwnershipRecord
+        {
+            Id = "move-m1", Kind = OwnershipKind.Move, ModelId = "m1",
+            Stage = MoveStages.SourceStopped, StartedAt = DateTimeOffset.UtcNow,
+            Move = new MoveDetails
+            {
+                SourceNodeId = "dgx", SourceNodeUid = cluster.Cluster.Dgx.NodeUid,
+                TargetNodeId = "pc-office", TargetNodeUid = cluster.Cluster.Pc.NodeUid,
+                Folders = [new("m1-ckpt", "", []) { Route = "existing", State = DownloadState.Completed, BytesDownloaded = 20, TotalBytes = 20 }],
+            },
+        }, Ct);
+        Assert.True(acquired.Acquired);
+        using var ctx = cluster.Context();
+        var cut = OverviewOf(ctx, "m1");
+
+        // A move holds the model: Move… is replaced by the way to its progress, and Unplace… is not offered.
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=overview-view-move]")), Wait);
+        Assert.Empty(cut.FindAll("[data-testid=overview-move]"));
+        cut.ClickAt("[data-testid=overview-view-move]");
+
+        cut.WaitForAssertion(() => Assert.Equal("It can't be cancelled any more: the stop on the source is confirmed.",
+            cut.Find("[data-testid=move-cancel-why]").TextContent), Wait);
+        Assert.Empty(cut.FindAll("[data-testid=move-cancel]"));
+        Assert.Equal("Moving m1 to pc-office", cut.Find("[data-testid=move-dialog-title]").TextContent);
+    }
+
+    [Fact]
+    public async Task Overview_Move_Refused_KeepsTheReasonInTheDialog_AndTheModelWhereItIs()
+    {
+        await using var cluster = await PlacementCluster.StartAsync(MoveCluster.Model("manual", "manual-ckpt") with { Sources = [] });
+        using var ctx = cluster.Context();
+        var cut = OverviewOf(ctx, "manual");
+
+        cut.ClickAt("[data-testid=overview-move]");
+        cut.ChangeAt("[data-testid=move-target]", "pc-office");
+        cut.ChangeAt($"[data-testid=move-gpus-check-{Gpu0}]", true);
+        cut.ClickAt("[data-testid=move-confirm]");
+
+        cut.WaitForAssertion(() => Assert.Contains("requires an approved placed source and move transfer support",
+            cut.Find("[data-testid=move-dialog-error]").TextContent, StringComparison.Ordinal), Wait);
+        Assert.Equal("true", cut.Find("[data-testid=move-dialog]").GetAttribute("data-open"));
+        Assert.Equal("setup", cut.Find("[data-testid=move-dialog]").GetAttribute("data-phase"));
+        Assert.Equal("dgx", (await cluster.Master.Models.GetAsync("manual", Ct))!.Placement!.NodeId);
+    }
+
+    [Fact]
+    public async Task Overview_Unplace_OfARunningModel_NamesBothEffects_AndARefusalIsTheDialogsOwn()
+    {
+        await using var cluster = await PlacementCluster.StartAsync(MoveCluster.Model("m1", "m1-ckpt"));
+        await cluster.Master.StartModelAsync("m1");
+        using var ctx = cluster.Context(signedIn: false);
+        var cut = OverviewOf(ctx, "m1");
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=overview-unplace]")), Wait);
+
+        cut.ClickAt("[data-testid=overview-unplace]");
+
+        cut.WaitForAssertion(() => Assert.Equal("Stop and unplace", cut.Find("[data-testid=confirm-unplace]").TextContent.Trim()), Wait);
+        string consequence = cut.Find("[data-testid=unplace-consequence]").TextContent;
+        Assert.Contains("m1 is stopped on dgx and then placed on no node.", consequence, StringComparison.Ordinal);
+        Assert.Contains("Clients get 503.", consequence, StringComparison.Ordinal);
+        Assert.Contains("Unplace m1 from dgx", cut.Find("[data-testid=unplace-dialog]").TextContent, StringComparison.Ordinal);
+
+        cut.ClickAt("[data-testid=confirm-unplace]");
+
+        cut.WaitForAssertion(() => Assert.Contains("Sign in to the portal", cut.Find("[data-testid=unplace-dialog-refusal]").TextContent, StringComparison.Ordinal), Wait);
+        Assert.Empty(cut.FindAll("[data-testid=unplace-error]")); // the old page's callout is not drawn in option C
+        Assert.Equal("dgx", (await cluster.Master.Models.GetAsync("m1", Ct))!.Placement!.NodeId);
+    }
+
+    [Fact]
+    public async Task Overview_FailedOnADiscreteNode_OffersItsOtherGpuAndTheOtherNode_AndMoveOpensWithThatNodeChosen()
+    {
+        await using var cluster = await PlacementCluster.StartAsync(OnPc("m2", Gpu0) with { MemoryBudgetGiB = 30 });
+        using var ctx = cluster.Context();
+        var runtime = new FakeModelRuntime(); // the state the page reads: the model failed on pc-office
+        runtime.SetStatus(new ModelStatus("m2", ModelState.Failed, Error: "CUDA out of memory"));
+        ctx.Services.AddSingleton<IModelRuntime>(runtime);
+        var cut = OverviewOf(ctx, "m2");
+
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=overview-fix-gpu-1]")), Wait);
+        var gpu = cut.Find("[data-testid=overview-fix-gpu-1]");
+        Assert.Contains("Use GPU 1 in place of", gpu.TextContent, StringComparison.Ordinal);
+        Assert.Contains("short", gpu.TextContent, StringComparison.Ordinal); // 30 GiB on a 16 GiB GPU: the figure is the fit preview's
+        Assert.Equal(ObjectLinks.ModelSettings("m2"), gpu.QuerySelector("a")!.GetAttribute("href"));
+        Assert.Contains("short", cut.Find("[data-testid=overview-fix-start]").TextContent, StringComparison.Ordinal);
+        Assert.NotNull(cut.Find("[data-testid=overview-about-tab-placement]")); // several nodes: Placement is a tab of the failed form
+
+        cut.ClickAt("[data-testid=overview-fix-move-dgx] button");
+
+        cut.WaitForAssertion(() => Assert.Equal("Move to dgx", cut.Find("[data-testid=move-confirm]").TextContent.Trim()), Wait);
+        Assert.Equal("dgx", cut.Find("[data-testid=move-target]").GetAttribute("value"));
     }
 
     // ================================================================ components and rules

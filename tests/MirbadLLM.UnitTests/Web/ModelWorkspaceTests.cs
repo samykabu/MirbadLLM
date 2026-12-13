@@ -19,7 +19,7 @@ namespace MirbadLLM.UnitTests.Web;
 /// bUnit tests for the model workspace: the persistent <see cref="ModelHeader"/> (identity, live state, chips, Start/Stop
 /// through admission, Chat, the line tabs) and the Overview page.
 /// </summary>
-public sealed class ModelWorkspaceTests
+public sealed partial class ModelWorkspaceTests
 {
     private static readonly TimeSpan Wait = TimeSpan.FromSeconds(10);
 
@@ -57,7 +57,10 @@ public sealed class ModelWorkspaceTests
             ctx.Services.AddSingleton<IAdminReauthenticator>(admin);
             var cut = ctx.Render<ModelOverview>(p => p.Add(x => x.Id, Alpha.Id));
 
-            Assert.Contains("Unverified", cut.Find("[data-testid=capability-chat]").TextContent, StringComparison.Ordinal);
+            // The four words of the capability vocabulary: a tagged task without a result reads "Not checked".
+            Assert.Equal("Not checked", cut.Find("[data-testid=capability-chat-state]").TextContent.Trim());
+            Assert.Equal("Not offered", cut.Find("[data-testid=capability-embedding-state]").TextContent.Trim()); // not tagged, so never "Failed"
+            Assert.Equal("menu", cut.Find("[data-testid=capability-check]").GetAttribute("aria-haspopup")); // one menu, not a button per row
             Assert.Equal(0, handler.Requests);
             await cut.Find("[data-testid=check-chat-support]").ClickAsync(new MouseEventArgs());
             Assert.Contains("Sign in", cut.Find("[data-testid=capability-error]").TextContent, StringComparison.Ordinal);
@@ -66,13 +69,17 @@ public sealed class ModelWorkspaceTests
             Task? click = null;
             await cut.InvokeAsync(() => { click = cut.Find("[data-testid=check-chat-support]").ClickAsync(new MouseEventArgs()); });
             await handler.Entered.Task.WaitAsync(Wait, ct);
-            cut.WaitForAssertion(() => Assert.True(cut.Find("[data-testid=check-chat-support]").HasAttribute("disabled")), Wait);
+            cut.WaitForAssertion(() => Assert.True(cut.Find("[data-testid=capability-check]").HasAttribute("disabled")), Wait);
+            Assert.Equal("Checking chat…", cut.Find("[data-testid=capability-check-why]").TextContent); // off, with the reason beside it
+            Assert.Empty(cut.FindAll("[data-testid=check-chat-support]"));
 
             handler.Continue.TrySetResult();
             await click!;
             var evidence = cut.Find("[data-testid=capability-chat]");
-            Assert.Contains("Supported", evidence.TextContent, StringComparison.Ordinal);
+            Assert.Equal("Works", cut.Find("[data-testid=capability-chat-state]").TextContent.Trim());
             Assert.NotNull(evidence.QuerySelector("time[datetime]"));
+            Assert.Equal("by hand", cut.Find("[data-testid=capability-chat-by]").TextContent);
+            Assert.StartsWith("Chat: works.", cut.Find("[data-testid=capability-done]").TextContent, StringComparison.Ordinal);
             Assert.Equal(1, handler.Requests);
         }
         finally { path.Delete(recursive: true); }
@@ -101,7 +108,7 @@ public sealed class ModelWorkspaceTests
             ctx.Services.AddSingleton(probes);
             ctx.Services.AddSingleton(qualifier);
             var cut = ctx.Render<ModelOverview>(p => p.Add(x => x.Id, model.Id));
-            Assert.Contains("Unverified", cut.Find("[data-testid=capability-chat]").TextContent, StringComparison.Ordinal);
+            Assert.Equal("Not checked", cut.Find("[data-testid=capability-chat-state]").TextContent.Trim());
 
             string digest = FakeCluster.Hash(model);
             await store.SaveDeploymentEvidenceAsync(model.Id, new(DeploymentProbeTask.Vision, DeploymentProbeState.Supported,
@@ -114,13 +121,14 @@ public sealed class ModelWorkspaceTests
             cut.WaitForAssertion(() =>
             {
                 Assert.Contains("Tagged Planner. The running deployment passed the chat check.", cut.Find("[data-testid=overview-capabilities]").TextContent, StringComparison.Ordinal);
-                Assert.Contains("Supported", cut.Find("[data-testid=capability-chat]").TextContent, StringComparison.Ordinal);
+                Assert.Equal("Works", cut.Find("[data-testid=capability-chat-state]").TextContent.Trim());
                 var png = cut.Find("[data-testid=capability-vision]");
                 var jpeg = cut.Find("[data-testid=capability-visionjpeg]");
-                Assert.Equal("Vision (PNG)", png.PreviousElementSibling!.TextContent);
-                Assert.Contains("Supported", png.TextContent, StringComparison.Ordinal);
-                Assert.Equal("Vision (JPEG)", jpeg.PreviousElementSibling!.TextContent);
-                Assert.Contains("Failed", jpeg.TextContent, StringComparison.Ordinal);
+                Assert.StartsWith("Vision (PNG)", png.QuerySelector("td")!.TextContent.Trim(), StringComparison.Ordinal);
+                Assert.Equal("Works", cut.Find("[data-testid=capability-vision-state]").TextContent.Trim());
+                Assert.StartsWith("Vision (JPEG)", jpeg.QuerySelector("td")!.TextContent.Trim(), StringComparison.Ordinal);
+                Assert.Equal("Failed", cut.Find("[data-testid=capability-vision-jpeg-state]").TextContent.Trim());
+                Assert.Contains("The runtime rejected JPEG.", cut.Find("[data-testid=capability-visionjpeg-result]").TextContent, StringComparison.Ordinal); // the row under the task
             }, Wait);
         }
         finally { path.Delete(recursive: true); }
@@ -629,8 +637,9 @@ public sealed class ModelWorkspaceTests
 
         cut.WaitForAssertion(() => Assert.Contains("CUDA out of memory", cut.Find("[data-testid=overview-failure]").TextContent, StringComparison.Ordinal), Wait);
         Assert.Equal("models/alpha/logs", cut.Find("[data-testid=overview-failure-logs]").GetAttribute("href"));
-        Assert.Equal("—", cut.Find("[data-testid=overview-tok-s]").TextContent);
-        Assert.Equal("—", cut.Find("[data-testid=overview-kv]").TextContent);
+        // The failed form has no Live card: a failed model has no live figure to show.
+        Assert.Empty(cut.FindAll("[data-testid=overview-tok-s]"));
+        Assert.Empty(cut.FindAll("[data-testid=overview-kv]"));
         Assert.Equal("Alpha-9B", cut.Find("[data-testid=overview-served-name]").TextContent);
         Assert.Contains("32,768", cut.Find("[data-testid=overview-context]").TextContent, StringComparison.Ordinal);
         Assert.NotNull(cut.Find("[data-testid=overview-benchmark-empty]"));
@@ -638,7 +647,7 @@ public sealed class ModelWorkspaceTests
     }
 
     [Theory]
-    [InlineData(RuntimeKind.Vllm, "50%")]
+    [InlineData(RuntimeKind.Vllm, "50")]
     [InlineData(RuntimeKind.LlamaCpp, "—")]
     public void Overview_ReadyModel_ShowsLiveNumbers_KvCacheOnlyForVllm(RuntimeKind kind, string expectedKv)
     {
@@ -656,10 +665,10 @@ public sealed class ModelWorkspaceTests
 
         var cut = ctx.Render<ModelOverview>(p => p.Add(x => x.Id, "alpha"));
 
-        cut.WaitForAssertion(() => Assert.Equal("42.5", cut.Find("[data-testid=overview-tok-s]").TextContent), Wait);
-        Assert.Equal("3 / 1", cut.Find("[data-testid=overview-running-waiting]").TextContent);
-        Assert.Equal(expectedKv, cut.Find("[data-testid=overview-kv]").TextContent);
-        Assert.Equal(kind == RuntimeKind.LlamaCpp ? "llama.cpp" : "vLLM", cut.Find("[data-testid=overview-runtime]").TextContent);
+        cut.WaitForAssertion(() => Assert.Equal("42.5", cut.Find("[data-testid=overview-tok-s-value]").TextContent), Wait);
+        Assert.Equal("3 / 1", cut.Find("[data-testid=overview-running-waiting-value]").TextContent);
+        Assert.Equal(expectedKv, cut.Find("[data-testid=overview-kv-value]").TextContent); // its unit is "% in use"
+        Assert.Contains(kind == RuntimeKind.LlamaCpp ? "llama.cpp" : "vLLM", cut.Find("[data-testid=overview-runtime]").TextContent, StringComparison.Ordinal);
     }
 
     [Fact]
