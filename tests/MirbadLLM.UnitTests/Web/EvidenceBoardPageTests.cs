@@ -398,13 +398,13 @@ public sealed class EvidenceBoardPageTests : IDisposable
         Assert.Equal("jobs?job=standalone", page.Find("[data-testid=jobs-standalone-link]").GetAttribute("href"));
 
         page.Find("[data-testid=jobs-state]").Change("Failed");
-        var only = Assert.Single(page.FindAll("[data-testid=jobs-groups] tbody tr"));
-        Assert.Equal($"job-{failed.Id:N}", only.GetAttribute("data-testid"));
+        // The filter re-renders the list; wait for it (the page's own refresh can land in between on a busy runner).
+        page.WaitForAssertion(() => Assert.Equal($"job-{failed.Id:N}", Assert.Single(page.FindAll("[data-testid=jobs-groups] tbody tr")).GetAttribute("data-testid")));
         Assert.Contains("Failed · 1", page.Find("[data-testid=jobs-state]").TextContent, StringComparison.Ordinal);
 
         page.Find("[data-testid=jobs-state]").Change("");
         page.Find("[data-testid=jobs-suite]").Change("standalone");
-        Assert.Equal("job-standalone", Assert.Single(page.FindAll("[data-testid=jobs-groups] tbody tr")).GetAttribute("data-testid"));
+        page.WaitForAssertion(() => Assert.Equal("job-standalone", Assert.Single(page.FindAll("[data-testid=jobs-groups] tbody tr")).GetAttribute("data-testid")));
 
         page.Find("[data-testid=jobs-suite]").Change("");
         page.Find("[data-testid=jobs-find]").Input("no such job");

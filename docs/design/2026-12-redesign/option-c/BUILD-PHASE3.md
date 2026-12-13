@@ -174,7 +174,10 @@ Each package lists its differences in section 3 of its notes. The main ones:
 
 Pull request: https://github.com/samykabu/MirbadLLM/pull/83 (open, not merged). CI on 1eacd3f, which holds all the
 code: Build and test (Linux), Build and test (Windows), Deploy artifacts (lint) and Changed files succeeded; macOS and
-the deploy job are skipped by the workflow. The commit after it only writes this line.
+the deploy job are skipped by the workflow. On 847a754 (notes only) Build and test (Windows) failed once:
+`EvidenceBoardPageTests.AllJobs_IsTheOneListOfJobs_PagedAndFiltered` read the list before the State filter's
+re-render; its two filter assertions now wait for the render (passed 5 of 5 runs locally). CI result of the final
+commit: in `work/briefs/phase3-report.md`.
 
 Decisions for the owner:
 
