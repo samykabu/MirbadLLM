@@ -200,6 +200,8 @@ builder.Services.AddRazorComponents()
 builder.Services.AddScoped<LiveDataService>();
 // Option C: the outcomes one browser tab shows at the edge of the page (Components/Ui/Outcome.cs).
 builder.Services.AddScoped<MirbadLLM.Web.Components.Ui.Toasts>();
+// The Playground's conversation and settings, kept for the browser tab while other pages are visited (ChatSession.cs).
+builder.Services.AddScoped<ChatSession>();
 builder.Services.AddSingleton<ModelStartService>();
 // Which benchmark jobs need recovery, for the shell's attention count: one cached read of the saved jobs for every tab.
 builder.Services.AddSingleton(sp => new JobRecoveryWatch(
