@@ -55,6 +55,15 @@
         white-space: normal;
     }
 
+    /* A phone's icon buttons are 44px wide: the name leaves them their room, so remove stays on the name's line. */
+    .c-sn-edit-name {
+        width: calc(100% - 3 * 49px);
+    }
+
+    .c-sn-slot {
+        width: 44px;
+    }
+
     /* Edit above Delete, so the name and what answers keep the width. */
     .c-sn-acts {
         flex-direction: column;
