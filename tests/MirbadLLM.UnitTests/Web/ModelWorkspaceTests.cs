@@ -1,11 +1,13 @@
 using Bunit;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using MirbadLLM.Core;
 using MirbadLLM.Orchestration.Benchmarking;
 using MirbadLLM.UnitTests.Benchmarking.Fakes;
 using MirbadLLM.UnitTests.Web.Fakes;
+using MirbadLLM.Web;
 using MirbadLLM.Web.Components.Pages;
 using MirbadLLM.Web.Components.Ui;
 
@@ -391,6 +393,54 @@ public sealed class ModelWorkspaceTests
         }
 
         Assert.NotNull(cut.Find("[data-testid=header-chat]")); // it still serves, so Chat stays on
+    }
+
+    [Fact]
+    public void Header_ModelOnNoNode_SaysNotPlaced_TurnsStartOffWithTheReason_AndLinksToSettings()
+    {
+        using var ctx = MakeContext(new FakeModelRuntime(), Alpha); // Alpha has no placement
+        ctx.Services.AddSingleton<INodeRegistry>(new ListOnlyNodeRegistry(
+            ListOnlyNodeRegistry.Node("node-a") with { DisplayName = "node-a", Approved = true },
+            ListOnlyNodeRegistry.Node("node-b") with { DisplayName = "node-b", Approved = true }));
+
+        var cut = ctx.Render<ModelHeader>(p => p.Add(x => x.ModelId, "alpha").Add(x => x.Current, "overview"));
+
+        cut.WaitForAssertion(() => Assert.Equal("Not placed", cut.Find("[data-testid=model-header-unplaced]").TextContent.Trim()), Wait);
+        Assert.Equal("on no node, so it cannot start", cut.Find("[data-testid=model-header-stamp]").TextContent);
+        Assert.True(cut.Find("[data-testid=header-start]").HasAttribute("disabled"));
+        Assert.Equal("Place it on a node to start it", cut.Find("[data-testid=header-start-why]").TextContent);
+        Assert.Equal(ObjectLinks.ModelSettings("alpha"), cut.Find("[data-testid=header-place]").GetAttribute("href")); // Settings has the placement today
+        Assert.Equal("nodeNot placed", cut.Find("[data-testid=model-header-node]").TextContent.Trim());
+    }
+
+    [Fact]
+    public void Header_QueuedStart_SaysWhatItWaitsFor_AndIsCancelledOnThePage()
+    {
+        var alpha = new ModelDefinition { Id = "alpha", ServedName = "Alpha-9B", ModelPath = "a", MemoryBudgetGiB = 24, Placement = new ModelPlacement("node-a") };
+        var beta = new ModelDefinition { Id = "beta", ServedName = "Beta-4B", ModelPath = "b", MemoryBudgetGiB = 8, Placement = new ModelPlacement("node-a") };
+        var runtime = new FakeModelRuntime();
+        runtime.SetStatus(new ModelStatus("beta", ModelState.Starting, Since: DateTimeOffset.UtcNow));
+        using var ctx = MakeContext(runtime, alpha, beta);
+        using var host = new HostBuilder().Build();
+        ctx.Services.AddSingleton(sp => new ModelStartService(sp.GetRequiredService<IModelRegistry>(), runtime,
+            host.Services.GetRequiredService<IHostApplicationLifetime>()));
+        var cut = ctx.Render<ModelHeader>(p => p.Add(x => x.ModelId, "alpha").Add(x => x.Current, "logs"));
+        cut.FindComponent<ModelLifecycle>().Instance.AnswerWait = TimeSpan.FromMilliseconds(50);
+
+        cut.Find("[data-testid=header-start]").Click();
+        cut.WaitForAssertion(() => Assert.Equal("Queue start", cut.Find("[data-testid=ask-start-dialog-confirm]").TextContent.Trim()), Wait);
+        cut.Find("[data-testid=ask-start-dialog-confirm]").Click();
+
+        cut.WaitForAssertion(() => Assert.Equal("Start queued", cut.Find("[data-testid=model-header-queued]").TextContent.Trim()), Wait);
+        Assert.Equal("waits for Beta-4B", cut.Find("[data-testid=model-header-stamp]").TextContent);
+        Assert.True(cut.Find("[data-testid=header-start]").HasAttribute("disabled"));
+        Assert.Equal("Starts when Beta-4B is Ready", cut.Find("[data-testid=header-start-why]").TextContent);
+
+        cut.Find("[data-testid=header-cancel-start]").Click();
+
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[data-testid=model-header-queued]")), Wait);
+        cut.WaitForAssertion(() => Assert.False(cut.Find("[data-testid=header-start]").HasAttribute("disabled")), Wait); // once the queue let it go
+        Assert.Empty(runtime.StartCalls);
     }
 
     [Fact]

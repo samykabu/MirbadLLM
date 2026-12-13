@@ -48,18 +48,7 @@ public sealed class ApplyChangesDialogTests : IDisposable
         var registry = new FakeModelRegistry().Add(Qwen).Add(Gemma);
         var cluster = new FakeCluster().Running(Qwen).Running(Gemma);
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var suite = new FakeSuite(cluster) { Gate = gate };
-        var options = Options.Create(new MirbadLLMOptions { DataPath = _dataPath, VllmImage = "default-image" });
-        var jobs = new ModelJobService(registry, cluster, cluster, suite, new BenchmarkStore(options), new MaintenanceModeService(),
-            new FakeMetricsHistory(), new FakeGpu(0), new StartupTimeTracker(), options,
-            new ModelJobOptions
-            {
-                PollInterval = TimeSpan.FromMilliseconds(1),
-                DrainTimeout = TimeSpan.FromMilliseconds(10),
-                GpuIdleSampleDuration = TimeSpan.FromMilliseconds(1),
-                GpuIdleSampleInterval = TimeSpan.FromMilliseconds(1),
-            },
-            NullLogger<ModelJobService>.Instance, new ContainerNetworkTargets(), bootstrapNodeId: "dgx", nodeScopedMaintenance: true);
+        var jobs = Jobs(registry, cluster, gate);
         try
         {
             await jobs.StartBenchmarkAsync(Qwen.Id, Ct);
@@ -80,6 +69,41 @@ public sealed class ApplyChangesDialogTests : IDisposable
             Assert.Equal("true", cut.Find("[data-testid=apply-dialog]").GetAttribute("data-open"));
             Assert.Empty(runtime.StopCalls);
             Assert.Empty(runtime.StartCalls);
+        }
+        finally
+        {
+            gate.TrySetResult();
+            await jobs.WhenIdleAsync().WaitAsync(TimeSpan.FromSeconds(60), CancellationToken.None);
+        }
+    }
+
+    [Fact]
+    public async Task Header_WhileABenchmarkMeasuresTheModel_ShowsTheJobWith503_AndTurnsRestartAndStopOffWithTheReason()
+    {
+        var registry = new FakeModelRegistry().Add(Qwen);
+        var cluster = new FakeCluster().Running(Qwen);
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var jobs = Jobs(registry, cluster, gate);
+        try
+        {
+            await jobs.StartBenchmarkAsync(Qwen.Id, Ct);
+            var runtime = new FakeModelRuntime();
+            runtime.SetStatus(new ModelStatus(Qwen.Id, ModelState.Ready));
+            using var ctx = Context(runtime);
+            ctx.Services.AddSingleton<IModelRegistry>(registry);
+            ctx.Services.AddSingleton(jobs);
+
+            var cut = ctx.Render<ModelHeader>(p => p.Add(x => x.ModelId, Qwen.Id).Add(x => x.Current, "overview"));
+
+            var job = cut.Find("[data-testid=model-header-job]");
+            Assert.Equal("Benchmarking · API paused", job.TextContent.Trim());
+            Assert.Equal("models/qwen/benchmark", job.GetAttribute("href"));
+            Assert.Equal("503 until it ends", cut.Find("[data-testid=model-header-stamp]").TextContent.Trim());
+            foreach (string id in new[] { "header-restart", "header-stop" })
+            {
+                Assert.True(cut.Find($"[data-testid={id}]").HasAttribute("disabled"));
+                Assert.Equal("A benchmark is measuring it", cut.Find($"[data-testid={id}-why]").TextContent);
+            }
         }
         finally
         {
@@ -219,6 +243,22 @@ public sealed class ApplyChangesDialogTests : IDisposable
         Assert.Equal("Restart now", cut.Find("[data-testid=ask-restart-dialog-confirm]").TextContent.Trim());
         Assert.DoesNotContain("Later keeps serving", cut.Find("[data-testid=ask-restart-dialog]").TextContent, StringComparison.Ordinal);
         Assert.Contains("503", cut.Find("[data-testid=apply-estimate]").TextContent, StringComparison.Ordinal);
+    }
+
+    /// <summary>A job service whose benchmark waits on <paramref name="gate"/>, so a job stays running during the test.</summary>
+    private ModelJobService Jobs(FakeModelRegistry registry, FakeCluster cluster, TaskCompletionSource gate)
+    {
+        var options = Options.Create(new MirbadLLMOptions { DataPath = _dataPath, VllmImage = "default-image" });
+        return new ModelJobService(registry, cluster, cluster, new FakeSuite(cluster) { Gate = gate }, new BenchmarkStore(options), new MaintenanceModeService(),
+            new FakeMetricsHistory(), new FakeGpu(0), new StartupTimeTracker(), options,
+            new ModelJobOptions
+            {
+                PollInterval = TimeSpan.FromMilliseconds(1),
+                DrainTimeout = TimeSpan.FromMilliseconds(10),
+                GpuIdleSampleDuration = TimeSpan.FromMilliseconds(1),
+                GpuIdleSampleInterval = TimeSpan.FromMilliseconds(1),
+            },
+            NullLogger<ModelJobService>.Instance, new ContainerNetworkTargets(), bootstrapNodeId: "dgx", nodeScopedMaintenance: true);
     }
 
     private static BunitContext Context(FakeModelRuntime runtime)
