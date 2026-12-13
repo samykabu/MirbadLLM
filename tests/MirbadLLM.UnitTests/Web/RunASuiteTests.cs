@@ -147,7 +147,7 @@ public sealed class RunASuiteTests : IDisposable
 
         page.ChangeAt($"input[data-revision='{rev.Revision}']", true);
         Assert.False(Off(page, "runner-check"));
-        Assert.Equal("Queue is off until the serving impact is checked.", Why(page, "runner-queue"));
+        Assert.Equal("Off until the serving impact is checked.", Why(page, "runner-queue"));
         Assert.Equal("Save is off until the suite has a name.", Why(page, "runner-save-suite"));
 
         await page.InvokeAsync(() => page.Find("[data-testid=runner-repetitions]").Input("12"));

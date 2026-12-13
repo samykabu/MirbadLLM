@@ -73,6 +73,17 @@
     width: 22%;
 }
 
+/* With no current job the empty state is one short line of the page, not a second hero. */
+.c-jr-jobsbody ::deep .c-empty {
+    padding: 10px 16px;
+    gap: 4px;
+}
+
+/* An id stays with its title. */
+.c-jr-tight .c-mono {
+    white-space: nowrap;
+}
+
 @media (max-width: 1100px) {
     .c-jr-two {
         grid-template-columns: minmax(0, 1fr);

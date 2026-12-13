@@ -59,7 +59,11 @@
                             @if (!BaselineOnly)
                             {
                                 <div class="c-field">
-                                    <label for="jr-suite">Scenario suite</label>
+                                    <label for="jr-suite">Scenario suite @if (_suite is null)
+                                        {
+                                            <small>· <a href="scenarios" data-testid="runner-edit-scenarios">edit scenarios</a></small>
+                                        }
+                                    </label>
                                     <select class="c-input" id="jr-suite" data-testid="runner-suite" value="@(_suite?.Id.ToString() ?? "")" @onchange="ChooseSuite">
                                         <option value="">Choose scenarios by hand</option>
                                         @foreach (var suite in _suites.OrderBy(s => s.Name, StringComparer.CurrentCulture))
@@ -90,7 +94,7 @@
                         }
                         else
                         {
-                            <div class="c-jr-two c-jr-tight" role="group" aria-label="Scenarios" data-testid="runner-scenario-list">
+                            <div class="c-stack c-jr-tight" role="group" aria-label="Scenarios" data-testid="runner-scenario-list">
                                 @if (_scenarios!.Count == 0)
                                 {
                                     <p class="c-small c-muted c-jr-p">No scenario is saved yet. <a href="scenarios">Create one in Scenarios</a>.</p>
@@ -101,10 +105,6 @@
                                                                   @onchange="e => Toggle(_selected, s.Revision, e)" /> <span>@s.Title <span class="c-muted c-small c-mono">@Revision(s.Revision)</span></span></label>
                                 }
                             </div>
-                            @if (_scenarios.Count > 0)
-                            {
-                                <span class="c-small"><a href="scenarios" data-testid="runner-edit-scenarios">Create or edit scenarios</a></span>
-                            }
                             <div class="c-jr-row">
                                 <div class="c-field">
                                     <label for="jr-name">Save these as a suite <small>(name, up to 90 characters)</small></label>
@@ -339,7 +339,7 @@
                 <ActionButton Small="true" Href="jobs" TestId="runner-all-jobs">All jobs</ActionButton>
             </Actions>
             <ChildContent>
-                <div role="status" aria-live="polite" class="c-stack c-grow" data-testid="runner-jobs-body">
+                <div role="status" aria-live="polite" class="c-stack c-grow c-jr-jobsbody" data-testid="runner-jobs-body">
                     <Region Status="@JobsStatus" LoadingLines="2" TestId="runner-jobs-region">
                         <Empty>
                             <EmptyState Icon="clock" Title="No job runs, waits or needs you" TestId="runner-jobs-empty">
@@ -715,7 +715,7 @@
     private bool Blocked => _preview.Any(n => n.Blocker is not null);
 
     private string? QueueOff => _busy ? (_checking ? "Off while the nodes answer." : LockedNote)
-        : _plan is null ? "Queue is off until the serving impact is checked."
+        : _plan is null ? "Off until the serving impact is checked."
         : Blocked ? $"Queue is off: {_preview.First(n => n.Blocker is not null).NodeId} reports a blocker."
         : !_allowPauses && _preview.Any(n => n.Pauses.Count > 0) ? "Queue is off until the pauses are allowed."
         : null;
@@ -989,11 +989,11 @@
     private IEnumerable<string> NodeNotes(string node)
     {
         if (_allModels.Any(m => m.Placement?.NodeId == node && StateKnown(m) is ModelState.Starting or ModelState.Stopping))
-            yield return "a model is starting or stopping: check after it settles";
+            yield return "a model is starting or stopping";
         if (Jobs.Running.Any(j => j.NodeId == node))
-            yield return "a job runs here now";
+            yield return "a job runs here";
         if (_jobs.Any(j => j.NodeId == node && j.Roster is not null))
-            yield return "a job here waits for its serving restoration";
+            yield return "a job waits for restoration here";
     }
 
     private static (string Word, Tone Tone, string Icon) JobWord(JobGroup group) => group.Stale
