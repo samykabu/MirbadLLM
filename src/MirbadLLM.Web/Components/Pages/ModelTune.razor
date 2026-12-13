@@ -687,13 +687,13 @@ else
                 @if (running is { CandidateLabel: { } now })
                 {
                     <tr data-testid="candidate-running">
-                        <td><b>@now</b>@if (running.CandidateDescription is { } why) { <span class="c-sub">@why</span> }</td>
+                        <td class="c-wrap"><b>@now</b>@if (running.CandidateDescription is { } why) { <span class="c-sub">@WithoutTradeoff(why)</span> }</td>
                         <td class="c-r">@UiFormat.Missing</td>
                         <td class="c-r">@UiFormat.Missing</td>
                         <td class="c-r">@UiFormat.Missing</td>
                         <td class="c-r c-p2">@UiFormat.Missing</td>
                         <td class="c-r">@UiFormat.Missing</td>
-                        <td><StateBadge Text="Running" Tone="Tone.Busy" Icon="state-starting" /><span class="c-sub">@running.Phase</span></td>
+                        <td class="c-wrap"><StateBadge Text="Running" Tone="Tone.Busy" Icon="state-starting" /><span class="c-sub">@running.Phase</span></td>
                     </tr>
                 }
             </tbody>
