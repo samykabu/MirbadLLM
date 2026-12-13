@@ -1107,7 +1107,8 @@ else
 
             _currentCandidates = current;
         }
-        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or DockerApiException or ArgumentException or NotSupportedException)
+        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or DockerApiException or ArgumentException or NotSupportedException
+            or MirbadLLM.Agent.Contracts.AgentUnreachableException)
         {
             _currentConfigHash = null;
             _currentCandidates = [];
@@ -1165,7 +1166,7 @@ else
             _preview = null;
             _planError = $"{Id} is no longer a model here. Go back to Models.";
         }
-        catch (Exception ex) when (ex is HttpRequestException or DockerApiException)
+        catch (Exception ex) when (ex is HttpRequestException or DockerApiException or MirbadLLM.Agent.Contracts.AgentUnreachableException)
         {
             _preview = null;
             _planError = $"The node of {_model?.ServedName ?? Id} did not answer, so the search could not be computed. The page tries again every 15 s.";
@@ -1273,7 +1274,7 @@ else
         {
             return Outcome.Fail(ex is KeyNotFoundException ? $"{Id} is no longer a model here. Go back to Models." : ex.Message);
         }
-        catch (HttpRequestException)
+        catch (Exception ex) when (ex is HttpRequestException or MirbadLLM.Agent.Contracts.AgentUnreachableException)
         {
             return Outcome.Fail($"The node of {_model?.ServedName ?? Id} did not answer, so the tuning run did not start. Try again.");
         }
@@ -1323,7 +1324,7 @@ else
             {
                 running = (await Runtime.GetStatusAsync(Id)).State is ModelState.Starting or ModelState.Ready;
             }
-            catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or DockerApiException)
+            catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or DockerApiException or MirbadLLM.Agent.Contracts.AgentUnreachableException)
             {
                 running = false; // no reading: saved for the next start, as before
             }
@@ -1335,7 +1336,7 @@ else
                 {
                     launched = await launcher.GetLaunchedDefinitionAsync(Id) ?? saved;
                 }
-                catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or DockerApiException)
+                catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or DockerApiException or MirbadLLM.Agent.Contracts.AgentUnreachableException)
                 {
                     // Keep the saved definition as what runs.
                 }

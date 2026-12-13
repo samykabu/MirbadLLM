@@ -343,6 +343,23 @@ public sealed class ModelTunePageTests : IDisposable
         Assert.Equal("Apply Max num seqs 8 to Qwen?", cut.Find("[data-testid=apply-dialog] h2").TextContent);
     }
 
+    [Fact]
+    public void AModelOnAnOfflineNode_StillOpens_WithItsRuns()
+    {
+        // keys.py (phase 2, attention) found no Tune page for fake-archive: the config hash asks the offline node's agent,
+        // and AgentUnreachableException ended the page with an error.
+        using var h = Create(true, Run("run-1", DateTimeOffset.UtcNow.AddHours(-1), TuningRunStatus.Completed, 1, null,
+            Candidate(0, CandidateOutcome.Accepted, Qwen), Candidate(1, CandidateOutcome.Accepted, Qwen with { MaxNumSeqs = 8 })));
+        ((FakeCluster)h.Ctx.Services.GetRequiredService<IModelLauncher>()).ConfigHashThrows =
+            new MirbadLLM.Agent.Contracts.AgentUnreachableException("The agent of node demo-old is unreachable");
+
+        var cut = Render(h);
+
+        Assert.NotNull(cut.Find("[data-testid=tune-winner]"));
+        Assert.NotNull(cut.Find("[data-testid=start-tuning]"));
+        Assert.Equal("tune", cut.Find("[data-testid=goal-selector]").GetAttribute("data-tip"));
+    }
+
     [Theory]
     [InlineData(RuntimeKind.Nim, "Tuning isn't available for NIM")]
     [InlineData(RuntimeKind.TensorFold, "Configure a TensorFold container before tuning.")]
