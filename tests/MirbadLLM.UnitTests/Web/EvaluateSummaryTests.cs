@@ -145,6 +145,7 @@ public sealed class EvaluateSummaryTests : IDisposable
         Assert.Contains("Failed", bench.TextContent, StringComparison.Ordinal);
         Assert.Contains("stopped being Ready", bench.TextContent, StringComparison.Ordinal);
         Assert.Equal(ObjectLinks.Run("alpha", failed.Id), bench.QuerySelector("a")!.GetAttribute("href"));
+        Assert.StartsWith(" ", bench.QuerySelector("a")!.NextSibling!.TextContent, StringComparison.Ordinal); // the date and its state word do not touch
         var cells = page.Find("[data-testid=evaluate-model-alpha]").QuerySelectorAll("td");
         Assert.StartsWith("48.2", cells[3].TextContent.Trim(), StringComparison.Ordinal);
         Assert.StartsWith("612", cells[4].TextContent.Trim(), StringComparison.Ordinal);
@@ -289,6 +290,7 @@ public sealed class EvaluateSummaryTests : IDisposable
             Assert.Equal(ObjectLinks.ModelBenchmark("alpha"), page.Find("[data-testid=evaluate-running-run-alpha] a").GetAttribute("href"));
             Assert.Contains("Running", Text(page, "evaluate-bench-alpha"), StringComparison.Ordinal);
             Assert.Equal("1", Text(page, "evaluate-running-count"));
+            Assert.DoesNotContain("not measured yet", page.Find("[data-testid=evaluate-models] .c-note").TextContent, StringComparison.Ordinal); // it is being measured
         }
         finally
         {

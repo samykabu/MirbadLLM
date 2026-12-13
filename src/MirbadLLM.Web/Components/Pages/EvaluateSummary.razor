@@ -59,7 +59,7 @@
                 }
             </State>
             <Actions>
-                <ActionButton Small="true" Href="@ObjectLinks.AllJobs" TestId="evaluate-all-jobs">@(_jobs is { Count: > 0 } all ? $"All {Plural(all.Count, "job")}" : "All jobs")</ActionButton>
+                <ActionButton Small="true" Href="@ObjectLinks.AllJobs" TestId="evaluate-all-jobs">@(_jobs is { Count: > 1 } all ? $"All {all.Count} jobs" : "All jobs")</ActionButton>
             </Actions>
             <ChildContent>
                 <div role="status" aria-live="polite">
@@ -402,7 +402,7 @@
 
     private ModelDefinition? FirstToMeasure => Models.FirstOrDefault(m => StateOf(m) == ModelState.Ready) ?? Models.FirstOrDefault();
 
-    private IReadOnlyList<string> NotMeasured => [.. Models.Where(m => Runs(m.Id) is { Benchmarks.Count: 0, Tuning.Count: 0 } && LatestJob(m.Id) is null).Select(m => m.ServedName)];
+    private IReadOnlyList<string> NotMeasured => [.. Models.Where(m => Runs(m.Id) is { Benchmarks.Count: 0, Tuning.Count: 0 } && LatestJob(m.Id) is null && _modelJobs.All(j => j.ModelId != m.Id)).Select(m => m.ServedName)];
 
     private (IReadOnlyList<BenchmarkRun> Benchmarks, IReadOnlyList<TuningRun> Tuning) Runs(string id) => _runs.GetValueOrDefault(id, ([], []));
 
@@ -628,7 +628,7 @@
                 }
                 else if (latest is not null)
                 {
-                    <a href="@ObjectLinks.Run(model.Id, latest.Id)">@When(latest.StartedAt)</a>
+                    <a href="@ObjectLinks.Run(model.Id, latest.Id)">@When(latest.StartedAt)</a>@(" ")
                     @if (latest.Result is not null)
                     {
                         <StateBadge Text="Completed" Tone="Tone.Ready" Icon="state-ready" />
@@ -664,7 +664,7 @@
                 }
                 else if (tune is not null)
                 {
-                    <a href="@ObjectLinks.Run(model.Id, tune.Id)">@When(tune.StartedAt)</a>
+                    <a href="@ObjectLinks.Run(model.Id, tune.Id)">@When(tune.StartedAt)</a>@(" ")
                     @switch (tune.Status)
                     {
                         case TuningRunStatus.Completed:
