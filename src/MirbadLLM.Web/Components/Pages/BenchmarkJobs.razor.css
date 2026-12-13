@@ -1,0 +1,90 @@
+/* Evaluate > Run a suite (option C's "job-runner"): layout only. Colours, type, radius and shadow come from c.css. */
+
+/* A fieldset locks its controls while the nodes answer; it draws no box of its own. */
+.c-jr-set {
+    border: 0;
+    margin: 0;
+    padding: 0;
+    min-width: 0;
+}
+
+/* Run and Suite side by side; one under the other in a narrow card. */
+.c-jr-two {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px 12px;
+}
+
+.c-jr-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    align-items: flex-end;
+}
+
+/* Fields as wide as what they hold (JR-05). */
+.c-jr-w8 {
+    width: 8ch;
+}
+
+.c-jr-w22 {
+    width: 22ch;
+    max-width: 100%;
+}
+
+.c-jr-p,
+.c-jr-list {
+    margin: 0;
+}
+
+.c-jr-list {
+    padding-left: 1.2em;
+}
+
+.c-jr-tight {
+    gap: 4px;
+}
+
+.c-jr-line {
+    display: block;
+}
+
+/* A reason or a phase may be long: it wraps inside its cell and never widens the table. */
+.c-jr-wrap,
+.c-jr-does,
+.c-jr-nn {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.c-jr-targets td {
+    vertical-align: top;
+}
+
+.c-jr-dep {
+    width: 45%;
+}
+
+.c-jr-job {
+    width: 22%;
+}
+
+.c-jr-prog {
+    width: 22%;
+}
+
+@media (max-width: 1100px) {
+    .c-jr-two {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* A phone keeps Job, State, Trials and the actions; the deployment and the restoration are on the job's page. */
+@media (max-width: 640px) {
+    .c-jr-jobs th:nth-child(4),
+    .c-jr-jobs td:nth-child(4),
+    .c-jr-jobs th:nth-child(5),
+    .c-jr-jobs td:nth-child(5) {
+        display: none;
+    }
+}

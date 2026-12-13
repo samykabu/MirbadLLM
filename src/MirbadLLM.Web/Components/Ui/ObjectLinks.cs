@@ -45,6 +45,9 @@ public static class ObjectLinks
     /// <summary>A job: its Evidence Board.</summary>
     public static string Job(Guid id) => Job(id.ToString("N"));
 
+    /// <summary>A job's recovery section on its Evidence Board (changes.md 4.15): the job's address with <c>#recover</c>.</summary>
+    public static string JobRecover(Guid id) => Job(id) + "#recover";
+
     /// <summary>The saved runs of one model.</summary>
     public static string SavedRuns(string modelId) => $"benchmark-history/{Escape(modelId)}";
 

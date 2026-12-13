@@ -31,6 +31,7 @@ public sealed class ObjectLinksTests
         Assert.Equal("nodes/node-b", ObjectLinks.Node("node-b"));
         Assert.Equal("jobs?job=0f8fad5bd9cb469fa16570867728950e", ObjectLinks.Job(job));
         Assert.Equal(ObjectLinks.Job(job), ObjectLinks.Job(job.ToString("N")));
+        Assert.Equal("jobs?job=0f8fad5bd9cb469fa16570867728950e#recover", ObjectLinks.JobRecover(job));
         Assert.Equal("jobs?job=standalone", ObjectLinks.Job("standalone"));
         Assert.Equal("benchmark-history/qwen", ObjectLinks.SavedRuns("qwen"));
         // Today a run opens the saved runs of its model; the run id joins the address in a later phase.
