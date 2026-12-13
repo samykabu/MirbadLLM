@@ -8,7 +8,7 @@
    does not measure read "not part of this workload" (changes.md 4.10). Elsewhere (Saved runs) it looks as before. *@
 @if (Kit == UiKit.C && Part == ChecksPart)
 {
-    <div class="c-bm-two c-bm-checks" data-testid="@($"{TestId}-checks")">
+    <div class="c-stack" data-testid="@($"{TestId}-checks")">
         @if (Result.Embeddings is { } embCheck)
         {
             <KeyValues>
@@ -32,7 +32,7 @@
                         <tr>
                             <td class="c-wrap">@answer.Question</td>
                             <td class="c-mono">@answer.Expected</td>
-                            <td class="c-mono c-wrap" title="@(answer.Answer.Length > AnswerShown ? answer.Answer : null)">@Shown(answer.Answer)</td>
+                            <td class="c-mono" title="@(answer.Answer.Length > AnswerShown ? answer.Answer : null)">@Shown(answer.Answer)</td>
                             <td><StateBadge Text="@(answer.Correct ? "Right" : "Wrong")" Tone="@(answer.Correct ? Tone.Ready : Tone.Failed)" /></td>
                         </tr>
                     }
@@ -700,7 +700,7 @@ else
     public string? Settings { get; set; }
 
     /// <summary>How much of a returned answer the Checks table shows; a longer one is cut, whole on hover and on Saved runs.</summary>
-    private const int AnswerShown = 60;
+    private const int AnswerShown = 40;
 
     private static string Shown(string? answer) =>
         string.IsNullOrEmpty(answer) ? "(empty)" : answer.Length <= AnswerShown ? answer : string.Concat(answer.AsSpan(0, AnswerShown).TrimEnd(), "…");

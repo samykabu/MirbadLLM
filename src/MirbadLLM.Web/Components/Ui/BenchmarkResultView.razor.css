@@ -1,8 +1,7 @@
-/* Option C (layout only): the two halves of a result or of its checks, one column on a narrow window, and the width
+/* Option C (layout only): the two halves of a result, one column on a narrow window, and the width
    of the bar column beside Total. */
 .c-bm-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; }
 .c-bm-two > ::deep * { min-width: 0; }
-.c-bm-checks { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); } /* the answers table needs more room than the notes beside it */
 .c-bm-bar { width: 26%; }
 @media (max-width: 1100px) {
     .c-bm-two { grid-template-columns: minmax(0, 1fr); }

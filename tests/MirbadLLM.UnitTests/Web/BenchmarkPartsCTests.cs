@@ -186,7 +186,7 @@ public sealed class BenchmarkPartsCTests : IDisposable
         // A long answer is cut in the table and whole on hover (and on Saved runs), so one rambling answer cannot fill the page.
         var got = rows[2].QuerySelectorAll("td")[2];
         Assert.EndsWith("…", got.TextContent, StringComparison.Ordinal);
-        Assert.True(got.TextContent.Length <= 61);
+        Assert.True(got.TextContent.Length <= 41);
         Assert.StartsWith("it depends on the calendar it depends", got.GetAttribute("title"), StringComparison.Ordinal);
         Assert.Contains("get_time", cut.Find("[data-testid=r-tool]").TextContent, StringComparison.Ordinal);
     }
@@ -206,7 +206,7 @@ public sealed class BenchmarkPartsCTests : IDisposable
     public void ResultPart_NoisyRun_SaysSoBesideTheStateAndKeepsTheReasons()
     {
         using var ctx = new BunitContext();
-        var result = Results.Make(10, 100) with { Noise = new NoiseReport(true, ["another model served 3 requests"], 2, new Dictionary<string, int>()) };
+        var result = Results.Make(10, 100) with { Noise = new NoiseReport(true, ["another model served 3 requests"], 2, new Dictionary<string, int>()), SpecAcceptanceRate = 0.62 };
         var cut = ctx.Render<CScope>(p => p.AddChildContent<BenchmarkResultView>(x => x.Add(c => c.Result, result).Add(c => c.TestId, "r")));
 
         Assert.Equal("Noisy", cut.Find("[data-testid=r-noise]").TextContent.Trim());
@@ -214,6 +214,7 @@ public sealed class BenchmarkPartsCTests : IDisposable
         // Classic suite: First token p95 is a column (MB-02) and the facts it does not measure say so (4.10).
         Assert.Contains(cut.FindAll("[data-testid=r-levels] thead th"), th => th.TextContent == "First tokenp95 · s");
         Assert.Contains("not part of this workload", cut.Find("[data-testid=r]").TextContent, StringComparison.Ordinal);
+        Assert.Equal("accepted 62 % of drafted tokens during these runs", cut.Find("[data-testid=r-acceptance]").TextContent.Trim());
     }
 
     // ---- BenchmarkCompare ----
