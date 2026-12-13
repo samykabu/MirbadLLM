@@ -528,6 +528,10 @@ else
         return s.Length <= 60 ? s : string.Concat(s.AsSpan(0, 59), "…");
     }
 
+    /// <summary>What the run said when it put the saved settings back (ModelJobService.RestoreAsync), for the failed-run callout.</summary>
+    private static string? RestoreNote(TuningRun run) => run.Notes.FirstOrDefault(n =>
+        n.StartsWith("Restored the saved settings", StringComparison.Ordinal) || n.StartsWith("Could not restore the saved settings", StringComparison.Ordinal));
+
     private bool IsWinnerCurrent(TuningRun run) => run.Winner is { } w &&
         ((run == _selected && _currentCandidates.Contains(w.Index)) || (!string.IsNullOrEmpty(_currentConfigHash) && w.ConfigHash == _currentConfigHash));
 
@@ -545,7 +549,7 @@ else
         {
             <Callout Tone="@(run.Status == TuningRunStatus.Failed ? Tone.Failed : Tone.Busy)" Title="@($"The tuning run of {UiFormat.RunTime(run.StartedAt)} {(run.Status == TuningRunStatus.Failed ? "failed" : "stopped")} on {_model!.ServedName}")"
                      TestId="tune-run-error">
-                <ChildContent>@ModelJobService.FailureCause(run.Error)@(run.Winner is null ? " No winner." : "")</ChildContent>
+                <ChildContent>@ModelJobService.FailureCause(run.Error)@(RestoreNote(run) is { } restored ? $" {restored}" : "")@(run.Winner is null ? " No winner." : "")</ChildContent>
                 <Actions>
                     <ActionButton Small="true" Icon="logs" Href="@ObjectLinks.ModelLogs(Id)">Log</ActionButton>
                     <ActionButton Small="true" DisabledReason="@StartBlockedReason" OnClick="OpenStart" aria-haspopup="@Opens" TestId="tune-again">Tune again…</ActionButton>

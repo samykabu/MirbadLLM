@@ -287,6 +287,7 @@ public sealed class ModelTunePageTests : IDisposable
         var callout = cut.Find("[data-testid=tune-run-error]");
         Assert.Contains("failed on Qwen", callout.TextContent, StringComparison.Ordinal);
         Assert.Contains("node-a stopped answering", callout.TextContent, StringComparison.Ordinal);
+        Assert.Contains("Restored the saved settings.", callout.TextContent, StringComparison.Ordinal); // the run's restore note
         Assert.DoesNotContain("stack", callout.TextContent, StringComparison.Ordinal);
         Assert.Equal(ObjectLinks.ModelLogs("qwen"), callout.QuerySelector("a")!.GetAttribute("href"));
         Assert.NotNull(callout.QuerySelector("[data-testid=tune-again]"));
