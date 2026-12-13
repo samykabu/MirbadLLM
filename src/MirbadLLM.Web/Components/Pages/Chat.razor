@@ -203,7 +203,12 @@
                                         {
                                             @* Not an alert of its own: the status region below reads the failure once. *@
                                             <Callout Tone="Tone.Failed" Title="@($"{message.Model} did not reply: {failure.Cause}")" TestId="chat-message-error">
-                                                <ChildContent>@failure.Detail Your message is kept. @(message.Content.Length == 0 ? "Nothing was generated." : "What arrived before the failure is above.")</ChildContent>
+                                                <ChildContent>@failure.Detail @if (failure.Until is { } until)
+                                                    {
+                                                        @* The viewer's own time once the script has run, as in the pause banner. *@
+                                                        <text>It should end at about <time datetime="@UiFormat.IsoUtc(until)" data-fmt="hm">@UiFormat.ClockTimeUtc(until)</time>. </text>
+                                                    }
+                                                    Your message is kept. @(message.Content.Length == 0 ? "Nothing was generated." : "What arrived before the failure is above.")</ChildContent>
                                                 <Actions>
                                                     @if (!Session.Sending)
                                                     {
@@ -216,8 +221,8 @@
                                                 </Actions>
                                             </Callout>
                                         }
+                                        <span class="c-small c-muted" data-testid="chat-stats-@index">@StatsLine(message)</span>
                                         <span class="c-row c-row--wrap">
-                                            <span class="c-small c-muted" data-testid="chat-stats-@index">@StatsLine(message)</span>
                                             @if (!message.IsStreaming && message.Content.Length > 0)
                                             {
                                                 <ActionButton Small="true" Kind="ButtonKind.Ghost" Icon="copy" OnClick="() => CopyAsync(message)" TestId="chat-copy">Copy</ActionButton>
@@ -357,8 +362,8 @@
 </div>
 
 <ConfirmDialog @bind-Open="_askNew" Title="Start a new chat?" ConfirmLabel="Clear and start new" CancelLabel="Keep this chat" Destructive="true"
-               OnConfirm="NewChat" TestId="newchat">
-    <p data-testid="newchat-body">
+               OnConfirm="NewChat" TestId="chat-newchat">
+    <p data-testid="chat-newchat-body">
         @(Session.Messages.Count == 1 ? "The 1 message of this conversation is" : $"The {Session.Messages.Count} messages of this conversation are")
         cleared and cannot be brought back. A reply that is still arriving is stopped.
     </p>
@@ -584,7 +589,7 @@
         return SendAsync();
     }
 
-    /// <summary>Reads every model again. The choice is never changed here: a chosen model that stopped being Ready stays chosen and Send says why it is off.</summary>
+    /// <summary>Reads every model again. A choice is never replaced here: a chosen model that stopped being Ready stays chosen and Send says why it is off.</summary>
     private async Task RefreshModelsAsync()
     {
         List<ModelPlace> places;
@@ -616,6 +621,13 @@
         _notReady = places.Where(p => !p.IsReady).ToList();
         _models = _ready.Concat(_stable).Select(p => p.ServedName).ToList();
         ChooseFirstOnce();
+
+        // The model a link asked for is chosen once it can chat, while nothing else is chosen: that replaces no choice.
+        if (_asked is not null && Session.Model is null && _models.FirstOrDefault(m => Same(m, _asked)) is { } wanted)
+        {
+            Session.Model = wanted;
+            _asked = null;
+        }
     }
 
     // The page's own choice, made once per tab: the first model that can chat. Until one can, nothing is chosen.

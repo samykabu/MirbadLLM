@@ -211,6 +211,29 @@ public sealed class ChatTests
     }
 
     [Fact]
+    public async Task TheModelALinkNamed_IsChosenOnceItCanChat_WhileNothingElseIsChosen()
+    {
+        var endpoints = new List<ModelEndpoint>
+        {
+            new("a", "model-a", new Uri("http://a/"), ModelState.Ready),
+            new("x", "cold", new Uri("http://x/"), ModelState.Starting),
+        };
+        await using var ctx = Context(endpoints);
+        ctx.Services.AddScoped<LiveDataService>();
+        var http = new DefaultHttpContext();
+        http.Request.QueryString = new QueryString("?model=cold");
+        var cut = ctx.Render<Chat>(p => p.AddCascadingValue(http));
+        Assert.StartsWith("cold cannot chat now It is Starting.", Words(cut.Find("[data-testid=chat-asked]")), StringComparison.Ordinal);
+
+        endpoints[1] = endpoints[1] with { State = ModelState.Ready };
+        await ctx.Services.GetRequiredService<LiveDataService>().RefreshAsync(Xunit.TestContext.Current.CancellationToken);
+
+        cut.WaitForAssertion(() => Assert.Equal("true", cut.Find("[data-testid=chat-pick-x]").GetAttribute("aria-pressed")));
+        Assert.Empty(cut.FindAll("[data-testid=chat-asked]"));
+        Assert.EndsWith("It is the chosen model, because none was chosen.", Words(cut.Find("[data-testid=chat-became-ready]")), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task AModelThatBecomesReady_JoinsTheListWithoutAReload_AndTheChoiceStays()
     {
         // Review MO-25: the list was read once, and again only when the select got the focus.
@@ -484,7 +507,7 @@ public sealed class ChatTests
         // changes.md 2.44, review XC-05: the exception text was printed.
         var client = new FakeChatClient { ThrowBeforeYielding = new InvalidOperationException("mirbadllm is running a benchmark on other; API paused until ~14:05 UTC.") };
         using var ctx = Context(ReadyEndpoints("model-a"), client);
-        var window = new MaintenanceState("job-1", MaintenanceJobKinds.Benchmark, "other", DateTimeOffset.UtcNow.AddMinutes(-1), DateTimeOffset.UtcNow.AddMinutes(-0.5));
+        var window = new MaintenanceState("job-1", MaintenanceJobKinds.Benchmark, "other", DateTimeOffset.UtcNow.AddMinutes(-1), DateTimeOffset.UtcNow.AddMinutes(30));
         ctx.Services.AddSingleton<IMaintenanceMode>(new Paused(window));
 
         var cut = Send(ctx.Render<Chat>(), "keep me");
@@ -495,6 +518,11 @@ public sealed class ChatTests
         Assert.Contains("A benchmark on other pauses every model; until it ends the paused models answer 503.", error, StringComparison.Ordinal);
         Assert.Contains("Your message is kept. Nothing was generated.", error, StringComparison.Ordinal);
         Assert.DoesNotContain("mirbadllm is running", error, StringComparison.Ordinal);
+        // The job's estimate, as the pause banner prints it: the viewer's own time once the script has run.
+        var ends = cut.Find("[data-testid=chat-message-error] time");
+        Assert.Equal((UiFormat.IsoUtc(window.EstimatedEnd), "hm", UiFormat.ClockTimeUtc(window.EstimatedEnd)), (ends.GetAttribute("datetime"), ends.GetAttribute("data-fmt"), ends.TextContent));
+        Assert.Contains($"It should end at about {UiFormat.ClockTimeUtc(window.EstimatedEnd)}", error, StringComparison.Ordinal);
+        Assert.EndsWith($"It should end at about {UiFormat.ClockTimeUtc(window.EstimatedEnd)}.", cut.Find("[data-testid=chat-announcer]").TextContent, StringComparison.Ordinal);
         Assert.Equal("keep me", Words(cut.Find("[data-testid=chat-message-user]")));
         Assert.Equal(ObjectLinks.Paused(window), cut.Find("[data-testid=chat-failure-link]").GetAttribute("href"));
         Assert.Equal("See the job", Words(cut.Find("[data-testid=chat-failure-link]")));
@@ -605,25 +633,25 @@ public sealed class ChatTests
         Assert.Equal("dialog", on.GetAttribute("aria-haspopup"));
         Assert.Equal("new-chat", on.GetAttribute("data-shortcut"));
         Assert.True(on.HasAttribute("data-shortcut-asks"));
-        Assert.Equal("false", cut.Find("[data-testid=newchat]").GetAttribute("data-open"));
+        Assert.Equal("false", cut.Find("[data-testid=chat-newchat]").GetAttribute("data-open"));
 
         on.Click();
 
-        var dialog = cut.Find("[data-testid=newchat]");
+        var dialog = cut.Find("[data-testid=chat-newchat]");
         Assert.Equal("true", dialog.GetAttribute("data-open"));
         Assert.Equal("Start a new chat?", dialog.QuerySelector("h2")!.TextContent);
-        Assert.Equal("The 2 messages of this conversation are cleared and cannot be brought back. A reply that is still arriving is stopped.", Words(cut.Find("[data-testid=newchat-body]")));
-        Assert.Equal("Keep this chat", Words(cut.Find("[data-testid=newchat-cancel]")));
-        Assert.True(cut.Find("[data-testid=newchat-cancel]").HasAttribute("autofocus"));
-        Assert.Contains("c-btn--confirm-danger", cut.Find("[data-testid=newchat-confirm]").ClassList);
+        Assert.Equal("The 2 messages of this conversation are cleared and cannot be brought back. A reply that is still arriving is stopped.", Words(cut.Find("[data-testid=chat-newchat-body]")));
+        Assert.Equal("Keep this chat", Words(cut.Find("[data-testid=chat-newchat-cancel]")));
+        Assert.True(cut.Find("[data-testid=chat-newchat-cancel]").HasAttribute("autofocus"));
+        Assert.Contains("c-btn--confirm-danger", cut.Find("[data-testid=chat-newchat-confirm]").ClassList);
 
-        cut.Find("[data-testid=newchat-cancel]").Click();
+        cut.Find("[data-testid=chat-newchat-cancel]").Click();
 
-        Assert.Equal("false", cut.Find("[data-testid=newchat]").GetAttribute("data-open"));
+        Assert.Equal("false", cut.Find("[data-testid=chat-newchat]").GetAttribute("data-open"));
         Assert.Single(cut.FindAll("[data-testid=chat-message-assistant]"));
 
         cut.Find("[data-testid=chat-new]").Click();
-        cut.Find("[data-testid=newchat-confirm]").Click();
+        cut.Find("[data-testid=chat-newchat-confirm]").Click();
 
         Assert.Empty(cut.FindAll("[data-testid=chat-message-user], [data-testid=chat-message-assistant]"));
         Assert.NotEmpty(cut.FindAll("[data-testid=chat-empty]"));
@@ -644,7 +672,7 @@ public sealed class ChatTests
         cut.WaitForAssertion(() => Assert.True(session.Sending));
 
         cut.Find("[data-testid=chat-new]").Click();
-        cut.Find("[data-testid=newchat-confirm]").Click();
+        cut.Find("[data-testid=chat-newchat-confirm]").Click();
 
         Assert.False(session.Sending);
         Assert.Empty(session.Messages);

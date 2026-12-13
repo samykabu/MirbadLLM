@@ -17,7 +17,8 @@ public sealed record ChatImage(string Name, long Size, string DataUrl);
 /// <param name="Detail">What that means and what to do next.</param>
 /// <param name="LinkHref">Where the next step is (the job, the model, its log), or null.</param>
 /// <param name="LinkLabel">The link's words.</param>
-public sealed record ChatFailure(string Cause, string Detail, string? LinkHref = null, string? LinkLabel = null);
+/// <param name="Until">When the pause that caused it is expected to end, if a pause caused it and the job gave an estimate.</param>
+public sealed record ChatFailure(string Cause, string Detail, string? LinkHref = null, string? LinkLabel = null, DateTimeOffset? Until = null);
 
 /// <summary>One message of the Playground's conversation.</summary>
 public sealed class ChatTurn
@@ -267,7 +268,7 @@ public sealed class ChatSession : IDisposable
     {
         ArgumentNullException.ThrowIfNull(reply);
         string model = reply.Model ?? "The model";
-        return reply.Failure is { } failure ? $"{model} did not reply: {failure.Cause}. {failure.Detail}"
+        return reply.Failure is { } failure ? $"{model} did not reply: {failure.Cause}. {failure.Detail}{(failure.Until is { } until ? $" It should end at about {UiFormat.ClockTimeUtc(until)}." : "")}"
             : reply.Stopped ? (reply.Content.Length == 0 ? $"Stopped by you before {model} replied." : $"Stopped by you. {model} had replied: {reply.Content}")
             : reply.Content.Length == 0 ? $"{model} stopped without a reply."
             : $"{model} replied: {reply.Content}";
@@ -331,10 +332,10 @@ public static class ChatFailures
         string holds = restore ? "A backup is being restored and every model is paused"
             : window.NodeId is { } node ? $"{Capital(job)} on {window.ModelId} holds {node}"
             : $"{Capital(job)} on {window.ModelId} pauses every model";
-        string until = window.EstimatedEnd > DateTimeOffset.UtcNow ? $" until about {UiFormat.ClockTimeUtc(window.EstimatedEnd)}" : "";
         return new ChatFailure($"the API is paused for {job}",
-            $"{holds}{until}; until it ends the paused models answer 503. Press Retry when it has ended.",
-            ObjectLinks.Paused(window), restore ? "Open Restore" : "See the job");
+            $"{holds}; until it ends the paused models answer 503. Press Retry when it has ended.",
+            ObjectLinks.Paused(window), restore ? "Open Restore" : "See the job",
+            window.EstimatedEnd > DateTimeOffset.UtcNow ? window.EstimatedEnd : null);
     }
 
     private static ChatFailure NotReady(ModelPlace place)

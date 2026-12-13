@@ -42,7 +42,7 @@ STATE = """() => {
     find: !!document.querySelector('[data-find].c-open'),
     act: !!document.querySelector('[data-activity].c-open'),
     keys: !!document.querySelector('#shortcuts-dialog[open]'),
-    ask: !!document.querySelector('#newchat-dialog[open], dialog[data-testid=newchat][open]'),
+    ask: !!document.querySelector('#newchat-dialog[open], dialog[data-testid=chat-newchat][open]'),
     tour: !!document.querySelector('[data-tour-card][open]'),
     dialog: !!document.querySelector('dialog[open]:not([data-tour-card])'),
     focus: at ? (at.getAttribute('data-testid') || at.id || at.tagName) : '',
@@ -423,14 +423,14 @@ def check_keys(run, model_id):
         run.blur()
         run.press("n", wait=400)
         s = run.state()
-        run.ok("keys", "n asks first when a chat is open, with the focus on Keep this chat", s["ask"] and s["focus"] == "newchat-cancel", str(s))
+        run.ok("keys", "n asks first when a chat is open, with the focus on Keep this chat", s["ask"] and s["focus"].endswith("newchat-cancel"), str(s))
         run.press("Escape", wait=400)
         kept = page.locator("#chat-conversation [data-testid^=chat-message-]").count()
         run.ok("keys", "Esc keeps the chat", not run.state()["ask"] and (kept > 0 or not real))
         if real:
             run.blur()
             run.press("n", wait=400)
-            page.locator("[data-testid=newchat-confirm]").click()
+            page.locator("dialog[open] [data-testid$=newchat-confirm]").click()
             try:
                 page.wait_for_function("document.querySelectorAll('#chat-conversation [data-testid^=chat-message-]').length === 0", timeout=8000)
                 cleared = True
