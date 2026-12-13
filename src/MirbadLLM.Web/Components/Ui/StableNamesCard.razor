@@ -71,7 +71,7 @@
                                         <span class="@(answers ? null : view.StartsFirst ? "c-warn-t" : "c-bad-t")" data-testid="@($"stable-name-answers-{name}")">@view.Describe()</span>
                                     </td>
                                     <td class="c-act">
-                                        <div class="c-btns">
+                                        <div class="c-btns c-sn-acts">
                                             <ActionButton Small="true" Icon="edit" OnClick="@(() => OpenEdit(view.Name))" Label="@($"Edit {name}")" TestId="@($"stable-name-edit-{name}")" aria-haspopup="dialog">Edit</ActionButton>
                                             <ActionButton Small="true" Icon="trash" Kind="ButtonKind.Danger" OnClick="@(() => AskDelete(name))" Label="@($"Delete {name}")" TestId="@($"stable-name-delete-{name}")" aria-haspopup="dialog">Delete…</ActionButton>
                                         </div>

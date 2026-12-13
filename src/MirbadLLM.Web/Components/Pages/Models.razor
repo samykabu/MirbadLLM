@@ -163,15 +163,15 @@
                                 <Actions>
                                     @if (!string.IsNullOrWhiteSpace(_text))
                                     {
-                                        <ActionButton OnClick="@(() => _text = "")" TestId="models-clear-find">Clear the find box</ActionButton>
+                                        <ActionButton OnClick="@(() => { _text = ""; return FocusFindAsync(); })" TestId="models-clear-find">Clear the find box</ActionButton>
                                     }
                                     @if (SelectedNode is not null)
                                     {
-                                        <ActionButton OnClick="@(() => OnNodeChanged(null))" TestId="models-clear-node">All nodes</ActionButton>
+                                        <ActionButton OnClick="@(() => { OnNodeChanged(null); return FocusFindAsync(); })" TestId="models-clear-node">All nodes</ActionButton>
                                     }
                                     @if (_selectedTags.Count > 0)
                                     {
-                                        <ActionButton OnClick="ClearTagsAsync" TestId="models-clear-tags">Turn tags off</ActionButton>
+                                        <ActionButton OnClick="@(async () => { await ClearTagsAsync(); await FocusFindAsync(); })" TestId="models-clear-tags">Turn tags off</ActionButton>
                                     }
                                 </Actions>
                             </EmptyState>
@@ -258,6 +258,7 @@
     private List<Nodes.NodeRow> _nodeRows = [];
     private IReadOnlyList<NodeFilter.Option> _nodeOptions = [];
     private TagFilter? _tagFilter;
+    private ElementReference _find;
     private string? _selectedNode;
     private string? _view;
     private string _text = "";
@@ -471,6 +472,14 @@
     private void OnTagsChanged(IReadOnlyList<string> tags) => _selectedTags = tags;
 
     private Task ClearTagsAsync() => _tagFilter?.ClearAsync() ?? Task.CompletedTask;
+
+    /// <summary>A button of "No model matches" goes away with the filter it clears and would take the focus with it,
+    /// so the find box takes the focus and the keyboard stays in the list.</summary>
+    private async Task FocusFindAsync()
+    {
+        try { await _find.FocusAsync(); }
+        catch (Exception ex) when (ex is JSException or InvalidOperationException or TaskCanceledException) { }
+    }
 
     private void OnNodeChanged(string? node)
     {
@@ -752,7 +761,7 @@
     // A card's filter bar and footer exist only in the states that have them, so the card draws no empty bar.
     private RenderFragment ToolsBar(int shown) => @<text>
         <input id="models-find-input" class="c-input" type="search" placeholder="Find name, id, node ( / )" aria-label="Find models"
-               autocomplete="off" spellcheck="false" data-testid="models-filter" data-shortcut-filter @bind="_text" @bind:event="oninput" />
+               autocomplete="off" spellcheck="false" data-testid="models-filter" data-shortcut-filter @ref="_find" @bind="_text" @bind:event="oninput" />
         @if (_nodeOptions.Count > 1)
         {
             <NodeFilter Nodes="_nodeOptions" Selected="@SelectedNode" SelectedChanged="OnNodeChanged" TestId="models-node-filter" />
@@ -886,7 +895,7 @@
             <td class="c-p2 c-r" data-testid="@($"models-context-{d.Id}")">@UiFormat.ContextLength(ModelCapabilities.MaxModelLen(d))</td>
             @if (state == ModelState.Failed)
             {
-                <td colspan="5" class="c-wrap c-txt c-p2" data-testid="@($"failure-{d.Id}")">@UiFormat.FailureSummary(row.Status!.Error, int.MaxValue) <a href="@ObjectLinks.ModelLogs(d.Id)">Logs</a></td>
+                <td colspan="5" class="c-wrap c-txt c-p2" data-testid="@($"failure-{d.Id}")"><div class="c-ml-fill">@UiFormat.FailureSummary(row.Status!.Error, int.MaxValue) <a href="@ObjectLinks.ModelLogs(d.Id)">Logs</a></div></td>
             }
             else if (state == ModelState.Starting)
             {

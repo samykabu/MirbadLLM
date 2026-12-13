@@ -103,6 +103,7 @@ public sealed partial class DashboardGroupingTests
 
             cut.ClickAt("[data-testid=models-clear-node]");
             Assert.Equal(["seer"], RowIds(cut));
+            ctx.JSInterop.VerifyFocusAsyncInvoke(); // the button went away with its filter: the find box has the focus
 
             cut.ClickAt("[data-testid=models-node-filter-pc]");
             cut.ClickAt("[data-testid=models-clear-tags]");

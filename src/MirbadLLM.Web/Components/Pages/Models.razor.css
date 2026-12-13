@@ -11,6 +11,20 @@
     overflow-wrap: anywhere;
 }
 
+/* A served name keeps one line while the table has the room and wraps when it has not (after "/" and "-" first), so
+   a long name does not make the table wider than its card. */
+.c-ml-t .c-name {
+    white-space: normal;
+    overflow-wrap: break-word;
+}
+
+/* A failure's text takes the width its columns have and asks for none: without this its length would count as the
+   table's wish, and the name column would give up its room to it. */
+.c-ml-fill {
+    width: 0;
+    min-width: 100%;
+}
+
 /* Room for the line under a state ("loading; its log shows the progress") without a second line. */
 .c-ml-state {
     min-width: 14.5rem;
