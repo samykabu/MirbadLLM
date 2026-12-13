@@ -1,0 +1,5 @@
+/* Share dialog: layout only. The snapshot scrolls inside its box, so the line that it becomes public stays in view. */
+.c-sh-snap ::deep .c-codebox pre {
+    max-height: 15rem;
+    overflow: auto;
+}

@@ -260,7 +260,7 @@
                 {
                     <div class="@CClass.Join("c-fitcheck", node.Blocker is null ? "c-warn" : "c-bad")" data-testid="job-rerun-node">
                         <Icon Name="@(node.Blocker is null ? "clock" : "state-failed")" />
-                        <span><b>@node.NodeId:</b> @(node.Blocker ?? (node.Pauses.Count == 0 ? "nothing is paused." : $"pauses {string.Join(", ", node.Pauses.Select(p => p.Name))}; they answer 503 while paused and come back after."))</span>
+                        <span><b>@node.NodeId:</b> @(node.Blocker ?? (node.Pauses.Count == 0 ? "nothing is paused." : $"pauses {string.Join(", ", node.Pauses.Select(p => p.Name))}; {(node.Pauses.Count == 1 ? "it answers" : "they answer")} 503 while paused and {(node.Pauses.Count == 1 ? "comes" : "come")} back after."))</span>
                     </div>
                 }
             }
@@ -492,7 +492,7 @@
             : $"{group.TrialsDone} of {group.TrialsTotal} trials";
 
     private static string PlanText(ScenarioPlan plan) =>
-        $"{string.Join(", ", plan.Windows.Select(JobWords.Tokens))} × {plan.Repetitions}{(plan.PresetProtocol ? " · suite protocol" : "")} · {(plan.IncludeBaseline ? "with baseline" : "no baseline")}";
+        $"{string.Join(", ", plan.Windows.Select(JobWords.Tokens))} × {plan.Repetitions}{(plan.PresetProtocol && plan.Revisions.Count > 0 ? " · suite protocol" : "")} · {(plan.IncludeBaseline ? "with baseline" : "no baseline")}";
 
     private JobGroup? Compared(JobGroup job) =>
         string.IsNullOrEmpty(CompareKey) ? null : Related(job).FirstOrDefault(g => g.Key == CompareKey);

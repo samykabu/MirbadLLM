@@ -115,6 +115,9 @@ Files:
     list in the selected trial (only in the Outputs comparison, as Passed/Failed). So the runner keeps
     `ScenarioExecutions` reachable behind "Execution records" (a drawer, read only when opened) and no longer draws it
     under the form. Hand-over in section 5.
+    **Taken over by the evidence package:** the job page shows the base prompt, the execution note and the per-field
+    Match / Mismatch list, so the "Execution records" button and drawer, `ScenarioExecutions` and the drawer test are
+    removed (`evidence.md`).
 14. **Height at 1366**: 942 px calm (1.23x), 959 px in `attention` (1.25x, eight targets), 898 px with one job in the
     list. Card 1 (five built-in scenarios, the save row and the settings) sets the height.
 15. **MLX targets**: the product's filter (`ScenarioInputs.Supports`) excludes MLX, so the design's MLX target cannot

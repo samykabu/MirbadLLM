@@ -46,7 +46,7 @@
                         <label class="c-check"><input type="checkbox" @key="(input.Id, _error)" checked="@(_shared.ContainsKey(input.Id) || _loading.ContainsKey(input.Id))" @onchange="e => ShareInputAsync(input, e.Value is true)" /> <span>Share the entire original file · @input.Name</span></label>
                     }
                 </div>
-                <div class="c-col c-s6 c-stack" data-testid="share-snapshot">
+                <div class="c-col c-s6 c-stack c-sh-snap" data-testid="share-snapshot">
                     @if (_error is not null)
                     {
                         <Callout Title="@_error" Announce="true" TestId="share-error">Untick "Share the entire original file", then try again.</Callout>
