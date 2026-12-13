@@ -15,18 +15,18 @@
     "/models/fake-coder/logs",
     "/chat",
     "/models/fake-vision/overview",
-    "/models/fake-vision/logs"
+    "/models/fake-vision/logs",
+    "/models/fake-coder/benchmark",
+    "/benchmark-jobs"
   ],
   "others": [
     "/models/new",
     "/models/fake-coder/settings",
-    "/models/fake-coder/benchmark",
     "/models/fake-coder/tune",
     "/nodes",
     "/nodes/demo-dgx",
     "/services",
     "/backup",
-    "/benchmark-jobs",
     "/benchmarks",
     "/jobs",
     "/benchmark-history",
