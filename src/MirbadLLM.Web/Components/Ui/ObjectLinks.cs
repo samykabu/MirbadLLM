@@ -18,6 +18,9 @@ public static class ObjectLinks
     /// <summary>A model: its Overview. This is where a model's name leads from every page.</summary>
     public static string Model(string id) => $"models/{Escape(id)}/overview";
 
+    /// <summary>The Placement card of a model's Overview, where Move and Unplace are. Shown only on a fleet of several nodes.</summary>
+    public static string ModelPlacement(string id) => Model(id) + "#placement";
+
     /// <summary>A model's Settings (the editor).</summary>
     public static string ModelSettings(string id) => $"models/{Escape(id)}";
 

@@ -429,7 +429,7 @@ public sealed partial class ModelWorkspaceTests
     }
 
     [Fact]
-    public void Header_ModelOnNoNode_SaysNotPlaced_TurnsStartOffWithTheReason_AndLinksToSettings()
+    public void Header_ModelOnNoNode_SaysNotPlaced_TurnsStartOffWithTheReason_AndLinksToPlacement()
     {
         using var ctx = MakeContext(new FakeModelRuntime(), Alpha); // Alpha has no placement
         ctx.Services.AddSingleton<INodeRegistry>(new ListOnlyNodeRegistry(
@@ -442,7 +442,7 @@ public sealed partial class ModelWorkspaceTests
         Assert.Equal("on no node, so it cannot start", cut.Find("[data-testid=model-header-stamp]").TextContent);
         Assert.True(cut.Find("[data-testid=header-start]").HasAttribute("disabled"));
         Assert.Equal("Place it on a node to start it", cut.Find("[data-testid=header-start-why]").TextContent);
-        Assert.Equal(ObjectLinks.ModelSettings("alpha"), cut.Find("[data-testid=header-place]").GetAttribute("href")); // Settings has the placement today
+        Assert.Equal("models/alpha/overview#placement", cut.Find("[data-testid=header-place]").GetAttribute("href")); // the Overview's Placement card has Place
         Assert.Equal("nodeNot placed", cut.Find("[data-testid=model-header-node]").TextContent.Trim());
     }
 

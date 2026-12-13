@@ -396,7 +396,7 @@ public sealed class ModelsPageTests
         Assert.Equal("5", failure.GetAttribute("colspan"));
         Assert.Equal("models/failed-model/logs", failure.QuerySelector("a")!.GetAttribute("href"));
         var fix = cut.Find("[data-testid=fix-failed-model]");
-        Assert.Equal(("models/failed-model/overview", "Fix failed-model"), (fix.GetAttribute("href"), fix.GetAttribute("aria-label")));
+        Assert.Equal(("models/failed-model/overview#fix", "Fix failed-model"), (fix.GetAttribute("href"), fix.GetAttribute("aria-label")));
         Assert.Contains("4m", cut.Find("[data-testid=models-row-failed-model]").TextContent, StringComparison.Ordinal); // how long ago it failed
         // Starting it again as it is stays possible, from the menu, and asks first.
         Assert.Equal("dialog", cut.Find("[data-testid=start-failed-model]").GetAttribute("aria-haspopup"));

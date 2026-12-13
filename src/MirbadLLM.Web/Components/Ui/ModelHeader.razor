@@ -143,13 +143,13 @@
                                   Label="@($"Start {ServedName}")" TestId="header-start" aria-haspopup="@Opens(ModelControls.StartOff(facts))">Start…</ActionButton>
                     @if (Unplaced)
                     {
-                        <ActionButton Icon="arrow-right" Href="@ObjectLinks.ModelSettings(ModelId)" TestId="header-place">Place on a node</ActionButton>
+                        <ActionButton Icon="arrow-right" Href="@(_multiNode ? ObjectLinks.ModelPlacement(ModelId) : ObjectLinks.ModelSettings(ModelId))" TestId="header-place">Place on a node</ActionButton>
                     }
                 }
                 <RowMenu Id="model-head" Label="@($"More actions for {ServedName}")" TestId="header-menu">
                     @if (_multiNode && !Unplaced)
                     {
-                        <a role="menuitem" tabindex="-1" href="@ObjectLinks.ModelSettings(ModelId)" data-testid="header-menu-move"><Icon Name="arrow-right" />Move or unplace (in Settings)</a>
+                        <a role="menuitem" tabindex="-1" href="@ObjectLinks.ModelPlacement(ModelId)" data-testid="header-menu-move"><Icon Name="arrow-right" />Move or unplace</a>
                     }
                     <button type="button" role="menuitem" tabindex="-1" data-testid="header-menu-copy" @onclick="CopyNameAsync"><Icon Name="copy" />Copy served name</button>
                     <a role="menuitem" tabindex="-1" href="access" data-testid="header-menu-connect"><Icon Name="plug" />Connect a client</a>

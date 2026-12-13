@@ -9,6 +9,7 @@
     "/not-found",
     "/Error",
     "/models",
+    "/models?view=names",
     "/models/install",
     "/models/fake-coder/overview",
     "/models/fake-coder/logs",

@@ -847,6 +847,24 @@ public sealed class PlacementEditorTests
         Assert.Equal("dgx", cut.Find("[data-testid=move-target]").GetAttribute("value"));
     }
 
+    [Fact]
+    public async Task Overview_OfAFailedModel_OpenedAtThePlacementAddress_ShowsThePlacementTab_AndTheHeaderMenuLeadsThere()
+    {
+        await using var cluster = await PlacementCluster.StartAsync(OnPc("m2", Gpu0));
+        using var ctx = cluster.Context();
+        var runtime = new FakeModelRuntime();
+        runtime.SetStatus(new ModelStatus("m2", ModelState.Failed, Error: "CUDA out of memory"));
+        ctx.Services.AddSingleton<IModelRuntime>(runtime);
+        ctx.Services.GetRequiredService<NavigationManager>().NavigateTo(ObjectLinks.ModelPlacement("m2"));
+        var cut = OverviewOf(ctx, "m2");
+
+        // In the failed form Placement is a tab, so the address has to open it: Move and Unplace are behind it.
+        cut.WaitForAssertion(() => Assert.Equal("true", cut.Find("[data-testid=overview-about-tab-placement]").GetAttribute("aria-selected")), Wait);
+        Assert.False(cut.Find("#tabpanel-placement").HasAttribute("hidden"));
+        Assert.True(cut.Find("#tabpanel-config").HasAttribute("hidden"));
+        cut.WaitForAssertion(() => Assert.Equal("models/m2/overview#placement", cut.Find("[data-testid=header-menu-move]").GetAttribute("href")), Wait);
+    }
+
     // ================================================================ components and rules
 
     [Fact]

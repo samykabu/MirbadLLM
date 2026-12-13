@@ -470,7 +470,7 @@ else
                 }
             </div>
         </div>
-        <RecipeTargetReport Preview="_recipePreview" />
+        <RecipeTargetReport Preview="_recipePreview" Kit="Kit" />
         if (Target is { Discrete: true } discrete)
         {
             <GpuPicker Gpus="discrete.Gpus" Selected="_targetGpus" SelectedChanged="OnTargetGpusChangedAsync" Candidates="TargetFit(discrete.Id)"

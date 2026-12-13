@@ -935,7 +935,7 @@
                 <div class="c-btns">
                     @if (state == ModelState.Failed)
                     {
-                        <ActionButton Small="true" Kind="ButtonKind.Primary" Href="@ObjectLinks.Model(d.Id)" Label="@($"Fix {d.ServedName}")" TestId="@($"fix-{d.Id}")" data-tour="@tour">Fix</ActionButton>
+                        <ActionButton Small="true" Kind="ButtonKind.Primary" Href="@(ObjectLinks.Model(d.Id) + "#fix")" Label="@($"Fix {d.ServedName}")" TestId="@($"fix-{d.Id}")" data-tour="@tour">Fix</ActionButton>
                     }
                     else if (state is ModelState.Ready or ModelState.Starting)
                     {
@@ -954,11 +954,11 @@
                     }
                     else if (state == ModelState.Stopped && facts.NotPlaced)
                     {
-                        <ActionButton Small="true" Icon="arrow-right" Href="@ObjectLinks.ModelSettings(d.Id)" Label="@($"Place {d.ServedName} on a node")" TestId="@($"place-{d.Id}")" data-tour="@tour">Place…</ActionButton>
+                        <ActionButton Small="true" Icon="arrow-right" Href="@(_multiNode ? ObjectLinks.ModelPlacement(d.Id) : ObjectLinks.ModelSettings(d.Id))" Label="@($"Place {d.ServedName} on a node")" TestId="@($"place-{d.Id}")" data-tour="@tour">Place…</ActionButton>
                     }
                     else if (state == ModelState.Stopped && unknownNode)
                     {
-                        <ActionButton Small="true" Icon="arrow-right" Href="@ObjectLinks.ModelSettings(d.Id)" Label="@($"Move {d.ServedName} to a node that exists")" TestId="@($"move-{d.Id}")" data-tour="@tour">Move…</ActionButton>
+                        <ActionButton Small="true" Icon="arrow-right" Href="@(_multiNode ? ObjectLinks.ModelPlacement(d.Id) : ObjectLinks.ModelSettings(d.Id))" Label="@($"Move {d.ServedName} to a node that exists")" TestId="@($"move-{d.Id}")" data-tour="@tour">Move…</ActionButton>
                     }
                     else if (queued)
                     {
@@ -1013,7 +1013,7 @@
                         <a role="menuitem" tabindex="-1" href="@ObjectLinks.ModelSettings(d.Id)" data-testid="@($"models-edit-{d.Id}")"><Icon Name="edit" />Settings</a>
                         @if (_multiNode && nodeId is not null)
                         {
-                            <a role="menuitem" tabindex="-1" href="@ObjectLinks.ModelSettings(d.Id)" data-testid="@($"models-move-{d.Id}")"><Icon Name="arrow-right" />Move or unplace (in Settings)</a>
+                            <a role="menuitem" tabindex="-1" href="@ObjectLinks.ModelPlacement(d.Id)" data-testid="@($"models-move-{d.Id}")"><Icon Name="arrow-right" />Move or unplace</a>
                         }
                         <hr />
                         @MenuAction("trash", "Delete…", "Delete", ModelControls.DeleteOff(facts), $"models-delete-{d.Id}", l => l.AskDeleteAsync(d.Id), danger: true)

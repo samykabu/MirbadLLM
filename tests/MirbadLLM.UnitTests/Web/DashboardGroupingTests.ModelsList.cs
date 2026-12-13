@@ -74,13 +74,13 @@ public sealed partial class DashboardGroupingTests
 
             // On no node: it cannot start, so the row offers the step that comes first.
             Assert.Contains("not placed", Words(cut, "models-row-orphan"), StringComparison.Ordinal);
-            Assert.Equal(ObjectLinks.ModelSettings("orphan"), cut.Find("[data-testid=place-orphan]").GetAttribute("href"));
+            Assert.Equal(ObjectLinks.ModelPlacement("orphan"), cut.Find("[data-testid=place-orphan]").GetAttribute("href"));
             Assert.Empty(cut.FindAll("[data-testid=start-orphan]"));
 
             // On a node that was removed: said in words, with Move in place of Start.
             Assert.Contains("the master has no such node", Words(cut, "models-node-lost"), StringComparison.Ordinal);
             Assert.Contains("cannot start there", Words(cut, "models-row-lost"), StringComparison.Ordinal);
-            Assert.Equal(ObjectLinks.ModelSettings("lost"), cut.Find("[data-testid=move-lost]").GetAttribute("href"));
+            Assert.Equal(ObjectLinks.ModelPlacement("lost"), cut.Find("[data-testid=move-lost]").GetAttribute("href"));
             Assert.Empty(cut.FindAll("[data-testid=start-lost]"));
         }
     }
