@@ -41,6 +41,19 @@ public sealed record LiveSnapshot(
 {
     public bool Covers(LiveNeeds needs) => (Needs & needs) == needs;
 
+    /// <summary>
+    /// The model states were asked for and the read failed. It tells a failed read from the two other reasons
+    /// <see cref="Statuses"/> is null (nobody asked, or no runtime is registered): a reader must show "Unknown" then,
+    /// never "Stopped" (D-06).
+    /// </summary>
+    public bool StatusesNotRead { get; init; }
+
+    /// <summary>The last model states that were read, and when. They equal <see cref="Statuses"/> after a good read and
+    /// are the earlier reading while <see cref="StatusesNotRead"/>; null until one read succeeded.</summary>
+    public IReadOnlyDictionary<string, ModelStatus>? LastStatuses { get; init; }
+
+    public DateTimeOffset? LastStatusesAt { get; init; }
+
     /// <summary>Every open window, oldest first (<see cref="Maintenance"/> alone when the list was not filled).</summary>
     public IReadOnlyList<MaintenanceState> Windows => MaintenanceWindows ?? (Maintenance is { } only ? [only] : []);
 
@@ -80,6 +93,8 @@ public sealed class LiveDataService : IAsyncDisposable
     private bool _disposed;
     private IMetricsHistory? _history;
     private int _samplePending;
+    private IReadOnlyDictionary<string, ModelStatus>? _lastStatuses;
+    private DateTimeOffset? _lastStatusesAt;
 
     public LiveDataService(IServiceProvider services, TimeProvider? time = null)
     {
@@ -327,6 +342,7 @@ public sealed class LiveDataService : IAsyncDisposable
         IReadOnlyList<ModelDefinition>? models = null;
         IReadOnlyDictionary<string, ModelStatus>? statuses = null;
         MemorySnapshot? memory = null;
+        bool statusesNotRead = false;
 
         if (needs.HasFlag(LiveNeeds.Models) && _services.GetService<IModelRegistry>() is { } registry)
         {
@@ -345,10 +361,13 @@ public sealed class LiveDataService : IAsyncDisposable
             try
             {
                 statuses = (await runtime.ListStatusAsync(ct).ConfigureAwait(false)).ToDictionary(s => s.Id, StringComparer.Ordinal);
+                _lastStatuses = statuses;
+                _lastStatusesAt = _time.GetUtcNow();
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 error ??= $"Could not read model states: {ex.Message}";
+                statusesNotRead = true;
             }
         }
 
@@ -378,7 +397,12 @@ public sealed class LiveDataService : IAsyncDisposable
             host is { Count: > 0 } ? host[^1] : null,
             windows.Count > 0 ? windows[0] : null,
             error,
-            windows);
+            windows)
+        {
+            StatusesNotRead = statusesNotRead,
+            LastStatuses = _lastStatuses,
+            LastStatusesAt = _lastStatusesAt,
+        };
     }
 
     private async Task PublishAsync(LiveSnapshot snapshot)

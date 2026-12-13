@@ -112,6 +112,39 @@ public sealed class ApplyChangesDialogTests : IDisposable
         }
     }
 
+    /// <summary>The same job on the Models list: the row links to it, says the API is paused, and Stop is off with the reason.</summary>
+    [Fact]
+    public async Task ModelsRow_WhileABenchmarkMeasuresTheModel_ShowsTheJobWith503_AndTurnsStopOffWithTheReason()
+    {
+        var registry = new FakeModelRegistry().Add(Qwen);
+        var cluster = new FakeCluster().Running(Qwen);
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var jobs = Jobs(registry, cluster, gate);
+        try
+        {
+            await jobs.StartBenchmarkAsync(Qwen.Id, Ct);
+            var runtime = new FakeModelRuntime();
+            runtime.SetStatus(new ModelStatus(Qwen.Id, ModelState.Ready));
+            using var ctx = Context(runtime);
+            ctx.Services.AddSingleton<IModelRegistry>(registry);
+            ctx.Services.AddSingleton(jobs);
+
+            var cut = ctx.Render<MirbadLLM.Web.Components.Pages.Models>();
+
+            var job = cut.Find("[data-testid=models-job-qwen]");
+            Assert.Equal("Benchmarking", job.TextContent);
+            Assert.Equal("models/qwen/benchmark", job.GetAttribute("href"));
+            Assert.Contains("Benchmarking · API paused", job.ParentElement!.TextContent, StringComparison.Ordinal);
+            Assert.True(cut.Find("[data-testid=stop-qwen]").HasAttribute("disabled"));
+            Assert.Equal("A benchmark is measuring it", cut.Find("[data-testid=stop-qwen-why]").TextContent);
+        }
+        finally
+        {
+            gate.TrySetResult();
+            await jobs.WhenIdleAsync().WaitAsync(TimeSpan.FromSeconds(60), CancellationToken.None);
+        }
+    }
+
     [Fact]
     public async Task Restart_OfAModelAMoveHolds_NamesTheMove_AndRestartsNothing()
     {

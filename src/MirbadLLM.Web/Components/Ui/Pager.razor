@@ -135,6 +135,14 @@ else if (Visible)
     [Parameter]
     public string? ResetKey { get; set; }
 
+    /// <summary>
+    /// For a grouped list that never splits a group: the 0-based index of the first item of each page, in order (the
+    /// caller packs whole groups into pages, so a page can hold fewer or more items than <see cref="Size"/>). The page
+    /// count and the range then follow these; null = pages of <see cref="Size"/> items.
+    /// </summary>
+    [Parameter]
+    public IReadOnlyList<int>? PageStarts { get; set; }
+
     /// <summary>What the items are called in the range text, e.g. "models".</summary>
     [Parameter]
     public string? Noun { get; set; }
@@ -153,9 +161,9 @@ else if (Visible)
 
     private int EffectiveSize => Normalize(Size ?? DefaultSize);
 
-    private int PageCount => PageCountFor(Total, EffectiveSize);
+    private int PageCount => PageStarts is { Count: > 0 } starts ? starts.Count : PageCountFor(Total, EffectiveSize);
 
-    private int CurrentPage => Clamp(Page, Total, EffectiveSize);
+    private int CurrentPage => Math.Clamp(Page, 1, PageCount);
 
     private bool Visible => Total > 0 && (EffectiveSize == 0 ? Total > Sizes.Where(s => s > 0).DefaultIfEmpty(0).Min() : PageCount > 1);
 
@@ -163,7 +171,9 @@ else if (Visible)
     {
         get
         {
-            var (from, to) = Range(Total, CurrentPage, EffectiveSize);
+            var (from, to) = PageStarts is { Count: > 0 } starts && Total > 0
+                ? (starts[CurrentPage - 1] + 1, CurrentPage < starts.Count ? starts[CurrentPage] : Total)
+                : Range(Total, CurrentPage, EffectiveSize);
             string noun = string.IsNullOrEmpty(Noun) ? "" : $" {Noun}";
             return $"{from}–{to} of {Total}{noun}";
         }
@@ -289,7 +299,7 @@ else if (Visible)
         }
     }
 
-    private Task GoAsync(int page) => SetAsync(Clamp(page, Total, EffectiveSize), Size);
+    private Task GoAsync(int page) => SetAsync(Math.Clamp(page, 1, PageCount), Size);
 
     private Task OnSizeChanged(ChangeEventArgs e) => SetAsync(1, ParseSize(e.Value?.ToString()) ?? DefaultSize);
 

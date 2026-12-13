@@ -236,7 +236,7 @@ public sealed partial class DashboardGroupingTests
         cut.FindAll("[data-testid=node-groups] table.c-ov-nodes > tbody > tr").Select(g => g.GetAttribute("data-testid")!).ToArray();
 
     private static string[] RowIds(IRenderedComponent<Models> cut) =>
-        cut.FindAll("[data-testid=models-table] tbody tr.models-row").Select(r => r.GetAttribute("data-testid")!["models-row-".Length..]).ToArray();
+        cut.FindAll("[data-testid=models-table] tbody tr[data-testid^=models-row-]").Select(r => r.GetAttribute("data-testid")!["models-row-".Length..]).ToArray();
 
     // ---------- Snapshot: a single node looks exactly as today ----------
 
@@ -434,9 +434,10 @@ public sealed partial class DashboardGroupingTests
         using var ctx = Context([Model("big", "box", budget: 36)], runtime, cache, registry);
 
         var cut = ctx.Render<Models>();
-        cut.ClickAt("[data-testid=start-big]");
+        cut.ClickAt("[data-testid=start-big]"); // the Start dialog; the node refuses when it is confirmed
+        cut.ClickAt("[data-testid=ask-start-dialog-confirm]");
 
-        var numbers = cut.Find("[data-testid=force-start-numbers]").TextContent;
+        var numbers = cut.Find("[data-testid=ask-start-numbers]").TextContent;
         Assert.Contains("36.0 GiB", numbers, StringComparison.Ordinal);
         Assert.Contains("24.0 GiB", numbers, StringComparison.Ordinal); // 30 free on box − its 6 GiB reserve
         Assert.Contains("6.0 GiB", numbers, StringComparison.Ordinal);
@@ -477,8 +478,9 @@ public sealed partial class DashboardGroupingTests
 
         var cut = ctx.Render<Models>();
         cut.ClickAt("[data-testid=start-big]");
+        cut.ClickAt("[data-testid=ask-start-dialog-confirm]");
 
-        var numbers = cut.Find("[data-testid=force-start-numbers]").TextContent;
+        var numbers = cut.Find("[data-testid=ask-start-numbers]").TextContent;
         Assert.Contains("48.0 GiB", numbers, StringComparison.Ordinal);
         Assert.Contains("36.0 GiB", numbers, StringComparison.Ordinal); // 40 free on pc − its 4 GiB reserve
         Assert.Contains("4.0 GiB", numbers, StringComparison.Ordinal);

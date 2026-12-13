@@ -160,6 +160,24 @@ public sealed class ModelWorkspaceTests
     }
 
     [Fact]
+    public async Task Header_WhenTheStateListIsNotRead_AsksForItsOwnModel_AndNeverKeepsTheEarlierState()
+    {
+        var runtime = new FakeModelRuntime();
+        runtime.SetStatus(new ModelStatus("alpha", ModelState.Ready));
+        await using var ctx = MakeContext(runtime, Alpha);
+        ctx.Services.AddScoped<LiveDataService>();
+        var cut = ctx.Render<ModelHeader>(p => p.Add(x => x.ModelId, "alpha").Add(x => x.Current, "logs"));
+        Assert.Equal("ready", cut.Find("[data-testid=model-header-state]").GetAttribute("data-state"));
+
+        // The list read fails while the model has stopped: the header must not go on saying Ready (D-06).
+        runtime.SetStatus(new ModelStatus("alpha", ModelState.Stopped));
+        runtime.ListFailure = new InvalidOperationException("the status service is down");
+        await ctx.Services.GetRequiredService<LiveDataService>().RefreshAsync(Xunit.TestContext.Current.CancellationToken);
+
+        cut.WaitForAssertion(() => Assert.Equal("stopped", cut.Find("[data-testid=model-header-state]").GetAttribute("data-state")), Wait);
+    }
+
+    [Fact]
     public void Header_ShowsServedNameIdStateChipsAndTheCurrentTab()
     {
         var runtime = new FakeModelRuntime();
