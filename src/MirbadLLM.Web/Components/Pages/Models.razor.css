@@ -11,27 +11,27 @@
     overflow-wrap: anywhere;
 }
 
-/* Room for the line under a state ("on request · idle stop 30 min") without a second line. */
+/* Room for the line under a state ("loading; its log shows the progress") without a second line. */
 .c-ml-state {
-    min-width: 12.5rem;
+    min-width: 14.5rem;
 }
 
-/* A phone shows Model, State and Actions. The name takes the room that is left, and an action's reason goes above
-   its button, so the row never grows wider than its card. */
+/* A phone shows Model, State and Actions. The button and the menu stay on one line; the reason of a button that is
+   off goes above it and may wrap, so the row never grows wider than its card. */
 @media (max-width: 760px) {
     .c-ml-state {
         min-width: 0;
         width: 9rem;
     }
 
-    .c-ml-t td.c-act {
-        white-space: normal;
+    .c-ml-t td.c-act ::deep .c-off-pair {
+        flex-direction: column;
+        align-items: flex-end;
     }
 
-    .c-ml-t td.c-act .c-btns,
-    .c-ml-t td.c-act ::deep .c-off-pair {
-        flex-wrap: wrap;
-        justify-content: flex-end;
+    .c-ml-t td.c-act ::deep .c-why-off {
+        white-space: normal;
+        text-align: right;
     }
 }
 
