@@ -19,7 +19,7 @@ namespace MirbadLLM.UnitTests.Web;
 /// bUnit tests for the model workspace: the persistent <see cref="ModelHeader"/> (identity, live state, chips, Start/Stop
 /// through admission, Chat, the line tabs) and the Overview page.
 /// </summary>
-public sealed class ModelWorkspaceTests
+public sealed partial class ModelWorkspaceTests
 {
     private static readonly TimeSpan Wait = TimeSpan.FromSeconds(10);
 

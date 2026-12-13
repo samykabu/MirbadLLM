@@ -61,7 +61,7 @@
                             <span class="c-sub" data-testid="@($"automatic-{TestName(evidence.Task)}")">@auto</span>
                         }
                     </td>
-                    <td class="c-r c-txt c-small">
+                    <td class="c-r c-txt c-small c-wrap">
                         @if (evidence.CheckedAt is { } checkedAt)
                         {
                             <time datetime="@checkedAt.ToString("O", System.Globalization.CultureInfo.InvariantCulture)">@When(checkedAt)</time>

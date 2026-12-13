@@ -56,7 +56,7 @@
 
     private int Minutes => (int)Math.Round(Window.TotalMinutes);
 
-    private IEnumerable<double> Values => Solid.Concat(Dashed).Where(p => p.Value is { } v && double.IsFinite(v)).Select(p => p.Value!.Value);
+    private IEnumerable<double> Values => Solid.Concat(Dashed).Where(p => p.Value is { } v && double.IsFinite(v) && p.Time >= Now - Window).Select(p => p.Value!.Value);
 
     private double Scale => Top ?? Round(Values.DefaultIfEmpty(0).Max());
 
@@ -64,7 +64,7 @@
     {
         get
         {
-            var solid = Solid.Where(p => p.Value is { } v && double.IsFinite(v)).Select(p => p.Value!.Value).ToList();
+            var solid = Solid.Where(p => p.Value is { } v && double.IsFinite(v) && p.Time >= Now - Window).Select(p => p.Value!.Value).ToList();
             return solid.Count == 0
                 ? $"{Title}: {Empty ?? "no samples"} in the last {Minutes} minutes"
                 : $"{Title}: between {UiFormat.Number(solid.Min())} and {UiFormat.Number(solid.Max())} {Unit} over {Minutes} minutes";
