@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.JSInterop;
+using MirbadLLM.Agent.Contracts;
 using MirbadLLM.Core;
 using MirbadLLM.UnitTests.Web.Fakes;
 using MirbadLLM.Web.Components.Pages;
@@ -276,8 +277,8 @@ public sealed class LogsTests
         Assert.Equal("Open pc", Words(lost.QuerySelector("a")!));
         Assert.DoesNotContain("secret socket", cut.Markup, StringComparison.Ordinal); // never the exception's text
         Assert.Equal("INFO a\nINFO b\n", Lines(cut));
-        Assert.Equal("no stream to pause", WhyOff(cut, "log-pause"));
-        Assert.Equal("no stream to follow", WhyOff(cut, "log-follow"));
+        Assert.Equal("no stream", WhyOff(cut, "log-pause"));
+        Assert.Equal("no stream", WhyOff(cut, "log-follow"));
         Assert.Equal("false", cut.Find("[data-testid=log-follow]").GetAttribute("aria-checked"));
 
         cut.ClickAt("[data-testid=log-reconnect]");
@@ -316,16 +317,27 @@ public sealed class LogsTests
         Assert.False(cut.Find("[data-testid=log-pause]").HasAttribute("disabled"));
     }
 
-    [Fact]
-    public void ACauseThatIsNoTransportError_IsSaidAsTheNodeStoppedSending()
+    [Theory]
+    [InlineData("unreachable", "pc did not answer")] // an offline node
+    [InlineData("timeout", "pc did not answer")]
+    [InlineData("refused", "pc answered with an error")]
+    [InlineData("other", "pc stopped sending it")]
+    public void TheCauseOfALostStream_IsOneOfThreePlainSentences_NeverTheExceptionsText(string kind, string cause)
     {
+        Exception failure = kind switch
+        {
+            "unreachable" => new AgentUnreachableException("pc", "The stream from the agent of node pc failed: boom", null),
+            "timeout" => new TimeoutException("boom"),
+            "refused" => new AgentException(500, new AgentError { Code = ErrorCodes.InternalError, Message = "boom" }, "pc"),
+            _ => new InvalidOperationException("boom"),
+        };
         var runtime = new StreamRuntime();
-        runtime.Prepare("INFO a").Writer.Complete(new InvalidOperationException("boom"));
+        runtime.Prepare("INFO a").Writer.Complete(failure);
         using var ctx = Context(runtime, out _);
 
         var cut = Render(ctx);
 
-        cut.WaitForAssertion(() => Assert.Matches(@"^Log stream lost at \d\d:\d\d:\d\d UTC: pc stopped sending it$", cut.Find("[data-testid=log-lost] .c-ct").TextContent), Wait);
+        cut.WaitForAssertion(() => Assert.Matches($@"^Log stream lost at \d\d:\d\d:\d\d UTC: {cause}$", cut.Find("[data-testid=log-lost] .c-ct").TextContent), Wait);
         Assert.DoesNotContain("boom", cut.Markup, StringComparison.Ordinal);
     }
 
@@ -350,7 +362,7 @@ public sealed class LogsTests
             Words(ended.QuerySelector(".c-why")!));
         Assert.Equal(ObjectLinks.Model("alpha"), ended.QuerySelector("a")!.GetAttribute("href"));
         Assert.Equal("INFO a\nINFO b\n", Lines(cut));
-        Assert.Equal("no stream to pause", WhyOff(cut, "log-pause"));
+        Assert.Equal("no stream", WhyOff(cut, "log-pause"));
         // It delivered lines: asking again would only deliver them again, so the page waits for Reconnect or for a start.
         Assert.Equal(1, runtime.Opened);
 
@@ -376,7 +388,7 @@ public sealed class LogsTests
         Assert.Equal(ObjectLinks.Model("alpha"), cut.Find("[data-testid=log-none] a").GetAttribute("href"));
         Assert.Empty(cut.FindAll("[data-testid=log-ended], [data-testid=log-lost], [data-testid=log-waiting]"));
         Assert.Equal("nothing to download yet", WhyOff(cut, "log-download"));
-        Assert.Equal("no stream to pause", WhyOff(cut, "log-pause"));
+        Assert.Equal("no stream", WhyOff(cut, "log-pause"));
         Assert.Equal(1, runtime.Opened);
 
         var header = cut.FindComponent<ModelHeader>();

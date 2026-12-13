@@ -26,5 +26,9 @@
 .c-lg ::deep .c-lg-pane > .c-log { flex: 1 0 auto; }
 .c-lg ::deep .c-lg-wait { margin: 0; padding: var(--c-pad); }
 
+/* Wrap off: one row per line, and the pane scrolls sideways. The lines' own box would scroll instead, with its bar
+   under the last of 2,000 lines; here it grows to its longest line and the pane's bar stays in view. */
+.c-lg ::deep .c-lg-pane > .c-log:not(.c-log--wrap) { overflow: visible; min-width: max-content; }
+
 /* The match Previous and Next stand on. */
 .c-lg ::deep .c-lg-pane mark[aria-current="true"] { text-decoration: underline; }

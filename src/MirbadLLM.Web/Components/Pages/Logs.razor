@@ -52,10 +52,10 @@ else if (_servedName is not null)
                 else
                 {
                     <span class="c-off-pair">
-                        <span class="c-why-off" id="log-follow-why">no stream to follow</span>
+                        <span class="c-why-off" id="log-follow-why" data-testid="log-follow-why">no stream</span>
                         <button type="button" class="c-switch" role="switch" aria-checked="false" disabled aria-describedby="log-follow-why" data-testid="log-follow"><i></i>Follow new lines</button>
                     </span>
-                    <ActionButton Small="true" Icon="pause" DisabledReason="no stream to pause" TestId="log-pause">Pause</ActionButton>
+                    <ActionButton Small="true" Icon="pause" DisabledReason="no stream" TestId="log-pause">Pause</ActionButton>
                 }
                 <input class="@(NoMatch ? "c-input c-is-invalid" : "c-input")" type="search" placeholder="Find in the lines shown" aria-label="Find in the log lines"
                        @bind="_find" @bind:event="oninput" @bind:after="OnFindChanged" @onkeydown="OnFindKey" data-testid="log-find" />
@@ -466,8 +466,9 @@ else if (_servedName is not null)
         _cause = failure switch
         {
             null => "",
-            HttpRequestException or IOException or TimeoutException or OperationCanceledException or System.Net.Sockets.SocketException =>
-                $"{_nodeId ?? "the runtime"} did not answer",
+            MirbadLLM.Agent.Contracts.AgentUnreachableException or HttpRequestException or IOException or TimeoutException or OperationCanceledException
+                or System.Net.Sockets.SocketException => $"{_nodeId ?? "the runtime"} did not answer",
+            MirbadLLM.Agent.Contracts.AgentException => $"{_nodeId ?? "the runtime"} answered with an error", // the agent's own refusal; its text stays in the master's log
             _ => $"{_nodeId ?? "the runtime"} stopped sending it",
         };
 
