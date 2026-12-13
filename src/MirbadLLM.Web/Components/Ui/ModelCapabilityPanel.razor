@@ -10,14 +10,14 @@
    check run from this page while it is open, and "auto n/m" only where the automatic check's own result is the one
    shown. Bare is the form for a tab of the failed model (screen "model-failed"): no card, and the tasks grouped by
    their word, three or four lines in place of seven rows. No rule of another component's scoped CSS is used: every
-   class is of wwwroot/c.css. *@
+   class is of wwwroot/c.css, but the two of ModelCapabilityPanel.razor.css that join a task's row to its result. *@
 @if (_probe is not null)
 {
     @if (Bare)
     {
         <div class="c-stack" data-testid="overview-capabilities">
             @Groups
-            <div class="c-row"><span class="c-muted c-small c-grow"><span data-testid="capability-summary">@CapabilitySummary</span> Not offered = not tagged.</span>@CheckMenu</div>
+            <div class="c-row"><span class="c-muted c-small c-grow">@Summary</span>@CheckMenu</div>
             @Refusal
         </div>
     }
@@ -28,7 +28,7 @@
                 @Rows
                 @Refusal
             </ChildContent>
-            <Footer><span><span data-testid="capability-summary">@CapabilitySummary</span> Not offered = not tagged.</span></Footer>
+            <Footer><span>@Summary</span></Footer>
             <FooterActions>@CheckMenu</FooterActions>
         </Card>
     }
@@ -42,7 +42,10 @@
             {
                 var automatic = _automatic.FirstOrDefault(a => a.Task == evidence.Task);
                 string word = Word(evidence);
-                <tr data-testid="@($"capability-{evidence.Task.ToString().ToLowerInvariant()}")">
+                string? reason = ReasonOf(evidence, word);
+                string? auto = word != "Not offered" && automatic is not null ? AutomaticSummary(automatic) : null;
+                bool result = reason is not null || auto is not null;
+                <tr class="@(result ? "c-cap-head" : null)" data-testid="@($"capability-{evidence.Task.ToString().ToLowerInvariant()}")">
                     <td>
                         @TaskLabel(evidence.Task)
                         @if (evidence.LastKnownState is { } previous)
@@ -50,16 +53,8 @@
                             <span class="c-sub">was @Word(evidence with { State = previous }) before</span>
                         }
                     </td>
-                    <td class="c-wrap">
+                    <td>
                         <span class="c-st c-st--@ToneOf(word)" data-testid="@($"capability-{TestName(evidence.Task)}-state")"><Icon Name="@IconOf(word)" />@word</span>
-                        @if (ReasonOf(evidence, word) is { } reason)
-                        {
-                            <span class="c-sub">@reason</span>
-                        }
-                        @if (word != "Not offered" && automatic is not null && AutomaticSummary(automatic) is { } auto)
-                        {
-                            <span class="c-sub" data-testid="@($"automatic-{TestName(evidence.Task)}")">@auto</span>
-                        }
                     </td>
                     <td class="c-r c-txt c-small c-wrap">
                         @if (evidence.CheckedAt is { } checkedAt)
@@ -80,6 +75,22 @@
                         }
                     </td>
                 </tr>
+                @if (result)
+                {
+                    @* What the check said, in a row of its own under the task: the card is narrow, and a sentence beside the word took six lines. *@
+                    <tr class="c-cap-note" data-testid="@($"capability-{evidence.Task.ToString().ToLowerInvariant()}-result")">
+                        <td colspan="3" class="c-wrap">
+                            @if (reason is not null)
+                            {
+                                <span class="c-sub">@reason</span>
+                            }
+                            @if (auto is not null)
+                            {
+                                <span class="c-sub" data-testid="@($"automatic-{TestName(evidence.Task)}")">@auto</span>
+                            }
+                        </td>
+                    </tr>
+                }
             }
         </tbody>
     </table>;
@@ -111,10 +122,19 @@
         }
     </dl>;
 
-    private RenderFragment CheckMenu => @<text>
+    /// <summary>The line beside "Check…": why it is off, when it is (in the line, so a narrow card does not squeeze it), then what the tags say.</summary>
+    private RenderFragment Summary => @<text>
         @if (CheckOff is { } off)
         {
-            <ActionButton Small="true" Icon="refresh" DisabledReason="@off" TestId="capability-check">Check…</ActionButton>
+            <span class="c-why-off" id="capability-check-why" data-testid="capability-check-why">@off</span><br />
+        }
+        <span data-testid="capability-summary">@CapabilitySummary</span> Not offered = not tagged.
+    </text>;
+
+    private RenderFragment CheckMenu => @<text>
+        @if (CheckOff is not null)
+        {
+            <button type="button" class="c-btn c-btn--sm" disabled aria-describedby="capability-check-why" data-testid="capability-check"><Icon Name="refresh" />Check…</button>
         }
         else
         {

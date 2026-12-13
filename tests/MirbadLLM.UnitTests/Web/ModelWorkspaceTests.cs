@@ -128,7 +128,7 @@ public sealed partial class ModelWorkspaceTests
                 Assert.Equal("Works", cut.Find("[data-testid=capability-vision-state]").TextContent.Trim());
                 Assert.StartsWith("Vision (JPEG)", jpeg.QuerySelector("td")!.TextContent.Trim(), StringComparison.Ordinal);
                 Assert.Equal("Failed", cut.Find("[data-testid=capability-vision-jpeg-state]").TextContent.Trim());
-                Assert.Contains("The runtime rejected JPEG.", jpeg.TextContent, StringComparison.Ordinal);
+                Assert.Contains("The runtime rejected JPEG.", cut.Find("[data-testid=capability-visionjpeg-result]").TextContent, StringComparison.Ordinal); // the row under the task
             }, Wait);
         }
         finally { path.Delete(recursive: true); }

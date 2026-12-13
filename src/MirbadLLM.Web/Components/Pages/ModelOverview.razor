@@ -408,7 +408,7 @@ else
                 RuntimeKind.LlamaCpp or RuntimeKind.Mlx => $"{ModelHeader.RuntimeLabel(_model.Runtime)} models usually start in seconds. ",
                 _ => "",
             };
-            string last = _lastStart is { } took ? $"The last start of this model took {UiFormat.Duration(took)}. " : "No start of this model has been measured yet. ";
+            string last = _lastStart is { } took ? $"The last start of this model took {UiFormat.ElapsedClock(DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch + took)}. " : "No start of this model has been measured yet. ";
             return usual + last + "Live figures appear when it is Ready.";
         }
     }

@@ -1,0 +1,4 @@
+/* The Capabilities table (option C): layout only. A task's result is the row under it, so the two read as one row:
+   no line between them, and the result row is as high as its text. */
+.c-cap-head > td { border-bottom: 0; }
+.c-cap-note > td { height: auto; padding-top: 0; }

@@ -48,7 +48,7 @@ public sealed partial class ModelWorkspaceTests
         string text = cut.Find("[data-testid=overview-starting]").TextContent;
         Assert.Contains("Loading weights and compiling kernels", text, StringComparison.Ordinal);
         Assert.Contains("vLLM usually takes 2–5 min.", text, StringComparison.Ordinal);
-        Assert.Contains($"The last start of this model took {UiFormat.Duration(TimeSpan.FromSeconds(95))}.", text, StringComparison.Ordinal);
+        Assert.Contains("The last start of this model took 1:35.", text, StringComparison.Ordinal);
         Assert.Equal("models/alpha/logs", cut.Find("[data-testid=overview-follow-log]").GetAttribute("href"));
         Assert.Empty(cut.FindAll("[data-testid=overview-kpis]")); // no figure of a model that does not serve yet
         Assert.Empty(cut.FindAll("[data-testid=overview-window]"));
@@ -554,14 +554,14 @@ public sealed partial class ModelWorkspaceTests
             var cut = Overview(ctx);
 
             cut.WaitForAssertion(() => Assert.Equal("Works", cut.Find("[data-testid=capability-chat-state]").TextContent.Trim()), Wait); // the results are read from disk
-            var rows = cut.Find("[data-testid=overview-capabilities]").QuerySelectorAll("tbody tr").Select(r => r.GetAttribute("data-testid")).ToList();
+            var rows = cut.Find("[data-testid=overview-capabilities]").QuerySelectorAll("tbody tr:not(.c-cap-note)").Select(r => r.GetAttribute("data-testid")).ToList();
             Assert.Equal(["capability-chat", "capability-toolcalling", "capability-coding", "capability-vision", "capability-visionjpeg", "capability-embedding", "capability-reranking"], rows);
             Assert.Equal("Works", cut.Find("[data-testid=capability-chat-state]").TextContent.Trim());
             Assert.Equal(ModelCapabilityPanel.When(checkedAt), cut.Find("[data-testid=capability-chat] time").TextContent.Replace('\u00A0', ' ')); // it breaks between day and hour only
             Assert.Empty(cut.FindAll("[data-testid=capability-chat-by]")); // the record does not say who ran it, so the page does not either
-            var embedding = cut.Find("[data-testid=capability-embedding]");
             Assert.Equal("Not offered", cut.Find("[data-testid=capability-embedding-state]").TextContent.Trim());
-            Assert.DoesNotContain("no embeddings route", embedding.TextContent, StringComparison.Ordinal);
+            Assert.Empty(cut.FindAll("[data-testid=capability-embedding-result]")); // and what the old check said is not shown
+            Assert.Equal("The runtime answered.", cut.Find("[data-testid=capability-chat-result]").TextContent.Trim()); // the result, in the row under the task
             Assert.DoesNotContain("Failed", cut.Find("[data-testid=overview-capabilities] tbody").TextContent, StringComparison.Ordinal);
         }
         finally { path.Delete(recursive: true); }
