@@ -13,7 +13,8 @@ Files of the package:
   (new, two layout rules).
 - `src/MirbadLLM.Web/InstallProgress.cs` (new): the steps of an install, read from the placement record.
 - `tests/MirbadLLM.UnitTests/Web/InstallModelTests.cs` (new, 14 tests).
-- One file that is not mine: `src/MirbadLLM.Orchestration/Multinode/MoveService.cs`, two added lines (section 5).
+- One file that is not mine: `src/MirbadLLM.Orchestration/Multinode/MoveService.cs`, four added lines: a property with
+  its comment and one assignment (section 5).
 
 What the page does, as built:
 
@@ -26,6 +27,9 @@ What the page does, as built:
 - **Card 3, "3 · Install".** The plan as four numbered steps, then the same list as progress while the install runs,
   then the result. The page stays after Install is pressed. "Cancel…" is offered while the product can cancel.
 
+The package was finished by a second worker on 13 Dec 2026, after the first was stopped by an account limit: the
+branch took the header and chat packages from `redesign/c-phase2`, the whole suite was run, every state the demo
+reaches was looked at again, and two things changed (decision 3, the failed step; decision 6, Start asks first).
 Checks at the end of the work are in section 4 under "Checks run".
 
 ## 2. What another package may rely on
@@ -86,8 +90,12 @@ A page that wants to show an install elsewhere (the model's Overview) can call t
    opens: a running install shows as Running with the fields locked on its node; a finished one shows its result
    (Installed or Failed with the cause) for as long as the master keeps the finished record, which is in memory, the
    last 64, since the master started. After a master restart the page shows the plan, or "Exists" when the model is
-   placed. A page opened after a failure does not know which step after the downloads failed, because the record
-   keeps no stage history; it then marks those steps "not done" and prints the cause.
+   placed. The record keeps no stage history, so the step that failed is worked out: the downloads when a folder of
+   the failed record is incomplete; with every folder complete, the step the page last saw the open record at, when
+   that was the image or the placement. A page opened after the failure, or one whose last look was still during the
+   downloads, marks the steps after the downloads "not done" and prints the cause. (The first full test run of the
+   second worker failed here once: under load the page's last look was at the downloads, and it marked the download
+   step as failed although both folders were complete. `InstallProgress.Steps` now reads the folders first.)
 4. **"Exists" is found before the click.** The page reads the model registry when it opens, so a recipe whose model
    is already there shows state "Exists" (idle tone) with "Open the model" and "Settings", no Install button and no
    suggested node. It
@@ -95,8 +103,11 @@ A page that wants to show an install elsewhere (the model's Overview) can call t
 5. **Cancel is built.** The product has the call: `MoveService.CancelAsync` works while the record is at
    `downloading` or `stopping-source`. It cancels the install's downloads; it does not stop an image build that
    already runs on the node, and the dialog says so. "Cancel…" opens a `ConfirmDialog`.
-6. **Start calls the lifecycle's existing `StartAsync`.** The page mounts `ModelLifecycle` for the installed model.
-   A refused start shows the lifecycle's own message in the result line (section 5).
+6. **Start… asks first.** The page mounts `ModelLifecycle` for the installed model and its button "Start…" calls
+   `AskStartAsync(id)`, the header package's dialog with the fit check on the node (`changes.md` 2.9). A refusal is a
+   state of that dialog. After every attempt the page writes the result in the card's footer (`install-result`): the
+   lifecycle's own sentence for a refusal, or "<name> is starting. Its page shows the progress." The lifecycle's
+   toast says the same and leaves.
 7. **Buttons that are working stay on.** `ActionButton` already drops a second click while its handler runs. Turning
    "Refresh inventory" or "Check again" off during their own work removed the focused button from the page and sent
    the keyboard to the top bar. When an install starts, the pressed button becomes "Installing…" (off, with the
@@ -130,6 +141,13 @@ A page that wants to show an install elsewhere (the model's Overview) can call t
   operations. The page names what does show it: this page, and Placement in the model's settings.
 - **Tags** read "none in this recipe" for the bundled recipe, which has none.
 - **Stamp** reads "1 bundled recipe": the product has one.
+- **"Not read" shows the notice alone.** The design draws a second, empty block under it ("No requirements to show
+  yet"). The notice already says that nothing was compared, and a region shows one state (KIT rule 10).
+- **With no target chosen, Install's reason is always "Choose a target node first"**, also when no node fits; the
+  design prints "Blocked by the requirements" there. Nothing is chosen, so nothing is blocked yet; card 2 says that
+  no node fits.
+- **Start… on the result opens the fit check** (decision 6). The design's Installed state has "Open the model" and
+  "Settings"; the build has "Start…" and "Open the model", and the link to the settings is in the notice.
 - **Empty states.** "Choose a target node" carries "Use <node>" for nodes that fit and "Open Nodes". With no node
   at all the card says "No node to install on".
 
@@ -156,8 +174,8 @@ as the kit does for every table, with the first column fixed.
 | Choose a target (a node fits) | no | `ThePage_SaysWhatTheRecipeInstalls_…` |
 | Can install, with the Busy note | no | `ATargetThatFits_…` |
 | Installing | no | `Install_StaysOnThePage_…`, `ASecondVisit_…` |
-| Installed, Start | no | `Install_StaysOnThePage_…` |
-| Failed, Retry | no | `AStepThatFails_…` |
+| Installed, Start… and its dialog | no | `Install_StaysOnThePage_…` |
+| Failed, Retry | no | `AStepThatFails_…`, `Steps_FollowTheRecordsStage_…` |
 | Cancel | no | `Cancel_AsksFirst_…` |
 | Exists | no | `AModelThatAlreadyExists_…`, `AModelAddedWhileThePageWasOpen_…` |
 
@@ -165,7 +183,9 @@ For the states the demo cannot reach I also drew the markup that the tests produ
 400, 1366 and 1920 px dark, to look at the layout. That found a long address in the "Engine image" detail that
 pushed the table out of its card; it now wraps. These pictures are not demo states. Four are saved as
 `install-<state>-1366-test-markup.png`: can-install, installing, installed, failed. In them the two scoped rules for
-the table were added by hand, because a test build and the demo build give scoped rules different ids.
+the table were added by hand, because a test build and the demo build give scoped rules different ids. The second
+worker looked at the four pictures and did not draw them again: the Installed one shows the button as "Start",
+which reads "Start…" now.
 
 **Rows of `_src/cov/20-serve.tsv`**
 
@@ -181,7 +201,7 @@ the table were added by hand, because a test build and the demo build give scope
 | 57 error paragraph | met | Three named notices, no exception text: tests `ANodeThatDoesNotAnswer_…`, `AModelThatAlreadyExists_…`, `AModelAddedWhileThePageWasOpen_…`, `AStepThatFails_…`. The offline form: seen. |
 | 58 changing recipe or target re-runs the preview | partly | Target: tests and seen. The age of the check: seen ("Updated 2s ago", in the footer). Changing the recipe: read in the code only (`OnRecipeChangedAsync`), there is one recipe to choose. |
 | 59 "Refresh inventory" | met, differs | Off with a reason without a target and during an install: seen and tests `ThePage_Says…`, `Install_Stays…`. It stays on during a check (section 3). Pressed with the keyboard: seen. |
-| 60 "Install and leave stopped" | met | One primary button; the page stays; steps, then result with "Open the model" and "Start": test `Install_StaysOnThePage_…`. Off-reasons: seen (two of four) and tests. No time per step (section 3). |
+| 60 "Install and leave stopped" | met | One primary button; the page stays; steps, then result with "Open the model" and "Start…" (the fit check, then the start): test `Install_StaysOnThePage_…`. Off-reasons: seen (two of four) and tests. No time per step (section 3). |
 | 61 what the recipe holds | met | Seen; test `ThePage_Says…`. |
 | 62 requirement rows and state words | met | The rows and words are the product's, compared with `PreviewInstallAsync` in tests `ATargetThatFits_…`, `ATargetThatDoesNotFit_…`. Seen: Incompatible, Available, Unsupported, Download required, Insufficient capacity, Checked at start. |
 | 63 "Unavailable" and "Unknown" | met | Test `ANodeThatDoesNotAnswer_…` (both). "Unavailable" for an offline node: seen. A draining node: test `WhenNoNodeFits_…`. |
@@ -205,13 +225,24 @@ the table were added by hand, because a test build and the demo build give scope
 (row 64), 19 met (row 65). "Not verified", whether a running install can be cancelled: it can, while the record is
 at `downloading` or `stopping-source` (`MoveService.CancelAsync`); read in the code, built, test `Cancel_AsksFirst_…`.
 
-**Checks run** (figures in the report of the package)
+**Checks run** (second worker, 13 Dec 2026, on the final code d93f835 unless a line says otherwise)
 
-- `check.py --only models/install --no-others` and `contrast.py` the same way, calm and attention: no problem.
-- `keys.py`: passed.
-- Playwright at 400, 1366 and 1920 px, dark and light, calm and attention, without a target and with two targets: no
-  page wider than its window, no clipped text, no console error.
-- Keyboard at 1366: Tab order through card 1, card 2 and card 3; a target chosen with the arrow keys; "Refresh
+- `dotnet build tests/MirbadLLM.UnitTests`: 0 warnings, 0 errors.
+- `dotnet test tests/MirbadLLM.UnitTests`, the whole project: @@TOTALS@@
+- `check.py --url http://127.0.0.1:8094 --only models/install --no-others`: calm 0 problems (1366: 768 px, 1.00x;
+  1920: 1080 px); attention 0 problems (1366: 830 px, 1.08x). It opens one dialog on the route and presses no state:
+  the page has no tab or switch.
+- `contrast.py` the same way: calm 188 text nodes, attention 242, 0 under the floor.
+- `keys.py`: calm 186 of 186; attention 184 of 184 (on the build before the last commit; its two notes are about
+  the Tune page).
+- Playwright at 400, 1366 and 1920 px, dark and light (on the build before the last commit, which changed nothing
+  these states draw): calm, the page as it opens (No node fits) and with `demo-dgx` chosen (Blocked); attention, as
+  it opens, with `demo-old` (Not read, offline) and with `demo-lab` (Blocked). In all 30 views the page is as wide
+  as its window, has one `h1`, no clipped text and no console error. Looked at next to the design's
+  `install-1366-No-node-fits.png` and `install-1366-Blocked.png`: calm at 1366 dark, 1920 light and 400 light;
+  attention at 1366 dark, 1366 light and 400 dark.
+- Keyboard at 1366 in attention: Tab goes Recipe, Recipe source, Target node, the approval link, Add model, the
+  node links of card 2, Check again, Open Nodes; a target chosen with the arrow key runs the check; "Refresh
   inventory" pressed with Enter keeps the focus.
 
 **Not checked**
@@ -225,13 +256,14 @@ at `downloading` or `stopping-source` (`MoveService.CancelAsync`); read in the c
 
 ## 5. For the lead at integration
 
-1. **`MoveService.cs` (not my file), two added lines.** `MoveDownloadView` gets `public double? BytesPerSecond { get;
-   init; }`, and `ReadDownloadsAsync` fills it from the node's download status. Reason: the page shows the speed the
-   node reports. Nothing else reads it; the move dialog is unchanged.
-2. **Start.** The page calls `ModelLifecycle.StartAsync(id)`. If the Models package has `AskStartAsync(id)` (the fit
-   check in a dialog first), call that in `InstallModel.razor`, method `StartAsync`. A refused start prints the
-   lifecycle's own text, "Couldn't start <name>: <message of the product>"; that sentence is built in
-   `Ui/ModelLifecycle.razor`, not here.
+1. **`MoveService.cs` (not my file), four added lines.** `MoveDownloadView` gets `public double? BytesPerSecond { get;
+   init; }` with its comment, and `ReadDownloadsAsync` fills it from the node's download status
+   (`BytesPerSecond = status?.BytesPerSecond`). Reason: the page shows the speed the node reports, and the view had
+   no field for it. Nothing else reads it; the move dialog and the record on disk are unchanged (the view is built
+   for each read). Checked by the second worker: needed, and right.
+2. **Start.** Done after the header package was merged in: the page calls `ModelLifecycle.AskStartAsync(id)` and
+   listens to `Changed`. A refused start prints the lifecycle's own text, "Couldn't start <name>: …"; that sentence
+   is built in `Ui/ModelLifecycle.razor`, not here. Nothing to do.
 3. **`RecipeTargetReport` in the move dialog** keeps the old list until its caller passes `Kit="UiKit.C"`.
 4. **Nothing is wanted in `c.css`.** The three layout rules are in the two `.razor.css` files (`c-install-why`,
    `c-rtr-detail`, `c-rtr-d`).
