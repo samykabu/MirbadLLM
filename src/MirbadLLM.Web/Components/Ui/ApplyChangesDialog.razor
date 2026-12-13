@@ -10,13 +10,19 @@
    - does not fit: the node's numbers, and the confirm button becomes "Restart anyway";
    - refused (a job, a move, a restore, another model still starting, no answer in time): the cause and the next step.
    It closes only once the restart was accepted. Model settings and Tune, which are not rebuilt, open it too, so it
-   draws option C by itself (the dialog writes c-ui on its own root). *@
+   draws option C by itself (the dialog writes c-ui on its own root).
+   OpenBeforeSaveAsync (Tune, changes.md 4.8) asks once before anything is saved: what changes, then "Save, apply at
+   next restart" or "Save and restart now" (only "Save settings" when the model is not running). The save runs first;
+   a refused save stays in the dialog with nothing changed. Once saved, the dialog is the Apply dialog above. *@
 <CascadingValue Value="UiKit.C" IsFixed="true">
-    <ConfirmDialog @bind-Open="_open" Title="@(_plain ? $"Restart {_name}?" : $"Apply changes to {_name} now?")"
-                   ConfirmLabel="@(_noFit ? "Restart anyway" : "Restart now")" CancelLabel="@(_plain ? "Cancel" : "Later")" Destructive="true"
-                   CloseOnConfirm="false" OnConfirm="RestartAsync" OnCancel="LaterAsync" TestId="@TestId">
+    <ConfirmDialog @bind-Open="_open" Title="@DialogTitle" ConfirmLabel="@ConfirmText" CancelLabel="@(_plain || _save is not null ? "Cancel" : "Later")"
+                   Destructive="@(_save is null || _running)" CloseOnConfirm="false" OnConfirm="ConfirmAsync" OnCancel="LaterAsync" TestId="@TestId">
         <ChildContent>
-            @if (_plain)
+            @if (_save is not null)
+            {
+                <p>Saves the settings @_what ran with@(_changes.Count == 0 ? ". They match what is saved now, so nothing changes." : ":")</p>
+            }
+            else if (_plain)
             {
                 <p>The model stops and starts again with its saved settings.@(_changes.Count > 0 ? " The restart also applies the settings that wait:" : "")</p>
             }
@@ -30,7 +36,7 @@
             @if (_changes.Count > 0)
             {
                 <table class="c-tbl" data-testid="apply-changes">
-                    <thead><tr><th>Setting</th><th class="c-r">Running</th><th class="c-r">Saved</th></tr></thead>
+                    <thead><tr><th>Setting</th><th class="c-r">@(_save is not null && !_running ? "Saved" : "Running")</th><th class="c-r">@(_save is not null ? "After" : "Saved")</th></tr></thead>
                     <tbody>
                         @foreach (var change in _changes)
                         {
@@ -43,7 +49,11 @@
             {
                 <p class="c-small c-muted" data-testid="apply-none">No saved settings are waiting.</p>
             }
-            @if (_restarting)
+            @if (_save is not null && !_running)
+            {
+                <p class="c-small c-muted" data-testid="apply-stopped">@_name is not running: the settings apply the next time it starts. Nothing restarts now.</p>
+            }
+            else if (_restarting)
             {
                 <Callout Tone="Tone.Idle" Icon="state-starting" Announce="true" TestId="apply-progress"
                          Title="@($"Restart sent. Stopping {_name}, then starting it with the saved settings.")">
@@ -70,7 +80,17 @@
                     <span>@fit.Text</span>
                 </div>
             }
-            <p class="c-small c-muted" data-testid="apply-estimate">@_estimate</p>
+            @if (_save is null || _running)
+            {
+                <p class="c-small c-muted" data-testid="apply-estimate">@_estimate</p>
+            }
+            @if (_save is not null && _running)
+            {
+                <p class="c-small c-muted" data-testid="apply-later-note">
+                    "Save, apply at next restart" keeps @_name serving with its current settings until it next restarts. When the node refuses the
+                    restart for memory, this window shows the numbers and offers Restart anyway; the settings are saved by then.
+                </p>
+            }
             @if (_error is { } error && !_restarting)
             {
                 <Callout Tone="@error.Tone" Icon="@(error.Tone == Tone.Busy ? "clock" : null)" Title="@error.Text" Announce="true" TestId="apply-error"
@@ -78,7 +98,11 @@
             }
         </ChildContent>
         <FooterNote>
-            @if (!_plain)
+            @if (_save is not null && _running)
+            {
+                <button type="button" class="c-btn" disabled="@_busy" data-testid="@($"{TestId}-save-only")" @onclick="SaveOnlyAsync">Save, apply at next restart</button>
+            }
+            else if (_save is null && !_plain)
             {
                 <text>Later keeps serving with the old settings; "Restart pending" stays on the model.</text>
             }
@@ -107,6 +131,16 @@
     private string? _nodeId;
     private string? _where;
     private ModelDefinition? _saved;
+
+    // Before a save (OpenBeforeSaveAsync): the save to run first, whether the model runs, what is applied.
+    private Func<Task<Outcome?>>? _save;
+    private bool _running;
+    private string _what = "";
+    private bool _busy;
+
+    private string DialogTitle => _save is not null ? $"Apply {_what} to {_name}?" : _plain ? $"Restart {_name}?" : $"Apply changes to {_name} now?";
+
+    private string ConfirmText => _save is not null ? (_running ? "Save and restart now" : "Save settings") : _noFit ? "Restart anyway" : "Restart now";
 
     // Resolved once (MN-132): a lookup from the scope while the circuit or host is being disposed throws.
     private MirbadLLM.Orchestration.Benchmarking.ModelJobService? _jobs;
@@ -150,6 +184,8 @@
         ArgumentNullException.ThrowIfNull(saved);
         _saved = saved;
         _plain = plain;
+        _save = null;
+        _busy = false;
         _id = saved.Id;
         _name = saved.ServedName;
         _nodeId = saved.Placement?.NodeId;
@@ -172,6 +208,26 @@
             _fit = fit;
             StateHasChanged();
         }
+    }
+
+    /// <summary>
+    /// Asks before anything is saved (changes.md 4.8): <paramref name="merged"/> is what <paramref name="save"/> will
+    /// write, <paramref name="changes"/> what differs from what the model runs (or has saved, when it is not running),
+    /// <paramref name="what"/> names what is applied ("MTP × 2"). <paramref name="save"/> returns null when the settings
+    /// were saved, or the refusal, which stays in the dialog. With <paramref name="running"/> the dialog offers "Save,
+    /// apply at next restart" (OnFinished false) and "Save and restart now" (the restart of <see cref="OpenAsync"/>);
+    /// otherwise one "Save settings" (OnFinished false). Cancel saves nothing and raises nothing.
+    /// </summary>
+    public async Task OpenBeforeSaveAsync(ModelDefinition merged, IReadOnlyList<SettingChange> changes, double ownBudgetGiB, bool running, string what,
+        Func<Task<Outcome?>> save)
+    {
+        ArgumentNullException.ThrowIfNull(save);
+        var opening = OpenAsync(merged, changes, ownBudgetGiB, plain: false);
+        _save = save;
+        _running = running;
+        _what = what;
+        StateHasChanged();
+        await opening;
     }
 
     /// <summary>
@@ -230,6 +286,67 @@
     private string Saved => _plain ? "" : " The settings are saved.";
 
     private Task RestartAsync() => RunRestartAsync(force: _noFit);
+
+    /// <summary>The confirm button: before a save, save first (and restart when the model runs); after it, the restart.</summary>
+    private async Task ConfirmAsync()
+    {
+        if (_save is null)
+        {
+            await RestartAsync();
+            return;
+        }
+
+        if (!await SaveAsync())
+        {
+            return;
+        }
+
+        if (!_running)
+        {
+            _open = false;
+            await OnFinished.InvokeAsync(false);
+            return;
+        }
+
+        await RestartAsync(); // saved: from here on this is the Apply dialog, and a refused restart says the settings are saved
+    }
+
+    /// <summary>"Save, apply at next restart": save, close, and leave the model running as it is.</summary>
+    private async Task SaveOnlyAsync()
+    {
+        if (await SaveAsync())
+        {
+            _open = false;
+            await OnFinished.InvokeAsync(false);
+        }
+    }
+
+    /// <summary>Runs the save once; true when it went through. A refusal stays in the dialog and nothing changed.</summary>
+    private async Task<bool> SaveAsync()
+    {
+        if (_save is not { } save || _busy)
+        {
+            return false;
+        }
+
+        _busy = true;
+        _error = null;
+        try
+        {
+            if (await save() is { } refused)
+            {
+                _error = new Refused(refused.Tone, refused.Text);
+                return false;
+            }
+
+            _save = null;
+            return true;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
 
     /// <summary>
     /// Recreates the container. Closes the dialog and raises <see cref="OnFinished"/> only once the node accepted
@@ -313,5 +430,15 @@
     private static RenderFragment OpenLink(Refused error) =>
         @<ActionButton Small="true" Href="@error.Href" TestId="apply-error-open">@error.HrefLabel</ActionButton>;
 
-    private Task LaterAsync() => OnFinished.InvokeAsync(false);
+    /// <summary>Later (the settings are saved and wait) raises OnFinished; Cancel before a save saved nothing and raises nothing.</summary>
+    private Task LaterAsync()
+    {
+        if (_save is not null)
+        {
+            _save = null;
+            return Task.CompletedTask;
+        }
+
+        return OnFinished.InvokeAsync(false);
+    }
 }

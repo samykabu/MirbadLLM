@@ -20,6 +20,7 @@ public sealed class ObjectLinksTests
         Assert.Equal("models/qwen/benchmark", ObjectLinks.ModelBenchmark("qwen"));
         Assert.Equal("models/qwen/tune", ObjectLinks.ModelTune("qwen"));
         Assert.Equal("models/qwen/tune", ObjectLinks.ModelJob("qwen", tuning: true));
+        Assert.Equal("models/qwen/tune?run=r%201", ObjectLinks.TuningRun("qwen", "r 1"));
         Assert.Equal("models/qwen/benchmark", ObjectLinks.ModelJob("qwen", tuning: false));
     }
 

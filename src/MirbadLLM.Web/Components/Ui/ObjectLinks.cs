@@ -33,6 +33,9 @@ public static class ObjectLinks
     /// <summary>A model's Tune page.</summary>
     public static string ModelTune(string id) => $"models/{Escape(id)}/tune";
 
+    /// <summary>One tuning run of a model: its Tune page with that run in Result.</summary>
+    public static string TuningRun(string modelId, string runId) => $"{ModelTune(modelId)}?run={Escape(runId)}";
+
     /// <summary>The page that shows a benchmark or tuning job running on a model: Tune for tuning, else Benchmark.</summary>
     public static string ModelJob(string id, bool tuning) => tuning ? ModelTune(id) : ModelBenchmark(id);
 

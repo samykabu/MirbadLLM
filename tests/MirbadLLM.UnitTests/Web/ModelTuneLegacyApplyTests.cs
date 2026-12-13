@@ -11,6 +11,7 @@ using MirbadLLM.UnitTests.Benchmarking.Fakes;
 using MirbadLLM.UnitTests.Web.Fakes;
 using MirbadLLM.Web;
 using MirbadLLM.Web.Components.Pages;
+using MirbadLLM.Web.Components.Ui;
 using FakeModelRegistry = MirbadLLM.UnitTests.Orchestration.Fakes.FakeModelRegistry;
 
 namespace MirbadLLM.UnitTests.Web;
@@ -80,6 +81,7 @@ public sealed class ModelTuneLegacyApplyTests : IDisposable
         ctx.Services.AddSingleton(jobs);
         ctx.Services.AddSingleton(store);
         ctx.Services.AddSingleton<IMemoryProbe>(new FakeMemoryProbe(new MemorySnapshot(121, 30)));
+        ctx.Services.AddSingleton<Toasts>();
         if (restartWait is { } wait)
         {
             ctx.Services.AddSingleton(new ApplyRestartOptions(wait));
@@ -91,9 +93,12 @@ public sealed class ModelTuneLegacyApplyTests : IDisposable
     private static IRenderedComponent<ModelTune> RenderReady(BunitContext ctx)
     {
         var cut = ctx.Render<ModelTune>(p => p.Add(x => x.Id, ModelId));
-        cut.WaitForState(() => cut.FindAll("[data-testid=tune-winner]").Count > 0, TimeSpan.FromSeconds(5));
+        cut.WaitForState(() => cut.FindAll("[data-testid=tune-winner]").Count > 0 && cut.FindAll("[data-testid=tune-runs][aria-busy]").Count == 0, TimeSpan.FromSeconds(10));
         return cut;
     }
+
+    /// <summary>Every candidate on one page of the Result and Scores and notes parts (the winner is the eighth).</summary>
+    private static void AllRows(IRenderedComponent<ModelTune> cut) => cut.ChangeAt("[data-testid=tune-results-pager-size]", "25");
 
     private static void OpenApplyDialog(IRenderedComponent<ModelTune> cut)
     {
@@ -143,6 +148,9 @@ public sealed class ModelTuneLegacyApplyTests : IDisposable
         Assert.Contains("--speculative-config", note, StringComparison.Ordinal);
         Assert.Contains("measured MTP × 3", note, StringComparison.Ordinal);
         Assert.Contains("not MTP × 2", note, StringComparison.Ordinal);
+        cut.ClickAt("[data-testid=tune-parts-tab-notes]");
+        AllRows(cut);
+        cut.WaitForElement("[data-testid=candidate-effective-7]", TimeSpan.FromSeconds(5));
         Assert.Equal("MTP × 3 · graphs PIECEWISE · seqs 32 · batched 16,384 · KV fp8", cut.Find("[data-testid=candidate-effective-7]").TextContent);
     }
 
@@ -154,23 +162,28 @@ public sealed class ModelTuneLegacyApplyTests : IDisposable
         var cut = RenderReady(ctx);
 
         OpenApplyDialog(cut);
-        var saved = (await setup.Registry.GetAsync(ModelId, Xunit.TestContext.Current.CancellationToken))!;
-        Assert.Equal(32, saved.MaxNumSeqs);
-        Assert.Equal(16_384, saved.MaxNumBatchedTokens);
-        Assert.Equal("PIECEWISE", saved.CudaGraphMode);
-        Assert.Equal(3, saved.Speculative!.NumSpeculativeTokens);
+        // Nothing is saved while the dialog asks (changes.md 4.8).
+        Assert.Equal(FakeCluster.Hash(SavedBefore(setup.Run)),
+            FakeCluster.Hash((await setup.Registry.GetAsync(ModelId, Xunit.TestContext.Current.CancellationToken))!));
+        Assert.Equal("Save and restart now", cut.Find("[data-testid=apply-dialog-confirm]").TextContent.Trim());
 
         cut.ClickAt("[data-testid=apply-dialog-confirm]");
+        AllRows(cut);
 
         cut.WaitForAssertion(() =>
         {
             Assert.Equal("false", cut.Find("[data-testid=apply-dialog]").GetAttribute("data-open"));
-            Assert.Contains("restarting", cut.Find("[data-testid=tune-info]").TextContent, StringComparison.Ordinal);
+            Assert.Contains(ctx.Services.GetRequiredService<Toasts>().Entries, t => t.Outcome.Text.Contains("restarting", StringComparison.Ordinal));
             // Applied means applied: no second "Apply best" for the settings that now run.
             Assert.Contains("Already the model's current settings", cut.Find("[data-testid=tune-winner]").TextContent, StringComparison.Ordinal);
             Assert.Empty(cut.FindAll("[data-testid=apply-best]"));
             Assert.NotNull(cut.Find("[data-testid=candidate-current-7]"));
         }, TimeSpan.FromSeconds(5));
+        var saved = (await setup.Registry.GetAsync(ModelId, Xunit.TestContext.Current.CancellationToken))!;
+        Assert.Equal(32, saved.MaxNumSeqs);
+        Assert.Equal(16_384, saved.MaxNumBatchedTokens);
+        Assert.Equal("PIECEWISE", saved.CudaGraphMode);
+        Assert.Equal(3, saved.Speculative!.NumSpeculativeTokens);
         Assert.Equal([(ModelId, false)], setup.Cluster.Restarts);
         Assert.Equal(32, setup.Cluster.CurrentDefinition(ModelId)!.MaxNumSeqs);
         Assert.Empty(cut.FindAll("[data-testid=apply-error]"));
@@ -282,17 +295,21 @@ public sealed class ModelTuneLegacyApplyTests : IDisposable
     }
 
     [Fact]
-    public void SaveFailure_IsShownOnThePage_AndNoDialogOpens()
+    public async Task SaveFailure_StaysInTheDialog_InPlainWords_AndNothingRestarts()
     {
         var setup = MakeContext();
         using var ctx = setup.Ctx;
         setup.Registry.UpsertThrows = new IOException("Disk full");
         var cut = RenderReady(ctx);
+        OpenApplyDialog(cut);
 
-        cut.ClickAt("[data-testid=apply-best]");
+        cut.ClickAt("[data-testid=apply-dialog-confirm]");
 
-        cut.WaitForAssertion(() => Assert.Contains("Disk full", cut.Find("[data-testid=tune-error]").TextContent, StringComparison.Ordinal), TimeSpan.FromSeconds(5));
-        Assert.Equal("false", cut.Find("[data-testid=apply-dialog]").GetAttribute("data-open"));
+        cut.WaitForAssertion(() => Assert.Contains("could not be saved", cut.Find("[data-testid=apply-error]").TextContent, StringComparison.Ordinal), TimeSpan.FromSeconds(5));
+        Assert.DoesNotContain("Disk full", cut.Find("[data-testid=apply-error]").TextContent, StringComparison.Ordinal);
+        Assert.Equal("true", cut.Find("[data-testid=apply-dialog]").GetAttribute("data-open"));
+        Assert.Equal(FakeCluster.Hash(SavedBefore(setup.Run)),
+            FakeCluster.Hash((await setup.Registry.GetAsync(ModelId, Xunit.TestContext.Current.CancellationToken))!));
         Assert.Empty(setup.Cluster.Restarts);
     }
 }
