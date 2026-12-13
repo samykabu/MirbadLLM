@@ -38,12 +38,12 @@ Height (KIT rule 1), measured by `check.py` and by screenshot:
 
 | Screen | 1366 x 768, calm | 1366 x 768, attention (the pause banner is on) | 1920 x 1080 | 400 |
 | --- | --- | --- | --- | --- |
-| `model` (`/models/fake-coder/overview`) | @@CALM@@ | 840 px, 1.09x | 1080 px, 1.00x | 2,784 px, one column |
+| `model` (`/models/fake-coder/overview`) | 787 px, 1.02x | 840 px, 1.09x | 1080 px, 1.00x | 2,784 px, one column |
 | `model-failed` (`/models/fake-vision/overview`) | the model does not exist in the calm fleet: "No model called", 768 px | 788 px, 1.03x | 1080 px, 1.00x | 2,115 px, one column |
 
 The first row of the usual form keeps one height (394 px at least) in every state, so the page does not jump when a
 model becomes Ready. Inside the page two cards scroll when their content is longer than the row: Capabilities (by
-315 px when three results with their sentences are in; section 3, item 7) and Configuration (not in the demo).
+350 px when three results with their sentences are in; section 3, item 7) and Configuration (not in the demo).
 
 ## 2. What another package may call or rely on
 
@@ -149,8 +149,10 @@ Differences from the design, each with its reason:
 6. Capability results are the product's own sentences ("The runtime returned a valid response to the task
    probe."), not the design's two words. So a result is a row of its own under its task, across the card, and the
    date breaks between day and hour. "by hand" is shown only for a check run from the open page, "auto n/m" only
-   where the automatic check's result is the one shown: the stored record does not say who ran a check.
-7. With three results in, the Capabilities card at 1366 shows two or three tasks and scrolls inside (315 px). At
+   where the automatic check's result is the one shown: the stored record does not say who ran a check. A task
+   the model is not tagged for reads "Works" when a check of it passed (seen: Embedding of fake-coder after the
+   automatic check); it never reads "Failed".
+7. With three results in, the Capabilities card at 1366 shows two or three tasks and scrolls inside (350 px). At
    1920 all seven rows are in view. The design's seven lines hold only with two-word results.
 8. A result that no longer counts (the model does not run, or runs with other settings) says so in plain words:
    "The last result is not counted: the model is not running, or its running settings were not read." and "The last
@@ -262,12 +264,14 @@ Findings:
 
 Checks run on the last build:
 
-- `check.py --only models/fake-coder/overview,models/fake-vision/overview --no-others`: calm @@CHECKCALM@@;
-  attention @@CHECKATT@@.
+- `check.py --only models/fake-coder/overview,models/fake-vision/overview --no-others`: calm 0 problems (1366: 787 px and 768 px; 1920: 1.00x);
+  attention 0 problems (1366: 840 px and 788 px; 1920: 1.00x).
 - `contrast.py`, same routes: 0 under the floor in both fleets (442 text nodes calm, 690 attention).
 - `keys.py`: 186 of 186 calm, 184 of 184 attention.
 - Settings (`/models/fake-coder`, not rebuilt): Move and Unplace open in the old look, as before. Seen at 1366
   dark.
+- `dotnet build tests/MirbadLLM.UnitTests`: 0 warnings, 0 errors. The whole of `dotnet test
+  tests/MirbadLLM.UnitTests`: 6,311 tests, 0 failed, 6,298 passed, 13 skipped (12 min).
 
 ## 5. What the lead must do when integrating
 
