@@ -335,7 +335,7 @@
             </NoteContent>
             <Actions>
                 <ActionButton Small="true" IconOnly="true" Icon="refresh" Label="Read the jobs again" OnClick="ReadAgainAsync" TestId="runner-jobs-refresh" />
-                <ActionButton Small="true" Href="jobs" TestId="runner-all-jobs">All jobs</ActionButton>
+                <ActionButton Small="true" Href="@ObjectLinks.AllJobs" TestId="runner-all-jobs">All jobs</ActionButton>
             </Actions>
             <ChildContent>
                 <div role="status" aria-live="polite" class="c-stack c-grow c-jr-jobsbody" data-testid="runner-jobs-body">
@@ -343,7 +343,7 @@
                         <Empty>
                             <EmptyState Icon="clock" Title="No job runs, waits or needs you" TestId="runner-jobs-empty">
                                 <ChildContent>A queued job appears here until it ends. Finished jobs are on the Evidence Board.</ChildContent>
-                                <Actions><ActionButton Small="true" Href="jobs">All jobs</ActionButton></Actions>
+                                <Actions><ActionButton Small="true" Href="@ObjectLinks.AllJobs">All jobs</ActionButton></Actions>
                             </EmptyState>
                         </Empty>
                         <Error>
@@ -966,7 +966,7 @@
     }
 
     private static (string Word, Tone Tone, string Icon) JobWord(JobGroup group) => group.Stale
-        ? ("Interrupted", Tone.Busy, "warning")
+        ? ("Interrupted", Tone.Failed, "state-failed")
         : group.Job!.Evaluation switch
         {
             "Queued" => ("Queued", Tone.Idle, "clock"),
@@ -974,7 +974,7 @@
             "Completed" => ("Completed", Tone.Ready, "state-ready"),
             "Partial" => ("Partial", Tone.Busy, "warning"),
             "Cancelled" => ("Cancelled", Tone.Idle, "state-stopped"),
-            "Interrupted" => ("Interrupted", Tone.Busy, "warning"),
+            "Interrupted" => ("Interrupted", Tone.Failed, "state-failed"),
             "Failed" => ("Failed", Tone.Failed, "state-failed"),
             var other => (other, Tone.Idle, "info"),
         };
@@ -993,8 +993,9 @@
     };
 
     private static (string Word, Tone Tone, string Icon) RestorationWord(JobGroup group, bool recovering) =>
-        recovering ? ("Needs recovery", Tone.Failed, "state-failed")
-        : group.Stale && group.Job!.Restoration is "Pending" or "Restoring" ? ("Not verified", Tone.Busy, "warning")
+        // An interrupted job's restoration reads Not verified, as on its job page (changes.md 4.24), even while it counts as needing recovery.
+        group.Stale && group.Job!.Restoration is "Pending" or "Restoring" ? ("Not verified", Tone.Busy, "warning")
+        : recovering ? ("Needs recovery", Tone.Failed, "state-failed")
         : Restoration(group.Job!.Restoration);
 
     private static string? RestorationNote(JobGroup group, bool recovering)

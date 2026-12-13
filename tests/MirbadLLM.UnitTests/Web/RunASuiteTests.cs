@@ -254,6 +254,26 @@ public sealed class RunASuiteTests : IDisposable
     }
 
     [Fact]
+    public async Task An_interrupted_job_that_needs_recovery_reads_Not_verified_as_on_its_job_page()
+    {
+        using var ctx = Page(Alpha);
+        var plan = new ScenarioPlan([Guid.NewGuid()], ["alpha"], [4096], 1, false);
+        // Saved Running with restoration Pending, and no runner: the job lost its runner part way.
+        var lost = new ScenarioJob(Guid.NewGuid(), plan, [], DateTimeOffset.UtcNow.AddHours(-1), "Running", "Pending", "node-a", SuiteName: "Lost suite");
+        await _store.SaveScenarioJobAsync(lost);
+        string key = lost.Id.ToString("N");
+
+        var page = ctx.Render<BenchmarkJobs>();
+        page.WaitForAssertion(() => Assert.NotNull(page.Find($"[data-testid=runner-job-{key}]")));
+
+        Assert.Equal("Not verified", page.Find($"[data-testid=runner-job-restoration-{key}]").TextContent.Trim());
+        var state = page.Find($"[data-testid=runner-job-state-{key}]");
+        Assert.Equal("Interrupted", state.TextContent.Trim());
+        Assert.Contains("c-st--failed", state.ClassName, StringComparison.Ordinal); // the job page's tone (JobWords)
+        Assert.NotEmpty(page.FindAll($"[data-testid=runner-job-recover-{key}]"));
+    }
+
+    [Fact]
     public async Task No_current_job_is_an_empty_state_that_leads_to_all_jobs()
     {
         using var ctx = Page(Alpha);
@@ -261,8 +281,8 @@ public sealed class RunASuiteTests : IDisposable
         await _store.SaveScenarioJobAsync(new ScenarioJob(Guid.NewGuid(), plan, [], DateTimeOffset.UtcNow, "Completed", "Verified", "node-a"));
         var page = ctx.Render<BenchmarkJobs>();
         page.WaitForAssertion(() => Assert.NotNull(page.Find("[data-testid=runner-jobs-empty]")));
-        Assert.Equal("jobs", page.Find("[data-testid=runner-jobs-empty] a").GetAttribute("href"));
-        Assert.Equal("jobs", page.Find("[data-testid=runner-all-jobs]").GetAttribute("href"));
+        Assert.Equal("jobs#all", page.Find("[data-testid=runner-jobs-empty] a").GetAttribute("href"));
+        Assert.Equal("jobs#all", page.Find("[data-testid=runner-all-jobs]").GetAttribute("href"));
     }
 
     [Fact]

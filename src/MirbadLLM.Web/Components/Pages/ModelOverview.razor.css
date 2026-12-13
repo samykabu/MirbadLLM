@@ -37,3 +37,6 @@
     .c-mo ::deep .c-mo-log { flex: 0 0 auto; min-height: 0; max-height: 320px; }
     .c-mo ::deep .c-mo-kv3 { grid-template-columns: max-content minmax(0, 1fr); }
 }
+
+/* Last benchmark: in the narrow card of a model on two nodes the column names wrap, so the table fits without a sideways scroll. */
+.c-mo ::deep .c-mo-bench th { white-space: normal; }

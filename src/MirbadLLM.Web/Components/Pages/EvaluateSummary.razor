@@ -432,7 +432,7 @@
     /// <summary>A job's state word in the area's vocabulary; a job saved as queued or running with no live runner was interrupted.</summary>
     private (string Word, Tone Tone, string Icon) JobWord(ScenarioJob job) =>
         !Jobs.IsScenarioPlanRunning(job.Id) && job.Evaluation is "Queued" or "Running"
-            ? ("Interrupted", Tone.Busy, "warning")
+            ? ("Interrupted", Tone.Failed, "state-failed")
             : job.Evaluation switch
             {
                 "Queued" => ("Queued", Tone.Idle, "clock"),
@@ -440,7 +440,7 @@
                 "Completed" => ("Completed", Tone.Ready, "state-ready"),
                 "Partial" => ("Partial", Tone.Busy, "warning"),
                 "Cancelled" => ("Cancelled", Tone.Idle, "state-stopped"),
-                "Interrupted" => ("Interrupted", Tone.Busy, "warning"),
+                "Interrupted" => ("Interrupted", Tone.Failed, "state-failed"),
                 "Failed" => ("Failed", Tone.Failed, "state-failed"),
                 var other => (other, Tone.Idle, "info"),
             };

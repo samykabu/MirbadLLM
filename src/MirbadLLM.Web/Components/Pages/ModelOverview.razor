@@ -190,7 +190,7 @@ else
                     @if (_lastRun is { Result: { } result } run)
                     {
                         var labels = BenchmarkCells.Labels(result.Embeddings is not null);
-                        <table class="c-tbl c-tbl--nw">
+                        <table class="c-tbl c-mo-bench">
                             <thead><tr><th>Run</th><th class="c-r">@labels.N1</th><th class="c-r">@labels.N16</th><th class="c-r c-p2">@labels.P95</th><th class="c-r">@labels.Check</th><th class="c-p2">Noise</th></tr></thead>
                             <tbody>
                                 <tr data-testid="overview-benchmark-summary">
