@@ -11,8 +11,28 @@
     overflow-wrap: anywhere;
 }
 
+/* Room for the line under a state ("on request · idle stop 30 min") without a second line. */
 .c-ml-state {
-    min-width: 9rem;
+    min-width: 12.5rem;
+}
+
+/* A phone shows Model, State and Actions. The name takes the room that is left, and an action's reason goes above
+   its button, so the row never grows wider than its card. */
+@media (max-width: 760px) {
+    .c-ml-state {
+        min-width: 0;
+        width: 9rem;
+    }
+
+    .c-ml-t td.c-act {
+        white-space: normal;
+    }
+
+    .c-ml-t td.c-act .c-btns,
+    .c-ml-t td.c-act ::deep .c-off-pair {
+        flex-wrap: wrap;
+        justify-content: flex-end;
+    }
 }
 
 /* The KV cache meter sits on the figure's line. */

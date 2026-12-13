@@ -28,7 +28,7 @@
             }
             else
             {
-                <span data-testid="models-count">@Plural(_rows.Count, "model")@(_nodeRows.Count > 0 ? $" · {Plural(_nodeRows.Count, "node")}" : "") · </span>
+                <span data-testid="models-count">@(_listNotRead ? "model list not read" : Plural(_rows.Count, "model"))@(_nodeRows.Count > 0 ? $" · {Plural(_nodeRows.Count, "node")}" : "") · </span>
                 <LiveStamp At="_loadedAt" TestId="models-updated" />
             }
         </Stamp>
@@ -37,9 +37,9 @@
             {
                 int unanswered = names.Count(v => !v.Targets.Any(t => t.Eligible) && !v.StartsFirst);
                 <div class="c-seg" role="group" aria-label="View" data-testid="models-view">
-                    <button type="button" aria-pressed="@(NamesView ? "false" : "true")" data-testid="models-view-models" @onclick="@(() => ShowView(null))">Models · @(_rows?.Count ?? 0)</button>
+                    <button type="button" aria-pressed="@(NamesView ? "false" : "true")" data-testid="models-view-models" @onclick="@(() => ShowView(null))">Models@(_listNotRead ? "" : $" · {_rows?.Count ?? 0}")</button>
                     <button type="button" aria-pressed="@(NamesView ? "true" : "false")" data-testid="models-view-names" @onclick="@(() => ShowView(NamesKey))">
-                        Stable names · @names.Count
+                        Stable names · @(_namesNotRead ? "not read" : names.Count)
                         @if (unanswered > 0)
                         {
                             <span class="c-st c-st--failed" data-testid="models-view-names-503"><Icon Name="state-failed" />@unanswered get 503</span>
@@ -56,17 +56,17 @@
     </PageHeader>
 
     <Kpis Label="Model state, whole fleet" TestId="models-kpis">
-        @if (_rows is null)
+        @if (_rows is null || _listNotRead)
         {
+            @* No figure is printed for a list that was not read: a zero would read as "no model". *@
             @foreach (string label in new[] { "Ready", "Starting", "Failed", "Stopped", "Generation", "Free for a new model" })
             {
-                <StatTile Label="@label" Value="…" Detail="reading" TestId="@($"models-kpi-loading-{label.Split(' ')[0].ToLowerInvariant()}")" />
+                <StatTile Label="@label" Value="@(_rows is null ? "…" : UiFormat.Missing)" Detail="@(_rows is null ? "reading" : "not read")" TestId="@($"models-kpi-loading-{label.Split(' ')[0].ToLowerInvariant()}")" />
             }
         }
         else
         {
             var counts = _counts;
-            bool known = counts.Unknown == 0 || counts.Total > counts.Unknown;
             <StatTile Label="Ready" Value="@(_notRead ? UiFormat.Missing : UiFormat.Whole(counts.Ready))" Unit="@($"of {UiFormat.Whole(counts.Total)}")"
                       Tone="@(counts.Ready > 0 ? Tone.Ready : Tone.Idle)" Detail="@(_notRead ? "state not read" : "answering on /v1 now")" TestId="models-kpi-ready" />
             <StatTile Label="Starting" Value="@(_notRead ? UiFormat.Missing : UiFormat.Whole(counts.Starting))" Tone="@(counts.Starting > 0 ? Tone.Busy : Tone.Idle)"
@@ -75,7 +75,7 @@
                       Detail="@FailedDetail" TestId="models-kpi-failed" />
             <StatTile Label="Stopped" Value="@(_notRead ? UiFormat.Missing : UiFormat.Whole(counts.Stopped))" Detail="@StoppedDetail" TestId="models-kpi-stopped" />
             <StatTile Label="Generation" Value="@UiFormat.Number(_generation)" Unit="tok/s" Accent="true" Detail="@GenerationDetail" TestId="models-kpi-generation" />
-            <StatTile Label="Free for a new model" Value="@UiFormat.Decimal1(_free?.GiB)" Unit="GiB" Detail="@(_free is { } free ? $"largest: {free.Where}, after its reserve" : "no node has sent a memory reading")" TestId="models-kpi-free" />
+            <StatTile Label="Free for a new model" Value="@UiFormat.Decimal1(_free?.GiB)" Unit="GiB" Detail="@(_free is { } free ? $"on {free.Where}, after its reserve" : "no node sent a memory reading")" TestId="models-kpi-free" />
         }
     </Kpis>
 
@@ -128,7 +128,7 @@
         else
         {
             var shown = Shown;
-            var status = _rows is null ? RegionStatus.Loading : _rows.Count == 0 ? RegionStatus.Empty : shown.Count == 0 ? RegionStatus.NoMatch : RegionStatus.Ready;
+            var status = _rows is null ? RegionStatus.Loading : _listNotRead ? RegionStatus.Error : _rows.Count == 0 ? RegionStatus.Empty : shown.Count == 0 ? RegionStatus.NoMatch : RegionStatus.Ready;
             var groupSizes = GroupList.Select(g => shown.Count(r => GroupOf(r) == g.Group)).Where(n => n > 0).ToList();
             var starts = PageStarts(groupSizes, _size ?? 25);
             int page = Math.Clamp(_page, 1, starts.Count);
@@ -148,6 +148,15 @@
                                 </Actions>
                             </EmptyState>
                         </Empty>
+                        <Error>
+                            <Callout Title="The model list was not read" Icon="wifi-off" TestId="models-list-error">
+                                <ChildContent>The saved models could not be read, so none is listed here. Nothing about them changed, and a model that runs keeps serving.</ChildContent>
+                                <Actions>
+                                    <ResultLine Outcome="_readAgain" TestId="models-list-read-again-result" />
+                                    <ActionButton Small="true" Icon="refresh" OnClick="ReadAgainAsync" TestId="models-list-read-again">Read again</ActionButton>
+                                </Actions>
+                            </Callout>
+                        </Error>
                         <NoMatch>
                             <EmptyState Title="No model matches" NoMatch="true" TestId="models-filter-empty">
                                 <ChildContent>@NoMatchText</ChildContent>
@@ -258,6 +267,8 @@
     private bool _startOnRequestForAll;
     private bool _multiNode;
     private bool _notRead;
+    private bool _listNotRead;
+    private bool _namesNotRead;
     private DateTimeOffset? _lastReadAt;
     private Outcome? _readAgain;
     private double? _generation;
@@ -388,7 +399,7 @@
 
     private string StartingDetail => Named(ModelState.Starting, r => r.Status?.Since is { } since ? $" · {UiFormat.ElapsedClock(since, _now)} elapsed" : "");
 
-    private string FailedDetail => Named(ModelState.Failed, r => r.Definition.Placement?.NodeId is { Length: > 0 } node ? $" on {NodeOf(node)?.Name ?? node}" : "");
+    private string FailedDetail => Named(ModelState.Failed, r => r.Definition.Placement?.NodeId is { Length: > 0 } node ? $" on {node}" : "");
 
     private string StoppedDetail
     {
@@ -430,6 +441,7 @@
         RegionStatus.Loading => "Models, loading",
         RegionStatus.Empty => "No models",
         RegionStatus.NoMatch => "No model matches",
+        RegionStatus.Error => "Models, list not read",
         _ => "Models",
     };
 
@@ -549,7 +561,7 @@
     private async Task ReadAgainAsync()
     {
         await LoadAsync();
-        if (_notRead)
+        if (_notRead || _listNotRead)
         {
             _readAgain = Outcome.Fail("Still not read.");
         }
@@ -565,10 +577,13 @@
         try
         {
             _names = await StableNamesCard.ReadAsync(Services, _cts?.Token ?? CancellationToken.None);
+            _namesNotRead = false;
         }
         catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
         {
-            // Not read: the switch keeps its last count, and the card says that the names were not read.
+            // Not read: the switch stays (so the view can be opened) and says so; the card says that the names were not read.
+            _names ??= [];
+            _namesNotRead = true;
         }
     }
 
@@ -579,7 +594,9 @@
         _loadedAt = snapshot.At;
         _notRead = snapshot.StatusesNotRead;
         _lastReadAt = snapshot.LastStatusesAt;
-        if (!_notRead)
+        // The list is null when its read threw (the registry is there, and this page always asks for it).
+        _listNotRead = snapshot.Models is null && Services.GetService<IModelRegistry>() is not null;
+        if (!_notRead && !_listNotRead)
         {
             _readAgain = null;
         }
@@ -619,7 +636,8 @@
                 ? ModelProgress.Assess(_history.GetModel(d.Id, ModelProgress.Window), _now)
                 : null;
             rows.Add(new Row(d, status, tokS, running.FirstOrDefault(j => j.ModelId == d.Id)?.Kind, progress, recovery?.CrashRestartOf(d.Id),
-                _notRead ? snapshot.LastStatuses?.GetValueOrDefault(d.Id)?.State : null));
+                // The last good reading; a model that reading did not list was shown as Stopped then, so it is said so now.
+                _notRead && snapshot.LastStatuses is { } last ? last.GetValueOrDefault(d.Id)?.State ?? ModelState.Stopped : null));
         }
 
         _rows = rows;
@@ -661,13 +679,13 @@
         foreach (var node in reading.Rows.Where(n => n.IsServing && !n.Draining && n.Memory is not null))
         {
             var memory = node.Memory!;
-            (double GiB, string Where) free = (Math.Max(0, memory.HostAvailableGiB - node.ReserveGiB), node.Name);
+            (double GiB, string Where) free = (Math.Max(0, memory.HostAvailableGiB - node.ReserveGiB), node.Id);
             if (memory.Model == MemoryModel.Discrete && memory.Gpus.Count > 0)
             {
                 var record = reading.Records.GetValueOrDefault(node.Id);
                 free = memory.Gpus
                     .Select(g => (GiB: (g.FreeGiB ?? (g.TotalGiB is { } total && g.UsedGiB is { } used ? total - used : 0)) - (record?.GpuReserveGiB.GetValueOrDefault(g.Uuid) ?? 0),
-                        Where: $"{node.Name} GPU {g.Index.ToString(CultureInfo.InvariantCulture)}"))
+                        Where: $"{node.Id} GPU {g.Index.ToString(CultureInfo.InvariantCulture)}"))
                     .Select(g => (Math.Max(0, g.GiB), g.Where))
                     .MaxBy(g => g.Item1);
             }
@@ -685,7 +703,7 @@
     private List<NodeFilter.Option> BuildNodeOptions(IReadOnlyList<ModelDefinition> definitions)
     {
         var counts = definitions.GroupBy(KeyOf, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
-        var options = _nodeRows.Select(n => new NodeFilter.Option(n.Id, n.Name, counts.GetValueOrDefault(n.Id))).ToList();
+        var options = _nodeRows.Select(n => new NodeFilter.Option(n.Id, n.Id, counts.GetValueOrDefault(n.Id))).ToList();
         options.AddRange(counts.Keys
             .Where(k => k != UnplacedKey && _nodeRows.All(n => n.Id != k))
             .Order(StringComparer.Ordinal)
@@ -764,7 +782,7 @@
         bool sameId = string.Equals(d.Id, d.ServedName, StringComparison.Ordinal);
         <tr @key="d.Id" class="@(state == ModelState.Failed ? "c-bad" : null)" data-state="@(state?.ToString().ToLowerInvariant() ?? "unknown")" data-testid="@($"models-row-{d.Id}")">
             <td>
-                <a class="c-name" href="@ObjectLinks.Model(d.Id)" data-testid="@($"models-link-{d.Id}")"><span class="c-dot8" style="@($"background:{_colors.GetValueOrDefault(d.Id)}")" aria-hidden="true"></span> @foreach (string part in NameParts(d.ServedName)) {@part<wbr />}</a>
+                <a class="c-name" href="@ObjectLinks.Model(d.Id)" data-testid="@($"models-link-{d.Id}")"><span class="c-dot8" style="@($"background:{_colors.GetValueOrDefault(d.Id)}")" aria-hidden="true"></span>@(" ")@foreach (string part in NameParts(d.ServedName)) {@part<wbr />}</a>
                 @if (!sameId || d.Tags.Count > 0)
                 {
                     <span class="c-sub c-ml-wrap">
@@ -784,7 +802,7 @@
                 {
                     @if (node is not null)
                     {
-                        <a href="@ObjectLinks.Node(nodeId)">@node.Name</a>
+                        <a href="@ObjectLinks.Node(nodeId)">@nodeId</a>
                     }
                     else
                     {

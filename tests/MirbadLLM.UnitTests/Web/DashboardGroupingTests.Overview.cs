@@ -182,7 +182,7 @@ public sealed partial class DashboardGroupingTests
 
             var qwen = cut.Find("[data-testid=models-node-qwen]");
             Assert.Equal("nodes/dgx", qwen.QuerySelector("a")!.GetAttribute("href"));
-            Assert.Equal("DGX Spark", qwen.QuerySelector("a")!.TextContent);
+            Assert.Equal("dgx", qwen.QuerySelector("a")!.TextContent); // by its id, as on the model's page (changes 2.27); it was the display name
             Assert.Contains("GPUs 0, 1", cut.Find("[data-testid=models-node-coder]").TextContent, StringComparison.Ordinal);
             Assert.Contains("GPU 1", cut.Find("[data-testid=models-node-small]").TextContent, StringComparison.Ordinal);
             Assert.Contains("llama.cpp", cut.Find("[data-testid=models-row-coder]").TextContent, StringComparison.Ordinal);
@@ -209,7 +209,7 @@ public sealed partial class DashboardGroupingTests
             // Option C: a segmented control, one pressed button; each choice says how many models it holds.
             Assert.Equal("Node", cut.Find("[data-testid=models-node-filter][role=group]").GetAttribute("aria-label"));
             Assert.Equal("true", cut.Find("[data-testid=models-node-filter-pc]").GetAttribute("aria-pressed"));
-            Assert.Equal("Office PC · 2", cut.Find("[data-testid=models-node-filter-pc]").TextContent.Trim());
+            Assert.Equal("pc · 2", cut.Find("[data-testid=models-node-filter-pc]").TextContent.Trim());
             Assert.Equal("Showing 2 of 5", cut.Find("[data-testid=models-showing]").TextContent.Trim());
 
             cut.ClickAt("[data-testid=models-node-filter-all]");

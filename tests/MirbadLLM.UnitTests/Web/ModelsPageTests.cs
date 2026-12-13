@@ -411,7 +411,7 @@ public sealed class ModelsPageTests
     {
         var runtime = new FakeModelRuntime();
         runtime.SetStatus(new ModelStatus("alpha", ModelState.Ready));
-        using var ctx = Context(runtime, models: [MakeModel("alpha"), MakeModel("beta")]);
+        await using var ctx = Context(runtime, models: [MakeModel("alpha"), MakeModel("beta")]);
         ctx.Services.AddScoped<LiveDataService>();
         var cut = ctx.Render<Models>();
         Assert.Equal("ready", cut.Find("[data-testid=models-row-alpha]").GetAttribute("data-state"));
@@ -444,6 +444,48 @@ public sealed class ModelsPageTests
         cut.ClickAt("[data-testid=models-read-again]");
         Assert.Equal("ready", cut.Find("[data-testid=models-row-alpha]").GetAttribute("data-state"));
         Assert.Empty(cut.FindAll("[data-testid=models-not-read]"));
+    }
+
+    [Fact]
+    public void WhenTheModelListWasNotRead_TheCardSaysSo_NeverNoModelsYet_AndReadAgainBringsItBack()
+    {
+        var registry = new FailingRegistry(new FakeModelRegistry([MakeModel("alpha")])) { Failure = new IOException("C:\\secret\\models.json is locked") };
+        using var ctx = Context(new FakeModelRuntime());
+        ctx.Services.AddSingleton<IModelRegistry>(registry); // the last registration wins
+
+        var cut = ctx.Render<Models>();
+
+        // An unread list is not an empty fleet: no "No models yet", no zero in a tile, no exception text.
+        Assert.Contains("The model list was not read", Text(cut, "models-list-error"), StringComparison.Ordinal);
+        Assert.Empty(cut.FindAll("[data-testid=models-empty]"));
+        Assert.Empty(cut.FindAll("[data-testid=models-table]"));
+        Assert.Equal("—", Text(cut, "models-kpi-loading-ready-value"));
+        Assert.Equal("not read", Text(cut, "models-kpi-loading-ready-detail"));
+        Assert.StartsWith("model list not read", Text(cut, "models-count"), StringComparison.Ordinal);
+        Assert.DoesNotContain("secret", cut.Markup, StringComparison.Ordinal);
+
+        cut.ClickAt("[data-testid=models-list-read-again]");
+        Assert.Equal("Still not read.", Text(cut, "models-list-read-again-result"));
+
+        registry.Failure = null;
+        cut.ClickAt("[data-testid=models-list-read-again]");
+        Assert.NotNull(cut.Find("[data-testid=models-row-alpha]"));
+        Assert.Empty(cut.FindAll("[data-testid=models-list-error]"));
+        Assert.Equal("0", Text(cut, "models-kpi-ready-value"));
+    }
+
+    private sealed class FailingRegistry(IModelRegistry inner) : IModelRegistry
+    {
+        public Exception? Failure { get; set; }
+
+        public Task<IReadOnlyList<ModelDefinition>> ListAsync(CancellationToken ct = default) =>
+            Failure is { } failure ? Task.FromException<IReadOnlyList<ModelDefinition>>(failure) : inner.ListAsync(ct);
+
+        public Task<ModelDefinition?> GetAsync(string id, CancellationToken ct = default) => inner.GetAsync(id, ct);
+
+        public Task UpsertAsync(ModelDefinition model, CancellationToken ct = default) => inner.UpsertAsync(model, ct);
+
+        public Task<bool> DeleteAsync(string id, CancellationToken ct = default) => inner.DeleteAsync(id, ct);
     }
 
     [Fact]

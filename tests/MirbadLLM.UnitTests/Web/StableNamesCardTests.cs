@@ -94,9 +94,13 @@ public sealed class StableNamesCardTests : IDisposable
         // Option C: one card with the names as a table; a name that answers 503 reads as failed, in words and colour.
         Assert.NotNull(cut.Find("section.c-card[data-testid=stable-names] table.c-tbl[data-testid=stable-names-table]"));
         Assert.Contains("c-bad-t", cut.Find("[data-testid=stable-name-answers-cold]").ClassName, StringComparison.Ordinal);
-        Assert.Null(cut.Find("[data-testid=stable-name-answers-home]").ClassName);
+        Assert.Null(cut.Find("[data-testid=stable-name-answers-home]").GetAttribute("class"));
         Assert.Equal(["Edit home", "Delete home"], cut.FindAll("[data-testid=stable-name-row-home] button").Select(b => b.GetAttribute("aria-label")));
         Assert.All(cut.FindAll("[data-testid=stable-name-row-home] button"), b => Assert.Equal("dialog", b.GetAttribute("aria-haspopup")));
+        // A phone hides the Mode and Models columns (c-p2), so the name's own cell says both there.
+        Assert.Equal("Failover · 1. qwen-a Stopped, 2. qwen-b Ready, 3. qwen-c Ready", Text(cut, "stable-name-phone-home"));
+        Assert.Equal("Balance · round robin · 1. qwen-a Stopped", Text(cut, "stable-name-phone-cold"));
+        Assert.NotNull(cut.Find("[data-testid=stable-name-add]")); // with names, Add is the card's header action
     }
 
     [Fact]
@@ -126,6 +130,7 @@ public sealed class StableNamesCardTests : IDisposable
         Assert.Contains("No stable name yet", Text(cut, "stable-names-empty"), StringComparison.Ordinal);
         Assert.Contains("for example home, then change the model behind it here", Text(cut, "stable-names-empty"), StringComparison.Ordinal);
         Assert.Empty(cut.FindAll("[data-testid=stable-names-table]"));
+        Assert.Empty(cut.FindAll("[data-testid=stable-name-add]")); // one "Add stable name" in the empty card, not two
         cut.Find("[data-testid=stable-names-empty-add]").Click();
         Assert.Equal("true", cut.Find("[data-testid=stable-name-dialog]").GetAttribute("data-open"));
     }
@@ -134,7 +139,7 @@ public sealed class StableNamesCardTests : IDisposable
     public void Add_TakesAName_ModelsInTheChosenOrder_AndSavesAudited()
     {
         var cut = Render();
-        cut.Find("[data-testid=stable-name-add]").Click();
+        cut.Find("[data-testid=stable-names-empty-add]").Click();
         Assert.Equal("true", cut.Find("[data-testid=stable-name-dialog]").GetAttribute("data-open"));
         Assert.True(cut.Find("[data-testid=stable-name-dialog-confirm]").HasAttribute("disabled")); // no name, no model yet
         Assert.Equal("Give it a name", Text(cut, "stable-name-dialog-why")); // the button that is off says what turns it on
@@ -308,6 +313,26 @@ public sealed class StableNamesCardTests : IDisposable
         var without = plain.Render<Models>();
         Assert.NotNull(without.Find("[data-testid=models-table]"));
         Assert.Empty(without.FindAll("[data-testid=models-view]"));
+    }
+
+    [Fact]
+    public void TheModelsPage_WhenTheNamesWereNotReadOnOpening_StillOffersTheView_AndSaysNotRead()
+    {
+        _store.Write([new StableName { Name = "home", Models = ["b"] }]);
+        _ctx.Services.AddSingleton<IModelRuntime>(new FakeModelRuntime());
+        _resolver.ListFailure = new InvalidOperationException("secret-host:8443 refused the connection");
+
+        var cut = _ctx.Render<Models>();
+
+        // Without the switch nobody could reach the card that says what happened and offers "Read again".
+        cut.WaitForAssertion(() => Assert.Equal("Stable names · not read", cut.Find("[data-testid=models-view-names]").TextContent.Trim()));
+        cut.Find("[data-testid=models-view-names]").Click();
+        Assert.Contains("The stable names were not read", cut.Find("[data-testid=stable-names-error]").TextContent, StringComparison.Ordinal);
+        Assert.DoesNotContain("secret-host", cut.Markup, StringComparison.Ordinal);
+
+        _resolver.ListFailure = null;
+        cut.Find("[data-testid=stable-names-read-again]").Click();
+        Assert.Contains("qwen-b: first Ready", cut.Find("[data-testid=stable-name-answers-home]").TextContent, StringComparison.Ordinal);
     }
 
     [Fact]

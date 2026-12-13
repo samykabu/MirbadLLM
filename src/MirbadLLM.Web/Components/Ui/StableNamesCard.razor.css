@@ -43,3 +43,15 @@
     width: 28px;
     vertical-align: middle;
 }
+
+/* The mode and the models under the name, on a phone only (its two columns are hidden there). */
+.c-sn-phone {
+    display: none;
+}
+
+@media (max-width: 760px) {
+    .c-sn-phone {
+        display: block;
+        white-space: normal;
+    }
+}

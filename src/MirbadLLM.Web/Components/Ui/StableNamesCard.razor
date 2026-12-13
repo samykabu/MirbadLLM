@@ -9,10 +9,8 @@
 
 @if (_settings is not null)
 {
-    <Card Span="12" Title="Stable names" Note="One model name for your clients. You choose here which model answers it." Table="@(Status == RegionStatus.Ready)" TestId="stable-names">
-        <Actions>
-            <ActionButton Small="true" Icon="plus" OnClick="OpenAdd" TestId="stable-name-add" aria-haspopup="dialog">Add stable name</ActionButton>
-        </Actions>
+    <Card Span="12" Title="Stable names" Note="One model name for your clients. You choose here which model answers it." Table="@(Status == RegionStatus.Ready)"
+          Actions="@(Status == RegionStatus.Empty ? null : AddAction)" TestId="stable-names">
         <ChildContent>
             <Region Status="Status" TestId="stable-names-region">
                 <Empty>
@@ -45,7 +43,11 @@
                                 string name = view.Name.Name;
                                 bool answers = view.Targets.Any(t => t.Eligible);
                                 <tr @key="name" data-testid="@($"stable-name-row-{name}")">
-                                    <td><code class="c-name">@name</code></td>
+                                    <td>
+                                        <code class="c-name">@name</code>
+                                        @* A phone drops the Mode and Models columns; a name has no page of its own, so they are said here. *@
+                                        <span class="c-sub c-sn-phone" data-testid="@($"stable-name-phone-{name}")">@ModeText(view.Name) · @string.Join(", ", view.Targets.Select((t, i) => $"{i + 1}. {t.Label} {t.StateWord}"))</span>
+                                    </td>
                                     <td class="c-p2" data-testid="@($"stable-name-mode-{name}")">@ModeText(view.Name)</td>
                                     <td class="c-p2 c-wrap">
                                         <ol class="c-sn-models" data-testid="@($"stable-name-models-{name}")">
@@ -213,6 +215,9 @@
 
     private bool _deleteOpen;
     private string? _deleteTarget;
+
+    // With no name yet the empty state carries the one "Add stable name"; the header's would be a second.
+    private RenderFragment AddAction => @<ActionButton Small="true" Icon="plus" OnClick="OpenAdd" TestId="stable-name-add" aria-haspopup="dialog">Add stable name</ActionButton>;
 
     private RegionStatus Status => _notRead ? RegionStatus.Error : _views.Count == 0 ? RegionStatus.Empty : RegionStatus.Ready;
 
