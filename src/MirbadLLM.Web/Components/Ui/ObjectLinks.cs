@@ -51,6 +51,12 @@ public static class ObjectLinks
     /// <summary>A job's recovery section on its Evidence Board (changes.md 4.15): the job's address with <c>#recover</c>.</summary>
     public static string JobRecover(Guid id) => Job(id) + "#recover";
 
+    /// <summary>Every job, finished ones included: the "All jobs" tab of the Evidence Board (changes.md 4.16).</summary>
+    public const string AllJobs = "jobs#all";
+
+    /// <summary>The Evaluate Summary (changes.md 4.28).</summary>
+    public const string EvaluateSummary = "evaluate";
+
     /// <summary>The saved runs of one model.</summary>
     public static string SavedRuns(string modelId) => $"benchmark-history/{Escape(modelId)}";
 

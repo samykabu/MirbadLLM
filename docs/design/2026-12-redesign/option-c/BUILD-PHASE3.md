@@ -4,7 +4,7 @@ Branch `redesign/c-phase3`, cut from `redesign/option-c` at c1cf8d2, pull reques
 `BUILD-PHASE0.md`, `BUILD-PHASE1.md` and `BUILD-PHASE2.md` first; this phase follows their style decision, uses
 their parts, sits inside phase 1's frame and keeps phase 2's model header on Benchmark and Tune.
 
-Status: wave 1 running. Section 1 is kept current by the lead.
+Status: wave 1 merged (demo, bench, runner); wave 2 running (evidence, tune, summary). Section 1 is kept current by the lead.
 
 ## 1. Plan and where it stands
 
@@ -24,12 +24,12 @@ Evidence Board on the demo's jobs, Tune on wave 1's dialogs, and the Summary on 
 | Package | Wave | Port | State | Owner of | Notes |
 |---|---|---|---|---|---|
 | Spine | 0 | 8095 | done | this file, `tools/ui-check/*`, `wwwroot/c.css`, `wwwroot/js/shell.js`, `Layout/*` (except the Summary entry, below), the shared parts of `Components/Ui/` (BUILD-PHASE0 section 2), `phase3/coverage.md` | this file |
-| demo | 1 | 8092 | running | `deploy/demo/*`, `tools/ui-check/preview.sh` and `.ps1`, `tools/ui-check/README.md` (its demo part), `tests/.../Deploy/DeployArtifactsTests*.cs` (demo tests) | `phase3/demo.md` |
-| bench | 1 | 8093 | running | `Pages/ModelBenchmark.razor` and `.css`, `Ui/StartJobDialog.razor`, `Ui/JobProgressPanel.razor`, `Ui/BenchmarkResultView.razor`, `Ui/BenchmarkCompare.razor`, `Ui/AlmanacSubmit.razor`, `Ui/AlmanacWithdrawal.razor`, `Ui/ColumnHelp.razor`, `Ui/BarList.razor`, their tests | `phase3/bench.md` |
-| runner | 1 | 8094 | running | `Pages/BenchmarkJobs.razor` and `.css`, its tests | `phase3/runner.md` |
-| evidence | 2 | 8092 | waiting | `Pages/JobResults.razor` and `.css` (the job, the failed job, All jobs), `Ui/EvidenceBoard.razor`, `Ui/SuiteBaselineResults.razor`, `Ui/ScenarioShare.razor`, `Ui/TrialReviewSummary.razor`, `Ui/ScenarioExecutions.razor`, the re-run of part of a job, their tests | `phase3/evidence.md` |
-| tune | 2 | 8093 | waiting | `Pages/ModelTune.razor` and `.css`, the tuning parts it alone uses, the option C form of `Ui/ApplyChangesDialog.razor` it needs, their tests | `phase3/tune.md` |
-| summary | 2 | 8094 | waiting | the new Summary page (`/evaluate`), its entry in `Layout/NavMap.cs` and the Evaluate goal's link, their tests | `phase3/summary.md` |
+| demo | 1 | 8092 | merged (d0ce217) | `deploy/demo/*`, `tools/ui-check/preview.sh` and `.ps1`, `tools/ui-check/README.md` (its demo part), `tests/.../Deploy/DeployArtifactsTests*.cs` (demo tests) | `phase3/demo.md` |
+| bench | 1 | 8093 | merged (44c3368) | `Pages/ModelBenchmark.razor` and `.css`, `Ui/StartJobDialog.razor`, `Ui/JobProgressPanel.razor`, `Ui/BenchmarkResultView.razor`, `Ui/BenchmarkCompare.razor`, `Ui/AlmanacSubmit.razor`, `Ui/AlmanacWithdrawal.razor`, `Ui/ColumnHelp.razor`, `Ui/BarList.razor`, their tests | `phase3/bench.md` |
+| runner | 1 | 8094 | merged (9d2b9d5) | `Pages/BenchmarkJobs.razor` and `.css`, its tests | `phase3/runner.md` |
+| evidence | 2 | 8092 | running | `Pages/JobResults.razor` and `.css` (the job, the failed job, All jobs), `Ui/EvidenceBoard.razor`, `Ui/SuiteBaselineResults.razor`, `Ui/ScenarioShare.razor`, `Ui/TrialReviewSummary.razor`, `Ui/ScenarioExecutions.razor`, the re-run of part of a job, their tests | `phase3/evidence.md` |
+| tune | 2 | 8093 | running | `Pages/ModelTune.razor` and `.css`, the tuning parts it alone uses, the option C form of `Ui/ApplyChangesDialog.razor` it needs, their tests | `phase3/tune.md` |
+| summary | 2 | 8094 | running | the new Summary page (`/evaluate`), its entry in `Layout/NavMap.cs` and the Evaluate goal's link, their tests | `phase3/summary.md` |
 
 Shared files a package may touch, each change small and listed in its notes: `Ui/ObjectLinks.cs` (a new address,
 with a test), `Ui/ModelHeader.razor` (bench and tune: the tab's state words), `Ui/ApplyChangesDialog.razor` (tune).
@@ -37,7 +37,13 @@ Phase 4's pages (Saved runs, Results library, Scenarios, Reviews, Publishing) ke
 part they share (`BenchmarkResultView`, `AlmanacSubmit`, `AlmanacWithdrawal`) draws option C only inside `CPage` or
 `CScope`, as BUILD-PHASE0 section 2 says.
 
-History: the lead session of 13 Dec 2026 wrote this plan.
+History: the lead session of 13 Dec 2026 wrote this plan and ran both waves.
+
+Integration after wave 1 (lead): `/models/fake-coder/benchmark` and `/benchmark-jobs` moved to `rebuilt`; `c.css`
+gives a failed or running step its mark when the step is a link (the runner's stepper); `ObjectLinks.AllJobs` and
+`ObjectLinks.EvaluateSummary` added for wave 2. Hand-over from the runner to the evidence package (`runner.md`): the
+job page does not yet show the scenario's base prompt, the note of a Failed, Cancelled or Partial execution, and the
+per-field Match / Mismatch list of a trial, so the runner keeps them behind "Execution records" until it does.
 
 ## 2. Routes
 
@@ -60,15 +66,21 @@ lifecycle dialogs, `ObjectLinks`, shared files).
    `CScope` (4.6, 4.23); on Saved runs (not rebuilt) they look and act as today until phase 4. The evidence
    package's share dialog uses them.
 3. **Job addresses.** A job opens with `ObjectLinks.Job(id)`; a tab of the job is `#<tab>` (BUILD-PHASE2: a link
-   to `#name` opens the tab `tab-<name>`). The evidence package names its tab ids in its notes; the runner, the
-   Summary and Activity link to them (Recover opens the job at its recovery section, 4.15).
+   to `#name` opens the tab `tab-<name>`). Fixed by the lead after wave 1: the tabs are `trials`, `compare`,
+   `outputs`, `baseline`, `all` and, on a failed job, `failed`; the "What to do next" card of a job that needs
+   recovery has the id `recover` (`ObjectLinks.JobRecover(id)`, used by the runner); every job is
+   `ObjectLinks.AllJobs` (`jobs#all`). The Summary is `ObjectLinks.EvaluateSummary` (`evaluate`).
 4. **Job history has one home** (4.16): the "All jobs" tab of the Evidence Board (evidence). The runner lists
    current jobs only (runner). The runner stops drawing `ScenarioExecutions` only for what the job page shows;
    the evidence package moves the rest to the job page.
 5. **One count of jobs.** Running jobs and jobs that need recovery come from `FleetStatus` / `JobRecoveryWatch`;
    the top bar, Activity and the Summary agree (build-phase3 item 3).
-6. **Demo states (demo).** The words and what each shows are in `phase3/demo.md` section 2, with the job ids, so
-   the other packages and the UI check can name them.
+6. **Demo states (demo).** The words and what each shows are in `phase3/demo.md` section 2. `jobs` (with the calm
+   fleet or `attention`) adds four finished jobs with fixed ids: Completed `00000000000000000000000000d3b001`,
+   Failed `…d3b002`, Baseline only `…d3b003`, Cancelled `…d3b004` (address `/jobs?job=<id>`), two saved benchmark
+   runs and a failed one on `fake-coder`, and a finished tuning run on `fake-coder` (no winner: the fake runtime
+   makes no tool calls). `running` keeps a tuning run of `fake-coder` going. `attention` keeps its job that needs
+   recovery, `…d3a001`.
 
 ## 4. Decisions
 
