@@ -133,7 +133,7 @@ the owner's preview on 8090 stayed up until the end.
 | `shellwidth.py --routes all --widths 400,1366,1920 --no-stress` | calm | 35 routes, none wider than its window |
 | `oldpages.py --root .page`, the phase 1 build (the owner's preview) against the final tree, both in `attention` | 11 pages nobody rebuilt | `/jobs`, `/benchmarks`, `/services`, `/nodes/demo-dgx`: same structure and styles. `/nodes`, `/backup`, `/access`: differences only where the two fleets' data differ (a model that had become Ready in the older fleet, a backup figure). Add model: one dialog is option C's Apply dialog. Model settings, Benchmark, Tune: the new header and its dialogs, the body as it was |
 | The repointed links, by the lead's Playwright script | `attention`, calm | Fix opens `…/overview#fix` with the card in view; "Move or unplace" opens the Placement tab of the failed model from the Models row menu, on a fresh load and from the header menu on the same page; on fake-coder the Placement card is in view and Move… opens the dialog; no console error |
-| CI on the pull request | CI_FINAL | CI_RESULT |
+| CI on the pull request (#82) | 4b68806 (all code, notes and screenshots; the only later commit changes this line) | Build and test on Linux and on Windows, Deploy artifacts (lint), Changed files: success. macOS and the deploy job are skipped by the workflow |
 
 `check.py`, `contrast.py` and `keys.py` were run twice: on the tree as merged, where `check.py` found the one
 problem that led to the change in it (section 1), and again on previews built from the final code, which is the
