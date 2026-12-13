@@ -6,7 +6,52 @@
 @* Confirms a benchmark or tuning run. States what pauses (503) for its duration: the whole /v1 API (a global window,
    the single DGX), or only the models on the job's node (a node-scoped window, D83/D101; decided as the job will be),
    and first samples the GPU of the model's node for a few seconds (MN-124): other GPU work (ComfyUI, Ollama, LM Studio)
-   cannot be paused by MirbadLLM, so a busy GPU is named before the user decides to run anyway. *@
+   cannot be paused by MirbadLLM, so a busy GPU is named before the user decides to run anyway.
+   Inside a rebuilt page (CPage) it draws option C (changes.md 4.2, 4.3): the paused node, the models that answer 503
+   there and the nodes that keep serving; the GPU check names the node and its Services link opens that node. With
+   Action, a refused start is reported in the dialog and the dialog stays open. *@
+@if (Kit == UiKit.C)
+{
+<ConfirmDialog @bind-Open="_open" Title="@Title" ConfirmLabel="@(_reading is { Busy: true } ? $"{ConfirmLabel} anyway" : ConfirmLabel)"
+               ConfirmDisabled="_checking" ConfirmDisabledReason="@($"{ConfirmLabel} turns on when the check ends.")"
+               Action="@(Action ?? ConfirmCAsync)" OnCancel="CancelCheck" TestId="@TestId" Wide="true">
+    <ChildContent>
+        @ChildContent
+        <Callout Tone="Tone.Busy" Icon="pause" Title="@PauseTitle" TestId="@($"{TestId}-maintenance")">
+            @(_pause is null ? "Reading what pauses…" : $"{_pause.Clients} {_pause.Rest}".TrimEnd())
+        </Callout>
+        @if (_checking)
+        {
+            <div class="c-fitcheck c-warn" role="status" data-testid="@($"{TestId}-gpu-checking")">
+                <Icon Name="state-starting" Class="icon--spin" /><span><b>Checking that the GPU of @NodeName is idle (5 seconds)…</b></span>
+            </div>
+        }
+        else if (_reading is { Busy: true } busy)
+        {
+            <Callout Tone="Tone.Busy" Icon="warning" Announce="true" Title="@($"Other GPU work is active on {NodeName}")" TestId="@($"{TestId}-gpu-busy")">
+                <ChildContent>
+                    The GPU is @UiFormat.Number(busy.AveragePercent)% busy with work outside MirbadLLM (ComfyUI, Ollama or LM Studio, for
+                    example). Results will be marked noisy. Stop that work on the Services page of @NodeName first, or run anyway.
+                </ChildContent>
+                <Actions>
+                    <ActionButton Small="true" Href="@(_node is null ? "services" : ObjectLinks.NodeServices(_node))" TestId="@($"{TestId}-gpu-services")">Services of @NodeName</ActionButton>
+                </Actions>
+            </Callout>
+        }
+        else if (_reading is { AveragePercent: { } idle })
+        {
+            <div class="c-fitcheck c-ok" data-testid="@($"{TestId}-gpu-idle")"><Icon Name="state-ready" /><span><b>GPU idle:</b> @UiFormat.Number(idle)% over 5 seconds on @NodeName.</span></div>
+        }
+        else if (_reading is not null)
+        {
+            <div class="c-fitcheck c-warn" data-testid="@($"{TestId}-gpu-unknown")"><Icon Name="info" /><span>No GPU telemetry on @NodeName, so the idle check was skipped.</span></div>
+        }
+    </ChildContent>
+    <FooterNote>A refused start is reported in this window and it stays open.</FooterNote>
+</ConfirmDialog>
+}
+else
+{
 <ConfirmDialog @bind-Open="_open" Title="@Title" ConfirmLabel="@ConfirmLabel" ConfirmDisabled="_checking"
                OnConfirm="ConfirmAsync" OnCancel="CancelCheck" TestId="@TestId">
     @ChildContent
@@ -49,6 +94,7 @@
         <p class="muted" data-testid="@($"{TestId}-gpu-unknown")">No GPU telemetry on this host, so the idle check was skipped.</p>
     }
 </ConfirmDialog>
+}
 
 @code {
     private bool _open;
@@ -56,6 +102,11 @@
     private GpuIdleReading? _reading;
     private CancellationTokenSource? _checkCts;
     private string? _scopedNode;
+    private string? _node;
+    private JobPause? _pause;
+
+    [CascadingParameter]
+    public UiKit Kit { get; set; }
 
     /// <summary>The model the job runs on: its node is the one sampled and, with node-scoped windows, the one paused.</summary>
     [Parameter]
@@ -77,11 +128,27 @@
     [Parameter]
     public EventCallback OnConfirm { get; set; }
 
+    /// <summary>
+    /// Option C: the start, returning null when it went through (the dialog closes) or the refusal in plain words (the
+    /// dialog stays open and shows it). Without it, <see cref="OnConfirm"/> runs and the dialog closes.
+    /// </summary>
+    [Parameter]
+    public Func<Task<Outcome?>>? Action { get; set; }
+
     [Parameter]
     public string TestId { get; set; } = "start-job-dialog";
 
     /// <summary>The last idle reading (null until a check completed).</summary>
     public GpuIdleReading? Reading => _reading;
+
+    /// <summary>What the job pauses, once read (option C).</summary>
+    public JobPause? Pause => _pause;
+
+    private string NodeName => _node ?? "this host";
+
+    private string PauseTitle => _pause is null ? "Pauses the API" : _pause.Global || _pause.NodeId is null
+        ? $"Pauses the API for every model for {Estimate}"
+        : $"Pauses {_pause.NodeId} for {Estimate}";
 
     public void Show()
     {
@@ -100,10 +167,19 @@
     {
         try
         {
-            _scopedNode = await ScopedNodeAsync(ct);
-            if (_scopedNode is not null)
+            if (Kit == UiKit.C && ModelId is not null)
             {
+                _pause = await JobPause.ReadAsync(Services, ModelId, null, ct);
+                _node = await NodeOfAsync(ct);
                 await InvokeAsync(StateHasChanged); // the pause text before the 5 s GPU sample ends
+            }
+            else
+            {
+                _scopedNode = await ScopedNodeAsync(ct);
+                if (_scopedNode is not null)
+                {
+                    await InvokeAsync(StateHasChanged); // the pause text before the 5 s GPU sample ends
+                }
             }
 
             var reading = await Jobs.SampleGpuIdleAsync(ModelId, ct);
@@ -116,6 +192,11 @@
             // Dialog closed.
         }
     }
+
+    /// <summary>The node the job holds and the GPU check samples: the model's placement, else the bootstrap node.</summary>
+    private async Task<string?> NodeOfAsync(CancellationToken ct) =>
+        ModelId is not null && Services.GetService<IModelRegistry>() is { } registry && await registry.GetAsync(ModelId, ct) is { } model
+            ? Jobs.NodeOf(model) : null;
 
     /// <summary>The model's node when a job starting now opens a node-scoped window (the job decides the same way); else null.</summary>
     private async Task<string?> ScopedNodeAsync(CancellationToken ct)
@@ -136,6 +217,12 @@
     }
 
     private Task ConfirmAsync() => OnConfirm.InvokeAsync();
+
+    private async Task<Outcome?> ConfirmCAsync()
+    {
+        await OnConfirm.InvokeAsync();
+        return null;
+    }
 
     public void Dispose()
     {
