@@ -1,12 +1,38 @@
 @namespace MirbadLLM.Web.Components.ModelEditor
 @using MirbadLLM.Orchestration.Multinode
-
-@if (Preview is { } result)
+@* What a recipe needs on a node, as the product computes it (MoveService.CompareRecipe): its rows and its state
+   words. With Kit="UiKit.C" it is option C's table, a state word with an icon per row, and a row that blocks is
+   marked; the page around it prints the verdict and the counts (Blocking, Notes). Without it (the move dialog) it
+   keeps the list it always drew, also when the page around that dialog is rebuilt. *@
+@if (Preview is { } result && Kit == UiKit.C)
+{
+    <table class="c-tbl" data-testid="recipe-target-report">
+        <thead><tr><th>Requirement</th><th>State on @result.NodeId</th><th class="c-rtr-detail">Detail</th></tr></thead>
+        <tbody>
+            @foreach (var item in result.Requirements)
+            {
+                var look = Look(item);
+                <tr class="@(item.Blocks ? "c-bad" : null)" data-testid="@($"requirement-{item.Item}")" data-blocks="@(item.Blocks ? "true" : "false")">
+                    <td>@item.Item</td>
+                    <td><StateBadge Text="@item.State" Tone="@look.Tone" Icon="@look.Icon" /></td>
+                    <td class="c-txt c-small c-rtr-d">
+                        @Detail(item)
+                        @if (IsNote(item))
+                        {
+                            <span class="c-sub">A note: it does not block the install.</span>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+else if (Preview is { } classic)
 {
     <div class="field" data-testid="recipe-target-report" aria-live="polite">
-        <strong>Requirements on @result.NodeId</strong>
+        <strong>Requirements on @classic.NodeId</strong>
         <ul>
-            @foreach (var item in result.Requirements)
+            @foreach (var item in classic.Requirements)
             {
                 <li><strong>@item.Item · @item.State</strong> — @item.Detail</li>
             }
@@ -15,5 +41,41 @@
 }
 
 @code {
+    /// <summary>The look. The caller says it; it is not taken from the page around, so an old dialog keeps the old list.</summary>
+    [Parameter] public UiKit Kit { get; set; }
+
     [Parameter] public RecipePreview? Preview { get; set; }
+
+    /// <summary>Option C: the recipe, so a checkpoint row can print its size and a short revision.</summary>
+    [Parameter] public InstallRecipe? Recipe { get; set; }
+
+    /// <summary>The rows that stop an install.</summary>
+    public static int Blocking(RecipePreview preview) => preview.Requirements.Count(item => item.Blocks);
+
+    /// <summary>The rows worth reading that do not stop an install (Serving memory "Busy", storage "Unknown").</summary>
+    public static IEnumerable<RecipeRequirement> Notes(RecipePreview preview) => preview.Requirements.Where(IsNote);
+
+    /// <summary>True when the node's inventory was not compared: the product answers with one row, "Target" or "Inventory".</summary>
+    public static bool NotRead(RecipePreview preview) =>
+        preview.Requirements is [{ Item: "Target" or "Inventory", Blocks: true }];
+
+    private static bool IsNote(RecipeRequirement item) => !item.Blocks && item.State is "Busy" or "Unknown";
+
+    // The product's state words (MoveService.CompareRecipe). A word this list does not know reads as work to do.
+    private static (Tone Tone, string Icon) Look(RecipeRequirement item) => item switch
+    {
+        { Blocks: true } => (Tone.Failed, "state-failed"),
+        { State: "Compatible" or "Available" or "Downloaded" } => (Tone.Ready, "state-ready"),
+        { State: "Busy" or "Unknown" } => (Tone.Busy, "warning"),
+        { State: "Checked at start" } => (Tone.Idle, "info"),
+        { State: "Download required" or "Incomplete" } => (Tone.Busy, "download"),
+        _ => (Tone.Busy, "clock"),
+    };
+
+    // A checkpoint row: the product's detail is "repo @ 40 hex digits", which no column can break. The recipe gives
+    // the same facts, so the row prints the repo, the first seven digits and the size.
+    private string Detail(RecipeRequirement item) =>
+        Recipe?.Model.Sources.FirstOrDefault(s => s.Folder == item.Item) is { Revision: { Length: > 7 } revision } source
+            ? $"{source.RepoId} @ {revision[..7]}" + (Recipe.DownloadBytes.TryGetValue(item.Item, out long bytes) ? $" · {UiFormat.Bytes(bytes)}" : "")
+            : item.Detail;
 }

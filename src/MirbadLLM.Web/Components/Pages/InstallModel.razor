@@ -1,81 +1,936 @@
 @page "/models/install"
 @rendermode InteractiveServer
+@attribute [RebuiltPage]
+@implements IAsyncDisposable
 @using MirbadLLM.Orchestration.Multinode
 @using MirbadLLM.Web.Components.ModelEditor
 @inject MoveService Moves
 @inject INodeRegistry Nodes
+@inject IModelRegistry Models
 @inject IServiceProvider Services
-@inject NavigationManager Nav
+@* Install from recipe (redesign changes.md 2.32 to 2.37; review MO-07). Three numbered cards in one row: what the
+   recipe installs and where, the requirements on that node as the product computes them, and the install with its
+   plan, its progress and its result. The install is the same durable placement operation as a move
+   (MoveService.InstallRecipeAsync): it runs on in the master, so the page reads it again when it is opened, and
+   follows it while it is open. Nothing on a node changes before Install is pressed: a check reads inventory only. *@
 
 <PageTitle>Install from recipe · MirbadLLM</PageTitle>
-<PageHeader Title="Install from recipe" BackHref="models" BackLabel="Models" />
-<section class="panel form-section">
-    <label for="install-recipe">Recipe</label>
-    <select id="install-recipe" class="form-select" @bind="_recipeId" @bind:after="RefreshAsync" disabled="@_installing">
-        @foreach (var recipe in InstallRecipe.Catalog)
-        {
-            <option value="@recipe.Id">@recipe.Title</option>
-        }
-    </select>
-    <a href="@Recipe.Source">Recipe source</a>
-    <label for="install-target">Target node</label>
-    <select id="install-target" class="form-select" @bind="_target" @bind:after="RefreshAsync" disabled="@_installing">
-        <option value="">Choose a node</option>
-        @foreach (var node in _nodes)
-        {
-            <option value="@node.Id">@node.DisplayName (@node.Id)</option>
-        }
-    </select>
-    <RecipeTargetReport Preview="_preview" />
-    @if (_target.Length > 0 && _preview is null && _error is null)
+
+<CPage TestId="install">
+    <PageHeader Title="Install from recipe">
+        <Stamp>@InstallRecipe.Catalog.Count bundled @(InstallRecipe.Catalog.Count == 1 ? "recipe" : "recipes")</Stamp>
+    </PageHeader>
+
+    <GridRow Fill="true">
+        <Card Title="1 · Recipe and target" Label="Step 1, recipe and target node" Span="4" TestId="install-what">
+            <ChildContent>
+                <div class="c-fields" style="--n:1">
+                    <div class="c-field">
+                        <label for="install-recipe">Recipe</label>
+                        <select id="install-recipe" class="c-input" @bind="_recipeId" @bind:after="OnRecipeChangedAsync" disabled="@Locked"
+                                aria-describedby="@(Locked ? "install-locked" : null)" data-testid="install-recipe">
+                            @foreach (var recipe in InstallRecipe.Catalog)
+                            {
+                                <option value="@recipe.Id">@recipe.Title</option>
+                            }
+                        </select>
+                        <span class="c-hint">
+                            A bundled recipe: a model, its runtime image and its settings, pinned together.
+                            <a href="@Recipe.Source" rel="noopener noreferrer external" data-testid="install-source">Recipe source</a> (external page).
+                        </span>
+                    </div>
+                    <div class="c-field">
+                        <label for="install-target">Target node</label>
+                        <select id="install-target" class="c-input" @bind="_target" @bind:after="OnTargetChangedAsync" disabled="@Locked"
+                                aria-describedby="@(Locked ? "install-locked" : "install-target-hint")" data-testid="install-target">
+                            <option value="">Choose a node</option>
+                            @foreach (var node in _nodes)
+                            {
+                                <option value="@node.Id">@(node.DisplayName ?? node.Id) (@node.Id)</option>
+                            }
+                            @if (_target.Length > 0 && _nodes.All(n => n.Id != _target))
+                            {
+                                <option value="@_target">@_target (not an approved node now)</option>
+                            }
+                        </select>
+                        @if (Locked)
+                        {
+                            <span class="c-why-off" id="install-locked" data-testid="install-locked">Recipe and target are locked while the install runs.</span>
+                        }
+                        else
+                        {
+                            <span class="c-hint" id="install-target-hint" data-testid="install-target-hint">
+                                Approved nodes only.
+                                @if (_pending.Count == 1)
+                                {
+                                    <text>@_pending[0].Id waits for approval, so it is not listed: <a href="@ObjectLinks.Node(_pending[0].Id)">approve it on its page</a>.</text>
+                                }
+                                else if (_pending.Count > 1)
+                                {
+                                    <text>@string.Join(", ", _pending.Select(n => n.Id)) wait for approval, so they are not listed: <a href="nodes">approve them on Nodes</a>.</text>
+                                }
+                            </span>
+                        }
+                    </div>
+                </div>
+                <h3 class="c-h3">What this recipe installs</h3>
+                <KeyValues TestId="install-contents">
+                    <KeyValue Label="Model"><span class="c-mono">@Recipe.Model.Id</span> · served as <span class="c-mono">@Recipe.Model.ServedName</span></KeyValue>
+                    <KeyValue Label="Runtime">
+                        @LlamaCppEditing.RuntimeName(Recipe.Model.Runtime)
+                        @if (Recipe.Model.Container?.Image is { Length: > 0 } image)
+                        {
+                            <text> · image <span class="c-mono">@image</span></text>
+                        }
+                    </KeyValue>
+                    <KeyValue Label="Needs">Linux @Recipe.Arch · @Recipe.MemoryModel.ToString().ToLowerInvariant() memory · CUDA compute capability @Recipe.ComputeCapability</KeyValue>
+                    <KeyValue Label="Checkpoints">
+                        @foreach (var source in Recipe.Model.Sources)
+                        {
+                            <div data-testid="@($"install-source-{source.Folder}")">
+                                <span class="c-mono">@source.RepoId</span>
+                                <div class="c-small c-muted">
+                                    @(Recipe.DownloadBytes.TryGetValue(source.Folder, out long bytes) ? UiFormat.Bytes(bytes) : "size not stated")@if (source.Revision is { Length: > 7 } revision)
+                                    {
+                                        <span title="@revision"> · pinned at @revision[..7]</span>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    </KeyValue>
+                    <KeyValue Label="Budget" Numeric="true">@UiFormat.GiB(Recipe.Model.MemoryBudgetGiB)</KeyValue>
+                    <KeyValue Label="Speculative">
+                        @if (Recipe.Model.Speculative is { } speculative)
+                        {
+                            <text>@speculative.Method@(speculative.DraftModel is { Length: > 0 } draft ? $" with the draft model {draft[(draft.LastIndexOf('/') + 1)..]}" : "")</text>
+                        }
+                        else
+                        {
+                            <text>off</text>
+                        }
+                    </KeyValue>
+                    <KeyValue Label="Tags">
+                        @if (Recipe.Model.Tags.Count > 0)
+                        {
+                            <span class="c-tags">
+                                @foreach (string tag in Recipe.Model.Tags)
+                                {
+                                    <span class="c-tag">@ModelTags.Label(tag)</span>
+                                }
+                            </span>
+                        }
+                        else
+                        {
+                            <text>none in this recipe</text>
+                        }
+                    </KeyValue>
+                    <KeyValue Label="Afterwards">Stopped. You start it when its memory is free.</KeyValue>
+                </KeyValues>
+            </ChildContent>
+            <Footer><span>A published recipe file is imported under <a href="models/new">Add model</a>.</span></Footer>
+        </Card>
+
+        <Card Title="2 · Requirements" Label="Step 2, requirements on the target" Span="5" Busy="@(_checking || _sweeping)" Table="@ShowsTable" TestId="install-requirements">
+            <State><StateBadge Badge="true" Text="@Verdict.Text" Tone="@Verdict.Tone" Icon="@Verdict.Icon" TestId="install-verdict" /></State>
+            <Actions>
+                <ActionButton Small="true" Icon="refresh" DisabledReason="@RefreshOff" OnClick="_ => RefreshAsync()" TestId="install-refresh">Refresh inventory</ActionButton>
+            </Actions>
+            <ChildContent>
+                @if (_target.Length == 0 && NoNodeFits)
+                {
+                    @if (_nodes.Count + _pending.Count == 0)
+                    {
+                        <EmptyState Icon="server" Title="No node to install on" TestId="install-no-nodes">
+                            <ChildContent>This master has no node yet. A recipe is installed on an approved node.</ChildContent>
+                            <Actions><ActionButton Small="true" Href="nodes">Open Nodes</ActionButton></Actions>
+                        </EmptyState>
+                    }
+                    else
+                    {
+                        <table class="c-tbl" data-testid="install-no-fit">
+                            <thead><tr><th>Node</th><th>Can take this recipe</th><th class="c-install-why">Why not</th></tr></thead>
+                            <tbody>
+                                @foreach (var node in _nodes)
+                                {
+                                    var (word, tone, icon, why) = WhyNot(node);
+                                    <tr data-testid="@($"install-node-{node.Id}")">
+                                        <td class="c-nowrap"><a href="@ObjectLinks.Node(node.Id)">@node.Id</a></td>
+                                        <td><StateBadge Text="@word" Tone="@tone" Icon="@icon" /></td>
+                                        <td class="c-txt c-small">@why</td>
+                                    </tr>
+                                }
+                                @foreach (var node in _pending)
+                                {
+                                    <tr data-testid="@($"install-node-{node.Id}")">
+                                        <td class="c-nowrap"><a href="@ObjectLinks.Node(node.Id)">@node.Id</a></td>
+                                        <td><StateBadge Node="NodeState.PendingApproval" /></td>
+                                        <td class="c-txt c-small">Not approved yet, so it was not checked. Approve it on its page; then choose it here.</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    }
+                }
+                else if (_target.Length == 0)
+                {
+                    <EmptyState Icon="server" Title="Choose a target node" TestId="install-choose">
+                        <ChildContent>The check reads the node's platform, runtimes, images, model folders, disk and memory. Nothing changes on a node until you press Install.</ChildContent>
+                        <Actions>
+                            @* Not when the model exists: there is nothing to install, so no node is suggested. *@
+                            @foreach (var node in Fitting.Take(Now == Phase.Exists ? 0 : 3))
+                            {
+                                <ActionButton Small="true" OnClick="_ => UseAsync(node.Id)" TestId="@($"install-use-{node.Id}")">Use @node.Id</ActionButton>
+                            }
+                            <ActionButton Small="true" Href="nodes">Open Nodes</ActionButton>
+                        </Actions>
+                    </EmptyState>
+                }
+                else if (_checking)
+                {
+                    <p class="c-muted" role="status" data-testid="install-checking">Checking @_target… reading its platform, images, model folders and downloads (up to 10 s).</p>
+                    @for (int i = 0; i < 5; i++)
+                    {
+                        <span class="c-skel" aria-hidden="true"></span>
+                    }
+                }
+                else if (_preview is { } unread && RecipeTargetReport.NotRead(unread))
+                {
+                    bool unavailable = unread.Requirements[0].Item == "Target";
+                    <Callout Tone="Tone.Failed" Icon="wifi-off" Announce="true" TestId="install-not-read"
+                             Title="@(unavailable ? $"{_target} cannot take a model now" : $"{_target}'s inventory could not be read")">
+                        <ChildContent>
+                            @if (unavailable)
+                            {
+                                <text>@Unavailable(_target) Nothing was compared. Install stays off until a check succeeds.</text>
+                            }
+                            else
+                            {
+                                <text>The node did not answer within 10 s, or its answer could not be used, so nothing was compared. Install stays off until a check succeeds.</text>
+                            }
+                        </ChildContent>
+                        <Actions>
+                            <ActionButton Small="true" Icon="refresh" OnClick="_ => RefreshAsync()" TestId="install-check-again">Check again</ActionButton>
+                            <ActionButton Small="true" Href="@ObjectLinks.Node(_target)">Open @_target</ActionButton>
+                        </Actions>
+                    </Callout>
+                }
+                else if (_preview is not null)
+                {
+                    <RecipeTargetReport Kit="UiKit.C" Preview="_preview" Recipe="Recipe" />
+                }
+            </ChildContent>
+            <Footer>
+                @if (_target.Length == 0 && NoNodeFits)
+                {
+                    <span data-testid="install-requirements-foot"><b class="c-bad-t">No node can take this recipe now.</b> Each node's reason is above.</span>
+                }
+                else if (_target.Length == 0)
+                {
+                    <span role="status" data-testid="install-requirements-foot">
+                        @if (_sweeping)
+                        {
+                            <text>Asking each approved node whether it can take this recipe…</text>
+                        }
+                        else if (_fleet.Count > 0)
+                        {
+                            <text>@Fitting.Count of @_nodes.Count approved @(_nodes.Count == 1 ? "node" : "nodes") can take this recipe now.</text>
+                        }
+                        else
+                        {
+                            <text>Requirements are read from the node each time; nothing is cached.</text>
+                        }
+                    </span>
+                }
+                else if (_preview is { } read && !RecipeTargetReport.NotRead(read))
+                {
+                    int blocking = RecipeTargetReport.Blocking(read);
+                    var notes = RecipeTargetReport.Notes(read).ToList();
+                    <span data-testid="install-requirements-foot">
+                        @if (blocking > 0)
+                        {
+                            <b class="c-bad-t">@blocking of @read.Requirements.Count block.</b>@($" {_target} cannot take this recipe{(Fitting.FirstOrDefault() is { } other ? $"; {other.Id} can" : "")}.")
+                        }
+                        else
+                        {
+                            <text>@read.Requirements.Count checked · 0 block@(notes.Count > 0 ? $" · {notes.Count} {(notes.Count == 1 ? "note" : "notes")}: {string.Join(", ", notes.Select(n => $"{n.Item} {n.State.ToLowerInvariant()}"))}" : "").</text>
+                        }
+                        @* How old the reading is. In the footer, where a line may wrap: the header has no room for it at 1366 px. *@
+                        <LiveStamp At="_previewAt" IntervalSeconds="86400" TestId="install-checked" />
+                    </span>
+                }
+                else
+                {
+                    <span data-testid="install-requirements-foot">Requirements are read from the node each time; nothing is cached.</span>
+                }
+            </Footer>
+            <FooterActions>
+                @if (_target.Length == 0 && NoNodeFits)
+                {
+                    <ActionButton Small="true" Icon="refresh" OnClick="_ => SweepAsync()" TestId="install-sweep">Check again</ActionButton>
+                    <ActionButton Small="true" Href="nodes">Open Nodes</ActionButton>
+                }
+                else if (!Locked && _preview is { CanPrepare: false } blocked && !RecipeTargetReport.NotRead(blocked) && Fitting.FirstOrDefault() is { } other)
+                {
+                    <ActionButton Small="true" OnClick="_ => UseAsync(other.Id)" TestId="install-use-other">Use @other.Id</ActionButton>
+                }
+            </FooterActions>
+        </Card>
+
+        <Card Title="3 · Install" Label="Step 3, install and result" Span="3" TestId="install-run">
+            <State><StateBadge Badge="true" Text="@Progress.Text" Tone="@Progress.Tone" Icon="@Progress.Icon" TestId="install-state" /></State>
+            <Actions>
+                @if (CanCancel)
+                {
+                    <ActionButton Small="true" OnClick="_ => { _cancelOpen = true; }" aria-haspopup="dialog" TestId="install-cancel">Cancel…</ActionButton>
+                }
+            </Actions>
+            <ChildContent>
+                <ul class="c-timeline" tabindex="-1" @ref="_steps" aria-label="Steps of the install" data-testid="install-steps">
+                    @{ int number = 0; }
+                    @foreach (var step in Steps)
+                    {
+                        number++;
+                        <li class="@StepClass(step.State)" data-testid="@($"install-step-{step.Key}")" data-state="@step.State.ToString().ToLowerInvariant()"
+                            aria-current="@(step.State == InstallStepState.Current ? "step" : null)">
+                            <Icon Name="@StepIcon(step.State)" Class="@(step.State == InstallStepState.Current ? "icon--spin" : null)" />
+                            <div>
+                                @if (step.State is InstallStepState.Current or InstallStepState.Failed)
+                                {
+                                    <b>@step.Label</b>
+                                }
+                                else
+                                {
+                                    @step.Label
+                                }
+                                @if (step.Sub is not null)
+                                {
+                                    <div class="c-small c-muted">@step.Sub</div>
+                                }
+                                @if (step is { Key: InstallProgress.Download, State: InstallStepState.Current } && _view is { } live)
+                                {
+                                    @foreach (var download in live.Downloads)
+                                    {
+                                        double percent = MoveProgress.Percent(download);
+                                        <div class="c-small c-muted" data-testid="@($"install-download-{download.Folder}")">@InstallProgress.DownloadLine(download)</div>
+                                        <div class="c-progress" role="progressbar" aria-label="@($"Download of {download.Folder}")" aria-valuemin="0" aria-valuemax="100"
+                                             aria-valuenow="@percent.ToString("F0", System.Globalization.CultureInfo.InvariantCulture)">
+                                            <i style="width:@(percent.ToString("F1", System.Globalization.CultureInfo.InvariantCulture))%"></i>
+                                        </div>
+                                    }
+                                }
+                            </div>
+                            <span class="c-t">@(step.State == InstallStepState.Todo ? number.ToString(System.Globalization.CultureInfo.InvariantCulture) : StepWord(step.State))</span>
+                        </li>
+                    }
+                </ul>
+
+                @switch (Now)
+                {
+                    case Phase.Running:
+                        @if (_view!.Record.Error is { Length: > 0 } waiting)
+                        {
+                            <Callout Tone="Tone.Busy" Title="The install is waiting" TestId="install-waiting">@Sentence(waiting)</Callout>
+                        }
+                        <p class="c-small c-muted" data-testid="install-leave">You can leave this page: the install goes on in the master. This page shows it again when you come back, and so does Placement in the model's settings.</p>
+                        break;
+                    case Phase.Installed:
+                        <Callout Tone="Tone.Ready" Announce="true" Title="@($"{Recipe.Model.ServedName} is installed on {InstallNode} and stopped")" TestId="install-done">
+                            @UiFormat.ElapsedClock(_view!.Record.StartedAt, _view.Record.UpdatedAt) in all. Its memory is checked when you start it.
+                            <a href="@ObjectLinks.ModelSettings(Recipe.Model.Id)">Its settings</a> hold what the recipe set.
+                        </Callout>
+                        break;
+                    case Phase.Failed:
+                        <Callout Tone="Tone.Failed" Announce="true" Title="@($"Install of {Recipe.Model.ServedName} on {InstallNode} stopped")" TestId="install-failed">
+                            @Sentence(_view!.Record.Error ?? "The master recorded no cause")
+                            The model exists, stopped and on no node. Retry downloads what is missing on @InstallNode and verifies what is there.
+                        </Callout>
+                        break;
+                    case Phase.Exists:
+                        <Callout Tone="@(_refusedExists ? Tone.Failed : Tone.Idle)" Announce="@_refusedExists" TestId="install-exists"
+                                 Title="@($"{(_refusedExists ? "Not installed: a" : "A")} model with the id {Recipe.Model.Id} already exists")">
+                            @if (_model?.Placement?.NodeId is { } placed)
+                            {
+                                <text>It is placed on <a href="@ObjectLinks.Node(placed)">@placed</a>. </text>
+                            }
+                            else
+                            {
+                                <text>It was not added from this recipe and is on no node. </text>
+                            }
+                            Nothing was changed. Open it to manage its placement or settings.
+                        </Callout>
+                        break;
+                    default:
+                        @if (_refusal is not null)
+                        {
+                            <Callout Tone="Tone.Failed" Announce="true" Title="@($"Install of {Recipe.Model.ServedName} was not started")" TestId="install-refused">@_refusal</Callout>
+                        }
+                        else if (_preview is { CanPrepare: true } ready)
+                        {
+                            bool busy = ready.Requirements.Any(r => r is { Item: "Serving memory", State: "Busy" });
+                            <div class="@(busy ? "c-fitcheck c-warn" : "c-fitcheck c-ok")" data-testid="install-fit">
+                                <Icon Name="@(busy ? "warning" : "state-ready")" />
+                                @if (busy)
+                                {
+                                    <span><b>It installs, and it will not start yet.</b> Serving memory on @_target is busy. Stop other models there before you start it.</span>
+                                }
+                                else
+                                {
+                                    <span><b>It can install on @_target.</b> The model is left stopped; its memory is checked when you start it.</span>
+                                }
+                            </div>
+                        }
+                        break;
+                }
+            </ChildContent>
+            <Footer><ResultLine Outcome="_result" TestId="install-result" /></Footer>
+            <FooterActions>
+                @switch (Now)
+                {
+                    case Phase.Running:
+                        <ActionButton Kind="ButtonKind.Primary" Icon="download" DisabledReason="Running: it cannot be sent twice" TestId="install-go">Installing…</ActionButton>
+                        break;
+                    case Phase.Installed:
+                        <ActionButton Icon="play" OnClick="_ => StartAsync()" aria-haspopup="dialog" TestId="install-start">Start…</ActionButton>
+                        <ActionButton Kind="ButtonKind.Primary" Href="@ObjectLinks.Model(Recipe.Model.Id)" TestId="install-open">Open the model</ActionButton>
+                        break;
+                    case Phase.Exists:
+                        <ActionButton Href="@ObjectLinks.ModelSettings(Recipe.Model.Id)" TestId="install-open-settings">Settings</ActionButton>
+                        <ActionButton Kind="ButtonKind.Primary" Href="@ObjectLinks.Model(Recipe.Model.Id)" TestId="install-open">Open the model</ActionButton>
+                        break;
+                    case Phase.Failed:
+                        <ActionButton Href="@ObjectLinks.Model(Recipe.Model.Id)" TestId="install-open">Open the model</ActionButton>
+                        <ActionButton Kind="ButtonKind.Primary" Icon="refresh" DisabledReason="@InstallOff" OnClick="_ => InstallAsync()" TestId="install-go">Retry</ActionButton>
+                        break;
+                    default:
+                        <ActionButton Kind="ButtonKind.Primary" Icon="download" DisabledReason="@InstallOff" OnClick="_ => InstallAsync()" TestId="install-go">Install and leave stopped</ActionButton>
+                        break;
+                }
+            </FooterActions>
+        </Card>
+    </GridRow>
+
+    <ConfirmDialog @bind-Open="_cancelOpen" Title="@($"Cancel the install of {Recipe.Model.ServedName}?")" ConfirmLabel="Cancel install" CancelLabel="Keep installing"
+                   Destructive="true" Action="CancelAsync" TestId="install-cancel-dialog">
+        Downloads of this install on @InstallNode are cancelled and nothing is placed. The model stays in the list, stopped and on no node, and
+        you can install it again. A build of the engine image that already runs on the node is not stopped by this.
+    </ConfirmDialog>
+    @if (_model is not null)
     {
-        <p role="status">Checking target…</p>
+        <ModelLifecycle @ref="_lifecycle" Models="@(new[] { _model })" Changed="OnStartAnsweredAsync" />
     }
-    @if (_error is not null) { <p role="alert">@_error</p> }
-    <button type="button" class="btn btn-outline-secondary" disabled="@(_target.Length == 0 || _installing)" @onclick="RefreshAsync">Refresh inventory</button>
-    <button type="button" class="btn btn-primary" disabled="@(_preview?.CanPrepare != true || _installing)" @onclick="InstallAsync">Install and leave stopped</button>
-</section>
+</CPage>
 
 @code {
+    private enum Phase { Plan, Running, Installed, Failed, Exists }
+
     [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
+
+    /// <summary>How often a running install is read (tests shorten it).</summary>
+    [Parameter] public TimeSpan PollInterval { get; set; } = TimeSpan.FromSeconds(1);
+
     private IReadOnlyList<NodeRecord> _nodes = [];
+    private IReadOnlyList<NodeRecord> _pending = [];
     private string _recipeId = InstallRecipe.Catalog[0].Id;
     private string _target = "";
+
     private RecipePreview? _preview;
-    private string? _error;
-    private bool _installing;
+    private DateTimeOffset? _previewAt;
+    private bool _checking;
     private long _request;
+
+    // What each approved node answered when the page asked whether it can take the recipe (one inventory read each).
+    private Dictionary<string, RecipePreview> _fleet = new(StringComparer.Ordinal);
+    private bool _sweeping;
+    private bool _swept;
+    private long _sweep;
+    private bool _loaded;
+    private bool _started;
+
+    private ModelDefinition? _model;
+    private MoveStatusView? _view;
+    private bool _dismissed;
+    private string? _lastStep;
+    private bool _sending;
+    private string? _refusal;
+    private bool _refusedExists;
+    private Outcome? _result;
+    private bool _cancelOpen;
+    private ModelLifecycle? _lifecycle;
+    private ElementReference _steps;
+
+    private readonly CancellationTokenSource _gone = new();
+    private Task? _follow;
+
     private InstallRecipe Recipe => InstallRecipe.Find(_recipeId);
+
+    private TimeProvider Clock => Services.GetService<TimeProvider>() ?? TimeProvider.System;
+
+    private Phase Now
+    {
+        get
+        {
+            if (_view is { Active: true })
+            {
+                return Phase.Running;
+            }
+
+            if (_view is { Record: { Move: { } move } record } && !_dismissed)
+            {
+                if (record.Stage == MoveStages.Done && _model?.Placement?.NodeId == move.TargetNodeId)
+                {
+                    return Phase.Installed;
+                }
+
+                if (record.Stage == MoveStages.Failed && _model is { Placement: null })
+                {
+                    return Phase.Failed;
+                }
+            }
+
+            // The product's own refusal (MoveService.InstallRecipeAsync): another model has the id, or this one is placed.
+            return _model is { } stored && (stored.InstallRecipeId != _recipeId || stored.Placement is not null) ? Phase.Exists : Phase.Plan;
+        }
+    }
+
+    private bool Locked => _sending || Now == Phase.Running;
+
+    private string InstallNode => _view?.Record.Move?.TargetNodeId ?? _target;
+
+    private bool CanCancel => _view is { Active: true, Record.Stage: MoveStages.Downloading or MoveStages.StoppingSource };
+
+    private List<NodeRecord> Fitting => [.. _nodes.Where(n => n.Id != _target && _fleet.TryGetValue(n.Id, out var answer) && answer.CanPrepare)];
+
+    private bool NoNodeFits => _swept && !_sweeping && _nodes.All(n => _fleet.TryGetValue(n.Id, out var answer) && !answer.CanPrepare);
+
+    private bool ShowsTable => _target.Length == 0
+        ? NoNodeFits && _nodes.Count + _pending.Count > 0
+        : !_checking && _preview is { } preview && !RecipeTargetReport.NotRead(preview);
+
+    private (string Text, Tone Tone, string Icon) Verdict =>
+        _target.Length == 0 ? (NoNodeFits ? ("Blocked", Tone.Failed, "state-failed") : ("Not checked", Tone.Idle, "info"))
+        : _checking ? ("Checking", Tone.Busy, "state-starting")
+        : _preview is not { } preview || RecipeTargetReport.NotRead(preview) ? ("Not checked", Tone.Idle, "info")
+        : preview.CanPrepare ? ("Can install", Tone.Ready, "state-ready")
+        : ("Blocked", Tone.Failed, "state-failed");
+
+    private (string Text, Tone Tone, string Icon) Progress => Now switch
+    {
+        Phase.Running => ($"Running {UiFormat.ElapsedClock(_view!.Record.StartedAt, Clock.GetUtcNow())}", Tone.Busy, "state-starting"),
+        Phase.Installed => ("Installed", Tone.Ready, "state-ready"),
+        Phase.Failed => ("Failed", Tone.Failed, "state-failed"),
+        Phase.Exists => ("Exists", Tone.Idle, "info"),
+        _ => ("Not started", Tone.Idle, "state-stopped"),
+    };
+
+    // A button that is working stays on (ActionButton drops a second click): one that turns off under the finger takes
+    // the keyboard focus with it.
+    private string? RefreshOff =>
+        Now == Phase.Running ? "locked while it installs"
+        : _target.Length == 0 ? "choose a target node first"
+        : null;
+
+    private string? InstallOff =>
+        _target.Length == 0 ? "Choose a target node first"
+        : _checking || _preview is not { } preview || RecipeTargetReport.NotRead(preview) ? "Needs a finished check"
+        : !preview.CanPrepare ? "Blocked by the requirements"
+        : null;
+
+    private IReadOnlyList<InstallStep> Steps => Now switch
+    {
+        Phase.Running or Phase.Installed or Phase.Failed => InstallProgress.Steps(Recipe, InstallNode, _view, _lastStep, ImagePresent),
+        _ => InstallProgress.Steps(Recipe, _target, null, imagePresent: ImagePresent),
+    };
+
+    private bool ImagePresent => _preview?.Requirements.Any(r => r is { Item: "Engine image", State: "Verify upstream image" }) == true;
 
     protected override async Task OnInitializedAsync()
     {
-        _nodes = (await Nodes.ListAsync()).Where(n => n.Approved && !n.Revoked).OrderBy(n => n.Id).ToList();
+        var all = await Nodes.ListAsync();
+        _nodes = [.. all.Where(n => n.Approved && !n.Revoked).OrderBy(n => n.Id, StringComparer.Ordinal)];
+        _pending = [.. all.Where(n => !n.Approved && !n.Revoked).OrderBy(n => n.Id, StringComparer.Ordinal)];
+        await ReadInstallAsync();
+        if (Now is Phase.Running or Phase.Installed or Phase.Failed)
+        {
+            _target = InstallNode;
+        }
+
+        // The first interactive render starts these reads; the page says so from its first line.
+        _checking = _target.Length > 0;
+        _sweeping = Now != Phase.Running;
+        _loaded = true;
+    }
+
+    // Agent reads start here, once the nodes are known, so the prerender of the page costs no node an inventory read.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_loaded || _started)
+        {
+            return;
+        }
+
+        _started = true;
+        _follow = FollowAsync(_gone.Token);
+        var checks = new List<Task>();
+        if (_target.Length > 0)
+        {
+            checks.Add(RefreshAsync());
+        }
+
+        if (Now != Phase.Running)
+        {
+            checks.Add(SweepAsync());
+        }
+
+        await Task.WhenAll(checks);
+    }
+
+    /// <summary>The stored model of the recipe and its install: the open placement record, else the last finished one since the master started.</summary>
+    private async Task ReadInstallAsync()
+    {
+        _model = await Models.GetAsync(Recipe.Model.Id);
+        var view = await Moves.GetAsync(Recipe.Model.Id);
+        // A record with a source node is a move of the installed model, which this page does not follow.
+        _view = view is { Record.Move.SourceNodeId.Length: 0 } && _model?.InstallRecipeId == _recipeId ? view : null;
+    }
+
+    private async Task OnRecipeChangedAsync()
+    {
+        _target = "";
+        _fleet = new(StringComparer.Ordinal);
+        _swept = false;
+        Reset();
+        await ReadInstallAsync();
+        await SweepAsync();
+    }
+
+    private async Task OnTargetChangedAsync()
+    {
+        Reset();
+        await RefreshAsync();
+    }
+
+    // A result on screen belongs to the recipe and target it was for.
+    private void Reset()
+    {
+        _dismissed = true;
+        _refusal = null;
+        _refusedExists = false;
+        _result = null;
+    }
+
+    private async Task UseAsync(string nodeId)
+    {
+        _target = nodeId;
+        await OnTargetChangedAsync();
     }
 
     private async Task RefreshAsync()
     {
         long request = ++_request;
-        _error = null;
         _preview = null;
-        if (_target.Length == 0) return;
-        var result = await Moves.PreviewInstallAsync(Recipe, _target);
-        if (request == _request) _preview = result;
+        _checking = _target.Length > 0;
+        StateHasChanged();
+        if (_target.Length == 0)
+        {
+            return;
+        }
+
+        string target = _target;
+        var result = await AskAsync(Recipe, target);
+        if (request != _request)
+        {
+            return;
+        }
+
+        _preview = result;
+        _previewAt = Clock.GetUtcNow();
+        _fleet[target] = result;
+        _checking = false;
+        StateHasChanged();
+    }
+
+    // The product's preview. It answers "Inventory · Unknown" itself when the node does not answer; a failure it does not
+    // catch (the node left the registry meanwhile, an answer that cannot be read) is the same thing to the operator.
+    private async Task<RecipePreview> AskAsync(InstallRecipe recipe, string nodeId)
+    {
+        try
+        {
+            return await Moves.PreviewInstallAsync(recipe, nodeId);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or KeyNotFoundException or ArgumentException or System.Text.Json.JsonException)
+        {
+            return new(recipe.Id, nodeId, [new("Inventory", "Unknown", "The target inventory could not be read. Retry the check.", true)]);
+        }
+    }
+
+    /// <summary>
+    /// Asks every approved node whether it can take the recipe: the product's own preview, in parallel, each limited to
+    /// 10 s by the product. It runs when the page opens and when the recipe changes, so the page can say which node fits
+    /// and, when none does, why each does not.
+    /// </summary>
+    private async Task SweepAsync()
+    {
+        long sweep = ++_sweep;
+        var recipe = Recipe;
+        _sweeping = true;
+        StateHasChanged();
+        var answers = await Task.WhenAll(_nodes.Where(n => n.Id != _target).Select(async n => (n.Id, Answer: await AskAsync(recipe, n.Id))));
+        if (sweep != _sweep)
+        {
+            return;
+        }
+
+        foreach (var (id, answer) in answers)
+        {
+            _fleet[id] = answer;
+        }
+
+        _sweeping = false;
+        _swept = true;
+        StateHasChanged();
     }
 
     private async Task InstallAsync()
     {
-        if (_installing || _preview?.CanPrepare != true) return;
-        _installing = true;
+        if (_sending || InstallOff is not null || Now == Phase.Running)
+        {
+            return;
+        }
+
+        _sending = true;
+        _refusal = null;
+        _refusedExists = false;
+        _result = null;
+        bool started = false;
         try
         {
             var caller = await AdminCallers.ResolveAsync(Services, AuthenticationState);
-            await Moves.InstallRecipeAsync(_recipeId, _target, new MoveCaller(caller.Actor, caller.ClientKey) { User = caller.User });
-            Nav.NavigateTo(ObjectLinks.ModelSettings(Recipe.Model.Id));
+            var record = await Moves.InstallRecipeAsync(_recipeId, _target, new MoveCaller(caller.Actor, caller.ClientKey) { User = caller.User });
+            _model = await Models.GetAsync(Recipe.Model.Id);
+            _view = new MoveStatusView { Record = record, Active = true, TargetServing = true };
+            _dismissed = false;
+            _lastStep = null;
+            started = true;
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or KeyNotFoundException)
         {
-            _error = ex.Message;
+            // What the master holds now explains two refusals by itself: the model exists, or an install already runs.
+            await ReadInstallAsync();
+            _dismissed = false;
+            _refusedExists = Now == Phase.Exists;
+            _refusal = Now is Phase.Exists or Phase.Running ? null : Refusal(ex);
         }
-        finally { _installing = false; }
+        finally
+        {
+            _sending = false;
+        }
+
+        if (_refusal is not null)
+        {
+            await RefreshAsync(); // the requirements may be what changed
+        }
+
+        if (started)
+        {
+            // The button that was pressed is now "Installing…" and off; the steps take the focus, so the keyboard stays here.
+            try { await _steps.FocusAsync(preventScroll: true); }
+            catch (Exception ex) when (ex is JSException or InvalidOperationException or TaskCanceledException) { }
+        }
+    }
+
+    // The master's refusals in the page's words. A MoveRefusedException carries a sentence the master wrote for the
+    // operator (a blocking requirement's detail, a draining node); anything else is named without its exception text.
+    private string Refusal(Exception ex) => ex switch
+    {
+        MoveRefusedException { Code: MirbadLLM.Agent.Contracts.ErrorCodes.RateLimited } => "Too many tries from this session. Wait a minute, then install again.",
+        PlacementValidationException invalid => $"The placement on {_target} was refused. " +
+            (invalid.Problems.Count > 0 ? string.Join(" ", invalid.Problems.Select(p => p.Message)) : "Check the node on Nodes, then install again."),
+        ModelBusyException busy => $"{EditorRefusals.Holder(busy)} holds {Recipe.Model.Id}. Install again once that has finished.",
+        MoveRefusedException refused => refused.Message,
+        KeyNotFoundException => "The recipe or its model is no longer on this master. Reload the page.",
+        _ => $"The master refused the request for {_target}. Check the requirements again, then install.",
+    };
+
+    private async Task<Outcome?> CancelAsync()
+    {
+        try
+        {
+            var caller = await AdminCallers.ResolveAsync(Services, AuthenticationState);
+            await Moves.CancelAsync(Recipe.Model.Id, new MoveCaller(caller.Actor, caller.ClientKey) { User = caller.User });
+        }
+        catch (MoveRefusedException)
+        {
+            await ReadFollowedAsync();
+            return Outcome.Fail("Not cancelled: the install is past its downloads, or it has ended. This page shows where it is.");
+        }
+        catch (Exception ex) when (ex is KeyNotFoundException or InvalidOperationException)
+        {
+            await ReadFollowedAsync();
+            return Outcome.Fail("Not cancelled: the model or its install is no longer on this master.");
+        }
+
+        await ReadFollowedAsync();
+        return null;
+    }
+
+    // Start… is the lifecycle's own dialog: the fit check on the node first, a refusal as a state of that dialog.
+    private async Task StartAsync()
+    {
+        _result = null;
+        if (_lifecycle is { } lifecycle)
+        {
+            await lifecycle.AskStartAsync(Recipe.Model.Id);
+        }
+    }
+
+    // After every attempt the result stays in the card's footer; the lifecycle's toast leaves after a few seconds.
+    private async Task OnStartAnsweredAsync()
+    {
+        _result = _lifecycle?.Error is { } error ? Outcome.Fail(error)
+            : Services.GetService<IModelRuntime>() is { } runtime && (await runtime.GetStatusAsync(Recipe.Model.Id)).State is ModelState.Starting or ModelState.Ready
+                ? Outcome.Ok($"{Recipe.Model.ServedName} is starting. Its page shows the progress.")
+                : _result;
+    }
+
+    // ---- following a running install ----
+
+    private async Task FollowAsync(CancellationToken ct)
+    {
+        using var timer = new PeriodicTimer(PollInterval);
+        try
+        {
+            while (await timer.WaitForNextTickAsync(ct))
+            {
+                if (_view is { Active: true })
+                {
+                    await InvokeAsync(ReadFollowedAsync);
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The page went away.
+        }
+        catch (ObjectDisposedException)
+        {
+            // The master is shutting down.
+        }
+    }
+
+    private async Task ReadFollowedAsync()
+    {
+        if (_view is not { Active: true } before)
+        {
+            return;
+        }
+
+        Track(before.Record);
+        var view = await Moves.GetAsync(Recipe.Model.Id);
+        if (view is null)
+        {
+            return; // no record: keep the last reading
+        }
+
+        Track(view.Record);
+        if (!view.Active)
+        {
+            _model = await Models.GetAsync(Recipe.Model.Id);
+        }
+
+        _view = view;
+        if (view.Active)
+        {
+            StateHasChanged();
+        }
+        else
+        {
+            // The install changed what the node holds: the requirements are read again. Its first render shows the end
+            // of the install and "Checking" together.
+            await RefreshAsync();
+        }
+    }
+
+    // The step a record is at while it is open: when it fails, this is the step that failed (the record keeps no stage history).
+    private void Track(OwnershipRecord record)
+    {
+        if (record.Stage is not (MoveStages.Failed or MoveStages.Done))
+        {
+            _lastStep = InstallProgress.CurrentStep(record, Recipe);
+        }
+    }
+
+    // ---- words ----
+
+    // The master's own sentence about a record; some end without a full stop, and the page goes on after it.
+    private static string Sentence(string text) => text.TrimEnd() is { Length: > 0 } trimmed && trimmed[^1] is not ('.' or '!' or '?') ? trimmed + "." : text.TrimEnd();
+
+    private (string Word, Tone Tone, string Icon, string Why) WhyNot(NodeRecord node)
+    {
+        if (!_fleet.TryGetValue(node.Id, out var answer))
+        {
+            return ("Not asked", Tone.Idle, "info", "Press Check again.");
+        }
+
+        if (answer.Requirements is [{ Item: "Inventory" }])
+        {
+            return ("Not read", Tone.Busy, "warning", "It did not answer within 10 s, so nothing was compared.");
+        }
+
+        if (answer.Requirements is [{ Item: "Target" }])
+        {
+            return ("No", Tone.Failed, "state-failed", Unavailable(node.Id));
+        }
+
+        var blocking = answer.Requirements.Where(r => r.Blocks).ToList();
+        string why = blocking.Count == 0 ? "" : $"{blocking[0].Item} {blocking[0].State.ToLowerInvariant()}: {blocking[0].Detail}" +
+            (blocking.Count > 1 ? " Also: " + string.Join(", ", blocking.Skip(1).Select(r => $"{r.Item} ({r.State.ToLowerInvariant()})")) + "." : "");
+        return ("No", Tone.Failed, "state-failed", why);
+    }
+
+    // Why the product calls a node "Unavailable" (MoveService.PreviewRecipeAsync): not approved, revoked, draining, or not serving.
+    private string Unavailable(string nodeId)
+    {
+        var record = _nodes.FirstOrDefault(n => n.Id == nodeId);
+        var live = Services.GetService<INodeStatusCache>()?.GetNode(nodeId);
+        return record is null ? $"{nodeId} is not an approved node now."
+            : record.Draining ? $"{nodeId} is draining: a draining node takes no new model. Resume it on its page."
+            : live is null ? $"{nodeId} is not connected to this master."
+            : !live.IsServing ? $"{nodeId} is {StateBadge.NodeLook(live.State).Label.ToLowerInvariant()}: it must be online to take a model."
+            : $"{nodeId} cannot take a model now: it must be approved, connected and not draining.";
+    }
+
+    private static string StepClass(InstallStepState state) => state switch
+    {
+        InstallStepState.Done => "c-ok",
+        InstallStepState.Current => "c-run",
+        InstallStepState.Failed => "c-bad",
+        _ => "c-wait",
+    };
+
+    private static string StepIcon(InstallStepState state) => state switch
+    {
+        InstallStepState.Done => "state-ready",
+        InstallStepState.Current => "state-starting",
+        InstallStepState.Failed => "state-failed",
+        _ => "state-stopped",
+    };
+
+    private static string StepWord(InstallStepState state) => state switch
+    {
+        InstallStepState.Done => "done",
+        InstallStepState.Current => "now",
+        InstallStepState.Failed => "failed",
+        _ => "not done",
+    };
+
+    public async ValueTask DisposeAsync()
+    {
+        await _gone.CancelAsync();
+        if (_follow is not null)
+        {
+            await _follow;
+        }
+
+        _gone.Dispose();
     }
 }
