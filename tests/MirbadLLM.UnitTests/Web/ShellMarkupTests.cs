@@ -154,7 +154,6 @@ public sealed partial class ShellMarkupTests
     }
 
     [Theory]
-    [InlineData("/benchmark-jobs", "Evaluate", "Run a suite", "Evaluate / Run a suite")]
     [InlineData("/services", "Operate", "Services", "Operate / Services")]
     [InlineData("/backup?tab=restore", "Operate", "Restore", "Operate / Restore")]
     [InlineData("/access/keys", "Access", "API keys", "Access / API keys")]
@@ -203,6 +202,17 @@ public sealed partial class ShellMarkupTests
         using var doc = await GetAsync("/models", TestContext.Current.CancellationToken);
 
         AssertPlace(doc, "Serve", "Models", "Serve / Models");
+        var main = doc.QuerySelector("main#main")!;
+        Assert.Null(main.QuerySelector(".c-oldframe"));
+        Assert.Contains("c-ui", main.QuerySelector(":scope > .c-page")!.ClassList);
+    }
+
+    [Fact]
+    public async Task RunASuite_IsRebuilt_KeepsItsPlaceUnderEvaluate_AndLeavesTheOldFrame()
+    {
+        using var doc = await GetAsync("/benchmark-jobs", TestContext.Current.CancellationToken);
+
+        AssertPlace(doc, "Evaluate", "Run a suite", "Evaluate / Run a suite");
         var main = doc.QuerySelector("main#main")!;
         Assert.Null(main.QuerySelector(".c-oldframe"));
         Assert.Contains("c-ui", main.QuerySelector(":scope > .c-page")!.ClassList);

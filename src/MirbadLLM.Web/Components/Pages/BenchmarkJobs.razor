@@ -83,14 +83,14 @@
                                     @foreach (var id in pinned.Revisions)
                                     {
                                         var title = _scenarios!.FirstOrDefault(s => s.Revision == id)?.Title;
-                                        <li>@(title ?? "Archived scenario") <span class="c-muted c-mono">@Short(id)</span></li>
+                                        <li>@(title ?? "Archived scenario") <span class="c-muted c-mono">@Revision(id)</span></li>
                                     }
                                 </ul>
                             </div>
                         }
                         else
                         {
-                            <div class="c-stack c-jr-tight" role="group" aria-label="Scenarios" data-testid="runner-scenario-list">
+                            <div class="c-jr-two c-jr-tight" role="group" aria-label="Scenarios" data-testid="runner-scenario-list">
                                 @if (_scenarios!.Count == 0)
                                 {
                                     <p class="c-small c-muted c-jr-p">No scenario is saved yet. <a href="scenarios">Create one in Scenarios</a>.</p>
@@ -98,13 +98,13 @@
                                 @foreach (var s in _scenarios)
                                 {
                                     <label class="c-check"><input type="checkbox" data-revision="@s.Revision" checked="@_selected.Contains(s.Revision)"
-                                                                  @onchange="e => Toggle(_selected, s.Revision, e)" /> <span>@s.Title <span class="c-muted c-small c-mono">@Short(s.Revision)</span></span></label>
-                                }
-                                @if (_scenarios.Count > 0)
-                                {
-                                    <span class="c-small"><a href="scenarios" data-testid="runner-edit-scenarios">Create or edit scenarios</a></span>
+                                                                  @onchange="e => Toggle(_selected, s.Revision, e)" /> <span>@s.Title <span class="c-muted c-small c-mono">@Revision(s.Revision)</span></span></label>
                                 }
                             </div>
+                            @if (_scenarios.Count > 0)
+                            {
+                                <span class="c-small"><a href="scenarios" data-testid="runner-edit-scenarios">Create or edit scenarios</a></span>
+                            }
                             <div class="c-jr-row">
                                 <div class="c-field">
                                     <label for="jr-name">Save these as a suite <small>(name, up to 90 characters)</small></label>
@@ -314,7 +314,11 @@
                 {
                     <ActionButton Small="true" DisabledReason="@CheckOff" OnClick="CheckAsync" TestId="runner-check">Check again</ActionButton>
                 }
-                <ActionButton Small="true" Icon="play" Kind="@(_plan is not null ? ButtonKind.Primary : ButtonKind.Default)" DisabledReason="@QueueOff" OnClick="QueueAsync" TestId="runner-queue">Queue job</ActionButton>
+                @if (_plan is not null || CheckOff is null)
+                {
+                    @* While Check is off, Queue would only repeat that the check comes first. *@
+                    <ActionButton Small="true" Icon="play" Kind="@(_plan is not null ? ButtonKind.Primary : ButtonKind.Default)" DisabledReason="@QueueOff" OnClick="QueueAsync" TestId="runner-queue">Queue job</ActionButton>
+                }
             </FooterActions>
         </Card>
 
@@ -327,7 +331,7 @@
                 }
             </State>
             <NoteContent>
-                <span data-testid="runner-jobs-note">@Plural(RunningCount, "job") running or queued · @(RecoveryCount) @(RecoveryCount == 1 ? "needs" : "need") recovery · read </span><LiveStamp At="_readAt" IntervalSeconds="2" TestId="runner-jobs-read" />
+                <span data-testid="runner-jobs-note">@Plural(RunningCount, "job") running or queued · @(RecoveryCount) @(RecoveryCount == 1 ? "needs" : "need") recovery · </span><LiveStamp At="_readAt" IntervalSeconds="2" TestId="runner-jobs-read" />
             </NoteContent>
             <Actions>
                 <ActionButton Small="true" IconOnly="true" Icon="refresh" Label="Read the jobs again" OnClick="ReadAgainAsync" TestId="runner-jobs-refresh" />
@@ -956,12 +960,12 @@
         var plan = draft is null ? null : ModelJobService.PlanScenarioTarget(m, draft, PlanScenarios(draft));
         string does = state switch
         {
-            ModelState.Ready when plan is null => "Tests it as it runs, or relaunches it for windows other than its own.",
+            ModelState.Ready when plan is null => "Tests it as it runs, or restarts it at windows other than its own.",
             ModelState.Ready when plan.Runs.Count == 0 => "Nothing to run: every window is skipped.",
             ModelState.Ready when plan.KeepsSettings => "Tests it as it runs.",
-            ModelState.Ready => "Pauses it, relaunches it for each window and puts it back after.",
+            ModelState.Ready => "Restarts it at each window, then puts it back.",
             ModelState.Stopped when plan is { Runs.Count: 0 } => "Nothing to run: every window is skipped.",
-            ModelState.Stopped => "Starts it for the test and stops it after.",
+            ModelState.Stopped => "Starts it for the test, then stops it.",
             _ => "State not read: the check reads it.",
         };
         if (Status(m) is { RestartPending: true, State: ModelState.Ready })
@@ -1103,6 +1107,12 @@
     private static string Workload(string mode) => mode switch { "both" => "scenarios and baseline", "baseline" => "technical baseline only", _ => "scenarios only" };
 
     private static string Short(Guid id) => id.ToString("N")[..8];
+
+    /// <summary>
+    /// A scenario revision's short id: the last 8 hex digits. The built-in scenarios share their first 8
+    /// ("f9548a1d"), so the product's first-8 form would print five equal ids side by side.
+    /// </summary>
+    private static string Revision(Guid id) => id.ToString("N")[^8..];
 
     private static string Tokens(int window) => window % 1024 == 0 ? $"{window / 1024}K" : window.ToString("#,0", CultureInfo.InvariantCulture);
 

@@ -89,7 +89,7 @@ public sealed class RunASuiteTests : IDisposable
         Assert.True(Off(page, "runner-check"));
         Assert.Equal("Check is off until the context windows are numbers from 256 to 2,097,152.", Why(page, "runner-check"));
         Assert.Contains("c-fail", page.Find("[data-testid=runner-step-settings]").ClassName, StringComparison.Ordinal);
-        Assert.True(Off(page, "runner-queue"));
+        Assert.Empty(page.FindAll("[data-testid=runner-queue]")); // Queue is offered once Check is on
         Assert.DoesNotContain("input string", page.Markup, StringComparison.OrdinalIgnoreCase); // no exception text
 
         await page.InvokeAsync(() => page.Find("[data-testid=runner-windows]").Input("4096, 100"));
@@ -139,7 +139,7 @@ public sealed class RunASuiteTests : IDisposable
         page.WaitForAssertion(() => Assert.NotNull(page.Find("input[data-target='alpha']")));
 
         Assert.Equal("Check is off: tick at least one target.", Why(page, "runner-check"));
-        Assert.Equal("Queue is off until the serving impact is checked.", Why(page, "runner-queue"));
+        Assert.Empty(page.FindAll("[data-testid=runner-queue]")); // while Check is off, Queue is not offered
         Assert.Equal("Save is off until a scenario is ticked.", Why(page, "runner-save-suite"));
 
         page.ChangeAt("input[data-target='alpha']", true);
@@ -147,6 +147,7 @@ public sealed class RunASuiteTests : IDisposable
 
         page.ChangeAt($"input[data-revision='{rev.Revision}']", true);
         Assert.False(Off(page, "runner-check"));
+        Assert.Equal("Queue is off until the serving impact is checked.", Why(page, "runner-queue"));
         Assert.Equal("Save is off until the suite has a name.", Why(page, "runner-save-suite"));
 
         await page.InvokeAsync(() => page.Find("[data-testid=runner-repetitions]").Input("12"));
@@ -178,8 +179,8 @@ public sealed class RunASuiteTests : IDisposable
 
         string Does(string id) => page.Find($"[data-testid=runner-does-{id}]").TextContent.Trim();
         Assert.Equal("Tests it as it runs.", Does("alpha"));
-        Assert.Equal("Pauses it, relaunches it for each window and puts it back after.", Does("other"));
-        Assert.Equal("Starts it for the test and stops it after.", Does("stopped"));
+        Assert.Equal("Restarts it at each window, then puts it back.", Does("other"));
+        Assert.Equal("Starts it for the test, then stops it.", Does("stopped"));
         Assert.Contains("Ready", page.Find("[data-testid=runner-state-alpha]").TextContent, StringComparison.Ordinal);
         Assert.Contains("Starting", page.Find("[data-testid=runner-state-starting]").TextContent, StringComparison.Ordinal);
 
@@ -197,7 +198,7 @@ public sealed class RunASuiteTests : IDisposable
         await page.InvokeAsync(() => page.Find("[data-testid=runner-windows]").Input("4096, 8192"));
         Assert.Equal("Skips 8K: over its advertised context.", page.Find("[data-testid=runner-skips-stopped]").TextContent.Trim());
         Assert.Empty(page.FindAll("[data-testid=runner-skips-alpha]"));
-        Assert.Equal("Pauses it, relaunches it for each window and puts it back after.", Does("alpha"));
+        Assert.Equal("Restarts it at each window, then puts it back.", Does("alpha"));
     }
 
     [Fact]
