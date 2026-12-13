@@ -274,6 +274,7 @@ public sealed class InstallModelTests
 
         // Installed: every step done, the result in place, the way on to the model and its start.
         cut.WaitForAssertion(() => Assert.Equal("Installed", cut.Find("[data-testid=install-state]").TextContent.Trim()), Wait);
+        await SettledAsync(cut); // the requirements are read again when an install ends
         Assert.All(cut.FindAll("[data-testid=install-steps] li"), step => Assert.Equal("done", step.GetAttribute("data-state")));
         var done = cut.Find("[data-testid=install-done]");
         Assert.Contains($"{Recipe.Model.ServedName} is installed on dgx and stopped", done.TextContent, StringComparison.Ordinal);
@@ -284,6 +285,9 @@ public sealed class InstallModelTests
         Assert.Equal("dgx", (await fleet.Master.Models.GetAsync(Recipe.Model.Id, Ct))!.Placement?.NodeId);
         Assert.False(cut.Find("[data-testid=install-target]").HasAttribute("disabled"));
         Assert.Null(await fleet.Master.Client("dgx").GetRuntimeAsync(Recipe.Model.Id, Ct)); // left stopped
+
+        // The requirements were read again: they say what the node holds now.
+        Assert.DoesNotContain("Download required", cut.Find("[data-testid=recipe-target-report]").TextContent, StringComparison.Ordinal);
 
         // Start follows the product's start path.
         cut.ClickAt("[data-testid=install-start]");
@@ -337,10 +341,12 @@ public sealed class InstallModelTests
         cut.ClickAt("[data-testid=install-go]");
 
         cut.WaitForAssertion(() => Assert.Equal("Failed", cut.Find("[data-testid=install-state]").TextContent.Trim()), Wait);
+        await SettledAsync(cut);
         var failed = cut.Find("[data-testid=install-failed]");
         Assert.Equal("alert", failed.GetAttribute("role"));
         Assert.Contains($"Install of {Recipe.Model.ServedName} on dgx stopped", failed.TextContent, StringComparison.Ordinal);
         Assert.Contains("refused the image tensorfold:source", failed.TextContent, StringComparison.Ordinal);
+        Assert.Contains("an approved digest is required. The model exists", System.Text.RegularExpressions.Regex.Replace(failed.TextContent, @"\s+", " "), StringComparison.Ordinal);
         Assert.Contains("The model exists, stopped and on no node. Retry downloads what is missing on dgx", failed.TextContent, StringComparison.Ordinal);
         Assert.Equal("done", cut.Find("[data-testid=install-step-download]").GetAttribute("data-state"));
         Assert.Equal("Retry", cut.Find("[data-testid=install-go]").TextContent.Trim());
@@ -395,6 +401,7 @@ public sealed class InstallModelTests
         cut.ClickAt("[data-testid=install-cancel-dialog-confirm]");
 
         cut.WaitForAssertion(() => Assert.Equal("Failed", cut.Find("[data-testid=install-state]").TextContent.Trim()), Wait);
+        await SettledAsync(cut);
         Assert.Contains("Cancelled by the operator.", cut.Find("[data-testid=install-failed]").TextContent, StringComparison.Ordinal);
         Assert.Equal("failed", cut.Find("[data-testid=install-step-download]").GetAttribute("data-state"));
         Assert.Empty(cut.FindAll("[data-testid=install-cancel]"));

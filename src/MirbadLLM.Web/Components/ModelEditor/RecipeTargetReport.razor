@@ -15,7 +15,7 @@
                 <tr class="@(item.Blocks ? "c-bad" : null)" data-testid="@($"requirement-{item.Item}")" data-blocks="@(item.Blocks ? "true" : "false")">
                     <td>@item.Item</td>
                     <td><StateBadge Text="@item.State" Tone="@look.Tone" Icon="@look.Icon" /></td>
-                    <td class="c-txt c-small">
+                    <td class="c-txt c-small c-rtr-d">
                         @Detail(item)
                         @if (IsNote(item))
                         {

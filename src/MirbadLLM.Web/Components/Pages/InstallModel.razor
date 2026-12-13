@@ -328,7 +328,7 @@
                     case Phase.Running:
                         @if (_view!.Record.Error is { Length: > 0 } waiting)
                         {
-                            <Callout Tone="Tone.Busy" Title="The install is waiting" TestId="install-waiting">@waiting</Callout>
+                            <Callout Tone="Tone.Busy" Title="The install is waiting" TestId="install-waiting">@Sentence(waiting)</Callout>
                         }
                         <p class="c-small c-muted" data-testid="install-leave">You can leave this page: the install goes on in the master. This page shows it again when you come back, and so does Placement in the model's settings.</p>
                         break;
@@ -340,7 +340,7 @@
                         break;
                     case Phase.Failed:
                         <Callout Tone="Tone.Failed" Announce="true" Title="@($"Install of {Recipe.Model.ServedName} on {InstallNode} stopped")" TestId="install-failed">
-                            @(_view!.Record.Error ?? "The master recorded no cause.")
+                            @Sentence(_view!.Record.Error ?? "The master recorded no cause")
                             The model exists, stopped and on no node. Retry downloads what is missing on @InstallNode and verifies what is there.
                         </Callout>
                         break;
@@ -839,7 +839,16 @@
         }
 
         _view = view;
-        StateHasChanged();
+        if (view.Active)
+        {
+            StateHasChanged();
+        }
+        else
+        {
+            // The install changed what the node holds: the requirements are read again. Its first render shows the end
+            // of the install and "Checking" together.
+            await RefreshAsync();
+        }
     }
 
     // The step a record is at while it is open: when it fails, this is the step that failed (the record keeps no stage history).
@@ -852,6 +861,9 @@
     }
 
     // ---- words ----
+
+    // The master's own sentence about a record; some end without a full stop, and the page goes on after it.
+    private static string Sentence(string text) => text.TrimEnd() is { Length: > 0 } trimmed && trimmed[^1] is not ('.' or '!' or '?') ? trimmed + "." : text.TrimEnd();
 
     private (string Word, Tone Tone, string Icon, string Why) WhyNot(NodeRecord node)
     {
