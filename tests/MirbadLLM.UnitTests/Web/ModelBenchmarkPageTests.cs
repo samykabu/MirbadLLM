@@ -255,8 +255,8 @@ public sealed class ModelBenchmarkPageTests : IDisposable
         Assert.Contains(UiFormat.RunTime(now.AddHours(-1)), cut.Find("[data-testid=benchmark-result-line]").TextContent, StringComparison.Ordinal);
 
         Part(cut, "history");
-        // A run's date is a link to that run (changes.md 0.2); on this page a click shows it in Result.
-        Assert.Equal(ObjectLinks.Run("qwen", "run-1"), cut.Find("[data-testid=view-run-1]").GetAttribute("href"));
+        // A run's date is a link to this page's Result part, where a click shows that run (a link elsewhere would be followed first).
+        Assert.Equal(ObjectLinks.ModelBenchmark("qwen") + "#result", cut.Find("[data-testid=view-run-1]").GetAttribute("href"));
         cut.ClickAt("[data-testid=view-run-1]");
 
         cut.WaitForAssertion(() => Assert.Contains(UiFormat.RunTime(older.StartedAt), cut.Find("[data-testid=benchmark-result-line]").TextContent, StringComparison.Ordinal),

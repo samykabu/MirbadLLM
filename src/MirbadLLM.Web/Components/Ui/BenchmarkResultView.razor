@@ -8,7 +8,7 @@
    does not measure read "not part of this workload" (changes.md 4.10). Elsewhere (Saved runs) it looks as before. *@
 @if (Kit == UiKit.C && Part == ChecksPart)
 {
-    <div class="c-bm-two" data-testid="@($"{TestId}-checks")">
+    <div class="c-bm-two c-bm-checks" data-testid="@($"{TestId}-checks")">
         @if (Result.Embeddings is { } embCheck)
         {
             <KeyValues>
