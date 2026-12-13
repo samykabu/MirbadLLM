@@ -219,6 +219,17 @@ public sealed partial class ShellMarkupTests
     }
 
     [Fact]
+    public async Task TheEvidenceBoard_IsRebuilt_KeepsItsPlaceUnderEvaluate_AndLeavesTheOldFrame()
+    {
+        using var doc = await GetAsync("/jobs", TestContext.Current.CancellationToken);
+
+        AssertPlace(doc, "Evaluate", "Evidence Board", "Evaluate / Evidence Board");
+        var main = doc.QuerySelector("main#main")!;
+        Assert.Null(main.QuerySelector(".c-oldframe"));
+        Assert.Contains("c-ui", main.QuerySelector(":scope > .c-page")!.ClassList);
+    }
+
+    [Fact]
     public async Task ThePlayground_IsRebuilt_KeepsItsPlaceUnderServe_AndLeavesTheOldFrame()
     {
         using var doc = await GetAsync("/chat", TestContext.Current.CancellationToken);

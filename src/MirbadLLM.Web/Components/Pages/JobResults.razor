@@ -14,7 +14,7 @@
    4.17). The job bar holds the job switcher, the job's outcome and its serving restoration as two words (4.19), the
    progress and the actions; the tabs carry counts: What failed (a job that failed, stopped part way or needs recovery,
    and the page opens on it, 4.25), Trials, Compare, Outputs, Baseline and All jobs, the one list of every job (4.16).
-   A tab opens from the address: jobs?job=<id>#<tab>, and #recover opens What failed at "What to do next".
+   A tab opens from the address (ObjectLinks.Job plus #<tab>), and #recover opens What failed at "What to do next".
    Cancel, Retry restoration and Re-run keep the product's calls and ask first; nothing acts on load. *@
 
 <PageTitle>@(_selected is { } current ? $"{JobWords.Title(current)} · Evidence Board" : "Evidence Board") · MirbadLLM</PageTitle>
@@ -219,6 +219,10 @@
             {
                 <p class="c-small c-muted" role="status">Checking whether it fits now…</p>
             }
+            else if (_fits.Count == 0)
+            {
+                <p class="c-small c-muted" data-testid="job-retry-fit-unknown">Whether it fits now is not known here: the retry checks it when it starts the model.</p>
+            }
             else
             {
                 @foreach (var fit in _fits)
@@ -246,7 +250,7 @@
             @if (RerunOf(job) is { } again)
             {
                 <p>A new job runs the same scenarios with the same settings (@PlanText(again.Plan)) on @string.Join(" and ", again.Models.Select(m => m.ServedName)): @JobWords.Plural(again.Trials, "trial").
-                    @(again.Repeats > 0 ? $"{JobWords.Plural(again.Repeats, "trial")} of them repeat trials that already have a result here: a job runs every window and repetition of its plan for each deployment, so it cannot run only the {again.Missing} without a result." : "")
+                    @(again.Repeats > 0 ? $"Of these, {again.Repeats} already {(again.Repeats == 1 ? "has" : "have")} a result here: a job runs every window and repetition of its plan on each deployment, so it cannot run only the {again.Missing} without one." : "")
                     No technical baseline is taken. The @JobWords.Plural(job.TrialsDone, "result") of this job are kept, and the new job is listed under All jobs.</p>
                 @if (_rerunPreview is null && _rerunRefusal is null)
                 {
@@ -418,9 +422,9 @@
     {
         var tabs = new List<Tab>();
         bool scenarios = job.Models.Any(m => m.Scenarios.Count > 0);
-        if (Failed(job) is { Count: > 0 } failed)
+        if (Failed(job) is { } failed)
         {
-            tabs.Add(new("failed", "What failed", failed.Count.ToString(CultureInfo.InvariantCulture), "c-bad"));
+            tabs.Add(new("failed", "What failed", failed.ToString(CultureInfo.InvariantCulture), "c-bad"));
         }
 
         tabs.Add(new("trials", "Trials", scenarios ? $"{job.TrialsDone}/{job.TrialsTotal}" : "baseline only",
@@ -450,19 +454,21 @@
     }
 
     /// <summary>
-    /// The deployments a failed job did not finish, or did not put back: a failed or not reached trial, an outcome with a
-    /// reason, a restoration that needs recovery or is not verified. Empty for a job that completed and is back.
+    /// How many deployments a job that needs the operator did not finish or did not put back (a failed or not reached
+    /// trial, an outcome with a reason, a restoration that needs recovery, a paused model outside the plan that is not
+    /// back); null for a job that runs, or completed and is back, which has no What failed tab.
     /// </summary>
-    private static IReadOnlyList<ModelGroup> Failed(JobGroup job)
+    private static int? Failed(JobGroup job)
     {
         if (job.Job is not { } saved || job.State == JobOutcomeState.Running || !JobWords.NeedsAttention(job))
         {
-            return [];
+            return null;
         }
 
-        return [.. job.Models.Where(m => m.Restoration == RestorationState.Failed
+        int models = job.Models.Count(m => m.Restoration == RestorationState.Failed
             || m.Scenarios.Any(s => s.Cells.Any(c => c.State is TrialCellState.Failed or TrialCellState.NotRun))
-            || saved.Outcomes?.Any(o => o.ModelId == m.ModelId && o.Reason is not null) == true)];
+            || saved.Outcomes?.Any(o => o.ModelId == m.ModelId && o.Reason is not null) == true);
+        return models + (saved.Roster?.Unverified?.Count(id => job.Models.All(m => m.ModelId != id)) ?? 0);
     }
 
     private IEnumerable<(string Name, IReadOnlyList<JobGroup> Members)> SwitchGroups
