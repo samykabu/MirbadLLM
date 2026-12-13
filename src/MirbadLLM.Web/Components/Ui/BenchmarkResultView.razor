@@ -23,6 +23,7 @@
         }
         else
         {
+            <div class="c-tbl-wrap">
             <table class="c-tbl" aria-label="Objective answers" data-testid="@($"{TestId}-qa")">
                 <thead><tr><th>Question</th><th>Expected</th><th>Got</th><th>Verdict</th></tr></thead>
                 <tbody>
@@ -37,11 +38,13 @@
                     }
                 </tbody>
             </table>
+            </div>
             <div class="c-stack" data-testid="@($"{TestId}-tool")">
                 <h3 class="c-h3">Tool calls</h3>
                 @if (Result.Tools is { } tools)
                 {
                     <p><StateBadge Text="@($"{tools.Valid} of {tools.Total} valid")" Tone="@(tools.Valid == tools.Total ? Tone.Ready : Tone.Failed)" /></p>
+                    <div class="c-tbl-wrap">
                     <table class="c-tbl" aria-label="Tool calls">
                         <thead><tr><th>Verdict</th><th>Call</th></tr></thead>
                         <tbody>
@@ -51,6 +54,7 @@
                             }
                         </tbody>
                     </table>
+                    </div>
                 }
                 else if (!V2)
                 {
@@ -118,6 +122,7 @@ else if (Kit == UiKit.C)
         {
             var rankedC = rr.Where(r => r.RelevantRank is not null).ToArray();
             <p data-testid="@($"{TestId}-rerank")">@rankedC.Length of @rr.Count measured requests returned a valid ranking@(rankedC.Length == 0 ? "." : $" · mean reciprocal rank {UiFormat.Number(rankedC.Average(r => 1d / r.RelevantRank!.Value))}")</p>
+            <div class="c-tbl-wrap">
             <table class="c-tbl" aria-label="Reranking trials">
                 <thead><tr><th>Query</th><th class="c-r">Latency<small>ms</small></th><th class="c-r">Rank of the relevant document</th></tr></thead>
                 <tbody>
@@ -127,11 +132,13 @@ else if (Kit == UiKit.C)
                     }
                 </tbody>
             </table>
+            </div>
             <p class="c-small c-muted">A query whose request failed shows the failure in the rank column.</p>
         }
         else if (Result.Embeddings is { } embC)
         {
             double maxIn = embC.Levels.Select(l => l.InputTokS).DefaultIfEmpty(0).Max();
+            <div class="c-tbl-wrap">
             <table class="c-tbl c-tbl--nw" aria-label="@($"Embedding throughput and latency per level, median of {EmbeddingRunCount} runs")" data-testid="@($"{TestId}-embeddings")">
                 <thead><tr><th>Clients</th><th class="c-r">Input<small>tok/s</small></th><th class="c-p2 c-bm-bar" aria-label="Input as a bar"></th><th class="c-r">Requests<small>per s</small></th><th class="c-r">Latency p50<small>ms</small></th><th class="c-r">Latency p95<small>ms</small></th></tr></thead>
                 <tbody>
@@ -148,6 +155,7 @@ else if (Kit == UiKit.C)
                     }
                 </tbody>
             </table>
+            </div>
             <KeyValues>
                 <KeyValue Label="Inputs"><span class="c-num">@embC.InputsPerRequest</span> per request (mixed lengths, unique per run)</KeyValue>
                 <KeyValue Label="Vectors" TestId="@($"{TestId}-vectors")"><StateBadge Text="@(embC.Check.Valid ? "Valid" : "Invalid")" Tone="@(embC.Check.Valid ? Tone.Ready : Tone.Failed)" /> @embC.Check.Detail</KeyValue>
@@ -160,6 +168,7 @@ else if (Kit == UiKit.C)
         else
         {
             double maxAgg = Result.Levels.Select(l => l.AggregateTokS).DefaultIfEmpty(0).Max();
+            <div class="c-tbl-wrap">
             <table class="c-tbl c-tbl--nw" aria-label="@($"Throughput and first token per case, median of {RunCount} runs")" data-testid="@($"{TestId}-levels")">
                 <thead>
                     <tr>
@@ -193,6 +202,7 @@ else if (Kit == UiKit.C)
                     }
                 </tbody>
             </table>
+            </div>
             <div class="c-bm-two">
                 <KeyValues>
                     @if (V2)
