@@ -235,7 +235,7 @@ public sealed class ModelTuneLegacyApplyTests : IDisposable
     }
 
     [Fact]
-    public void RestartDockerError_IsShownInsideTheDialog()
+    public void RestartDockerError_IsShownInsideTheDialog_InPlainWords()
     {
         var setup = MakeContext();
         using var ctx = setup.Ctx;
@@ -248,12 +248,15 @@ public sealed class ModelTuneLegacyApplyTests : IDisposable
         cut.WaitForAssertion(() =>
         {
             Assert.Equal("true", cut.Find("[data-testid=apply-dialog]").GetAttribute("data-open"));
-            Assert.Contains("Connection refused", cut.Find("[data-testid=apply-dialog] [data-testid=apply-error]").TextContent, StringComparison.Ordinal);
+            // Review XC-06: the cause in plain words, never the exception's own text.
+            string error = cut.Find("[data-testid=apply-dialog] [data-testid=apply-error]").TextContent;
+            Assert.Contains("its node did not answer", error, StringComparison.Ordinal);
+            Assert.DoesNotContain("Connection refused", error, StringComparison.Ordinal);
         }, TimeSpan.FromSeconds(5));
     }
 
     [Fact]
-    public void RestartRefusedForMemory_MovesToTheForceDialog()
+    public void RestartRefusedForMemory_AsksInTheSameDialog_ThenForces()
     {
         var setup = MakeContext();
         using var ctx = setup.Ctx;
@@ -267,12 +270,14 @@ public sealed class ModelTuneLegacyApplyTests : IDisposable
 
         cut.WaitForAssertion(() =>
         {
-            Assert.Equal("false", cut.Find("[data-testid=apply-dialog]").GetAttribute("data-open"));
-            Assert.Equal("true", cut.Find("[data-testid=force-restart-dialog]").GetAttribute("data-open"));
+            // The refusal is a state of the dialog (changes.md 2.16): the numbers, and the confirm button now forces.
+            Assert.Equal("true", cut.Find("[data-testid=apply-dialog]").GetAttribute("data-open"));
+            Assert.NotNull(cut.Find("[data-testid=apply-dialog] [data-testid=force-restart-numbers]"));
+            Assert.Equal("Restart anyway", cut.Find("[data-testid=apply-dialog-confirm]").TextContent.Trim());
         }, TimeSpan.FromSeconds(5));
 
-        cut.ClickAt("[data-testid=force-restart-dialog-confirm]");
-        cut.WaitForAssertion(() => Assert.Equal("false", cut.Find("[data-testid=force-restart-dialog]").GetAttribute("data-open")), TimeSpan.FromSeconds(5));
+        cut.ClickAt("[data-testid=apply-dialog-confirm]");
+        cut.WaitForAssertion(() => Assert.Equal("false", cut.Find("[data-testid=apply-dialog]").GetAttribute("data-open")), TimeSpan.FromSeconds(5));
         Assert.Equal([(ModelId, false), (ModelId, true)], setup.Cluster.Restarts);
     }
 

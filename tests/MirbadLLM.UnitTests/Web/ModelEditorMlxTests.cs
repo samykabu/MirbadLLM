@@ -387,7 +387,7 @@ public sealed class ModelEditorMlxTests : IDisposable
         Submit(cut);
 
         cut.WaitForAssertion(() => Assert.Equal("true", cut.Find("[data-testid=apply-dialog]").GetAttribute("data-open")), Wait);
-        var changes = cut.FindAll("[data-testid=apply-changes] li").Select(li => Squash(li.TextContent)).ToList();
+        var changes = cut.FindAll("[data-testid=apply-changes] tbody tr").Select(tr => { var td = tr.QuerySelectorAll("td"); return $"{td[0].TextContent}: {td[1].TextContent} → {td[2].TextContent}"; }).ToList();
         Assert.Equal(["Parallel requests: 2 → 6"], changes);
         Assert.Equal(6, (await registry.GetAsync(model.Id, Ct))!.Mlx!.Parallel); // saved before asking
     }
