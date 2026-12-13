@@ -1,6 +1,47 @@
 @using MirbadLLM.Orchestration.Benchmarking
 @inject AlmanacPublisher Publisher
 @inject IServiceProvider Services
+@* Publishes a snapshot to Model Almanac. On a page that is not rebuilt (Saved runs) it is the "Review public snapshot"
+   expander as before. Inside a rebuilt page (CPage or CScope) it is a Publish… button that opens a dialog (changes.md 4.6,
+   4.23, review BT-11): the snapshot and its destination, a line that it becomes visible to everyone, and Publish. A
+   refusal stays in the dialog in plain words. Without a publisher credential the button is off and says why. *@
+@if (Kit == UiKit.C)
+{
+    @if (_link is not null)
+    {
+        <ActionButton Small="true" Icon="arrow-right" Href="@_link.ToString()" TestId="@($"{TestId}-open")">Open publication</ActionButton>
+    }
+    else
+    {
+        <ActionButton Small="true" Icon="upload" DisabledReason="@(_configured ? DisabledReason : "Pair this installation under Publishing first")"
+                      OnClick="@(() => _asking = true)" aria-haspopup="dialog" TestId="@TestId">@(Revision ? "Publish a new revision…" : "Publish…")</ActionButton>
+    }
+    @if (ShowWithdrawal && _configured)
+    {
+        <AlmanacWithdrawal Source="@Source" AllRevisions="@AllowRevisions" PublicationChecked="Checked" PublicationChanged="PublicationChanged" />
+    }
+    <ConfirmDialog @bind-Open="_asking" Wide="true" Title="@(Title ?? "Publish to Model Almanac?")" ConfirmLabel="@(Revision ? "Publish as a new revision" : "Publish to Model Almanac")"
+                   Action="PublishCAsync" TestId="@($"{TestId}-dialog")">
+        <ChildContent>
+            @if (ChildContent is not null)
+            {
+                @ChildContent
+            }
+            else
+            {
+                <p>These fields become <b>visible to everyone</b> on @(Publisher.Destination ?? "Model Almanac"). Nothing else leaves this installation.</p>
+            }
+            <div class="c-codebox">
+                <pre class="c-log" tabindex="0" aria-label="Public snapshot JSON" data-testid="@($"{TestId}-json")">@Json</pre>
+                <ActionButton Small="true" Icon="copy" data-copy="@Json" TestId="@($"{TestId}-copy")">Copy</ActionButton><span role="status" class="c-small"></span>
+            </div>
+            <p class="c-muted c-small">@(Revision ? "Earlier versions remain available at their own links. " : "")You can withdraw it later; its public link then stops working.</p>
+        </ChildContent>
+        <FooterNote><a href="almanac-publisher">Publishing settings</a></FooterNote>
+    </ConfirmDialog>
+}
+else
+{
 <details>
     <summary>Review public snapshot</summary>
     <div class="snapshot-export">
@@ -16,16 +57,29 @@
     @if (_message is not null) { <p role="alert">@_message</p> }
     </div>
 </details>
+}
 @code {
+    [CascadingParameter] public UiKit Kit { get; set; }
     [Parameter, EditorRequired] public string Source { get; set; } = "";
     [Parameter, EditorRequired] public string Json { get; set; } = "";
     [Parameter] public bool AllowRevisions { get; set; }
     /// <summary>Raised after a publish, status check or withdrawal so a parent can re-read the publication ledger.</summary>
     [Parameter] public EventCallback PublicationChanged { get; set; }
+    /// <summary>Option C: the dialog's title ("Publish the run of 2026-12-09 21:40 to Model Almanac?").</summary>
+    [Parameter] public string? Title { get; set; }
+    /// <summary>Option C: what becomes public, in place of the default sentence.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    /// <summary>Option C: why Publish is off when it is (a failed run has no figures); null when it is on.</summary>
+    [Parameter] public string? DisabledReason { get; set; }
+    /// <summary>Option C: draw the status check and Withdraw beside Publish (the share dialog); a page that lists publications elsewhere passes false.</summary>
+    [Parameter] public bool ShowWithdrawal { get; set; } = true;
+    /// <summary>Option C: the button's test id; the dialog is "{TestId}-dialog".</summary>
+    [Parameter] public string TestId { get; set; } = "almanac-publish";
     private Guid? _currentId;
     private void Checked(Guid? id) { _currentId = id; _link = null; }
     private Uri? _link;
-    private bool _busy, _configured;
+    private bool _busy, _configured, _asking;
+    private bool Revision => AllowRevisions && _currentId.HasValue;
     protected override async Task OnInitializedAsync() => _configured = await Publisher.IsConfiguredAsync();
     private string? _message;
     private async Task PublishAsync()
@@ -44,5 +98,40 @@
         { _message = ex.Message; }
         finally { _busy = false; }
         if (published) await PublicationChanged.InvokeAsync();
+    }
+
+    private async Task<Outcome?> PublishCAsync()
+    {
+        try
+        {
+            var receipt = await Publisher.PublishWithReceiptAsync(Source, Json, AllowRevisions ? _currentId : null);
+            _link = receipt.Link;
+            await PublicationLedgerUi.RecordAsync(Services, Source, receipt.Id);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or OperationCanceledException or System.Text.Json.JsonException)
+        {
+            return Outcome.Fail(Plain(ex, "Publish"));
+        }
+
+        Services.GetService<Toasts>()?.Ok("Published to Model Almanac. Its public link is in place of Publish.");
+        await PublicationChanged.InvokeAsync();
+        return null;
+    }
+
+    /// <summary>
+    /// A failed call to Model Almanac in plain words: the publisher's own sentences (a refused snapshot, a missing
+    /// credential) as they are, and a short cause for anything else, never the exception's own text.
+    /// </summary>
+    public static string Plain(Exception ex, string action)
+    {
+        ArgumentNullException.ThrowIfNull(ex);
+        return ex switch
+        {
+            HttpRequestException { StatusCode: not null } when action == "Publish" && ex.Message.Length > 0 && !ex.Message.StartsWith("Response status code", StringComparison.Ordinal) => ex.Message,
+            HttpRequestException { StatusCode: { } code } => $"Model Almanac answered HTTP {(int)code}. {action} again later.",
+            HttpRequestException => "Model Almanac could not be reached. Check the connection, then try again.",
+            InvalidOperationException => ex.Message,
+            _ => $"Model Almanac did not confirm. {action} again.",
+        };
     }
 }

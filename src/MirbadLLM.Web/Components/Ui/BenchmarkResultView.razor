@@ -2,7 +2,328 @@
 @using System.Globalization
 @using MirbadLLM.Orchestration.Benchmarking
 @* One benchmark result: whether it was measured on a quiet box, throughput and latency per concurrency
-   level (median of the runs, every run listed), the long-prompt prefill, and the correctness guardrails. *@
+   level (median of the runs, every run listed), the long-prompt prefill, and the correctness guardrails.
+   Inside a rebuilt page (CPage) it draws option C's Result and Checks parts (Part): every measurement is a column of
+   one table with its unit in the header (MB-02), the bar is a column beside Total, and the facts the chosen workload
+   does not measure read "not part of this workload" (changes.md 4.10). Elsewhere (Saved runs) it looks as before. *@
+@if (Kit == UiKit.C && Part == ChecksPart)
+{
+    <div class="c-bm-two" data-testid="@($"{TestId}-checks")">
+        @if (Result.Embeddings is { } embCheck)
+        {
+            <KeyValues>
+                <KeyValue Label="Vectors" TestId="@($"{TestId}-vectors")"><StateBadge Text="@(embCheck.Check.Valid ? "Valid" : "Invalid")" Tone="@(embCheck.Check.Valid ? Tone.Ready : Tone.Failed)" /> @embCheck.Check.Detail</KeyValue>
+                <KeyValue Label="Inputs">@embCheck.InputsPerRequest per request (mixed lengths, unique per run)</KeyValue>
+            </KeyValues>
+            <p class="c-muted c-small">An embedding run checks its vectors: one per input, one dimension, finite values, normalized. It asks no questions.</p>
+        }
+        else if (Result.Reranking is not null)
+        {
+            <p class="c-muted">A reranker run asks no questions with known answers: the rank of the relevant document for each query is under Result.</p>
+        }
+        else
+        {
+            <table class="c-tbl" aria-label="Objective answers" data-testid="@($"{TestId}-qa")">
+                <thead><tr><th>Question</th><th>Expected</th><th>Got</th><th>Verdict</th></tr></thead>
+                <tbody>
+                    @foreach (var answer in Result.Guardrails.Answers)
+                    {
+                        <tr>
+                            <td class="c-wrap">@answer.Question</td>
+                            <td class="c-mono">@answer.Expected</td>
+                            <td class="c-mono c-wrap">@(string.IsNullOrEmpty(answer.Answer) ? "(empty)" : answer.Answer)</td>
+                            <td><StateBadge Text="@(answer.Correct ? "Right" : "Wrong")" Tone="@(answer.Correct ? Tone.Ready : Tone.Failed)" /></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            <div class="c-stack" data-testid="@($"{TestId}-tool")">
+                <h3 class="c-h3">Tool calls</h3>
+                @if (Result.Tools is { } tools)
+                {
+                    <p><StateBadge Text="@($"{tools.Valid} of {tools.Total} valid")" Tone="@(tools.Valid == tools.Total ? Tone.Ready : Tone.Failed)" /></p>
+                    <table class="c-tbl" aria-label="Tool calls">
+                        <thead><tr><th>Verdict</th><th>Call</th></tr></thead>
+                        <tbody>
+                            @foreach (var c in tools.Cases)
+                            {
+                                <tr><td><StateBadge Text="@(c.Valid ? "Valid" : "Invalid")" Tone="@(c.Valid ? Tone.Ready : Tone.Failed)" /></td><td class="c-mono c-wrap">@c.Detail</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+                else if (!V2)
+                {
+                    <p><StateBadge Text="@(Result.Guardrails.ToolCallValid ? "Valid" : "Invalid")" Tone="@(Result.Guardrails.ToolCallValid ? Tone.Ready : Tone.Failed)" /> <code>@Result.Guardrails.ToolCallDetail</code></p>
+                }
+                else
+                {
+                    <p class="c-muted">Not part of @WorkloadName. An Agents &amp; tools run lists each call here as Valid or Invalid; the Classic suite lists its one call.</p>
+                }
+                <h3 class="c-h3">How to read it</h3>
+                <p class="c-small c-muted">A wrong answer shows what the model returned, or "(empty)". Fewer correct answers than the baseline, or a broken tool call, rejects a tuning candidate.</p>
+                @if (Result.Thinking is not null)
+                {
+                    <p class="c-small c-muted">Answers with thinking on are counted in Result; every other figure was measured with thinking off.</p>
+                }
+            </div>
+        }
+    </div>
+}
+else if (Kit == UiKit.C)
+{
+    <div class="c-stack" data-testid="@TestId">
+        <div class="c-row c-row--wrap" data-testid="@($"{TestId}-line")">
+            @Lead
+            @switch (Result.Noise.Verdict)
+            {
+                case BenchmarkNoise.Noisy:
+                    <StateBadge Text="Noisy" Tone="Tone.Busy" Icon="warning" TestId="@($"{TestId}-noise")" />
+                    break;
+                case BenchmarkNoise.Unknown:
+                    <StateBadge Text="Noise unknown" Tone="Tone.Busy" Icon="warning" TestId="@($"{TestId}-noise")" />
+                    break;
+                default:
+                    <StateBadge Text="Quiet" Tone="Tone.Ready" TestId="@($"{TestId}-noise")" />
+                    break;
+            }
+            <span class="c-small c-muted">
+                @Note@(string.IsNullOrEmpty(Note) ? "" : " · ")
+                @if (Result.Noise.Noisy)
+                {
+                    <span>something else competed for the GPU</span>
+                }
+                else if (Result.Noise.Unknown is { Count: > 0 } unknownC)
+                {
+                    <span data-testid="@($"{TestId}-unknown")">@string.Join("; ", unknownC.Select(u => u.Replace("noise unknown: ", "", StringComparison.Ordinal))), so requests from other clients may have gone unseen</span>
+                }
+                else
+                {
+                    <span data-testid="@($"{TestId}-quiet")">no other requests ran@(Result.Noise.IdleGpuPercent is { } idleC ? $"; the GPU was {UiFormat.Number(idleC)} % busy before the first request" : "")</span>
+                }
+            </span>
+        </div>
+        @if (Result.Noise.Noisy)
+        {
+            <Callout Tone="Tone.Busy" Icon="warning" Title="Noisy: something else competed for the GPU" TestId="@($"{TestId}-noisy")">
+                @foreach (string reason in Result.Noise.Reasons)
+                {
+                    <span>@Capitalize(reason). </span>
+                }
+                <span>The samples do not identify individual clients. Pause callers that connect directly to the runtime before repeating the run. Node GPU processes can help identify a competing service.</span>
+            </Callout>
+        }
+
+        @if (Result.Reranking is { } rr)
+        {
+            var rankedC = rr.Where(r => r.RelevantRank is not null).ToArray();
+            <p data-testid="@($"{TestId}-rerank")">@rankedC.Length of @rr.Count measured requests returned a valid ranking@(rankedC.Length == 0 ? "." : $" · mean reciprocal rank {UiFormat.Number(rankedC.Average(r => 1d / r.RelevantRank!.Value))}")</p>
+            <table class="c-tbl" aria-label="Reranking trials">
+                <thead><tr><th>Query</th><th class="c-r">Latency<small>ms</small></th><th class="c-r">Rank of the relevant document</th></tr></thead>
+                <tbody>
+                    @foreach (var trial in rr)
+                    {
+                        <tr><td class="c-wrap">@trial.Query</td><td class="c-r">@Ms(trial.Seconds)</td><td class="@(trial.Error is null ? "c-r" : "c-wrap")">@(trial.Error ?? trial.RelevantRank?.ToString(CultureInfo.InvariantCulture))</td></tr>
+                    }
+                </tbody>
+            </table>
+            <p class="c-small c-muted">A query whose request failed shows the failure in the rank column.</p>
+        }
+        else if (Result.Embeddings is { } embC)
+        {
+            double maxIn = embC.Levels.Select(l => l.InputTokS).DefaultIfEmpty(0).Max();
+            <table class="c-tbl c-tbl--nw" aria-label="@($"Embedding throughput and latency per level, median of {EmbeddingRunCount} runs")" data-testid="@($"{TestId}-embeddings")">
+                <thead><tr><th>Clients</th><th class="c-r">Input<small>tok/s</small></th><th class="c-p2 c-bm-bar" aria-label="Input as a bar"></th><th class="c-r">Requests<small>per s</small></th><th class="c-r">Latency p50<small>ms</small></th><th class="c-r">Latency p95<small>ms</small></th></tr></thead>
+                <tbody>
+                    @foreach (var level in embC.Levels)
+                    {
+                        <tr>
+                            <td>N = @level.Concurrency@(level.Noisy ? " (noisy)" : "")</td>
+                            <td class="c-r">@UiFormat.Whole(level.InputTokS)</td>
+                            <td class="c-p2" aria-hidden="true"><div class="c-meter"><i style="@Width(level.InputTokS, maxIn)"></i></div></td>
+                            <td class="c-r">@UiFormat.Number(level.RequestsPerSecond)</td>
+                            <td class="c-r">@Ms(level.LatencyP50)</td>
+                            <td class="c-r">@Ms(level.LatencyP95)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            <KeyValues>
+                <KeyValue Label="Inputs"><span class="c-num">@embC.InputsPerRequest</span> per request (mixed lengths, unique per run)</KeyValue>
+                <KeyValue Label="Vectors" TestId="@($"{TestId}-vectors")"><StateBadge Text="@(embC.Check.Valid ? "Valid" : "Invalid")" Tone="@(embC.Check.Valid ? Tone.Ready : Tone.Failed)" /> @embC.Check.Detail</KeyValue>
+                @if (!string.IsNullOrEmpty(Settings))
+                {
+                    <KeyValue Label="Settings"><span class="c-mono c-small">@Settings</span></KeyValue>
+                }
+            </KeyValues>
+        }
+        else
+        {
+            double maxAgg = Result.Levels.Select(l => l.AggregateTokS).DefaultIfEmpty(0).Max();
+            <table class="c-tbl c-tbl--nw" aria-label="@($"Throughput and first token per case, median of {RunCount} runs")" data-testid="@($"{TestId}-levels")">
+                <thead>
+                    <tr>
+                        <th>Case<small>output · clients</small></th>
+                        <th class="c-r">Per stream<small>tok/s</small></th>
+                        <th class="c-r">Total<small>tok/s</small></th>
+                        <th class="c-p2 c-bm-bar" aria-label="Total as a bar"></th>
+                        <th class="c-r">First token<small>p50 · s</small></th>
+                        <th class="c-r">First token<small>p95 · s</small></th>
+                        @if (V2)
+                        {
+                            <th class="c-r">Errors<small>failed</small></th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var level in Result.Levels)
+                    {
+                        <tr>
+                            <td>@level.OutputTokens.ToString("N0", CultureInfo.InvariantCulture) tok · N = @level.Concurrency@(level.Noisy ? " (noisy)" : "")</td>
+                            <td class="c-r">@UiFormat.Number(level.PerRequestTokS)</td>
+                            <td class="c-r">@UiFormat.Number(level.AggregateTokS)</td>
+                            <td class="c-p2" aria-hidden="true"><div class="c-meter"><i style="@Width(level.AggregateTokS, maxAgg)"></i></div></td>
+                            <td class="c-r">@S(level.TtftP50)</td>
+                            <td class="c-r">@S(level.TtftP95)</td>
+                            @if (V2)
+                            {
+                                <td class="c-r">@level.Errors</td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            <div class="c-bm-two">
+                <KeyValues>
+                    @if (V2)
+                    {
+                        <KeyValue Label="Cold long prompt" TestId="@($"{TestId}-long")">
+                            @if (Result.LongPrompts is { Count: > 0 } longs)
+                            {
+                                @foreach (var lp in longs)
+                                {
+                                    <div><span class="c-num">@lp.TargetTokens.ToString("N0", CultureInfo.InvariantCulture)</span> tokens: first token <span class="c-num">@UiFormat.Seconds(lp.TtftMedian)</span> median <span class="c-muted c-num">(@string.Join(" / ", lp.TtftRuns.Select(t => S(t))))</span>@(lp.Errors > 0 ? $", {lp.Errors} failed" : "")</div>
+                                }
+                            }
+                            else
+                            {
+                                <span class="c-muted">not part of this workload (or the context is too short)</span>
+                            }
+                        </KeyValue>
+                        <KeyValue Label="Mixed workload" TestId="@($"{TestId}-mixed")">
+                            @if (Result.Mixed is { } mixed)
+                            {
+                                <span>cold <span class="c-num">@mixed.LongTargetTokens.ToString("N0", CultureInfo.InvariantCulture)</span>-token prompt with N = @mixed.Concurrency chat on top: short first token p95 <span class="c-num">@UiFormat.Seconds(mixed.ShortTtftP95)</span> <span class="c-muted c-num">(@string.Join(" / ", mixed.ShortTtftP95Runs.Select(t => S(t))))</span> · <span class="c-num">@UiFormat.Number(mixed.ShortPerRequestTokS) tok/s</span> per short request · long first token <span class="c-num">@UiFormat.Seconds(mixed.LongTtftMedian)</span> median@(mixed.Errors > 0 ? $", {mixed.Errors} failed" : "")</span>
+                            }
+                            else
+                            {
+                                <span class="c-muted">not part of this workload (or the context is too short)</span>
+                            }
+                        </KeyValue>
+                        <KeyValue Label="KV pool" TestId="@($"{TestId}-pool")">
+                            @if (Result.Preemptions is { } preemptions)
+                            {
+                                <StateBadge Text="@($"{preemptions} preemptions")" Tone="@(preemptions == 0 ? Tone.Ready : Tone.Busy)" />
+                                @if (Result.KvCacheUsageMax is { } usage)
+                                {
+                                    <span> · KV cache peaked at <span class="c-num">@UiFormat.Percent(usage * 100)</span></span>
+                                }
+                            }
+                            else
+                            {
+                                <span class="c-muted">not read (/metrics unavailable); the preemption guard was skipped</span>
+                            }
+                        </KeyValue>
+                        <KeyValue Label="Shared prefix" TestId="@($"{TestId}-shared")">
+                            @if (Result.SharedPrefix is { } sp)
+                            {
+                                <StateBadge Text="@sp.Label" Tone="@(sp.CacheReuseObserved ? Tone.Ready : Tone.Busy)" />
+                                <span> <span class="c-num">@sp.PrefixTokens.ToString("N0", CultureInfo.InvariantCulture)</span>-token system prompt, @sp.Questions questions per run: first token <span class="c-num">@UiFormat.Seconds(sp.TtftMedian)</span> median, p95 <span class="c-num">@UiFormat.Seconds(sp.TtftP95)</span>@(sp.CacheHitTokens is { } hits ? $", {hits:N0} cached tokens reused" : "")@(sp.Errors > 0 ? $", {sp.Errors} failed" : "")</span>
+                            }
+                            else
+                            {
+                                <span class="c-muted">not part of this workload</span>
+                            }
+                        </KeyValue>
+                        <KeyValue Label="Tool calls">
+                            @if (Result.Tools is { } toolsR)
+                            {
+                                <StateBadge Text="@($"{toolsR.Valid} of {toolsR.Total} valid")" Tone="@(toolsR.Valid == toolsR.Total ? Tone.Ready : Tone.Failed)" /><span> · each call is under Checks</span>
+                            }
+                            else
+                            {
+                                <span class="c-muted">not part of this workload</span>
+                            }
+                        </KeyValue>
+                    }
+                    else
+                    {
+                        <KeyValue Label="Long prompt" TestId="@($"{TestId}-prefill")">
+                            @if (Result.Prefill is { } p)
+                            {
+                                <span><span class="c-num">@p.PromptTokens.ToString("N0", CultureInfo.InvariantCulture)</span> tokens: cold <span class="c-num">@UiFormat.Seconds(p.ColdSeconds)</span> (<span class="c-num">@UiFormat.Whole(p.ColdTokensPerSecond)</span> tok/s prefill), from the prefix cache <span class="c-num">@UiFormat.Seconds(p.CachedSeconds)</span></span>
+                            }
+                            else
+                            {
+                                <span class="c-muted">not measured: the context is too short</span>
+                            }
+                        </KeyValue>
+                        <KeyValue Label="Tool call"><StateBadge Text="@(Result.Guardrails.ToolCallValid ? "Valid" : "Invalid")" Tone="@(Result.Guardrails.ToolCallValid ? Tone.Ready : Tone.Failed)" /><span> · the call is under Checks</span></KeyValue>
+                        <KeyValue Label="Mixed workload"><span class="c-muted">not part of this workload</span></KeyValue>
+                        <KeyValue Label="Shared prefix"><span class="c-muted">not part of this workload</span></KeyValue>
+                    }
+                    <KeyValue Label="Answers" TestId="@($"{TestId}-answers")">
+                        <StateBadge Text="@($"{Result.Guardrails.QaCorrect} of {Result.Guardrails.QaTotal} correct")" Tone="@(Result.Guardrails.QaCorrect == Result.Guardrails.QaTotal ? Tone.Ready : Tone.Busy)" /><span> · each one is under Checks</span>
+                    </KeyValue>
+                </KeyValues>
+                <KeyValues>
+                    @if (!string.IsNullOrEmpty(Settings))
+                    {
+                        <KeyValue Label="Settings"><span class="c-mono c-small">@Settings</span></KeyValue>
+                    }
+                    @if (Result.SpecAcceptanceRate is { } acceptanceC)
+                    {
+                        <KeyValue Label="Speculation" TestId="@($"{TestId}-acceptance")">accepted <span class="c-num">@UiFormat.Number(acceptanceC * 100) %</span> of drafted tokens during these runs</KeyValue>
+                    }
+                    @if (V2)
+                    {
+                        <KeyValue Label="Workload" TestId="@($"{TestId}-preset")">@WorkloadName · @Result.Repetitions runs per case</KeyValue>
+                    }
+                    @if (Result.Protocol is { } protocol)
+                    {
+                        <KeyValue Label="Protocol" TestId="@($"{TestId}-protocol")"><span class="c-small">@protocol.Suite suite · @protocol.WarmupRequests untimed warm-up · @protocol.Repetitions batches per level at N = @string.Join(", ", protocol.ConcurrencyLevels) · @protocol.OutputControl · temperature @protocol.Temperature.ToString(CultureInfo.InvariantCulture), thinking @protocol.Thinking · @protocol.Clock · output counted @(protocol.UnreportedUsageRequests == 0 ? "from server-reported usage" : $"from stream chunks for {protocol.UnreportedUsageRequests} requests")</span></KeyValue>
+                    }
+                    @if (Result.Thinking is { } thinking)
+                    {
+                        <KeyValue Label="Thinking on" TestId="@($"{TestId}-thinking")">
+                            <span class="c-num">@thinking.Correct of @thinking.Questions</span> correct · answer after <span class="c-num">@UiFormat.Seconds(thinking.TimeToAnswerMedian)</span> (thinking <span class="c-num">@UiFormat.Seconds(thinking.ThinkingSecondsMedian)</span>, about <span class="c-num">@UiFormat.Whole(thinking.ThinkingTokensMedian)</span> tokens) · <span class="c-num">@UiFormat.Number(thinking.TokensPerSecondMedian) tok/s</span>@(thinking.Unanswered > 0 ? $" · {thinking.Unanswered} still thinking at {thinking.MaxTokens:N0} tokens" : "")@(thinking.Errors > 0 ? $" · {thinking.Errors} failed" : "")
+                        </KeyValue>
+                    }
+                    <KeyValue Label="Prefill sweep" TestId="@($"{TestId}-prefill-sweep")">
+                        @if (Result.PrefillSweep is { } sweep)
+                        {
+                            @foreach (var point in sweep.Points)
+                            {
+                                <div><span class="c-num">@point.TargetTokens.ToString("N0", CultureInfo.InvariantCulture)</span> target (@(point.PromptTokens is { } actual ? $"{actual:N0} actual" : "actual size not reported")): cold <span class="c-num">@(point.ColdTtftMedian is { } cold ? UiFormat.Seconds(cold) : UiFormat.Missing)</span>, @point.WarmLabel.ToLowerInvariant() <span class="c-num">@(point.WarmTtftMedian is { } warm ? UiFormat.Seconds(warm) : UiFormat.Missing)</span> · <span class="c-num">@(point.Pairs.Count - point.Errors)/@point.Pairs.Count</span> pairs@(point.Errors > 0 ? $", {point.Errors} incomplete" : "")</div>
+                            }
+                            @if (sweep.SkippedTargets.Count > 0)
+                            {
+                                <div class="c-muted">Not run (beyond the configured context): @string.Join(", ", sweep.SkippedTargets.Select(t => t.ToString("N0", CultureInfo.InvariantCulture)))</div>
+                            }
+                        }
+                        else
+                        {
+                            <span class="c-muted">not run (a choice in the start form)</span>
+                        }
+                    </KeyValue>
+                </KeyValues>
+            </div>
+        }
+    </div>
+}
+else
+{
+
 <div class="bench-result" data-testid="@TestId">
     @if (Result.SpecAcceptanceRate is { } acceptance)
     {
@@ -340,10 +661,46 @@
     </dl>
     }
 </div>
+}
 
 @code {
+    /// <summary>The value of <see cref="Part"/> that draws the Checks part (answers, tool calls, vectors) in option C.</summary>
+    public const string ChecksPart = "checks";
+
+    [CascadingParameter]
+    public UiKit Kit { get; set; }
+
     [Parameter, EditorRequired]
     public BenchmarkResult Result { get; set; } = null!;
+
+    /// <summary>Option C: "result" (the default: the table and the facts) or <see cref="ChecksPart"/>.</summary>
+    [Parameter]
+    public string Part { get; set; } = "result";
+
+    /// <summary>Option C: what starts the first line of the result (the run's date, workload and state); the noise word follows.</summary>
+    [Parameter]
+    public RenderFragment? Lead { get; set; }
+
+    /// <summary>Option C: a note before the noise reason, e.g. "took 6m 40s".</summary>
+    [Parameter]
+    public string? Note { get; set; }
+
+    /// <summary>Option C: the settings the run measured, as a summary line.</summary>
+    [Parameter]
+    public string? Settings { get; set; }
+
+    private string WorkloadName => Result.Preset is { } preset ? WorkloadProfiles.For(preset).Name : "the Classic suite";
+
+    /// <summary>Seconds in a column whose header says "s": "0.16", "12.3".</summary>
+    private static string S(double? value) => !UiFormat.HasValue(value) ? UiFormat.Missing
+        : value!.Value.ToString(value.Value < 10 ? "0.00" : "0.0", CultureInfo.InvariantCulture);
+
+    /// <summary>Seconds shown in a column whose header says "ms".</summary>
+    private static string Ms(double? seconds) => UiFormat.HasValue(seconds) ? UiFormat.Whole(seconds!.Value * 1000) : UiFormat.Missing;
+
+    /// <summary>The bar's share of the largest value of its table.</summary>
+    private static string Width(double value, double max) =>
+        "width:" + (max > 0 ? Math.Clamp(value / max * 100, 0.5, 100) : 0).ToString("0.#", CultureInfo.InvariantCulture) + "%";
 
     [Parameter]
     public string TestId { get; set; } = "bench-result";
