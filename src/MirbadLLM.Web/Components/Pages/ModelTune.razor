@@ -1055,14 +1055,10 @@ else
             _steps.UnionWith(AllSteps);
         }
 
-        // The runs first, then what asks the node (the plan, the deployment check, the config hash): an offline node makes
-        // those wait for its agent, and the page shows its runs meanwhile with Start off ("Reading the plan…").
+        // The runs first; what asks the node (the plan, the deployment check, the config hash) waits for the first
+        // interactive render, so neither the prerender nor the first view waits on an offline node's agent.
         await LoadRunsAsync();
         _loaded = true;
-        StateHasChanged();
-        await LoadNodeAsync();
-        _cts = new CancellationTokenSource();
-        _loop = PollAsync(_cts.Token);
     }
 
     private async Task LoadAsync()
@@ -1260,6 +1256,14 @@ else
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (firstRender && _loaded && _cts is null)
+        {
+            _cts = new CancellationTokenSource();
+            await LoadNodeAsync();
+            StateHasChanged();
+            _loop = PollAsync(_cts.Token);
+        }
+
         if (!_focusPart)
         {
             return;
