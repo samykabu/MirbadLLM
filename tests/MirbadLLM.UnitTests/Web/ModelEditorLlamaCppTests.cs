@@ -633,8 +633,7 @@ public sealed class ModelEditorLlamaCppTests
 
         cut.WaitForAssertion(() =>
         {
-            var changes = cut.FindAll("[data-testid=apply-changes] li")
-                .Select(li => System.Text.RegularExpressions.Regex.Replace(li.TextContent, @"\s+", " ").Trim()).ToList();
+            var changes = cut.FindAll("[data-testid=apply-changes] tbody tr").Select(tr => { var td = tr.QuerySelectorAll("td"); return $"{td[0].TextContent}: {td[1].TextContent} → {td[2].TextContent}"; }).ToList();
             Assert.Equal(["Parallel slots: 2 → 4"], changes);
         }, Wait);
         var saved = (await cluster.Master.Get<IModelRegistry>().GetAsync(model.Id, Ct))!;
@@ -1073,7 +1072,11 @@ public sealed partial class ModelEditorVllmSnapshotTests
 
     /// <summary>Leaves out what differs between runs: scope attributes, element references, handler ids, the dialog counter.</summary>
     private static string Normalize(string markup) =>
-        DialogId().Replace(EventHandlerId().Replace(ElementReference().Replace(ScopeAttribute().Replace(markup, ""), ""), "$1=\"\""), "dialog-n");
+        WhyOffId().Replace(DialogId().Replace(EventHandlerId().Replace(ElementReference().Replace(ScopeAttribute().Replace(markup, ""), ""), "$1=\"\""), "dialog-n"), "why-off-n");
+
+    // The id that ties an off button to its reason (ActionButton) counts up over the whole test run, like a dialog's.
+    [System.Text.RegularExpressions.GeneratedRegex(@"why-off-\d+")]
+    private static partial System.Text.RegularExpressions.Regex WhyOffId();
 
     [System.Text.RegularExpressions.GeneratedRegex(@"dialog-\d+")]
     private static partial System.Text.RegularExpressions.Regex DialogId();

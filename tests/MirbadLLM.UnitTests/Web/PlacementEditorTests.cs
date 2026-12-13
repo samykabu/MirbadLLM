@@ -610,8 +610,10 @@ public sealed class PlacementEditorTests
         cut.WaitForAssertion(() => Assert.Equal("true", cut.Find("[data-testid=apply-dialog]").GetAttribute("data-open")), Wait);
         cut.ClickAt("[data-testid=apply-dialog-confirm]");
 
-        cut.WaitForAssertion(() => Assert.Equal("true", cut.Find("[data-testid=force-restart-dialog]").GetAttribute("data-open")), Wait);
-        Assert.Contains("needs 20.0 GiB on GPU 0 (NVIDIA GeForce RTX 5060 Ti) on pc-office", cut.Find("[data-testid=force-restart-numbers]").TextContent, StringComparison.Ordinal);
+        // The memory refusal is a state of the Apply dialog (redesign changes.md 2.16), with the agent's own numbers.
+        cut.WaitForAssertion(() => Assert.Contains("needs 20.0 GiB on GPU 0 (NVIDIA GeForce RTX 5060 Ti) on pc-office",
+            System.Text.RegularExpressions.Regex.Replace(cut.Find("[data-testid=apply-dialog] [data-testid=force-restart-numbers]").TextContent, @"\s+", " "), StringComparison.Ordinal), Wait);
+        Assert.Equal("true", cut.Find("[data-testid=apply-dialog]").GetAttribute("data-open"));
     }
 
     // ================================================================ unplace

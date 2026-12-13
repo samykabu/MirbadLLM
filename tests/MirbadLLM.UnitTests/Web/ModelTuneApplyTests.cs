@@ -265,7 +265,7 @@ public sealed class ModelTuneApplyTests : IDisposable
         Assert.Equal(new SpeculativeDecoding("mtp", 2), saved!.Speculative);
         Assert.Equal(Baseline.MaxModelLen, saved.MaxModelLen);
         Assert.Equal(Baseline.MemoryBudgetGiB, saved.MemoryBudgetGiB);
-        var items = cut.FindAll("[data-testid=apply-changes] li").Select(li => li.TextContent).ToList();
+        var items = cut.FindAll("[data-testid=apply-changes] tbody tr").Select(tr => tr.TextContent).ToList();
         Assert.Contains(items, i => i.Contains("Speculative", StringComparison.Ordinal));
     }
 

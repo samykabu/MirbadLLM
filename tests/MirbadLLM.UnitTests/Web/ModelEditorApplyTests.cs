@@ -60,8 +60,8 @@ public sealed class ModelEditorApplyTests : IDisposable
         cut.Find("[data-testid=model-form]").Submit();
 
         cut.WaitForAssertion(() => Assert.Equal("true", cut.Find("[data-testid=apply-dialog]").GetAttribute("data-open")));
-        Assert.Equal("Apply changes now?", cut.Find("[data-testid=apply-dialog] h2").TextContent);
-        var items = cut.FindAll("[data-testid=apply-changes] li").Select(li => string.Join(' ', li.TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))).ToList();
+        Assert.Equal("Apply changes to Qwen now?", cut.Find("[data-testid=apply-dialog] h2").TextContent);
+        var items = cut.FindAll("[data-testid=apply-changes] tbody tr").Select(tr => { var td = tr.QuerySelectorAll("td"); return $"{td[0].TextContent}: {td[1].TextContent} → {td[2].TextContent}"; }).ToList();
         Assert.Equal(["CUDA graph mode: default → PIECEWISE"], items);
         Assert.Contains("clients get 503 'starting' until it is Ready", cut.Find("[data-testid=apply-estimate]").TextContent, StringComparison.Ordinal);
         Assert.Equal("Restart now", cut.Find("[data-testid=apply-dialog-confirm]").TextContent.Trim());
