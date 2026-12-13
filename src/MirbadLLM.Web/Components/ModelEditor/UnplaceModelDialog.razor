@@ -3,9 +3,12 @@
 @inject IServiceProvider Services
 @* "Unplace" (design §5.6; MN-118) over MoveService.UnplaceAsync: the model is stopped on its node (when it runs, which
    requires a signed-in session) and confirmed gone, then it is placed on no node. It cannot start or serve until it is
-   moved to a node again; its checkpoint stays on the node's disk. A refusal stays in the dialog. *@
-<ConfirmDialog Open="_open" OpenChanged="OnOpenChanged" Title="@($"Unplace {Model.ServedName}?")" ConfirmLabel="Unplace" Destructive="true"
-               CloseOnConfirm="false" OnConfirm="UnplaceAsync" OnCancel="Clear"
+   moved to a node again; its checkpoint stays on the node's disk. A refusal stays in the dialog. Inside a rebuilt page
+   (a model's Overview) the confirm button names both effects, "Stop and unplace", and the refusal is the dialog's own
+   callout (findings MO-21 and D-17); on the Settings page it is as before. *@
+<ConfirmDialog Open="_open" OpenChanged="OnOpenChanged" Title="@(C ? $"Unplace {Model.ServedName} from {NodeId}?" : $"Unplace {Model.ServedName}?")"
+               ConfirmLabel="@(C && Running ? "Stop and unplace" : "Unplace")" Destructive="true"
+               CloseOnConfirm="false" OnConfirm="UnplaceAsync" OnCancel="Clear" Refusal="@(C ? _error?.Text : null)"
                TestId="unplace-dialog" ConfirmTestId="confirm-unplace">
     <p data-testid="unplace-consequence">
         @if (Running)
@@ -16,10 +19,14 @@
         {
             <span>@Model.ServedName is placed on no node.</span>
         }
-        It can't start or serve until you move it to a node again. Its checkpoint folder stays on @NodeId.
+        @(C && Running ? "Clients get 503. " : "")It can't start or serve until you move it to a node again. Its checkpoint folder stays on @NodeId.
     </p>
+    @if (C)
+    {
+        <p class="c-muted c-small">Its settings and results stay. Delete the folder under @NodeId's storage if you need the space.</p>
+    }
 
-    @if (_error is not null)
+    @if (_error is not null && !C)
     {
         <div class="callout callout--failed" role="alert" data-testid="unplace-error">
             <Icon Name="state-failed" />
@@ -45,6 +52,12 @@
 
     [CascadingParameter]
     private Task<AuthenticationState>? AuthenticationState { get; set; }
+
+    [CascadingParameter]
+    public UiKit Kit { get; set; }
+
+    /// <summary>Option C's wording and refusal (a rebuilt page).</summary>
+    private bool C => Kit == UiKit.C;
 
     private string NodeId => Model.Placement?.NodeId ?? "its node";
 

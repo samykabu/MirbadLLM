@@ -131,6 +131,9 @@
 
     [Parameter, EditorRequired] public ModelDefinition Model { get; set; } = default!;
     [Parameter] public ModelState State { get; set; }
+
+    /// <summary>How many tasks read Works, told whenever the results are read (the failed form's tab shows the count).</summary>
+    [Parameter] public EventCallback<int> WorksChanged { get; set; }
     [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
 
     private DeploymentQualificationService? _probe;
@@ -147,15 +150,21 @@
         : _activeTask is { } active ? $"Checking {TaskLabel(active).ToLowerInvariant()}…"
         : null;
 
-    /// <summary>True when the model's tags and settings say it does the task.</summary>
+    /// <summary>
+    /// True when the model's tags and settings say it does the task. A planner is a chat model that is kept out of the
+    /// chat list, so its chat tasks are read without the Planner tag.
+    /// </summary>
     private bool Offered(DeploymentProbeTask task)
     {
         var kind = ModelCapabilities.Task(Model).Task;
+        var chat = kind == ModelTask.Planner
+            ? Model with { Tags = [.. Model.Tags.Where(t => !string.Equals(t, ModelTags.Planner, StringComparison.OrdinalIgnoreCase))] }
+            : Model;
         return task switch
         {
-            DeploymentProbeTask.Chat or DeploymentProbeTask.Coding => ModelCapabilities.IsChat(Model) || kind == ModelTask.Planner,
-            DeploymentProbeTask.ToolCalling => ModelCapabilities.ToolCalling(Model),
-            DeploymentProbeTask.Vision or DeploymentProbeTask.VisionJpeg => ModelCapabilities.IsChat(Model) && ModelCapabilities.Vision(Model),
+            DeploymentProbeTask.Chat or DeploymentProbeTask.Coding => ModelCapabilities.IsChat(chat),
+            DeploymentProbeTask.ToolCalling => ModelCapabilities.ToolCalling(chat),
+            DeploymentProbeTask.Vision or DeploymentProbeTask.VisionJpeg => ModelCapabilities.IsChat(chat) && ModelCapabilities.Vision(chat),
             DeploymentProbeTask.Embedding => kind == ModelTask.Embedding,
             DeploymentProbeTask.Reranking => kind == ModelTask.Reranking,
             _ => false,
@@ -200,8 +209,14 @@
             _automatic.FirstOrDefault()?.ConfigurationDigest != automatic.FirstOrDefault()?.ConfigurationDigest ||
             !DefiniteResults(_automatic).SequenceEqual(DefiniteResults(automatic));
         _automatic = automatic;
-        if (evidenceChanged) _evidence = await _probe.ReadAsync(Model.Id);
+        if (evidenceChanged)
+        {
+            _evidence = await _probe.ReadAsync(Model.Id);
+            await TellWorksAsync();
+        }
     }
+
+    private Task TellWorksAsync() => WorksChanged.InvokeAsync(_evidence.Count(e => e.State == DeploymentProbeState.Supported));
 
     private static IEnumerable<DeploymentProbeEvidence?> DefiniteResults(IReadOnlyList<AutomaticProbeStatus> statuses) =>
         statuses.Where(s => s.LastResult?.State is DeploymentProbeState.Supported or DeploymentProbeState.Failed)
@@ -240,6 +255,7 @@
         finally
         {
             _activeTask = null;
+            await TellWorksAsync();
             if (caller is not null && Services.GetService<IAuditLog>() is { } audit)
                 await audit.WriteAsync(new AuditRecord
                 {

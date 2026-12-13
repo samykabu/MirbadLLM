@@ -1,5 +1,6 @@
 @page "/models/{Id}/overview"
 @rendermode InteractiveServer
+@attribute [RebuiltPage]
 @implements IAsyncDisposable
 @using MirbadLLM.Orchestration
 @using MirbadLLM.Orchestration.Benchmarking
@@ -12,237 +13,862 @@
 
 <PageTitle>@(_model?.ServedName ?? Id) · Overview · MirbadLLM</PageTitle>
 
+@* A model's Overview (option C, screens "model" and "model-failed"; changes.md 2.15 to 2.27). It is the one detail
+   surface of a model: what the Models drawer showed (live figures, placement and settings, the router's counts) is
+   here with the actions. Under the header: Live, Configuration and Capabilities in the row that takes the height
+   left, then Last benchmark, Tuning and Placement. A model that Failed, or that crashed and is starting again, keeps
+   the same page in its failed form: the cause and the ways to fix it on the left, the kept log lines on the right,
+   and Configuration, Capabilities, Placement and Results as four tabs of one card.
+   Start…, Stop…, Restart… and Apply… on this page open the shared dialogs of ModelLifecycle (the header mounts its
+   own; both use the same start queue). Layout rules are in ModelOverview.razor.css under ".c-mo". *@
+<CPage TestId="model-overview">
+<div class="c-mo">
 @if (_notFound)
 {
-    <PageHeader Title="Model" BackHref="models" BackLabel="Models" />
-    <EmptyState Title="@($"No model called \"{Id}\"")" TestId="overview-not-found">
-        <ChildContent><p>It may have been deleted. Pick a model from the list.</p></ChildContent>
-        <Actions><a class="btn btn-outline-secondary" href="models">Go to Models</a></Actions>
-    </EmptyState>
+    <PageHeader Title="Model" />
+    <GridRow Fill="true">
+        <Card Span="12" Label="Model not found">
+            <EmptyState Title="@($"No model called \"{Id}\"")" Icon="search" TestId="overview-not-found">
+                <ChildContent>It may have been deleted. Pick a model from the list, or add it again.</ChildContent>
+                <Actions>
+                    <ActionButton Kind="ButtonKind.Primary" Href="models">Go to Models</ActionButton>
+                    <ActionButton Icon="plus" Href="models/new">Add model</ActionButton>
+                </Actions>
+            </EmptyState>
+        </Card>
+    </GridRow>
 }
-else if (_model is not null)
+else if (_model is null)
+{
+    <PageHeader Title="@Id" />
+    <GridRow Fill="true">
+        <Card Span="12" Label="Model, loading" Busy="true" Note="Reading the model, its state and its node…" TestId="overview-loading">
+            <Region Status="RegionStatus.Loading" LoadingLabel="Reading the model, its state and its node…" />
+        </Card>
+    </GridRow>
+}
+else
 {
     <ModelHeader ModelId="@Id" Current="overview" StatusChanged="OnStatusChangedAsync" />
 
-    <div class="overview-grid">
-        <section class="panel overview-panel overview-state" aria-labelledby="ov-state" data-testid="overview-state">
-            <h2 class="panel-label" id="ov-state">State</h2>
-            <div class="overview-state-line">
-                <StateBadge State="State" Since="_status?.Since" Now="_now" TestId="overview-state-badge" />
-                <span class="muted">@StateNote</span>
-            </div>
-            @if (_status is { State: ModelState.Failed } failed)
-            {
-                <div class="failure" data-testid="overview-failure">
-                    <span><strong>Cause:</strong> <span class="failure-cause">@UiFormat.FailureSummary(failed.Error)</span></span>
-                    @if (!string.IsNullOrWhiteSpace(failed.Error))
-                    {
-                        <details>
-                            <summary>Full error output</summary>
-                            <pre>@failed.Error</pre>
-                        </details>
-                    }
-                    <a href="@ObjectLinks.ModelLogs(Id)" data-testid="overview-failure-logs">Open the log</a>
-                </div>
-            }
-            else if (State == ModelState.Ready && _progress is { } progress)
-            {
-                <div class="failure" data-testid="overview-progress">
-                    <span class="failure-cause">@progress.Text</span>
-                    <a href="@ObjectLinks.ModelLogs(Id)">Open the log</a>
-                </div>
-            }
+    @if (_lifecycle?.Error is { } refused)
+    {
+        <Callout Tone="Tone.Failed" Title="@refused" Announce="true" TestId="overview-error">
+            <Actions><ActionButton Small="true" OnClick="@(() => _lifecycle?.ClearError())" TestId="overview-error-dismiss">Dismiss</ActionButton></Actions>
+        </Callout>
+    }
 
-            <dl class="overview-kpis" data-testid="overview-kpis">
-                <div>
-                    <dt>Generation</dt>
-                    <dd><span class="num" data-testid="overview-tok-s" title="@(Load?.GenerationRateOnCompletion == true ? "Updates when requests complete" : "Live generation throughput")">@UiFormat.Number(Load?.GenerationTokensPerSecond)</span> <span class="overview-unit">tok/s</span></dd>
-                </div>
-                <div>
-                    <dt><ColumnHelp Label="Run / wait" Key="run-wait" Scope="overview"
-                                    Text="@(_model.Runtime == RuntimeKind.Vllm ? $"Requests generating now / requests queued for a free slot. At most {_model.MaxNumSeqs} run at once (Max sequences)." : "Requests generating now / requests queued for a free slot.")" /></dt>
-                    <dd class="num" data-testid="overview-running-waiting">@RunningWaiting</dd>
-                </div>
-                <div>
-                    <dt>KV cache</dt>
-                    <dd class="num" data-testid="overview-kv">@KvCache</dd>
-                </div>
-            </dl>
-            @if (State != ModelState.Ready)
-            {
-                <p class="overview-foot muted">Live numbers appear while the model is Ready.</p>
-            }
-            else if (_model.Runtime == RuntimeKind.Mlx)
-            {
-                <p class="overview-foot muted" data-testid="overview-no-metrics">mlx_lm.server has no metrics endpoint, so live numbers stay empty. Request counts come from the router.</p>
-            }
-            else if (_model.Runtime == RuntimeKind.Sglang && Load is null)
-            {
-                <p class="overview-foot muted" data-testid="overview-no-metrics">No live numbers yet. A model started before MirbadLLM turned on SGLang's metrics needs a restart to report them.</p>
-            }
-        </section>
-
-        <section class="panel overview-panel" aria-labelledby="ov-config" data-testid="overview-config">
-            <h2 class="panel-label" id="ov-config">Configuration</h2>
-            <dl class="overview-facts">
-                <dt>Served name</dt>
-                <dd class="overview-copy">
-                    <code data-testid="overview-served-name">@_model.ServedName</code>
-                    <button type="button" class="btn btn-sm btn-ghost" data-testid="overview-copy-served-name"
-                            aria-label="@($"Copy served name {_model.ServedName}")" @onclick="CopyServedNameAsync">
-                        <Icon Name="@(_copied ? "check" : "copy")" /> @(_copied ? "Copied" : "Copy")
-                    </button>
-                </dd>
-                <dt>Node</dt>
-                <dd class="num" data-testid="overview-node">
-                    @if (NodeId is { } node)
-                    {
-                        <a href="@ObjectLinks.Node(node)">@node</a>
-                    }
-                    else
-                    {
-                        <span>Unplaced</span>
-                    }
-                </dd>
-                <dt>GPUs</dt>
-                <dd class="num" data-testid="overview-gpus">@GpuText</dd>
-                <dt>Runtime</dt>
-                <dd class="num" data-testid="overview-runtime">@ModelHeader.RuntimeLabel(_model.Runtime)</dd>
-                <dt>Budget</dt>
-                <dd class="num" data-testid="overview-budget">@UiFormat.GiB(_model.MemoryBudgetGiB)</dd>
-                <dt>Context</dt>
-                <dd class="num" data-testid="overview-context">@UiFormat.ContextLength(ModelCapabilities.MaxModelLen(_model)) tokens</dd>
-                @if (_model.Basalt is { } basalt)
-                {
-                    <dt>Pack</dt>
-                    <dd><code>@basalt.ModelFile</code></dd>
-                }
-                @if (_model.Container is { } container && _model.Runtime is RuntimeKind.Sglang or RuntimeKind.Nim or RuntimeKind.TensorFold or RuntimeKind.Basalt)
-                {
-                    <dt>Image</dt>
-                    <dd class="num" data-testid="overview-image">@container.Image</dd>
-                    <dt>Extra args</dt>
-                    <dd class="num" data-testid="overview-extra-args">@(container.ExtraArgs.Count == 0 ? "None" : string.Join(' ', container.ExtraArgs))</dd>
-                }
-                else
-                {
-                    <dt>Max sequences</dt>
-                    <dd class="num">@(_model.Mlx is { } mlxParallel && _model.Runtime == RuntimeKind.Mlx ? mlxParallel.Parallel : _model.MaxNumSeqs)</dd>
-                }
-                <dt>Speculative</dt>
-                <dd class="num">@UiFormat.ModelSpeculativeLabel(_model)</dd>
-            </dl>
-            <a class="overview-link" href="@ObjectLinks.ModelSettings(Id)">Change settings</a>
-        </section>
-
-        <ModelCapabilityPanel @key="(_model.Id, State, _status?.Since)" Model="_model" State="State" />
-
-        <section class="panel overview-panel" aria-labelledby="ov-bench" data-testid="overview-benchmark">
-            <h2 class="panel-label" id="ov-bench">Last benchmark</h2>
-            @if (_lastRun is { Result: { } result } run)
-            {
-                var labels = BenchmarkCells.Labels(result.Embeddings is not null);
-                <p class="muted num">@UiFormat.RunTime(run.StartedAt) · @SettingChanges.Summary(run.Settings)</p>
-                <dl class="overview-facts" data-testid="overview-benchmark-summary">
-                    <dt>@labels.N1</dt>
-                    <dd class="num">@BenchmarkCells.N1(result)</dd>
-                    <dt>@labels.N16</dt>
-                    <dd class="num">@BenchmarkCells.N16(result)</dd>
-                    <dt>@labels.P95</dt>
-                    <dd class="num">@BenchmarkCells.P95At16(result)</dd>
-                    <dt>@labels.Check</dt>
-                    <dd class="num">@BenchmarkCells.Check(result)</dd>
-                </dl>
-                <a class="overview-link" href="@ObjectLinks.ModelBenchmark(Id)">All runs and compare</a>
-            }
-            else
-            {
-                <p class="muted" data-testid="overview-benchmark-empty">
-                    No benchmark yet. A run measures the current settings without restarting the model; it needs the model Ready.
-                </p>
-                <a class="overview-link" href="@ObjectLinks.ModelBenchmark(Id)">Go to Benchmark</a>
-            }
-        </section>
-
-        @if (_multiNode)
-        {
-            <section class="panel overview-panel" aria-labelledby="ov-placement" data-testid="overview-placement">
-                <h2 class="panel-label" id="ov-placement">Placement</h2>
-                <p class="muted">
-                    @if (NodeId is { } placed)
-                    {
-                        <span>Runs on <strong class="num">@placed</strong>. Moving it downloads the checkpoint on the target first, then stops it here and starts it there.</span>
-                    }
-                    else
-                    {
-                        <span>On no node, so it can't start or serve. Move it to a node to run it.</span>
-                    }
-                </p>
-                @if (_move is { Active: true } move && move.Record.Move is { } details)
-                {
-                    <div class="callout callout--busy" role="status" data-testid="overview-move-active">
-                        <Icon Name="state-starting" />
-                        <div class="callout-body">
-                            <span>Moving to <strong>@details.TargetNodeId</strong>: @MoveProgress.Label(move.Record.Stage, details).ToLowerInvariant().</span>
+    @if (FailedForm)
+    {
+        <GridRow Fill="true">
+            <GridCol Span="5">
+                @FailureCallout
+                <Card Span="0" Title="Ways to fix it" Note="@FixNote" Table="true" Id="fix" TestId="overview-fixes">
+                    <Actions><ActionButton Small="true" Icon="refresh" OnClick="ReadFixesAsync" TestId="overview-fixes-again">Check again</ActionButton></Actions>
+                    <ChildContent>@FixTable</ChildContent>
+                </Card>
+            </GridCol>
+            <GridCol Span="7" Class="c-mo-right">
+                <Card Span="0" Title="Last log lines" Note="@LogNote" Flush="true" TestId="overview-log">
+                    <Actions>
+                        <ActionButton Small="true" Icon="logs" Href="@ObjectLinks.ModelLogs(Id)" TestId="overview-failure-logs">Full log</ActionButton>
+                        @if (LogLines.Count > 0)
+                        {
+                            <ActionButton Small="true" Kind="ButtonKind.Ghost" Icon="copy" OnClick="CopyLogAsync" TestId="overview-log-copy">Copy</ActionButton>
+                        }
+                    </Actions>
+                    <ChildContent>
+                        @if (LogLines.Count > 0)
+                        {
+                            <div class="c-scroll c-mo-log" tabindex="0" role="log" aria-label="@($"Last log lines of {_model.ServedName}")" data-testid="overview-log-lines">
+                                <pre class="c-log c-log--wrap">@string.Join('\n', LogLines)</pre>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="c-mo-log c-mo-pad">
+                                <EmptyState Title="No output was captured" Icon="logs" TestId="overview-log-empty">
+                                    <ChildContent>The process@(NodeId is { } on ? $" on {on}" : "") ended before it reported a line. The full log keeps what earlier starts wrote.</ChildContent>
+                                    <Actions><ActionButton Small="true" Icon="logs" Href="@ObjectLinks.ModelLogs(Id)">Open the full log</ActionButton></Actions>
+                                </EmptyState>
+                            </div>
+                        }
+                    </ChildContent>
+                </Card>
+                <Card Span="0" Label="About this model" TestId="overview-about">
+                    <State>
+                        <Tabs Items="AboutTabs" SelectedId="@_tab" SelectedIdChanged="@(id => _tab = id)" AriaLabel="About this model" TestId="overview-about" />
+                    </State>
+                    <Actions><ActionButton Small="true" Icon="edit" Href="@ObjectLinks.ModelSettings(Id)">Change settings</ActionButton></Actions>
+                    <ChildContent>
+                        <div class="c-tabpane c-stack c-mo-pane" role="tabpanel" id="tabpanel-config" aria-labelledby="tab-config" tabindex="0" hidden="@(_tab != "config")" data-testid="overview-config">
+                            <KeyValues Class="c-mo-kv3">@ConfigMain @ConfigNumbers</KeyValues>
+                            @PendingLine
                         </div>
-                    </div>
-                }
-                <div class="overview-actions">
-                    @if (_moves is not null)
+                        <div class="c-tabpane c-stack c-mo-pane" role="tabpanel" id="tabpanel-capabilities" aria-labelledby="tab-capabilities" tabindex="0" hidden="@(_tab != "capabilities")">
+                            <ModelCapabilityPanel @key="(_model.Id, State, _status?.Since)" Model="_model" State="State" Bare="true" WorksChanged="@(n => _works = n)" />
+                        </div>
+                        @if (_multiNode)
+                        {
+                            <div class="c-tabpane c-stack c-mo-pane" role="tabpanel" id="tabpanel-placement" aria-labelledby="tab-placement" tabindex="0" hidden="@(_tab != "placement")" data-testid="overview-placement">
+                                @PlacementBody
+                                <div class="c-btns">@PlacementActions</div>
+                            </div>
+                        }
+                        <div class="c-tabpane c-stack c-mo-pane" role="tabpanel" id="tabpanel-results" aria-labelledby="tab-results" tabindex="0" hidden="@(_tab != "results")" data-testid="overview-results">
+                            <KeyValues>
+                                <KeyValue Label="Last benchmark">
+                                    @if (_lastRun is { Result: { } result } run)
+                                    {
+                                        <a href="@ObjectLinks.ModelBenchmark(Id)">@UiFormat.RunTime(run.StartedAt)</a>
+                                        <span> · @BenchmarkCells.Labels(result.Embeddings is not null).N1 @BenchmarkCells.N1(result) · @BenchmarkCells.Labels(result.Embeddings is not null).N16 @BenchmarkCells.N16(result)</span>
+                                    }
+                                    else
+                                    {
+                                        <span data-testid="overview-benchmark-empty">@NoBenchmark</span> <a href="@ObjectLinks.ModelBenchmark(Id)">Go to Benchmark</a>
+                                    }
+                                </KeyValue>
+                                <KeyValue Label="Tuning">@TuningText <a href="@ObjectLinks.ModelTune(Id)">Open Tune</a></KeyValue>
+                                <KeyValue Label="Saved runs">@(_savedCount == 0 ? "None yet." : $"{_savedCount} of this model.") <a href="@ObjectLinks.SavedRuns(Id)">Saved runs</a></KeyValue>
+                                <KeyValue Label="Scenario jobs">Listed on the <a href="jobs">Evidence Board</a>.</KeyValue>
+                            </KeyValues>
+                        </div>
+                    </ChildContent>
+                </Card>
+            </GridCol>
+        </GridRow>
+    }
+    else
+    {
+        <GridRow Fill="true">
+            <Card Span="5" Title="Live" Note="@(NodeId is { } liveNode ? $"this model on {liveNode}" : "this model")" TestId="overview-state">
+                <Actions>
+                    @if (Live == LiveKind.Figures)
                     {
-                        <button type="button" class="btn btn-outline-secondary" data-testid="overview-move" disabled="@(_move is { Active: true })"
-                                @onclick="() => OpenMoveAsync(_move is { Active: true })">
-                            <Icon Name="arrow-right" /> @(NodeId is null ? "Move to a node…" : "Move to another node…")
-                        </button>
-                        @if (_move is { Active: true })
-                        {
-                            <button type="button" class="btn btn-ghost" data-testid="overview-view-move" @onclick="() => OpenMoveAsync(true)">View progress</button>
-                        }
-                        else if (_model.Placement is not null)
-                        {
-                            <button type="button" class="btn btn-ghost" data-testid="overview-unplace" @onclick="() => _unplace?.Open()">Unplace…</button>
-                        }
+                        <div class="c-seg" role="group" aria-label="Chart window" data-testid="overview-window">
+                            @foreach (int minutes in Windows)
+                            {
+                                <button type="button" aria-pressed="@(minutes == _minutes ? "true" : "false")" data-testid="@($"overview-window-{minutes}")"
+                                        @onclick="() => SetWindow(minutes)">@minutes min</button>
+                            }
+                        </div>
+                    }
+                </Actions>
+                <ChildContent>@LiveBody</ChildContent>
+                <Footer><span>@LiveFooter</span></Footer>
+            </Card>
+
+            <Card Span="4" Title="Configuration" Note="as saved" TestId="overview-config">
+                <Actions><ActionButton Small="true" Icon="edit" Href="@ObjectLinks.ModelSettings(Id)" TestId="overview-change">Change</ActionButton></Actions>
+                <ChildContent>
+                    <KeyValues>@ConfigMain</KeyValues>
+                    <KeyValues TwoPairs="true">@ConfigNumbers</KeyValues>
+                </ChildContent>
+                <Footer>@PendingLine</Footer>
+            </Card>
+
+            <ModelCapabilityPanel @key="(_model.Id, State, _status?.Since)" Model="_model" State="State" Span="3" />
+        </GridRow>
+
+        <GridRow>
+            <Card Span="@(_multiNode ? 5 : 7)" Title="Last benchmark" Table="@(_lastRun?.Result is not null)" TestId="overview-benchmark">
+                <Actions>
+                    @if (_lastRun?.Result is null)
+                    {
+                        <ActionButton Small="true" Href="@ObjectLinks.ModelBenchmark(Id)">Go to Benchmark</ActionButton>
                     }
                     else
                     {
-                        <span class="muted">Moves are not available on this master.</span>
+                        <ActionButton Small="true" Href="@ObjectLinks.ModelBenchmark(Id)" TestId="overview-benchmark-runs">@(_runCount == 1 ? "1 run" : $"{_runCount} runs")</ActionButton>
+                        <ActionButton Small="true" Href="jobs" TestId="overview-benchmark-jobs">Scenario jobs</ActionButton>
+                        <ActionButton Small="true" Href="@ObjectLinks.SavedRuns(Id)" TestId="overview-benchmark-saved">@(_savedCount == 1 ? "1 saved run" : $"{_savedCount} saved runs")</ActionButton>
                     }
-                </div>
-            </section>
-        }
-    </div>
+                </Actions>
+                <ChildContent>
+                    @if (_lastRun is { Result: { } result } run)
+                    {
+                        var labels = BenchmarkCells.Labels(result.Embeddings is not null);
+                        <table class="c-tbl c-tbl--nw">
+                            <thead><tr><th>Run</th><th class="c-r">@labels.N1</th><th class="c-r">@labels.N16</th><th class="c-r c-p2">@labels.P95</th><th class="c-r">@labels.Check</th><th class="c-p2">Noise</th></tr></thead>
+                            <tbody>
+                                <tr data-testid="overview-benchmark-summary">
+                                    <td><a href="@ObjectLinks.ModelBenchmark(Id)">@UiFormat.RunTime(run.StartedAt)</a>@if ((run.Preset ?? result.Preset) is { } preset)
+                                        {
+                                            <span class="c-sub">@ModelTune.GoalName(preset)</span>
+                                        }</td>
+                                    <td class="c-r">@BenchmarkCells.N1(result)</td>
+                                    <td class="c-r">@BenchmarkCells.N16(result)</td>
+                                    <td class="c-r c-p2">@BenchmarkCells.P95At16(result)</td>
+                                    <td class="c-r">@BenchmarkCells.Check(result)</td>
+                                    <td class="c-p2"><StateBadge Text="@(result.Noise.Noisy ? "Noisy" : "Quiet")" Tone="@(result.Noise.Noisy ? Tone.Busy : Tone.Ready)" Icon="@(result.Noise.Noisy ? "warning" : "state-ready")" /></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    }
+                    else
+                    {
+                        <p class="c-muted" data-testid="overview-benchmark-empty">@NoBenchmark</p>
+                    }
+                </ChildContent>
+                <Footer>
+                    @if (_lastRun is { Result: not null } measured)
+                    {
+                        <span data-testid="overview-benchmark-settings">Measured with @SettingChanges.Summary(measured.Settings)</span>
+                    }
+                    else
+                    {
+                        <span>@(_savedCount == 0 ? "No saved run of this model yet." : $"{_savedCount} saved runs, none with a result.")</span>
+                    }
+                </Footer>
+            </Card>
 
+            <Card Span="@(_multiNode ? 4 : 5)" Title="Tuning" TestId="overview-tuning">
+                <State>
+                    @if (TuningFound)
+                    {
+                        <StateBadge Text="Faster setting found" Tone="Tone.Ready" Icon="trophy" TestId="overview-tuning-found" />
+                    }
+                </State>
+                <Actions>
+                    <ActionButton Small="true" Kind="@(TuningFound ? ButtonKind.Primary : ButtonKind.Default)" Href="@ObjectLinks.ModelTune(Id)" TestId="overview-tuning-open">@(TuningFound ? "Review and apply" : "Open Tune")</ActionButton>
+                </Actions>
+                <ChildContent><p class="@(_tuning is null ? "c-muted" : null)" data-testid="overview-tuning-text">@TuningText</p></ChildContent>
+            </Card>
+
+            @if (_multiNode)
+            {
+                <Card Span="3" Title="Placement" Id="placement" TestId="overview-placement">
+                    <Actions>@PlacementActions</Actions>
+                    <ChildContent>@PlacementBody</ChildContent>
+                </Card>
+            }
+        </GridRow>
+    }
+
+    <ModelLifecycle @ref="_lifecycle" Models="_models" ReserveGiB="_reserveGiB" Changed="ReloadAsync" />
     @if (_multiNode && _moves is not null)
     {
         <MoveModelDialog @ref="_moveDialog" Model="_model" Nodes="_nodes" Running="IsRunning" OnChanged="ReloadAsync" />
         <UnplaceModelDialog @ref="_unplace" Model="_model" Running="IsRunning" OnUnplaced="ReloadAsync" />
     }
 }
+</div>
+</CPage>
 
 @code {
+    // ------------------------------------------------------------------ the Live card
+
+    private RenderFragment LiveBody => __builder =>
+    {
+        switch (Live)
+        {
+            case LiveKind.Figures:
+                var load = Load;
+                var kpis = _kpis;
+                var router = _router;
+                bool pooling = PoolingDetection.Detect(_model!) != PoolingMode.None;
+                var ttft = UiFormat.Latency(kpis?.TimeToFirstToken?.P95);
+                double? failedPercent = router is { TotalRequests: > 0 } ? 100.0 * router.FailedRequests / router.TotalRequests : null;
+                @if (_progress is { } progress)
+                {
+                    string? restartOff = ModelControls.RestartOff(Facts);
+                    <Callout Tone="Tone.Busy" Title="@progress.Text.Replace(" Stop and start it.", "", StringComparison.Ordinal)" TestId="overview-progress">
+                        <ChildContent>@(progress.Stalled ? "Requests are in flight and nothing moves. Only a restart helps." : "It answers, slowly. Its log shows what it is doing.")</ChildContent>
+                        <Actions>
+                            <ActionButton Small="true" Icon="restart" DisabledReason="@restartOff" OnClick="@(() => AskAsync(l => l.AskRestartAsync(Id)))"
+                                          TestId="overview-progress-restart" aria-haspopup="@(restartOff is null ? "dialog" : null)">Restart…</ActionButton>
+                            <ActionButton Small="true" Icon="logs" Href="@ObjectLinks.ModelLogs(Id)" TestId="overview-progress-log">Log</ActionButton>
+                        </Actions>
+                    </Callout>
+                }
+                <div class="c-mo-figs" data-testid="overview-kpis">
+                    <Kpis Inline="true" Columns="5" Label="@($"Live figures of {_model!.ServedName}")">
+                        <StatTile Label="@(pooling ? "Input" : "Speed")" TestId="overview-tok-s" Accent="true"
+                                  Value="@UiFormat.Number(pooling ? load?.PromptTokensPerSecond : load?.GenerationTokensPerSecond)" Unit="tok/s"
+                                  Detail="@(load is null ? "not reported" : load.GenerationRateOnCompletion ? "updates when a request ends" : "all requests together")" />
+                        @if (load is not null)
+                        {
+                            <StatTile Label="In flight" TestId="overview-running-waiting" Value="@($"{UiFormat.Whole(load.RunningRequests)} / {UiFormat.Whole(load.WaitingRequests)}")"
+                                      Unit="run / wait" Detail="@AtOnce" />
+                        }
+                        else
+                        {
+                            <StatTile Label="In flight" TestId="overview-running-waiting" Value="@(router is null ? null : UiFormat.Whole(router.InFlight))"
+                                      Unit="at the router" Detail="@(router is null ? "not reported" : "the runtime reports no queue")" />
+                        }
+                        <StatTile Label="First token" TestId="overview-ttft" Value="@ttft.Value" Unit="@($"{ttft.Unit} p95")"
+                                  Detail="@(kpis?.TimeToFirstToken is { } first ? $"p50 {UiFormat.LatencyText(first.P50)}" : "nothing finished yet")" />
+                        <StatTile Label="KV cache" TestId="overview-kv" Value="@(NoKvReport || load is null ? null : UiFormat.Number(load.KvCacheUsage * 100))" Unit="% in use"
+                                  Detail="@(NoKvReport ? $"not reported by {ModelHeader.RuntimeLabel(_model.Runtime)}" : kpis?.PrefixCacheHitRate is { } hit ? $"prefix hit {UiFormat.Percent(hit * 100)}" : "prefix hits not reported")" />
+                        <StatTile Label="Failed" TestId="overview-failed" Value="@UiFormat.Number(failedPercent)" Unit="%" Tone="@(failedPercent is > 5 ? Tone.Failed : Tone.Ready)"
+                                  Detail="@(router is { TotalRequests: > 0 } ? $"{UiFormat.Whole(router.FailedRequests)} of {UiFormat.Whole(router.TotalRequests)}" : "no request yet")" />
+                    </Kpis>
+                </div>
+                <div class="c-g c-mo-charts" data-testid="overview-charts">
+                    <ModelLiveChart Title="@(pooling ? "Input · tok/s" : "Generation · tok/s")" Unit="tokens per second" Now="_now" Window="Window" TestId="overview-chart-speed"
+                                    Solid="@Points(s => s.HasRates ? (pooling ? s.Kpis.Load.PromptTokensPerSecond : s.Kpis.Load.GenerationTokensPerSecond) : null)" />
+                    <ModelLiveChart Title="First token · s" Key="solid p95, dashed p50" Unit="seconds" Now="_now" Window="Window" TestId="overview-chart-ttft"
+                                    Solid="@Points(s => s.Kpis.TimeToFirstToken?.P95)" Dashed="@Points(s => s.Kpis.TimeToFirstToken?.P50)" Empty="nothing finished" />
+                    <ModelLiveChart Title="Requests" Key="solid running, dashed waiting" Unit="requests" Now="_now" Window="Window" TestId="overview-chart-requests"
+                                    Solid="@Points(s => s.Kpis.Load.RunningRequests)" Dashed="@Points(s => s.Kpis.Load.WaitingRequests)" />
+                    <ModelLiveChart Title="KV cache in use · %" Unit="percent" Top="100" Now="_now" Window="Window" TestId="overview-chart-kv"
+                                    Solid="@(NoKvReport ? [] : Points(s => s.Kpis.Load.KvCacheUsage * 100))" Empty="@(NoKvReport ? "not reported" : null)" />
+                </div>
+                break;
+
+            case LiveKind.Starting:
+                <EmptyState Title="@(_model!.Runtime == RuntimeKind.Vllm ? "Loading weights and compiling kernels" : "Loading the model")" Icon="state-starting" TestId="overview-starting">
+                    <ChildContent>@StartingNote</ChildContent>
+                    <Actions><ActionButton Small="true" Icon="logs" Href="@ObjectLinks.ModelLogs(Id)" TestId="overview-follow-log">Follow the log</ActionButton></Actions>
+                </EmptyState>
+                break;
+
+            case LiveKind.Stopping:
+                <EmptyState Title="Stopping and releasing its memory" Icon="state-stopping" TestId="overview-stopping">
+                    <ChildContent>@UiFormat.GiB(_model!.MemoryBudgetGiB) of budget returns@(NodeId is { } node ? $" to {node}" : "") when it reads Stopped.</ChildContent>
+                    <Actions><ActionButton Small="true" Icon="logs" Href="@ObjectLinks.ModelLogs(Id)">Log</ActionButton></Actions>
+                </EmptyState>
+                break;
+
+            case LiveKind.Queued:
+                <EmptyState Title="@(QueuedBehind is { } first ? $"Start queued behind {first}" : "Start queued behind another start")" Icon="clock" TestId="overview-queued">
+                    <ChildContent>Two models that load on one node at the same time can both fail, so starts on a node run one after the other. This one begins when the other is Ready.</ChildContent>
+                    <Actions><ActionButton Small="true" OnClick="CancelQueuedStart" TestId="overview-cancel-start">Cancel the queued start</ActionButton></Actions>
+                </EmptyState>
+                break;
+
+            case LiveKind.Unplaced:
+                <EmptyState Title="On no node, so it can't start or serve" Icon="info" TestId="overview-unplaced">
+                    <ChildContent>Its settings, results and files are kept. Place it on a node to run it.</ChildContent>
+                    <Actions>
+                        @if (_moves is not null)
+                        {
+                            <ActionButton Small="true" Icon="arrow-right" OnClick="@(() => OpenMoveAsync(false))" TestId="overview-place" aria-haspopup="dialog">Place on a node…</ActionButton>
+                        }
+                        else
+                        {
+                            <ActionButton Small="true" Icon="edit" Href="@ObjectLinks.ModelSettings(Id)">Open Settings</ActionButton>
+                        }
+                    </Actions>
+                </EmptyState>
+                break;
+
+            case LiveKind.NotRead:
+                <EmptyState Title="Its state was not read" Icon="help" TestId="overview-not-read">
+                    <ChildContent>The runtime did not answer, so this page cannot say whether the model runs. Start and Stop stay off until it is read.</ChildContent>
+                    <Actions><ActionButton Small="true" Icon="refresh" OnClick="ReloadAsync" TestId="overview-read-again">Read again</ActionButton></Actions>
+                </EmptyState>
+                break;
+
+            default:
+                <EmptyState Title="Not running" Icon="state-stopped" TestId="overview-stopped">
+                    <ChildContent>Start it from the header. Live figures appear while the model is Ready.</ChildContent>
+                    <Actions><ActionButton Small="true" Icon="logs" Href="@ObjectLinks.ModelLogs(Id)">Log of the last run</ActionButton></Actions>
+                </EmptyState>
+                break;
+        }
+    };
+
+    private static readonly int[] Windows = [5, 15, 60];
+
+    private enum LiveKind { Figures, Starting, Stopping, Stopped, Queued, Unplaced, NotRead }
+
+    private LiveKind Live => _status is null ? LiveKind.NotRead
+        : Unplaced ? LiveKind.Unplaced
+        : Queued ? LiveKind.Queued
+        : _status.State switch
+        {
+            ModelState.Ready => LiveKind.Figures,
+            ModelState.Starting => LiveKind.Starting,
+            ModelState.Stopping => LiveKind.Stopping,
+            _ => LiveKind.Stopped,
+        };
+
+    /// <summary>llama-server and mlx_lm.server report no KV-cache usage.</summary>
+    private bool NoKvReport => _model?.Runtime is RuntimeKind.LlamaCpp or RuntimeKind.Mlx;
+
+    /// <summary>How many requests the runtime runs at once, in the words of the model's own setting.</summary>
+    private string AtOnce => _model switch
+    {
+        { Runtime: RuntimeKind.Vllm } vllm => $"of {vllm.MaxNumSeqs} at once",
+        { Runtime: RuntimeKind.Mlx, Mlx: { } mlx } => $"of {mlx.Parallel} at once",
+        { Runtime: RuntimeKind.LlamaCpp, LlamaCpp: { } llama } => $"of {llama.Parallel} slots",
+        _ => "generating / queued",
+    };
+
+    /// <summary>What the Starting state says: the runtime's usual time where the product states one, and this model's last measured start.</summary>
+    private string StartingNote
+    {
+        get
+        {
+            string usual = _model?.Runtime switch
+            {
+                RuntimeKind.Vllm => "vLLM usually takes 2–5 min. ",
+                RuntimeKind.LlamaCpp or RuntimeKind.Mlx => $"{ModelHeader.RuntimeLabel(_model.Runtime)} models usually start in seconds. ",
+                _ => "",
+            };
+            string last = _lastStart is { } took ? $"The last start of this model took {UiFormat.Duration(took)}. " : "No start of this model has been measured yet. ";
+            return usual + last + "Live figures appear when it is Ready.";
+        }
+    }
+
+    /// <summary>The card's one line of meaning: where the counts come from, and why a figure is a dash.</summary>
+    private RenderFragment LiveFooter => __builder =>
+    {
+        var router = _router;
+        if (Live != LiveKind.Figures)
+        {
+            <span data-testid="overview-router">@(router is { TotalRequests: > 0 }
+                ? $"Router, since the controller started: {UiFormat.Whole(router.TotalRequests)} requests, {UiFormat.Whole(router.FailedRequests)} failed, {UiFormat.Whole(router.InFlight)} in flight."
+                : "Router, since the controller started: no request for this model.")</span>
+        }
+        else if (_model!.Runtime == RuntimeKind.Mlx)
+        {
+            <span data-testid="overview-no-metrics">mlx_lm.server has no metrics endpoint, so the live figures stay empty. Failed is the router's count since the controller started@(RouterInFlight).</span>
+        }
+        else if (_model.Runtime == RuntimeKind.Sglang && Load is null)
+        {
+            <span data-testid="overview-no-metrics">No live figures yet. A model started before MirbadLLM turned on SGLang's metrics needs a restart to report them. Failed is the router's count@(RouterInFlight).</span>
+        }
+        else
+        {
+            <span data-testid="overview-router">Failed is the router's count since the controller started@(RouterInFlight). A dash: not reported.</span>
+        }
+    };
+
+    private string RouterInFlight => _router is { } router && Load is not null ? $"; it has {UiFormat.Whole(router.InFlight)} in flight now" : "";
+
+    private TimeSpan Window => TimeSpan.FromMinutes(_minutes);
+
+    private IReadOnlyList<LineChartPoint> Points(Func<ModelSample, double?> value) => [.. _samples.Select(s => new LineChartPoint(s.At, value(s)))];
+
+    private void SetWindow(int minutes)
+    {
+        _minutes = minutes;
+        ReadSamples();
+    }
+
+    private void ReadSamples() =>
+        _samples = State == ModelState.Ready && Services.GetService<IMetricsHistory>() is { } history ? history.GetModel(Id, Window) : [];
+
+    // ------------------------------------------------------------------ Configuration
+
+    private RenderFragment ConfigMain => __builder =>
+    {
+        var model = _model!;
+        var node = Node;
+        var caps = node?.Record.LastCapabilities ?? node?.Live?.Capabilities;
+        <KeyValue Label="Served name">
+            <span class="c-mono" data-testid="overview-served-name">@model.ServedName</span>
+            <ActionButton Small="true" Kind="ButtonKind.Ghost" Icon="@(_copied ? "check" : "copy")" OnClick="CopyServedNameAsync"
+                          Label="@($"Copy served name {model.ServedName}")" TestId="overview-copy-served-name">@(_copied ? "Copied" : "Copy")</ActionButton>
+        </KeyValue>
+        <KeyValue Label="Node" TestId="overview-node">
+            @if (NodeId is { } id)
+            {
+                <a href="@ObjectLinks.Node(id)">@id</a>
+                @if (caps is not null)
+                {
+                    <span> · @Nodes.GpuText(caps) · @Nodes.OsText(caps)</span>
+                }
+            }
+            else
+            {
+                <span>Not placed</span>
+            }
+        </KeyValue>
+        <KeyValue Label="GPUs" TestId="overview-gpus">@GpuText@if (NodeId is { } reporter && caps is not null)
+            {
+                <span class="c-muted c-small"> (@reporter's report)</span>
+            }</KeyValue>
+        <KeyValue Label="Runtime" TestId="overview-runtime">@ModelHeader.RuntimeLabel(model.Runtime)</KeyValue>
+        <KeyValue Label="Source"><span class="c-mono" data-testid="overview-source">@SourceText</span></KeyValue>
+        <KeyValue Label="On demand" TestId="overview-on-demand">@(UiFormat.OnDemandLabel(model.StartOnRequest || _startOnRequestForAll, model.IdleStopMinutes, model.StopToMakeRoom) ?? "Off")</KeyValue>
+        <KeyValue Label="Tags" TestId="overview-tags">
+            @if (model.Tags.Count == 0)
+            {
+                <span class="c-muted">none</span>
+            }
+            else
+            {
+                <span class="c-tags">
+                    @foreach (string tag in model.Tags)
+                    {
+                        <span class="c-tag">@tag</span>
+                    }
+                </span>
+            }
+        </KeyValue>
+    };
+
+    private RenderFragment ConfigNumbers => __builder =>
+    {
+        var model = _model!;
+        <KeyValue Label="Budget" Numeric="true" TestId="overview-budget">@UiFormat.GiB(model.MemoryBudgetGiB)</KeyValue>
+        <KeyValue Label="Context" Numeric="true" TestId="overview-context">@UiFormat.ContextLength(ModelCapabilities.MaxModelLen(model)) tok</KeyValue>
+        <KeyValue Label="KV cache" TestId="overview-kv-setting">@UiFormat.KvCacheLabel(model)@(model.Runtime == RuntimeKind.Vllm ? (model.EnablePrefixCaching == false ? " · prefix off" : " · prefix on") : "")</KeyValue>
+        <KeyValue Label="Speculative" TestId="overview-speculative">@UiFormat.ModelSpeculativeLabel(model)</KeyValue>
+        @if (model.Basalt is { } basalt)
+        {
+            <KeyValue Label="Pack"><span class="c-mono">@basalt.ModelFile</span></KeyValue>
+        }
+        @if (model.Container is { } container && model.Runtime is RuntimeKind.Sglang or RuntimeKind.Nim or RuntimeKind.TensorFold or RuntimeKind.Basalt)
+        {
+            <KeyValue Label="Image"><span class="c-mono" data-testid="overview-image">@container.Image</span></KeyValue>
+            <KeyValue Label="Extra args"><span class="c-mono" data-testid="overview-extra-args">@(container.ExtraArgs.Count == 0 ? "None" : string.Join(' ', container.ExtraArgs))</span></KeyValue>
+        }
+        else
+        {
+            <KeyValue Label="At once" Numeric="true" TestId="overview-at-once">@(model.Mlx is { } mlxParallel && model.Runtime == RuntimeKind.Mlx ? mlxParallel.Parallel : model.MaxNumSeqs) requests</KeyValue>
+        }
+        @if (model.Runtime == RuntimeKind.Vllm)
+        {
+            <KeyValue Label="Parsers"><span class="c-mono">@(model.ToolCallParser is { Length: > 0 } tools ? tools : "none")</span></KeyValue>
+            <KeyValue Label="Reasoning"><span class="c-mono">@(model.ReasoningParser is { Length: > 0 } reasoning ? reasoning : "none")</span></KeyValue>
+        }
+    };
+
+    /// <summary>Whether a saved change waits for a restart, which ones, and Apply….</summary>
+    private RenderFragment PendingLine => __builder =>
+    {
+        if (_status is { RestartPending: true, State: ModelState.Ready or ModelState.Starting })
+        {
+            <span data-testid="overview-pending">
+                <b class="c-warn-t">@(_pending is { Count: > 0 } ? (_pending.Count == 1 ? "1 change waits:" : $"{_pending.Count} changes wait:") : "Saved changes wait for a restart.")</b>
+                @(_pending is { Count: > 0 } ? " " + string.Join(", ", _pending.Select(c => c.Label)) : "")
+            </span>
+            <div class="c-btns"><ActionButton Small="true" OnClick="@(() => AskAsync(l => l.AskApplyAsync(Id)))" TestId="overview-apply" aria-haspopup="dialog">Apply…</ActionButton></div>
+        }
+        else
+        {
+            <span data-testid="overview-pending">No saved change waits for a restart.</span>
+        }
+    };
+
+    private PlacementNode? Node => NodeId is { } id ? _nodes.FirstOrDefault(n => n.Id == id) : null;
+
+    /// <summary>The GPUs line, from the node's last report (changes.md 2.21).</summary>
+    private string GpuText
+    {
+        get
+        {
+            if (NodeId is null)
+            {
+                return "none: not placed";
+            }
+
+            var node = Node;
+            if (node is null || (node.Record.LastCapabilities ?? node.Live?.Capabilities) is null)
+            {
+                return $"not reported by {NodeId} yet";
+            }
+
+            return _model?.Placement?.GpuUuids is { Count: > 0 } uuids ? PlacementEditing.GpuList(uuids, node.Gpus)
+                : node.CpuOnly ? "none: it runs on the CPU"
+                : node.Discrete ? "no GPU chosen"
+                : "unified memory, no GPU choice";
+        }
+    }
+
+    private string SourceText
+    {
+        get
+        {
+            var model = _model!;
+            string source = model.Sources.Count == 0
+                ? model.ModelPath
+                : string.Join(", ", model.Sources.Select(s => s.Revision is { Length: > 0 } revision ? $"{s.RepoId} @ {revision}" : s.RepoId));
+            return model.Quantization is { Length: > 0 } quantization ? $"{source} · {quantization}" : source;
+        }
+    }
+
+    // ------------------------------------------------------------------ Last benchmark and Tuning
+
+    private const string NoBenchmark = "No benchmark yet. A run measures the current settings without restarting the model; it needs the model Ready.";
+
+    /// <summary>The last tuning run found a setting that is better than the saved one and is not the model's setting yet.</summary>
+    private bool TuningFound => _tuning is { Status: TuningRunStatus.Completed, Winner: { Index: not 0 } winner } && !IsApplied(winner);
+
+    private bool IsApplied(TuningCandidateResult winner) =>
+        _model is not null && SettingChanges.AllRestartNeeded(_model, ModelJobService.MergeTuned(_model, winner.Settings)).Count == 0;
+
+    private string TuningText => _tuning switch
+    {
+        null => "No tuning run yet.",
+        { Status: TuningRunStatus.Completed, Winner: { } winner } run when winner.Index == 0 =>
+            $"{UiFormat.RunTime(run.StartedAt)}, {ModelTune.GoalName(run.Goal)}: the saved settings are already the best of what was tried. Nothing to apply.",
+        { Status: TuningRunStatus.Completed, Winner: { } winner } run when IsApplied(winner) =>
+            $"{UiFormat.RunTime(run.StartedAt)}, best for {ModelTune.GoalName(run.Goal)}: {winner.Label}. Already the model's settings.",
+        { Status: TuningRunStatus.Completed, Winner: { } winner } run =>
+            $"Best for {ModelTune.GoalName(run.Goal)}: {winner.Label}, {UiFormat.SignedPercent(run.WinnerGainPercent)} vs the baseline on the goal's score. " +
+            $"Measured {UiFormat.RunTime(run.StartedAt)}. Saved, not applied: applying restarts the model.",
+        { Status: TuningRunStatus.Completed } run => $"{UiFormat.RunTime(run.StartedAt)}, {ModelTune.GoalName(run.Goal)}: the run ended without a best setting.",
+        { Status: TuningRunStatus.Cancelled } run => $"The last tuning run ({UiFormat.RunTime(run.StartedAt)}, {ModelTune.GoalName(run.Goal)}) was cancelled.",
+        { } run => $"The last tuning run ({UiFormat.RunTime(run.StartedAt)}, {ModelTune.GoalName(run.Goal)}) failed. Tune shows why.",
+    };
+
+    // ------------------------------------------------------------------ Placement
+
+    private RenderFragment PlacementBody => __builder =>
+    {
+        if (_move is { Active: true } move && move.Record.Move is { } details)
+        {
+            <KeyValues TestId="overview-move-active">
+                <KeyValue Label="Moving to">
+                    <a href="@ObjectLinks.Node(details.TargetNodeId)">@details.TargetNodeId</a> ·
+                    <StateBadge Text="@MoveProgress.Label(move.Record.Stage, details).ToLowerInvariant()" Tone="Tone.Busy" Icon="state-starting" />
+                </KeyValue>
+                <KeyValue Label="Until then">@(details.SourceNodeId.Length == 0 ? "on no node" : State == ModelState.Ready ? $"still serving on {details.SourceNodeId}" : $"placed on {details.SourceNodeId}")</KeyValue>
+            </KeyValues>
+        }
+        else if (NodeId is { } placed)
+        {
+            <KeyValues>
+                <KeyValue Label="Runs on" TestId="overview-placement-node"><a href="@ObjectLinks.Node(placed)">@placed</a>@(_model?.Placement?.GpuUuids is { Count: > 0 } uuids && Node is { } on ? $" · {PlacementEditing.GpuList(uuids, on.Gpus)}" : "")</KeyValue>
+            </KeyValues>
+            @if (_moves is not null)
+            {
+                <p class="c-small c-muted">A move downloads the checkpoint on the target first, then stops it here and starts it there.</p>
+            }
+        }
+        else
+        {
+            <p class="c-small c-muted" data-testid="overview-placement-none">On no node, so it can't start or serve. Its settings, results and files are kept.</p>
+        }
+
+        if (_moves is null)
+        {
+            <p class="c-small c-muted" data-testid="overview-no-moves">Moves are not available on this master: no Move, Place or Unplace.</p>
+        }
+    };
+
+    private RenderFragment PlacementActions => __builder =>
+    {
+        if (_moves is null)
+        {
+            return;
+        }
+
+        if (_move is { Active: true })
+        {
+            <ActionButton Small="true" OnClick="@(() => OpenMoveAsync(true))" TestId="overview-view-move" aria-haspopup="dialog">View progress</ActionButton>
+        }
+        else if (NodeId is null)
+        {
+            <ActionButton Small="true" Icon="arrow-right" DisabledReason="@HeldReason" OnClick="@(() => OpenMoveAsync(false))" TestId="overview-move"
+                          aria-haspopup="@(HeldReason is null ? "dialog" : null)">Place…</ActionButton>
+        }
+        else
+        {
+            <ActionButton Small="true" Icon="arrow-right" DisabledReason="@HeldReason" OnClick="@(() => OpenMoveAsync(false))" TestId="overview-move"
+                          aria-haspopup="@(HeldReason is null ? "dialog" : null)">Move…</ActionButton>
+            @if (HeldReason is null)
+            {
+                <ActionButton Small="true" OnClick="@(() => _unplace?.Open())" TestId="overview-unplace" aria-haspopup="dialog">Unplace…</ActionButton>
+            }
+        }
+    };
+
+    /// <summary>The job, restore or placement change that holds the model: Move, Place and Unplace are off while it does.</summary>
+    private string? HeldReason => ModelControls.Held(Facts);
+
+    // ------------------------------------------------------------------ the failed form
+
+    private RenderFragment FailureCallout => __builder =>
+    {
+        var model = _model!;
+        string where = NodeId is { } node ? $" on {node}" : "";
+        string? error = _status?.State == ModelState.Failed ? _status.Error : _crash?.LastError;
+        bool detail = !string.IsNullOrWhiteSpace(error);
+        string cause = UiFormat.FailureSummary(error, int.MaxValue);
+        if (Restarting)
+        {
+            <Callout Tone="Tone.Busy" Icon="state-starting" Title="@($"{model.ServedName} crashed{where} and is starting again (attempt {_crash!.Crashes} of {_crash.Limit - 1})")" TestId="overview-restarting">
+                <ChildContent>
+                    @(detail ? $"The last start failed with: {cause} " : "The last start reported no details. ")If this one fails too, automatic restarts pause and the model reads Failed.
+                </ChildContent>
+                <Actions>
+                    <ActionButton Small="true" Icon="stop" DisabledReason="@ModelControls.StopOff(Facts)" OnClick="@(() => AskAsync(l => l.AskStopAsync(Id)))" TestId="overview-restarting-stop"
+                                  aria-haspopup="@(ModelControls.StopOff(Facts) is null ? "dialog" : null)">Stop…</ActionButton>
+                </Actions>
+            </Callout>
+        }
+        else
+        {
+            <Callout Tone="Tone.Failed" Title="@(detail ? $"{model.ServedName} failed{where}: {cause}" : $"{model.ServedName} failed{where}")" TestId="overview-failure">
+                <ChildContent>
+                    @if (!detail)
+                    {
+                        <span data-testid="overview-failure-nodetail">No details were reported: the process ended before it reported a line. Start it again to get a log@(NodeId is null ? "" : ", or check its node first"). </span>
+                    }
+                    @(_crash is { Paused: true } paused ? $"It crashed {paused.Crashes} times, so automatic restarts are paused until you start it." : "It did not start or stopped unexpectedly.")
+                </ChildContent>
+                <Actions>
+                    @if (!detail && NodeId is { } open)
+                    {
+                        <ActionButton Small="true" Href="@ObjectLinks.Node(open)">Open @open</ActionButton>
+                    }
+                </Actions>
+            </Callout>
+        }
+    };
+
+    private RenderFragment FixTable => __builder =>
+    {
+        var model = _model!;
+        string? startOff = ModelControls.StartOff(Facts);
+        bool primaryGiven = false;
+        <table class="c-tbl c-tbl--nw">
+            <thead><tr><th>Fix</th><th>Needs @UiFormat.GiB(_ownFit?.NeedGiB ?? model.MemoryBudgetGiB)</th><th class="c-r">Action</th></tr></thead>
+            <tbody>
+                @foreach (var (node, fit) in _moveFits)
+                {
+                    bool primary = fit?.Fits == true && !primaryGiven && HeldReason is null;
+                    primaryGiven |= primary;
+                    <tr data-testid="@($"overview-fix-move-{node.Id}")">
+                        <td>Move it to @node.Id<span class="c-sub">copies or verifies the checkpoint there first</span></td>
+                        <td>@Verdict(fit, "there")</td>
+                        <td class="c-act">
+                            <ActionButton Small="true" Kind="@(primary ? ButtonKind.Primary : ButtonKind.Default)" DisabledReason="@HeldReason" OnClick="@(() => OpenMoveAsync(false, node.Id))"
+                                          aria-haspopup="@(HeldReason is null ? "dialog" : null)" Label="@($"Move {model.ServedName} to {node.Id}")">Move…</ActionButton>
+                        </td>
+                    </tr>
+                }
+                @foreach (var other in _neighbours)
+                {
+                    double? then = _ownFit is { Model: MemoryModel.Unified, FreeGiB: { } free } ? free + other.MemoryBudgetGiB : null;
+                    <tr data-testid="@($"overview-fix-stop-{other.Id}")">
+                        <td>Stop <a href="@ObjectLinks.Model(other.Id)">@other.ServedName</a><span class="c-sub">frees its @UiFormat.GiB(other.MemoryBudgetGiB) budget; its clients get 503</span></td>
+                        <td>@Verdict(then is null || _ownFit is null ? null : then >= _ownFit.NeedGiB, _ownFit?.NeedGiB, then, "then")</td>
+                        <td class="c-act"><ActionButton Small="true" Href="@ObjectLinks.Model(other.Id)" Label="@($"Open {other.ServedName}, where Stop is")">Open it</ActionButton></td>
+                    </tr>
+                }
+                <tr data-testid="overview-fix-settings">
+                    <td>Give it less to hold, or other GPUs<span class="c-sub">a smaller context or budget, another GPU choice</span></td>
+                    <td><StateBadge Text="Not computed" Tone="Tone.Idle" Icon="info" /><span class="c-sub">the fit check in Settings shows it</span></td>
+                    <td class="c-act"><ActionButton Small="true" Icon="edit" Href="@ObjectLinks.ModelSettings(Id)">Settings</ActionButton></td>
+                </tr>
+                <tr data-testid="overview-fix-start">
+                    <td>Start it again as it is<span class="c-sub">with the settings that failed</span></td>
+                    <td>@Verdict(_ownFit, "now")</td>
+                    <td class="c-act">
+                        <ActionButton Small="true" Icon="play" DisabledReason="@startOff" OnClick="@(() => AskAsync(l => l.AskStartAsync(Id)))" TestId="overview-fix-start-button"
+                                      aria-haspopup="@(startOff is null ? "dialog" : null)" Label="@($"Start {model.ServedName}")">Start…</ActionButton>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    };
+
+    private RenderFragment Verdict(NodeFitResult? fit, string when) => Verdict(fit?.Fits, fit?.NeedGiB, fit?.FreeGiB, when);
+
+    /// <summary>"Fits" or "N short", with the free memory under it; "Not known" when the node's report says neither.</summary>
+    private RenderFragment Verdict(bool? fits, double? needGiB, double? freeGiB, string when) => __builder =>
+    {
+        if (fits == true)
+        {
+            <StateBadge Text="Fits" Tone="Tone.Ready" Icon="state-ready" />
+        }
+        else if (fits == false)
+        {
+            <StateBadge Text="@(needGiB is { } need && freeGiB is { } free && need > free ? $"{UiFormat.GiB(need - free)} short" : "Does not fit")" Tone="Tone.Failed" Icon="state-failed" />
+        }
+        else
+        {
+            <StateBadge Text="Not known" Tone="Tone.Idle" Icon="info" />
+        }
+
+        <span class="c-sub">@(freeGiB is { } known ? $"{UiFormat.GiB(Math.Max(0, known))} free {when}" : "its node reported no free memory")</span>
+    };
+
+    /// <summary>A model that Failed, or one that crashed and is starting again, shows the failed form.</summary>
+    private bool FailedForm => _status?.State == ModelState.Failed || Restarting;
+
+    private bool Restarting => _status?.State == ModelState.Starting && _crash is { Paused: false };
+
+    private IReadOnlyList<string> LogLines =>
+        ((_status?.State == ModelState.Failed ? _status.Error : _crash?.LastError) ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    private string LogNote => LogLines.Count == 0 ? "nothing was captured"
+        : Restarting ? $"{Lines(LogLines.Count)} kept at the last failure"
+        : $"{Lines(LogLines.Count)} kept at the failure{(_status?.Since is { } at ? $", {UiFormat.RunTime(at)}" : "")}";
+
+    private static string Lines(int count) => count == 1 ? "1 line" : $"{count} lines";
+
+    private string? FixNote => _ownFit?.MeasuredAt is { } at && NodeId is { } node
+        ? $"against {node}'s report of {UiFormat.Elapsed(at, _now)} ago"
+        : _fixesRead ? "no fresh report of its node" : "reading…";
+
+    private IReadOnlyList<TabItem> AboutTabs
+    {
+        get
+        {
+            var tabs = new List<TabItem>
+            {
+                new("config", "Configuration"),
+                new("capabilities", "Capabilities") { Count = _works, CountNoun = "work" },
+            };
+            if (_multiNode)
+            {
+                tabs.Add(new("placement", "Placement"));
+            }
+
+            tabs.Add(new("results", "Results") { Count = _savedCount, CountNoun = "saved runs" });
+            return tabs;
+        }
+    }
+
+    // ------------------------------------------------------------------ state
+
     [Parameter]
     public string Id { get; set; } = "";
 
     private const LiveNeeds Needs = LiveNeeds.Models | LiveNeeds.Statuses;
 
     private ModelDefinition? _model;
+    private IReadOnlyList<ModelDefinition> _models = [];
+    private IReadOnlyDictionary<string, ModelStatus>? _statuses;
     private ModelStatus? _status;
-    private ModelMetrics? _load;
+    private ModelKpis? _kpis;
+    private RouterModelStats? _router;
+    private IReadOnlyList<ModelSample> _samples = [];
+    private int _minutes = 15;
     private ModelProgressIssue? _progress;
+    private CrashRestart? _crash;
+    private TimeSpan? _lastStart;
+    private OwnershipRecord? _holder;
+    private IReadOnlyList<SettingChange>? _pending;
+    private bool _pendingRead;
     private BenchmarkRun? _lastRun;
+    private int _runCount;
+    private int _savedCount;
+    private TuningRun? _tuning;
     private bool _notFound;
     private bool _copied;
+    private string _tab = "config";
+    private int _works;
     private DateTimeOffset _now = DateTimeOffset.UtcNow;
+
+    private NodeFitResult? _ownFit;
+    private IReadOnlyList<(PlacementNode Node, NodeFitResult? Fit)> _moveFits = [];
+    private IReadOnlyList<ModelDefinition> _neighbours = [];
+    private bool _fixesRead;
+    private bool _fixesFor;
 
     private bool _multiNode;
     private string? _singleNodeId;
     private IReadOnlyList<PlacementNode> _nodes = [];
     private INodeRegistry? _nodeRegistry;
     private INodeStatusCache? _nodeCache;
+    private IOwnershipStore? _ownership;
+    private ModelJobService? _jobs;
     private MoveService? _moves;
     private MoveStatusView? _move;
     private MoveModelDialog? _moveDialog;
     private UnplaceModelDialog? _unplace;
+    private ModelLifecycle? _lifecycle;
+    private double _reserveGiB = 8;
+    private bool _startOnRequestForAll;
 
     private LiveDataService? _live;
     private bool _ownsLive;
@@ -250,43 +876,32 @@ else if (_model is not null)
     private CancellationTokenSource? _cts;
     private IJSObjectReference? _module;
 
+    /// <summary>The state as the cards that need one read it; a state that was not read counts as Stopped there (the Live card says "not read").</summary>
     private ModelState State => _status?.State ?? ModelState.Stopped;
 
     private bool IsRunning => State is ModelState.Starting or ModelState.Ready;
 
     private string? NodeId => _model?.Placement?.NodeId ?? _singleNodeId;
 
+    private bool Unplaced => _multiNode && NodeId is null;
+
+    private bool Queued => _lifecycle?.IsQueued(Id) == true;
+
+    private string? QueuedBehind => _model is null ? null : ModelControls.StartingBefore(_model, _models, _statuses);
+
     /// <summary>Live numbers only while Ready (the history keeps the last sample after a stop).</summary>
-    private ModelMetrics? Load => State == ModelState.Ready ? _load : null;
+    private ModelMetrics? Load => State == ModelState.Ready ? _kpis?.Load : null;
 
-    private string RunningWaiting => Load is null ? UiFormat.Missing : $"{UiFormat.Whole(Load.RunningRequests)} / {UiFormat.Whole(Load.WaitingRequests)}";
-
-    /// <summary>llama-server and mlx_lm.server report no KV-cache usage: always "—" there.</summary>
-    private string KvCache => Load is null || _model?.Runtime is RuntimeKind.LlamaCpp or RuntimeKind.Mlx ? UiFormat.Missing : UiFormat.Percent(Load.KvCacheUsage * 100);
-
-    private string StateNote => (State is ModelState.Failed or ModelState.Starting ? UiFormat.CrashNote(Services.GetService<ModelRecoveryState>()?.CrashRestartOf(Id)) : null) ?? State switch
+    private ModelControlFacts Facts => new()
     {
-        ModelState.Starting => "Loading weights and compiling kernels. This usually takes 2–5 minutes.",
-        ModelState.Stopping => "Stopping and releasing its memory.",
-        ModelState.Ready => "Serving requests.",
-        ModelState.Failed => "It did not start or stopped unexpectedly.",
-        _ => "Not running. Start it from the header.",
+        State = _status?.State,
+        Job = _jobs?.Running.FirstOrDefault(j => string.Equals(j.ModelId, Id, StringComparison.Ordinal))?.Kind,
+        HeldBy = _holder?.Kind,
+        Queued = Queued,
+        QueuedBehind = Queued ? QueuedBehind : null,
+        Busy = !Queued && _lifecycle?.IsBusy(Id) == true,
+        NotPlaced = Unplaced,
     };
-
-    private string GpuText
-    {
-        get
-        {
-            var uuids = _model?.Placement?.GpuUuids;
-            if (uuids is not { Count: > 0 })
-            {
-                return NodeId is null ? UiFormat.Missing : "All (unified memory)";
-            }
-
-            var gpus = NodeId is { } node ? _nodes.FirstOrDefault(n => n.Id == node)?.Gpus ?? [] : [];
-            return string.Join(", ", uuids.Select(u => gpus.FirstOrDefault(g => g.Uuid == u) is { } g ? $"GPU {g.Index}" : u));
-        }
-    }
 
     protected override async Task OnInitializedAsync()
     {
@@ -299,22 +914,22 @@ else if (_model is not null)
 
         _nodeRegistry = Services.GetService<INodeRegistry>();
         _nodeCache = Services.GetService<INodeStatusCache>();
+        _ownership = Services.GetService<IOwnershipStore>();
+        _jobs = Services.GetService<ModelJobService>();
         _moves = Services.GetService<MoveService>();
+        var options = Services.GetService<IOptions<MirbadLLMOptions>>()?.Value ?? new MirbadLLMOptions();
+        _reserveGiB = options.MemoryReserveGiB;
+        _startOnRequestForAll = options.AutoStartOnRequest;
         await ReadNodesAsync();
-        await ReadBenchmarkAsync();
+        await ReadResultsAsync();
 
         _cts = new CancellationTokenSource();
         _live = LiveDataService.Resolve(Services, out _ownsLive);
-        Apply(await _live.GetAsync(Needs, _cts.Token));
+        await ApplyAsync(await _live.GetAsync(Needs, _cts.Token));
         _subscription = _live.Subscribe(Needs,
             snapshot => InvokeAsync(async () =>
             {
-                Apply(snapshot);
-                if (_multiNode && _moves is { } moves)
-                {
-                    _move = await moves.GetAsync(Id);
-                }
-
+                await ApplyAsync(snapshot);
                 StateHasChanged();
             }),
             now => State is ModelState.Starting or ModelState.Stopping
@@ -326,23 +941,87 @@ else if (_model is not null)
                 : Task.CompletedTask);
     }
 
-    private void Apply(LiveSnapshot snapshot)
+    private async Task ApplyAsync(LiveSnapshot snapshot)
     {
         _now = DateTimeOffset.UtcNow;
-        if (snapshot.Models?.FirstOrDefault(m => m.Id == Id) is { } model)
+        if (snapshot.Models is { } models)
         {
-            _model = model;
+            _models = models;
+            if (models.FirstOrDefault(m => m.Id == Id) is { } model)
+            {
+                _model = model;
+            }
         }
 
+        _statuses = snapshot.Statuses ?? _statuses;
         if (snapshot.Statuses is { } statuses)
         {
             _status = statuses.TryGetValue(Id, out var s) ? s : new ModelStatus(Id, ModelState.Stopped);
         }
 
-        _load = snapshot.LatestKpis.GetValueOrDefault(Id)?.Load;
-        _progress = Services.GetService<IMetricsHistory>() is { } history
+        _kpis = snapshot.LatestKpis.GetValueOrDefault(Id);
+        _router = Services.GetService<IRouterStats>()?.Snapshot().FirstOrDefault(r => string.Equals(r.ServedName, _model?.ServedName, StringComparison.OrdinalIgnoreCase));
+        _crash = Services.GetService<ModelRecoveryState>()?.CrashRestartOf(Id);
+        _lastStart = Services.GetService<StartupTimeTracker>()?.GetLast(Id);
+        ReadSamples();
+        _progress = State == ModelState.Ready && Services.GetService<IMetricsHistory>() is { } history
             ? ModelProgress.Assess(history.GetModel(Id, ModelProgress.Window), _now)
             : null;
+
+        await ReadHeldAsync();
+        await ReadPendingAsync();
+        if (FailedForm != _fixesFor)
+        {
+            _fixesFor = FailedForm;
+            if (FailedForm)
+            {
+                await ReadFixesAsync();
+            }
+        }
+    }
+
+    /// <summary>The move, restore, job or placement change that holds the model, and the move's progress (no agent is called).</summary>
+    private async Task ReadHeldAsync()
+    {
+        try
+        {
+            _holder = _ownership is null ? null : await _ownership.GetForModelAsync(Id, _cts?.Token ?? CancellationToken.None);
+            if (_multiNode && _moves is { } moves)
+            {
+                _move = await moves.GetAsync(Id);
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _holder = null; // not read: the controls stay on, and the guard still refuses a held model
+        }
+    }
+
+    /// <summary>Which saved settings wait for a restart: read once when "Restart pending" appears, from the container's own launch settings.</summary>
+    private async Task ReadPendingAsync()
+    {
+        if (_status is not { RestartPending: true } || _model is null)
+        {
+            _pendingRead = false;
+            _pending = null;
+            return;
+        }
+
+        if (_pendingRead)
+        {
+            return;
+        }
+
+        _pendingRead = true;
+        try
+        {
+            var launched = Services.GetService<IModelLauncher>() is { } launcher ? await launcher.GetLaunchedDefinitionAsync(Id) : null;
+            _pending = launched is null ? null : SettingChanges.AllRestartNeeded(launched, _model);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _pending = null; // the names are left out; Apply… lists the settings
+        }
     }
 
     private async Task ReadNodesAsync()
@@ -356,14 +1035,11 @@ else if (_model is not null)
         _multiNode = PlacementEditing.IsMultiNode(all);
         _singleNodeId = _multiNode ? null : (NodeFleet.Members(all).FirstOrDefault() ?? all.FirstOrDefault(n => !n.Revoked))?.Id;
         var cache = _nodeCache;
-        _nodes = PlacementEditing.Offered(all, id => cache?.GetNode(id), _model?.Placement?.NodeId);
-        if (_multiNode && _moves is { } moves)
-        {
-            _move = await moves.GetAsync(Id);
-        }
+        _nodes = PlacementEditing.Offered(all, id => cache?.GetNode(id), _model?.Placement?.NodeId ?? _singleNodeId);
     }
 
-    private async Task ReadBenchmarkAsync()
+    /// <summary>The model's saved benchmark and tuning runs: the last benchmark with a result, the last tuning run, and how many there are.</summary>
+    private async Task ReadResultsAsync()
     {
         if (Services.GetService<BenchmarkStore>() is not { } store)
         {
@@ -372,11 +1048,63 @@ else if (_model is not null)
 
         try
         {
-            _lastRun = (await store.ListBenchmarksAsync(Id)).FirstOrDefault(r => r.Result is not null);
+            var benchmarks = await store.ListBenchmarksAsync(Id);
+            var tuning = await store.ListTuningAsync(Id);
+            _lastRun = benchmarks.FirstOrDefault(r => r.Result is not null);
+            _runCount = benchmarks.Count;
+            _tuning = tuning.FirstOrDefault();
+            _savedCount = benchmarks.Count + tuning.Count;
         }
         catch (Exception ex) when (ex is IOException or System.Text.Json.JsonException or UnauthorizedAccessException)
         {
             _lastRun = null;
+            _tuning = null;
+        }
+    }
+
+    /// <summary>
+    /// What each fix would leave free or short (changes.md 2.25), from the fit preview of the nodes' last reports: this
+    /// node as it is, every other node that can take the model, and the models that run beside it.
+    /// </summary>
+    private async Task ReadFixesAsync()
+    {
+        var model = _model;
+        if (model is null)
+        {
+            return;
+        }
+
+        var fit = Services.GetService<PlacementFit>();
+        if (fit is null && _nodeRegistry is not null)
+        {
+            fit = new PlacementFit(_nodeRegistry, Registry, Services.GetService<INodeTelemetry>(), _nodeCache, Services.GetService<TimeProvider>());
+        }
+
+        _ownFit = fit is not null && NodeId is { } own ? await TryFitAsync(fit, own, new NodeFitRequest { Definition = model }) : null;
+        var moves = new List<(PlacementNode, NodeFitResult?)>();
+        if (_multiNode && _moves is not null)
+        {
+            foreach (var node in _nodes.Where(n => n.Id != NodeId && PlacementEditing.PlacementRefusal(n, needsServing: true, model.Runtime) is null))
+            {
+                moves.Add((node, fit is null ? null : await TryFitAsync(fit, node.Id, new NodeFitRequest { Definition = model with { Placement = null } })));
+            }
+        }
+
+        _moveFits = moves;
+        _neighbours = [.. _models.Where(m => m.Id != Id && NodeId is not null && (m.Placement?.NodeId ?? _singleNodeId) == NodeId
+            && _statuses?.GetValueOrDefault(m.Id)?.State is ModelState.Ready or ModelState.Starting)];
+        _fixesRead = true;
+    }
+
+    private static async Task<NodeFitResult?> TryFitAsync(PlacementFit fit, string nodeId, NodeFitRequest request)
+    {
+        try
+        {
+            return await fit.CheckAsync(nodeId, request);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException and not OperationCanceledException)
+        {
+            return null; // the preview is advice; the row then reads "Not known"
         }
     }
 
@@ -385,54 +1113,87 @@ else if (_model is not null)
         _status = status;
         if (status.State == ModelState.Ready)
         {
-            await ReadBenchmarkAsync();
+            await ReadResultsAsync();
         }
     }
 
-    private async Task OpenMoveAsync(bool progress)
+    private Task AskAsync(Func<ModelLifecycle, Task> ask) => _lifecycle is { } lifecycle ? ask(lifecycle) : Task.CompletedTask;
+
+    private void CancelQueuedStart()
+    {
+        _lifecycle?.CancelStart(Id);
+        Services.GetService<Toasts>()?.Ok($"Queued start of {_model?.ServedName ?? Id} cancelled. It stays Stopped.");
+    }
+
+    private async Task OpenMoveAsync(bool progress, string? target = null)
     {
         if (_moveDialog is not null)
         {
-            await _moveDialog.OpenAsync(progress);
+            await _moveDialog.OpenAsync(progress, target);
         }
     }
 
-    /// <summary>A move started or ended, or the model was unplaced: re-read the model, its nodes and its move.</summary>
+    /// <summary>A start, stop, restart or move was asked for or ended, or the model was unplaced: read the model, its nodes and its state again.</summary>
     private async Task ReloadAsync()
     {
-        if (await Registry.GetAsync(Id) is { } current)
+        try
         {
-            _model = current;
-        }
+            if (await Registry.GetAsync(Id) is { } current)
+            {
+                _model = current;
+            }
 
-        await ReadNodesAsync();
-        if (_live is not null)
+            await ReadNodesAsync();
+            if (_live is not null)
+            {
+                await ApplyAsync(await _live.RefreshAsync(_cts?.Token ?? CancellationToken.None));
+            }
+
+            if (FailedForm)
+            {
+                await ReadFixesAsync();
+            }
+        }
+        catch (OperationCanceledException)
         {
-            Apply(await _live.RefreshAsync(_cts?.Token ?? CancellationToken.None));
+            // The page was left while the answer was on its way.
         }
 
         StateHasChanged();
     }
 
-    private async Task CopyServedNameAsync()
+    private async Task<bool> CopyAsync(string text)
     {
-        if (_model is null)
-        {
-            return;
-        }
-
         try
         {
             _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./interop.js");
-            _copied = await _module.InvokeAsync<bool>("copyText", _model.ServedName);
+            return await _module.InvokeAsync<bool>("copyText", text);
         }
-        catch (JSException)
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or TaskCanceledException or InvalidOperationException)
         {
-            _copied = false;
+            return false;
         }
-        catch (JSDisconnectedException)
+    }
+
+    private async Task CopyServedNameAsync()
+    {
+        if (_model is not null)
         {
-            _copied = false;
+            _copied = await CopyAsync(_model.ServedName);
+        }
+    }
+
+    private async Task CopyLogAsync()
+    {
+        var lines = LogLines;
+        var toasts = Services.GetService<Toasts>();
+        if (await CopyAsync(string.Join('\n', lines)))
+        {
+            toasts?.Ok($"Copied {Lines(lines.Count)}");
+        }
+        else
+        {
+            toasts?.Warn("The browser did not copy the lines. Select them in the log and copy them by hand.");
         }
     }
 
