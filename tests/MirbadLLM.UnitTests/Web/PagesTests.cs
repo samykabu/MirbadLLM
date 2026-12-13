@@ -28,6 +28,7 @@ public sealed class PagesTests
         var alpha = cut.Find("[data-testid=models-row-alpha]");
         Assert.Contains("Alpha-9B", alpha.TextContent, StringComparison.Ordinal);
         Assert.Contains("Ready", alpha.TextContent, StringComparison.Ordinal);
+        Assert.Equal("alpha", alpha.QuerySelector("td .c-sub")!.TextContent.Trim()); // the id, under a served name that differs
         Assert.Equal("131,072", cut.Find("[data-testid=models-context-alpha]").TextContent);
         Assert.Empty(cut.FindAll("[data-testid=models-drawer]")); // the drawer is gone: the name opens the model
         Assert.Contains("Stopped", cut.Find("[data-testid=models-row-beta]").TextContent, StringComparison.Ordinal);

@@ -590,6 +590,10 @@ public sealed class ModelsPageTests
         Assert.Equal("models/alpha/overview", cut.Find("[data-testid=models-link-alpha]").GetAttribute("href"));
         Assert.Equal("models-list", cut.Find("[data-testid=models-table]").GetAttribute("data-tour"));
         Assert.Equal("add-model", cut.Find("[data-testid=add-model]").GetAttribute("data-tour"));
+        // The page head holds the two actions on models, and one of them is the primary button.
+        Assert.Equal(["install-recipe", "add-model"], cut.FindAll(".c-pagehead .c-btns a").Select(x => x.GetAttribute("data-testid")));
+        Assert.Equal("models/install", cut.Find("[data-testid=install-recipe]").GetAttribute("href"));
+        Assert.Single(cut.FindAll(".c-pagehead .c-btn--primary"));
         // Only the first row's Start/Stop is the tour's anchor.
         Assert.Equal("model-start", cut.Find("[data-testid=stop-alpha]").GetAttribute("data-tour"));
         Assert.Null(cut.Find("[data-testid=start-beta]").GetAttribute("data-tour"));
