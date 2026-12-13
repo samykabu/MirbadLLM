@@ -951,6 +951,8 @@
         if (state is ModelState.Starting or ModelState.Stopping) return new("Off until it is Ready or Stopped.", false, "", null);
 
         var draft = Draft([m.Id]);
+        // With nothing picked yet, the windows alone still say whether the job relaunches the deployment.
+        if (draft is { Revisions.Count: 0, IncludeBaseline: false }) draft = draft with { IncludeBaseline = true };
         var plan = draft is null ? null : ModelJobService.PlanScenarioTarget(m, draft, PlanScenarios(draft));
         string does = state switch
         {
