@@ -172,7 +172,9 @@ Each package lists its differences in section 3 of its notes. The main ones:
 
 ## 8. What is left
 
-Pull request: PRLINK.
+Pull request: https://github.com/samykabu/MirbadLLM/pull/83 (open, not merged). CI on 1eacd3f, which holds all the
+code: Build and test (Linux), Build and test (Windows), Deploy artifacts (lint) and Changed files succeeded; macOS and
+the deploy job are skipped by the workflow. The commit after it only writes this line.
 
 Decisions for the owner:
 
