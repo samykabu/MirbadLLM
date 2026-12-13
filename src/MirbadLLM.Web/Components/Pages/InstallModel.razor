@@ -87,16 +87,14 @@
                     <KeyValue Label="Checkpoints">
                         @foreach (var source in Recipe.Model.Sources)
                         {
-                            <div>
+                            <div data-testid="@($"install-source-{source.Folder}")">
                                 <span class="c-mono">@source.RepoId</span>
-                                @if (Recipe.DownloadBytes.TryGetValue(source.Folder, out long bytes))
-                                {
-                                    <text> @UiFormat.Bytes(bytes)</text>
-                                }
-                                @if (source.Revision is { Length: > 7 } revision)
-                                {
-                                    <span class="c-muted" title="@revision"> · pinned at @revision[..7]</span>
-                                }
+                                <div class="c-small c-muted">
+                                    @(Recipe.DownloadBytes.TryGetValue(source.Folder, out long bytes) ? UiFormat.Bytes(bytes) : "size not stated")@if (source.Revision is { Length: > 7 } revision)
+                                    {
+                                        <span title="@revision"> · pinned at @revision[..7]</span>
+                                    }
+                                </div>
                             </div>
                         }
                     </KeyValue>
@@ -162,7 +160,7 @@
                                 {
                                     var (word, tone, icon, why) = WhyNot(node);
                                     <tr data-testid="@($"install-node-{node.Id}")">
-                                        <td><a href="@ObjectLinks.Node(node.Id)">@node.Id</a></td>
+                                        <td class="c-nowrap"><a href="@ObjectLinks.Node(node.Id)">@node.Id</a></td>
                                         <td><StateBadge Text="@word" Tone="@tone" Icon="@icon" /></td>
                                         <td class="c-txt c-small">@why</td>
                                     </tr>
@@ -170,7 +168,7 @@
                                 @foreach (var node in _pending)
                                 {
                                     <tr data-testid="@($"install-node-{node.Id}")">
-                                        <td><a href="@ObjectLinks.Node(node.Id)">@node.Id</a></td>
+                                        <td class="c-nowrap"><a href="@ObjectLinks.Node(node.Id)">@node.Id</a></td>
                                         <td><StateBadge Node="NodeState.PendingApproval" /></td>
                                         <td class="c-txt c-small">Not approved yet, so it was not checked. Approve it on its page; then choose it here.</td>
                                     </tr>
@@ -255,8 +253,7 @@
                     <span data-testid="install-requirements-foot">
                         @if (blocking > 0)
                         {
-                            <b class="c-bad-t">@blocking of @read.Requirements.Count block.</b>
-                            <text> @_target cannot take this recipe@(Fitting.FirstOrDefault() is { } other ? $"; {other.Id} can" : "").</text>
+                            <b class="c-bad-t">@blocking of @read.Requirements.Count block.</b>@($" {_target} cannot take this recipe{(Fitting.FirstOrDefault() is { } other ? $"; {other.Id} can" : "")}.")
                         }
                         else
                         {
@@ -447,7 +444,10 @@
     // What each approved node answered when the page asked whether it can take the recipe (one inventory read each).
     private Dictionary<string, RecipePreview> _fleet = new(StringComparer.Ordinal);
     private bool _sweeping;
+    private bool _swept;
     private long _sweep;
+    private bool _loaded;
+    private bool _started;
 
     private ModelDefinition? _model;
     private MoveStatusView? _view;
@@ -502,7 +502,7 @@
 
     private List<NodeRecord> Fitting => [.. _nodes.Where(n => n.Id != _target && _fleet.TryGetValue(n.Id, out var answer) && answer.CanPrepare)];
 
-    private bool NoNodeFits => !_sweeping && _nodes.All(n => _fleet.TryGetValue(n.Id, out var answer) && !answer.CanPrepare);
+    private bool NoNodeFits => _swept && !_sweeping && _nodes.All(n => _fleet.TryGetValue(n.Id, out var answer) && !answer.CanPrepare);
 
     private bool ShowsTable => _target.Length == 0
         ? NoNodeFits && _nodes.Count + _pending.Count > 0
@@ -555,16 +555,19 @@
         {
             _target = InstallNode;
         }
+
+        _loaded = true;
     }
 
-    // Agent reads start here, so the prerender of the page costs no node an inventory read.
+    // Agent reads start here, once the nodes are known, so the prerender of the page costs no node an inventory read.
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender)
+        if (!_loaded || _started)
         {
             return;
         }
 
+        _started = true;
         _follow = FollowAsync(_gone.Token);
         var checks = new List<Task>();
         if (_target.Length > 0)
@@ -593,6 +596,7 @@
     {
         _target = "";
         _fleet = new(StringComparer.Ordinal);
+        _swept = false;
         Reset();
         await ReadInstallAsync();
         await SweepAsync();
@@ -631,7 +635,7 @@
         }
 
         string target = _target;
-        var result = await Moves.PreviewInstallAsync(Recipe, target);
+        var result = await AskAsync(Recipe, target);
         if (request != _request)
         {
             return;
@@ -642,6 +646,20 @@
         _fleet[target] = result;
         _checking = false;
         StateHasChanged();
+    }
+
+    // The product's preview. It answers "Inventory · Unknown" itself when the node does not answer; a failure it does not
+    // catch (the node left the registry meanwhile, an answer that cannot be read) is the same thing to the operator.
+    private async Task<RecipePreview> AskAsync(InstallRecipe recipe, string nodeId)
+    {
+        try
+        {
+            return await Moves.PreviewInstallAsync(recipe, nodeId);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or KeyNotFoundException or ArgumentException or System.Text.Json.JsonException)
+        {
+            return new(recipe.Id, nodeId, [new("Inventory", "Unknown", "The target inventory could not be read. Retry the check.", true)]);
+        }
     }
 
     /// <summary>
@@ -655,7 +673,7 @@
         var recipe = Recipe;
         _sweeping = true;
         StateHasChanged();
-        var answers = await Task.WhenAll(_nodes.Where(n => n.Id != _target).Select(async n => (n.Id, Answer: await Moves.PreviewInstallAsync(recipe, n.Id))));
+        var answers = await Task.WhenAll(_nodes.Where(n => n.Id != _target).Select(async n => (n.Id, Answer: await AskAsync(recipe, n.Id))));
         if (sweep != _sweep)
         {
             return;
@@ -667,6 +685,7 @@
         }
 
         _sweeping = false;
+        _swept = true;
         StateHasChanged();
     }
 
@@ -797,24 +816,30 @@
             return;
         }
 
-        _lastStep = InstallProgress.CurrentStep(before.Record, Recipe);
+        Track(before.Record);
         var view = await Moves.GetAsync(Recipe.Model.Id);
         if (view is null)
         {
             return; // no record: keep the last reading
         }
 
-        if (view.Active)
-        {
-            _lastStep = InstallProgress.CurrentStep(view.Record, Recipe);
-        }
-        else
+        Track(view.Record);
+        if (!view.Active)
         {
             _model = await Models.GetAsync(Recipe.Model.Id);
         }
 
         _view = view;
         StateHasChanged();
+    }
+
+    // The step a record is at while it is open: when it fails, this is the step that failed (the record keeps no stage history).
+    private void Track(OwnershipRecord record)
+    {
+        if (record.Stage is not (MoveStages.Failed or MoveStages.Done))
+        {
+            _lastStep = InstallProgress.CurrentStep(record, Recipe);
+        }
     }
 
     // ---- words ----
