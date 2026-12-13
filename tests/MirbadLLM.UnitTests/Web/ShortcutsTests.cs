@@ -209,8 +209,8 @@ public sealed partial class ShortcutsTests
         Assert.Contains("'[data-chat-open], #chat-conversation .msg'", shell, StringComparison.Ordinal);
         string chat = RepoFile("src/MirbadLLM.Web/Components/Pages/Chat.razor");
         Assert.Contains("id=\"chat-conversation\"", chat, StringComparison.Ordinal);
-        Assert.Contains("<div class=\"msg @(", chat, StringComparison.Ordinal);
-        Assert.Contains("data-shortcut=\"new-chat\"", chat, StringComparison.Ordinal);
+        // The Playground of option C puts the question itself (its own ConfirmDialog), and says so to the key.
+        Assert.Contains("data-shortcut=\"new-chat\" data-shortcut-asks=\"true\"", chat, StringComparison.Ordinal);
     }
 
     [Fact]

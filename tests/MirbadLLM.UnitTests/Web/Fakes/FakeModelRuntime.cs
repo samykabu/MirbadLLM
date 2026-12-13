@@ -30,8 +30,13 @@ public sealed class FakeModelRuntime : IModelRuntime
 
     public void SetLogs(string id, params string[] lines) => _logs[id] = lines;
 
+    /// <summary>When set, reading the states throws it: the "status not read" case (D-06).</summary>
+    public Exception? ListFailure { get; set; }
+
     public Task<IReadOnlyList<ModelStatus>> ListStatusAsync(CancellationToken ct = default) =>
-        Task.FromResult<IReadOnlyList<ModelStatus>>(_statuses.Values.ToList());
+        ListFailure is { } failure
+            ? Task.FromException<IReadOnlyList<ModelStatus>>(failure)
+            : Task.FromResult<IReadOnlyList<ModelStatus>>(_statuses.Values.ToList());
 
     public Task<ModelStatus> GetStatusAsync(string id, CancellationToken ct = default) =>
         Task.FromResult(_statuses.GetValueOrDefault(id) ?? new ModelStatus(id, ModelState.Stopped));

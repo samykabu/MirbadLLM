@@ -217,18 +217,26 @@ public sealed class PagerTests
         var nav = ctx.Services.GetRequiredService<NavigationManager>();
         var cut = ctx.Render<MirbadLLM.Web.Components.Pages.Models>();
 
+        // One group of 40 is larger than a page of 25: it is the one case that continues, and its header says so.
         Assert.Equal(25, cut.FindAll("[data-testid^=models-row-]").Count);
-        Assert.Equal("1–25 of 40 models", cut.Find("[data-testid=models-pager-range]").TextContent);
+        Assert.Equal("1–25 of 40", cut.Find("[data-testid=models-pager-range]").TextContent);
+        Assert.Equal("Stopped · 40 · 25 on this page", cut.Find("[data-testid=models-stopped-group]").TextContent.Trim());
+        Assert.Equal("A group larger than a page continues on the next page.", cut.Find("[data-testid=models-pager-note]").TextContent);
+        Assert.Empty(cut.FindAll("[data-testid=models-pager-prev]")); // a button that cannot be used is not drawn
 
         cut.Find("[data-testid=models-pager-next]").Click();
         Assert.Equal(15, cut.FindAll("[data-testid^=models-row-]").Count);
+        Assert.Equal("Stopped · 40 · 15 on this page", cut.Find("[data-testid=models-stopped-group]").TextContent.Trim());
         Assert.Contains("page=2", nav.Uri, StringComparison.Ordinal);
 
         cut.Find("[data-testid=models-tag-filter-chat]").Click();
         Assert.Equal(20, cut.FindAll("[data-testid^=models-row-]").Count);
-        Assert.Contains("20 of 40 models", cut.Find("[data-testid=models-tag-filter-count]").TextContent, StringComparison.Ordinal);
+        Assert.Equal("Showing 20 of 40", cut.Find("[data-testid=models-showing]").TextContent.Trim());
         Assert.DoesNotContain("page=", nav.Uri, StringComparison.Ordinal);
-        Assert.Empty(cut.FindAll("[data-testid=models-pager]"));
+        // Option C always states the range; with one page there is no Previous or Next.
+        Assert.Equal("1–20 of 20", cut.Find("[data-testid=models-pager-range]").TextContent);
+        Assert.Empty(cut.FindAll("[data-testid=models-pager-next]"));
+        Assert.Equal("Groups are never split across pages.", cut.Find("[data-testid=models-pager-note]").TextContent);
     }
 
     [Fact]
@@ -244,13 +252,12 @@ public sealed class PagerTests
     }
 
     [Fact]
-    public void Models_RowActions_AreEditPlusAnAccessibleMenu()
+    public void Models_RowActions_AreStartPlusAnAccessibleMenu()
     {
         using var ctx = ModelsContext(1);
         var cut = ctx.Render<MirbadLLM.Web.Components.Pages.Models>();
 
-        var row = cut.Find("[data-testid=models-row-m00]");
-        Assert.Equal("Edit Model-00", row.QuerySelector("[data-testid=models-edit-m00]")!.GetAttribute("aria-label"));
+        Assert.Equal("Start Model-00", cut.Find("[data-testid=models-row-m00] [data-testid=start-m00]").GetAttribute("aria-label"));
 
         var trigger = cut.Find("[data-testid=models-more-m00]");
         var menu = cut.Find("[data-testid=models-more-m00-menu]");
@@ -268,15 +275,14 @@ public sealed class PagerTests
         Assert.True(menu.HasAttribute("data-row-menu"));
         Assert.Equal("More actions for Model-00", menu.GetAttribute("aria-label"));
 
-        // Stopped: Chat and Benchmark stay in the menu, disabled, saying why; the rest are links out of the tab order
-        // (arrows move between them; js/shell.js skips aria-disabled items).
+        // Stopped: Chat and Benchmark stay in the menu as text that says why they are off (no menu item, so the arrow
+        // keys of js/shell.js pass them); the rest are links and buttons out of the tab order.
         var items = menu.QuerySelectorAll("[role=menuitem]");
-        Assert.Equal(["Chat · start it first", "Logs", "Benchmark · needs Ready", "Tune", "Edit"],
-            items.Select(i => string.Join(' ', i.TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))));
-        var benchmark = cut.Find("[data-testid=models-benchmark-m00]");
-        Assert.Equal("true", benchmark.GetAttribute("aria-disabled"));
-        Assert.Null(benchmark.GetAttribute("href"));
-        Assert.All(items.Where(i => i.GetAttribute("aria-disabled") != "true"), i => Assert.Equal("-1", i.GetAttribute("tabindex")));
+        Assert.Equal(["Logs", "Tune", "Settings", "Delete…"], items.Select(i => i.TextContent.Trim()));
+        Assert.Equal(["Chat opens once the model is Ready", "Benchmark: needs Ready"], menu.QuerySelectorAll(".c-off").Select(i => i.TextContent.Trim()));
+        Assert.Equal("SPAN", cut.Find("[data-testid=models-benchmark-m00]").TagName);
+        Assert.All(items, i => Assert.Equal("-1", i.GetAttribute("tabindex")));
+        Assert.Equal("dialog", cut.Find("[data-testid=models-delete-m00]").GetAttribute("aria-haspopup"));
         Assert.Equal("models/m00/tune", cut.Find("[data-testid=models-tune-m00]").GetAttribute("href"));
         Assert.Equal("models/m00/logs", cut.Find("[data-testid=models-logs-m00]").GetAttribute("href"));
         Assert.Equal("models/m00", cut.Find("[data-testid=models-edit-m00]").GetAttribute("href"));
@@ -292,44 +298,44 @@ public sealed class PagerTests
         var cut = ctx.Render<MirbadLLM.Web.Components.Pages.Models>();
 
         var items = cut.Find("[data-testid=models-more-m00-menu]").QuerySelectorAll("[role=menuitem]");
-        Assert.Equal(["Chat", "Logs", "Benchmark", "Tune", "Edit"], items.Select(i => i.TextContent.Trim()));
-        Assert.All(items, i => Assert.Null(i.GetAttribute("aria-disabled")));
+        Assert.Equal(["Chat in the Playground", "Restart…", "Logs", "Benchmark", "Tune", "Settings"], items.Select(i => i.TextContent.Trim()));
+        // A running model is not deleted: the menu says what to do first.
+        Assert.Equal("Delete: stop the model first", cut.Find("[data-testid=models-delete-m00-off]").TextContent.Trim());
         Assert.Equal("models/m00/benchmark", cut.Find("[data-testid=models-benchmark-m00]").GetAttribute("href"));
         Assert.Equal("chat?model=Model-00", cut.Find("[data-testid=models-chat-m00]").GetAttribute("href"));
     }
 
     [Fact]
-    public void Models_LongTagLists_ShowTwoChipsAndAPlusN()
+    public void Models_LongTagLists_AreTextUnderTheName_ThatMayWrap()
     {
         using var ctx = ModelsContext(2, i => i == 0 ? ["chat", "vision", "code", "embedding", "reasoning"] : ["chat", "vision", "code"]);
 
         var cut = ctx.Render<MirbadLLM.Web.Components.Pages.Models>();
 
+        // Option C: every tag, as text under the name (id · tags); nothing is hidden behind a "+N".
         var many = cut.Find("[data-testid=models-tags-m00]");
-        Assert.Equal(3, many.QuerySelectorAll("li").Length);
-        var more = cut.Find("[data-testid=models-tags-m00-more]");
-        Assert.Equal("+3", more.QuerySelector("[aria-hidden=true]")!.TextContent);
-        Assert.Contains("and 3 more:", more.TextContent, StringComparison.Ordinal);
-        Assert.Contains("Embedding", more.GetAttribute("title"), StringComparison.Ordinal);
-
-        // Exactly three tags all fit.
-        Assert.Equal(3, cut.Find("[data-testid=models-tags-m01]").QuerySelectorAll("li").Length);
-        Assert.Empty(cut.FindAll("[data-testid=models-tags-m01-more]"));
+        Assert.Equal("Chat, Vision, Code, Embedding, Reasoning", many.TextContent);
+        Assert.Contains("c-ml-wrap", many.ParentElement!.ClassName, StringComparison.Ordinal);
+        Assert.StartsWith("m00 · Chat", string.Join(' ', many.ParentElement.TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)), StringComparison.Ordinal);
+        Assert.Equal("Chat, Vision, Code", cut.Find("[data-testid=models-tags-m01]").TextContent);
     }
 
     [Fact]
-    public void Models_Columns_AreTheGroupedOperatingSet_WithPlacementFactsInTheDrawer()
+    public void Models_Columns_AreTheGroupedOperatingSet_AndAPhoneKeepsNameStateAndActions()
     {
         using var ctx = ModelsContext(1);
 
         var cut = ctx.Render<MirbadLLM.Web.Components.Pages.Models>();
 
         var headers = cut.FindAll("[data-testid=models-table] thead th");
-        Assert.Equal(["Model", "Where", "State", "Memory", "Context", "KV cache", "Speculative", "Tok/s", "Requests", "Actions"], headers.Select(h => h.TextContent.Trim()));
-        Assert.Contains("models-table", cut.Find("[data-testid=models-table]").ClassName, StringComparison.Ordinal);
-        // Every fact cell carries its label for the stacked (narrow) layout.
-        Assert.Equal(["Where", "State", "Memory", "Context", "KV cache", "Speculative", "tok/s", "Requests"],
-            cut.FindAll("[data-testid=models-row-m00] td[data-label]").Select(td => td.GetAttribute("data-label")));
+        Assert.Equal(["Model", "Node · runtime", "State", "Budget GiB", "Context tokens", "KV cache in use", "Speculative", "Speed 3 min", "Requests", "Failed", "Actions"],
+            headers.Select(h => string.Join(' ', h.TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))));
+        Assert.Contains("c-tbl", cut.Find("[data-testid=models-table]").ClassName, StringComparison.Ordinal);
+        // On a phone the columns marked c-p2 go: the name, the state and the actions stay.
+        Assert.Equal(["Model", "State", "Actions"], headers.Where(h => !h.ClassList.Contains("c-p2")).Select(h => h.TextContent.Trim()));
+        Assert.Equal(3, cut.FindAll("[data-testid=models-row-m00] td:not(.c-p2)").Count);
+        // A row is not a button any more: the name is the link to the model.
+        Assert.Null(cut.Find("[data-testid=models-row-m00]").GetAttribute("tabindex"));
     }
 
     [Fact]

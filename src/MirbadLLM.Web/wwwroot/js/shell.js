@@ -152,6 +152,17 @@
         }
     }, true);
 
+    // ---- A link to a tab of this page ----
+    // A link to this page with only a new #name scrolls and the server never hears of it. When #name is a tab
+    // that is not shown (a failed model keeps Placement in a tab), open the tab; the page does it on arrival.
+    document.addEventListener('click', function (event) {
+        if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        var link = event.target instanceof Element ? event.target.closest('a[href*="#"]') : null;
+        if (!link || link.hash.length < 2 || link.href.split('#')[0] !== location.href.split('#')[0]) return;
+        var tab = document.getElementById('tab-' + link.hash.slice(1));
+        if (tab && tab.getAttribute('role') === 'tab' && tab.getAttribute('aria-selected') !== 'true') tab.click();
+    });
+
     // Inspect can point to the current URL after the operator manually collapses trial records.
     document.addEventListener('click', function (event) {
         if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;

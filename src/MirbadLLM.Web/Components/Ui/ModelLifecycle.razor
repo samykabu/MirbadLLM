@@ -1,23 +1,141 @@
 @namespace MirbadLLM.Web.Components.Ui
+@using MirbadLLM.Orchestration
+@using MirbadLLM.Orchestration.Multinode
+@using MirbadLLM.Orchestration.Nodes
+@implements IDisposable
 @inject IModelRuntime Runtime
 @inject IServiceProvider ServiceProvider
-@* Start, stop and the over-memory "Start anyway" confirmation for a page that lists models (Models, Overview). The
-   code paths are the Dashboard's model-card ones, moved here unchanged so every page that starts a model goes through
-   the same held-model guard, admission refusal and force-start dialog. The page calls StartAsync / StopAsync from its
-   own buttons and reads IsBusy and Error; Changed fires after every attempt so the page reloads. *@
+@* Starting, stopping, restarting and deleting a model, for every page that offers them (the model's header, Models,
+   the Overview). Two sets of calls:
+   - AskStartAsync, AskStopAsync, AskRestartAsync, AskApplyAsync, AskDeleteAsync open the shared dialog (changes.md
+     2.9 to 2.12): the fit check before a start, what a stop costs, the restart with the same fit check, the delete.
+     A refusal (a job, a move, memory, no answer from the node) is a state of the dialog, in plain words. The outcome
+     is a toast on the page the user is on; Changed fires after every attempt and Deleted after a delete.
+   - StartAsync and StopAsync act at once, with the over-memory "Start anyway?" dialog. Pages that are not rebuilt
+     (Models) and the Overview's own start dialog use them; they read IsBusy, IsQueued and Error.
+   Both go through the same held-model guard, per-node start queue and admission refusal. *@
 <ConfirmDialog @bind-Open="_forceOpen" Title="@($"Start {_forceName} anyway?")" ConfirmLabel="Start anyway" Destructive="true"
                OnConfirm="ForceStartAsync" TestId="force-start-dialog">
     <p data-testid="force-start-numbers">
-        @_forceName needs <strong class="num">@UiFormat.GiB(_forceNeed)</strong>@(_forceWhere is null ? "" : $" on {_forceWhere}"), but only
-        <strong class="num">@UiFormat.GiB(_forceFreeAfterReserve)</strong> is free after the
-        <span class="num">@UiFormat.GiB(_forceReserve)</span> reserve (<span class="num">@UiFormat.GiB(_forceFree)</span> free in total@(_forceHeldByOthers > 0 ? $", {UiFormat.GiB(_forceHeldByOthers)} held by other starts" : "")).
+        @_forceName needs <strong class="num">@UiFormat.GiB(_force.Need)</strong>@(_force.Where is null ? "" : $" on {_force.Where}"), but only
+        <strong class="num">@UiFormat.GiB(_force.FreeAfterReserve)</strong> is free after the
+        <span class="num">@UiFormat.GiB(_force.Reserve)</span> reserve (<span class="num">@UiFormat.GiB(_force.Free)</span> free in total@(_force.HeldByOthers > 0 ? $", {UiFormat.GiB(_force.HeldByOthers)} held by other starts" : "")).
     </p>
     <p class="muted">
         Starting anyway can push ComfyUI, Ollama or other models on this node out of memory, or leave this model failing while it loads.
     </p>
 </ConfirmDialog>
 
+@if (_ask != Ask.None && _askModel is { } asked)
+{
+    <CascadingValue Value="UiKit.C" IsFixed="true">
+        <ConfirmDialog @bind-Open="_askOpen" Title="@AskTitle(asked)" ConfirmLabel="@AskConfirm" CancelLabel="@AskCancel"
+                       Destructive="@(_ask != Ask.Start || _noFit is not null)" CloseOnConfirm="false" OnConfirm="ConfirmAskAsync"
+                       TestId="@($"ask-{_ask.ToString().ToLowerInvariant()}-dialog")">
+            @switch (_ask)
+            {
+                case Ask.Start:
+                    @if (_noFit is { } no)
+                    {
+                        <div class="c-fitcheck c-bad" role="alert" data-testid="ask-start-numbers">
+                            <Icon Name="state-failed" />
+                            <span>
+                                <b>Does not fit.</b> @asked.ServedName needs <span class="c-num">@UiFormat.GiB(no.Need)</span>@(no.Where is null ? "" : $" on {no.Where}");
+                                <span class="c-num">@UiFormat.GiB(no.FreeAfterReserve)</span> is free after the <span class="c-num">@UiFormat.GiB(no.Reserve)</span> reserve
+                                (<span class="c-num">@UiFormat.GiB(no.Free)</span> free in total@(no.HeldByOthers > 0 ? $", {UiFormat.GiB(no.HeldByOthers)} held by other starts" : "")).
+                            </span>
+                        </div>
+                        @if (_room.Count > 0)
+                        {
+                            <table class="c-tbl" data-testid="ask-start-room">
+                                <thead><tr><th scope="col">What would make room</th><th scope="col" class="c-num">Frees (its budget)</th></tr></thead>
+                                <tbody>
+                                    @foreach (var other in _room)
+                                    {
+                                        <tr>
+                                            <td>Stop <a href="@ObjectLinks.Model(other.Id)">@other.ServedName</a></td>
+                                            <td class="c-num">@UiFormat.GiB(other.MemoryBudgetGiB)</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        }
+                        <p>Starting anyway can push other models or programs on this node out of memory, or leave this model failing while it loads.</p>
+                    }
+                    else
+                    {
+                        @if (_fit is { } fit)
+                        {
+                            <div class="@CClass.Join("c-fitcheck", CClass.ToneClass(fit.Tone))" data-testid="ask-start-fit">
+                                <Icon Name="@(fit.Tone == Tone.Ready ? "state-ready" : fit.Tone == Tone.Failed ? "state-failed" : "warning")" />
+                                <span>@fit.Text</span>
+                            </div>
+                        }
+                        @if (_startingFirst is { } first)
+                        {
+                            <div class="c-fitcheck c-warn" data-testid="ask-start-queue">
+                                <Icon Name="clock" />
+                                <span><b>@first is still starting@(asked.Placement?.NodeId is { } n ? $" on {n}" : "").</b> Two models that load together can both fail, so this start is queued and runs when @first is Ready.</span>
+                            </div>
+                        }
+                        <p class="c-small c-muted" data-testid="ask-start-note">
+                            @(_lastStart is null ? "How long it loads has not been measured yet" : $"Loading takes {ModelLifecycleWords.StartTime(_lastStart)}"); clients that call <code>@asked.ServedName</code> get 503 until it is Ready.
+                            The node checks the memory again when it starts the model; if it refuses, you are asked here before the model starts anyway.
+                        </p>
+                    }
+                    break;
+                case Ask.Stop:
+                    @if (_askState == ModelState.Starting)
+                    {
+                        <p>The start that is running is cancelled and what it loaded so far is dropped. Clients that call <code>@asked.ServedName</code> keep getting 503.</p>
+                    }
+                    else
+                    {
+                        <p>
+                            Clients that call <code>@asked.ServedName</code> get <b>503</b> until it is started again@(_onDemand ? ", or until the next request starts it" : "").
+                            @if (_inFlight is { } inFlight)
+                            {
+                                <span data-testid="ask-stop-inflight">@(inFlight == 0 ? "No request is in flight now." : inFlight == 1 ? "1 request is in flight now." : $"{inFlight} requests are in flight now.")</span>
+                            }
+                        </p>
+                    }
+                    <KeyValues TestId="ask-stop-facts">
+                        <KeyValue Label="Frees" Numeric="true">@UiFormat.GiB(asked.MemoryBudgetGiB)@(asked.Placement?.NodeId is { } node ? $" on {node}" : "") <span class="c-muted">(its budget)</span></KeyValue>
+                        <KeyValue Label="Start again">@ModelLifecycleWords.StartTime(_lastStart)</KeyValue>
+                        <KeyValue Label="On demand">@(_onDemand ? "On: the next request starts it again" : "Off: it will not start by itself")</KeyValue>
+                    </KeyValues>
+                    break;
+                case Ask.Delete:
+                    <p>
+                        This removes the model from MirbadLLM and queues cleanup of its checkpoint folders, including <code>/models/@asked.ModelPath</code>, and its container image.
+                        Resources shared with another model are kept. It cannot be undone.
+                    </p>
+                    <p class="c-small c-muted">Clients that call <code>@asked.ServedName</code> get 404 from then on.</p>
+                    break;
+            }
+            @if (_sent is { } sent)
+            {
+                <Callout Tone="Tone.Idle" Icon="state-starting" Title="@sent" Announce="true" TestId="ask-progress" />
+            }
+            else if (_refusal is { } refusal)
+            {
+                <Callout Tone="Tone.Failed" Title="@refusal" Announce="true" TestId="ask-refusal" />
+            }
+        </ConfirmDialog>
+    </CascadingValue>
+}
+
+@if (_applyMounted)
+{
+    <ApplyChangesDialog @ref="_apply" OnFinished="AfterApplyAsync" TestId="@(_applyPlain ? "ask-restart-dialog" : "ask-apply-dialog")" />
+}
+
 @code {
+    private enum Ask { None, Start, Stop, Delete }
+
+    /// <summary>The numbers of a start the node refused for memory.</summary>
+    private sealed record NoFit(double Need = 0, double Free = 0, double Reserve = 8, double FreeAfterReserve = 0, double HeldByOthers = 0, string? Where = null);
+
     /// <summary>The page's models (names, budgets, placements).</summary>
     [Parameter, EditorRequired]
     public IReadOnlyList<ModelDefinition> Models { get; set; } = [];
@@ -30,25 +148,54 @@
     [Parameter]
     public double ReserveGiB { get; set; } = 8;
 
-    /// <summary>After every start or stop attempt (successful or not): the page reloads.</summary>
+    /// <summary>After every start, stop, restart or delete attempt (successful or not): the page reloads.</summary>
     [Parameter]
     public EventCallback Changed { get; set; }
+
+    /// <summary>After a delete went through, with the model's id: the page leaves the model (the header goes to Models).</summary>
+    [Parameter]
+    public EventCallback<string> Deleted { get; set; }
+
+    /// <summary>How long a dialog waits for the answer to a start before it closes and the outcome is reported later
+    /// (a start queued behind another one answers only when its turn came).</summary>
+    public TimeSpan AnswerWait { get; set; } = TimeSpan.FromSeconds(3);
 
     private readonly HashSet<string> _busy = new(StringComparer.Ordinal);
     private IOwnershipStore? _ownership;
     private ModelStartService? _starts;
+    private Toasts? _toasts;
+    private StartupTimeTracker? _tracker;
+    private bool _startOnRequestForAll;
+    private bool _disposed;
 
     private bool _forceOpen;
     private string? _forceId;
     private string _forceName = "";
-    private double _forceNeed;
-    private double _forceFree;
-    private double _forceFreeAfterReserve;
-    private double _forceReserve = 8;
-    private double _forceHeldByOthers;
-    private string? _forceWhere;
+    private NoFit _force = new();
 
-    /// <summary>The last start or stop failure, named for the operator; null after a clean attempt.</summary>
+    private Ask _ask;
+    private bool _askOpen;
+    private ModelDefinition? _askModel;
+    private ModelState? _askState;
+    private ModelFitNote? _fit;
+    private NoFit? _noFit;
+
+    // The models that hold memory on the same node, largest budget first: stopping one is what would make room.
+    private IReadOnlyList<ModelDefinition> _room = [];
+    private string? _startingFirst;
+    private TimeSpan? _lastStart;
+    private int? _inFlight;
+    private bool _onDemand;
+    private string? _sent;
+    private string? _refusal;
+
+    private ApplyChangesDialog? _apply;
+    private bool _applyMounted;
+    private bool _applyPlain;
+    private ModelDefinition? _applyRequest;
+    private string _applyName = "";
+
+    /// <summary>The last refusal of a start, stop, restart or delete, in plain words; null after a clean attempt.</summary>
     public string? Error { get; private set; }
 
     /// <summary>A start or stop request for this model is in flight.</summary>
@@ -67,62 +214,368 @@
     {
         _ownership = ServiceProvider.GetService<IOwnershipStore>();
         _starts = ServiceProvider.GetService<ModelStartService>();
+        _toasts = ServiceProvider.GetService<Toasts>();
+        _tracker = ServiceProvider.GetService<StartupTimeTracker>();
+        _startOnRequestForAll = ServiceProvider.GetService<IOptions<MirbadLLMOptions>>()?.Value.AutoStartOnRequest == true;
     }
 
-    public async Task StartAsync(string id)
+    // ================================================================ the dialogs
+
+    /// <summary>
+    /// Start…: the dialog with the fit preview on the model's node. When another model is still starting there, it says
+    /// the start will be queued. Confirm sends the start; a memory refusal turns the dialog to "Does not fit" with the
+    /// node's numbers and "Start anyway".
+    /// </summary>
+    public async Task AskStartAsync(string id)
     {
+        if (!Open(Ask.Start, id, out var model))
+        {
+            return;
+        }
+
+        _startingFirst = ModelControls.StartingBefore(model, Models, await StatusesAsync());
+        var fit = await ModelLifecycleWords.FitAsync(ServiceProvider, model);
+        if (_askModel == model && _ask == Ask.Start)
+        {
+            _fit = fit;
+            StateHasChanged();
+        }
+    }
+
+    /// <summary>Stop…: what stopping costs (requests in flight, the memory it frees, how long a start takes), then Stop.</summary>
+    public async Task AskStopAsync(string id)
+    {
+        if (!Open(Ask.Stop, id, out var model))
+        {
+            return;
+        }
+
+        _onDemand = model.StartOnRequest || _startOnRequestForAll;
+        _inFlight = ServiceProvider.GetService<IRouterStats>()?.Snapshot()
+            .Where(s => string.Equals(s.ServedName, model.ServedName, StringComparison.OrdinalIgnoreCase)).Sum(s => s.InFlight);
+        _askState = (await StatusesAsync())?.GetValueOrDefault(id)?.State;
+        StateHasChanged();
+    }
+
+    /// <summary>Delete…: the confirmation. The registry refuses a running or held model; the dialog says so.</summary>
+    public Task AskDeleteAsync(string id)
+    {
+        Open(Ask.Delete, id, out _);
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Restart…: "Restart X?" with the fit preview and the time clients get 503 (the Apply dialog, asked plainly).</summary>
+    public Task AskRestartAsync(string id) => OpenApplyAsync(id, plain: true);
+
+    /// <summary>Apply…: "Apply changes to X now?" for a model whose saved settings wait for a restart.</summary>
+    public Task AskApplyAsync(string id) => OpenApplyAsync(id, plain: false);
+
+    private bool Open(Ask ask, string id, out ModelDefinition model)
+    {
+        model = Models.FirstOrDefault(m => m.Id == id)!;
+        if (model is null)
+        {
+            return false;
+        }
+
         Error = null;
-        if (!_busy.Add(id)) return;
-        try
+        _ask = ask;
+        _askModel = model;
+        _askState = null;
+        _fit = null;
+        _noFit = null;
+        _startingFirst = null;
+        _inFlight = null;
+        _sent = null;
+        _refusal = null;
+        _lastStart = _tracker?.GetLast(id);
+        _askOpen = true;
+        StateHasChanged();
+        return true;
+    }
+
+    private string AskTitle(ModelDefinition model) => _ask switch
+    {
+        Ask.Start when _noFit is not null => $"Start {model.ServedName} anyway?",
+        Ask.Start => model.Placement?.NodeId is { } node ? $"Start {model.ServedName} on {node}?" : $"Start {model.ServedName}?",
+        Ask.Stop => $"Stop {model.ServedName}?",
+        _ => $"Delete {model.ServedName}?",
+    };
+
+    private string AskConfirm => _ask switch
+    {
+        Ask.Start => _noFit is not null ? "Start anyway" : _startingFirst is not null ? "Queue start" : "Start",
+        Ask.Stop => "Stop model",
+        _ => "Delete model",
+    };
+
+    private string AskCancel => _ask == Ask.Stop ? (_askState == ModelState.Starting ? "Keep starting" : "Keep it running") : "Cancel";
+
+    private Task ConfirmAskAsync() => (_ask, _askModel) switch
+    {
+        (Ask.Start, { } model) => ConfirmStartAsync(model),
+        (Ask.Stop, { } model) => ConfirmStopAsync(model),
+        (Ask.Delete, { } model) => ConfirmDeleteAsync(model),
+        _ => Task.CompletedTask,
+    };
+
+    private async Task ConfirmStartAsync(ModelDefinition model)
+    {
+        string id = model.Id;
+        string name = model.ServedName;
+        bool force = _noFit is not null;
+        Error = _refusal = null;
+        _sent = $"Start sent: waiting for {model.Placement?.NodeId ?? "the node"} to answer";
+        StateHasChanged();
+        var start = RunAsync(id, () => StartCallAsync(id, force));
+        if (await Task.WhenAny(start, Task.Delay(AnswerWait)) != start)
         {
-            await MirbadLLM.Orchestration.Multinode.HeldModelGuard.EnsureNotHeldAsync(_ownership, id); // design §6.7
-            await (_starts?.StartAsync(id, force: false) ?? Runtime.StartAsync(id, force: false));
+            // Queued behind another start, or the node takes its time: the dialog closes, the answer is reported when it comes.
+            _askOpen = false;
+            _toasts?.Ok(IsQueued(id) ? $"Start of {name} queued{(_startingFirst is { } first ? $": it runs when {first} is Ready" : "")}." : $"Start of {name} sent.");
+            _ = ReportLateStartAsync(start, model);
+            await Changed.InvokeAsync();
+            return;
         }
-        catch (ModelMemoryAdmissionException ex)
+
+        await AfterStartAsync(await start, model, force, late: false);
+    }
+
+    private async Task ReportLateStartAsync(Task<(bool Done, Exception? Refused)> start, ModelDefinition model)
+    {
+        var result = await start;
+        if (!_disposed)
         {
-            await PrepareForceStartAsync(id, ex);
+            await InvokeAsync(() => AfterStartAsync(result, model, force: false, late: true));
         }
-        catch (ModelBusyException ex)
+    }
+
+    private async Task AfterStartAsync((bool Done, Exception? Refused) result, ModelDefinition model, bool force, bool late)
+    {
+        _sent = null;
+        string name = model.ServedName;
+        if (result.Refused is ModelMemoryAdmissionException memory && !force)
         {
-            Error = EditorRefusals.Runtime(ex, NameOf(id), "start");
+            // The node's own numbers, in the dialog, with "Start anyway" (opened again when the answer came late).
+            _noFit = await NumbersAsync(model, memory);
+            var statuses = await StatusesAsync();
+            _room = [.. Models.Where(m => m.Id != model.Id && m.Placement?.NodeId == model.Placement?.NodeId
+                    && statuses?.GetValueOrDefault(m.Id)?.State is ModelState.Ready or ModelState.Starting)
+                .OrderByDescending(m => m.MemoryBudgetGiB)];
+            _ask = Ask.Start;
+            _askModel = model;
+            _refusal = null;
+            _askOpen = true;
         }
-        catch (OperationCanceledException) { }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        else if (result.Refused is { } ex)
         {
-            Error = $"Couldn't start {NameOf(id)}: {ex.Message}";
+            Error = ModelLifecycleWords.Refusal(ex, name, "start");
+            if (late)
+            {
+                _toasts?.Fail(Error);
+            }
+            else
+            {
+                _refusal = Error;
+            }
         }
-        finally
+        else
         {
-            _busy.Remove(id);
+            if (!late)
+            {
+                _askOpen = false;
+            }
+
+            if (result.Done)
+            {
+                _toasts?.Ok($"Start sent. {name} is loading{(model.Placement?.NodeId is { } node ? $" on {node}" : "")}.");
+            }
         }
 
         StateHasChanged();
         await Changed.InvokeAsync();
     }
 
-    private async Task PrepareForceStartAsync(string id, ModelMemoryAdmissionException refusal)
+    private async Task ConfirmStopAsync(ModelDefinition model)
     {
-        var model = Models.FirstOrDefault(m => m.Id == id);
+        Error = _refusal = null;
+        _sent = $"Stop sent: waiting for {model.Placement?.NodeId ?? "the node"} to answer";
+        StateHasChanged();
+        var (_, ex) = await RunAsync(model.Id, () => StopCallAsync(model.Id));
+        _sent = null;
+        if (ex is not null)
+        {
+            Error = _refusal = ModelLifecycleWords.Refusal(ex, model.ServedName, "stop");
+        }
+        else
+        {
+            _askOpen = false;
+            _toasts?.Ok($"{model.ServedName} stopped. Its {UiFormat.GiB(model.MemoryBudgetGiB)} budget is free again{(model.Placement?.NodeId is { } node ? $" on {node}" : "")}.");
+        }
+
+        await Changed.InvokeAsync();
+    }
+
+    private async Task ConfirmDeleteAsync(ModelDefinition model)
+    {
+        Error = _refusal = null;
+        try
+        {
+            if (ServiceProvider.GetService<ModelArtifactCleanup>() is { } cleanup)
+            {
+                await cleanup.DeleteModelAsync(model.Id);
+            }
+            else
+            {
+                await ServiceProvider.GetRequiredService<IModelRegistry>().DeleteAsync(model.Id);
+            }
+        }
+        catch (ModelBusyException ex)
+        {
+            // A job, move or restore holds the model (design §6.7), or it runs (the registry's own "Stop it first").
+            Error = _refusal = ex.Holder is null
+                ? $"Not deleted: {model.ServedName} is running. Stop the model first, then delete it."
+                : EditorRefusals.Delete(ex, model.ServedName).Text;
+            await Changed.InvokeAsync();
+            return;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
+        {
+            Error = _refusal = $"Not deleted: the request for {model.ServedName} failed before it was stored. Nothing was removed; try again.";
+            await Changed.InvokeAsync();
+            return;
+        }
+
+        _askOpen = false;
+        _toasts?.Ok($"{model.ServedName} deleted. The cleanup of its files is queued.");
+        await Changed.InvokeAsync();
+        await Deleted.InvokeAsync(model.Id);
+    }
+
+    private async Task OpenApplyAsync(string id, bool plain)
+    {
+        if (Models.FirstOrDefault(m => m.Id == id) is not { } model)
+        {
+            return;
+        }
+
+        Error = null;
+        _applyPlain = plain;
+        _applyName = model.ServedName;
+        if (_apply is null)
+        {
+            // Mounted on first use, so a page that has its own Apply dialog keeps the only one until then.
+            _applyMounted = true;
+            _applyRequest = model;
+            StateHasChanged();
+            return;
+        }
+
+        await (plain ? _apply.OpenRestartAsync(model) : _apply.OpenForPendingAsync(model));
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_applyRequest is { } model && _apply is { } apply)
+        {
+            _applyRequest = null;
+            await (_applyPlain ? apply.OpenRestartAsync(model) : apply.OpenForPendingAsync(model));
+        }
+    }
+
+    private async Task AfterApplyAsync(bool restarted)
+    {
+        if (restarted)
+        {
+            _toasts?.Ok($"Restart sent. {_applyName} is loading with its saved settings.");
+        }
+
+        await Changed.InvokeAsync();
+    }
+
+    // ================================================================ the calls behind them
+
+    private Task StartCallAsync(string id, bool force) => _starts?.StartAsync(id, force) ?? Runtime.StartAsync(id, force);
+
+    private async Task StopCallAsync(string id)
+    {
+        _starts?.Cancel(id);
+        await Runtime.StopAsync(id);
+    }
+
+    /// <summary>
+    /// One start or stop through the held-model guard (design §6.7). Done is false when a queued start was cancelled;
+    /// Refused is what the product threw.
+    /// </summary>
+    private async Task<(bool Done, Exception? Refused)> RunAsync(string id, Func<Task> call)
+    {
+        _busy.Add(id);
+        try
+        {
+            await HeldModelGuard.EnsureNotHeldAsync(_ownership, id);
+            await call();
+            return (true, null);
+        }
+        catch (OperationCanceledException)
+        {
+            return (false, null);
+        }
+        catch (Exception ex)
+        {
+            return (false, ex);
+        }
+        finally
+        {
+            _busy.Remove(id);
+        }
+    }
+
+    private async Task<IReadOnlyDictionary<string, ModelStatus>?> StatusesAsync()
+    {
+        try
+        {
+            return (await Runtime.ListStatusAsync()).ToDictionary(s => s.Id, StringComparer.Ordinal);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
+        {
+            return null; // not read: the dialog says less, the node still decides
+        }
+    }
+
+    /// <summary>Starts at once (no dialog first). A memory refusal opens "Start anyway?".</summary>
+    public async Task StartAsync(string id)
+    {
+        Error = null;
+        if (_busy.Contains(id)) return;
+        var (_, ex) = await RunAsync(id, () => StartCallAsync(id, force: false));
+        if (ex is ModelMemoryAdmissionException memory)
+        {
+            _force = await NumbersAsync(Models.FirstOrDefault(m => m.Id == id), memory);
+            _forceId = id;
+            _forceName = NameOf(id);
+            _forceOpen = true;
+        }
+        else if (ex is not null)
+        {
+            Error = ModelLifecycleWords.Refusal(ex, NameOf(id), "start");
+        }
+
+        StateHasChanged();
+        await Changed.InvokeAsync();
+    }
+
+    private async Task<NoFit> NumbersAsync(ModelDefinition? model, ModelMemoryAdmissionException refusal)
+    {
         string? placedOn = model?.Placement?.NodeId;
-        var node = Grouped && placedOn is { } nodeId ? NodeRows.FirstOrDefault(n => n.Id == nodeId) : null;
-        _forceHeldByOthers = 0;
-        _forceWhere = null;
+        var (node, grouped) = await NodeOfAsync(model);
 
         // The agent's own refusal numbers when it sent them (D96, MN-132): on a discrete node the refusing GPU by its current
         // index (or the host part), with that GPU's need, free, reserve and the memory other starts hold.
         if (AdmissionNumbers.FromRefusal(refusal, placedOn, node?.Capabilities?.Gpus) is { } numbers)
         {
-            _forceId = id;
-            _forceName = NameOf(id);
-            _forceNeed = numbers.NeedGiB;
-            _forceFree = numbers.AvailableGiB;
-            _forceReserve = numbers.ReserveGiB;
-            _forceFreeAfterReserve = numbers.FreeAfterReserveGiB;
-            _forceHeldByOthers = numbers.HeldByOthersGiB;
             // One node keeps its text: only a GPU, the host part or (several nodes) the node is named.
-            _forceWhere = numbers.Where is { } where && (Grouped || !string.Equals(where, placedOn, StringComparison.Ordinal)) ? where : null;
-            _forceOpen = true;
-            return;
+            string? where = numbers.Where is { } w && (grouped || !string.Equals(w, placedOn, StringComparison.Ordinal)) ? w : null;
+            return new NoFit(numbers.NeedGiB, numbers.AvailableGiB, numbers.ReserveGiB, numbers.FreeAfterReserveGiB, numbers.HeldByOthersGiB, where);
         }
 
         // No numbers from the agent: several nodes = the model's own node's live host memory and reserve (W7 review
@@ -141,13 +594,37 @@
             reserve = ReserveGiB;
         }
 
-        _forceId = id;
-        _forceName = NameOf(id);
-        _forceNeed = model?.MemoryBudgetGiB ?? 0;
-        _forceFree = free;
-        _forceReserve = reserve;
-        _forceFreeAfterReserve = Math.Max(0, free - reserve);
-        _forceOpen = true;
+        return new NoFit(model?.MemoryBudgetGiB ?? 0, free, reserve, Math.Max(0, free - reserve));
+    }
+
+    /// <summary>
+    /// The model's own node on a fleet of several, and whether the fleet has several: from the page's rows, or (a page
+    /// that passes none, the model's header) read here from the registry and the status cache.
+    /// </summary>
+    private async Task<(MirbadLLM.Web.Components.Pages.Nodes.NodeRow? Node, bool Grouped)> NodeOfAsync(ModelDefinition? model)
+    {
+        string? placedOn = model?.Placement?.NodeId;
+        if (NodeRows.Count > 0 || model is null || placedOn is null || ServiceProvider.GetService<INodeRegistry>() is not { } registry)
+        {
+            return (Grouped && placedOn is not null ? NodeRows.FirstOrDefault(n => n.Id == placedOn) : null, Grouped);
+        }
+
+        try
+        {
+            var all = await registry.ListAsync();
+            if (!PlacementEditing.IsMultiNode(all))
+            {
+                return (null, false);
+            }
+
+            var record = all.LastOrDefault(r => r.Id == placedOn);
+            var live = ServiceProvider.GetService<INodeStatusCache>()?.GetNode(placedOn);
+            return (record is null && live is null ? null : MirbadLLM.Web.Components.Pages.Nodes.Merge(record, live, [model]), true);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
+        {
+            return (null, false);
+        }
     }
 
     private async Task ForceStartAsync()
@@ -157,55 +634,30 @@
             return;
         }
 
-        _busy.Add(id);
-        try
+        var (_, ex) = await RunAsync(id, () => StartCallAsync(id, force: true));
+        _forceId = null;
+        if (ex is not null)
         {
-            await MirbadLLM.Orchestration.Multinode.HeldModelGuard.EnsureNotHeldAsync(_ownership, id); // design §6.7
-            await (_starts?.StartAsync(id, force: true) ?? Runtime.StartAsync(id, force: true));
-        }
-        catch (ModelBusyException ex)
-        {
-            Error = EditorRefusals.Runtime(ex, NameOf(id), "start");
-        }
-        catch (OperationCanceledException) { }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            Error = $"Couldn't start {NameOf(id)}: {ex.Message}";
-        }
-        finally
-        {
-            _busy.Remove(id);
-            _forceId = null;
+            Error = ModelLifecycleWords.Refusal(ex, NameOf(id), "start");
         }
 
         await Changed.InvokeAsync();
     }
 
+    /// <summary>Stops at once (no dialog first).</summary>
     public async Task StopAsync(string id)
     {
         Error = null;
-        _busy.Add(id);
-        try
+        var (_, ex) = await RunAsync(id, () => StopCallAsync(id));
+        if (ex is not null)
         {
-            await MirbadLLM.Orchestration.Multinode.HeldModelGuard.EnsureNotHeldAsync(_ownership, id); // design §6.7
-            _starts?.Cancel(id);
-            await Runtime.StopAsync(id);
-        }
-        catch (ModelBusyException ex)
-        {
-            Error = EditorRefusals.Runtime(ex, NameOf(id), "stop");
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            Error = $"Couldn't stop {NameOf(id)}: {ex.Message}";
-        }
-        finally
-        {
-            _busy.Remove(id);
+            Error = ModelLifecycleWords.Refusal(ex, NameOf(id), "stop");
         }
 
         await Changed.InvokeAsync();
     }
 
     private string NameOf(string id) => Models.FirstOrDefault(m => m.Id == id)?.ServedName ?? id;
+
+    public void Dispose() => _disposed = true;
 }

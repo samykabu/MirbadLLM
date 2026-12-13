@@ -107,6 +107,9 @@ public sealed record MoveDownloadView(string RepoId, string Folder, DownloadStat
 {
     public string? Route { get; init; }
     public string? SourceNodeId { get; init; }
+
+    /// <summary>The speed the target node reports for a running download; null until it has two samples, or when it did not answer.</summary>
+    public double? BytesPerSecond { get; init; }
 }
 
 /// <summary>
@@ -1790,6 +1793,7 @@ public sealed partial class MoveService : IHostedService, IDisposable
             {
                 Route = folder.Route,
                 SourceNodeId = folder.Route == "source" ? move.SourceNodeId : null,
+                BytesPerSecond = status?.BytesPerSecond,
             });
         }
 

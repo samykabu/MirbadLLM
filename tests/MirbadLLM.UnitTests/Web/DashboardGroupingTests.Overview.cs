@@ -182,7 +182,7 @@ public sealed partial class DashboardGroupingTests
 
             var qwen = cut.Find("[data-testid=models-node-qwen]");
             Assert.Equal("nodes/dgx", qwen.QuerySelector("a")!.GetAttribute("href"));
-            Assert.Equal("DGX Spark", qwen.QuerySelector("a")!.TextContent);
+            Assert.Equal("dgx", qwen.QuerySelector("a")!.TextContent); // by its id, as on the model's page (changes 2.27); it was the display name
             Assert.Contains("GPUs 0, 1", cut.Find("[data-testid=models-node-coder]").TextContent, StringComparison.Ordinal);
             Assert.Contains("GPU 1", cut.Find("[data-testid=models-node-small]").TextContent, StringComparison.Ordinal);
             Assert.Contains("llama.cpp", cut.Find("[data-testid=models-row-coder]").TextContent, StringComparison.Ordinal);
@@ -206,15 +206,18 @@ public sealed partial class DashboardGroupingTests
             var cut = ctx.Render<Models>();
 
             Assert.Equal(["coder", "small"], RowIds(cut));
-            Assert.Equal("radiogroup", cut.Find("[data-testid=models-node-filter] [role=radiogroup]").GetAttribute("role"));
-            Assert.True(cut.Find("[data-testid=models-node-filter-pc]").HasAttribute("checked"));
+            // Option C: a segmented control, one pressed button; each choice says how many models it holds.
+            Assert.Equal("Node", cut.Find("[data-testid=models-node-filter][role=group]").GetAttribute("aria-label"));
+            Assert.Equal("true", cut.Find("[data-testid=models-node-filter-pc]").GetAttribute("aria-pressed"));
+            Assert.Equal("pc · 2", cut.Find("[data-testid=models-node-filter-pc]").TextContent.Trim());
+            Assert.Equal("Showing 2 of 5", cut.Find("[data-testid=models-showing]").TextContent.Trim());
 
-            cut.ChangeAt("[data-testid=models-node-filter-all]", true);
+            cut.ClickAt("[data-testid=models-node-filter-all]");
 
             Assert.Equal(5, RowIds(cut).Length);
             Assert.DoesNotContain("node=", nav.Uri, StringComparison.Ordinal);
 
-            cut.ChangeAt("[data-testid=models-node-filter-_unplaced]", true);
+            cut.ClickAt("[data-testid=models-node-filter-_unplaced]");
 
             Assert.Equal(["orphan"], RowIds(cut));
             Assert.EndsWith("?node=_unplaced", nav.Uri, StringComparison.Ordinal);
@@ -232,7 +235,7 @@ public sealed partial class DashboardGroupingTests
             var cut = ctx.Render<Models>();
 
             Assert.Equal(5, RowIds(cut).Length);
-            Assert.True(cut.Find("[data-testid=models-node-filter-all]").HasAttribute("checked"));
+            Assert.Equal("true", cut.Find("[data-testid=models-node-filter-all]").GetAttribute("aria-pressed"));
         }
     }
 
@@ -244,7 +247,7 @@ public sealed partial class DashboardGroupingTests
 
         var cut = ctx.Render<Models>();
 
-        Assert.Empty(cut.FindAll("[data-testid=models-node-filter] [role=radiogroup]"));
+        Assert.Empty(cut.FindAll("[data-testid=models-node-filter] button"));
         Assert.Equal(6, cut.FindAll("[data-testid=models-node-filter-select] option").Count); // All nodes + five
         cut.ChangeAt("[data-testid=models-node-filter-select]", "e");
 
@@ -278,7 +281,11 @@ public sealed partial class DashboardGroupingTests
             Assert.Equal(["gemma"], RowIds(cut));
 
             cut.Find("[data-testid=models-filter]").Input("zzz");
-            Assert.Contains("matches “zzz”", cut.Find("[data-testid=models-filter-empty]").TextContent, StringComparison.Ordinal);
+            // No match replaces the table; its buttons clear what hides the models.
+            Assert.Contains("Nothing matches \"zzz\"", cut.Find("[data-testid=models-filter-empty]").TextContent, StringComparison.Ordinal);
+            Assert.Empty(cut.FindAll("[data-testid=models-table]"));
+            cut.ClickAt("[data-testid=models-clear-find]");
+            Assert.Equal(5, RowIds(cut).Length);
         }
     }
 }

@@ -3,8 +3,8 @@
 @inject IJSRuntime JS
 @inject IServiceProvider Services
 @* After MirbadLLM's build changes, the first page opened shows what the merged PRs added, fixed and changed since the
-   build this browser last saw (docs/multinode/agent-updates.md, §3): six lines in total, the newest of each group in
-   turn, with "n of m" per group, each line cut after three rows, and the rest on Releases (redesign changes.md 1.14;
+   build this browser last saw (docs/multinode/agent-updates.md, §3): the six newest lines, whatever their
+   group, with "n of m" per group, each line cut after three rows, and the rest on Releases (redesign changes.md 1.14;
    review SH-12). A first visit ever only remembers the
    build. The marker is per browser, in localStorage: when the browser cannot store it, the notice does not open by
    itself. Help's "What's new in v…" (the hook data-whatsnew-open, WhatsNew.razor.js) opens it at any time, also after
@@ -104,34 +104,27 @@
     private sealed record Group(string Key, string Title, string? Tone, int Total, IReadOnlyList<(string Text, ReleaseEntry Entry)> Lines);
 
     /// <summary>
-    /// The groups that have lines in <paramref name="entries"/> (newest first), holding <see cref="LineLimit"/> lines
-    /// between them. The groups take a line in turn (Added, Fixed, Changed), each its newest first, so one large
-    /// change cannot push the fixes out of the notice; a group says how many of its lines are shown.
+    /// The groups that have lines in <paramref name="entries"/> (newest first), holding the <see cref="LineLimit"/>
+    /// newest lines between them (owner's decision, 12 Dec 2026): the lines are taken change by change, newest change
+    /// first, whatever their group, and then filed under Added, Fixed and Changed. A group says how many of its lines
+    /// are shown, also when that is none.
     /// </summary>
     private static List<Group> Groups(IReadOnlyList<ReleaseEntry> entries)
     {
-        (string Key, string Title, string? Tone, List<(string Text, ReleaseEntry Entry)> All)[] kinds =
+        (string Key, string Title, string? Tone, Func<ReleaseEntry, IReadOnlyList<string>> Of)[] kinds =
         [
-            ("added", "Added", "c-ok-t", [.. entries.SelectMany(e => e.Added.Select(t => (t, e)))]),
-            ("fixed", "Fixed", "c-warn-t", [.. entries.SelectMany(e => e.Fixed.Select(t => (t, e)))]),
-            ("changed", "Changed", null, [.. entries.SelectMany(e => e.Changed.Select(t => (t, e)))]),
+            ("added", "Added", "c-ok-t", e => e.Added),
+            ("fixed", "Fixed", "c-warn-t", e => e.Fixed),
+            ("changed", "Changed", null, e => e.Changed),
         ];
-        int[] take = new int[kinds.Length];
-        for (int left = LineLimit, before = -1; left > 0 && left != before;)
-        {
-            before = left;
-            for (int k = 0; k < kinds.Length && left > 0; k++)
-            {
-                if (take[k] < kinds[k].All.Count)
-                {
-                    take[k]++;
-                    left--;
-                }
-            }
-        }
+        var newest = entries
+            .SelectMany(e => kinds.SelectMany(k => k.Of(e).Select(t => (k.Key, Text: t, Entry: e))))
+            .Take(LineLimit)
+            .ToList();
 
         return [.. kinds
-            .Select((k, i) => new Group(k.Key, k.Title, k.Tone, k.All.Count, [.. k.All.Take(take[i])]))
+            .Select(k => new Group(k.Key, k.Title, k.Tone, entries.Sum(e => k.Of(e).Count),
+                [.. newest.Where(n => n.Key == k.Key).Select(n => (n.Text, n.Entry))]))
             .Where(g => g.Total > 0)];
     }
 
@@ -151,7 +144,7 @@
         string what = _latest ? $"the latest {Count(total)} up to this build."
             : _range!.Truncated ? $"the latest {Count(total)}; more changed since this browser last saw it."
             : $"{Count(total)} since this browser last saw it.";
-        return total > shown ? $"{what} {shown} are below, the newest of each kind; the full list is on Releases."
+        return total > shown ? $"{what} {shown} are below, the newest first; the full list is on Releases."
             : _latest || _range!.Truncated ? $"{what} The full list is on Releases."
             : what;
     }

@@ -7,18 +7,21 @@
     "/login",
     "/profile",
     "/not-found",
-    "/Error"
-  ],
-  "others": [
+    "/Error",
     "/models",
-    "/models/new",
+    "/models?view=names",
     "/models/install",
     "/models/fake-coder/overview",
-    "/models/fake-coder/settings",
     "/models/fake-coder/logs",
+    "/chat",
+    "/models/fake-vision/overview",
+    "/models/fake-vision/logs"
+  ],
+  "others": [
+    "/models/new",
+    "/models/fake-coder/settings",
     "/models/fake-coder/benchmark",
     "/models/fake-coder/tune",
-    "/chat",
     "/nodes",
     "/nodes/demo-dgx",
     "/services",

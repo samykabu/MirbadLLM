@@ -1,77 +1,37 @@
-/* Playground: the empty conversation explains itself, lists what can be tried and offers a first prompt. */
-.chat-intro {
-    display: grid;
-    gap: var(--ss-sp-4);
-    max-width: 560px;
-    margin: auto;
-    padding: var(--ss-sp-5);
-    text-align: center;
+/* Playground (option C): layout only, every rule under ".c-pg" and every class prefixed "c-pg-". Colours, type,
+   radii and the parts themselves are in wwwroot/c.css. The page's rows sit straight in CPage's column: ".c-pg" is
+   only the element that carries this file's scope, so it takes no box of its own. */
+.c-pg { display: contents; }
+
+/* One window tall (the design's "lock" layout, review MO-27 and XC-11): the row of the three cards takes the height
+   the shell, its notices and the page head leave, through the flex layout alone, so a banner above pushes nothing
+   out of view. The row asks for no height of its own (basis 0), which keeps the frame at the window's height; what
+   is longer scrolls inside its card. Narrow or short windows let the page flow, as c.css does for ".c-lock". */
+@media (min-width: 1101px) and (min-height: 640px) {
+    .c-pg ::deep .c-g--fill { flex: 1 1 0; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+    .c-pg ::deep .c-g--fill > .c-card { min-height: 0; }
+    .c-pg ::deep .c-g--fill > .c-card > .c-cb { min-height: 0; }
+    .c-pg ::deep .c-g--fill > .c-card > .c-cb.c-scroll { flex: 1 1 0; }
+    .c-pg ::deep .c-pg-scroll { flex: 1 1 0; }
 }
 
-.chat-intro-title {
-    font-size: 22px;
-    font-weight: 500;
-    letter-spacing: -0.01em;
-}
+/* The conversation card: the transcript takes the height left, the composer keeps its own. */
+.c-pg ::deep .c-pg-scroll { display: flex; flex-direction: column; }
+.c-pg ::deep .c-pg-compose { flex: none; display: flex; flex-direction: column; gap: var(--ss-sp-2); }
+.c-pg ::deep .c-pg-send textarea { flex: 1; min-height: 56px; }
 
-.chat-intro-text {
-    color: var(--ss-text-muted);
-    line-height: 1.6;
-    text-wrap: pretty;
-}
+/* The transcript is a two-column list: who, what was said. */
+.c-pg ::deep .c-pg-log { row-gap: 14px; align-content: start; }
+.c-pg ::deep .c-pg-log dd { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; max-width: 92ch; }
+.c-pg ::deep .c-pg-log dd > .c-callout, .c-pg ::deep .c-pg-log dd > pre { align-self: stretch; }
+.c-pg ::deep .c-pg-pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 
-.chat-intro-block {
-    display: grid;
-    gap: var(--ss-sp-2);
-    justify-items: center;
-}
+/* Attached images: a small picture and its name. */
+.c-pg ::deep .c-pg-atts { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 0; padding: 0; list-style: none; }
+.c-pg ::deep .c-pg-att { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.c-pg ::deep .c-pg-thumb { width: 32px; height: 32px; object-fit: cover; flex: none; }
 
-.chat-suggestion {
-    max-width: 100%;
-    height: auto;
-    min-height: 40px;
-    font-family: var(--ss-font-sans);
-    text-align: left;
-    white-space: normal;
-}
-
-/* Why Send is disabled, said next to the keyboard hint. */
-.chat-hint {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 2px var(--ss-sp-3);
-}
-
-.chat-send-reason {
-    color: var(--ss-text);
-    font-weight: 500;
-}
-
-.chat-main { grid-template-rows:auto minmax(0,1fr) auto; }
-.chat-picker { display:flex; align-items:center; gap:var(--ss-sp-3); padding:var(--ss-sp-3) var(--ss-sp-4); border-bottom:1px solid var(--ss-border); }
-.chat-picker .field { flex:1; min-width:0; display:grid; grid-template-columns:minmax(180px,1fr) minmax(120px,1fr); align-items:center; gap:var(--ss-sp-3); margin:0; }
-.chat-picker .field-label { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
-.chat-picker .form-select { font-weight:500; }
-.chat-picker .field-hint { margin:0; font-size:var(--ss-fs-100); }
-.chat-live-rate { white-space:nowrap; font-size:var(--ss-fs-100); color:var(--ss-text-muted); }
-.chat-live-rate b { color:var(--ss-text); }
-.chat-suggestion { border-style:dashed; }
-.msg--user { background:var(--ss-accent-subtle); }
-.msg[aria-busy=true] .msg-text::after { content:""; display:inline-block; width:6px; height:1em; margin-left:3px; background:var(--ss-accent); vertical-align:text-bottom; }
-.chat-composer { border:1px solid var(--ss-border-control); border-radius:var(--ss-radius-lg); padding:var(--ss-sp-2); background:var(--ss-panel); }
-.chat-composer:focus-within { border-color:var(--ss-accent); outline:3px solid var(--ss-accent-subtle); }
-.chat-composer textarea { border:0; box-shadow:none; background:transparent; }
-.chat-settings-body h2 { font-size: 12px; font-weight: 500; letter-spacing: 0.09em; text-transform: uppercase; color: var(--ss-text-muted); }
-.chat-composer-wrap { padding: 12px 16px; }
-.chat-hint { padding: 6px 0 0; font-size: 11px; }
-.chat-intro-text { font-size: 13px; }
-@media (max-width: 639.98px) { .chat-intro { padding: 12px 0; } }
-@media (max-width:760px) { .chat-picker { flex-wrap:wrap; } .chat-picker .field { grid-template-columns:minmax(0,1fr); gap:var(--ss-sp-1); } }
-
-/* Images: attached ones wait above the composer with a remove button; sent ones sit in the message. */
-.chat-attach { align-self: stretch; display: inline-flex; align-items: center; gap: var(--ss-sp-1); cursor: pointer; }
-.chat-attachments { display: flex; flex-wrap: wrap; gap: var(--ss-sp-2); margin: 0 0 var(--ss-sp-2); padding: 0; list-style: none; }
-.chat-attachments li { position: relative; }
-.chat-attachment-remove { position: absolute; top: -8px; right: -8px; background: var(--ss-panel); border: 1px solid var(--ss-border); border-radius: 50%; }
-.chat-thumbs { display: flex; flex-wrap: wrap; gap: var(--ss-sp-2); margin: var(--ss-sp-1) 0; }
-.chat-thumb { width: 72px; height: 72px; object-fit: cover; border: 1px solid var(--ss-border); border-radius: var(--ss-radius); }
+/* The model list: the tables sit flush with the cards above them. */
+.c-pg ::deep .c-pg-models td:first-child { padding-left: 0; }
+.c-pg ::deep .c-pg-models td:last-child { padding-right: 0; }
+.c-pg ::deep .c-pg-range { width: 100%; }
