@@ -152,7 +152,7 @@ else
                     }
                 </Footer>
                 <FooterActions>
-                    <ActionButton Small="true" Kind="ButtonKind.Primary" Icon="gauge" DisabledReason="@RunBlockedReason" OnClick="OpenStart" aria-haspopup="dialog"
+                    <ActionButton Small="true" Kind="ButtonKind.Primary" Icon="gauge" DisabledReason="@RunBlockedReason" OnClick="OpenStart" aria-haspopup="@Opens"
                                   data-shortcut="benchmark" TestId="run-benchmark">Run benchmark…</ActionButton>
                 </FooterActions>
             </Card>
@@ -192,11 +192,24 @@ else
             <ChildContent>
                 <div class="c-stack c-grow" role="tabpanel" id="@($"tabpanel-{_part}")" aria-labelledby="@($"tab-{_part}")" tabindex="-1" @ref="_resultHeading"
                      data-testid="@($"benchmark-part-{_part}")">
-                    @if (_history.Count == 0)
+                    @if (_history.Count == 0 && OwnJob is not null)
+                    {
+                        <EmptyState Title="The first benchmark is running" Icon="gauge" TestId="benchmark-history-empty">
+                            <ChildContent>Its result shows here when it ends. Checks, History and Compare fill in then.</ChildContent>
+                            <Actions><ActionButton Small="true" Icon="logs" Href="@ObjectLinks.ModelLogs(Id)">Open the log</ActionButton></Actions>
+                        </EmptyState>
+                    }
+                    else if (_history.Count == 0)
                     {
                         <EmptyState Title="No benchmarks yet" Icon="gauge" TestId="benchmark-history-empty">
                             <ChildContent>Each run is kept with the settings it measured, so you can compare before and after a change. Checks, History and Compare fill in after the first run.</ChildContent>
-                            <Actions><ActionButton Small="true" Icon="gauge" DisabledReason="@RunBlockedReason" OnClick="OpenStart" aria-haspopup="dialog" TestId="benchmark-empty-run">Run benchmark…</ActionButton></Actions>
+                            <Actions>
+                                <ActionButton Small="true" Icon="gauge" DisabledReason="@RunBlockedReason" OnClick="OpenStart" aria-haspopup="@Opens" TestId="benchmark-empty-run">Run benchmark…</ActionButton>
+                                @if (RunBlockedReason is not null)
+                                {
+                                    <ActionButton Small="true" Href="@(_job is { } holder ? ObjectLinks.ModelJob(holder.ModelId, holder.Kind == JobKind.Tuning) : ObjectLinks.Model(Id))" TestId="benchmark-empty-next">@(_job is null ? "Open Overview" : "Open the running job")</ActionButton>
+                                }
+                            </Actions>
                         </EmptyState>
                     }
                     else if (_part == "history")
@@ -234,7 +247,7 @@ else
                             <ChildContent>@ModelJobService.FailureCause(failedRun.Error) Settings measured: @SettingChanges.Summary(failedRun.Settings).</ChildContent>
                             <Actions>
                                 <ActionButton Small="true" Icon="logs" Href="@ObjectLinks.ModelLogs(Id)">Log</ActionButton>
-                                <ActionButton Small="true" DisabledReason="@RunBlockedReason" OnClick="OpenStart" aria-haspopup="dialog" TestId="benchmark-run-again">Run again…</ActionButton>
+                                <ActionButton Small="true" DisabledReason="@RunBlockedReason" OnClick="OpenStart" aria-haspopup="@Opens" TestId="benchmark-run-again">Run again…</ActionButton>
                             </Actions>
                         </Callout>
                         <EmptyState Title="No figures for this run" Icon="state-failed">
@@ -370,6 +383,9 @@ else
                 : _probeRefusal;
 
     private string? _probeRefusal;
+
+    /// <summary>A button that opens the start dialog says so, unless it is off (an opener that is off cannot be pressed).</summary>
+    private string? Opens => RunBlockedReason is null ? "dialog" : null;
 
     private (BenchmarkRun A, BenchmarkRun B)? CompareRuns
     {

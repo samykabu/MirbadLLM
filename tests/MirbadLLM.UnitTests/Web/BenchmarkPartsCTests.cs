@@ -172,16 +172,22 @@ public sealed class BenchmarkPartsCTests : IDisposable
         var result = Results.Make(10, 100) with
         {
             Guardrails = new GuardrailResult(true, "get_time({\"city\":\"Riyadh\"})", 1, 2,
-                [new QaAnswer("What is 17 × 23?", "391", "391", true), new QaAnswer("Capital of Australia?", "Canberra", "", false)]),
+                [new QaAnswer("What is 17 × 23?", "391", "391", true), new QaAnswer("Capital of Australia?", "Canberra", "", false),
+                 new QaAnswer("Days in a leap year?", "366", string.Concat(Enumerable.Repeat("it depends on the calendar ", 10)), false)]),
         };
         var cut = ctx.Render<CScope>(p => p.AddChildContent<BenchmarkResultView>(x => x
             .Add(c => c.Result, result).Add(c => c.TestId, "r").Add(c => c.Part, BenchmarkResultView.ChecksPart)));
 
         var rows = cut.FindAll("[data-testid=r-qa] tbody tr");
-        Assert.Equal(2, rows.Count);
+        Assert.Equal(3, rows.Count);
         Assert.Contains("Right", rows[0].TextContent, StringComparison.Ordinal);
         Assert.Contains("(empty)", rows[1].TextContent, StringComparison.Ordinal);
         Assert.Contains("Wrong", rows[1].TextContent, StringComparison.Ordinal);
+        // A long answer is cut in the table and whole on hover (and on Saved runs), so one rambling answer cannot fill the page.
+        var got = rows[2].QuerySelectorAll("td")[2];
+        Assert.EndsWith("…", got.TextContent, StringComparison.Ordinal);
+        Assert.True(got.TextContent.Length <= 61);
+        Assert.StartsWith("it depends on the calendar it depends", got.GetAttribute("title"), StringComparison.Ordinal);
         Assert.Contains("get_time", cut.Find("[data-testid=r-tool]").TextContent, StringComparison.Ordinal);
     }
 

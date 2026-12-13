@@ -14,7 +14,7 @@
     else
     {
         <ActionButton Small="true" Icon="upload" DisabledReason="@(_configured ? DisabledReason : "Pair under Publishing first")"
-                      OnClick="@(() => _asking = true)" aria-haspopup="dialog" TestId="@TestId">@(Revision ? "Publish a new revision…" : "Publish…")</ActionButton>
+                      OnClick="@(() => _asking = true)" aria-haspopup="@(_configured && DisabledReason is null ? "dialog" : null)" TestId="@TestId">@(Revision ? "Publish a new revision…" : "Publish…")</ActionButton>
     }
     @if (ShowWithdrawal && _configured)
     {

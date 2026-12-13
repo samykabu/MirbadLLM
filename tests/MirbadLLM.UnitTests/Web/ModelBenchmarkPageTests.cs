@@ -161,6 +161,9 @@ public sealed class ModelBenchmarkPageTests : IDisposable
         Assert.True(button.HasAttribute("disabled"));
         var why = cut.Find($"#{button.GetAttribute("aria-describedby")}");
         Assert.Equal("Qwen is Stopped. Start it first: a benchmark measures a running model.", why.TextContent);
+        Assert.Null(button.GetAttribute("aria-haspopup"));
+        // The empty state's own next step stays usable: the Overview, where the model is started.
+        Assert.Equal(ObjectLinks.Model("qwen"), cut.Find("[data-testid=benchmark-empty-next]").GetAttribute("href"));
     }
 
     [Fact]
@@ -194,6 +197,9 @@ public sealed class ModelBenchmarkPageTests : IDisposable
 
         cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=job-cancel]")), TimeSpan.FromSeconds(5));
         Assert.Contains("Cancel benchmark", cut.Find("[data-testid=job-cancel]").TextContent, StringComparison.Ordinal);
+        // With no run yet, the Runs card says the first one is running and offers its log, not a button that is off.
+        Assert.Contains("The first benchmark is running", cut.Find("[data-testid=benchmark-history-empty]").TextContent, StringComparison.Ordinal);
+        Assert.Equal(ObjectLinks.ModelLogs("qwen"), cut.Find("[data-testid=benchmark-history-empty] a").GetAttribute("href"));
         cut.ClickAt("[data-testid=job-cancel]");
         cut.WaitForAssertion(() => Assert.Equal("true", cut.Find("[data-testid=job-cancel-dialog]").GetAttribute("data-open")), TimeSpan.FromSeconds(5));
         Assert.False(Assert.Single(h.Jobs.Running).Cancelling);

@@ -31,7 +31,7 @@
                         <tr>
                             <td class="c-wrap">@answer.Question</td>
                             <td class="c-mono">@answer.Expected</td>
-                            <td class="c-mono c-wrap">@(string.IsNullOrEmpty(answer.Answer) ? "(empty)" : answer.Answer)</td>
+                            <td class="c-mono c-wrap" title="@(answer.Answer.Length > AnswerShown ? answer.Answer : null)">@Shown(answer.Answer)</td>
                             <td><StateBadge Text="@(answer.Correct ? "Right" : "Wrong")" Tone="@(answer.Correct ? Tone.Ready : Tone.Failed)" /></td>
                         </tr>
                     }
@@ -688,6 +688,12 @@ else
     /// <summary>Option C: the settings the run measured, as a summary line.</summary>
     [Parameter]
     public string? Settings { get; set; }
+
+    /// <summary>How much of a returned answer the Checks table shows; a longer one is cut, whole on hover and on Saved runs.</summary>
+    private const int AnswerShown = 60;
+
+    private static string Shown(string? answer) =>
+        string.IsNullOrEmpty(answer) ? "(empty)" : answer.Length <= AnswerShown ? answer : string.Concat(answer.AsSpan(0, AnswerShown).TrimEnd(), "…");
 
     private string WorkloadName => Result.Preset is { } preset ? WorkloadProfiles.For(preset).Name : "the Classic suite";
 
