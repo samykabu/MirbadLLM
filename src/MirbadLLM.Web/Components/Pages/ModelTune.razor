@@ -321,6 +321,13 @@ else
     private string DialogCandidates => _preview is null ? ""
         : string.Join(", ", _preview.Plan.PreviewCandidates.Skip(1).Take(6).Select(c => c.Label)) + (_preview.Plan.PreviewCandidates.Count > 7 ? ", …" : "");
 
+    /// <summary>A candidate's line in the Plan part without its "Tradeoff:" sentence, which its step's row already gives.</summary>
+    public static string WithoutTradeoff(string description)
+    {
+        int cut = description.IndexOf(" Tradeoff:", StringComparison.Ordinal);
+        return cut > 0 ? description[..cut] : description;
+    }
+
     private static string BaselineWords(TuningPreview preview) =>
         preview.ReusesRunningBaseline ? "measured on the running model, no restart" : "started with the saved settings";
 
@@ -606,6 +613,7 @@ else
         bool live = running is not null;
         bool pooling = candidates.Any(c => c.Result?.Embeddings is not null) ||
             candidates.FirstOrDefault() is { } first && PoolingDetection.Detect(first.Settings) != PoolingMode.None;
+        <div class="c-tbl-wrap c-tu-wrap">
         <table class="c-tbl c-tbl--nw" aria-label="@(live ? "Candidates measured so far" : $"Candidates of the run of {UiFormat.RunTime(_selected?.StartedAt ?? DateTimeOffset.MinValue)}")" data-testid="tune-results">
             <thead>
                 <tr>
@@ -628,7 +636,7 @@ else
                     var r = c.Result;
                     bool winner = c.Index == winnerIndex;
                     <tr class="@(winner ? "c-sel" : c.Outcome == CandidateOutcome.Failed ? "c-bad" : null)" data-testid="@($"candidate-{c.Index}")">
-                        <td><b>@c.Label</b><span class="c-sub">@(c.Index == 0 ? "the saved settings" : c.Step)</span></td>
+                        <td><b>@c.Label</b>@if (!c.Label.StartsWith(c.Step, StringComparison.OrdinalIgnoreCase)) { <span class="c-sub">@c.Step</span> }</td>
                         <td class="c-r">@(pooling ? UiFormat.Whole(r?.Embeddings?.Level(1)?.InputTokS) : UiFormat.Number(r?.Level(1)?.PerRequestTokS))</td>
                         <td class="c-r">@(pooling ? UiFormat.Whole(r?.Embeddings?.Level(16)?.InputTokS) : UiFormat.Number(r?.Level(16)?.AggregateTokS))</td>
                         <td class="c-r">@(pooling ? Ms(r?.Embeddings?.Level(16)?.LatencyP95) : Sec(r?.Level(16)?.TtftP95))</td>
@@ -690,6 +698,7 @@ else
                 }
             </tbody>
         </table>
+        </div>
     };
 
     private static RenderFragment OutcomeBadge(TuningCandidateResult c, bool winner) => __builder =>
@@ -711,14 +720,15 @@ else
     private RenderFragment NotesTable(TuningRun run) => __builder =>
     {
         double top = run.Candidates.Where(c => UiFormat.HasValue(c.Score)).Select(c => c.Score!.Value).DefaultIfEmpty(0).Max();
+        <div class="c-tbl-wrap c-tu-wrap">
         <table class="c-tbl" aria-label="@($"What each candidate ran with and what was noted, run of {UiFormat.RunTime(run.StartedAt)}")" data-testid="tune-notes-table">
             <thead>
                 <tr>
-                    <th>Candidate</th>
+                    <th class="c-tu-w12">Candidate</th>
                     <th class="c-tu-bar">Score<small>@(Relative(run.Goal) ? "× baseline" : "tok/s")</small></th>
-                    <th>Ran with</th>
-                    <th>Why it was tried</th>
-                    <th>Runtime, KV pool and noise</th>
+                    <th class="c-tu-w28">Ran with</th>
+                    <th class="c-tu-w16">Why it was tried</th>
+                    <th class="c-tu-w12">Runtime, KV pool and noise</th>
                     <th>Reason and output</th>
                 </tr>
             </thead>
@@ -776,6 +786,7 @@ else
                 }
             </tbody>
         </table>
+        </div>
         @if (run.Notes.Count > 0)
         {
             <ul class="c-small c-muted c-tu-notes" data-testid="tune-notes">
@@ -821,14 +832,15 @@ else
             return;
         }
 
-        <div class="c-tu-two">
-            <table class="c-tbl" aria-label="Steps of the search; a ticked step is tried" data-testid="tune-plan">
-                <thead><tr><th class="c-min"><span class="c-sr">Tried</span></th><th>Step</th><th>Values to try</th></tr></thead>
+        <div class="c-tbl-wrap c-tu-wrap">
+        <table class="c-tbl" aria-label="Steps of the search; a ticked step is tried" data-testid="tune-plan">
+                <thead><tr><th class="c-min"><span class="c-sr">Tried</span></th><th class="c-tu-step">Step</th><th class="c-tu-values">Values to try</th><th>What it tries</th></tr></thead>
                 <tbody>
                     <tr data-testid="plan-baseline">
                         <td></td>
-                        <td><b>Baseline</b><span class="c-sub">@BaselineWords(preview)</span></td>
+                        <td><b>Baseline</b></td>
                         <td class="c-mono c-small">@SettingChanges.Summary(preview.Baseline)</td>
+                        <td class="c-small">@BaselineWords(preview)</td>
                     </tr>
                     @{ string? lastPhase = null; string? phaseText = null; int stepIndex = 0; }
                     @foreach (var step in preview.Plan.Steps)
@@ -840,7 +852,7 @@ else
                             phaseText = TuningDescriptions.Phase(phase).Text;
                             <tr class="c-tu-phase" data-testid="@($"plan-phase-{index}")">
                                 <td></td>
-                                <td colspan="2"><b class="c-small">@phase</b><span class="c-sub">@phaseText</span></td>
+                                <td colspan="3"><b class="c-small">@phase</b> <span class="c-small c-muted">· @phaseText</span></td>
                             </tr>
                         }
                         var dims = StepDimensions(step);
@@ -869,11 +881,6 @@ else
                                             </label>
                                         }
                                     </span>
-                                }
-                                @* A step whose "why" is its phase's own line (the refinement steps) does not repeat it. *@
-                                @if (step.Description is not null && step.Description != phaseText)
-                                {
-                                    <span class="c-sub" data-testid="@($"step-desc-{index}")">@step.Description</span>
                                 }
                             </td>
                             <td>
@@ -904,19 +911,30 @@ else
                                     <span class="c-sub">@step.Note</span>
                                 }
                             </td>
+                            <td class="c-small">
+                                @* A step whose "why" is its phase's own line (the refinement steps) does not repeat it. *@
+                                @if (step.Description is not null && step.Description != phaseText)
+                                {
+                                    <span data-testid="@($"step-desc-{index}")">@step.Description</span>
+                                }
+                            </td>
                         </tr>
                     }
                 </tbody>
             </table>
+        </div>
+        <div class="c-tu-two">
             <div class="c-stack">
                 <h3 class="c-h3">Candidates, in order</h3>
                 <ol class="c-small c-tu-list" data-testid="tune-candidate-list">
                     @for (int i = 0; i < preview.Plan.PreviewCandidates.Count; i++)
                     {
                         var c = preview.Plan.PreviewCandidates[i];
-                        <li data-testid="@($"preview-candidate-{i}")"><b>@c.Label</b>@if (c.Description is not null) { <span class="c-muted"> · @c.Description</span> }</li>
+                        <li data-testid="@($"preview-candidate-{i}")"><b>@c.Label</b>@if (c.Description is not null) { <span class="c-muted"> · @WithoutTradeoff(c.Description)</span> }</li>
                     }
                 </ol>
+            </div>
+            <div class="c-stack">
                 @if (WorkloadProfiles.IsPreset(_goal))
                 {
                     var profile = WorkloadProfiles.For(_goal);
@@ -932,6 +950,7 @@ else
 
     private RenderFragment HistoryTable => __builder =>
     {
+        <div class="c-tbl-wrap c-tu-wrap">
         <table class="c-tbl c-tbl--nw" aria-label="@($"Past tuning runs of {_model!.ServedName}")" data-testid="tune-history">
             <thead>
                 <tr>
@@ -983,6 +1002,7 @@ else
                 }
             </tbody>
         </table>
+        </div>
     };
 
     private static string Sec(double? value) => !UiFormat.HasValue(value) ? UiFormat.Missing

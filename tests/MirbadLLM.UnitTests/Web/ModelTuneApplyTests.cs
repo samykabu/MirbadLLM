@@ -415,6 +415,12 @@ public sealed class ModelTuneApplyTests : IDisposable
         Assert.Equal(expected, ModelTune.Brief(reason));
 
     [Theory]
+    [InlineData("Decode up to 8 requests together. Tradeoff: a middle ground.", "Decode up to 8 requests together.")]
+    [InlineData("Measure the saved settings as the reference.", "Measure the saved settings as the reference.")]
+    public void WithoutTradeoff_LeavesTheTradeoffToTheStepsRow(string description, string expected) =>
+        Assert.Equal(expected, ModelTune.WithoutTradeoff(description));
+
+    [Theory]
     [InlineData("did not clear the guardrail", "did not clear the guardrail")]
     [InlineData("line one\nValueError: bad value", "ValueError: bad value")]
     public void ShortReason_PicksTheCause(string reason, string expected) =>

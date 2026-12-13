@@ -1,7 +1,7 @@
 /* Tune (option C, screen model-tune): layout only. The Plan part is the steps table beside the candidates in order. */
 .c-tu-two {
     display: grid;
-    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 12px;
     align-content: start;
 }
@@ -11,8 +11,37 @@
     align-content: start;
 }
 
+.c-tu-two {
+    margin-top: 12px;
+}
+
+/* A table that scrolls sideways on a phone holds its visually hidden labels too, so the page does not widen. */
+.c-tu-wrap {
+    position: relative;
+}
+
+.c-tu-step {
+    width: 22%;
+}
+
+.c-tu-values {
+    width: 26%;
+}
+
 .c-tu-bar {
-    width: 14%;
+    width: 12%;
+}
+
+.c-tu-w12 {
+    width: 12%;
+}
+
+.c-tu-w16 {
+    width: 16%;
+}
+
+.c-tu-w28 {
+    width: 28%;
 }
 
 .c-tu-list,
