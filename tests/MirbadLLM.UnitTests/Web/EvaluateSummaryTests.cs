@@ -92,6 +92,7 @@ public sealed class EvaluateSummaryTests : IDisposable
         Assert.Equal("No job is running", page.Find("[data-testid=evaluate-running-empty] h3").TextContent);
         Assert.Equal("Nothing needs you", page.Find("[data-testid=evaluate-needs-empty] h3").TextContent);
         Assert.Equal("0", Text(page, "evaluate-running-count"));
+        Assert.NotNull(page.Find("[data-testid=evaluate-running] [role=status][aria-live=polite]")); // CC-04: what runs is a live region
         Assert.Equal("0", Text(page, "evaluate-needs-count"));
         Assert.Equal("No model has been measured yet", page.Find("[data-testid=evaluate-models-empty] h3").TextContent);
         Assert.Equal("models/alpha/benchmark", page.Find("[data-testid=evaluate-first-benchmark]").GetAttribute("href"));
@@ -307,6 +308,7 @@ public sealed class EvaluateSummaryTests : IDisposable
         Assert.Contains("The saved jobs could not be read.", Text(page, "evaluate-jobs-error"), StringComparison.Ordinal);
         Assert.Contains("What needs you could not be worked out.", Text(page, "evaluate-needs-error"), StringComparison.Ordinal);
         Assert.Contains("The saved benchmark and tuning runs could not be read.", Text(page, "evaluate-models-error"), StringComparison.Ordinal);
+        Assert.Equal("alert", page.Find("[data-testid=evaluate-jobs-error]").GetAttribute("role"));
         Assert.NotNull(page.Find("[data-testid=evaluate-read-again]"));
         Assert.Contains("not read in full", Text(page, "page-stamp"), StringComparison.Ordinal);
         Assert.DoesNotContain("secret disk detail", page.Markup, StringComparison.Ordinal); // never exception text

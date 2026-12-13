@@ -79,7 +79,7 @@
                             </EmptyState>
                         </Empty>
                         <Error>
-                            <Callout Tone="Tone.Failed" Icon="wifi-off" Title="The saved jobs could not be read." TestId="evaluate-jobs-error">
+                            <Callout Tone="Tone.Failed" Icon="wifi-off" Announce="true" Title="The saved jobs could not be read." TestId="evaluate-jobs-error">
                                 <ChildContent>The job records on this host did not open. Nothing here is the current state; read again, or open Run a suite.</ChildContent>
                                 <Actions><ActionButton Small="true" Icon="refresh" OnClick="ReadAgainAsync">Read again</ActionButton></Actions>
                             </Callout>
@@ -119,7 +119,7 @@
                         </EmptyState>
                     </Empty>
                     <Error>
-                        <Callout Tone="Tone.Failed" Icon="wifi-off" Title="What needs you could not be worked out." TestId="evaluate-needs-error">
+                        <Callout Tone="Tone.Failed" Icon="wifi-off" Announce="true" Title="What needs you could not be worked out." TestId="evaluate-needs-error">
                             <ChildContent>The job records on this host did not open, so a failed job or one that needs recovery may be missing here. Activity still lists the jobs that need recovery.</ChildContent>
                             <Actions><ActionButton Small="true" Icon="refresh" OnClick="ReadAgainAsync">Read again</ActionButton></Actions>
                         </Callout>
@@ -178,7 +178,7 @@
                         }
                     </Empty>
                     <Error>
-                        <Callout Tone="Tone.Failed" Icon="wifi-off" Title="@(_snapshot?.Models is null ? "The model list could not be read." : "The saved benchmark and tuning runs could not be read.")" TestId="evaluate-models-error">
+                        <Callout Tone="Tone.Failed" Icon="wifi-off" Announce="true" Title="@(_snapshot?.Models is null ? "The model list could not be read." : "The saved benchmark and tuning runs could not be read.")" TestId="evaluate-models-error">
                             <ChildContent>@(_snapshot?.Models is null ? "Without it the page cannot list the models; Models shows the same problem." : "The run files on this host did not open. Each model's Benchmark and Tune pages read them too.")</ChildContent>
                             <Actions><ActionButton Small="true" Icon="refresh" OnClick="ReadAgainAsync">Read again</ActionButton></Actions>
                         </Callout>
@@ -308,6 +308,7 @@
     {
         try
         {
+            // shortcut: every saved run of each model is read (the store has no "latest only" read); add one to BenchmarkStore if histories grow large.
             _runs.Clear();
             foreach (var model in Models)
             {
