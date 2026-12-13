@@ -55,7 +55,7 @@ public sealed partial class ShellPartsTests
         Assert.Equal("goals", nav.GetAttribute("data-tour"));
         var links = nav.QuerySelectorAll("a");
         Assert.Equal(["Overview", "Serve", "Evaluate", "Operate", "Access"], links.Select(a => a.QuerySelector(".c-lbl")!.TextContent));
-        Assert.Equal(["", "models", "jobs", "nodes", "access"], links.Select(a => a.GetAttribute("href")));
+        Assert.Equal(["", "models", "evaluate", "nodes", "access"], links.Select(a => a.GetAttribute("href")));
         Assert.All(links, a => Assert.NotNull(a.QuerySelector("svg.icon")));
         // Nothing is counted in an empty fleet, so each link is named by its goal alone.
         Assert.Equal(["Overview", "Serve", "Evaluate", "Operate", "Access"], links.Select(a => a.GetAttribute("aria-label")));
@@ -174,6 +174,7 @@ public sealed partial class ShellPartsTests
     [InlineData("models/coder/logs", "Models", "Serve / Models / example-coder-30b")]
     [InlineData("models/unknown-model/tune", "Models", "Serve / Models / unknown-model")]
     [InlineData("benchmark-history/coder", "Saved runs", "Evaluate / Saved runs / example-coder-30b")]
+    [InlineData("evaluate", "Summary", "Evaluate / Summary")]
     [InlineData("jobs", "Evidence Board", "Evaluate / Evidence Board")]
     [InlineData("jobs?job=standalone", "Evidence Board", "Evaluate / Evidence Board / Standalone records")]
     [InlineData("backup", "Backups", "Operate / Backups")]

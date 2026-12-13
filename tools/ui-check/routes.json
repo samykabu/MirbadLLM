@@ -17,7 +17,8 @@
     "/models/fake-vision/overview",
     "/models/fake-vision/logs",
     "/models/fake-coder/benchmark",
-    "/benchmark-jobs"
+    "/benchmark-jobs",
+    "/evaluate"
   ],
   "others": [
     "/models/new",

@@ -78,7 +78,7 @@ public sealed partial class ShortcutsTests
 
         Assert.Equal(
             [
-                ("g o", "Overview", ""), ("g m", "Serve › Models", "models"), ("g c", "Serve › Playground", "chat"), ("g e", "Evaluate", "jobs"),
+                ("g o", "Overview", ""), ("g m", "Serve › Models", "models"), ("g c", "Serve › Playground", "chat"), ("g e", "Evaluate", "evaluate"),
                 ("g n", "Operate › Nodes", "nodes"), ("g s", "Operate › Services", "services"), ("g b", "Operate › Backups", "backup"),
                 ("g k", "Access › Connect and API keys", "access"),
             ],

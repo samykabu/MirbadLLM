@@ -1,0 +1,782 @@
+@page "/evaluate"
+@rendermode InteractiveServer
+@attribute [RebuiltPage]
+@implements IAsyncDisposable
+@using System.Globalization
+@using MirbadLLM.Orchestration
+@using MirbadLLM.Orchestration.Benchmarking
+@using MirbadLLM.Web.Components.Layout
+@inject BenchmarkStore Store
+@inject ModelJobService Jobs
+@inject IServiceProvider Services
+
+<PageTitle>Evaluate · MirbadLLM</PageTitle>
+
+@* Evaluate › Summary (option C, screen "evaluate"; changes.md 4.28): what runs now, what needs you (one named condition
+   and one action per line), and every model with its latest attempt of each kind, failed ones included (NAV-06), each
+   date a link to that run (NAV-05) and links to all results of that model (NAV-04). It shows only figures the product
+   already keeps; it starts, cancels and retries nothing.
+   Counts: the jobs under "Running now" are the jobs with a live runner and the jobs that need recovery are the
+   attention list's, both from ShellStatus, the reading the top bar and Activity use, so Evaluate's number in the top
+   bar is the running jobs plus the recovery lines here.
+   Reads: the shared 5 s snapshot (models, states) and its ShellStatus; the job records on open and whenever the
+   running or recovering jobs change, and on every refresh while a job runs, with that job's executions; each model's
+   benchmark and tuning runs on open, when a model is added and when a benchmark or tuning run starts or ends. Read
+   again reads everything. *@
+<CPage TestId="evaluate">
+    <PageHeader Title="Evaluate">
+        <Stamp>
+            @if (!Loaded)
+            {
+                <span>reading…</span>
+            }
+            else
+            {
+                <span data-testid="evaluate-stamp-counts">@Plural(Models.Count, "model") · @Plural(_jobs?.Count ?? 0, "job") · </span>
+                @if (ReadProblem is not null)
+                {
+                    <span class="c-bad-t" data-testid="evaluate-stamp-problem">not read in full · </span>
+                }
+                <LiveStamp At="_readAt" TestId="evaluate-read-at" />
+            }
+        </Stamp>
+        <Actions>
+            @if (ReadProblem is not null)
+            {
+                <ActionButton Icon="refresh" OnClick="ReadAgainAsync" TestId="evaluate-read-again">Read again</ActionButton>
+            }
+            <ActionButton Href="scenarios" Icon="edit" TestId="evaluate-new-scenario">New scenario</ActionButton>
+            <ActionButton Href="benchmark-jobs" Icon="play" Kind="ButtonKind.Primary" TestId="evaluate-run-suite">Run a suite</ActionButton>
+        </Actions>
+    </PageHeader>
+
+    <GridRow>
+        <Card Span="5" Title="Running now" TestId="evaluate-running">
+            <State>
+                @if (Loaded && !_jobsFailed)
+                {
+                    <span class="@(RunningCount > 0 ? "c-count c-warn" : "c-count")" title="@RunningMeaning" data-testid="evaluate-running-count">@RunningCount</span>
+                }
+            </State>
+            <Actions>
+                <ActionButton Small="true" Href="@ObjectLinks.AllJobs" TestId="evaluate-all-jobs">@(_jobs is { Count: > 1 } all ? $"All {all.Count} jobs" : "All jobs")</ActionButton>
+            </Actions>
+            <ChildContent>
+                <div role="status" aria-live="polite">
+                    <Region Status="RunningStatus" LoadingLabel="Reading the jobs…" LoadingLines="3" TestId="evaluate-running-region">
+                        <Empty>
+                            <EmptyState Title="No job is running" Icon="play" TestId="evaluate-running-empty">
+                                <ChildContent>
+                                    @if (LastFinished is { } last)
+                                    {
+                                        <span data-testid="evaluate-last-job">Last: <a href="@ObjectLinks.Job(last.Id)">@JobRecovery.Title(last)</a>, @JobWord(last).Word. </span>
+                                    }
+                                    Run a suite starts the next one.
+                                </ChildContent>
+                                <Actions>
+                                    <ActionButton Small="true" Href="benchmark-jobs" Icon="play">Run a suite</ActionButton>
+                                </Actions>
+                            </EmptyState>
+                        </Empty>
+                        <Error>
+                            <Callout Tone="Tone.Failed" Icon="wifi-off" Announce="true" Title="The saved jobs could not be read." TestId="evaluate-jobs-error">
+                                <ChildContent>The job records on this host did not open. Nothing here is the current state; read again, or open Run a suite.</ChildContent>
+                                <Actions><ActionButton Small="true" Icon="refresh" OnClick="ReadAgainAsync">Read again</ActionButton></Actions>
+                            </Callout>
+                        </Error>
+                        <ChildContent>
+                            <div class="c-stack">
+                                @foreach (var job in RunningSuites)
+                                {
+                                    @RunningSuite(job)
+                                }
+                                @foreach (var run in ModelRuns)
+                                {
+                                    @RunningModelJob(run)
+                                }
+                            </div>
+                        </ChildContent>
+                    </Region>
+                </div>
+            </ChildContent>
+        </Card>
+
+        <Card Span="7" Title="Needs you" Note="@(NeedsYou.Count > 0 ? "each condition by its name, most urgent first" : null)" TestId="evaluate-needs">
+            <State>
+                @if (Loaded && !_jobsFailed)
+                {
+                    <span class="@(NeedsYou.Count > 0 ? "c-count c-bad" : "c-count")" data-testid="evaluate-needs-count">@NeedsYou.Count</span>
+                }
+            </State>
+            <ChildContent>
+                <Region Status="NeedsStatus" LoadingLabel="Reading what needs you…" LoadingLines="3" TestId="evaluate-needs-region">
+                    <Empty>
+                        <EmptyState Title="Nothing needs you" Icon="state-ready" TestId="evaluate-needs-empty">
+                            <ChildContent>A job that needs recovery, a failed job, a failed benchmark or a tuning winner not yet applied is listed here.</ChildContent>
+                            <Actions>
+                                <ActionButton Small="true" Href="@ObjectLinks.AllJobs">All jobs</ActionButton>
+                            </Actions>
+                        </EmptyState>
+                    </Empty>
+                    <Error>
+                        <Callout Tone="Tone.Failed" Icon="wifi-off" Announce="true" Title="What needs you could not be worked out." TestId="evaluate-needs-error">
+                            <ChildContent>The job records on this host did not open, so a failed job or one that needs recovery may be missing here. Activity still lists the jobs that need recovery.</ChildContent>
+                            <Actions><ActionButton Small="true" Icon="refresh" OnClick="ReadAgainAsync">Read again</ActionButton></Actions>
+                        </Callout>
+                    </Error>
+                    <ChildContent>
+                        <ul class="c-ev-need" data-testid="evaluate-needs-list">
+                            @foreach (var need in NeedsYou)
+                            {
+                                <li data-testid="@($"evaluate-need-{need.Key}")" data-kind="@need.Kind">
+                                    <span class="@(need.Failed ? "c-bad-t" : "c-warn-t")"><Icon Name="@need.Icon" /></span>
+                                    <span><b>@need.Lead</b>@need.Rest@if (need.LinkHref is not null)
+                                        {
+                                            <a href="@need.LinkHref">@need.LinkText</a>
+                                        }<span class="c-small c-muted c-ev-why">@need.Why</span></span>
+                                    <span class="c-ev-act"><ActionButton Small="true" Href="@need.Href" TestId="@($"evaluate-need-{need.Key}-action")">@need.Action</ActionButton></span>
+                                </li>
+                            }
+                        </ul>
+                    </ChildContent>
+                </Region>
+            </ChildContent>
+        </Card>
+    </GridRow>
+
+    <GridRow Fill="true">
+        <Card Span="12" Title="Every model" Label="Every model, latest attempt of each kind" Table="@(ModelsStatus == RegionStatus.Ready)" TestId="evaluate-models">
+            <NoteContent>
+                the latest attempt of each kind, also when it failed@(NotMeasured.Count > 0 ? $" · not measured yet: {string.Join(", ", NotMeasured)}" : "")
+            </NoteContent>
+            <Actions>
+                <ActionButton Small="true" Href="benchmarks" TestId="evaluate-library">Results library</ActionButton>
+                <ActionButton Small="true" Href="benchmark-history" TestId="evaluate-saved-runs">Saved runs</ActionButton>
+            </Actions>
+            <ChildContent>
+                <Region Status="ModelsStatus" LoadingLabel="Reading the latest results of every model…" LoadingLines="6" TestId="evaluate-models-region">
+                    <Empty>
+                        @if (Models.Count == 0)
+                        {
+                            <EmptyState Title="No model has been added yet" Icon="layers" TestId="evaluate-models-none">
+                                <ChildContent>A benchmark, a tuning run or a suite measures a model that is added and placed on a node.</ChildContent>
+                                <Actions><ActionButton Small="true" Href="models/new" Icon="plus">Add model</ActionButton></Actions>
+                            </EmptyState>
+                        }
+                        else
+                        {
+                            <EmptyState Title="No model has been measured yet" Icon="gauge" TestId="evaluate-models-empty">
+                                <ChildContent>A benchmark measures a Ready model with a fixed workload. Start one from a model's Benchmark page, or run a suite on several models.</ChildContent>
+                                <Actions>
+                                    @if (FirstToMeasure is { } first)
+                                    {
+                                        <ActionButton Small="true" Href="@ObjectLinks.ModelBenchmark(first.Id)" Icon="gauge" TestId="evaluate-first-benchmark">Benchmark @first.ServedName</ActionButton>
+                                    }
+                                    <ActionButton Small="true" Href="models">Pick another model</ActionButton>
+                                </Actions>
+                            </EmptyState>
+                        }
+                    </Empty>
+                    <Error>
+                        <Callout Tone="Tone.Failed" Icon="wifi-off" Announce="true" Title="@(_snapshot?.Models is null ? "The model list could not be read." : "The saved benchmark and tuning runs could not be read.")" TestId="evaluate-models-error">
+                            <ChildContent>@(_snapshot?.Models is null ? "Without it the page cannot list the models; Models shows the same problem." : "The run files on this host did not open. Each model's Benchmark and Tune pages read them too.")</ChildContent>
+                            <Actions><ActionButton Small="true" Icon="refresh" OnClick="ReadAgainAsync">Read again</ActionButton></Actions>
+                        </Callout>
+                    </Error>
+                    <ChildContent>
+                        <table class="c-tbl c-ev-table" aria-label="Latest benchmark, tuning run and scenario job of every model" data-testid="evaluate-models-table">
+                            <thead>
+                                <tr>
+                                    <th class="c-ev-model">Model<small>node · runtime</small></th>
+                                    <th>State</th>
+                                    <th class="c-ev-bench">Benchmark<small>latest attempt</small></th>
+                                    <th class="c-r">1 client<small>tok/s</small></th>
+                                    <th class="c-r">16 clients<small>total tok/s</small></th>
+                                    <th class="c-r c-p2">First token<small>p95 s, N = 16</small></th>
+                                    <th class="c-ev-tune">Tuning<small>latest attempt</small></th>
+                                    <th class="c-ev-job c-p2">Scenario job<small>latest with this model</small></th>
+                                    <th>Every result</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var model in Models)
+                                {
+                                    @ModelRow(model)
+                                }
+                            </tbody>
+                        </table>
+                    </ChildContent>
+                </Region>
+            </ChildContent>
+        </Card>
+    </GridRow>
+</CPage>
+
+@code {
+    private LiveDataService? _live;
+    private bool _ownsLive;
+    private IDisposable? _subscription;
+    private readonly CancellationTokenSource _stop = new();
+    private EvaluateSources _sources = default!;
+
+    private LiveSnapshot? _snapshot;
+    private ShellStatus _shell = ShellStatus.Empty;
+    private IReadOnlyList<JobSnapshot> _modelJobs = [];
+
+    private IReadOnlyList<ScenarioJob>? _jobs;
+    private bool _jobsFailed;
+    private IReadOnlyList<JobGroup> _runningGroups = [];
+    private string? _jobsSeen;
+
+    private readonly Dictionary<string, (IReadOnlyList<BenchmarkRun> Benchmarks, IReadOnlyList<TuningRun> Tuning)> _runs = new(StringComparer.Ordinal);
+    private bool _runsRead;
+    private bool _runsFailed;
+    private string? _runsSeen;
+
+    private DateTimeOffset? _readAt;
+
+    /// <summary>One line of "Needs you": the condition by its name (bold), the rest of the sentence with an optional link, why, and one action.</summary>
+    private sealed record Need(string Key, string Kind, bool Failed, string Icon, string Lead, string? Rest, string? LinkText, string? LinkHref,
+        string? Why, string Action, string Href);
+
+    protected override async Task OnInitializedAsync()
+    {
+        _sources = Services.GetService<EvaluateSources>() ?? new EvaluateSources(Store);
+        _live = LiveDataService.Resolve(Services, out _ownsLive);
+        try
+        {
+            await ApplyAsync(await _live.GetAsync(LiveNeeds.Models | LiveNeeds.Statuses, _stop.Token), force: true);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
+        {
+            _jobsFailed = true; // the snapshot itself never throws over a source; this covers a composition that cannot build it
+        }
+
+        _subscription = _live.Subscribe(LiveNeeds.Models | LiveNeeds.Statuses, snapshot => InvokeAsync(async () =>
+        {
+            await ApplyAsync(snapshot, force: false);
+            StateHasChanged();
+        }));
+    }
+
+    /// <summary>Takes a snapshot and reads the saved records the page needs again, only when something they show changed.</summary>
+    private async Task ApplyAsync(LiveSnapshot snapshot, bool force)
+    {
+        _snapshot = snapshot;
+        _shell = await ShellStatus.ReadAsync(Services, snapshot);
+        _modelJobs = Jobs.Running;
+
+        string jobsNow = string.Join(",", _shell.Fleet.AttentionOf(AttentionKind.Job).Select(a => a.Id)) + "|" + Jobs.ScenarioPlansRunning;
+        if (force || Jobs.ScenarioPlansRunning > 0 || jobsNow != _jobsSeen)
+        {
+            _jobsSeen = jobsNow;
+            await ReadJobsAsync();
+        }
+
+        string runsNow = string.Join(",", Models.Select(m => m.Id)) + "|" + string.Join(",", _modelJobs.Select(j => j.JobId));
+        if (force || runsNow != _runsSeen)
+        {
+            _runsSeen = runsNow;
+            await ReadRunsAsync();
+        }
+
+        NeedsYou = BuildNeeds();
+        _readAt = snapshot.At;
+    }
+
+    private async Task ReadJobsAsync()
+    {
+        try
+        {
+            _jobs = await _sources.JobsAsync(_stop.Token);
+            var live = _jobs.Where(j => Jobs.IsScenarioPlanRunning(j.Id)).ToArray();
+            // Executions carry every trial: read only while a job runs, and keep only that job's.
+            var ids = live.Select(j => j.Id).ToHashSet();
+            IReadOnlyList<ScenarioExecution> runs = live.Length == 0 ? []
+                : [.. (await _sources.ExecutionsAsync(_stop.Token)).Where(r => r.JobId is { } id && ids.Contains(id))];
+            var byId = Models.GroupBy(m => m.Id, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Last(), StringComparer.Ordinal);
+            _runningGroups = BenchmarkJobResults.Build(live, runs, [], [], Jobs.IsScenarioPlanRunning, _ => false, byId).Where(g => g.Job is not null).ToArray();
+            _jobsFailed = false;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
+        {
+            _jobsFailed = true;
+        }
+    }
+
+    private async Task ReadRunsAsync()
+    {
+        try
+        {
+            // shortcut: every saved run of each model is read (the store has no "latest only" read); add one to BenchmarkStore if histories grow large.
+            _runs.Clear();
+            foreach (var model in Models)
+            {
+                _runs[model.Id] = (await _sources.BenchmarksAsync(model.Id, _stop.Token), await _sources.TuningAsync(model.Id, _stop.Token));
+            }
+
+            _runsFailed = false;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
+        {
+            _runsFailed = true;
+        }
+
+        _runsRead = true;
+    }
+
+    private async Task ReadAgainAsync()
+    {
+        if (_live is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await ApplyAsync(await _live.GetAsync(LiveNeeds.Models | LiveNeeds.Statuses, _stop.Token), force: true);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
+        {
+            _jobsFailed = true; // the page keeps what it showed and says it was not read; the cause stays out of the page
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await _stop.CancelAsync();
+        _subscription?.Dispose();
+        if (_ownsLive && _live is not null)
+        {
+            await _live.DisposeAsync();
+        }
+
+        _stop.Dispose();
+    }
+
+    // ---- what the page shows ----
+
+    private bool Loaded => _snapshot is not null && (_jobs is not null || _jobsFailed);
+
+    private IReadOnlyList<ModelDefinition> Models => _snapshot?.Models ?? [];
+
+    private string? ReadProblem => _jobsFailed ? "jobs" : _runsFailed ? "runs" : _snapshot is { Models: null } ? "models" : null;
+
+    private IEnumerable<ScenarioJob> RunningSuites => (_jobs ?? []).Where(j => Jobs.IsScenarioPlanRunning(j.Id)).OrderBy(j => j.StartedAt);
+
+    /// <summary>Benchmark and tuning runs of one model; a benchmark a running suite holds on its node is part of the suite's line.</summary>
+    private IEnumerable<JobSnapshot> ModelRuns
+    {
+        get
+        {
+            var suiteNodes = RunningSuites.Select(s => s.NodeId).OfType<string>().ToHashSet(StringComparer.Ordinal);
+            return _modelJobs.Where(j => !(j.Kind == JobKind.Benchmark && j.NodeId is { } node && suiteNodes.Contains(node)));
+        }
+    }
+
+    private int RunningCount => RunningSuites.Count() + ModelRuns.Count();
+
+    private string RunningMeaning
+    {
+        get
+        {
+            int suites = RunningSuites.Count(), runs = ModelRuns.Count();
+            return $"{Plural(suites, "job")}, {Plural(runs, "benchmark or tuning run")}";
+        }
+    }
+
+    private RegionStatus RunningStatus => !Loaded ? RegionStatus.Loading : _jobsFailed ? RegionStatus.Error
+        : RunningCount == 0 ? RegionStatus.Empty : RegionStatus.Ready;
+
+    private RegionStatus NeedsStatus => !Loaded ? RegionStatus.Loading : _jobsFailed ? RegionStatus.Error
+        : NeedsYou.Count == 0 ? RegionStatus.Empty : RegionStatus.Ready;
+
+    private RegionStatus ModelsStatus => !Loaded || !_runsRead ? RegionStatus.Loading
+        : _snapshot!.Models is null || _runsFailed ? RegionStatus.Error
+        : Models.Count == 0 || !AnythingMeasured ? RegionStatus.Empty : RegionStatus.Ready;
+
+    private bool AnythingMeasured => _runs.Values.Any(r => r.Benchmarks.Count > 0 || r.Tuning.Count > 0)
+        || Models.Any(m => LatestJob(m.Id) is not null) || _modelJobs.Count > 0;
+
+    private ScenarioJob? LastFinished => (_jobs ?? []).FirstOrDefault(j => !Jobs.IsScenarioPlanRunning(j.Id));
+
+    private ModelDefinition? FirstToMeasure => Models.FirstOrDefault(m => StateOf(m) == ModelState.Ready) ?? Models.FirstOrDefault();
+
+    private IReadOnlyList<string> NotMeasured => [.. Models.Where(m => Runs(m.Id) is { Benchmarks.Count: 0, Tuning.Count: 0 } && LatestJob(m.Id) is null && _modelJobs.All(j => j.ModelId != m.Id)).Select(m => m.ServedName)];
+
+    private (IReadOnlyList<BenchmarkRun> Benchmarks, IReadOnlyList<TuningRun> Tuning) Runs(string id) => _runs.GetValueOrDefault(id, ([], []));
+
+    private ScenarioJob? LatestJob(string modelId) => (_jobs ?? []).FirstOrDefault(j => j.Plan.ModelIds.Contains(modelId, StringComparer.Ordinal));
+
+    private ModelState? StateOf(ModelDefinition model) => _snapshot?.Statuses?.GetValueOrDefault(model.Id)?.State;
+
+    private string Served(string id) => Models.FirstOrDefault(m => m.Id == id)?.ServedName ?? id;
+
+    /// <summary>The node a model is placed on and the GPUs its placement names ("node-b GPU 1"), as the Overview writes it.</summary>
+    private string Where(ModelDefinition model)
+    {
+        if (model.Placement?.NodeId is not { } node)
+        {
+            return "not placed";
+        }
+
+        string? gpus = FleetNodes.GpuText(model, _shell.Fleet.Nodes.FirstOrDefault(n => n.Id == node));
+        return gpus is null ? _shell.NodeName(node) : $"{_shell.NodeName(node)} {gpus}";
+    }
+
+    private static string Plural(int count, string noun) =>
+        string.Create(CultureInfo.InvariantCulture, $"{count} {noun}{(count == 1 ? "" : "s")}");
+
+    private static string When(DateTimeOffset at) => ModelCapabilityPanel.When(at);
+
+    /// <summary>A job's state word in the area's vocabulary; a job saved as queued or running with no live runner was interrupted.</summary>
+    private (string Word, Tone Tone, string Icon) JobWord(ScenarioJob job) =>
+        !Jobs.IsScenarioPlanRunning(job.Id) && job.Evaluation is "Queued" or "Running"
+            ? ("Interrupted", Tone.Busy, "warning")
+            : job.Evaluation switch
+            {
+                "Queued" => ("Queued", Tone.Idle, "clock"),
+                "Running" => ("Running", Tone.Busy, "state-starting"),
+                "Completed" => ("Completed", Tone.Ready, "state-ready"),
+                "Partial" => ("Partial", Tone.Busy, "warning"),
+                "Cancelled" => ("Cancelled", Tone.Idle, "state-stopped"),
+                "Interrupted" => ("Interrupted", Tone.Busy, "warning"),
+                "Failed" => ("Failed", Tone.Failed, "state-failed"),
+                var other => (other, Tone.Idle, "info"),
+            };
+
+    /// <summary>The tuning winner that is better than the saved settings and not the model's settings yet (the Overview's rule).</summary>
+    private static TuningCandidateResult? WinnerNotApplied(ModelDefinition model, TuningRun? run) =>
+        run is { Status: TuningRunStatus.Completed, Winner: { Index: not 0 } winner }
+        && SettingChanges.AllRestartNeeded(model, ModelJobService.MergeTuned(model, winner.Settings)).Count > 0
+            ? winner : null;
+
+    /// <summary>
+    /// Most urgent first: a job that needs recovery (the attention list, as the top bar and Activity), then the latest job
+    /// of a deployment that failed, completed in part or was interrupted, a model whose latest benchmark failed, and a tuning
+    /// winner not applied.
+    /// </summary>
+    private IReadOnlyList<Need> NeedsYou { get; set; } = [];
+
+    private IReadOnlyList<Need> BuildNeeds()
+    {
+        var needs = new List<Need>();
+        var recovering = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var item in _shell.Fleet.AttentionOf(AttentionKind.Job))
+        {
+            recovering.Add(item.Id);
+            string href = Guid.TryParseExact(item.Id, "N", out var id) ? ObjectLinks.JobRecover(id) : ObjectLinks.Job(item.Id);
+            needs.Add(item.NodeId is { } node
+                ? new Need($"recover-{item.Id}", "recovery", true, "state-failed", $"{_shell.NodeName(node)} needs recovery", " after ", item.Name, ObjectLinks.Job(item.Id),
+                    item.Detail ?? "Its serving restoration did not finish.", "Recover", href)
+                : new Need($"recover-{item.Id}", "recovery", true, "state-failed", $"{item.Name} needs recovery", null, null, null,
+                    item.Detail ?? "Its serving restoration did not finish.", "Recover", href));
+        }
+
+        var latest = Models.Select(m => LatestJob(m.Id)).OfType<ScenarioJob>().Select(j => j.Id).ToHashSet();
+        foreach (var job in (_jobs ?? []).Where(j => latest.Contains(j.Id) && !recovering.Contains(j.Id.ToString("N"))))
+        {
+            string word = JobWord(job).Word;
+            string? verb = word switch { "Failed" => "failed", "Partial" => "completed in part", "Interrupted" => "was interrupted", _ => null };
+            if (verb is null)
+            {
+                continue;
+            }
+
+            var stopped = job.Outcomes?.FirstOrDefault(o => o.State != "Completed");
+            needs.Add(new Need($"job-{job.Id:N}", "job", word == "Failed", word == "Failed" ? "state-failed" : "warning", $"{job.SuiteName ?? "Benchmark job"} {verb}",
+                $"{(stopped is null ? "" : $" on {stopped.Name}")}, {When(job.StartedAt)}", null, null, stopped?.Reason ?? job.Note, "Open job", ObjectLinks.Job(job.Id)));
+        }
+
+        foreach (var model in Models)
+        {
+            if (Runs(model.Id).Benchmarks.FirstOrDefault() is { Result: null, Cancelled: false } failed)
+            {
+                needs.Add(new Need($"bench-{model.Id}", "benchmark", true, "state-failed", "Latest benchmark failed", $" on {model.ServedName}, {When(failed.StartedAt)}", null, null,
+                    failed.Error, "Open Benchmark", ObjectLinks.ModelBenchmark(model.Id)));
+            }
+        }
+
+        foreach (var model in Models)
+        {
+            var run = Runs(model.Id).Tuning.FirstOrDefault();
+            if (WinnerNotApplied(model, run) is { } winner)
+            {
+                needs.Add(new Need($"tune-{model.Id}", "tuning", false, "trophy", "Tuning winner not applied", $" on {model.ServedName}", null, null,
+                    $"{winner.Label} scored {UiFormat.SignedPercent(run!.WinnerGainPercent)} for {ModelTune.GoalName(run.Goal)}, {When(run.StartedAt)}. The model runs its saved settings.",
+                    "Review", ObjectLinks.ModelTune(model.Id)));
+            }
+        }
+
+        return needs;
+    }
+
+    // ---- Running now ----
+
+    private RenderFragment RunningSuite(ScenarioJob job) => __builder =>
+    {
+        var group = _runningGroups.FirstOrDefault(g => g.Job?.Id == job.Id);
+        var (word, tone, icon) = JobWord(job);
+        int done = group?.TrialsDone ?? 0, total = group?.TrialsTotal ?? 0;
+        <div class="c-stack" data-testid="@($"evaluate-running-job-{job.Id:N}")">
+            <div class="c-row c-row--wrap">
+                <a class="c-name" href="@ObjectLinks.Job(job.Id)">@JobRecovery.Title(job)</a>
+                <StateBadge Text="@word" Tone="tone" Icon="@icon" />
+                @if (total > 0)
+                {
+                    <span class="c-small c-muted">@done of @total trials</span>
+                }
+            </div>
+            @if (total > 0)
+            {
+                <div class="c-progress" role="progressbar" aria-label="Trials done" aria-valuemin="0" aria-valuemax="@total" aria-valuenow="@done"
+                     aria-valuetext="@($"{done} of {total} trials")"><i style="@($"width:{(done * 100 / total).ToString(CultureInfo.InvariantCulture)}%")"></i></div>
+            }
+            @if (group is { Models.Count: > 0 })
+            {
+                <table class="c-tbl c-tbl--nw" aria-label="Deployments of the running job">
+                    <thead><tr><th>Deployment</th><th class="c-p2">Node</th><th>Trials</th></tr></thead>
+                    <tbody>
+                        @foreach (var deployment in group.Models)
+                        {
+                            var cells = deployment.Scenarios.SelectMany(s => s.Cells).ToList();
+                            // ActiveModel is the served name of the deployment the job works on now (ScenarioBatches).
+                            bool running = cells.Any(c => c.State == TrialCellState.Running) || job.ActiveModel == deployment.ServedName;
+                            bool queued = cells.Any(c => c.State == TrialCellState.Queued);
+                            <tr data-testid="@($"evaluate-deployment-{deployment.ModelId}")">
+                                <td><a href="@ObjectLinks.Model(deployment.ModelId)">@deployment.ServedName</a></td>
+                                <td class="c-p2">@(deployment.NodeId is { } node ? _shell.NodeName(node) : UiFormat.Missing)</td>
+                                <td>
+                                    @if (running)
+                                    {
+                                        <StateBadge Text="Running" Tone="Tone.Busy" Icon="state-starting" />
+                                    }
+                                    else if (queued)
+                                    {
+                                        <StateBadge Text="Queued" Tone="Tone.Idle" Icon="clock" />
+                                    }
+                                    else if (cells.Count > 0)
+                                    {
+                                        <StateBadge Text="Done" Tone="Tone.Ready" Icon="state-ready" />
+                                    }
+                                    <span class="c-small c-muted" data-testid="@($"evaluate-deployment-{deployment.ModelId}-trials")"> @TrialWords(cells)</span>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        </div>
+    };
+
+    private RenderFragment RunningModelJob(JobSnapshot run) => __builder =>
+    {
+        bool tuning = run.Kind == JobKind.Tuning;
+        var now = _snapshot?.At ?? DateTimeOffset.UtcNow;
+        <div class="c-stack" data-testid="@($"evaluate-running-run-{run.ModelId}")">
+            <div class="c-row c-row--wrap">
+                <a class="c-name" href="@ObjectLinks.ModelJob(run.ModelId, tuning)">@(tuning ? "Tuning" : "Benchmark") of @Served(run.ModelId)</a>
+                <StateBadge Text="@(run.Cancelling ? "Cancelling" : "Running")" Tone="Tone.Busy" Icon="state-starting" />
+                <span class="c-small c-muted">@string.Join(" · ", new[] { run.Phase, run.EstimatedEnd > now && !run.Cancelling ? $"{UiFormat.About(run.EstimatedEnd - now)} left" : null }.Where(s => !string.IsNullOrEmpty(s)))</span>
+            </div>
+            @if (run.TotalSteps > 0)
+            {
+                int step = Math.Clamp(run.Step, 0, run.TotalSteps);
+                <div class="c-progress" role="progressbar" aria-label="Steps done" aria-valuemin="0" aria-valuemax="@run.TotalSteps" aria-valuenow="@step"
+                     aria-valuetext="@($"step {step} of {run.TotalSteps}")"><i style="@($"width:{(step * 100 / run.TotalSteps).ToString(CultureInfo.InvariantCulture)}%")"></i></div>
+            }
+        </div>
+    };
+
+    // ---- Every model ----
+
+    private RenderFragment ModelRow(ModelDefinition model) => __builder =>
+    {
+        var (benchmarks, tuning) = Runs(model.Id);
+        var state = StateOf(model);
+        var latest = benchmarks.FirstOrDefault();
+        var measured = benchmarks.FirstOrDefault(r => r.Result is not null);
+        var result = measured?.Result;
+        bool older = measured is not null && measured != latest;
+        var benching = _modelJobs.FirstOrDefault(j => j.ModelId == model.Id && j.Kind == JobKind.Benchmark);
+        var tuningNow = _modelJobs.FirstOrDefault(j => j.ModelId == model.Id && j.Kind == JobKind.Tuning);
+        var tune = tuning.FirstOrDefault();
+        var job = LatestJob(model.Id);
+        int jobCount = (_jobs ?? []).Count(j => j.Plan.ModelIds.Contains(model.Id, StringComparer.Ordinal));
+        var e = result?.Embeddings;
+        string figureClass = older ? "c-r c-muted" : "c-r";
+        <tr class="@(state == ModelState.Failed ? "c-bad" : null)" data-testid="@($"evaluate-model-{model.Id}")">
+            <td>
+                <a class="c-name" href="@ObjectLinks.Model(model.Id)">@model.ServedName</a>
+                <span class="c-sub">@Where(model) · @LlamaCppEditing.RuntimeName(model.Runtime)</span>
+            </td>
+            <td>
+                @if (state is { } known)
+                {
+                    <StateBadge State="known" Since="@_snapshot?.Statuses?.GetValueOrDefault(model.Id)?.Since" Now="@_snapshot?.At" />
+                }
+                else
+                {
+                    <StateBadge Text="Unknown" Tone="Tone.Idle" Icon="info" />
+                }
+            </td>
+            <td data-testid="@($"evaluate-bench-{model.Id}")">
+                @if (benching is not null)
+                {
+                    <a href="@ObjectLinks.ModelBenchmark(model.Id)">@When(benching.StartedAt)</a> <StateBadge Text="Running" Tone="Tone.Busy" Icon="state-starting" />
+                    <span class="c-sub">@benching.Phase</span>
+                }
+                else if (latest is not null)
+                {
+                    <a href="@ObjectLinks.Run(model.Id, latest.Id)">@When(latest.StartedAt)</a>@(" ")
+                    @if (latest.Result is not null)
+                    {
+                        <StateBadge Text="Completed" Tone="Tone.Ready" Icon="state-ready" />
+                        <span class="c-sub">@Workload(latest) · @Noise(latest.Result)</span>
+                    }
+                    else if (latest.Cancelled)
+                    {
+                        <StateBadge Text="Cancelled" Tone="Tone.Idle" Icon="state-stopped" />
+                    }
+                    else
+                    {
+                        <StateBadge Text="Failed" Tone="Tone.Failed" Icon="state-failed" />
+                        <span class="c-sub">@(latest.Error ?? "no result was saved")</span>
+                    }
+                }
+                else
+                {
+                    <span class="c-muted">never</span>
+                    @if (state != ModelState.Ready)
+                    {
+                        <span class="c-sub">needs the model Ready</span>
+                    }
+                }
+            </td>
+            <td class="@figureClass">@(e is not null ? UiFormat.Whole(e.Level(1)?.InputTokS) : UiFormat.Number(result?.Level(1)?.PerRequestTokS))@FigureNote(e is not null ? "input" : null, older ? measured : null)</td>
+            <td class="@figureClass">@(e is not null ? UiFormat.Whole(e.Level(16)?.InputTokS) : UiFormat.Whole(result?.Level(16)?.AggregateTokS))@FigureNote(e is not null ? "input" : null, older ? measured : null)</td>
+            <td class="@($"{figureClass} c-p2")">@Seconds(e is not null ? e.Level(16)?.LatencyP95 : result?.Level(16)?.TtftP95)@FigureNote(e is not null ? "latency" : null, older ? measured : null)</td>
+            <td data-testid="@($"evaluate-tune-{model.Id}")">
+                @if (tuningNow is not null)
+                {
+                    <a href="@ObjectLinks.ModelTune(model.Id)">@When(tuningNow.StartedAt)</a> <StateBadge Text="Running" Tone="Tone.Busy" Icon="state-starting" />
+                    <span class="c-sub">@(tuningNow.CandidateNumber > 0 && tuningNow.CandidateCount > 0 ? $"candidate {tuningNow.CandidateNumber} of {tuningNow.CandidateCount}" : tuningNow.Phase)</span>
+                }
+                else if (tune is not null)
+                {
+                    <a href="@ObjectLinks.Run(model.Id, tune.Id)">@When(tune.StartedAt)</a>@(" ")
+                    @switch (tune.Status)
+                    {
+                        case TuningRunStatus.Completed:
+                            <StateBadge Text="Completed" Tone="Tone.Ready" Icon="state-ready" />
+                            <span class="c-sub">@TuningNote(model, tune)</span>
+                            break;
+                        case TuningRunStatus.Cancelled:
+                            <StateBadge Text="Cancelled" Tone="Tone.Idle" Icon="state-stopped" />
+                            break;
+                        default:
+                            <StateBadge Text="Failed" Tone="Tone.Failed" Icon="state-failed" />
+                            <span class="c-sub">@(tune.Error ?? "Tune shows why")</span>
+                            break;
+                    }
+                }
+                else
+                {
+                    <span class="c-muted">never</span>
+                }
+            </td>
+            <td class="c-p2" data-testid="@($"evaluate-job-{model.Id}")">
+                @if (job is not null)
+                {
+                    var (word, tone, icon) = JobWord(job);
+                    var outcome = job.Outcomes?.FirstOrDefault(o => o.ModelId == model.Id);
+                    <a href="@ObjectLinks.Job(job.Id)">@(job.SuiteName ?? "Benchmark job") · @When(job.StartedAt)</a>
+                    <StateBadge Text="@word" Tone="tone" Icon="@icon" />
+                    @if (outcome is not null && outcome.State != word)
+                    {
+                        <span class="c-sub">@outcome.State here</span>
+                    }
+                }
+                else if (!ScenarioInputs.Supports(model))
+                {
+                    <span class="c-muted">none</span><span class="c-sub">a suite needs a chat model</span>
+                }
+                else
+                {
+                    <span class="c-muted">never</span>
+                }
+            </td>
+            <td class="c-small" data-testid="@($"evaluate-results-{model.Id}")">
+                @{
+                    var links = new List<(string Text, string Href)>();
+                    if (benchmarks.Count > 0) links.Add((Plural(benchmarks.Count, "benchmark"), ObjectLinks.ModelBenchmark(model.Id)));
+                    if (tuning.Count > 0) links.Add((Plural(tuning.Count, "tuning run"), ObjectLinks.ModelTune(model.Id)));
+                    if (jobCount > 0) links.Add((Plural(jobCount, "job"), ObjectLinks.AllJobs));
+                }
+                @if (links.Count == 0)
+                {
+                    <span class="c-muted">no results yet</span>
+                }
+                @for (int i = 0; i < links.Count; i++)
+                {
+                    if (i > 0)
+                    {
+                        <text> · </text>
+                    }
+                    <a href="@links[i].Href">@links[i].Text</a>
+                }
+            </td>
+        </tr>
+    };
+
+    /// <summary>Under a figure: what it measures for a pooling model, and the date of the run it comes from when that is not the latest attempt.</summary>
+    private static RenderFragment FigureNote(string? what, BenchmarkRun? from) => __builder =>
+    {
+        string? text = from is null ? what : what is null ? ShortDate(from.StartedAt) : $"{what}, {ShortDate(from.StartedAt)}";
+        if (text is not null)
+        {
+            <span class="c-sub">@text</span>
+        }
+    };
+
+    /// <summary>A deployment's trials in the runner's words: done of planned, then failed and skipped ones (a skipped window is one cell).</summary>
+    internal static string TrialWords(IReadOnlyList<TrialCell> cells)
+    {
+        if (cells.Count == 0)
+        {
+            return "baseline only";
+        }
+
+        int failed = cells.Count(c => c.State == TrialCellState.Failed);
+        int skipped = cells.Count(c => c.State == TrialCellState.Skipped && c.Repetition > 0);
+        int windows = cells.Count(c => c.State == TrialCellState.Skipped && c.Repetition == 0);
+        var parts = new List<string> { $"{cells.Count(c => c.State == TrialCellState.Done)} of {cells.Count} done" };
+        if (failed > 0) { parts.Add($"{failed} failed"); }
+        if (skipped > 0) { parts.Add($"{skipped} skipped"); }
+        if (windows > 0) { parts.Add(windows == 1 ? "1 window skipped" : $"{windows} windows skipped"); }
+        return string.Join(" · ", parts);
+    }
+
+    private static string ShortDate(DateTimeOffset at) => at.ToLocalTime().ToString("d MMM", CultureInfo.InvariantCulture);
+
+    private static string Seconds(double? value) => UiFormat.HasValue(value) ? value!.Value.ToString("0.00", CultureInfo.InvariantCulture) : UiFormat.Missing;
+
+    private static string Workload(BenchmarkRun run) =>
+        (run.Result?.Preset ?? run.Preset) is { } preset && WorkloadProfiles.IsPreset(preset) ? WorkloadProfiles.For(preset).Name
+        : run.Result?.Embeddings is not null || run.Result?.Reranking is not null ? "fixed suite" : "Classic suite";
+
+    private static string Noise(BenchmarkResult result) => result.Noise.Verdict switch
+    {
+        BenchmarkNoise.Noisy => "Noisy",
+        BenchmarkNoise.Unknown => "Noise unknown",
+        _ => "Quiet",
+    };
+
+    private static string TuningNote(ModelDefinition model, TuningRun run) => run.Winner switch
+    {
+        null => "no best setting",
+        { Index: 0 } => "baseline stayed best",
+        { } winner when WinnerNotApplied(model, run) is not null => $"{winner.Label}, {UiFormat.SignedPercent(run.WinnerGainPercent)} · not applied",
+        { } winner => $"{winner.Label}, {UiFormat.SignedPercent(run.WinnerGainPercent)} · applied",
+    };
+}

@@ -74,9 +74,9 @@ public sealed record NavPlace(NavGoal? Goal, NavItem? Item, NavFrame Frame, stri
 /// The one menu of option C (redesign changes.md 0.1 and shell item 1; review XC-01, SH-02): five goals in the top
 /// bar and each goal's pages in the second bar. Every routable page of the product has exactly one place here;
 /// <c>NavMapTests</c> fails the build when a page has none or when the map names a route that does not exist.
-/// <para>The sub-menus follow the design (<c>option-c/_src/build.py</c>, SUBNAV). Three of the design's entries have no
-/// route today and are added by the phase that builds them: Evaluate › Summary, Operate › Add node (a dialog of the
-/// Nodes page) and Overview › System messages (a page of the design documents, not of the product).</para>
+/// <para>The sub-menus follow the design (<c>option-c/_src/build.py</c>, SUBNAV). Two of the design's entries have no
+/// route today and are added by the phase that builds them: Operate › Add node (a dialog of the Nodes page) and
+/// Overview › System messages (a page of the design documents, not of the product).</para>
 /// </summary>
 public static class NavMap
 {
@@ -92,9 +92,10 @@ public static class NavMap
         new("chat", "Playground", "chat"),
     ]);
 
-    /// <summary>Evaluate. Its link opens the Evidence Board until the Summary screen exists.</summary>
-    public static readonly NavGoal Evaluate = new("evaluate", "Evaluate", "gauge", "jobs",
+    /// <summary>Evaluate. Its link opens the Summary (changes.md 4.28).</summary>
+    public static readonly NavGoal Evaluate = new("evaluate", "Evaluate", "gauge", ObjectLinks.EvaluateSummary,
     [
+        new("summary", "Summary", ObjectLinks.EvaluateSummary),
         new("run", "Run a suite", "benchmark-jobs"),
         new("evidence", "Evidence Board", "jobs"),
         new("library", "Results library", "benchmarks"),
@@ -167,6 +168,7 @@ public static class NavMap
         new("/models/{Id}/tune", Serve, "models", Subject: NavSubject.Model),
         new("/chat", Serve, "chat"),
 
+        new("/evaluate", Evaluate, "summary"),
         new("/benchmark-jobs", Evaluate, "run"),
         new("/jobs", Evaluate, "evidence", Subject: NavSubject.Job, SubjectQuery: "job"),
         new("/benchmarks", Evaluate, "library"),
