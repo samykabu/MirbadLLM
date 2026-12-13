@@ -203,12 +203,16 @@
                                         {
                                             @* Not an alert of its own: the status region below reads the failure once. *@
                                             <Callout Tone="Tone.Failed" Title="@($"{message.Model} did not reply: {failure.Cause}")" TestId="chat-message-error">
-                                                <ChildContent>@failure.Detail @if (failure.Until is { } until)
+                                                <ChildContent>
+                                                    @* Each piece carries its own space: Razor drops the white space between them. *@
+                                                    @(failure.Detail + " ")
+                                                    @if (failure.Until is { } until)
                                                     {
                                                         @* The viewer's own time once the script has run, as in the pause banner. *@
-                                                        <text>It should end at about <time datetime="@UiFormat.IsoUtc(until)" data-fmt="hm">@UiFormat.ClockTimeUtc(until)</time>. </text>
+                                                        <text>It should end at about <time datetime="@UiFormat.IsoUtc(until)" data-fmt="hm">@UiFormat.ClockTimeUtc(until)</time>@(". ")</text>
                                                     }
-                                                    Your message is kept. @(message.Content.Length == 0 ? "Nothing was generated." : "What arrived before the failure is above.")</ChildContent>
+                                                    @("Your message is kept. " + (message.Content.Length == 0 ? "Nothing was generated." : "What arrived before the failure is above."))
+                                                </ChildContent>
                                                 <Actions>
                                                     @if (!Session.Sending)
                                                     {

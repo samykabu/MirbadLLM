@@ -71,6 +71,7 @@ public sealed class ChatSession : IDisposable
     private static readonly TimeSpan NotifyEvery = TimeSpan.FromMilliseconds(50);
     private CancellationTokenSource? _cts;
 
+    // shortcut: sent images stay in memory as data URLs for the life of the tab (4 of 8 MB a message); keep only thumbnails if that grows too large.
     public List<ChatTurn> Messages { get; } = [];
 
     /// <summary>Images waiting to go with the next message.</summary>

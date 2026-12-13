@@ -521,7 +521,8 @@ public sealed class ChatTests
         // The job's estimate, as the pause banner prints it: the viewer's own time once the script has run.
         var ends = cut.Find("[data-testid=chat-message-error] time");
         Assert.Equal((UiFormat.IsoUtc(window.EstimatedEnd), "hm", UiFormat.ClockTimeUtc(window.EstimatedEnd)), (ends.GetAttribute("datetime"), ends.GetAttribute("data-fmt"), ends.TextContent));
-        Assert.Contains($"It should end at about {UiFormat.ClockTimeUtc(window.EstimatedEnd)}", error, StringComparison.Ordinal);
+        Assert.Contains($"Press Retry when it has ended. It should end at about {UiFormat.ClockTimeUtc(window.EstimatedEnd)}. Your message is kept.",
+            cut.Find("[data-testid=chat-message-error]").TextContent, StringComparison.Ordinal); // as written, with its spaces
         Assert.EndsWith($"It should end at about {UiFormat.ClockTimeUtc(window.EstimatedEnd)}.", cut.Find("[data-testid=chat-announcer]").TextContent, StringComparison.Ordinal);
         Assert.Equal("keep me", Words(cut.Find("[data-testid=chat-message-user]")));
         Assert.Equal(ObjectLinks.Paused(window), cut.Find("[data-testid=chat-failure-link]").GetAttribute("href"));
