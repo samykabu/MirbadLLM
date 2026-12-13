@@ -182,6 +182,7 @@ public sealed class ChatSession : IDisposable
         var request = new ChatRequest(send.Model, history, Temperature, MaxTokens, Thinking, send.Effort, send.Runtime);
         var stopwatch = Stopwatch.StartNew();
         var sinceNotify = Stopwatch.StartNew();
+        bool noticed = false;
         try
         {
             await foreach (var chunk in client.StreamAsync(request, cts.Token))
@@ -205,8 +206,10 @@ public sealed class ChatSession : IDisposable
                     reply.CompletionTokens = chunk.Usage.CompletionTokens;
                 }
 
-                if (sinceNotify.Elapsed >= NotifyEvery)
+                // The first piece at once, then at most one notice per interval.
+                if (!noticed || sinceNotify.Elapsed >= NotifyEvery)
                 {
+                    noticed = true;
                     Changed?.Invoke();
                     sinceNotify.Restart();
                 }

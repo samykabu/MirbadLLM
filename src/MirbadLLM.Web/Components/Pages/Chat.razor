@@ -515,14 +515,17 @@
         Session.Changed += OnSessionChanged;
         _toasts = ServiceProvider.GetService<Toasts>();
 
-        await RefreshModelsAsync();
-
         // Prerender has the HttpContext; the interactive render reads the same query from the URL.
         var asked = HttpContext?.Request.Query["model"].FirstOrDefault()
             ?? Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(new Uri(Nav.Uri).Query).GetValueOrDefault("model").FirstOrDefault();
+        // A link that names a model decides the choice: the page then chooses no model of its own.
+        Session.ModelDecided |= !string.IsNullOrEmpty(asked);
+
+        await RefreshModelsAsync();
+
         if (!string.IsNullOrEmpty(asked))
         {
-            // A link that names a model chooses it. One that names a model which cannot chat is shown as such.
+            // The link's model is chosen when it can chat. One that cannot is shown as such, and the choice stays as it was.
             if (_models.FirstOrDefault(m => Same(m, asked)) is { } match)
             {
                 Session.Model = match;
@@ -531,11 +534,7 @@
             {
                 _asked = asked;
             }
-
-            Session.ModelDecided = true;
         }
-
-        ChooseFirstOnce();
 
         _live = ServiceProvider.GetService<LiveDataService>();
         if (_live is not null)
