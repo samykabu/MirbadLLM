@@ -219,6 +219,33 @@ public sealed class EvidenceBoardPageTests : IDisposable
     }
 
     [Fact]
+    public async Task WhatToDoNext_SaysWhatHappensToTheFinishedResults_AndNeverCountsZero()
+    {
+        // No trial finished: an interrupted job with no record.
+        var none = Job("Running", "Pending");
+        await _store.SaveScenarioJobAsync(none);
+        // One and two finished trials: failed jobs.
+        var one = Job("Failed", "Verified");
+        await _store.SaveScenarioJobAsync(one);
+        await _store.SaveExecutionAsync(Execution(one.Id, Alpha, First, [Ok(4096, 1), new ScenarioTrial(4096, 2, null, "HTTP 500")], "Failed"));
+        var two = Job("Failed", "Verified");
+        await _store.SaveScenarioJobAsync(two);
+        await _store.SaveExecutionAsync(Execution(two.Id, Alpha, First, [Ok(4096, 1), Ok(4096, 2), new ScenarioTrial(8192, 1, null, "HTTP 500")], "Failed"));
+
+        foreach (var (job, words) in new[]
+        {
+            (none, "No trial of this job finished, so it has no result to compare or share."),
+            (one, "The one finished result stays and can be compared and shared as it is."),
+            (two, "The 2 finished results stay and can be compared and shared as they are."),
+        })
+        {
+            using var ctx = Page($"jobs?job={job.Id:N}#recover");
+            var page = ctx.Render<JobResults>();
+            page.WaitForAssertion(() => Assert.Equal(words, page.Find("[data-testid=recover] .c-cf").TextContent.Trim()));
+        }
+    }
+
+    [Fact]
     public async Task ADeploymentBackOnANodeThatNeedsRecovery_ReadsSettledNotVerified_AndRetryAsksFirst()
     {
         var job = Job("Failed", JobRecovery.RecoveryRequired, models: ["alpha"], windows: [4096], repetitions: 1) with

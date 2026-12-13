@@ -815,7 +815,12 @@
                         }
                     </div>
                 </ChildContent>
-                <Footer>@(job.TrialsDone == 0 ? "No trial of this job finished, so there is nothing to compare or share yet." : $"The {JobWords.Plural(job.TrialsDone, "finished result")} stay and can be compared and shared as they are.")</Footer>
+                <Footer>@(job.TrialsDone switch
+                {
+                    0 => "No trial of this job finished, so it has no result to compare or share.",
+                    1 => "The one finished result stays and can be compared and shared as it is.",
+                    var n => $"The {n} finished results stay and can be compared and shared as they are.",
+                })</Footer>
             </Card>
         </GridRow>
     };

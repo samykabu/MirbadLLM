@@ -29,7 +29,7 @@ Files:
 | `Ui/AlmanacSubmit.razor` (bench's, shared) | one addition: `Embedded` draws only the snapshot pane of a caller's dialog; `PublishLabel` and `PublishFromDialogAsync()` for the caller's confirm button. The other two looks are unchanged |
 | `Pages/BenchmarkJobs.razor` (runner's, shared) | removed the "Execution records" button, drawer, `OpenRecordsAsync` and its three fields; nothing else |
 | `phase3/runner.md` | one line under decision 13 |
-| tests | `Web/EvidenceBoardPageTests.cs` (new, 10), `Benchmarking/JobResultsTests.cs` (5 page tests moved to the new markup), `Web/RunASuiteTests.cs` (the drawer test replaced), `Benchmarking/ModelJobServiceTests.cs` (the share test opens the dialog), `Web/ShellMarkupTests.cs` (`/jobs` is a rebuilt page) |
+| tests | `Web/EvidenceBoardPageTests.cs` (new, 11), `Benchmarking/JobResultsTests.cs` (5 page tests moved to the new markup), `Web/RunASuiteTests.cs` (the drawer test replaced), `Benchmarking/ModelJobServiceTests.cs` (the share test opens the dialog), `Web/ShellMarkupTests.cs` (`/jobs` is a rebuilt page) |
 
 No change to `Orchestration`: the re-run queues through the product's existing `PreviewScenarioPlanAsync` and
 `QueueScenarioPlanAsync` (decision 3).
@@ -74,6 +74,9 @@ No change to `Orchestration`: the re-run queues through the product's existing `
    (`Roster.Unverified`, missed.md 4.8: "not under test"). The steps are the deployments in the job's order (node,
    then id) with "Restore serving, <node>" after each node the job touched; the step where the job stopped is
    `aria-current="step"`. The product does not record when a trial failed, so the design's "at 13:41" is not written.
+   The footer of What to do next says what happens to the job's finished results, with the count in words that fit
+   it: none ("No trial of this job finished, so it has no result to compare or share."), one, or several. The
+   interrupted and recovery jobs reach it with none.
 3. **Re-run was built, at the level a job request can express.** A `ScenarioPlan` is scenarios × deployments ×
    windows × repetitions; it cannot name single trials, and with a suite the windows must equal the suite's. So
    "Re-run N trials…" queues the same plan (same scenarios, windows, repetitions, protocol, suite, memory reserve)
@@ -155,6 +158,8 @@ S = `ShellMarkupTests.TheEvidenceBoard_IsRebuilt…`.
 
 | # | Row | State | How checked |
 |---|---|---|---|
+| 95 | Runner: one panel per saved job (evidence side: every job, finished ones too, is under All jobs, paged) | met for my part (the runner's Current jobs is runner's) | E `AllJobs_IsTheOneListOfJobs…`; seen |
+| 97 | Runner: Retry serving restoration (evidence side: the job opens at `#recover`, where the retry asks first) | met for my part | E `AFailedJob…` (`#recover`), `ADeploymentBack…` (asks first) |
 | 99 | Runner "Private executions" (note, base prompt, medians, trial lines, prompt, output limit, Match/Mismatch, review, response, share) | met (runner side removed; job side mine) | R `Execution_records_are_read_on_the_job_page…`, E `TheSelectedTrial_ShowsTheBasePrompt…`; seen (prompt, response, finish, window medians) |
 | 100 | Header, subtitle, "Run a job" | met: the job bar carries the title, the sub-menu keeps Evidence Board; "Run again" opens Run a suite | seen; S |
 | 101 | Loading | met: "Loading saved results…" in a Region | read in the code (the first render is too quick to see) |
@@ -208,7 +213,7 @@ Findings (`_src/findings/30-evaluate.tsv` by id; `00-cross.tsv`), this screen's 
 | Finding | State | How checked |
 |---|---|---|
 | EB-01 | met: What failed first, stepper with the stop, the table names deployment, trial and reason (no time: not recorded); the same "why" in All jobs | E `AFailedJob…`; seen |
-| EB-02 | partly: What to do next has a group per cause with Retry, logs, Services, start it yourself, Re-run, logs of the failed deployment; dialogs before retry and re-run. The busy-node ordering (Services first) is not drawn | E `ADeploymentBack…`, `ReRun…`; seen |
+| EB-02 | partly: What to do next has a group per cause with Retry, logs, Services, start it yourself, Re-run, logs of the failed deployment; dialogs before retry and re-run; the footer says what happens to the finished results. The busy-node ordering (Services first) is not drawn | E `ADeploymentBack…`, `ReRun…`, `WhatToDoNext_SaysWhatHappensToTheFinishedResults…`; seen |
 | EB-03 | met: outcome and restoration words apart; All jobs filters by each | E `AllJobs…`, `AFailedJob…` |
 | EB-04 | met: badges in the bar on load, same words in All jobs and the switcher (runner differs for a stale job: section 5) | seen |
 | EB-05 | met | E `EveryTrialIsACell…`; seen |
