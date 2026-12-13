@@ -945,8 +945,10 @@ else
         _startOnRequestForAll = options.AutoStartOnRequest;
         await ReadNodesAsync();
         await ReadResultsAsync();
-        OpenTabFromAddress();
-        Nav.LocationChanged += OnLocationChanged;
+        if (_multiNode && new Uri(Nav.Uri).Fragment == "#placement")
+        {
+            _tab = "placement"; // the failed form keeps Placement in a tab, so its address opens that tab
+        }
 
         _cts = new CancellationTokenSource();
         _live = LiveDataService.Resolve(Services, out _ownsLive);
@@ -1235,25 +1237,8 @@ else
         }
     }
 
-    // The failed form keeps Placement in a tab, so the address models/<id>/overview#placement opens that tab.
-    // shortcut: only Placement has an address; give the other tabs one when a link needs it.
-    private void OpenTabFromAddress()
-    {
-        if (_multiNode && new Uri(Nav.Uri).Fragment == "#placement")
-        {
-            _tab = "placement";
-        }
-    }
-
-    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
-    {
-        OpenTabFromAddress();
-        _ = InvokeAsync(StateHasChanged);
-    }
-
     public async ValueTask DisposeAsync()
     {
-        Nav.LocationChanged -= OnLocationChanged;
         _subscription?.Dispose();
         _cts?.Cancel();
         if (_ownsLive && _live is not null)

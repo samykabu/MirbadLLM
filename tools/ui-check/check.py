@@ -51,7 +51,8 @@ JS = r"""(rebuilt) => {
   // rows of cards
   for (const g of all('.c-g, .c-kpis, .c-figs, .c-option-cards, .c-stepper')) {
     if (!vis(g) || g.closest('dialog, .c-drawer')) continue;
-    const kids = [...g.children].filter(vis).map(el => ({el, r: el.getBoundingClientRect()}));
+    // an open dialog or drawer is drawn in the top layer, over the row, so it is no card of the row
+    const kids = [...g.children].filter(el => vis(el) && !el.matches('dialog, .c-drawer')).map(el => ({el, r: el.getBoundingClientRect()}));
     const rows = [];
     for (const k of kids) {
       // same row = vertical overlap of more than half the shorter one
