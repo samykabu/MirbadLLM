@@ -45,6 +45,21 @@
                                 (<span class="c-num">@UiFormat.GiB(no.Free)</span> free in total@(no.HeldByOthers > 0 ? $", {UiFormat.GiB(no.HeldByOthers)} held by other starts" : "")).
                             </span>
                         </div>
+                        @if (_room.Count > 0)
+                        {
+                            <table class="c-tbl" data-testid="ask-start-room">
+                                <thead><tr><th scope="col">What would make room</th><th scope="col" class="c-num">Frees (its budget)</th></tr></thead>
+                                <tbody>
+                                    @foreach (var other in _room)
+                                    {
+                                        <tr>
+                                            <td>Stop <a href="@ObjectLinks.Model(other.Id)">@other.ServedName</a></td>
+                                            <td class="c-num">@UiFormat.GiB(other.MemoryBudgetGiB)</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        }
                         <p>Starting anyway can push other models or programs on this node out of memory, or leave this model failing while it loads.</p>
                     }
                     else
@@ -164,6 +179,9 @@
     private ModelState? _askState;
     private ModelFitNote? _fit;
     private NoFit? _noFit;
+
+    // The models that hold memory on the same node, largest budget first: stopping one is what would make room.
+    private IReadOnlyList<ModelDefinition> _room = [];
     private string? _startingFirst;
     private TimeSpan? _lastStart;
     private int? _inFlight;
@@ -340,6 +358,10 @@
         {
             // The node's own numbers, in the dialog, with "Start anyway" (opened again when the answer came late).
             _noFit = await NumbersAsync(model, memory);
+            var statuses = await StatusesAsync();
+            _room = [.. Models.Where(m => m.Id != model.Id && m.Placement?.NodeId == model.Placement?.NodeId
+                    && statuses?.GetValueOrDefault(m.Id)?.State is ModelState.Ready or ModelState.Starting)
+                .OrderByDescending(m => m.MemoryBudgetGiB)];
             _ask = Ask.Start;
             _askModel = model;
             _refusal = null;

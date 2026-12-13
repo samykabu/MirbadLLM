@@ -262,7 +262,10 @@ public sealed class ModelWorkspaceTests
     public void Header_Start_RefusedForMemory_AsksBeforeForcing_ThenForces()
     {
         var runtime = new FakeModelRuntime { RefuseUnlessForce = true };
-        using var ctx = MakeContext(runtime, Alpha);
+        var running = new ModelDefinition { Id = "beta", ServedName = "Beta-40B", ModelPath = "b", MemoryBudgetGiB = 48 };
+        var stopped = new ModelDefinition { Id = "gamma", ServedName = "Gamma-2B", ModelPath = "g", MemoryBudgetGiB = 4 };
+        runtime.SetStatus(new ModelStatus("beta", ModelState.Ready));
+        using var ctx = MakeContext(runtime, Alpha, running, stopped);
         ctx.Services.AddSingleton<IMemoryProbe>(new FakeMemoryProbe(new MemorySnapshot(128, 20)));
         var cut = ctx.Render<ModelHeader>(p => p.Add(x => x.ModelId, "alpha").Add(x => x.Current, "overview"));
 
@@ -277,6 +280,10 @@ public sealed class ModelWorkspaceTests
         Assert.Contains("needs 24.0 GiB", cut.Find("[data-testid=ask-start-numbers]").TextContent, StringComparison.Ordinal);
         Assert.Contains("12.0 GiB is free after the 8.0 GiB reserve", NormalizeSpace(cut.Find("[data-testid=ask-start-numbers]").TextContent), StringComparison.Ordinal);
         Assert.Equal([("alpha", false)], runtime.StartCalls);
+        // What would make room: the model that runs on the same node, with the budget its stop frees. A stopped one frees nothing.
+        var room = Assert.Single(cut.FindAll("[data-testid=ask-start-room] tbody tr"));
+        Assert.Equal("Stop Beta-40B 48.0 GiB", NormalizeSpace(room.TextContent));
+        Assert.Equal("models/beta/overview", room.QuerySelector("a")!.GetAttribute("href"));
         var anyway = cut.Find("[data-testid=ask-start-dialog-confirm]");
         Assert.Equal("Start anyway", anyway.TextContent.Trim());
         Assert.Contains("c-btn--confirm-danger", anyway.ClassList);
