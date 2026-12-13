@@ -1,30 +1,30 @@
-/* The log fills what is left of the viewport under the model header and toolbar, never more; an empty log is a short
-   well with its waiting line, not a tall empty box. */
-.logs-toolbar {
-    gap: var(--ss-sp-2) var(--ss-sp-4);
-    margin-bottom: var(--ss-sp-3);
+/* A model's log (option C): layout only, every rule under ".c-lg" and every class prefixed "c-lg-". Colours, type and
+   the parts themselves are in wwwroot/c.css. The page's rows sit straight in CPage's column: ".c-lg" is only the
+   element that carries this file's scope, so it takes no box of its own. */
+.c-lg { display: contents; }
+
+/* One window tall (the design's "lock" layout, review XC-11): the card takes the height the shell, its notices and the
+   model's header leave, through the flex layout alone, so a banner above pushes nothing out of view. The row asks
+   for no height of its own (basis 0); the pane scrolls inside the card. Narrow or short windows let the page flow,
+   as c.css does for ".c-lock", and the pane then has a height of its own. */
+@media (min-width: 1101px) and (min-height: 640px) {
+    .c-lg ::deep .c-g--fill { flex: 1 1 0; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+    .c-lg ::deep .c-g--fill > .c-card { min-height: 0; }
+    .c-lg ::deep .c-lg-body { min-height: 0; }
+    .c-lg ::deep .c-lg-pane { flex: 1 1 0; }
 }
 
-.logs-source { font-size: var(--ss-fs-100); }
-
-.log-pane {
-    height: calc(100vh - 360px);
-    height: calc(100dvh - 360px);
-    min-height: 240px;
-    max-height: 1200px;
+@media not ((min-width: 1101px) and (min-height: 640px)) {
+    .c-lg ::deep .c-lg-pane { height: 70vh; min-height: 240px; }
 }
 
-.log-pane--empty {
-    height: auto;
-    min-height: 0;
-    color: var(--ss-text-muted);
-}
+/* A notice above the lines keeps its own height; the pane takes the rest. */
+.c-lg ::deep .c-lg-note { flex: none; }
 
-@media (max-width: 639.98px) {
-    .log-pane {
-        height: calc(100dvh - 420px);
-        min-height: 200px;
-    }
+/* The lines fill the pane edge to edge; a state in place of the lines sits in the pane's middle. */
+.c-lg ::deep .c-lg-pane { display: flex; flex-direction: column; }
+.c-lg ::deep .c-lg-pane > .c-log { flex: 1 0 auto; }
+.c-lg ::deep .c-lg-wait { margin: 0; padding: var(--c-pad); }
 
-    .log-pane--empty { height: auto; min-height: 0; }
-}
+/* The match Previous and Next stand on. */
+.c-lg ::deep .c-lg-pane mark[aria-current="true"] { text-decoration: underline; }
