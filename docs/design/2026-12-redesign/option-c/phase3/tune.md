@@ -178,7 +178,7 @@ changes.md section 4: 4.1, 4.2, 4.4, 4.7, 4.8 and 4.9 met (rows above); 4.3 is b
 All on port 8093, image `mirbadllm-demo:p3-tune` built from b0306f7 plus the restore-note change (64949d3).
 
 - `dotnet build tests/MirbadLLM.UnitTests`: 0 warnings, 0 errors.
-- `dotnet test tests/MirbadLLM.UnitTests` (whole project): see the totals below.
+- `dotnet test tests/MirbadLLM.UnitTests` (whole project, final tree c869dce): 6,482 tests, 6,469 passed, 13 skipped, 0 failed.
 - `jobs`: check.py `--only models/fake-coder/tune --no-others`: 0 problems (1366: 830 px, 1.08×; 7 states pressed, 4
   dialogs opened). contrast.py: 322 text nodes, 0 under the floor. keys.py: 186 of 186 checks passed. The tuning
   runs of `fake-coder` (`/api/models/fake-coder/tuning`) were byte-identical before and after check.py and keys.py;
@@ -199,4 +199,4 @@ All on port 8093, image `mirbadllm-demo:p3-tune` built from b0306f7 plus the res
 Not checked: keys.py in `attention` and `running` (run once, in `jobs`); a click on Start tuning in the demo (to start
 nothing); Apply in the demo (no winner exists there).
 
-Test totals of the last full run: TOTALS.
+Test totals of the last full run (c869dce): 6,482 total, 6,469 passed, 13 skipped, 0 failed.
