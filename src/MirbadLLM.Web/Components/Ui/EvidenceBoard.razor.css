@@ -93,3 +93,8 @@
         display: block;
     }
 }
+
+/* "Compare with" names each job with its deployments: it stays one control wide, not the whole row. */
+.c-eb-cap {
+    max-width: 22rem;
+}

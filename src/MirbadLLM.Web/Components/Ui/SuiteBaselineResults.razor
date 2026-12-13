@@ -12,6 +12,7 @@
     <Card Span="7" Title="Technical baseline" Label="Technical baseline per deployment and window" Table="true" TestId="baseline"
           Note="@($"the model benchmark, once per window · {blocks.Count(b => b.Measured?.Result is not null)} of {blocks.Count} measured")">
         <ChildContent>
+            <div class="c-bl-scroll" tabindex="0" role="region" aria-label="Baseline table">
             <table class="c-tbl" aria-label="Baseline throughput per deployment, context window and client count">
                 <thead><tr><th>Deployment · window</th><th class="c-r">Clients</th><th class="c-r">Per stream<small>tok/s</small></th><th class="c-r">Total<small>tok/s</small></th><th class="c-r">First token<small>p50 s</small></th><th class="c-r">Errors</th></tr></thead>
                 <tbody>
@@ -43,6 +44,7 @@
                     }
                 </tbody>
             </table>
+            </div>
         </ChildContent>
         <Footer>A baseline that failed shows its error in the row; one that ended without figures reads "No measurement recorded".</Footer>
     </Card>

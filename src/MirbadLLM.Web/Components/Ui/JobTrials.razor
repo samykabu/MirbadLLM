@@ -51,14 +51,18 @@
                             </td>
                             @if (wrap)
                             {
-                                <td><div class="c-jt-wrap">@foreach (var cell in row.Scenario.Cells) { @CellButton(row, cell, selected) }</div></td>
+                                <td><div class="c-jt-wrap">@foreach (var cell in row.Cells) { @CellButton(row, cell, selected) }</div></td>
+                            }
+                            else if (row.Cells is [{ Window: 0 } none])
+                            {
+                                <td colspan="@Math.Max(1, columns.Count)">@CellButton(row, none, selected)</td>
                             }
                             else
                             {
                                 @foreach (var window in windows)
                                 {
                                     var span = columns.Count(c => c.Window == window);
-                                    if (row.Scenario.Cells.FirstOrDefault(c => c.Window == window && c.Repetition == 0) is { } whole)
+                                    if (row.Cells.FirstOrDefault(c => c.Window == window && c.Repetition == 0) is { } whole)
                                     {
                                         <td colspan="@span">@CellButton(row, whole, selected)</td>
                                         continue;
@@ -66,7 +70,7 @@
                                     @foreach (var column in columns.Where(c => c.Window == window))
                                     {
                                         <td>
-                                            @if (row.Scenario.Cells.FirstOrDefault(c => c.Window == column.Window && c.Repetition == column.Repetition) is { } cell)
+                                            @if (row.Cells.FirstOrDefault(c => c.Window == column.Window && c.Repetition == column.Repetition) is { } cell)
                                             {
                                                 @CellButton(row, cell, selected)
                                             }
@@ -125,14 +129,20 @@
     [Parameter]
     public EventCallback PublicationChanged { get; set; }
 
-    private sealed record Row(ModelGroup Model, ScenarioGroup Scenario);
+    private sealed record Row(ModelGroup Model, ScenarioGroup Scenario, IReadOnlyList<TrialCell> Cells);
 
-    private IReadOnlyList<Row> Rows => [.. Group.Models.SelectMany(m => m.Scenarios.Select(s => new Row(m, s)))];
+    /// <summary>
+    /// A row per deployment and scenario. An execution that recorded no trial at all (a refused start) still gets one
+    /// cell, window 0, so its state, its note and its base prompt can be read.
+    /// </summary>
+    private IReadOnlyList<Row> Rows => [.. Group.Models.SelectMany(m => m.Scenarios.Select(s => new Row(m, s, s.Cells.Count > 0 ? s.Cells
+        : [new TrialCell(0, 0, s.Execution?.Status switch { "Failed" => TrialCellState.Failed, "Skipped" => TrialCellState.Skipped, _ => TrialCellState.NotRun },
+            null, s.Execution?.Note ?? "No trial was recorded.", false)])))];
 
     /// <summary>The columns: every (window, repetition) recorded or planned; a window known only as a whole cell gets one column.</summary>
     private static List<(int Window, int Repetition)> Columns(IReadOnlyList<Row> rows)
     {
-        var cells = rows.SelectMany(r => r.Scenario.Cells).ToList();
+        var cells = rows.SelectMany(r => r.Cells).Where(c => c.Window > 0).ToList();
         var numbered = cells.Where(c => c.Repetition > 0).Select(c => (c.Window, c.Repetition)).Distinct();
         var wholeOnly = cells.Where(c => c.Repetition == 0).Select(c => c.Window).Distinct()
             .Where(w => !cells.Any(c => c.Window == w && c.Repetition > 0)).Select(w => (w, 0));
@@ -145,7 +155,7 @@
     /// </summary>
     private (Row Row, TrialCell Cell)? Selected(IReadOnlyList<Row> rows)
     {
-        var all = rows.SelectMany(r => r.Scenario.Cells.Select(c => (Row: r, Cell: c))).ToList();
+        var all = rows.SelectMany(r => r.Cells.Select(c => (Row: r, Cell: c))).ToList();
         if (all.Count == 0)
         {
             return null;
@@ -176,7 +186,7 @@
     {
         var word = JobWords.Trial(cell.State);
         bool on = selected is { } s && s.Row.Scenario.Key == row.Scenario.Key && s.Cell.Window == cell.Window && s.Cell.Repetition == cell.Repetition;
-        string label = JobWords.Cell(cell.Window, cell.Repetition);
+        string label = Label(cell);
         string figure = cell.State == TrialCellState.Done ? Figure(cell) : label;
         <button type="button" class="c-ocard" aria-pressed="@(on ? "true" : "false")"
                 aria-label="@($"{label} on {row.Model.ServedName}: {word.Word}{(cell.State == TrialCellState.Done && cell.DecodeTokensPerSecond is { } d ? $", {JobWords.Num(d)} tokens per second" : "")}")"
@@ -189,7 +199,9 @@
 
     private static string Figure(TrialCell cell) => cell.DecodeTokensPerSecond is { } d
         ? $"{JobWords.Num(d)} tok/s"
-        : cell.Trial?.Sample is { } s ? $"{s.ElapsedSeconds.ToString("0.0", CultureInfo.InvariantCulture)} s" : JobWords.Cell(cell.Window, cell.Repetition);
+        : cell.Trial?.Sample is { } s ? $"{s.ElapsedSeconds.ToString("0.0", CultureInfo.InvariantCulture)} s" : Label(cell);
+
+    private static string Label(TrialCell cell) => cell.Window == 0 ? "no trial recorded" : JobWords.Cell(cell.Window, cell.Repetition);
 
     private RenderFragment Detail(Row row, TrialCell cell) => __builder =>
     {
@@ -198,7 +210,7 @@
         var sample = cell.Trial?.Sample;
         var window = row.Scenario.Windows.FirstOrDefault(w => w.Window == cell.Window);
         var restoration = JobWords.Restoration(row.Model.Restoration, Group.Stale);
-        string label = JobWords.Cell(cell.Window, cell.Repetition);
+        string label = Label(cell);
         <div class="c-stack" data-testid="trial-selected">
             <div class="c-row c-row--wrap">
                 <b data-testid="trial-title">@label on @row.Model.ServedName</b>
@@ -228,7 +240,7 @@
             {
                 <KeyValues TestId="trial-facts">
                     <KeyValue Label="Reason" TestId="trial-reason">@(cell.Reason ?? Waiting(cell))</KeyValue>
-                    @if (run?.Note is { } note)
+                    @if (run?.Note is { } note && note != cell.Reason)
                     {
                         <KeyValue Label="Execution" TestId="trial-note">@run.Status: @note</KeyValue>
                     }
@@ -323,7 +335,7 @@
             return null;
         }
 
-        int left = row.Scenario.Cells.Count(c => c.State is TrialCellState.Running or TrialCellState.Queued);
+        int left = row.Cells.Count(c => c.State is TrialCellState.Running or TrialCellState.Queued);
         return left > 0
             ? $"Publishing opens once this execution has finished: {JobWords.Plural(left, "trial")} of {row.Model.ServedName} still to run."
             : "Publishing opens once this execution has finished.";
@@ -355,7 +367,7 @@
     private RenderFragment Published(Row row) => __builder =>
     {
         int done = row.Scenario.Done;
-        var published = row.Scenario.Cells.Where(c => c.Published).ToList();
+        var published = row.Cells.Where(c => c.Published).ToList();
         if (done == 0)
         {
             <span class="c-muted">none yet</span>
@@ -388,13 +400,13 @@
             1 => $"{scenarios[0].Title} · {JobWords.ShortId(scenarios[0].Revision)}",
             var n => $"{n} scenarios",
         };
-        var running = rows.SelectMany(r => r.Scenario.Cells.Where(c => c.State == TrialCellState.Running).Select(c => (r, c))).FirstOrDefault();
+        var running = rows.SelectMany(r => r.Cells.Where(c => c.State == TrialCellState.Running).Select(c => (r, c))).FirstOrDefault();
         if (running.r is not null)
         {
             return $"{what} · now {JobWords.Cell(running.c.Window, running.c.Repetition)} on {running.r.Model.ServedName}";
         }
 
-        int notReached = rows.Sum(r => r.Scenario.Cells.Count(c => c.State == TrialCellState.NotRun));
+        int notReached = rows.Sum(r => r.Cells.Count(c => c.State == TrialCellState.NotRun));
         return notReached > 0 ? $"{what} · {JobWords.Plural(notReached, "trial")} not reached" : what;
     }
 

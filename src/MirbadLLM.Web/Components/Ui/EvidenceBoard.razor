@@ -30,9 +30,8 @@
         <Tools>
             @if (Part == "outputs")
             {
-                <div class="c-field c-row">
-                    <label class="c-small" for="eb-trial">Trial</label>
-                    <select class="c-input c-eb-auto" id="eb-trial" aria-label="Output trial" value="@($"{window}-{repetition}")" @onchange="e => PickTrial(revision, node, e.Value?.ToString())" disabled="@(trials.Length == 0)">
+                <label class="c-small" for="eb-trial">Trial</label>
+                <select class="c-input c-eb-auto" id="eb-trial" aria-label="Output trial" value="@($"{window}-{repetition}")" @onchange="e => PickTrial(revision, node, e.Value?.ToString())" disabled="@(trials.Length == 0)">
                         @foreach (var t in trials)
                         {
                             <option value="@($"{t.Window}-{t.Repetition}")">@JobWords.Cell(t.Window, t.Repetition)</option>
@@ -41,15 +40,14 @@
                         {
                             <option value="">no output yet</option>
                         }
-                    </select>
-                </div>
+                </select>
                 <span class="c-small c-muted">@title · the same prompt went to every deployment</span>
                 <span class="c-right" data-testid="outputs-count">@JobWords.Plural(candidates.Sum(c => c.Scenario.Cells.Count(x => x.Trial?.Sample is not null)), "output") so far</span>
             }
             else
             {
                 <label class="c-small" for="eb-sc">Scenario</label>
-                <select class="c-input" id="eb-sc" aria-label="Scenario revision" value="@revision" @onchange="e => Filter(e.Value?.ToString(), 0, node, Compare)">
+                <select class="c-input c-eb-auto" id="eb-sc" aria-label="Scenario revision" value="@revision" @onchange="e => Filter(e.Value?.ToString(), 0, node, Compare)">
                     @foreach (var s in scenarios)
                     {
                         <option value="@s.Revision">@s.Title · @JobWords.ShortId(s.Revision)</option>
@@ -76,7 +74,7 @@
                 @if (Related.Count > 0)
                 {
                     <label class="c-small" for="eb-j">Compare with</label>
-                    <select class="c-input c-eb-auto" id="eb-j" aria-label="Comparison job" value="@(Compare ?? "")" @onchange="e => Filter(revision?.ToString(), window, node, e.Value?.ToString())">
+                    <select class="c-input c-eb-auto c-eb-cap" id="eb-j" aria-label="Comparison job" value="@(Compare ?? "")" @onchange="e => Filter(revision?.ToString(), window, node, e.Value?.ToString())">
                         <option value="">This job only</option>
                         @foreach (var other in Related)
                         {
@@ -86,7 +84,7 @@
                 }
                 <div class="c-right c-row">
                     <span class="c-mono c-small c-eb-link" data-testid="compare-link">@LinkText(revision, window, node)</span>
-                    <ActionButton Small="true" Icon="copy" data-copy="@LinkText(revision, window, node)" TestId="compare-copy">Copy link</ActionButton><span role="status" class="c-small"></span>
+                    <ActionButton Small="true" Icon="copy" data-copy="@(Nav.BaseUri + LinkText(revision, window, node))" TestId="compare-copy">Copy link</ActionButton><span role="status" class="c-small"></span>
                 </div>
             }
         </Tools>
@@ -138,7 +136,7 @@
                                                 }
                                             </td>
                                             <td class="c-r" data-l="First token">@Metric(row.Window?.FirstTokenMedian) s<span class="c-sub">@Spread(cells.Select(c => c.Trial?.Sample?.FirstTokenSeconds))</span></td>
-                                            <td class="c-r" data-l="Decode tok/s">@Metric(row.Window?.DecodeMedian)<span class="c-sub">@Spread(cells.Select(c => c.DecodeTokensPerSecond))</span></td>
+                                            <td class="c-r" data-l="Decode tok/s">@JobWords.Num(row.Window?.DecodeMedian)<span class="c-sub">@Spread(cells.Select(c => c.DecodeTokensPerSecond), JobWords.Num)</span></td>
                                             <td class="c-r c-p2">@Metric(row.Window?.ElapsedMedian)<span class="c-sub">@Spread(cells.Select(c => c.Trial?.Sample?.ElapsedSeconds))</span></td>
                                             <td class="c-p2">
                                                 @if (row.Window is { } coverage)
@@ -264,7 +262,7 @@
         double minY = points.Min(p => p.Row.Window!.DecodeMedian!.Value), maxY = points.Max(p => p.Row.Window!.DecodeMedian!.Value);
         double spanX = Math.Max(maxX - minX, 1e-6), spanY = Math.Max(maxY - minY, 1e-6);
         <div class="c-plot c-eb-plot">
-            <div class="c-ax"><span>@Metric(maxY)</span><span>@Metric(minY)</span></div>
+            <div class="c-ax"><span>@JobWords.Num(maxY)</span><span>@JobWords.Num(minY)</span></div>
             <svg class="c-chart" viewBox="0 0 300 150" role="group" aria-label="@($"Decode speed (up) against first-token delay (right) at {JobWords.Tokens(window)}; each number is a row of the table")">
                 <line class="c-gl" x1="0" y1="1" x2="300" y2="1" /><line class="c-gl" x1="0" y1="75" x2="300" y2="75" /><line class="c-gl" x1="0" y1="149" x2="300" y2="149" />
                 @foreach (var (row, index) in points)
@@ -272,7 +270,7 @@
                     double x = points.Length == 1 ? 150 : 15 + 270 * (row.Window!.FirstTokenMedian!.Value - minX) / spanX;
                     double y = points.Length == 1 ? 75 : 135 - 120 * (row.Window!.DecodeMedian!.Value - minY) / spanY;
                     bool other = row.JobKey != Job.Key;
-                    <a href="@Inspect(row, window)" aria-label="@($"Result {index}, {row.Name}{(other ? ", other job" : "")}: {Metric(row.Window!.DecodeMedian)} tok/s, {Metric(row.Window!.FirstTokenMedian)} s to first token")">
+                    <a href="@Inspect(row, window)" aria-label="@($"Result {index}, {row.Name}{(other ? ", other job" : "")}: {JobWords.Num(row.Window!.DecodeMedian)} tok/s, {Metric(row.Window!.FirstTokenMedian)} s to first token")">
                         <circle class="@(other ? "c-a2 c-s2 c-dash" : "c-a1 c-s1")" cx="@Fmt(x)" cy="@Fmt(y)" r="9" />
                         <text x="@Fmt(x)" y="@Fmt(y + 4)" text-anchor="middle" font-size="10" fill="currentColor">@index</text>
                     </a>
@@ -318,7 +316,7 @@
                     {
                         legacy |= sample.LastTokenSeconds is null && sample.DecodeTokensPerSecond is not null;
                         <KeyValues>
-                            <KeyValue Label="Timing" Numeric="true">@Metric(sample.DecodeTokensPerSecond) tok/s decode · first token @Metric(sample.FirstTokenSeconds) s@(sample.LastTokenSeconds is null && sample.DecodeTokensPerSecond is not null ? " · Legacy timing through stream close" : "")</KeyValue>
+                            <KeyValue Label="Timing" Numeric="true">@JobWords.Num(sample.DecodeTokensPerSecond) tok/s decode · first token @Metric(sample.FirstTokenSeconds) s@(sample.LastTokenSeconds is null && sample.DecodeTokensPerSecond is not null ? " · Legacy timing through stream close" : "")</KeyValue>
                             <KeyValue Label="Tokens" Numeric="true">@(sample.InputTokens?.ToString("N0", CultureInfo.InvariantCulture) ?? "—") in · @(sample.CachedTokens?.ToString("N0", CultureInfo.InvariantCulture) ?? "—") cached · @(sample.OutputTokens?.ToString("N0", CultureInfo.InvariantCulture) ?? "—") out</KeyValue>
                             @if (cell.Trial.Checks is { Count: > 0 } checks)
                             {
@@ -347,10 +345,11 @@
 
     private static string Fmt(double v) => v.ToString("0.#", CultureInfo.InvariantCulture);
     private static int ReadNumber(string? value) => int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? number : 0;
-    private static string Spread(IEnumerable<double?> values)
+    private static string Spread(IEnumerable<double?> values, Func<double?, string>? format = null)
     {
+        format ??= Metric;
         var measured = values.OfType<double>().ToArray();
-        return measured.Length > 1 ? $"n={measured.Length} · {Metric(measured.Min())}–{Metric(measured.Max())}" : $"n={measured.Length}";
+        return measured.Length > 1 ? $"n={measured.Length} · {format(measured.Min())}–{format(measured.Max())}" : $"n={measured.Length}";
     }
     private static string Metric(double? value) => value?.ToString("0.###", CultureInfo.InvariantCulture) ?? "—";
     private static string Contention(TrialCell[] cells)

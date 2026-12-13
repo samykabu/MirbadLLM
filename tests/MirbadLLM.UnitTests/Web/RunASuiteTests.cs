@@ -266,20 +266,22 @@ public sealed class RunASuiteTests : IDisposable
     }
 
     [Fact]
-    public async Task Execution_records_stay_reachable_with_what_the_job_page_does_not_show()
+    public async Task Execution_records_are_read_on_the_job_page_so_the_runner_has_no_records_drawer()
     {
         using var ctx = Page(Alpha);
         var scenario = new ScenarioRevision(Guid.NewGuid(), Guid.NewGuid(), DateTimeOffset.UtcNow, "Summarize", "Summarize a memo", "Summarize this memo in one line.");
         await _store.SaveExecutionAsync(new ScenarioExecution(Guid.NewGuid(), scenario, Alpha, DateTimeOffset.UtcNow, [], "Failed", DateTimeOffset.UtcNow,
             Note: "Start the model before running a scenario."));
         var page = ctx.Render<BenchmarkJobs>();
-        page.WaitForAssertion(() => Assert.NotNull(page.Find("[data-testid=runner-records]")));
-        Assert.Equal("dialog", page.Find("[data-testid=runner-records]").GetAttribute("aria-haspopup"));
-        Assert.Empty(page.FindAll("[data-testid=runner-records-drawer] section")); // not read until asked for
+        page.WaitForAssertion(() => Assert.NotNull(page.Find("[data-testid=runner-all-jobs]")));
+        Assert.Empty(page.FindAll("[data-testid=runner-records]"));
+        Assert.Empty(page.FindAll("[data-testid=runner-records-drawer]"));
 
-        await page.Find("[data-testid=runner-records]").ClickAsync(new MouseEventArgs());
-
-        page.WaitForAssertion(() => Assert.Contains("Start the model before running a scenario.", page.Find("[data-testid=runner-records-drawer]").TextContent, StringComparison.Ordinal));
-        Assert.Contains("Summarize this memo in one line.", page.Find("[data-testid=runner-records-drawer]").TextContent, StringComparison.Ordinal);
+        // The same record on the Evidence Board: its state and note in the grid, its base prompt in the selected trial.
+        ctx.Services.GetRequiredService<NavigationManager>().NavigateTo("jobs?job=standalone");
+        var board = ctx.Render<JobResults>();
+        board.WaitForAssertion(() => Assert.Contains("Failed", board.Find("[data-testid=jobs-tree]").TextContent, StringComparison.Ordinal));
+        Assert.Contains("Start the model before running a scenario.", board.Find("[data-testid=trial-detail]").TextContent, StringComparison.Ordinal);
+        Assert.Contains("Summarize this memo in one line.", board.Find("[data-testid=trial-prompt]").TextContent, StringComparison.Ordinal);
     }
 }

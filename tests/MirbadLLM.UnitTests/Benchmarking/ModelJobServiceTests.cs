@@ -1008,19 +1008,22 @@ public sealed class ModelJobServiceTests : IDisposable
         var trial = new ScenarioTrial(4096,1,new(1,null,null,null,"private output"),null);
         var run = new ScenarioExecution(Guid.NewGuid(),revision,Saved,now,[trial],"Completed",now);
         using var ctx = new BunitContext();
+        ctx.JSInterop.Mode = JSRuntimeMode.Loose;
         ctx.Services.AddSingleton(h.Store);
         ctx.Services.AddHttpClient();
         ctx.Services.AddSingleton<Microsoft.Extensions.Configuration.IConfiguration>(new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build());
         ctx.Services.AddSingleton<AlmanacPublisher>();
-        var cut = ctx.Render<global::MirbadLLM.Web.Components.Ui.ScenarioShare>(p=>p.Add(c=>c.Run,run).Add(c=>c.Trial,trial));
-        cut.Find("button").Click();
+        // The share dialog of the job page (option C): the options on the left, the public snapshot on the right.
+        var cut = ctx.Render<global::MirbadLLM.Web.Components.Ui.CScope>(s => s.AddChildContent<global::MirbadLLM.Web.Components.Ui.ScenarioShare>(p=>p.Add(c=>c.Run,run).Add(c=>c.Trial,trial)));
+        cut.Find("[data-testid=share-open]").Click();
+        cut.WaitForAssertion(()=>Assert.NotNull(cut.Find("[data-testid=share-publish-json]")));
         var source=cut.FindComponent<global::MirbadLLM.Web.Components.Ui.AlmanacSubmit>().Instance.Source;
-        Assert.DoesNotContain(input.Name,cut.Find("pre").TextContent);
-        cut.FindAll("input[type=checkbox]")[^1].Change(true);
-        cut.WaitForAssertion(()=>Assert.Contains(input.Name,cut.Find("pre").TextContent));
+        Assert.DoesNotContain(input.Name,cut.Find("[data-testid=share-publish-json]").TextContent);
+        cut.FindAll("[data-testid=share-options] input[type=checkbox]")[^1].Change(true);
+        cut.WaitForAssertion(()=>Assert.Contains(input.Name,cut.Find("[data-testid=share-publish-json]").TextContent));
         Assert.Equal(source,cut.FindComponent<global::MirbadLLM.Web.Components.Ui.AlmanacSubmit>().Instance.Source);
-        cut.FindAll("input[type=checkbox]")[^1].Change(false);
-        cut.WaitForAssertion(()=>Assert.DoesNotContain(input.Name,cut.Find("pre").TextContent));
+        cut.FindAll("[data-testid=share-options] input[type=checkbox]")[^1].Change(false);
+        cut.WaitForAssertion(()=>Assert.DoesNotContain(input.Name,cut.Find("[data-testid=share-publish-json]").TextContent));
         Assert.Equal(source,cut.FindComponent<global::MirbadLLM.Web.Components.Ui.AlmanacSubmit>().Instance.Source);
     }
 

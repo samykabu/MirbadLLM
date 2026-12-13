@@ -990,7 +990,7 @@
                 <Footer>
                     @if (standalone is not null)
                     {
-                        <span><a href="@ObjectLinks.Job(standalone.Key)" data-testid="job-standalone">Standalone records · @standalone.Models.Sum(m => m.Scenarios.Count)</a>: scenario sweeps saved without a job, including records older than jobs, so they have no plan and no serving restoration.</span>
+                        <span><a href="@ObjectLinks.Job(standalone.Key)" data-testid="jobs-standalone-link">Standalone records · @standalone.Models.Sum(m => m.Scenarios.Count)</a>: scenario sweeps saved without a job, including records older than jobs, so they have no plan and no serving restoration.</span>
                     }
                     <Pager Total="filtered.Count" @bind-Page="_page" @bind-Size="_size" DefaultSize="8" Sizes="PageSizes" Noun="jobs" QueryPrefix="jobs" ResetKey="@filterKey" TestId="jobs-pager" />
                 </Footer>
