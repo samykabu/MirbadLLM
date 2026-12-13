@@ -93,7 +93,7 @@ public sealed class ModelTuneLegacyApplyTests : IDisposable
     private static IRenderedComponent<ModelTune> RenderReady(BunitContext ctx)
     {
         var cut = ctx.Render<ModelTune>(p => p.Add(x => x.Id, ModelId));
-        cut.WaitForState(() => cut.FindAll("[data-testid=tune-winner]").Count > 0, TimeSpan.FromSeconds(5));
+        cut.WaitForState(() => cut.FindAll("[data-testid=tune-winner]").Count > 0 && cut.FindAll("[data-testid=tune-runs][aria-busy]").Count == 0, TimeSpan.FromSeconds(10));
         return cut;
     }
 

@@ -83,7 +83,7 @@ public sealed class ModelTuneApplyTests : IDisposable
     private static Bunit.IRenderedComponent<ModelTune> RenderReady(Bunit.BunitContext ctx, string id)
     {
         var cut = ctx.Render<ModelTune>(p => p.Add(x => x.Id, id));
-        cut.WaitForState(() => cut.FindAll("[data-testid=tune-results]").Count > 0, TimeSpan.FromSeconds(10)); // MN-090: the 1 s default flakes under CI load
+        cut.WaitForState(() => cut.FindAll("[data-testid=tune-results]").Count > 0 && cut.FindAll("[data-testid=tune-runs][aria-busy]").Count == 0, TimeSpan.FromSeconds(10)); // MN-090: the 1 s default flakes under CI load
         return cut;
     }
 

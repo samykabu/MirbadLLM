@@ -72,7 +72,7 @@ else
         }
         else
         {
-            <Card Span="4" Title="Tune" Note="you apply the winner" TestId="tune-start">
+            <Card Span="4" Title="Tune" Note="you apply the winner" Busy="@(!_nodeRead)" TestId="tune-start">
                 <ChildContent>
                     <div class="c-field">
                         <label for="tune-goal">Goal: what "best" means</label>
@@ -145,7 +145,7 @@ else
             </Card>
         }
 
-        <Card Span="8" Title="Runs" Id="results" TestId="tune-runs" BodyClass="@(FlushPart ? "c-cb--flush c-tbl-wrap" : null)">
+        <Card Span="8" Title="Runs" Id="results" Busy="@(!_nodeRead)" TestId="tune-runs" BodyClass="@(FlushPart ? "c-cb--flush c-tbl-wrap" : null)">
             <State><Tabs Items="PartTabs" SelectedId="@_part" SelectedIdChanged="@(id => _part = id)" Variant="TabsVariant.Segmented" AriaLabel="Part" TestId="tune-parts" /></State>
             <NoteContent>
                 @if (_part == "plan")
@@ -262,6 +262,9 @@ else
     private ModelStatus? _status;
     private bool _notFound;
     private bool _loaded;
+
+    /// <summary>False until the plan, the deployment check and the config hash were first read (they ask the node).</summary>
+    private bool _nodeRead;
     private string? _planError;
     private TuningGoal _goal = TuningGoal.InteractiveChat;
     private readonly HashSet<TuningDimension> _steps = [.. SearchPlanner.Quick];
@@ -1052,17 +1055,34 @@ else
             _steps.UnionWith(AllSteps);
         }
 
-        await LoadAsync();
+        // The runs first, then what asks the node (the plan, the deployment check, the config hash): an offline node makes
+        // those wait for its agent, and the page shows its runs meanwhile with Start off ("Reading the plan…").
+        await LoadRunsAsync();
         _loaded = true;
+        StateHasChanged();
+        await LoadNodeAsync();
         _cts = new CancellationTokenSource();
         _loop = PollAsync(_cts.Token);
     }
 
     private async Task LoadAsync()
     {
-        _model = await Registry.GetAsync(Id) ?? _model;
+        await LoadRunsAsync();
+        await LoadNodeAsync();
+    }
+
+    private async Task LoadNodeAsync()
+    {
         _probeRefusal = _model is { } model && _qualification is { } qualification
             ? DeploymentProbeEvidence.BlockingReason(model, await qualification.ReadForConfigurationAsync(model)) : null;
+        await RefreshPreviewAsync();
+        await RefreshCurrentConfigHashAsync();
+        _nodeRead = true;
+    }
+
+    private async Task LoadRunsAsync()
+    {
+        _model = await Registry.GetAsync(Id) ?? _model;
         _status = await Runtime.GetStatusAsync(Id);
         _job = Jobs.JobAffecting(_model);
         _heldName = _job is { } held && held.ModelId != Id ? (await Registry.GetAsync(held.ModelId))?.ServedName : null;
@@ -1071,8 +1091,6 @@ else
         _selected = _selected is null
             ? _history.FirstOrDefault(r => r.Id == RunId) ?? _history.FirstOrDefault()
             : _history.FirstOrDefault(r => r.Id == _selected.Id) ?? _history.FirstOrDefault();
-        await RefreshPreviewAsync();
-        await RefreshCurrentConfigHashAsync();
     }
 
     /// <summary>

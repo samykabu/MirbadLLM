@@ -112,7 +112,7 @@ public sealed class ModelTunePageTests : IDisposable
         }
 
         var cut = h.Ctx.Render<ModelTune>(p => p.Add(x => x.Id, id));
-        cut.WaitForState(() => cut.FindAll("[data-testid=tune-runs], [data-testid=tune-not-found], [data-testid=tune-unavailable]").Count > 0, TimeSpan.FromSeconds(10));
+        cut.WaitForState(() => cut.FindAll("[data-testid=tune-runs]:not([aria-busy]), [data-testid=tune-not-found], [data-testid=tune-unavailable]").Count > 0, TimeSpan.FromSeconds(10));
         return cut;
     }
 
