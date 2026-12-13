@@ -2,6 +2,32 @@
 @* Narrows a list to one node (design §8.3 "a ?node= filter"): a Segmented radio group of "All nodes" plus each node
    while there are at most four, a labelled select otherwise. The caller keeps the choice (in ?node=); this only
    renders it and reports changes. Native radios, so arrow keys move and select in the browser. *@
+@if (Kit == UiKit.C)
+{
+    @* Option C: a part of a card's filter bar. Each count is printed once, after the name ("node-a · 3"; D-08). *@
+    @if (Nodes.Count <= SegmentedMax)
+    {
+        <div class="c-seg" role="group" aria-label="Node" data-testid="@TestId">
+            <button type="button" aria-pressed="@(Selected is null ? "true" : "false")" data-testid="@($"{TestId}-all")" @onclick="() => SelectAsync(null)">All nodes · @Nodes.Sum(n => n.Count)</button>
+            @foreach (var node in Nodes)
+            {
+                <button type="button" aria-pressed="@(Selected == node.Id ? "true" : "false")" data-testid="@($"{TestId}-{node.Id}")" @onclick="() => SelectAsync(node.Id)">@node.Name · @node.Count</button>
+            }
+        </div>
+    }
+    else
+    {
+        <select class="c-input c-nf-select" aria-label="Node" data-testid="@($"{TestId}-select")" @onchange="OnSelectChanged">
+            <option value="" selected="@(Selected is null)">All nodes · @Nodes.Sum(n => n.Count)</option>
+            @foreach (var node in Nodes)
+            {
+                <option value="@node.Id" selected="@(Selected == node.Id)">@node.Name · @node.Count</option>
+            }
+        </select>
+    }
+}
+else
+{
 <div class="node-filter" data-testid="@TestId">
     @if (Nodes.Count <= SegmentedMax)
     {
@@ -37,8 +63,12 @@
         </select>
     }
 </div>
+}
 
 @code {
+    [CascadingParameter]
+    public UiKit Kit { get; set; }
+
     /// <summary>Most nodes shown as a Segmented control; more switch to a select (design §8.3).</summary>
     public const int SegmentedMax = 4;
 

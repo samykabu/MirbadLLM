@@ -44,3 +44,9 @@
         min-height: 44px;
     }
 }
+
+/* Option C: the select that replaces the segmented control above four nodes keeps to its content. */
+.c-nf-select {
+    width: auto;
+    max-width: 100%;
+}
