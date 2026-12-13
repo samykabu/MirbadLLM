@@ -301,6 +301,7 @@ public sealed class EvidenceBoardPageTests : IDisposable
         await page.Find("[data-testid=job-cancel]").ClickAsync(new MouseEventArgs());
         page.WaitForAssertion(() => Assert.Equal("true", page.Find("[data-testid=job-cancel-dialog]").GetAttribute("data-open")));
         Assert.Contains("cannot be undone", Text(page, "job-cancel-dialog"), StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("No trial is done yet; the trials not yet started are recorded as Not reached.", Text(page, "job-cancel-dialog"), StringComparison.Ordinal);
         Assert.True(_jobs.IsScenarioPlanRunning(id)); // asking does not cancel
 
         await page.Find("[data-testid=job-cancel-dialog-confirm]").ClickAsync(new MouseEventArgs());
@@ -334,6 +335,7 @@ public sealed class EvidenceBoardPageTests : IDisposable
         Assert.Contains("Run 2 trials of Memo suite", dialog, StringComparison.Ordinal);
         Assert.Contains("Of these, 1 already has a result here", dialog, StringComparison.Ordinal);
         Assert.Contains("No technical baseline is taken.", dialog, StringComparison.Ordinal);
+        Assert.Contains("The one result of this job is kept, and the new job is listed under All jobs.", dialog, StringComparison.Ordinal);
         Assert.Contains("node-b:", Text(page, "job-rerun-node"), StringComparison.Ordinal);
         Assert.Single(await _store.ScenarioJobsAsync(ct)); // asking does not queue
 

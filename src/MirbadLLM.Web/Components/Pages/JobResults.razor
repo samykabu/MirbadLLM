@@ -200,7 +200,7 @@
             }
             else if (job.Job is { } running)
             {
-                <p>The trial running now stops and is not recorded. The @JobWords.Plural(job.TrialsDone, "trial") already done are kept; the trials not yet started are recorded as Not reached.</p>
+                <p>The trial running now stops and is not recorded. @(job.TrialsDone switch { 0 => "No trial is done yet", 1 => "The one trial already done is kept", var n => $"The {n} trials already done are kept" }); the trials not yet started are recorded as Not reached.</p>
                 <KeyValues>
                     <KeyValue Label="Then">@(running.NodeId is { } node ? $"the serving set of {node} is put back as the job found it, and checked" : "the serving set the job found is put back and checked")</KeyValue>
                     <KeyValue Label="Cannot be undone">a cancelled job is not resumed; run the suite again to measure the rest</KeyValue>
@@ -251,7 +251,7 @@
             {
                 <p>A new job runs the same scenarios with the same settings (@PlanText(again.Plan)) on @string.Join(" and ", again.Models.Select(m => m.ServedName)): @JobWords.Plural(again.Trials, "trial").
                     @(again.Repeats > 0 ? $"Of these, {again.Repeats} already {(again.Repeats == 1 ? "has" : "have")} a result here: a job runs every window and repetition of its plan on each deployment, so it cannot run only the {again.Missing} without one." : "")
-                    No technical baseline is taken. The @JobWords.Plural(job.TrialsDone, "result") of this job are kept, and the new job is listed under All jobs.</p>
+                    No technical baseline is taken. @(job.TrialsDone switch { 0 => "This job has no result to keep", 1 => "The one result of this job is kept", var n => $"The {n} results of this job are kept" }), and the new job is listed under All jobs.</p>
                 @if (_rerunPreview is null && _rerunRefusal is null)
                 {
                     <p class="c-small c-muted" role="status">Checking what the job would pause…</p>

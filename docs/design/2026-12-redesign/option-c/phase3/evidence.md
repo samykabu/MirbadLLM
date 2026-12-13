@@ -6,7 +6,10 @@ Design screens `evidence` and `evidence-failed`. Route `/jobs`.
 ## 1. What it is and where it stands
 
 State: done. Built, tested, seen in the browser on the `jobs` and `attention,jobs` demo states, `check.py`,
-`contrast.py` and `keys.py` clean. Section 6 has the checks; section 5 what the lead must do.
+`contrast.py` and `keys.py` clean. The first session stopped at an account limit after commit 2bdd541 (unchecked); a
+second session checked that commit, fixed the counts of none and one in What to do next and the Cancel and Re-run
+dialogs, added the tests, completed section 4 and re-ran every check of section 6 on the final code. Section 6 has
+the checks; section 5 what the lead must do.
 
 The Evidence Board is option C's job object page (`<CPage>`, `[RebuiltPage]`): a job bar (switcher, short id, the
 job's outcome and its serving restoration as two badges, the progress stamp as a live region, the actions) and tabs
@@ -86,8 +89,10 @@ No change to `Orchestration`: the re-run queues through the product's existing `
    deployment, so it cannot run only the 7 without one."). On the failed demo job that is 12 trials for 7 missing.
    Opening the dialog runs the product's serving-impact check (read only) and names, per node, what the new job
    pauses or what blocks it; Queue is off with the blocker as its reason. Confirming queues with the pauses the dialog
-   named as the consent (`QueueScenarioPlanAsync`). It is offered on a finished job only (not live, not interrupted),
-   with scenarios. The design's waiting time ("about 9 min") has no source and is not written.
+   named as the consent (`QueueScenarioPlanAsync`). It is offered on a finished job with scenarios: not
+   while a runner is live and not on a stale job (saved Running, runner gone). A job saved Interrupted is finished and
+   offers it, as the `attention` job `…d3a001` does. The design's waiting time ("about 9 min") has no source and is
+   not written.
 4. **Retry restoration…** keeps `RetryScenarioRecoveryAsync`, is offered where the product offered it (job record
    "Recovery required", no live runner), asks first, and is the bar's primary button. Its dialog asks the product's
    fit preview (`PlacementFit`, as the Overview and the editor do) for each deployment not back and prints its own
@@ -242,7 +247,7 @@ Findings (`_src/findings/30-evaluate.tsv` by id; `00-cross.tsv`), this screen's 
 | NAV-02 | met: crumb Evaluate / Evidence Board / the job | seen; S |
 | NAV-03 | met | seen |
 | D-02 | met: Services links carry the node (What to do next, retry dialog, Check node) | E |
-| XC-05 | met: failures name the object and the cause; no exception text (product refusal sentences only) | read in the code |
+| XC-05 | partly: the page's own failures name the object and the cause and show no exception text; but a failed trial's reason is the text the product stored, and for an HTTP error that includes the runtime's response body (seen on `…d3b002`: "Trial 4K·2 failed: The model returned HTTP 503: {"error":{"message":"The fake model is still loading",…}}.") | read in the code; seen at 1366 dark |
 | XC-07 | met: nothing collapsed | seen |
 | XC-12 | partly (this screen met): states are icon plus word, no tooltip value, the selected trial pressed; contrast measured on the default states only | `contrast.py` |
 
@@ -273,33 +278,38 @@ standalone records, a failed baseline, field checks (the demo's trials have none
 
 ## 6. Checks run
 
-Previews built from this branch on port 8092 (`DEMO_STATES=jobs`, then `attention,jobs`), stopped at the end.
+Previews built from this branch on port 8092 (`DEMO_STATES=jobs`, then `attention,jobs`), stopped at the end. The
+rows below are the second session's runs on the final code (commit 3f182bd and after), except the keyboard row,
+which is the first session's.
 
 | Check | State | Result |
 |---|---|---|
-| `check.py --only jobs,jobs?job=…d3b001,…d3b002,…d3b003,…d3b004,benchmark-jobs --no-others` (400, 1366, 1920, dark and light, every tab pressed, every dialog opened) | `jobs` | 0 problems on 6 routes |
+| `check.py --only jobs,jobs?job=…d3b001,…d3b002,…d3b003,…d3b004,benchmark-jobs --no-others` (400, 1366, 1920, dark and light, every tab pressed, every dialog opened) | `jobs` | 0 problems on 6 routes (run before the dialog count fix; that fix changes dialog text only, and the `attention,jobs` run below covers the same routes after it) |
 | the same plus `jobs?job=…d3a001` | `attention,jobs` | 0 problems on 7 routes |
-| `contrast.py`, same routes | `jobs`; `attention,jobs` | 1,506; 1,966 text nodes, 0 under the floor |
+| `contrast.py`, same routes | `jobs`; `attention,jobs` | 1,498; 1,954 text nodes, 0 under the floor |
 | `keys.py` | `attention,jobs` | 184 of 184 (the two notes are the Tune page's) |
-| Keyboard by script at 1366 | `attention,jobs` | arrows move and select the tabs; Enter on a trial cell presses it and opens its trial, the focus stays on the cell; the switcher opens, arrows move through it, Esc closes it |
-| Nothing acted: the saved jobs after every run of `check.py` (which opens the Cancel, Retry and Re-run dialogs) | both | the four demo jobs (and `…d3a001`, still "Recovery required"); no job queued, nothing retried |
+| Keyboard by script at 1366 (first session) | `attention,jobs` | arrows move and select the tabs; Enter on a trial cell presses it and opens its trial, the focus stays on the cell; the switcher opens, arrows move through it, Esc closes it |
+| What to do next footer, by Playwright at 1366 dark | `jobs`; `attention,jobs` | `…d3b002`: "The 11 finished results stay…"; `…d3a001`: "No trial of this job finished, so it has no result to compare or share." |
+| Re-run dialog of `…d3a001`, by Playwright at 1366 dark | `attention,jobs` | "This job has no result to keep, and the new job is listed under All jobs."; the offline node does not answer the check, so Queue is off; Esc closes it |
+| Nothing acted: the saved jobs after every run of `check.py` (which opens the Cancel, Retry and Re-run dialogs) and the dialog script | both | All jobs still lists 5 jobs in `attention,jobs` (the four demo jobs and `…d3a001`, still "Recovery required"); no job queued, nothing retried |
 | `dotnet build tests/MirbadLLM.UnitTests` | final code | 0 warnings, 0 errors |
-| `dotnet test tests/MirbadLLM.UnitTests` (whole project) | final code | see the report (last line of this file) |
+| `dotnet test tests/MirbadLLM.UnitTests` (whole project, no filter) | final code | 6,465 tests: 6,452 passed, 13 skipped, 0 failed (13 min 35 s) |
 
 Heights at 1366 (KIT rule 1): every tab of every demo job is 768 px (1.00x), except the completed job's Trials at
 782 px (1.02x, the selected trial's three columns) and, in `attention`, 835 px (1.09x) and the cancelled job 783 px:
 the attention banner above the page. Run a suite after the drawer's removal: 942 px calm, 959 px `attention`, as the
 runner measured.
 
-Seen in the browser at 1366 dark: the completed job (Trials, Compare, Outputs, Baseline, All jobs, the share dialog),
+Seen in the browser at 1366 dark by the first session: the completed job (Trials, Compare, Outputs, Baseline, All jobs, the share dialog),
 the failed job (What failed, Trials, the Re-run dialog), the baseline-only and cancelled jobs, the recovery job and
 its Retry dialog (`attention,jobs`; not confirmed), the list in `attention,jobs`. At 400 dark: Compare (each result
 a block). At 1366 light: the failed job's Outputs. Not looked at by eye: 1920 and the light theme of the other tabs
-(`check.py` and `contrast.py` measured them).
+(`check.py` and `contrast.py` measured them). Seen by the second session at 1366 dark: the failed job's What failed
+(`…d3b002`), the recovery job's What failed and its Re-run dialog (`…d3a001`).
 
 Screenshots (1366 dark, this folder): `evidence-evidence-1366.png` (Trials), `-compare`, `-outputs`, `-baseline`,
 `-all`, `-baseline-only`, `-cancelled`, `-share-dialog`; `evidence-evidence-failed-1366.png` (What failed),
-`-trials`, `-rerun-dialog`, `-recovery` (`…d3a001`), `-retry-dialog`; `evidence-attention-jobs-1366.png`.
+`-trials`, `-rerun-dialog`, `-recovery` (`…d3a001`, retaken on the final code), `-retry-dialog`; `evidence-attention-jobs-1366.png`.
 
 Not checked: a real retry, cancel or re-run in the browser (the demo has no running job, and a retry or a queued job
 would change the demo's records). Cancel and Re-run are confirmed in bUnit tests; Retry's confirm (the product's
