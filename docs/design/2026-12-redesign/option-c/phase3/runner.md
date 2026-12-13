@@ -189,9 +189,11 @@ demo), a skipped window (no demo model has an advertised context), a Starting or
 calm fleet (seen in `attention`), the form lock while checking (93), a refusal of Cancel or Retry, the queued-job cancel
 text.
 
+Tests (final code): `dotnet build tests/MirbadLLM.UnitTests` 0 warnings, 0 errors; `dotnet test tests/MirbadLLM.UnitTests` 6,424 tests, 0 failed, 6,411 passed, 13 skipped.
+
 Checks run (final code, preview on 8094): `check.py --only benchmark-jobs --no-others` calm 0 problems, `attention` 0
 problems; `contrast.py` the same, 208 and 332 text nodes, 0 under the floor; `keys.py` calm 186 of 186, `attention`
-184 of 184 (the two notes are the Tune page's). Seen at 1366 dark (calm, checked, running, the cancel dialog,
+184 of 184 (the two notes are the Tune page's). The last calm `check.py` run happened while a job queued from the page was still running: it measured the page with the job's row (898 px, 1.17x) and opened and closed its Cancel dialog with Esc (4 dialogs opened), without confirming. Seen at 1366 dark (calm, checked, running, the cancel dialog,
 `attention` with the recovery row and the retry dialog), 400 dark and 1920 light (calm); keyboard: Tab order through
 card 1, Space ticks a target, Esc closes the retry dialog with focus on Cancel first.
 
