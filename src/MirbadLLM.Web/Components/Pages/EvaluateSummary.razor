@@ -453,7 +453,7 @@
 
     /// <summary>
     /// Most urgent first: a job that needs recovery (the attention list, as the top bar and Activity), then the latest job
-    /// of a deployment that failed, ended in part or was interrupted, a model whose latest benchmark failed, and a tuning
+    /// of a deployment that failed, completed in part or was interrupted, a model whose latest benchmark failed, and a tuning
     /// winner not applied.
     /// </summary>
     private IReadOnlyList<Need> NeedsYou { get; set; } = [];
@@ -477,7 +477,7 @@
         foreach (var job in (_jobs ?? []).Where(j => latest.Contains(j.Id) && !recovering.Contains(j.Id.ToString("N"))))
         {
             string word = JobWord(job).Word;
-            string? verb = word switch { "Failed" => "failed", "Partial" => "ended in part", "Interrupted" => "was interrupted", _ => null };
+            string? verb = word switch { "Failed" => "failed", "Partial" => "completed in part", "Interrupted" => "was interrupted", _ => null };
             if (verb is null)
             {
                 continue;
