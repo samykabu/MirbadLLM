@@ -169,6 +169,46 @@ public sealed class ModelTunePageTests : IDisposable
     }
 
     [Fact]
+    public void StartTuning_IsOffWithItsReason_WhileTheModelStarts_AndWhenNoStepIsTicked()
+    {
+        using var h = Create(running: false);
+        ((FakeCluster)h.Ctx.Services.GetRequiredService<IModelRuntime>()).StartingForever(Qwen);
+        var cut = Render(h);
+        cut.WaitForAssertion(() => Assert.Equal("Wait until the model is Ready.", cut.Find("[data-testid=start-tuning-why]").TextContent), TimeSpan.FromSeconds(5));
+
+        cut.ClickAt("[data-testid=tune-parts-tab-plan]");
+        foreach (var box in cut.FindAll("input[data-testid^=step-]").Where(b => b.HasAttribute("checked")).Select(b => b.GetAttribute("data-testid")).ToList())
+        {
+            cut.Find($"input[data-testid={box}]").Change(false);
+        }
+
+        cut.WaitForAssertion(() => Assert.Equal("Choose at least one step.", cut.Find("[data-testid=start-tuning-why]").TextContent), TimeSpan.FromSeconds(5));
+        Assert.Empty(h.Jobs.Running);
+    }
+
+    [Fact]
+    public void ARunUnderAnEarlierGoalName_SaysSo_AndACandidateShowsItsScoreRange_AndNoise()
+    {
+        var measured = Candidate(1, CandidateOutcome.Accepted, Qwen with { MaxNumSeqs = 8 });
+        var noisy = measured with
+        {
+            ScoreMin = 1.002,
+            ScoreMax = 1.031,
+            Result = measured.Result! with { Noise = new NoiseReport(true, ["GPU 22 % busy outside MirbadLLM"], null, new Dictionary<string, int>()) },
+        };
+        using var h = Create(true, Run("run-1", DateTimeOffset.UtcNow.AddHours(-1), TuningRunStatus.Completed, 1, null, Candidate(0, CandidateOutcome.Accepted, Qwen), noisy)
+            with { Goal = TuningGoal.Balanced });
+        var cut = Render(h);
+
+        Assert.Contains("Balanced (an earlier goal name)", cut.Find("[data-testid=tune-run-note]").TextContent, StringComparison.Ordinal);
+        Assert.Equal("1.002–1.031", cut.Find("[data-testid=candidate-range-1]").TextContent);
+        Assert.Contains("Noisy", cut.Find("[data-testid=candidate-1]").TextContent, StringComparison.Ordinal);
+
+        cut.ClickAt("[data-testid=tune-parts-tab-notes]");
+        cut.WaitForAssertion(() => Assert.Contains("GPU 22 % busy outside MirbadLLM", cut.Find("[data-testid=notes-1]").TextContent, StringComparison.Ordinal), TimeSpan.FromSeconds(5));
+    }
+
+    [Fact]
     public async Task StartTuning_AsksFirst_TheDialogRepeatsThePlan_ThenTheRunningCardTakesTheFormsPlace()
     {
         using var h = Create();
