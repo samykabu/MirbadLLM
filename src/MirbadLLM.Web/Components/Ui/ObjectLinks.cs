@@ -63,15 +63,8 @@ public static class ObjectLinks
     /// <summary>The saved runs of one model.</summary>
     public static string SavedRuns(string modelId) => $"benchmark-history/{Escape(modelId)}";
 
-    /// <summary>
-    /// A saved benchmark or tuning run. Today the closest address is the saved runs of the run's model; the run id is
-    /// taken now so that callers do not change when it joins the address (owner decision, phase 4).
-    /// </summary>
-    public static string Run(string modelId, string runId)
-    {
-        ArgumentNullException.ThrowIfNull(runId);
-        return SavedRuns(modelId);
-    }
+    /// <summary>A saved benchmark or tuning run: the saved runs of its model with that run selected (changes.md 5.30, NAV-05).</summary>
+    public static string Run(string modelId, string runId) => $"{SavedRuns(modelId)}?run={Escape(runId)}";
 
     /// <summary>
     /// Where the "paused" notice of a maintenance window leads: the Restore tab for a restore (it has no model), the
