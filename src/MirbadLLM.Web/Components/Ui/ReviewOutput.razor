@@ -4,7 +4,7 @@
    is a sandboxed frame with scripts on and no network (the page's own Content-Security-Policy, no credentials, no
    referrer), closed until the reviewer picks Mobile or Desktop; the page owns that choice, so one control sets it for
    both outputs of a blind comparison. A desktop preview is laid out at 1024 px and scaled to the pane (RV-03). *@
-<Card Span="Span" Title="@Label" Note="@Note" Actions="Actions" Flush="true" BodyClass="c-rv-out" Class="c-rv-outcard" TestId="@TestId">
+<Card Span="Span" Title="@Label" Note="@Note" Actions="Actions" Footer="@(string.IsNullOrEmpty(Facts) ? null : FactsLine)" Flush="true" BodyClass="c-rv-out" Class="c-rv-outcard" TestId="@TestId">
     <ChildContent>
         <Tabs Items="_tabs" @bind-SelectedId="_tab" AriaLabel="@($"Parts of {Label}")" TestId="@($"{Prefix}-tabs")">
             @if (context == $"{Prefix}-preview")
@@ -53,12 +53,6 @@
             }
         </Tabs>
     </ChildContent>
-    <Footer>
-        @if (!string.IsNullOrEmpty(Facts))
-        {
-            <span data-testid="@($"{Prefix}-facts")">@Facts</span>
-        }
-    </Footer>
 </Card>
 
 @code {
@@ -101,6 +95,8 @@
 
     private const string Policy = "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">";
     private string? _html, _htmlName, _previous;
+
+    private RenderFragment FactsLine => @<span data-testid="@($"{Prefix}-facts")">@Facts</span>;
     private Image[] _images = [];
     private IReadOnlyList<TabItem> _tabs = [];
     private string _tab = "";

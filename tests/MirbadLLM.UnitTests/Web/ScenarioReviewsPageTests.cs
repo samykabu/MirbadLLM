@@ -259,6 +259,7 @@ public sealed class ScenarioReviewsPageTests : IDisposable
         Assert.Contains("Beta 4B", outcome, StringComparison.Ordinal);
         Assert.Contains($"Output A was {page.Find("[data-testid=review-output-a] .c-note").TextContent},", outcome, StringComparison.Ordinal);
         Assert.Empty(page.FindAll("[data-testid^=review-vote]"));
+        ctx.JSInterop.VerifyFocusAsyncInvoke(); // the pressed button is gone: focus goes to the bar, where Next comparison is
         Assert.Equal(1, Ballots());
         var summaries = new[] { await _store.SummarizeReviewsAsync(a, a.Trials[0], TestContext.Current.CancellationToken), await _store.SummarizeReviewsAsync(b, b.Trials[0], TestContext.Current.CancellationToken) };
         Assert.Equal(1, summaries.Sum(s => s.Wins));

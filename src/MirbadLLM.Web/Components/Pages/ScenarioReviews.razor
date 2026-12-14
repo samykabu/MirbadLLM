@@ -134,6 +134,18 @@
     private Outcome? _outcome;
     private ReviewOutput.PreviewSize _preview;
 
+    // The control a keyboard user pressed can leave the page (a row that becomes the open one, the vote buttons that
+    // give way to Next comparison); focus then goes to what took its place rather than to the top of the page.
+    private ElementReference _openGroup, _shownOutput, _bar;
+    private string? _focus;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        var target = _focus switch { "group" => _openGroup, "output" => _shownOutput, "bar" => _bar, _ => default };
+        _focus = null;
+        if (target.Context is not null) await target.FocusAsync();
+    }
+
     private IReadOnlyList<IGrouping<string, Entry>> Groups => [.. (_entries ?? []).GroupBy(e => e.Group)];
 
     private IEnumerable<Entry> Group => (_entries ?? []).Where(e => e.Group == _group);
@@ -241,8 +253,21 @@
         Reset();
     }
 
+    private void PickOutput(Entry entry)
+    {
+        Show(entry);
+        _focus = "output";
+    }
+
+    private void Next()
+    {
+        Blind();
+        _focus = "bar";
+    }
+
     private void ChooseGroup(string key)
     {
+        _focus = "group";
         _group = key;
         if (_blind && Models(key) >= 2) Blind();
         else Show(Group.First());
@@ -318,6 +343,7 @@
         {
             await Store.RecordReviewAsync(a.Run, a.Trial, _name, [], "", false, b.Run, choice);
             _revealed = true;
+            _focus = "bar";
             _outcome = Outcome.Ok($"Preference saved: {Word(choice)}. Output A was {a.Model}, Output B was {b.Model}.");
         }
         catch (ArgumentException)
@@ -396,7 +422,7 @@
                                 <td>
                                     @if (open)
                                     {
-                                        <b>@first.Run.Scenario.Title</b>
+                                        <b tabindex="-1" @ref="_openGroup">@first.Run.Scenario.Title</b>
                                     }
                                     else
                                     {
@@ -431,11 +457,11 @@
                                         <td>
                                             @if (on)
                                             {
-                                                <b>@entry.Model</b>
+                                                <b tabindex="-1" @ref="_shownOutput">@entry.Model</b>
                                             }
                                             else
                                             {
-                                                <button class="c-btn c-btn--sm c-btn--ghost" type="button" @onclick="() => Show(entry)">@entry.Model</button>
+                                                <button class="c-btn c-btn--sm c-btn--ghost" type="button" @onclick="() => PickOutput(entry)">@entry.Model</button>
                                             }
                                             <span class="c-sub">@UiFormat.ShortDate(entry.Run.StartedAt)@(on ? " · shown" : "")</span>
                                         </td>
@@ -562,14 +588,14 @@
                           PreviewChanged="size => _preview = size" TestId="review-output-b" />
         </GridRow>
         <Card Span="0" Title="Blind preference" Note="the models are named after you choose" Class="c-rv-bar" TestId="review-blind-bar">
-            <div class="c-row c-row--wrap">
+            <div class="c-row c-row--wrap" tabindex="-1" @ref="_bar">
                 <label class="c-row" for="rv-name-b"><span class="c-small c-muted">Reviewer name</span>
                     <input class="@(_nameMissing ? "c-input c-rv-who c-is-invalid" : "c-input c-rv-who")" id="rv-name-b" maxlength="80" autocomplete="off"
                            @bind="_name" @bind:event="oninput" aria-invalid="@(_nameMissing ? "true" : null)" data-testid="review-name" />
                 </label>
                 @if (_revealed)
                 {
-                    <ActionButton Small="true" Kind="ButtonKind.Primary" OnClick="Blind" TestId="review-next">Next comparison</ActionButton>
+                    <ActionButton Small="true" Kind="ButtonKind.Primary" OnClick="Next" TestId="review-next">Next comparison</ActionButton>
                 }
                 else
                 {
