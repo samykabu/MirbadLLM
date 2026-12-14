@@ -4,7 +4,7 @@ Branch `redesign/c-phase4`, cut from `redesign/option-c` at 5ef467a, pull reques
 `BUILD-PHASE0.md` to `BUILD-PHASE3.md` first; this phase follows their style decision, uses their parts and sits inside
 phase 1's frame.
 
-Status: wave 1 starting. Section 1 is kept current by the lead.
+Status: wave 1 running (demo, saved, publishing). Section 1 is kept current by the lead.
 
 ## 1. Plan and where it stands
 
@@ -37,10 +37,10 @@ in the job pages wave 2 does not touch.
 
 | Package | Wave | Port | State | Owner of | Notes |
 |---|---|---|---|---|---|
-| Spine | 0 | — | done (this commit) | this file, `tools/ui-check/*`, `wwwroot/c.css`, `wwwroot/js/shell.js`, `Layout/*`, the shared parts of `Components/Ui/` (BUILD-PHASE0 section 2), `Ui/ObjectLinks.cs` (`Run` now carries `?run=`), `phase4/coverage.md` | this file |
-| demo | 1 | 8092 | not started | `deploy/demo/*`, `deploy/Dockerfile` (demo stage only, if needed), `tools/ui-check/preview.sh` and `.ps1`, `tools/ui-check/README.md` (its demo part), `tests/.../Deploy/DeployArtifactsTests*.cs` (demo tests) | `phase4/demo.md` |
-| saved | 1 | 8093 | not started | `Pages/SavedRuns.razor` and `.css`, the delete of a saved run in `Orchestration/Benchmarking/BenchmarkStore.cs` (and an admin endpoint only if other saved-run actions have one), `Ui/AlmanacSubmit.razor`, `Ui/AlmanacWithdrawal.razor` (their option C form on Saved runs), `Ui/BenchmarkResultView.razor` only as Saved runs needs it, the shared publication words (`Ui/PublicationWords.cs`, new), their tests | `phase4/saved.md` |
-| publishing | 1 | 8094 | not started | `Pages/AlmanacSettings.razor` and `.css`, `Orchestration/Benchmarking/AlmanacPublisher.cs` (Unpair, Pair again), `PublicationLedger.cs` and `Web/.../PublicationLedgerUi*` (reading the list), their tests | `phase4/publishing.md` |
+| Spine | 0 | — | done (this commit) | this file, `tools/ui-check/*`, `wwwroot/c.css`, `wwwroot/js/shell.js`, `Layout/*`, the shared parts of `Components/Ui/` (BUILD-PHASE0 section 2), `Ui/ObjectLinks.cs` (`Run` now carries `?run=`), `Ui/PublicationWords.cs` (new, the publication vocabulary), `phase4/coverage.md` | this file |
+| demo | 1 | 8092 | running | `deploy/demo/*`, `deploy/Dockerfile` (demo stage only, if needed), `tools/ui-check/preview.sh` and `.ps1`, `tools/ui-check/README.md` (its demo part), `tests/.../Deploy/DeployArtifactsTests*.cs` (demo tests) | `phase4/demo.md` |
+| saved | 1 | 8093 | running | `Pages/SavedRuns.razor` and `.css`, the delete of a saved run in `Orchestration/Benchmarking/BenchmarkStore.cs` (and an admin endpoint only if other saved-run actions have one), `Ui/AlmanacSubmit.razor`, `Ui/AlmanacWithdrawal.razor` (their option C form on Saved runs), `Ui/BenchmarkResultView.razor` only as Saved runs needs it, their tests | `phase4/saved.md` |
+| publishing | 1 | 8094 | running | `Pages/AlmanacSettings.razor` and `.css`, `Orchestration/Benchmarking/AlmanacPublisher.cs` (Unpair, Pair again), `PublicationLedger.cs` and `Web/.../PublicationLedgerUi*` (reading the list), their tests | `phase4/publishing.md` |
 | library | 2 | 8092 | not started | `Pages/BenchmarkLibrary.razor` and `.css`, its tests | `phase4/library.md` |
 | scenarios | 2 | 8093 | not started | `Pages/Scenarios.razor` and `.css`, `Ui/ScenarioRubric.razor`, the parts only it uses, their tests | `phase4/scenarios.md` |
 | reviews | 2 | 8094 | not started | `Pages/ScenarioReviews.razor` and `.css`, `Ui/ReviewOutput.razor`, `Ui/TrialReviewSummary.razor` (only as Reviews needs it; the job page uses it too), their tests | `phase4/reviews.md` |
@@ -66,10 +66,11 @@ addresses, demo states).
    lead before wave 1; every caller already uses it). Saved runs selects that run on arrival, whether it is a
    benchmark or a tuning run, and says so plainly when the id names no run of the model (removed, or deleted). A tab
    of the selected run is `#<tab>` (`#result`, `#publish`), as BUILD-PHASE2 section 1's hook opens it.
-2. **The publication words (saved).** One helper, `Ui/PublicationWords.cs`, gives the word and tone of a publication
-   state: Published, Not published here, Withdrawn, Checking, Not checked (Model Almanac did not answer), and a dash
-   (no publisher credential), with the one line that says why for the last two. Saved runs, the Results library,
-   Publishing and the job pages use it. The saved package writes its exact API in `phase4/saved.md` section 2.
+2. **The publication words (spine).** One helper, `Ui/PublicationWords.cs`: `PublicationWords.Of(PublicationState)`
+   gives the `StateWord` (word, tone, icon) of Checking, Published, Not published here, Withdrawn, Not checked (Model
+   Almanac did not answer) and a dash (no publisher credential); `PublicationWords.Reason(state)` the one line that
+   says why for the last two. Saved runs, the Results library, Publishing and the job pages use it with
+   `<StateBadge Text=… Tone=… Icon=…>`. A package that needs a change to it lists the change in its notes.
 3. **Delete (saved).** `BenchmarkStore` deletes one saved benchmark or tuning run of a model. The confirmation names
    the run, says that its trials and figures go with it, and, when the ledger holds a publication for it, says that
    the publication stays on Model Almanac (withdraw it first to take it down) and that Publishing keeps its record.
