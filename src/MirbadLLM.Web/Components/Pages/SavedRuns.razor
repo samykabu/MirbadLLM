@@ -1,251 +1,949 @@
 @page "/benchmark-history"
 @page "/benchmark-history/{ModelId}"
 @rendermode InteractiveServer
+@attribute [RebuiltPage]
+@using System.Globalization
+@using Microsoft.AspNetCore.Components.Authorization
 @using MirbadLLM.Orchestration.Benchmarking
 @inject BenchmarkStore Store
 @inject IModelRegistry Registry
 @inject AlmanacPublisher Publisher
+@inject NavigationManager Nav
 @inject IServiceProvider Services
 
 <PageTitle>Saved runs · MirbadLLM</PageTitle>
 
-<PageHeader Title="Saved runs" BackHref="models" BackLabel="Models">
-    <Subtitle>Inspect benchmark and tuning results saved on this instance, including history for removed models.</Subtitle>
-</PageHeader>
-<p><a href="almanac-publisher">Publisher settings</a></p>
-
-@if (_error is not null)
-{
-    <p role="alert">@_error</p>
-}
-else if (_ids is null)
-{
-    <p role="status">Loading saved runs…</p>
-}
-else if (_ids.Count == 0)
-{
-    <EmptyState Title="No saved runs yet">
-        <ChildContent><p>Run a benchmark or tune a model to start its history.</p></ChildContent>
-    </EmptyState>
-}
-else
-{
-    <section class="panel bench-panel saved-runs-panel">
-        <h2>Models with saved runs</h2>
-        <ul>
-            @foreach (string id in _ids)
+@* Saved runs (option C, screen "saved-runs"; changes.md 5.24 to 5.31). The bare address lists the models that have
+   saved runs (5.29). A model's address shows its benchmark and tuning runs as one table with the selected run beside it
+   (5.24); ?run=<id> selects that run on arrival and a row's link puts its id in the address (5.30, NAV-05). The run's
+   tabs are Result, Checks (a benchmark with figures) and Publish (5.25), opened by #result, #checks and #publish.
+   Publish and Withdraw ask first (5.27); Delete… asks first, names the run and what goes with it, and says what stays
+   on Model Almanac and in Publishing (owner decision, overriding 5.31). Nothing is published, withdrawn, checked or
+   deleted on load. *@
+<CPage TestId="saved-runs">
+    <PageHeader Title="Saved runs">
+        <Stamp>
+            @if (_models is { Count: > 0 } stamped)
             {
-                <li><a href="@ObjectLinks.SavedRuns(id)" aria-current="@(id == ModelId ? "page" : null)">@id</a> · @(_registered.Contains(id) ? "Registered" : "Archived")</li>
+                <span>@Count(stamped.Count, "model") · @Count(stamped.Sum(m => m.Runs.Count), "benchmark and tuning run")</span>
             }
-        </ul>
-    </section>
+        </Stamp>
+    </PageHeader>
 
-    @if (ModelId is not null)
+    @if (_error is not null)
     {
-        <section class="panel bench-panel saved-runs-panel">
-            <h2>@ModelId</h2>
-            <label>Catalog family override (optional) <input class="form-control" maxlength="120" placeholder="Gemma 3 12B" @bind="_family" @bind:after="ResetPreview" /></label>
-            @if (_benchmarks.Count == 0 && _tuning.Count == 0)
-            {
-                <p>No readable runs for this model.</p>
-            }
-            @foreach (var run in _benchmarks)
-            {
-                <details @key="run">
-                    <summary>Benchmark · @UiFormat.RunTime(run.StartedAt) · @run.Settings.ServedName · @(run.Cancelled ? "Cancelled" : run.Result is null ? "Failed" : "Completed")</summary>
-                    <p>@SettingChanges.Summary(run.Settings)</p>
-                    @if (run.Error is not null)
-                    {
-                        <p>@run.Error</p>
-                    }
-                    @if (run.Result is { } result)
-                    {
-                        <BenchmarkResultView Result="result" TestId="@($"history-benchmark-{run.Id}")" />
-                        @if (!run.Cancelled && run.Error is null)
-                        {
-                            var offered = BenchmarkEvidenceOptions.Available(run);
-                            if (offered.Any)
-                            {
-                                <fieldset class="evidence-optin" data-testid="@($"evidence-{run.Id}")">
-                                    <legend>Optional public evidence (off unless you tick it)</legend>
-                                    @if (offered.Protocol)
-                                    {
-                                        <label><input type="checkbox" checked="@EvidenceFor(run).Protocol" @onchange="e => SetEvidence(run, EvidenceFor(run) with { Protocol = e.Value is true })" /> Measurement protocol: levels, repetitions, output control, sampler and clock</label>
-                                    }
-                                    @if (offered.PrefillSweep)
-                                    {
-                                        <label><input type="checkbox" checked="@EvidenceFor(run).PrefillSweep" @onchange="e => SetEvidence(run, EvidenceFor(run) with { PrefillSweep = e.Value is true })" /> Cold/warm prefill sweep timings and prompt sizes</label>
-                                    }
-                                    @if (offered.Coverage)
-                                    {
-                                        <label><input type="checkbox" checked="@EvidenceFor(run).Coverage" @onchange="e => SetEvidence(run, EvidenceFor(run) with { Coverage = e.Value is true })" /> Coverage counts: planned and completed batches, failed requests, finish reasons</label>
-                                    }
-                                </fieldset>
-                            }
-                            <button class="btn btn-outline-secondary" data-testid="@($"preview-{run.Id}")" @onclick="() => Preview(run)">Preview export</button>
-                            @if (_previewRun == run && _json is not null)
-                            {
-                                <div class="snapshot-export">
-                                    <p>Review the snapshot below. Publishing makes these fields visible to anyone on Model Almanac.</p>
-                                    <pre tabindex="0" aria-label="Benchmark snapshot JSON"><code>@_json</code></pre>
-                                    @if (_configured) { <p>Destination: <strong>@Publisher.Destination</strong></p> }
-                                    <div class="snapshot-actions">
-                                        <a class="btn btn-outline-secondary" download="benchmark-snapshot.json"
-                                           href="@($"data:application/json;charset=utf-8,{Uri.EscapeDataString(_json)}")">Download JSON</a>
-                                        @if (_publicLink is not null)
-                                        {
-                                            <p role="status">Published. <a href="@_publicLink">Open public benchmark</a></p>
-                                        }
-                                        else if (_configured)
-                                        {
-                                            <button class="btn btn-primary" data-testid="publish-almanac" disabled="@_publishing"
-                                                    @onclick="() => PublishAsync(run)">@(_publishing ? "Publishing…" : "Publish to Model Almanac")</button>
-                                        }
-                                        @if (_configured) { <AlmanacWithdrawal Source="@($"benchmark\n{run.ModelId}\n{run.Id}")" /> }
-                                    </div>
-                                    @if (!_configured) { <p>To publish, configure a Model Almanac publisher token on this instance.</p> }
-                                    @if (_publishError is not null)
-                                    {
-                                        <p role="alert">@_publishError</p>
-                                    }
-                                </div>
-                            }
-                        }
-                    }
-                </details>
-            }
-            @foreach (var run in _tuning)
-            {
-                <details @key="run">
-                    <summary>Tuning · @UiFormat.RunTime(run.StartedAt) · @run.Baseline.ServedName · @run.Status</summary>
-                    <p>@run.Goal · @SettingChanges.Summary(run.Baseline)</p>
-                    @if (run.Error is not null)
-                    {
-                        <p>@run.Error</p>
-                    }
-                    <ul>
-                        @foreach (var candidate in run.Candidates)
-                        {
-                            <li>@candidate.Label · @candidate.Outcome @(run.WinnerIndex == candidate.Index ? "· Winner" : "")</li>
-                        }
-                    </ul>
-                    @if (run.Status == TuningRunStatus.Completed)
-                    {
-                        <AlmanacSubmit Source="@($"tuning/{run.ModelId}/{run.Id}")" Json="@BenchmarkPublicationPreview.WithFamily(BenchmarkPublicationPreview.CreateJson(run), _family)" />
-                    }
-                </details>
-            }
-        </section>
+        <GridRow Fill="true">
+            <Card Span="12" Title="Saved runs" TestId="saved-runs-error">
+                <Callout Tone="Tone.Failed" Title="Saved history could not be read" Announce="true">
+                    <ChildContent>@_error Check that the MirbadLLM service account can read the data folder, then read again. Nothing was changed.</ChildContent>
+                    <Actions>
+                        <ActionButton Small="true" Icon="refresh" OnClick="ReloadAsync" TestId="saved-runs-reload">Read again</ActionButton>
+                        <ActionButton Small="true" Href="services">Services</ActionButton>
+                    </Actions>
+                </Callout>
+            </Card>
+        </GridRow>
     }
-}
+    else if (_models is null)
+    {
+        <GridRow Fill="true">
+            <Card Span="12" Title="Runs" Busy="true" TestId="saved-runs-loading">
+                <Region Status="RegionStatus.Loading" LoadingLabel="Loading saved runs…" />
+            </Card>
+        </GridRow>
+    }
+    else if (_models.Count == 0)
+    {
+        <GridRow Fill="true">
+            <Card Span="12" Title="Models" TestId="saved-runs-empty">
+                <EmptyState Title="No saved runs yet" Icon="gauge">
+                    <ChildContent>Run a benchmark or tune a model to start its history. A model's Benchmark and Tune pages are under Models.</ChildContent>
+                    <Actions>
+                        <ActionButton Small="true" Kind="ButtonKind.Primary" Href="models">Pick a model</ActionButton>
+                        <ActionButton Small="true" Href="benchmarks">Results library</ActionButton>
+                    </Actions>
+                </EmptyState>
+            </Card>
+        </GridRow>
+    }
+    else if (ModelId is null)
+    {
+        @ModelsTable
+    }
+    else if (Current is null)
+    {
+        <GridRow Fill="true">
+            <Card Span="12" Title="Runs" Note="@($"of {ModelId}")" TestId="saved-runs-none">
+                <EmptyState Title="@($"No saved runs of {ModelId}")" Icon="gauge">
+                    <ChildContent>@(_registered.ContainsKey(ModelId) ? "Run a benchmark or tune this model to start its history." : "No model of that name is registered, and no saved run carries it.")</ChildContent>
+                    <Actions>
+                        @if (_registered.ContainsKey(ModelId))
+                        {
+                            <ActionButton Small="true" Kind="ButtonKind.Primary" Icon="gauge" Href="@ObjectLinks.ModelBenchmark(ModelId)">Benchmark this model</ActionButton>
+                            <ActionButton Small="true" Icon="sliders" Href="@ObjectLinks.ModelTune(ModelId)">Tune it</ActionButton>
+                        }
+                        <ActionButton Small="true" Href="benchmark-history">Pick another model</ActionButton>
+                    </Actions>
+                </EmptyState>
+            </Card>
+        </GridRow>
+    }
+    else if (Current.Runs.Count == 0)
+    {
+        <GridRow Fill="true">
+            <Card Span="12" Title="Runs" Note="@($"of {Current.Name}")" TestId="saved-runs-unreadable">
+                <Callout Tone="Tone.Busy" Icon="warning" Title="@($"No readable runs for {Current.Name}")">
+                    <ChildContent>Saved history exists for this model and none of its runs could be read. Nothing was changed. A new benchmark of this model adds a readable run.</ChildContent>
+                    <Actions>
+                        @if (Current.Registered)
+                        {
+                            <ActionButton Small="true" Icon="gauge" Href="@ObjectLinks.ModelBenchmark(Current.Id)">Benchmark this model</ActionButton>
+                        }
+                        <ActionButton Small="true" Href="benchmark-history">Pick another model</ActionButton>
+                    </Actions>
+                </Callout>
+            </Card>
+        </GridRow>
+    }
+    else
+    {
+        <GridRow Fill="true">
+            @RunsCard(Current)
+            @if (_selected is { } run)
+            {
+                @Detail(Current, run)
+            }
+            else
+            {
+                <Card Span="6" Title="Run" TestId="run-missing">
+                    <Callout Tone="Tone.Busy" Icon="warning" Title="@($"There is no saved run {_missing} of {Current.Name}")">
+                        <ChildContent>It may have been deleted, or the link is wrong. Nothing is selected in its place: pick a run in the table.</ChildContent>
+                    </Callout>
+                </Card>
+            }
+        </GridRow>
+    }
+
+    <ConfirmDialog @bind-Open="_askDelete" Destructive="true" Wide="true" Title="@($"Delete the {_deleting?.Kind.ToLowerInvariant()} run of {RunTime(_deleting)}?")"
+                   ConfirmLabel="Delete run" CancelLabel="Keep it" Action="DeleteAsync" TestId="run-delete-dialog">
+        @if (_deleting is { } doomed && Current is { } owner)
+        {
+            <p>
+                The saved @doomed.Kind.ToLowerInvariant() run of <b>@ServedName(doomed, owner)</b> from <b class="c-num">@RunTime(doomed)</b> is deleted from this
+                installation. This cannot be undone.
+            </p>
+            <KeyValues>
+                <KeyValue Label="Goes with it" TestId="run-delete-goes">
+                    @(doomed.Tuning
+                        ? $"its baseline and its {Count(doomed.Tune!.Candidates.Count, "candidate")} with their figures and scores, and the record of the settings each one ran with"
+                        : "its figures, its checks and answers, and the record of the settings it measured")
+                </KeyValue>
+                <KeyValue Label="Stays">the model, its other runs, and scenario jobs</KeyValue>
+            </KeyValues>
+            @if (!_ledgerRead)
+            {
+                <Callout Tone="Tone.Busy" Icon="warning" Title="Whether this run is published could not be read" TestId="run-delete-ledger-unread">
+                    The publication record of this installation could not be read. If the run was published, the publication stays on Model Almanac; withdraw it first to take it down.
+                </Callout>
+            }
+            else if (_ledger.GetValueOrDefault(doomed.Source) is { } record)
+            {
+                @if (record.Active)
+                {
+                    <Callout Tone="Tone.Busy" Icon="upload" Title="This run is published on Model Almanac" TestId="run-delete-published">
+                        The publication of @record.RecordedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) stays on Model Almanac: deleting
+                        the run here does not take it down. Withdraw it first on the Publish tab to take it down. Publishing keeps its record of the publication,
+                        which then points at a run that is gone.
+                    </Callout>
+                }
+                else
+                {
+                    <Callout Tone="Tone.Idle" Icon="archive" Title="This run was published and then withdrawn" TestId="run-delete-withdrawn">
+                        Nothing of it is public. Publishing keeps its record of the withdrawn publication, which then points at a run that is gone.
+                    </Callout>
+                }
+            }
+        }
+    </ConfirmDialog>
+</CPage>
 
 @code {
     [Parameter] public string? ModelId { get; set; }
 
-    private IReadOnlyList<string>? _ids;
-    private HashSet<string> _registered = new(StringComparer.Ordinal);
-    private IReadOnlyList<BenchmarkRun> _benchmarks = [];
-    private IReadOnlyList<TuningRun> _tuning = [];
-    private string? _error;
-    private BenchmarkRun? _previewRun;
-    private string? _json;
-    private bool _publishing, _configured;
-    private Uri? _publicLink;
-    private string? _publishError;
+    /// <summary>The run selected on arrival (changes.md 5.30): <c>ObjectLinks.Run(model, run)</c>.</summary>
+    [SupplyParameterFromQuery(Name = "run")] public string? RunId { get; set; }
 
-    private string? _family;
-    private void ResetPreview() { _previewRun = null; _json = null; _publicLink = null; }
+    [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
 
-    private void Preview(BenchmarkRun run)
+    /// <summary>One saved run of either kind, as the table and the selected run read it.</summary>
+    private sealed record Row(string ModelId, string Id, DateTimeOffset StartedAt, BenchmarkRun? Bench, TuningRun? Tune)
     {
-        _publicLink = null;
-        _publishError = null;
-        var offered = BenchmarkEvidenceOptions.Available(run);
-        var picked = EvidenceFor(run);
-        var chosen = new BenchmarkEvidenceOptions(picked.Protocol && offered.Protocol, picked.PrefillSweep && offered.PrefillSweep, picked.Coverage && offered.Coverage);
-        _json = BenchmarkPublicationPreview.WithFamily(BenchmarkPublicationPreview.CreateJson(run, chosen), _family);
-        _previewRun = run;
+        public bool Tuning => Tune is not null;
+
+        public string Kind => Tuning ? "Tuning" : "Benchmark";
+
+        public string Name => $"{Kind} · {UiFormat.RunTime(StartedAt)}";
+
+        /// <summary>The publication source the publisher and the ledger use for this run (unchanged from before option C).</summary>
+        public string Source => Tuning ? $"tuning/{ModelId}/{Id}" : $"benchmark\n{ModelId}\n{Id}";
+
+        /// <summary>A run can be published when it completed with a result (the rule of the page before option C).</summary>
+        public bool Publishable => Tune is { Status: TuningRunStatus.Completed } || Bench is { Result: not null, Cancelled: false, Error: null };
+
+        public string State => Tune?.Status.ToString() ?? (Bench!.Cancelled ? "Cancelled" : Bench.Result is null ? "Failed" : "Completed");
+
+        public Tone StateTone => State switch { "Completed" => Tone.Ready, "Failed" => Tone.Failed, _ => Tone.Idle };
     }
 
-    /// <summary>Opt-ins per run: a choice made for one run never carries over to another.</summary>
+    private sealed record ModelRuns(string Id, IReadOnlyList<Row> Runs, bool Registered, string Name);
+
+    private IReadOnlyList<ModelRuns>? _models;
+    private Dictionary<string, ModelDefinition> _registered = new(StringComparer.Ordinal);
+    private Dictionary<string, PublicationRecord> _ledger = new(StringComparer.Ordinal);
+    private bool _ledgerRead;
+    private bool _configured;
+    private string? _error;
+    private string? _loadedFor;
+    private Row? _selected;
+    private string? _missing;
+    private string? _selectedFor;
+    private string _tab = "result";
+    private string? _hashRead;
+    private string _kind = "all";
+    private int _page = 1;
+    private int? _size;
+    private int _candPage = 1;
+    private int? _candSize;
+    private string? _family;
+    private string? _deletedId;
+    private bool _askDelete;
+    private Row? _deleting;
+
+    /// <summary>Opt-ins per run: a tick made for one run never carries over to another (missed.md 27).</summary>
     private readonly Dictionary<string, BenchmarkEvidenceOptions> _evidence = new(StringComparer.Ordinal);
 
-    private BenchmarkEvidenceOptions EvidenceFor(BenchmarkRun run) => _evidence.GetValueOrDefault($"{run.ModelId}/{run.Id}", BenchmarkEvidenceOptions.None);
+    private static readonly IReadOnlyList<int> PageSizes = [8, 16, 50];
 
-    /// <summary>A changed choice rebuilds an open preview, so what is published is always what was last shown.</summary>
-    private void SetEvidence(BenchmarkRun run, BenchmarkEvidenceOptions evidence)
-    {
-        _evidence[$"{run.ModelId}/{run.Id}"] = evidence;
-        if (_previewRun == run) Preview(run);
-        else ResetPreview();
-    }
+    private ModelRuns? Current => ModelId is null ? null : _models?.FirstOrDefault(m => m.Id == ModelId);
 
-    private async Task PublishAsync(BenchmarkRun run)
+    private IReadOnlyList<Row> Shown(ModelRuns model) => _kind switch
     {
-        if (_publishing || _previewRun != run || _json is null)
-        {
-            return;
-        }
-        _publishing = true;
-        _publishError = null;
-        try
-        {
-            string source = $"benchmark\n{run.ModelId}\n{run.Id}";
-            var receipt = await Publisher.PublishWithReceiptAsync(source, _json, null);
-            await PublicationLedgerUi.RecordAsync(Services, source, receipt.Id);
-            if (_previewRun == run)
-            {
-                _publicLink = receipt.Link;
-            }
-        }
-        catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException or OperationCanceledException or InvalidOperationException)
-        {
-            if (_previewRun == run)
-            {
-                _publishError = ex is HttpRequestException { StatusCode: not null } ? ex.Message :
-                    "Publication was not confirmed. Check the portal connection and retry.";
-            }
-        }
-        finally
-        {
-            _publishing = false;
-        }
-    }
+        "benchmark" => [.. model.Runs.Where(r => !r.Tuning)],
+        "tuning" => [.. model.Runs.Where(r => r.Tuning)],
+        _ => model.Runs,
+    };
 
     protected override async Task OnParametersSetAsync()
     {
-        string? requested = ModelId;
-        _family = null;
-        _ids = null;
+        if (_models is null || _loadedFor != ModelId)
+        {
+            if (_loadedFor != ModelId)
+            {
+                _family = null;
+                _kind = "all";
+            }
+
+            await LoadAsync();
+        }
+
+        Select();
+    }
+
+    private async Task ReloadAsync()
+    {
+        _models = null;
         _error = null;
-        _previewRun = null;
-        _json = null;
+        await LoadAsync();
+        Select();
+    }
+
+    private async Task LoadAsync()
+    {
+        string? requested = ModelId;
         try
         {
             _configured = await Publisher.IsConfiguredAsync();
-            var ids = Store.ListHistoryModelIds();
-            var registered = await Registry.ListAsync();
-            IReadOnlyList<BenchmarkRun> benchmarks = [];
-            IReadOnlyList<TuningRun> tuning = [];
-            if (requested is not null && ids.Contains(requested, StringComparer.Ordinal))
+            var registered = (await Registry.ListAsync()).ToDictionary(m => m.Id, StringComparer.Ordinal);
+            var models = new List<ModelRuns>();
+            foreach (string id in Store.ListHistoryModelIds())
             {
-                benchmarks = await Store.ListBenchmarksAsync(requested);
-                tuning = await Store.ListTuningAsync(requested);
+                var rows = (await Store.ListBenchmarksAsync(id)).Select(b => new Row(id, b.Id, b.StartedAt, b, null))
+                    .Concat((await Store.ListTuningAsync(id)).Select(t => new Row(id, t.Id, t.StartedAt, null, t)))
+                    .OrderByDescending(r => r.StartedAt).ToList();
+                var model = registered.GetValueOrDefault(id);
+                models.Add(new ModelRuns(id, rows, model is not null, model?.ServedName ?? id));
             }
+
+            await ReadLedgerAsync();
             if (requested == ModelId)
             {
-                _registered = registered.Select(m => m.Id).ToHashSet(StringComparer.Ordinal);
-                _benchmarks = benchmarks;
-                _tuning = tuning;
-                _ids = ids;
+                _registered = registered;
+                _models = models;
+                _error = null;
+                _loadedFor = requested;
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             if (requested == ModelId)
             {
-                _error = "Saved history could not be read. Check access to the data folder and reload this page.";
+                _error = ex is UnauthorizedAccessException ? "The master was refused access to its data folder." : "The master could not read its data folder.";
             }
         }
+    }
+
+    /// <summary>What the local ledger says this installation published (one read); a page without it says no row is published.</summary>
+    private async Task ReadLedgerAsync()
+    {
+        try
+        {
+            var ledger = new Dictionary<string, PublicationRecord>(StringComparer.Ordinal);
+            foreach (var record in await Store.PublicationsAsync())
+            {
+                ledger[record.Source] = record;
+            }
+
+            _ledger = ledger;
+            _ledgerRead = true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _ledger = new(StringComparer.Ordinal);
+            _ledgerRead = false;
+        }
+    }
+
+    /// <summary>The run the address names (none, with a plain sentence, when it names no run of this model), else the newest.</summary>
+    private void Select()
+    {
+        var runs = Current?.Runs ?? [];
+        _missing = null;
+        // Until the address drops a run just deleted here, it is not "missing": the newest run takes its place.
+        string? runId = RunId == _deletedId ? null : RunId;
+        var selected = runId is { Length: > 0 } wanted ? runs.FirstOrDefault(r => r.Id == wanted) : runs.FirstOrDefault();
+        if (runId is { Length: > 0 } && selected is null)
+        {
+            _missing = runId;
+        }
+
+        string? key = selected is null ? null : $"{selected.ModelId}/{selected.Tuning}/{selected.Id}";
+        if (key != _selectedFor)
+        {
+            _selectedFor = key;
+            _tab = "result";
+            _candPage = 1;
+            if (selected is not null && Current is { } model)
+            {
+                var shown = Shown(model);
+                if (!shown.Contains(selected))
+                {
+                    _kind = "all";
+                    shown = model.Runs;
+                }
+
+                int size = _size is > 0 ? _size.Value : _size == 0 ? int.MaxValue : PageSizes[0];
+                _page = shown.ToList().IndexOf(selected) / size + 1;
+            }
+        }
+
+        _selected = selected;
+        string hash = new Uri(Nav.Uri).Fragment.TrimStart('#');
+        if (hash.Length > 0 && Nav.Uri != _hashRead && selected is not null && TabsOf(selected).Any(t => t.Id == hash))
+        {
+            _hashRead = Nav.Uri;
+            _tab = hash;
+        }
+    }
+
+    private static IReadOnlyList<TabItem> TabsOf(Row run) => run.Bench?.Result is not null
+        ? [new("result", "Result"), new("checks", "Checks"), new("publish", "Publish")]
+        : [new("result", "Result"), new("publish", "Publish")];
+
+    private PublicationState? StateOf(Row run) =>
+        !run.Publishable ? null
+        : !_configured ? PublicationState.NoCredential
+        : _ledger.GetValueOrDefault(run.Source) is { } record ? (record.Active ? PublicationState.Published : PublicationState.Withdrawn)
+        : PublicationState.NotPublishedHere;
+
+    private static string Count(int n, string noun) => $"{n.ToString("N0", CultureInfo.InvariantCulture)} {noun}{(n == 1 ? "" : "s")}";
+
+    private static string RunTime(Row? run) => run is null ? "" : UiFormat.RunTime(run.StartedAt);
+
+    private static string ServedName(Row run, ModelRuns model) => run.Bench?.Settings.ServedName ?? run.Tune?.Baseline.ServedName ?? model.Name;
+
+    private static string WorkloadOf(BenchmarkRun run) =>
+        (run.Result?.Preset ?? run.Preset) is { } preset && WorkloadProfiles.IsPreset(preset)
+            ? WorkloadProfiles.For(preset).Name
+            : run.Result?.Embeddings is not null || run.Result?.Reranking is not null ? "fixed suite" : "Classic suite";
+
+    private static string Noise(BenchmarkResult result) => result.Noise.Verdict switch
+    {
+        BenchmarkNoise.Noisy => "Noisy",
+        BenchmarkNoise.Unknown => "Noise unknown",
+        _ => "Quiet",
+    };
+
+    private string SnapshotJson(Row run)
+    {
+        if (run.Tune is { } tune)
+        {
+            return BenchmarkPublicationPreview.WithFamily(BenchmarkPublicationPreview.CreateJson(tune), _family);
+        }
+
+        var offered = BenchmarkEvidenceOptions.Available(run.Bench!);
+        var picked = _evidence.GetValueOrDefault(run.Source, BenchmarkEvidenceOptions.None);
+        var chosen = new BenchmarkEvidenceOptions(picked.Protocol && offered.Protocol, picked.PrefillSweep && offered.PrefillSweep, picked.Coverage && offered.Coverage);
+        return BenchmarkPublicationPreview.WithFamily(BenchmarkPublicationPreview.CreateJson(run.Bench!, chosen), _family);
+    }
+
+    private void SetEvidence(Row run, Func<BenchmarkEvidenceOptions, BenchmarkEvidenceOptions> change) =>
+        _evidence[run.Source] = change(_evidence.GetValueOrDefault(run.Source, BenchmarkEvidenceOptions.None));
+
+    private void PickModel(ChangeEventArgs e)
+    {
+        if (e.Value?.ToString() is { Length: > 0 } id && id != ModelId)
+        {
+            Nav.NavigateTo(ObjectLinks.SavedRuns(id));
+        }
+    }
+
+    private void AskDelete(Row run)
+    {
+        _deleting = run;
+        _askDelete = true;
+    }
+
+    private async Task<Outcome?> DeleteAsync()
+    {
+        if (_deleting is not { } run || Current is not { } model)
+        {
+            return Outcome.Fail("No run is chosen. Close this and pick the run again.");
+        }
+
+        bool deleted;
+        try
+        {
+            var caller = await AdminCallers.ResolveAsync(Services, AuthenticationState);
+            deleted = await SavedRunDeletion.DeleteAsync(Services, caller.Actor, run.ModelId, run.Id, run.Tuning);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return Outcome.Fail("The run's file could not be deleted: the master could not change its data folder. Nothing was deleted. Check access to the data folder, then try again.");
+        }
+
+        if (!deleted)
+        {
+            await ReloadAsync();
+            return Outcome.Fail("This run is already gone: another admin or the API deleted it. Close this; the table is read again.");
+        }
+
+        Services.GetService<Toasts>()?.Ok($"Deleted the {run.Kind.ToLowerInvariant()} run of {UiFormat.RunTime(run.StartedAt)} of {ServedName(run, model)}.");
+        _deleting = null;
+        _deletedId = run.Id;
+        _models = null;
+        await LoadAsync();
+        // The address no longer names the deleted run; the newest run is selected in its place.
+        Nav.NavigateTo(ObjectLinks.SavedRuns(model.Id), replace: true);
+        Select();
+        return null;
+    }
+
+    private RenderFragment ModelsTable => __builder =>
+    {
+        <GridRow Fill="true">
+            <Card Span="12" Title="Models with saved runs" Table="true" TestId="saved-runs-models">
+                <State><span class="c-count">@_models!.Count</span></State>
+                <NoteContent>pick one to open its runs</NoteContent>
+                <ChildContent>
+                    <table class="c-tbl c-tbl--nw" aria-label="Models with saved runs">
+                        <thead>
+                            <tr>
+                                <th>Model<small>id · served name</small></th>
+                                <th class="c-r">Benchmarks<small>runs</small></th>
+                                <th class="c-r">Tuning runs<small>runs</small></th>
+                                <th class="c-p2">Newest run</th>
+                                <th class="c-p2">Published<small>runs</small></th>
+                                <th>Model<small>here now</small></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var model in _models!)
+                            {
+                                int published = _configured ? model.Runs.Count(r => _ledger.GetValueOrDefault(r.Source) is { Active: true }) : 0;
+                                <tr data-testid="@($"saved-model-{model.Id}")">
+                                    <td><a class="c-name" href="@ObjectLinks.SavedRuns(model.Id)">@model.Id</a>@if (model.Name != model.Id) { <span class="c-sub">@model.Name</span> }</td>
+                                    <td class="c-r">@model.Runs.Count(r => !r.Tuning)</td>
+                                    <td class="c-r">@model.Runs.Count(r => r.Tuning)</td>
+                                    <td class="c-p2 c-num">@(model.Runs.FirstOrDefault()?.Name ?? UiFormat.Missing)</td>
+                                    <td class="c-p2">@(!_configured ? PublicationWords.Of(PublicationState.NoCredential).Word : published == 0 ? "none" : Count(published, "run"))</td>
+                                    <td>
+                                        @if (model.Registered)
+                                        {
+                                            <span>Registered</span>
+                                        }
+                                        else
+                                        {
+                                            <StateBadge Text="Removed model" Tone="Tone.Idle" Icon="archive" />
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </ChildContent>
+                <Footer>
+                    <span>
+                        A model that is no longer registered stays in this list as "Removed model" with its runs.
+                        @if (!_configured) { <span>@PublicationWords.Reason(PublicationState.NoCredential) </span> }
+                        Scenario runs of every model are in the <a href="benchmarks">Results library</a>.
+                    </span>
+                </Footer>
+            </Card>
+        </GridRow>
+    };
+
+    private RenderFragment RunsCard(ModelRuns model) => __builder =>
+    {
+        var shown = Shown(model);
+        int tuning = model.Runs.Count(r => r.Tuning);
+        <Card Span="6" Title="Runs" Table="true" TestId="saved-runs-runs">
+            <NoteContent>
+                @if (model.Registered)
+                {
+                    <span>of <a href="@ObjectLinks.Model(model.Id)">@model.Name</a> · newest first</span>
+                }
+                else
+                {
+                    <span>of @model.Id · no longer registered · its runs stay</span>
+                }
+            </NoteContent>
+            <Tools>
+                <label class="c-row" for="saved-runs-model">Model</label>
+                <select class="c-input" id="saved-runs-model" aria-label="Model whose runs are shown" data-testid="saved-runs-model" @onchange="PickModel">
+                    @foreach (var m in _models!)
+                    {
+                        <option value="@m.Id" selected="@(m.Id == model.Id)">@m.Id · @Count(m.Runs.Count, "run")@(m.Registered ? "" : " · removed model")</option>
+                    }
+                </select>
+                <div class="c-seg" role="group" aria-label="Kind of run">
+                    <button type="button" aria-pressed="@(_kind == "all" ? "true" : "false")" data-testid="saved-runs-kind-all" @onclick="@(() => _kind = "all")">All · @model.Runs.Count</button>
+                    <button type="button" aria-pressed="@(_kind == "benchmark" ? "true" : "false")" data-testid="saved-runs-kind-benchmark" @onclick="@(() => _kind = "benchmark")">Benchmark · @(model.Runs.Count - tuning)</button>
+                    <button type="button" aria-pressed="@(_kind == "tuning" ? "true" : "false")" data-testid="saved-runs-kind-tuning" @onclick="@(() => _kind = "tuning")">Tuning · @tuning</button>
+                </div>
+            </Tools>
+            <ChildContent>
+                @if (shown.Count == 0)
+                {
+                    <EmptyState Title="@($"No {(_kind == "tuning" ? "tuning" : "benchmark")} runs of {model.Name}")" Icon="search" NoMatch="true" Inline="true">
+                        <ChildContent>The other kind has runs. Show all runs to see them.</ChildContent>
+                        <Actions><ActionButton Small="true" OnClick="@(() => _kind = "all")" TestId="saved-runs-kind-clear">Show all runs</ActionButton></Actions>
+                    </EmptyState>
+                }
+                else
+                {
+                    <table class="c-tbl c-tbl--nw" aria-label="@($"Benchmark and tuning runs of {model.Name}")" data-testid="saved-runs-table">
+                        <thead>
+                            <tr>
+                                <th>Run<small>workload or goal · settings</small></th>
+                                <th>Result</th>
+                                <th class="c-r">Headline<small>tok/s or gain</small></th>
+                                <th class="c-p2">Publication</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var run in Pager.Slice(shown, _page, _size, PageSizes[0]))
+                            {
+                                <tr class="@(run == _selected ? "c-sel" : run.State == "Failed" ? "c-bad" : null)" data-testid="@($"run-row-{run.Id}")">
+                                    <td class="c-wrap">
+                                        <a class="c-name c-num" href="@ObjectLinks.Run(model.Id, run.Id)" aria-current="@(run == _selected ? "true" : null)"
+                                           data-testid="@($"run-pick-{run.Id}")">@run.Name</a>
+                                        <span class="c-sub">@RunLine(run)</span>
+                                    </td>
+                                    <td class="c-wrap">
+                                        <StateBadge Text="@run.State" Tone="@run.StateTone" />
+                                        <span class="c-sub">@ResultLine(run)</span>
+                                    </td>
+                                    <td class="c-r">@Headline(run)</td>
+                                    <td class="c-p2">@PublicationCell(run)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+            </ChildContent>
+            <Footer>
+                <span>Scenario runs: <a href="benchmarks">Results library</a></span>
+                <Pager Total="shown.Count" @bind-Page="_page" @bind-Size="_size" DefaultSize="PageSizes[0]" Sizes="PageSizes" QueryPrefix="" ResetKey="@($"{model.Id}/{_kind}")"
+                       Noun="runs" TestId="saved-runs-pager" />
+            </Footer>
+        </Card>
+    };
+
+    private static string RunLine(Row run) => run.Tune is { } tune
+        ? $"{ModelTune.GoalName(tune.Goal)} · {tune.Candidates.Count} tried"
+        : $"{WorkloadOf(run.Bench!)} · {SettingChanges.Summary(run.Bench!.Settings)}";
+
+    private static string ResultLine(Row run)
+    {
+        if (run.Tune is { } tune)
+        {
+            return tune.Status == TuningRunStatus.Completed
+                ? tune.Winner is { } winner ? (winner.Index == 0 ? "baseline stayed best" : $"{winner.Label} best") : "no winner"
+                : ModelTune.Brief(ModelJobService.FailureCause(tune.Error));
+        }
+
+        var bench = run.Bench!;
+        if (bench.Result is not { } result)
+        {
+            return bench.Cancelled ? "stopped before a result" : ModelTune.Brief(ModelJobService.FailureCause(bench.Error));
+        }
+
+        string checks = result.Embeddings is { } e ? $"vectors {(e.Check.Valid ? "valid" : "invalid")}"
+            : result.Reranking is not null ? "reranking" : $"{result.Guardrails.QaCorrect} of {result.Guardrails.QaTotal} answers";
+        return $"{Noise(result)} · {checks}";
+    }
+
+    private static RenderFragment Headline(Row run) => __builder =>
+    {
+        if (run.Tune is { } tune)
+        {
+            if (tune.Status == TuningRunStatus.Completed && UiFormat.HasValue(tune.WinnerGainPercent))
+            {
+                <span class="c-num">@UiFormat.SignedPercent(tune.WinnerGainPercent)</span><span class="c-sub">against baseline</span>
+            }
+            else
+            {
+                <span>@UiFormat.Missing</span>
+            }
+        }
+        else if (run.Bench!.Result is { } result && (result.Embeddings?.Level(1)?.InputTokS ?? result.Level(1)?.PerRequestTokS) is { } value)
+        {
+            <span class="c-num">@(result.Embeddings is null ? UiFormat.Number(value) : UiFormat.Whole(value))</span><span class="c-sub">@(result.Embeddings is null ? "1 client" : "1 client · input")</span>
+        }
+        else
+        {
+            <span>@UiFormat.Missing</span>
+        }
+    };
+
+    private RenderFragment PublicationCell(Row run) => __builder =>
+    {
+        if (StateOf(run) is { } state)
+        {
+            var word = PublicationWords.Of(state);
+            <StateBadge Text="@word.Word" Tone="@word.Tone" Icon="@word.Icon" />
+        }
+        else
+        {
+            <span>@UiFormat.Missing</span>
+        }
+    };
+
+    private RenderFragment Detail(ModelRuns model, Row run) => __builder =>
+    {
+        var tabs = TabsOf(run);
+        string tab = tabs.Any(t => t.Id == _tab) ? _tab : "result";
+        <Card @key="run.Source" Span="6" Title="@run.Name" Label="@run.Name" TestId="run-detail">
+            <State><StateBadge Text="@run.State" Tone="@run.StateTone" Badge="true" /></State>
+            <Actions>
+                @if (model.Registered)
+                {
+                    @if (run.Tuning)
+                    {
+                        <ActionButton Small="true" Icon="sliders" Href="@ObjectLinks.TuningRun(model.Id, run.Id)" TestId="run-open">Open in Tune</ActionButton>
+                    }
+                    else
+                    {
+                        <ActionButton Small="true" Icon="gauge" Href="@ObjectLinks.ModelBenchmark(model.Id)" TestId="run-open">Open in Benchmark</ActionButton>
+                        <ActionButton Small="true" Href="@ObjectLinks.ModelBenchmark(model.Id)" TestId="run-compare">Compare…</ActionButton>
+                    }
+                }
+                <ActionButton Small="true" Kind="ButtonKind.Danger" Icon="trash" OnClick="@(() => AskDelete(run))" aria-haspopup="dialog"
+                              Label="@($"Delete the {run.Kind.ToLowerInvariant()} run of {RunTime(run)}")" TestId="run-delete">Delete…</ActionButton>
+            </Actions>
+            <Tools>
+                <Tabs Items="tabs" SelectedId="@tab" SelectedIdChanged="@(id => _tab = id)" AriaLabel="@($"Parts of {run.Name}")" TestId="run-tabs" />
+            </Tools>
+            <ChildContent>
+                <div class="c-stack c-grow" role="tabpanel" id="@($"tabpanel-{tab}")" aria-labelledby="@($"tab-{tab}")" tabindex="-1" data-testid="@($"run-part-{tab}")">
+                    @if (tab == "publish")
+                    {
+                        @PublishPart(model, run)
+                    }
+                    else if (run.Tune is { } tune)
+                    {
+                        @TuningResult(model, tune)
+                    }
+                    else
+                    {
+                        @BenchmarkPart(model, run.Bench!, tab)
+                    }
+                </div>
+            </ChildContent>
+            <Footer>
+                @if (tab == "publish")
+                {
+                    <span class="c-small c-muted">@(run.Publishable ? "The portal keeps one snapshot per run." : "")</span>
+                }
+                else if (!model.Registered)
+                {
+                    <span data-testid="run-removed-note">@model.Id is no longer registered, so it has no Benchmark or Tune page. Its saved runs stay readable here.</span>
+                }
+                else if (run.Tune is { } shown)
+                {
+                    <span>@($"Score: {(ModelTune.ScoreUnit(shown.Goal))}. —: no figure.")</span>
+                    <Pager Total="shown.Candidates.Count" @bind-Page="_candPage" @bind-Size="_candSize" DefaultSize="8" Sizes="PageSizes" QueryPrefix="" Noun="candidates"
+                           TestId="run-candidates-pager" />
+                }
+                else
+                {
+                    <span>N = concurrent streaming requests · per stream: what one client sees · total: all of them · p50 median, p95 slowest 5 %.</span>
+                }
+            </Footer>
+            <FooterActions>
+                @if (tab == "publish" && run.Publishable)
+                {
+                    var record = _ledger.GetValueOrDefault(run.Source);
+                    @if (_configured)
+                    {
+                        <AlmanacWithdrawal Source="@run.Source" PublicationId="@(record is { Active: true } ? record.PublicationId : null)" AlwaysCheck="true"
+                                           PublicationChanged="ReadLedgerAsync" Title="@($"Withdraw the public record of the {run.Kind.ToLowerInvariant()} run of {RunTime(run)}?")"
+                                           TestId="run-withdraw">
+                            <p>
+                                The record of this run@(record is { Active: true } ? $" published {record.RecordedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)}" : "")
+                                leaves Model Almanac. Its public link and file downloads stop working for everyone.
+                            </p>
+                            <KeyValues>
+                                <KeyValue Label="Kept">The run and its figures stay here. The run then reads Withdrawn.</KeyValue>
+                                <KeyValue Label="Not reversible here">Model Almanac can refuse to publish a withdrawn run again; its answer then reads "This snapshot was withdrawn."</KeyValue>
+                            </KeyValues>
+                        </AlmanacWithdrawal>
+                    }
+                    @if (record is not { Active: true })
+                    {
+                        <AlmanacSubmit Source="@run.Source" Json="@SnapshotJson(run)" ShowWithdrawal="false" ButtonLabel="Publish to Model Almanac…" Kind="ButtonKind.Primary"
+                                       Title="@($"Publish the {run.Kind.ToLowerInvariant()} run of {RunTime(run)} to Model Almanac?")" PublicationChanged="ReadLedgerAsync"
+                                       TestId="publish-almanac">
+                            <p>
+                                The snapshot shown in the Publish tab becomes <b>visible to anyone</b> on @(Publisher.Destination ?? "Model Almanac"): the model and its repository,
+                                the hardware, the runtime, the settings measured and @(run.Tuning ? "the figures of every candidate" : "the figures, with the evidence you ticked").
+                                Only this snapshot is sent.
+                            </p>
+                            <KeyValues>
+                                <KeyValue Label="Afterwards">The run reads Published here and on Publishing.</KeyValue>
+                                <KeyValue Label="To take it back">Withdraw… on this tab. The public link and file downloads then stop working.</KeyValue>
+                            </KeyValues>
+                        </AlmanacSubmit>
+                    }
+                }
+            </FooterActions>
+        </Card>
+    };
+
+    private RenderFragment BenchmarkPart(ModelRuns model, BenchmarkRun run, string tab) => __builder =>
+    {
+        @if (run.Error is not null || run.Result is null)
+        {
+            <Callout Tone="@(run.Cancelled ? Tone.Idle : Tone.Failed)" Icon="@(run.Cancelled ? "state-stopped" : null)" TestId="run-failed"
+                     Title="@($"The benchmark of {UiFormat.RunTime(run.StartedAt)} {(run.Cancelled ? "was cancelled" : "failed")} on {run.Settings.ServedName}")">
+                <ChildContent>@(run.Error is null ? "It stopped before a result was saved." : ModelJobService.FailureCause(run.Error))@(run.Result is null ? " No figures were saved for this run." : "")</ChildContent>
+                <Actions>
+                    @if (model.Registered)
+                    {
+                        <ActionButton Small="true" Icon="logs" Href="@ObjectLinks.ModelLogs(model.Id)">Logs of the model</ActionButton>
+                        <ActionButton Small="true" Href="@ObjectLinks.ModelBenchmark(model.Id)">Run again…</ActionButton>
+                    }
+                </Actions>
+            </Callout>
+        }
+        @if (run.Result is { } result)
+        {
+            <BenchmarkResultView Result="result" TestId="@($"history-benchmark-{run.Id}")" Part="@(tab == "checks" ? BenchmarkResultView.ChecksPart : "result")"
+                                 Note="@($"took {UiFormat.Duration(run.Duration)}")" Settings="@SettingChanges.Summary(run.Settings)">
+                <Lead>
+                    <b class="c-num">@UiFormat.RunTime(run.StartedAt)</b>
+                    <span>@WorkloadOf(run)</span>
+                </Lead>
+            </BenchmarkResultView>
+        }
+        else
+        {
+            <KeyValues>
+                <KeyValue Label="Settings measured"><span class="c-mono c-small">@SettingChanges.Summary(run.Settings)</span></KeyValue>
+            </KeyValues>
+        }
+    };
+
+    private RenderFragment TuningResult(ModelRuns model, TuningRun run) => __builder =>
+    {
+        <div class="c-row c-row--wrap" data-testid="run-tuning-line">
+            <b class="c-num">@UiFormat.RunTime(run.StartedAt)</b>
+            <span>@ModelTune.GoalName(run.Goal)</span>
+            <span class="c-small c-muted">@(run.Status == TuningRunStatus.Completed ? "took" : "stopped after") @UiFormat.Duration(run.FinishedAt - run.StartedAt) · @Count(run.Candidates.Count, "candidate")</span>
+        </div>
+        @if (run.Error is not null)
+        {
+            <Callout Tone="@(run.Status == TuningRunStatus.Failed ? Tone.Failed : Tone.Busy)" TestId="run-failed"
+                     Title="@($"The tuning run of {UiFormat.RunTime(run.StartedAt)} {(run.Status == TuningRunStatus.Failed ? "failed" : "stopped")} on {run.Baseline.ServedName}")">
+                <ChildContent>@ModelJobService.FailureCause(run.Error)</ChildContent>
+                <Actions>
+                    @if (model.Registered)
+                    {
+                        <ActionButton Small="true" Icon="logs" Href="@ObjectLinks.ModelLogs(model.Id)">Logs of the model</ActionButton>
+                    }
+                </Actions>
+            </Callout>
+        }
+        @if (run.Status == TuningRunStatus.Completed)
+        {
+            <p class="c-small" data-testid="run-tuning-best">
+                @if (run.Winner is { } winner)
+                {
+                    <b>Best for @ModelTune.GoalName(run.Goal): @winner.Label@(winner.Index == 0 ? " (the baseline)" : UiFormat.HasValue(run.WinnerGainPercent) ? $", {UiFormat.SignedPercent(run.WinnerGainPercent)} against the baseline" : "").</b>
+                    <span class="c-mono"> @SettingChanges.Summary(winner.Settings)</span>
+                }
+                else
+                {
+                    <b>No winner: no candidate beat the baseline and passed its checks.</b>
+                }
+            </p>
+        }
+        <div class="c-tbl-wrap">
+            <table class="c-tbl c-tbl--nw" aria-label="@($"Tuning run of {UiFormat.RunTime(run.StartedAt)}: every candidate")" data-testid="run-candidates">
+                <thead>
+                    <tr>
+                        <th>Candidate</th>
+                        <th class="c-r">1 client<small>tok/s</small></th>
+                        <th class="c-r c-p2">16 clients<small>total tok/s</small></th>
+                        <th class="c-r c-p2">First token<small>p95 s, N = 16</small></th>
+                        <th class="c-r">Score<small>@(ModelTune.ScoreUnit(run.Goal).StartsWith('×') ? "× baseline" : "tok/s")</small></th>
+                        <th>Outcome</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var c in Pager.Slice(run.Candidates, _candPage, _candSize, 8))
+                    {
+                        var r = c.Result;
+                        bool best = c.Index == run.WinnerIndex;
+                        <tr class="@(best ? "c-sel" : c.Outcome == CandidateOutcome.Failed ? "c-bad" : null)" data-testid="@($"run-candidate-{c.Index}")">
+                            <td class="c-wrap">@if (best) { <b>@c.Label</b> } else { @c.Label }</td>
+                            <td class="c-r">@(r?.Embeddings is { } e1 ? UiFormat.Whole(e1.Level(1)?.InputTokS) : UiFormat.Number(r?.Level(1)?.PerRequestTokS))</td>
+                            <td class="c-r c-p2">@(r?.Embeddings is { } e16 ? UiFormat.Whole(e16.Level(16)?.InputTokS) : UiFormat.Number(r?.Level(16)?.AggregateTokS))</td>
+                            <td class="c-r c-p2">@(r?.Level(16)?.TtftP95 is { } p95 && UiFormat.HasValue(p95) ? p95.ToString(p95 < 10 ? "0.00" : "0.0", CultureInfo.InvariantCulture) : UiFormat.Missing)</td>
+                            <td class="c-r">@ModelTune.FormatScore(run.Goal, c.Score)</td>
+                            <td class="c-wrap">
+                                @if (best)
+                                {
+                                    <StateBadge Text="Best" Tone="Tone.Ready" Icon="trophy" />
+                                }
+                                else
+                                {
+                                    <StateBadge Text="@c.Outcome.ToString()" Tone="@(c.Outcome switch { CandidateOutcome.Accepted => Tone.Ready, CandidateOutcome.Failed => Tone.Failed, _ => Tone.Busy })"
+                                                Icon="@(c.Outcome == CandidateOutcome.Rejected ? "warning" : null)" />
+                                }
+                                @if (c.Outcome != CandidateOutcome.Accepted && !string.IsNullOrWhiteSpace(c.Reason))
+                                {
+                                    <span class="c-sub">@ModelTune.Brief(c.Reason)</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <KeyValues>
+            <KeyValue Label="Goal">@ModelTune.GoalName(run.Goal)</KeyValue>
+            <KeyValue Label="Baseline settings"><span class="c-mono c-small">@SettingChanges.Summary(run.Baseline)</span></KeyValue>
+        </KeyValues>
+    };
+
+    private RenderFragment PublishPart(ModelRuns model, Row run) => __builder =>
+    {
+        if (!run.Publishable)
+        {
+            <EmptyState Title="Nothing to publish" Icon="upload" TestId="run-publish-none">
+                <ChildContent>A run can be published when it completed with a result. This one @(run.State == "Cancelled" ? "was cancelled" : "failed") and has no figures to publish.</ChildContent>
+            </EmptyState>
+            return;
+        }
+
+        var state = StateOf(run)!.Value;
+        var word = PublicationWords.Of(state);
+        var record = _ledger.GetValueOrDefault(run.Source);
+        string json = SnapshotJson(run);
+        <div class="c-row c-row--wrap" data-testid="run-publication">
+            <span class="c-h3">Model Almanac</span>
+            <StateBadge Text="@word.Word" Tone="@word.Tone" Icon="@word.Icon" TestId="run-publication-state" />
+            @if (state == PublicationState.Published && record is not null)
+            {
+                @if (Publisher.PublicationLink(record.PublicationId) is { } link)
+                {
+                    <a href="@link" data-testid="run-publication-open">Open publication</a>
+                }
+                <span class="c-small c-muted">since @record.RecordedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)</span>
+            }
+            else if (state == PublicationState.Withdrawn && record?.WithdrawnAt is { } gone)
+            {
+                <span class="c-small c-muted">on @gone.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)</span>
+            }
+            @if (Publisher.Destination is { } destination)
+            {
+                <span class="c-small c-muted">destination @destination</span>
+            }
+        </div>
+        @if (!_configured)
+        {
+            <Callout Tone="Tone.Busy" Icon="key" Title="This installation has no publisher credential" TestId="run-no-credential">
+                <ChildContent>The snapshot below can be read and downloaded. Publishing, checking and withdrawing need the credential.</ChildContent>
+                <Actions><ActionButton Small="true" Href="almanac-publisher" TestId="run-pair">Pair in Publishing</ActionButton></Actions>
+            </Callout>
+        }
+        @if (run.Bench is { } bench)
+        {
+            var offered = BenchmarkEvidenceOptions.Available(bench);
+            var picked = _evidence.GetValueOrDefault(run.Source, BenchmarkEvidenceOptions.None);
+            <fieldset class="c-stack sr-opt" data-testid="@($"evidence-{run.Id}")">
+                <legend class="c-h3">Optional public evidence · off unless you tick it</legend>
+                @if (offered.Protocol)
+                {
+                    <label class="c-check"><input type="checkbox" checked="@picked.Protocol" data-testid="evidence-protocol" @onchange="e => SetEvidence(run, o => o with { Protocol = e.Value is true })" /> <span>Measurement protocol: levels, repetitions, output control, sampler and clock</span></label>
+                }
+                @if (offered.PrefillSweep)
+                {
+                    <label class="c-check"><input type="checkbox" checked="@picked.PrefillSweep" data-testid="evidence-prefill" @onchange="e => SetEvidence(run, o => o with { PrefillSweep = e.Value is true })" /> <span>Cold and warm prefill sweep timings and prompt sizes</span></label>
+                }
+                @if (offered.Coverage)
+                {
+                    <label class="c-check"><input type="checkbox" checked="@picked.Coverage" data-testid="evidence-coverage" @onchange="e => SetEvidence(run, o => o with { Coverage = e.Value is true })" /> <span>Coverage counts: planned and completed batches, failed requests, finish reasons</span></label>
+                }
+                <span class="c-small c-muted">
+                    @NotOffered(offered) A tick made for one run never carries over to another.
+                </span>
+            </fieldset>
+        }
+        else
+        {
+            <p class="c-small c-muted">A tuning run has no optional evidence: the snapshot holds the goal, the baseline and every candidate with its outcome.</p>
+        }
+        <div class="c-field">
+            <label for="run-family">Catalog family override <small>optional · 120 characters · changes the snapshot below</small></label>
+            <input class="c-input" id="run-family" maxlength="120" placeholder="@model.Name" data-testid="run-family" @bind="_family" @bind:event="oninput" />
+        </div>
+        <div class="c-row c-row--wrap">
+            <span class="c-h3">Public snapshot</span>
+            <span class="c-small c-muted">what anyone on Model Almanac will see</span>
+            <ActionButton Small="true" Icon="download" Class="c-push" Href="@($"data:application/json;charset=utf-8,{Uri.EscapeDataString(json)}")"
+                          download="@($"{run.Kind.ToLowerInvariant()}-{run.ModelId}-{run.Id}.json")" TestId="run-download">Download JSON</ActionButton>
+        </div>
+        <pre class="c-log sr-json" tabindex="0" aria-label="@($"Public snapshot JSON of the {run.Kind.ToLowerInvariant()} run of {RunTime(run)}")" data-testid="run-snapshot">@json</pre>
+    };
+
+    private static string NotOffered(BenchmarkEvidenceOptions offered)
+    {
+        var missing = new List<string>();
+        if (!offered.Protocol) missing.Add("the measurement protocol");
+        if (!offered.PrefillSweep) missing.Add("prefill sweep timings");
+        if (!offered.Coverage) missing.Add("coverage counts");
+        return missing.Count == 0 ? "" : $"Not offered: {string.Join(", ", missing)}; this run did not record {(missing.Count == 1 ? "it" : "them")}.";
     }
 }
