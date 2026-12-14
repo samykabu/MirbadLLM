@@ -469,6 +469,16 @@
     private static string Tokens(IReadOnlyList<int> contexts) =>
         $"{(contexts.Count == 1 ? "context" : "contexts")} {string.Join(", ", contexts.Select(c => c.ToString("N0", CultureInfo.InvariantCulture)))} tokens";
 
+    /// <summary>The filters in force, in words: "“snake”, the family Qwen, NVIDIA GB10, the kind Tuning".</summary>
+    private string FilterWords() => string.Join(", ", new[]
+    {
+        _query.Trim().Length > 0 ? $"\u201c{_query.Trim()}\u201d" : null,
+        _family is null ? null : $"the family {_family}",
+        Hardware is null ? null : Hardware == Unrecorded ? "unrecorded hardware" : Hardware,
+        _kind is null ? null : $"the kind {_kind}",
+        Publication is null ? null : PublicationWords.Of(Publication.Value).Word,
+    }.OfType<string>());
+
     private void PickModel(ChangeEventArgs e) =>
         Nav.NavigateTo(ObjectLinks.ResultsLibrary(e.Value?.ToString() is { Length: > 0 } id ? id : null), replace: true);
 
@@ -647,7 +657,7 @@
                 else if (shown.Count == 0)
                 {
                     <EmptyState Title="No run matches these filters" Icon="search" NoMatch="true" Inline="true" TestId="library-no-match">
-                        <ChildContent>The filters hide @Count(Scoped.Count, "run")@(ModelFilter is { Length: > 0 } ? $" of {ModelFilter}" : "").</ChildContent>
+                        <ChildContent>Nothing matches @FilterWords(). The filters hide @Count(Scoped.Count, "run")@(ModelFilter is { Length: > 0 } ? $" of {ModelFilter}" : "").</ChildContent>
                         <Actions>
                             @if (_query.Length > 0) { <ActionButton Small="true" OnClick="@(() => _query = "")" TestId="library-clear-find">Clear the find box</ActionButton> }
                             @if (_family is not null) { <ActionButton Small="true" OnClick="@(() => _family = null)">All families</ActionButton> }

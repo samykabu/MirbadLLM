@@ -350,7 +350,7 @@ public sealed class BenchmarkLibraryPageTests : IDisposable
         var page = Render(ctx);
 
         page.Find("[data-testid=library-find]").Input("snake");
-        Assert.Contains("The filters hide 1 run.", page.Find("[data-testid=library-no-match]").TextContent, StringComparison.Ordinal);
+        Assert.Contains("Nothing matches \u201csnake\u201d. The filters hide 1 run.", page.Find("[data-testid=library-no-match]").TextContent, StringComparison.Ordinal);
         await page.InvokeAsync(() => page.Find("[data-testid=library-clear-find]").Click());
         Assert.Single(page.FindAll("[data-testid=library-row]"));
     }
