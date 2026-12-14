@@ -1,146 +1,740 @@
 @page "/benchmarks"
 @rendermode InteractiveServer
+@attribute [RebuiltPage]
+@implements IDisposable
+@using System.Globalization
 @using MirbadLLM.Orchestration.Benchmarking
 @inject BenchmarkStore Store
 @inject AlmanacPublisher Publisher
+@inject IModelRegistry Registry
+@inject NavigationManager Nav
 
-<PageTitle>Model benchmarks · MirbadLLM</PageTitle>
-<PageHeader Title="Model benchmarks">
-    <Subtitle>Benchmark, tuning and scenario history grouped by model.</Subtitle>
-    <Actions><a class="btn btn-outline-secondary" href="jobs">Evidence Board</a><a class="btn btn-outline-secondary" href="scenario-reviews">Review outputs</a><a class="btn btn-primary" href="benchmark-jobs">Run a job</a></Actions>
-</PageHeader>
-<div class="bench-work">
-    <div class="bench-actions">
-        <label>Search families and runs<input class="form-control" type="search" @bind="_query" @bind:event="oninput" /></label>
-        <label>Publication<select class="form-control" @bind="_visibility"><option value="">All records</option>
-            @foreach (var visibility in _rows.Select(r => r.Visibility).Distinct().Order()) { <option>@visibility</option> }
-        </select></label>
-    </div>
-    @foreach (var group in Families)
+<PageTitle>Results library · MirbadLLM</PageTitle>
+
+@* The Results library (option C, screen "benchmark-library"; changes.md 5.1 to 5.8). Every benchmark, tuning run and
+   scenario run of every family is one table, open on arrival (XC-07); the families are a list beside it that filters
+   (5.2). A benchmark or tuning row opens that run in Saved runs, a scenario row its job (5.1). benchmarks?model=<id>
+   shows one model (owner decision, NAV-01). Publication is read on arrival as before (one portal call per source until
+   one is found), in the one vocabulary of PublicationWords (5.5); its filter is off with the reason until every row is
+   settled (5.4). Nothing is published, withdrawn or written on load. *@
+<CPage TestId="library">
+    <PageHeader Title="Results library">
+        <Stamp>
+            @if (_error is null && _loaded && _rows.Count > 0)
+            {
+                <span data-testid="library-stamp">@Count(Scoped.Count, "run") · @Count(Families.Count, "family", "families")</span>
+            }
+        </Stamp>
+        <Actions>
+            <ActionButton Kind="ButtonKind.Primary" Icon="play" Href="benchmark-jobs" TestId="library-run-suite">Run a suite</ActionButton>
+        </Actions>
+    </PageHeader>
+
+    @if (_error is not null)
     {
-        var devices = group.Select(r => r.Hardware).Distinct().Order().ToArray();
-        var chosen = _hardware.GetValueOrDefault(group.Key);
-        var filter = devices.Contains(chosen) ? chosen : null;
-        var runs = group.Where(r => filter is null || r.Hardware == filter).ToList();
-        var latest = runs[0];
-        var measured = runs.Where(r => r.Profile is not null).ToList();
-        var selectedProfile = measured.FirstOrDefault(r => r.Profile!.RunKey == _profileChoice.GetValueOrDefault(group.Key));
-        if (measured.Count == 1) selectedProfile = measured[0];
-        <section class="panel bench-panel" @key="group.Key">
-            <h2>@group.Key</h2>
-            <div class="bench-actions" role="group" aria-label="@($"Hardware for {group.Key}")">
-                <button type="button" class="btn @(filter is null ? "btn-primary" : "btn-outline-secondary")" aria-pressed="@(filter is null ? "true" : "false")" @onclick="() => _hardware.Remove(group.Key)">All hardware</button>
-                @foreach (var device in devices)
-                {
-                    <button type="button" class="btn @(filter == device ? "btn-primary" : "btn-outline-secondary")" aria-pressed="@(filter == device ? "true" : "false")" @onclick="() => _hardware[group.Key] = device">@device</button>
-                }
-            </div>
-            <p>@runs.Count saved · Latest @latest.Title · @UiFormat.RunTime(latest.At) · @latest.Visibility</p>
-            <p>Configured contexts · @string.Join(", ", runs.Select(r => ModelCapabilities.MaxModelLen(r.Model)).Distinct().Order().Select(n => n.ToString("N0"))) tokens</p>
-            @if (measured.Count > 1)
-            {
-                <label>Measured tuning run<select class="form-control" value="@selectedProfile?.Profile?.RunKey" @onchange="e => _profileChoice[group.Key] = e.Value?.ToString() ?? string.Empty">
-                    <option value="">Select goal, hardware and context</option>
-                    @foreach (var item in measured)
-                    {
-                        <option value="@item.Profile!.RunKey">@item.Profile.Goal · @item.Hardware · @item.Profile.Context.ToString("N0") tokens · @item.Model.ServedName · @UiFormat.RunTime(item.At)</option>
-                    }
-                </select></label>
-            }
-            @if (selectedProfile?.Profile is { } winner)
-            {
-                <p><strong>@winner.Label</strong> won the @winner.Goal run on @selectedProfile.Hardware at @winner.Context.ToString("N0") tokens.
-                    <a href="@selectedProfile.Link">See measured profiles</a></p>
-            }
-            <details><summary>Explore deployments and runs (@runs.Count)</summary>
-                <div class="panel--scroll-x"><table class="data-table"><thead><tr><th>Run</th><th>Deployment</th><th>Node / runtime</th><th>Started</th><th>Result</th><th>Publication</th></tr></thead><tbody>
-                @foreach (var row in runs)
-                {
-                    <tr><td><a href="@row.Link">@row.Title</a></td><td>@row.Model.ServedName</td><td>@row.Model.Placement?.NodeId · @row.Model.Runtime</td><td>@UiFormat.RunTime(row.At)</td><td>@row.Status</td><td>@row.Visibility</td></tr>
-                }
-                </tbody></table></div>
-            </details>
-        </section>
+        <GridRow Fill="true">
+            <Card Span="12" Title="Runs" TestId="library-error">
+                <Region Status="RegionStatus.Error">
+                    <Error>
+                        <Callout Tone="Tone.Failed" Icon="wifi-off" Title="Saved runs were not read" Announce="true">
+                            <ChildContent>@_error Nothing is lost: the runs are files in the master's data folder. Check that the MirbadLLM service account can read it, then read again.</ChildContent>
+                            <Actions>
+                                <ActionButton Small="true" Icon="refresh" OnClick="ReloadAsync" TestId="library-reload">Read again</ActionButton>
+                                <ActionButton Small="true" Href="services">Services</ActionButton>
+                            </Actions>
+                        </Callout>
+                    </Error>
+                </Region>
+            </Card>
+        </GridRow>
     }
-    @if (!_rows.Any()) { <p>No saved benchmarks yet.</p> }
-    else if (!Families.Any()) { <p>No runs match these filters.</p> }
-    <a href="almanac-publisher">Publisher settings</a>
-</div>
-@code {
-    private sealed record WinningProfile(string RunKey, TuningGoal Goal, int Context, string Label);
-    private readonly Dictionary<string,string> _profileChoice = new(StringComparer.OrdinalIgnoreCase);
-    private sealed record Row(ModelDefinition Model, string Title, DateTimeOffset At, string Status, string Link, IEnumerable<string> Sources, BenchmarkProvenance? Provenance, WinningProfile? Profile = null)
+    else if (!_loaded)
     {
+        <GridRow Fill="true">
+            <Card Span="12" Title="Runs" Note="reading saved runs…" Busy="true" TestId="library-loading">
+                <Region Status="RegionStatus.Loading" LoadingLabel="Reading saved runs…" LoadingLines="7" />
+            </Card>
+        </GridRow>
+    }
+    else if (_rows.Count == 0)
+    {
+        <GridRow Fill="true">
+            <Card Span="12" Title="Runs" TestId="library-empty">
+                <State><span class="c-count">0</span></State>
+                <ChildContent>
+                    <EmptyState Title="No saved runs yet" Icon="gauge">
+                        <ChildContent>A benchmark, a tuning run or a scenario job saves its results here, grouped by model family.</ChildContent>
+                        <Actions>@NextSteps(null)</Actions>
+                    </EmptyState>
+                </ChildContent>
+            </Card>
+        </GridRow>
+    }
+    else
+    {
+        <GridRow Fill="true">
+            @FamiliesCard
+            @RunsCard
+        </GridRow>
+    }
+</CPage>
+
+@code {
+    /// <summary>Shows the runs of one model only (owner decision, NAV-01): <c>ObjectLinks.ResultsLibrary(id)</c>.</summary>
+    [SupplyParameterFromQuery(Name = "model")] public string? ModelFilter { get; set; }
+
+    private sealed record WinningProfile(TuningGoal Goal, int Context, string Label);
+
+    /// <summary>One saved run of any kind, as the table reads it.</summary>
+    private sealed class Row
+    {
+        public required string ModelId { get; init; }
+        public required ModelDefinition Model { get; init; }
+        public required string Kind { get; init; }
+        public required string Title { get; init; }
+        public required string Plan { get; init; }
+        public required DateTimeOffset At { get; init; }
+        public required StateWord State { get; init; }
+        public required string Result { get; init; }
+        public required string Link { get; init; }
+        public required IReadOnlyList<string> Sources { get; init; }
+        public BenchmarkProvenance? Provenance { get; init; }
+        public WinningProfile? Profile { get; init; }
+        public (string Value, string Unit)? Headline { get; init; }
+
+        public PublicationState Publication { get; set; } = PublicationState.Checking;
+
+        /// <summary>When the local ledger says it was published or withdrawn, for the line under the word.</summary>
+        public DateTimeOffset? PublicationAt { get; set; }
+
         public string Hardware
         {
             get
             {
                 var names = Provenance?.Gpus.Select(g => g.Name).Where(n => !string.IsNullOrWhiteSpace(n)).ToArray();
-                return names is { Length: > 0 } ? string.Join(" + ", names) : "Hardware unrecorded";
+                return names is { Length: > 0 } ? string.Join(" + ", names) : Unrecorded;
             }
         }
-        public string Family => string.IsNullOrWhiteSpace(Model.AlmanacFamily) ? Model.ServedName : Model.AlmanacFamily;
-        public string Visibility { get; set; } = "Checking…";
+
+        public string? Node => Provenance?.NodeId ?? Model.Placement?.NodeId;
+
+        public string Runtime => LlamaCppEditing.RuntimeName(Provenance?.Runtime ?? Model.Runtime);
+
+        public bool NoFamily => string.IsNullOrWhiteSpace(Model.AlmanacFamily);
+
+        public string Family => NoFamily ? Model.ServedName : Model.AlmanacFamily!;
     }
+
+    private sealed record FamilyItem(string Name, int Runs, DateTimeOffset Latest, IReadOnlyList<int> Contexts, bool NoFamily);
+
+    private const string Unrecorded = "Unrecorded";
+    private const string PublicationWhyId = "library-publication-why";
+    private static readonly IReadOnlyList<int> PageSizes = [10, 25, 50];
+
     private readonly List<Row> _rows = [];
-    private bool _loaded, _checking;
-    private string _query = "", _visibility = "";
-    private readonly Dictionary<string,string> _hardware = new(StringComparer.OrdinalIgnoreCase);
-    private IEnumerable<IGrouping<string,Row>> Families => _rows.Where(r =>
-        (_visibility.Length == 0 || r.Visibility == _visibility) &&
-        string.Join(" ",r.Family,r.Model.Id,r.Title,r.Model.ServedName,r.Model.Runtime,r.Hardware).Contains(_query,StringComparison.OrdinalIgnoreCase))
-        .GroupBy(r => r.Family,StringComparer.OrdinalIgnoreCase);
-    protected override async Task OnInitializedAsync()
+    private readonly Dictionary<string, PublicationRecord> _ledger = new(StringComparer.Ordinal);
+    private HashSet<string> _registered = new(StringComparer.Ordinal);
+    private string? _firstModel;
+    private readonly CancellationTokenSource _gone = new();
+    private bool _loaded, _checkStarted, _configured;
+    private string? _error;
+    private string _query = "";
+    private string? _family, _hardware, _kind;
+    private PublicationState? _publication;
+    private string? _scopedFor;
+    private readonly Dictionary<string, string> _winnerChoice = new(StringComparer.OrdinalIgnoreCase);
+    private int _page = 1;
+    private int? _size;
+
+    /// <summary>The rows of the model the address names, or every row.</summary>
+    private List<Row> Scoped => ModelFilter is { Length: > 0 } id ? [.. _rows.Where(r => r.ModelId == id)] : _rows;
+
+    private List<FamilyItem> Families => [.. Scoped.GroupBy(r => r.Family, StringComparer.OrdinalIgnoreCase)
+        .Select(g => new FamilyItem(g.Key, g.Count(), g.Max(r => r.At), [.. g.Select(r => ModelCapabilities.MaxModelLen(r.Model)).Distinct().Order()], g.All(r => r.NoFamily)))
+        .OrderByDescending(f => f.Latest)];
+
+    /// <summary>The scope plus the family picked on the left: what the hardware, kind and publication choices count.</summary>
+    private List<Row> InFamily => _family is null ? Scoped : [.. Scoped.Where(r => string.Equals(r.Family, _family, StringComparison.OrdinalIgnoreCase))];
+
+    /// <summary>The hardware choice, as long as the family still has runs on it.</summary>
+    private string? Hardware => _hardware is not null && InFamily.Any(r => r.Hardware == _hardware) ? _hardware : null;
+
+    /// <summary>The publication choice counts only once every row is settled (BT-07).</summary>
+    private PublicationState? Publication => PublicationOffReason is null ? _publication : null;
+
+    private List<Row> Shown => [.. InFamily.Where(r =>
+        (Hardware is null || r.Hardware == Hardware) &&
+        (_kind is null || r.Kind == _kind) &&
+        (Publication is null || r.Publication == Publication) &&
+        (_query.Length == 0 || string.Join(' ', r.Family, r.ModelId, r.Title, r.Model.ServedName, r.Model.Runtime, r.Runtime, r.Hardware)
+            .Contains(_query.Trim(), StringComparison.OrdinalIgnoreCase)))];
+
+    /// <summary>
+    /// Why the publication filter is off, or null when every row it filters (the model's, with ?model=) has a settled
+    /// answer (BT-07).
+    /// </summary>
+    private string? PublicationOffReason
     {
-        foreach (var id in Store.ListHistoryModelIds())
+        get
         {
-            foreach (var b in await Store.ListBenchmarksAsync(id))
-                _rows.Add(new(b.Settings,"Benchmark",b.StartedAt,b.Cancelled ? "Cancelled" : b.Result is null ? "Failed" : "Completed",ObjectLinks.Run(id,b.Id),[$"benchmark\n{id}\n{b.Id}"],b.Provenance));
-            foreach (var t in await Store.ListTuningAsync(id))
+            var rows = Scoped;
+            if (!_configured && _checkStarted && rows.All(r => r.Publication != PublicationState.Checking))
             {
-                var candidate = t.Status == TuningRunStatus.Completed ? t.Candidates.FirstOrDefault(c => c.Index == t.WinnerIndex && c.Outcome == CandidateOutcome.Accepted && c.Result is not null) : null;
-                var profile = candidate is null ? null : new WinningProfile($"{id}/{t.Id}", t.Goal, ModelCapabilities.MaxModelLen(candidate.Settings), candidate.Label);
-                _rows.Add(new(t.Baseline,"Tuning",t.StartedAt,t.Status.ToString(),ObjectLinks.Run(id,t.Id),[$"tuning/{id}/{t.Id}"],t.Provenance,profile));
+                return "Off: no publisher credential.";
+            }
+
+            int checking = rows.Count(r => r.Publication == PublicationState.Checking);
+            if (checking > 0)
+            {
+                return $"Off until every run is checked: {(rows.Count - checking).ToString("N0", CultureInfo.InvariantCulture)} of {rows.Count.ToString("N0", CultureInfo.InvariantCulture)}";
+            }
+
+            int silent = rows.Count(r => r.Publication == PublicationState.NotChecked);
+            return silent > 0 ? $"Off: Model Almanac did not answer for {Count(silent, "run")}." : null;
+        }
+    }
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    protected override void OnParametersSet()
+    {
+        // A new model in the address starts the other filters again: a family or hardware of the old one may not exist.
+        if (_scopedFor != ModelFilter)
+        {
+            _scopedFor = ModelFilter;
+            _family = null;
+            _hardware = null;
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            var models = (await Registry.ListAsync()).ToList();
+            _registered = models.Select(m => m.Id).ToHashSet(StringComparer.Ordinal);
+            _firstModel = models.FirstOrDefault()?.Id;
+            foreach (var id in Store.ListHistoryModelIds())
+            {
+                foreach (var b in await Store.ListBenchmarksAsync(id))
+                {
+                    _rows.Add(BenchmarkRow(id, b));
+                }
+
+                foreach (var t in await Store.ListTuningAsync(id))
+                {
+                    _rows.Add(TuningRow(id, t));
+                }
+            }
+
+            var savedJobs = (await Store.ScenarioJobsAsync()).Select(j => j.Id).ToHashSet();
+            foreach (var run in await Store.ScenarioExecutionsAsync())
+            {
+                _rows.Add(ScenarioRow(run, run.JobId is { } job && savedJobs.Contains(job) ? job.ToString("N") : BenchmarkJobResults.StandaloneKey));
+            }
+
+            _rows.Sort((a, b) => b.At.CompareTo(a.At));
+            await ReadLedgerAsync();
+            _loaded = true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _rows.Clear();
+            _error = ex is UnauthorizedAccessException ? "The master was refused access to its data folder." : "The master could not read its data folder.";
+        }
+    }
+
+    /// <summary>What this installation recorded as published or withdrawn (one read); without it no row reads Withdrawn.</summary>
+    private async Task ReadLedgerAsync()
+    {
+        try
+        {
+            foreach (var record in await Store.PublicationsAsync())
+            {
+                _ledger[record.Source] = record;
             }
         }
-        var savedJobs = (await Store.ScenarioJobsAsync()).Select(j => j.Id).ToHashSet();
-        foreach (var run in await Store.ScenarioExecutionsAsync())
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            var jobKey = run.JobId is { } id && savedJobs.Contains(id) ? id.ToString("N") : BenchmarkJobResults.StandaloneKey;
-            _rows.Add(new(run.Model,run.Scenario.Title,run.StartedAt,run.Status,$"{ObjectLinks.Job(jobKey)}&scenario={run.Id:N}#jobs-inspector",Sources(run),run.Provenance ?? run.Trials.FirstOrDefault(t => t.Provenance is not null)?.Provenance));
+            _ledger.Clear();
         }
-        _rows.Sort((a,b) => b.At.CompareTo(a.At));
-        _loaded = true;
     }
+
+    private async Task ReloadAsync()
+    {
+        _error = null;
+        _loaded = false;
+        _checkStarted = false;
+        _rows.Clear();
+        _ledger.Clear();
+        await LoadAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_loaded || _checkStarted)
+        {
+            return;
+        }
+
+        _checkStarted = true;
+        await CheckAsync(_rows);
+    }
+
+    /// <summary>
+    /// The page's status reading, as before option C: no credential means no call; otherwise one portal call per source
+    /// of a row until one is found. A row the portal does not know reads Withdrawn when this installation recorded a
+    /// withdrawal of it, else Not published here; a row whose call failed reads Not checked.
+    /// </summary>
+    private async Task CheckAsync(IReadOnlyList<Row> rows)
+    {
+        var ct = _gone.Token;
+        try
+        {
+            _configured = await Publisher.IsConfiguredAsync(ct);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or System.Security.Cryptography.CryptographicException)
+        {
+            _configured = false;
+        }
+
+        if (!_configured)
+        {
+            foreach (var row in rows)
+            {
+                row.Publication = PublicationState.NoCredential;
+            }
+
+            StateHasChanged();
+            return;
+        }
+
+        foreach (var row in rows)
+        {
+            try
+            {
+                string? found = null;
+                foreach (var source in row.Sources)
+                {
+                    if (await Publisher.FindPublicationAsync(source, ct) is not null)
+                    {
+                        found = source;
+                        break;
+                    }
+                }
+
+                var withdrawn = found is null ? row.Sources.Select(s => _ledger.GetValueOrDefault(s)).FirstOrDefault(r => r is { Active: false }) : null;
+                row.Publication = found is not null ? PublicationState.Published : withdrawn is not null ? PublicationState.Withdrawn : PublicationState.NotPublishedHere;
+                row.PublicationAt = found is not null ? _ledger.GetValueOrDefault(found) is { Active: true } record ? record.RecordedAt : null : withdrawn?.WithdrawnAt;
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException or InvalidOperationException)
+            {
+                row.Publication = PublicationState.NotChecked;
+            }
+
+            StateHasChanged();
+        }
+    }
+
+    /// <summary>"Check again" (5.5): the rows Model Almanac did not answer for are asked again, and only those.</summary>
+    private async Task CheckAgainAsync()
+    {
+        var silent = Scoped.Where(r => r.Publication == PublicationState.NotChecked).ToList();
+        foreach (var row in silent)
+        {
+            row.Publication = PublicationState.Checking;
+        }
+
+        await CheckAsync(silent);
+    }
+
+    private Row BenchmarkRow(string id, BenchmarkRun b)
+    {
+        string state = b.Cancelled ? "Cancelled" : b.Result is null ? "Failed" : "Completed";
+        string workload = (b.Result?.Preset ?? b.Preset) is { } preset && WorkloadProfiles.IsPreset(preset) ? WorkloadProfiles.For(preset).Name
+            : b.Result?.Embeddings is not null || b.Result?.Reranking is not null ? "fixed suite" : "Classic suite";
+        return new Row
+        {
+            ModelId = id, Model = b.Settings, Kind = "Benchmark", Title = $"Benchmark · {workload}",
+            Plan = UiFormat.ModelSpeculativeLabel(b.Settings) is var spec && spec == "Off" ? "no speculation" : spec, At = b.StartedAt, State = Word(state), Result = BenchmarkResultLine(b),
+            Link = ObjectLinks.Run(id, b.Id), Sources = [$"benchmark\n{id}\n{b.Id}"], Provenance = b.Provenance,
+            Headline = b.Result is { } result && (result.Embeddings?.Level(1)?.InputTokS ?? result.Level(1)?.PerRequestTokS) is { } value
+                ? (result.Embeddings is null ? UiFormat.Number(value) : UiFormat.Whole(value), result.Embeddings is null ? "1 client" : "1 client · input")
+                : null,
+        };
+    }
+
+    private Row TuningRow(string id, TuningRun t)
+    {
+        var winner = t.Status == TuningRunStatus.Completed
+            ? t.Candidates.FirstOrDefault(c => c.Index == t.WinnerIndex && c.Outcome == CandidateOutcome.Accepted && c.Result is not null)
+            : null;
+        return new Row
+        {
+            ModelId = id, Model = t.Baseline, Kind = "Tuning", Title = $"Tuning · {ModelTune.GoalName(t.Goal)}",
+            Plan = $"{t.Candidates.Count.ToString(CultureInfo.InvariantCulture)} tried", At = t.StartedAt, State = Word(t.Status.ToString()),
+            Result = t.Status != TuningRunStatus.Completed ? ModelTune.Brief(ModelJobService.FailureCause(t.Error))
+                : t.Winner is { } best ? (best.Index == 0 ? "baseline stayed best" : $"{best.Label} best") : "no winner",
+            Link = ObjectLinks.Run(id, t.Id), Sources = [$"tuning/{id}/{t.Id}"], Provenance = t.Provenance,
+            Profile = winner is null ? null : new WinningProfile(t.Goal, ModelCapabilities.MaxModelLen(winner.Settings), winner.Label),
+            Headline = t.Status == TuningRunStatus.Completed && UiFormat.HasValue(t.WinnerGainPercent) ? (UiFormat.SignedPercent(t.WinnerGainPercent), "against baseline") : null,
+        };
+    }
+
+    private static Row ScenarioRow(ScenarioExecution run, string jobKey)
+    {
+        var windows = run.Protocol?.Windows ?? [.. run.Trials.Select(t => t.Window).Distinct()];
+        int repetitions = run.Protocol?.Repetitions ?? (run.Trials.Count == 0 ? 0 : run.Trials.Max(t => t.Repetition));
+        int planned = run.Protocol is { } p ? p.Windows.Count * p.Repetitions : run.Trials.Count;
+        int done = run.Trials.Count(t => t.Sample is not null);
+        // The decode rate depends on the window, so the job page never mixes windows: the headline is the smallest window's median.
+        var rates = run.Trials.Where(t => t.Sample?.DecodeTokensPerSecond is not null).GroupBy(t => t.Window).OrderBy(g => g.Key).FirstOrDefault();
+        return new Row
+        {
+            ModelId = run.Model.Id, Model = run.Model, Kind = "Scenario", Title = run.Scenario.Title,
+            Plan = windows.Count == 0 ? "no trials" : $"{string.Join(", ", windows.Select(JobWords.Tokens))} × {repetitions.ToString(CultureInfo.InvariantCulture)}",
+            At = run.StartedAt, State = Word(run.Status), Result = $"{done.ToString(CultureInfo.InvariantCulture)} of {JobWords.Plural(planned, "trial")}",
+            Link = $"{ObjectLinks.Job(jobKey)}&scenario={run.Id:N}#trials", Sources = [.. Sources(run)],
+            Provenance = run.Provenance ?? run.Trials.FirstOrDefault(t => t.Provenance is not null)?.Provenance,
+            Headline = rates is null ? null : (JobWords.Num(Median([.. rates.Select(t => t.Sample!.DecodeTokensPerSecond!.Value)])),
+                $"median at {JobWords.Tokens(rates.Key)}{(rates.Count() == 1 ? ", 1 trial" : "")}"),
+        };
+    }
+
+    private static double Median(List<double> values)
+    {
+        values.Sort();
+        int mid = values.Count / 2;
+        return values.Count % 2 == 1 ? values[mid] : (values[mid - 1] + values[mid]) / 2;
+    }
+
+    /// <summary>The publication sources of a scenario run's trials, as the job page and the share dialog write them.</summary>
     private static IEnumerable<string> Sources(ScenarioExecution run)
     {
         foreach (var trial in run.Trials.Where(t => t.Sample is not null))
         {
             var key = $"scenario/{run.Id}/{trial.Window}/{trial.Repetition}";
             yield return key;
-            if (run.Scenario.Rubric?.Count > 0) yield return key + "/review";
-            else if (run.Scenario.Inputs?.Count is not > 0 && string.IsNullOrWhiteSpace(run.Scenario.Expected))
-                foreach (var output in new[]{false,true})
-                    foreach (var files in new[]{false,true}) yield return $"{key}/{output}/{files}";
-        }
-    }
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (!_loaded || _checking) return;
-        _checking = true;
-        bool configured = await Publisher.IsConfiguredAsync();
-        foreach (var row in _rows)
-        {
-            row.Visibility = configured ? "Private" : "Publisher unpaired";
-            if (!configured) continue;
-            try
+            if (run.Scenario.Rubric?.Count > 0)
             {
-                foreach (var source in row.Sources)
-                    if (await Publisher.FindPublicationAsync(source) is not null) { row.Visibility = "Published"; break; }
+                yield return key + "/review";
             }
-            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException or InvalidOperationException)
-            { row.Visibility = "Status unavailable"; }
+            else if (run.Scenario.Inputs?.Count is not > 0 && string.IsNullOrWhiteSpace(run.Scenario.Expected))
+            {
+                foreach (var output in new[] { false, true })
+                {
+                    foreach (var files in new[] { false, true })
+                    {
+                        yield return $"{key}/{output}/{files}";
+                    }
+                }
+            }
         }
-        StateHasChanged();
     }
+
+    private static string BenchmarkResultLine(BenchmarkRun bench)
+    {
+        if (bench.Result is not { } result)
+        {
+            return bench.Cancelled ? "stopped before a result" : ModelTune.Brief(ModelJobService.FailureCause(bench.Error));
+        }
+
+        string noise = result.Noise.Verdict switch { BenchmarkNoise.Noisy => "Noisy", BenchmarkNoise.Unknown => "Noise unknown", _ => "Quiet" };
+        string checks = result.Embeddings is { } e ? $"vectors {(e.Check.Valid ? "valid" : "invalid")}"
+            : result.Reranking is not null ? "reranking" : $"{result.Guardrails.QaCorrect} of {result.Guardrails.QaTotal} answers";
+        return $"{noise} · {checks}";
+    }
+
+    /// <summary>The state word of a run of any kind (KIT status vocabulary).</summary>
+    private static StateWord Word(string state) => state switch
+    {
+        "Completed" => new("Completed", Tone.Ready, "state-ready"),
+        "Running" => new("Running", Tone.Busy, "state-starting"),
+        "Queued" => new("Queued", Tone.Idle, "clock"),
+        "Partial" => new("Partial", Tone.Busy, "warning"),
+        "Failed" => new("Failed", Tone.Failed, "state-failed"),
+        "Interrupted" => new("Interrupted", Tone.Failed, "state-failed"),
+        "Cancelled" => new("Cancelled", Tone.Idle, "state-stopped"),
+        "Skipped" => new("Skipped", Tone.Idle, "state-stopped"),
+        var other => new(other, Tone.Idle, "info"),
+    };
+
+    private static string Count(int n, string noun, string? plural = null) =>
+        $"{n.ToString("N0", CultureInfo.InvariantCulture)} {(n == 1 ? noun : plural ?? noun + "s")}";
+
+    private static string Tokens(IReadOnlyList<int> contexts) =>
+        $"{(contexts.Count == 1 ? "context" : "contexts")} {string.Join(", ", contexts.Select(c => c.ToString("N0", CultureInfo.InvariantCulture)))} tokens";
+
+    /// <summary>The filters in force, in words: "“snake”, the family Qwen, NVIDIA GB10, the kind Tuning".</summary>
+    private string FilterWords() => string.Join(", ", new[]
+    {
+        _query.Trim().Length > 0 ? $"\u201c{_query.Trim()}\u201d" : null,
+        _family is null ? null : $"the family {_family}",
+        Hardware is null ? null : Hardware == Unrecorded ? "unrecorded hardware" : Hardware,
+        _kind is null ? null : $"the kind {_kind}",
+        Publication is null ? null : PublicationWords.Of(Publication.Value).Word,
+    }.OfType<string>());
+
+    private void PickModel(ChangeEventArgs e) =>
+        Nav.NavigateTo(ObjectLinks.ResultsLibrary(e.Value?.ToString() is { Length: > 0 } id ? id : null), replace: true);
+
+    private void PickWinner(string family, ChangeEventArgs e) => _winnerChoice[family] = e.Value?.ToString() ?? "";
+
+    private void ClearFilters()
+    {
+        _query = "";
+        _family = null;
+        _hardware = null;
+        _kind = null;
+        _publication = null;
+    }
+
+    public void Dispose()
+    {
+        _gone.Cancel();
+        _gone.Dispose();
+    }
+
+    /// <summary>The next steps of an empty library: run a suite, or benchmark and tune a model.</summary>
+    private RenderFragment NextSteps(string? modelId) => __builder =>
+    {
+        string? target = modelId is null ? _firstModel : _registered.Contains(modelId) ? modelId : null;
+        <ActionButton Small="true" Icon="play" Href="benchmark-jobs">Run a suite</ActionButton>
+        @if (target is not null)
+        {
+            <ActionButton Small="true" Icon="gauge" Href="@ObjectLinks.ModelBenchmark(target)">Benchmark @target</ActionButton>
+            <ActionButton Small="true" Icon="sliders" Href="@ObjectLinks.ModelTune(target)">Tune @target</ActionButton>
+        }
+        else if (modelId is null)
+        {
+            <ActionButton Small="true" Href="models/new">Add a model</ActionButton>
+        }
+        @if (modelId is not null)
+        {
+            <ActionButton Small="true" Href="@ObjectLinks.ResultsLibrary()" TestId="library-all-models">Show every model</ActionButton>
+        }
+    };
+
+    private RenderFragment FamiliesCard => __builder =>
+    {
+        var families = Families;
+        var winners = InFamily.Where(r => r.Profile is not null && (Hardware is null || r.Hardware == Hardware))
+            .GroupBy(r => r.Family, StringComparer.OrdinalIgnoreCase).ToList();
+        <Card Span="3" Title="Families" Label="Model families" TestId="library-families">
+            <State><span class="c-count">@families.Count</span></State>
+            <NoteContent>newest first</NoteContent>
+            <ChildContent>
+                <div class="c-option-cards lib-fam" role="group" aria-label="Show the runs of one family">
+                    <button type="button" class="c-ocard" aria-pressed="@(_family is null ? "true" : "false")" data-testid="library-family-all" @onclick="@(() => _family = null)">
+                        <b>All families <span class="c-num">@Scoped.Count</span></b>
+                        @if (Scoped.Count > 0) { <span>latest @UiFormat.ShortDate(Scoped[0].At)</span> }
+                    </button>
+                    @foreach (var f in families)
+                    {
+                        <button type="button" class="c-ocard" @key="f.Name" aria-pressed="@(string.Equals(_family, f.Name, StringComparison.OrdinalIgnoreCase) ? "true" : "false")"
+                                data-testid="@($"library-family-{f.Name}")" @onclick="@(() => _family = f.Name)">
+                            <b>@f.Name <span class="c-num">@f.Runs</span></b>
+                            <span>latest @UiFormat.ShortDate(f.Latest) · @Tokens(f.Contexts)@(f.NoFamily ? " · no family set" : "")</span>
+                        </button>
+                    }
+                </div>
+                <h3 class="c-h3">Tuning winners</h3>
+                <div class="c-stack lib-win" data-testid="library-winners">
+                    @if (winners.Count == 0)
+                    {
+                        <p class="c-small c-muted">No tuning run of @(_family is null ? "these families" : _family) has a measured winner yet.</p>
+                    }
+                    @foreach (var family in winners)
+                    {
+                        var measured = family.ToList();
+                        // The newest winner is shown at once (5.7); with several the select picks another.
+                        var picked = measured.FirstOrDefault(r => r.Link == _winnerChoice.GetValueOrDefault(family.Key)) ?? measured[0];
+                        var won = picked.Profile!;
+                        string sentence = $"won the {ModelTune.GoalName(won.Goal)} run on {picked.Hardware} at {won.Context.ToString("N0", CultureInfo.InvariantCulture)} tokens.";
+                        @if (measured.Count > 1)
+                        {
+                            string selectId = $"library-winner-{family.Key}";
+                            <div class="c-field">
+                                <label for="@selectId">@family.Key · measured tuning run</label>
+                                <select class="c-input" id="@selectId" data-testid="@selectId" @onchange="@(e => PickWinner(family.Key, e))">
+                                    @foreach (var item in measured)
+                                    {
+                                        <option value="@item.Link" selected="@(item == picked)">@UiFormat.ShortDate(item.At) · @ModelTune.GoalName(item.Profile!.Goal) · @item.Hardware · @item.Profile.Context.ToString("N0", CultureInfo.InvariantCulture) tokens · @item.Model.ServedName</option>
+                                    }
+                                </select>
+                                <span class="c-hint" data-testid="library-winner-sentence"><b>@won.Label</b> @sentence <a href="@picked.Link">Open the tuning run</a></span>
+                            </div>
+                        }
+                        else
+                        {
+                            <p class="c-small" data-testid="library-winner-sentence"><b>@family.Key</b> · <b>@won.Label</b> @sentence <a href="@picked.Link">Open the tuning run</a></p>
+                        }
+                    }
+                </div>
+            </ChildContent>
+            <Footer><span>Family: the model's Almanac family, or its served name.</span></Footer>
+        </Card>
+    };
+
+    private RenderFragment RunsCard => __builder =>
+    {
+        var inFamily = InFamily;
+        var shown = Shown;
+        string? off = PublicationOffReason;
+        var hardware = inFamily.GroupBy(r => r.Hardware).OrderBy(g => g.Key == Unrecorded).ThenByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal).ToList();
+        var models = _rows.GroupBy(r => r.ModelId).OrderBy(g => g.Key, StringComparer.Ordinal).ToList();
+        <Card Span="9" Title="Runs" Table="true" Class="lib-runs" Label="Runs of every family" TestId="library-runs">
+            <NoteContent>benchmarks, tuning runs and scenario runs of @(ModelFilter is { Length: > 0 } m ? m : "every family"), newest first</NoteContent>
+            <Tools>
+                <input class="c-input" type="search" placeholder="Find: family, model, runtime" aria-label="Find families and runs" data-testid="library-find"
+                       @bind="_query" @bind:event="oninput" />
+                <select class="c-input lib-model" aria-label="Model whose runs are shown" data-testid="library-model" @onchange="PickModel">
+                    <option value="" selected="@(ModelFilter is not { Length: > 0 })">All models</option>
+                    @foreach (var m in models)
+                    {
+                        <option value="@m.Key" selected="@(m.Key == ModelFilter)">@m.Key · @Count(m.Count(), "run")@(_registered.Contains(m.Key) ? "" : " · removed model")</option>
+                    }
+                    @if (ModelFilter is { Length: > 0 } unknown && models.All(m => m.Key != unknown))
+                    {
+                        <option value="@unknown" selected>@unknown · no runs</option>
+                    }
+                </select>
+                <span class="c-row c-grow lib-pub">
+                    <span class="c-seg" role="group" aria-label="Publication" data-testid="library-publication">
+                        @foreach (var (state, label) in new (PublicationState?, string)[] { (null, "Any publication"), (PublicationState.Published, "Published"), (PublicationState.NotPublishedHere, "Not published here"), (PublicationState.Withdrawn, "Withdrawn") })
+                        {
+                            bool on = Publication == state;
+                            int n = state is null ? 0 : inFamily.Count(r => r.Publication == state);
+                            <button type="button" aria-pressed="@(on ? "true" : "false")" disabled="@(off is not null)" aria-describedby="@(off is null ? null : PublicationWhyId)"
+                                    data-testid="@($"library-publication-{(state is null ? "any" : state.ToString()!.ToLowerInvariant())}")" @onclick="@(() => _publication = state)">@label@(off is null && state is not null ? $" · {n}" : "")</button>
+                        }
+                    </span>
+                    @if (off is not null)
+                    {
+                        <span class="c-why-off c-push" id="@PublicationWhyId" data-testid="library-publication-why">
+                            @off
+                            @if (!_configured && _checkStarted)
+                            {
+                                <a href="almanac-publisher"> Pair in Publishing</a>
+                            }
+                            else if (Scoped.Any(r => r.Publication == PublicationState.NotChecked) && Scoped.All(r => r.Publication != PublicationState.Checking))
+                            {
+                                <ActionButton Small="true" Icon="refresh" OnClick="CheckAgainAsync" TestId="library-check-again">Check again</ActionButton>
+                            }
+                        </span>
+                    }
+                </span>
+                <span class="lib-break" aria-hidden="true"></span>
+                    <div class="c-seg" role="group" aria-label="Hardware" data-testid="library-hardware">
+                        <button type="button" aria-pressed="@(Hardware is null ? "true" : "false")" data-testid="library-hardware-all" @onclick="@(() => _hardware = null)">All hardware</button>
+                        @foreach (var device in hardware)
+                        {
+                            <button type="button" aria-pressed="@(Hardware == device.Key ? "true" : "false")" data-testid="@($"library-hardware-{device.Key}")"
+                                    @onclick="@(() => _hardware = device.Key)">@device.Key · @device.Count()</button>
+                        }
+                    </div>
+                    <div class="c-seg" role="group" aria-label="Kind of run" data-testid="library-kind">
+                        <button type="button" aria-pressed="@(_kind is null ? "true" : "false")" data-testid="library-kind-all" @onclick="@(() => _kind = null)">All kinds</button>
+                        @foreach (var kind in new[] { "Benchmark", "Tuning", "Scenario" })
+                        {
+                            <button type="button" aria-pressed="@(_kind == kind ? "true" : "false")" data-testid="@($"library-kind-{kind.ToLowerInvariant()}")"
+                                    @onclick="@(() => _kind = kind)">@kind · @inFamily.Count(r => r.Kind == kind)</button>
+                        }
+                    </div>
+            </Tools>
+            <ChildContent>
+                @if (Scoped.Count == 0)
+                {
+                    <EmptyState Title="@($"No saved runs of {ModelFilter}")" Icon="gauge" Inline="true" TestId="library-model-empty">
+                        <ChildContent>@(_registered.Contains(ModelFilter!) ? "Benchmark or tune this model, or run a suite on it, to start its results." : "No model of that name is registered, and no saved run carries it.")</ChildContent>
+                        <Actions>@NextSteps(ModelFilter)</Actions>
+                    </EmptyState>
+                }
+                else if (shown.Count == 0)
+                {
+                    <EmptyState Title="No run matches these filters" Icon="search" NoMatch="true" Inline="true" TestId="library-no-match">
+                        <ChildContent>Nothing matches @FilterWords(). The filters hide @Count(Scoped.Count, "run")@(ModelFilter is { Length: > 0 } ? $" of {ModelFilter}" : "").</ChildContent>
+                        <Actions>
+                            @if (_query.Length > 0) { <ActionButton Small="true" OnClick="@(() => _query = "")" TestId="library-clear-find">Clear the find box</ActionButton> }
+                            @if (_family is not null) { <ActionButton Small="true" OnClick="@(() => _family = null)">All families</ActionButton> }
+                            @if (Hardware is not null) { <ActionButton Small="true" OnClick="@(() => _hardware = null)">All hardware</ActionButton> }
+                            @if (_kind is not null) { <ActionButton Small="true" OnClick="@(() => _kind = null)">All kinds</ActionButton> }
+                            @if (Publication is not null) { <ActionButton Small="true" OnClick="@(() => _publication = null)">Any publication</ActionButton> }
+                            <ActionButton Small="true" OnClick="ClearFilters" TestId="library-clear-all">Clear every filter</ActionButton>
+                        </Actions>
+                    </EmptyState>
+                }
+                else
+                {
+                    <table class="c-tbl c-tbl--nw" aria-label="Saved runs of every family" data-testid="library-table">
+                        <thead>
+                            <tr>
+                                <th class="lib-run">Run<small>kind · started · plan</small></th>
+                                <th class="lib-dep">Deployment<small>family</small></th>
+                                <th class="c-p2 lib-hw">Hardware<small>node · runtime</small></th>
+                                <th class="lib-res">Result</th>
+                                <th class="c-r">Headline<small>tok/s or gain</small></th>
+                                <th class="lib-pubcol">Publication</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var row in Pager.Slice(shown, _page, _size, PageSizes[0]))
+                            {
+                                var publication = PublicationWords.Of(row.Publication);
+                                <tr @key="row.Link" class="@(row.State.Tone == Tone.Failed ? "c-bad" : null)" data-testid="library-row">
+                                    <td class="c-wrap">
+                                        <a class="c-name" href="@row.Link" data-testid="library-row-link">@row.Title</a>
+                                        <span class="c-sub">@(row.Kind == "Scenario" ? "Scenario · " : "")@UiFormat.ShortDate(row.At) · @row.Plan</span>
+                                    </td>
+                                    <td>
+                                        @if (_registered.Contains(row.ModelId))
+                                        {
+                                            <a href="@ObjectLinks.Model(row.ModelId)">@row.Model.ServedName</a>
+                                        }
+                                        else
+                                        {
+                                            <span>@row.Model.ServedName</span>
+                                        }
+                                        <span class="c-sub">@row.Family@(_registered.Contains(row.ModelId) ? "" : " · removed model")</span>
+                                    </td>
+                                    <td class="c-p2">@row.Hardware<span class="c-sub">@(row.Node is { } node ? $"{node} · " : "")@row.Runtime</span></td>
+                                    <td class="c-wrap"><StateBadge Text="@row.State.Word" Tone="@row.State.Tone" Icon="@row.State.Icon" /><span class="c-sub">@row.Result</span></td>
+                                    <td class="c-r">
+                                        @if (row.Headline is { } headline)
+                                        {
+                                            <span class="c-num">@headline.Value</span><span class="c-sub">@headline.Unit</span>
+                                        }
+                                        else
+                                        {
+                                            <span>@UiFormat.Missing</span>
+                                        }
+                                    </td>
+                                    <td data-testid="library-row-publication">
+                                        @if (row.Publication == PublicationState.NoCredential)
+                                        {
+                                            <span>@publication.Word</span>
+                                        }
+                                        else
+                                        {
+                                            <StateBadge Text="@publication.Word" Tone="@publication.Tone" Icon="@publication.Icon" />
+                                        }
+                                        @if (row.PublicationAt is { } at) { <span class="c-sub">@UiFormat.ShortDate(at)</span> }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+            </ChildContent>
+            <Footer>
+                <span>Headline: 1-client tok/s, the best candidate's gain, or the median decode tok/s at the smallest window. —: no figure.</span>
+                <Pager Total="shown.Count" @bind-Page="_page" @bind-Size="_size" DefaultSize="PageSizes[0]" Sizes="PageSizes" QueryPrefix=""
+                       ResetKey="@($"{ModelFilter}/{_family}/{Hardware}/{_kind}/{Publication}/{_query}")" Noun="runs" TestId="library-pager" />
+            </Footer>
+        </Card>
+    };
 }

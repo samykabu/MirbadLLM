@@ -132,9 +132,10 @@ public sealed class ModelJobServiceTests : IDisposable
         using var ctx = RenderConsole(h);
         var page = ctx.Render<BenchmarkLibrary>();
         page.WaitForAssertion(() => Assert.Equal(2, page.FindAll("tbody tr").Count));
-        Assert.Single(page.FindAll("section.bench-panel"));
-        await page.InvokeAsync(() => page.FindAll("button").Single(b => b.TextContent.Trim() == "GPU Beta").Click());
-        Assert.Equal("true", page.FindAll("button").Single(b => b.TextContent.Trim() == "GPU Beta").GetAttribute("aria-pressed"));
+        // One family (the Almanac family both deployments share) in the list beside the one table (changes.md 5.2).
+        Assert.Single(page.FindAll("[data-testid=library-families] .c-ocard"), b => b.TextContent.Contains("Qwen family", StringComparison.Ordinal));
+        await page.InvokeAsync(() => page.FindAll("button").Single(b => b.TextContent.Trim() == "GPU Beta · 1").Click());
+        Assert.Equal("true", page.FindAll("button").Single(b => b.TextContent.Trim() == "GPU Beta · 1").GetAttribute("aria-pressed"));
         Assert.Contains("Qwen B", Assert.Single(page.FindAll("tbody tr")).TextContent, StringComparison.Ordinal);
         await page.InvokeAsync(() => page.FindAll("button").Single(b => b.TextContent.Trim() == "All hardware").Click());
         Assert.Equal(2, page.FindAll("tbody tr").Count);

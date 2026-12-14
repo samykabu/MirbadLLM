@@ -40,6 +40,9 @@ public sealed class ObjectLinksTests
         Assert.Equal("benchmark-history/qwen?run=20261209-221000", ObjectLinks.Run("qwen", "20261209-221000"));
         // The GPU check's Services link opens the busy node (changes.md 4.3, review D-02).
         Assert.Equal("services?node=node-b", ObjectLinks.NodeServices("node-b"));
+        // The Results library, whole or filtered to one model (owner decision of phase 4, NAV-01).
+        Assert.Equal("benchmarks", ObjectLinks.ResultsLibrary());
+        Assert.Equal("benchmarks?model=qwen", ObjectLinks.ResultsLibrary("qwen"));
     }
 
     [Fact]
@@ -51,7 +54,7 @@ public sealed class ObjectLinksTests
         string[] links =
         [
             ObjectLinks.Model(id), ObjectLinks.ModelSettings(id), ObjectLinks.ModelLogs(id), ObjectLinks.ModelBenchmark(id),
-            ObjectLinks.ModelTune(id), ObjectLinks.Node(id), ObjectLinks.Job(id), ObjectLinks.SavedRuns(id), ObjectLinks.Run(id, "r"), ObjectLinks.NodeServices(id),
+            ObjectLinks.ModelTune(id), ObjectLinks.Node(id), ObjectLinks.Job(id), ObjectLinks.SavedRuns(id), ObjectLinks.Run(id, "r"), ObjectLinks.NodeServices(id), ObjectLinks.ResultsLibrary(id),
         ];
 
         Assert.All(links, link =>
