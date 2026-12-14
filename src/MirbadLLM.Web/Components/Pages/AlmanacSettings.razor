@@ -16,7 +16,7 @@
 <CPage TestId="almanac">
     <PageHeader Title="Publishing">
         <Stamp>
-            <span data-testid="almanac-stamp">@StampText</span>
+            <span class="c-al-stamp" data-testid="almanac-stamp">@StampText</span>
         </Stamp>
     </PageHeader>
 
@@ -116,7 +116,8 @@
             </Card>
         </GridCol>
 
-        <Card Span="8" Title="Published from this installation" Busy="@(_records is null && _readError is null)" Class="c-al-ledger" TestId="almanac-ledger">
+        <Card Span="8" Title="Published from this installation" Busy="@(_records is null && _readError is null)" Class="c-al-ledger" TestId="almanac-ledger"
+              Tools="@(_records is { Count: > 0 } ? LedgerTools : null)">
             <State>
                 @if (_records is not null)
                 {
@@ -124,22 +125,6 @@
                 }
             </State>
             <NoteContent>newest first</NoteContent>
-            <Tools>
-                @if (_records is { Count: > 0 })
-                {
-                    <div class="c-seg" role="group" aria-label="Publication state" data-testid="almanac-filter">
-                        @foreach (var (key, label, n) in Filters)
-                        {
-                            <button type="button" aria-pressed="@(_filter == key ? "true" : "false")" data-testid="@($"almanac-filter-{key}")"
-                                    @onclick="@(() => { _filter = key; _page = 1; })">@label · @n</button>
-                        }
-                    </div>
-                    @if (ActOff is { } off)
-                    {
-                        <span class="c-why-off" id="almanac-act-why" data-testid="almanac-act-why">@off</span>
-                    }
-                }
-            </Tools>
             <ChildContent>
                 <Region Status="LedgerStatus" LoadingLabel="Reading the published records…" LoadingLines="3" TestId="almanac-ledger-region">
                     <Error>
@@ -166,7 +151,7 @@
                         <table class="c-tbl c-tbl--nw" aria-label="Records published from this installation">
                             <thead><tr><th>Run<small>kind · what was published</small></th><th>Publication</th><th class="c-min" aria-label="Actions"></th></tr></thead>
                             <tbody>
-                                @foreach (var row in Pager.Slice(Filtered, _page, _size, 10))
+                                @foreach (var row in Pager.Slice(Filtered, _page, _size, PageSize))
                                 {
                                     var state = StateOf(row);
                                     var word = PublicationWords.Of(state);
@@ -220,9 +205,9 @@
             </ChildContent>
             <Footer>
                 <span>A record published before this list existed appears here after "Check publication status" on its run. A withdrawn record stays listed.</span>
-                @if (_records is { Count: > 0 })
+                @if (_records is { Count: > PageSize })
                 {
-                    <Pager Total="Filtered.Count" @bind-Page="_page" @bind-Size="_size" DefaultSize="10" Noun="records" ResetKey="@_filter" TestId="almanac-pager" />
+                    <Pager Total="Filtered.Count" @bind-Page="_page" @bind-Size="_size" DefaultSize="PageSize" Noun="records" ResetKey="@_filter" TestId="almanac-pager" />
                 }
             </Footer>
         </Card>
@@ -265,7 +250,7 @@
 </CPage>
 
 @code {
-    private const int MinInvitation = 32, MaxInvitation = 256;
+    private const int MinInvitation = 32, MaxInvitation = 256, PageSize = 10;
     private const string LengthRule = "Paste the invitation first. It is 32 to 256 characters long.";
 
     private enum PairingState { Loading, NoPortal, NotPaired, Paired, Configured }
@@ -354,6 +339,21 @@
         var local = at.ToLocalTime();
         return local.ToString(local.Year == DateTimeOffset.Now.Year ? "d MMM HH:mm" : "d MMM yyyy HH:mm", CultureInfo.InvariantCulture);
     }
+
+    /// <summary>The ledger's filter bar: the state filter and, when they are off, why Check and Withdraw are off.</summary>
+    private RenderFragment LedgerTools => @<text>
+                    <div class="c-seg" role="group" aria-label="Publication state" data-testid="almanac-filter">
+                        @foreach (var (key, label, n) in Filters)
+                        {
+                            <button type="button" aria-pressed="@(_filter == key ? "true" : "false")" data-testid="@($"almanac-filter-{key}")"
+                                    @onclick="@(() => { _filter = key; _page = 1; })">@label · @n</button>
+                        }
+                    </div>
+                    @if (ActOff is { } off)
+                    {
+                        <span class="c-why-off" id="almanac-act-why" data-testid="almanac-act-why">@off</span>
+                    }
+    </text>;
 
     private RenderFragment Invitation(string id, string value, Action<string> set, string? error, string testId) =>
         @<div class="c-field">

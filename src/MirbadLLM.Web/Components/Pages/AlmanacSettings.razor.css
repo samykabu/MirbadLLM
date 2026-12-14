@@ -12,3 +12,8 @@ p {
         justify-content: flex-start;
     }
 }
+
+/* The stamp names the portal, whose address can be long: it may wrap on a narrow window instead of widening the page. */
+.c-al-stamp {
+    white-space: normal;
+}
