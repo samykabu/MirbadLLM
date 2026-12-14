@@ -20,7 +20,9 @@ Done. Three new words for `DEMO_STATES`:
 `library` goes alone and with `attention`, `jobs`, `takeover`, `password`, `running`; it is refused with `empty`.
 `unpaired` and `noportal` change only the publisher and go with anything.
 
-Start times (container start to the health file), measured here: see section 6.
+Start times (container start to the health file), measured here: `library` 96 s, `attention,jobs,library` 141 s,
+`jobs` 128 s (as in phase 3), `noportal` about 20 s (the calm fleet). All within the 300 s start period and the 330 s
+preview wait.
 
 ## 2. What another package can rely on: the ids, the addresses, what each shows
 
@@ -161,4 +163,27 @@ Screenshots (1366 dark, old pages, `library`): `demo-benchmarks.png`, `demo-benc
 
 ## 6. Checks run
 
-Filled in below as they finish.
+- Image built from this branch (`mirbadllm-demo:p4-demo`), port 8092, started with `preview.sh` in `library`,
+  `attention,jobs,library`, `jobs`, `library,unpaired` and `noportal`; each healthy.
+- `library`: the six pages of the task opened with Playwright at 1366 dark and read (section 4); no console error.
+  Saved runs' "Check publication status" gave Published (`fake-coder` benchmark), no active publication (the withdrawn
+  tuning run, `fake-assistant`, `fake-retired` tuning) and the 503 failure (`fake-retired` benchmark). `/jobs?job=…d4b001`
+  shows the published trial and "Review this output".
+- `attention,jobs,library`: the attention job is marked "Recovery required"; `/jobs` lists 7 jobs; Reviews as above.
+- `jobs` alone: the same records as phase 3 (fake-coder two benchmarks, the failed run, the tuning run; fake-assistant 2,
+  fake-chat-small 3; the four jobs), no ledger.
+- `library,unpaired`: the Results library reads "Publisher unpaired"; pairing on `/almanac-publisher` with
+  `demo-invitation-0000000000000000000000` said "Paired.", the fake portal logged `POST /api/benchmarks/pair 200`, the
+  master saved the token "Almanac http://127.0.0.1:9900", and the library then read Private / Published / Status
+  unavailable.
+- `noportal`: Publishing shows no destination.
+- Nothing reaches an outside Almanac: every publisher call is in `portal.log` (receipt checks on 127.0.0.1:9900 with
+  200 / 404 / 503 as written); `vektragrid` appears nowhere in the master's log; `/proc/net/tcp` and `tcp6` in the
+  container held no connection to a non-loopback address. (The master does not log the HttpClient calls at its log
+  level, so the portal log is the record.)
+- `dotnet build tests/MirbadLLM.UnitTests`: 0 warnings, 0 errors. Full `dotnet test tests/MirbadLLM.UnitTests`: 6,525
+  tests, 6,512 passed, 13 skipped, 0 failed. `DemoPortal_AnswersThePublishersCalls_FromItsFiles` ran here (Git for
+  Windows has perl) and passed; it skips where bash or perl is missing.
+- Not run: `check.py`, `contrast.py`, `keys.py` (the screens are rebuilt by other packages), 400 / 1920 and light,
+  `preview.ps1 -States library` (unchanged script).
+- Container stopped at the end.
