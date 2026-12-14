@@ -324,6 +324,8 @@ public sealed class AuditTests
         [
             ("POST", "/api/nodes/{id}/fit"),   // MN-108 fit preview, read-only
             ("DELETE", "/api/nodes/{id}/job"), // MN-111, audited in JobApiEndpoints
+            ("DELETE", "/api/models/{id}/benchmarks/{runId}"), // phase 4 saved-run delete, run.delete written by SavedRunDeletion
+            ("DELETE", "/api/models/{id}/tuning/{runId}"),
             // MN-102 node admin API (NodeAdminService writes node.* lines), mapped by the W7 review (MN-126).
             ("POST", "/api/nodes/join-tokens"),
             ("DELETE", "/api/nodes/{id}/join-tokens"),

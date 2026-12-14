@@ -116,6 +116,14 @@ public static class JobApiEndpoints
         api.MapGet("/models/{id}/tuning", async (string id, [FromServices] BenchmarkStore store, [FromServices] IModelRegistry registry, CancellationToken ct) =>
             await registry.GetAsync(id, ct) is null ? Results.NotFound() : Results.Ok(await store.ListTuningAsync(id, ct)));
 
+        // Delete one saved run (owner decision, phase 4): 204, 404 when there is no such run, 500 when the file stays.
+        // The model need not be registered: a removed model's runs stay readable and deletable. Audited here (run.delete).
+        api.MapDelete("/models/{id}/benchmarks/{runId}", (string id, string runId, HttpContext context, CancellationToken ct) =>
+            DeleteRunAsync(context, id, runId, tuning: false, ct));
+
+        api.MapDelete("/models/{id}/tuning/{runId}", (string id, string runId, HttpContext context, CancellationToken ct) =>
+            DeleteRunAsync(context, id, runId, tuning: true, ct));
+
         api.MapPost("/models/{id}/tuning/{runId}/candidates/{index:int}/apply", async (
             string id, string runId, int index, [FromServices] ModelJobService jobs, CancellationToken ct) =>
         {
@@ -175,6 +183,21 @@ public static class JobApiEndpoints
         var current = jobs.JobOnNode(jobs.BootstrapNodeId);
         var last = jobs.LastOutcomeOnNode(jobs.BootstrapNodeId);
         return new JobStatusResponse(current?.Kind == kind ? current : null, last?.Kind == kind ? last : null);
+    }
+
+    private static async Task<IResult> DeleteRunAsync(HttpContext context, string id, string runId, bool tuning, CancellationToken ct)
+    {
+        try
+        {
+            return await SavedRunDeletion.DeleteAsync(context.RequestServices, ActorOf(context), id, runId, tuning, ct)
+                ? Results.NoContent()
+                // A body, so the status-code pages do not re-execute a DELETE as the Not found page (that answers 405).
+                : Results.Problem(detail: "There is no such saved run of this model.", statusCode: StatusCodes.Status404NotFound);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return Results.Problem(detail: "The run's file could not be deleted. Check access to the data folder.", statusCode: StatusCodes.Status500InternalServerError);
+        }
     }
 
     private static string KindName(JobKind kind) => kind == JobKind.Tuning ? MaintenanceJobKinds.Tuning : MaintenanceJobKinds.Benchmark;

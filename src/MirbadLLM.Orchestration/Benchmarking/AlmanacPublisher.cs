@@ -81,6 +81,9 @@ public sealed class AlmanacPublisher(IHttpClientFactory clients, IConfiguration 
     }
     public string? Destination => Origin?.Authority;
 
+    /// <summary>The public link of a publication id the ledger recorded (the same link a receipt carries); null without a portal address.</summary>
+    public Uri? PublicationLink(Guid id) => Origin is { } origin ? new Uri(origin, $"/benchmarks/?result={id:D}") : null;
+
     public Task<Uri> PublishAsync(BenchmarkRun run, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(run);

@@ -150,6 +150,9 @@ public static class AuditActions
     /// <summary>Benchmark or tuning job started or cancelled.</summary>
     public const string Job = "job";
 
+    /// <summary>A saved benchmark or tuning run deleted (the run id is the target, the kind the detail).</summary>
+    public const string RunDelete = "run.delete";
+
     /// <summary>Download started or cancelled.</summary>
     public const string Download = "download";
 

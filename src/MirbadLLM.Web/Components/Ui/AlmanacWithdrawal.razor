@@ -2,43 +2,36 @@
 @inject AlmanacPublisher Publisher
 @inject IServiceProvider Services
 @* Each combination of sharing options is its own publication source, so the check answers for the options selected now.
-   Inside a rebuilt page (CPage or CScope) Withdraw… opens a confirmation that says the public links stop working for
-   everyone and that a withdrawal cannot be undone (changes.md 4.6, review BT-11); every answer is a result line in plain
-   words. Given the PublicationId the local ledger recorded, it offers Withdraw… without a status check first. *@
-@if (Kit == UiKit.C)
+   Every page that uses it is rebuilt, so it draws only option C: Withdraw… opens a confirmation that says the public
+   links stop working for everyone and that a withdrawal cannot be undone (changes.md 4.6, 5.27, review BT-11); every
+   answer is a result line in plain words, never the exception's text (missed.md 34). Given the PublicationId the local ledger recorded, it offers Withdraw… without a status check first. *@
+@if (PublicationId is null || AlwaysCheck)
 {
-    @if (PublicationId is null)
+    <ActionButton Small="true" OnClick="CheckAsync" DisabledReason="@(_busy ? "Asking Model Almanac…" : null)" TestId="@($"{TestId}-check")">Check publication status</ActionButton>
+}
+@if (Current is not null)
+{
+    <ActionButton Small="true" Kind="ButtonKind.Danger" OnClick="@(() => _asking = true)" aria-haspopup="dialog" Label="@Label" TestId="@TestId">Withdraw…</ActionButton>
+}
+@if (_outcome is not null)
+{
+    <ResultLine Outcome="_outcome" TestId="@($"{TestId}-result")" />
+}
+<ConfirmDialog @bind-Open="_asking" Destructive="true" Title="@(Title ?? "Withdraw this publication?")" ConfirmLabel="Withdraw publication"
+               CancelLabel="Keep it public" Action="WithdrawCAsync" TestId="@($"{TestId}-dialog")">
+    @if (ChildContent is not null)
     {
-        <ActionButton Small="true" OnClick="CheckAsync" TestId="@($"{TestId}-check")">Check publication status</ActionButton>
+        @ChildContent
     }
-    @if (Current is not null)
+    else
     {
-        <ActionButton Small="true" OnClick="@(() => _asking = true)" aria-haspopup="dialog" Label="@Label" TestId="@TestId">Withdraw…</ActionButton>
-    }
-    @if (_outcome is not null)
-    {
-        <ResultLine Outcome="_outcome" TestId="@($"{TestId}-result")" />
-    }
-    <ConfirmDialog @bind-Open="_asking" Destructive="true" Title="@(Title ?? "Withdraw this publication?")" ConfirmLabel="Withdraw publication"
-                   CancelLabel="Keep it public" Action="WithdrawCAsync" TestId="@($"{TestId}-dialog")">
         <p>
             @(AllRevisions ? "Its public link and every earlier revision's link" : "Its public link") on Model Almanac, and the file downloads,
             stop working for everyone. What is saved on this installation stays. A withdrawal cannot be undone; you can publish again as a new record.
         </p>
-    </ConfirmDialog>
-}
-else
-{
-<button class="btn btn-outline-secondary" disabled="@_busy" title="Checks the publication made with the options selected now" @onclick="CheckAsync">Check publication status</button>
-@if (_id is { } id)
-{
-    <p>@(AllRevisions ? "Withdraw this publication and every earlier revision? Their links and file downloads will stop working." : "This public record can be withdrawn. Its public link and file downloads will stop working.")</p>
-    <button class="btn btn-outline-secondary" disabled="@_busy" @onclick="() => WithdrawAsync(id)">@(AllRevisions ? "Withdraw all revisions" : "Confirm withdrawal")</button>
-}
-@if (_message is not null) { <span role="status">@_message</span> }
-}
+    }
+</ConfirmDialog>
 @code {
-    [CascadingParameter] public UiKit Kit { get; set; }
     [Parameter, EditorRequired] public string Source { get; set; } = "";
     [Parameter] public bool AllRevisions { get; set; }
     [Parameter] public EventCallback<Guid?> PublicationChecked { get; set; }
@@ -52,13 +45,16 @@ else
     [Parameter] public string? Label { get; set; }
     /// <summary>Option C: the button's test id; the dialog is "{TestId}-dialog".</summary>
     [Parameter] public string TestId { get; set; } = "almanac-withdraw";
+    /// <summary>Offer "Check publication status" also when <see cref="PublicationId"/> is given (Saved runs' Publish tab).</summary>
+    [Parameter] public bool AlwaysCheck { get; set; }
+    /// <summary>The withdrawal's consequence, in place of the default sentence (the run's own words on Saved runs).</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
     private Guid? _id;
     private Guid? _withdrawn;
     private bool _busy, _asking;
 
     /// <summary>The publication Withdraw acts on: the one a check found, else the ledger's, unless it was just withdrawn here.</summary>
     private Guid? Current => _id ?? (PublicationId == _withdrawn ? null : PublicationId);
-    private string? _message;
     private Outcome? _outcome;
     private async Task CheckAsync()
     {
@@ -72,38 +68,18 @@ else
             var applied = await PublicationLedgerUi.ReconcileAsync(Services, Source, _id, checkedSince);
             changed = true;
             await PublicationChecked.InvokeAsync(_id);
-            _message = applied == PublicationReconcile.Superseded
+            string message = applied == PublicationReconcile.Superseded
                 ? "The publication changed while checking. The newer local record was kept; check again to confirm."
                 : _id is null ? "No active publication for the options selected now." : "Published with the options selected now.";
-            _outcome = applied == PublicationReconcile.Superseded ? Outcome.Warn(_message) : Outcome.Ok(_message);
+            _outcome = applied == PublicationReconcile.Superseded ? Outcome.Warn(message) : Outcome.Ok(message);
         }
         catch (Exception ex)
         {
-            _message = ex.Message;
             _outcome = Outcome.Fail(AlmanacSubmit.Plain(ex, "Check"));
         }
         finally { _busy = false; }
         if (changed) await PublicationChanged.InvokeAsync();
     }
-    private async Task WithdrawAsync(Guid id)
-    {
-        _busy = true;
-        bool changed = false;
-        try
-        {
-            await Publisher.WithdrawAsync(id, AllRevisions);
-            _id = null;
-            changed = true;
-            // Only the publication just withdrawn is marked; a newer one recorded meanwhile stays active.
-            await PublicationLedgerUi.WithdrawnAsync(Services, Source, id);
-            await PublicationChecked.InvokeAsync(null);
-            _message = "Publication withdrawn.";
-        }
-        catch (Exception ex) { _message = ex.Message; }
-        finally { _busy = false; }
-        if (changed) await PublicationChanged.InvokeAsync();
-    }
-
     private async Task<Outcome?> WithdrawCAsync()
     {
         if (Current is not { } id)
