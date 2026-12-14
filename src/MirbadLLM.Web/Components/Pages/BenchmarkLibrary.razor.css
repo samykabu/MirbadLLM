@@ -1,0 +1,11 @@
+/* Layout only (BUILD-PHASE0 rule 5): the column shares of the run table and the family list as one column of option cards. */
+::deep .lib-run { width: 22%; }
+::deep .lib-dep { width: 17%; }
+::deep .lib-hw { width: 17%; }
+::deep .lib-res { width: 19%; }
+::deep .lib-pubcol { width: 15%; }
+::deep .lib-fam { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+::deep .lib-fam .c-ocard b { justify-content: space-between; }
+::deep .lib-win .c-input { width: 100%; }
+::deep .lib-break { flex-basis: 100%; height: 0; }
+::deep .lib-runs .c-tools .lib-model { width: auto; max-width: 220px; }

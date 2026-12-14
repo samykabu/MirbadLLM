@@ -60,6 +60,9 @@ public static class ObjectLinks
     /// <summary>The Evaluate Summary (changes.md 4.28).</summary>
     public const string EvaluateSummary = "evaluate";
 
+    /// <summary>The Results library: every saved run, or only those of one model (owner decision of phase 4, NAV-01).</summary>
+    public static string ResultsLibrary(string? modelId = null) => modelId is null ? "benchmarks" : $"benchmarks?model={Escape(modelId)}";
+
     /// <summary>The saved runs of one model.</summary>
     public static string SavedRuns(string modelId) => $"benchmark-history/{Escape(modelId)}";
 
