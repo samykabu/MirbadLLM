@@ -121,7 +121,61 @@ Benchmark / Open in Tune), `run-compare`, `run-delete`, `run-tabs` (tabs `run-ta
 
 ## 4. Coverage
 
-Filled in at the end of the package (see below).
+How checked: **S** = `SavedRunsPageTests`, **H** = `ModelBenchmarkHistoryTests` (its two Saved runs tests), **C** =
+`BenchmarkPartsCTests` (publish and withdraw parts), **D** = `SavedRunDeleteTests` (store, audit, API). "Seen" = seen in a
+browser on my container (8093) at 1366 dark unless another size is named; the states I made there are in section 5.
+
+`_src/cov/40-library.tsv` (Saved runs rows and the shared publish/withdraw row):
+
+| Row | Subject | State | How checked |
+|---|---|---|---|
+| 54 | header "Saved runs", back link, subtitle | met: title with a stamp (models, runs); no back link (sub-menu entry); the models list's footer says a removed model keeps its runs. The stamp has no "read N s ago" (section 3.9) | S `TheBareAddress…` (stamp); seen |
+| 55 | "Publisher settings" bare link | met: "Pair in Publishing" in the Publish tab when no credential; the Runs footer links Publishing beside the dash's reason; Publishing is the next sub-menu entry | S `Publish_WithoutACredential…`; seen |
+| 56 | error "Saved history could not be read…" | met: a callout with the cause (refused or not read), what to check, "Read again" and Services | read in the code (no demo state and no test can make the data folder unreadable on this host) |
+| 57 | "Loading saved runs…" | met: the Runs card's loading region with the same words | read in the code (too short to see) |
+| 58 | empty "No saved runs yet" | met: same title, "Pick a model" (primary) and Results library | S `NoSavedRunAtAll…` |
+| 59 | models list, Registered / Archived | met: the bare address is a table (benchmarks, tuning runs, newest run, published, Registered / "Removed model"); with a model open, the Model picker in the Runs card, a removed model says so in the picker and the note | S `TheBareAddress…`, H `Saved_runs_discovers_archived_history…`; seen (with `old-7b` made on my container) |
+| 60 | family override, 120 chars, resets the preview | met: field in the Publish tab above the snapshot; a change changes the snapshot shown at once | S `Publish_AsksFirst…` (the family is in the sent snapshot); seen |
+| 61 | "No readable runs for this model." | met: a callout that names the model, says nothing was changed, offers Benchmark this model and Pick another model | S `AModelWhoseRunsCannotBeRead…`; seen (with `broken-1b` made on my container) |
+| 62 | each benchmark run as a collapsed block | met: one row per run (kind and time, workload and settings, state with noise and answers, headline, publication); the kind switch narrows the table; a row's link selects the run | S `TheRunAddress…`; seen |
+| 63 | settings summary, error text, full result view | met: Result tab (every level, then the facts and settings) and a Checks tab (answers, tool call) for a run with figures; a failed or cancelled run shows its cause as a callout | S `TheRunAddress…` (`history-benchmark-{id}`); seen (a failed run of the demo) |
+| 64 | optional evidence fieldset, offered only when the run has it | met: same fieldset in the Publish tab; an option the run lacks is named as not offered | S `EvidenceTicks_BelongToOneRun…`; seen |
+| 65 | Preview export, JSON, Destination, Download JSON | met: the snapshot is shown at once, the destination in the tab's first line, Download JSON beside the title; no preview step | H `Publication_requires_explicit_click…`; seen |
+| 66 | Publish / Publishing… / Published / errors | met: "Publish to Model Almanac…" (primary) opens a confirmation that says what becomes public; Published with "Open publication" and the ledger's date; a refusal stays in the dialog and says "Nothing is public." (the design's callout under the tab is the dialog's refusal, section 3.6) | S `Publish_AsksFirst…`, H `Publication_requires…`, C `PublishDialog_ARefusal…`; seen (dialog; Published from a ledger record I wrote) |
+| 67 | "To publish, configure a … token" | met: Publish off with "Pair under Publishing first" beside it, and a callout linking Publishing | S `Publish_WithoutACredential…`; seen |
+| 68 | check status and withdrawal of a benchmark | met: "Check publication status" in the tab's footer (off with "Asking Model Almanac…" while it runs); "Withdraw…" for a published run opens a confirmation with the consequence | C `WithdrawDialog_…`, `StatusCheck_…`; seen (buttons; the check itself would call Model Almanac, so only against the loopback port that answers nothing) |
+| 69 | each tuning run as a block, candidates "label · outcome" | met: a row of the same table (goal, candidates tried, best or no winner, gain); its Result tab lists every candidate with 1 client, 16 clients, first token p95, score and outcome. Not drawn: the search name and "Where" (no source, section 3.9) | S `ATuningRun_ShowsEveryCandidatesFiguresAndScore`; seen |
+| 70 | a completed tuning run can be published | met: the same Publish tab; "A tuning run has no optional evidence" said | S `Delete_OfAWithdrawnRun…` (tuning ledger), seen (Withdrawn tuning run) |
+| 76 | shared publish and withdraw parts | partly (mine: the parts and Saved runs' use of them; Publishing's list is the publishing package's) | C, S; the job page's share dialog still works: `EvidenceBoardPageTests` pass |
+| 13 | library row link opens Saved runs with the run selected | partly (mine: the address selects the run; the library's link is the library package's) | S `TheRunAddress…` |
+| 10 | winner sentence's link opens that tuning run | partly (as row 13) | S `TheRunAddress…` (a tuning run) |
+
+Findings (`_src/findings/40-library.tsv`, `00-cross.tsv`), on Saved runs:
+
+| Finding | State | How checked |
+|---|---|---|
+| BT-06 one publication vocabulary | met on this screen: `PublicationWords` everywhere (Published, Not published here, Withdrawn, the dash with its reason); Checking / Not checked are not drawn, nothing is asked on load (section 3.5) | S `Publish_WithoutACredential…` (dash), `Publish_AsksFirst…` (Published); seen |
+| XC-03 confirm destructive and public actions | met: Publish, Withdraw and Delete each ask first and name the run and the consequence | S, C; seen (Delete and Publish dialogs) |
+| XC-04 outcome where the user is | met: toasts for publish, withdraw and delete, and the row's state / the row's absence after; the check's answer beside its button | S `Delete_Names…` (toast, row gone); seen (after a delete) |
+| XC-05 failure text pattern | met: plain sentences for publish, check, withdraw and delete refusals; no exception text | C `Plain_…`, `StatusCheck_…`, S `Delete_OfARunAlreadyGone…` |
+| XC-06 disabled control has its reason | met: Publish off with its reason; the check off with "Asking Model Almanac…" | `check.py` (0 problems), S `Publish_WithoutACredential…` |
+| XC-07 what the user checks is on arrival | met: the selected run's result is open beside the table | seen |
+| XC-09 one set of components, one date format | partly: built from the shared parts; dates are `UiFormat.RunTime` as on Benchmark and Tune, not "9 Dec 21:40" | seen |
+| XC-11 no sideways scroll, units in headers | met at 1366 and 1920; at 400 the Publication column is left to the run's own tab | `check.py` (0 problems at 400, 1366, 1920) |
+
+`missed.md` section 5:
+
+| Item | State | How checked |
+|---|---|---|
+| 3 no revision wording | met: no revision words on Saved runs (`AllowRevisions` is off) | read in the code |
+| 4 a withdrawn run may be refused when published again | met: the withdraw confirmation says so ("This snapshot was withdrawn.") | seen (dialog text in the code; dialog opened by `check.py`) |
+| 26 no delete, no compare | overridden by the owner: Delete is built; "Compare…" links to the model's Benchmark page | S, D; seen |
+| 27 evidence per run, only when the run has it, never carries over | met | S `EvidenceTicks_BelongToOneRun…` |
+| 28 family override resets the preview | met: the snapshot shown follows the field | S `Publish_AsksFirst…` |
+| 29 256 KiB refusal | met: the publisher's sentence stays in the publish dialog (InvalidOperationException passes through `Plain`) | read in the code |
+| 30 five fixed publish errors and the invalid receipt | met: passed through `Plain` as they are, plus "Nothing is public." | C `PublishDialog_ARefusal…`, `Plain_…` |
+| 39 what makes a history unreadable | as the design: the state says the fact, no cause | S `AModelWhoseRunsCannotBeRead…` |
+| 40 contents of the snapshot | the real `BenchmarkPublicationPreview` JSON is shown, not the design's illustration | seen |
 
 ## 5. For the lead
 
