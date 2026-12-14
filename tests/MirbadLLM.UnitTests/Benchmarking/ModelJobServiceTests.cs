@@ -1038,16 +1038,18 @@ public sealed class ModelJobServiceTests : IDisposable
         ctx.Services.AddSingleton(h.Store);
         ctx.Services.AddSingleton(h.Jobs);
         ctx.Services.AddSingleton<IModelRegistry>(h.Registry);
+        ctx.Services.AddSingleton(new global::MirbadLLM.Web.Components.Ui.Toasts());
         var cut = ctx.Render<global::MirbadLLM.Web.Components.Pages.Scenarios>();
-        void Click(string label) => cut.FindAll("button").Single(b => b.TextContent == label).Click();
-        Click("Use invoice extraction preset");
+        Task Click(string testId) => cut.WaitForElement($"[data-testid={testId}]").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+        await Click("scenarios-first-example"); // no scenario yet: start from the invoice example, which asks first
+        await Click("scenario-example-dialog-confirm");
         cut.FindComponent<Microsoft.AspNetCore.Components.Forms.InputFile>().UploadFiles(InputFileContent.CreateFromBinary(
             Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jP1sAAAAASUVORK5CYII="), "invoice.png", contentType: "image/png"));
-        Click("Add input");
-        cut.WaitForAssertion(() => Assert.Contains("invoice.png", cut.Markup));
+        await Click("input-add");
+        cut.WaitForAssertion(() => Assert.Contains("invoice.png", cut.Find("[data-testid=scenario-inputs]").TextContent));
         Assert.Empty(await h.Store.ScenarioRevisionsAsync(TestContext.Current.CancellationToken));
-        Click("Save private revision");
-        cut.WaitForAssertion(() => Assert.Contains("Private revision saved.", cut.Markup));
+        await Click("scenario-save");
+        cut.WaitForAssertion(() => Assert.StartsWith("Revision 1 saved at ", cut.Find("[data-testid=scenario-save-result]").TextContent.Trim(), StringComparison.Ordinal));
         Assert.DoesNotContain("Qwen · qwen", cut.Markup);
         var revision = Assert.Single(await h.Store.ScenarioRevisionsAsync(TestContext.Current.CancellationToken));
         Assert.Equal("invoice.png",Assert.Single(revision.Inputs!).Name);
