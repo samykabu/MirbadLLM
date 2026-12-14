@@ -190,5 +190,7 @@ keeps the form); the dirty, leave, archive, refused, new, example and picked-PDF
 - `Scenarios.razor.js` is a page-owned module (like `Logs.razor.js`); it only sets and clears `data-enhance-nav` on
   `<body>`. If the lead prefers one place for "hold the page while a form has changes" (Model settings may need the
   same), it belongs in `shell.js` with a history hook that would also cover Back and Forward.
-- Full test run on this branch: see the report; `LogsTests.LeavingThePage_ClosesItsStream` fails here and is not in
-  this package.
+- Last full run on this branch (9611741 code): `dotnet build tests/MirbadLLM.UnitTests` 0 warnings 0 errors;
+  `dotnet test tests/MirbadLLM.UnitTests` 6,597 total, 6,584 passed, 13 skipped, 0 failed. An earlier full run here
+  had `LogsTests.LeavingThePage_ClosesItsStream` fail (not in this package; it passed in the last run, so it looks
+  flaky).
