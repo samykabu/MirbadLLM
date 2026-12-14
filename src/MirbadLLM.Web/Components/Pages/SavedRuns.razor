@@ -555,7 +555,7 @@
                             {
                                 <tr class="@(run == _selected ? "c-sel" : run.State == "Failed" ? "c-bad" : null)" data-testid="@($"run-row-{run.Id}")">
                                     <td class="c-wrap">
-                                        <a class="c-name c-num" href="@ObjectLinks.Run(model.Id, run.Id)" aria-current="@(run == _selected ? "true" : null)"
+                                        <a class="c-name" href="@ObjectLinks.Run(model.Id, run.Id)" aria-current="@(run == _selected ? "true" : null)"
                                            data-testid="@($"run-pick-{run.Id}")">@run.Name</a>
                                         <span class="c-sub">@RunLine(run)</span>
                                     </td>
@@ -572,7 +572,13 @@
                 }
             </ChildContent>
             <Footer>
-                <span>Scenario runs: <a href="benchmarks">Results library</a></span>
+                <span>
+                    Scenario runs: <a href="benchmarks">Results library</a>
+                    @if (!_configured)
+                    {
+                        <span> · Publication —: no publisher credential, pair in <a href="almanac-publisher">Publishing</a></span>
+                    }
+                </span>
                 <Pager Total="shown.Count" @bind-Page="_page" @bind-Size="_size" DefaultSize="PageSizes[0]" Sizes="PageSizes" QueryPrefix="" ResetKey="@($"{model.Id}/{_kind}")"
                        Noun="runs" TestId="saved-runs-pager" />
             </Footer>
@@ -658,11 +664,13 @@
                         <ActionButton Small="true" Href="@ObjectLinks.ModelBenchmark(model.Id)" TestId="run-compare">Compare…</ActionButton>
                     }
                 }
-                <ActionButton Small="true" Kind="ButtonKind.Danger" Icon="trash" OnClick="@(() => AskDelete(run))" aria-haspopup="dialog"
-                              Label="@($"Delete the {run.Kind.ToLowerInvariant()} run of {RunTime(run)}")" TestId="run-delete">Delete…</ActionButton>
             </Actions>
             <Tools>
                 <Tabs Items="tabs" SelectedId="@tab" SelectedIdChanged="@(id => _tab = id)" AriaLabel="@($"Parts of {run.Name}")" TestId="run-tabs" />
+                <div class="c-right">
+                    <ActionButton Small="true" Kind="ButtonKind.Danger" Icon="trash" OnClick="@(() => AskDelete(run))" aria-haspopup="dialog"
+                                  Label="@($"Delete the {run.Kind.ToLowerInvariant()} run of {RunTime(run)}")" TestId="run-delete">Delete…</ActionButton>
+                </div>
             </Tools>
             <ChildContent>
                 <div class="c-stack c-grow" role="tabpanel" id="@($"tabpanel-{tab}")" aria-labelledby="@($"tab-{tab}")" tabindex="-1" data-testid="@($"run-part-{tab}")">
