@@ -1,134 +1,787 @@
 @page "/scenarios"
 @rendermode InteractiveServer
+@attribute [RebuiltPage]
+@using System.Globalization
+@using System.Text.Json
+@using System.Text.Json.Nodes
 @using MirbadLLM.Orchestration.Benchmarking
-
 @inject BenchmarkStore Store
+@inject Toasts Toasts
+@inject NavigationManager Nav
 
-<PageTitle>Scenario designer · MirbadLLM</PageTitle>
-<PageHeader Title="Benchmark scenario designer" BackHref="benchmarks" BackLabel="Benchmarks">
-    <Subtitle>Define the prompt, attachments and scoring criteria for a repeatable test.</Subtitle>
-</PageHeader>
-<div class="bench-work">
-@if (_message is not null) { <p role="status">@_message</p> }
-<section class="panel bench-panel">
-    <h2>Scenario brief</h2>
-    <label>Revision <select class="form-select" disabled="@_adding" value="@_selected?.Revision" @onchange="Select">
-        <option value="">New scenario</option>
-        @foreach (var item in _revisions.OrderByDescending(s => s.SavedAt))
-        {
-            <option value="@item.Revision">@item.Title · @UiFormat.RunTime(item.SavedAt)</option>
-        }
-    </select></label>
-    <button class="btn btn-outline-secondary" disabled="@_adding" @onclick="Example">Use invoice extraction preset</button>
-    <label>Title <input class="form-control" maxlength="90" @bind="_title" /></label>
-    <label>Description <textarea class="form-control" maxlength="400" @bind="_description"></textarea></label>
-    <label>Test prompt <textarea class="form-control" maxlength="7000" rows="6" @bind="_prompt"></textarea></label>
-</section>
-<section class="panel bench-panel">
-    <fieldset>
-        <legend>Input attachments</legend>
-        <p>Choose up to four files, 4 MiB each. Each saved revision keeps its inputs private.</p>
-        <InputFile @key="_uploadVersion" disabled="@_adding" OnChange="PickFile" accept=".png,.jpg,.jpeg,.webp,.pdf,.docx,.xlsx" />
-        @if (_file is not null)
-        {
-            @if (_ext == ".pdf")
+<PageTitle>Scenarios · MirbadLLM</PageTitle>
+
+@* Evaluate › Scenarios (option C, screen "scenarios"; changes.md 5.9-5.16, review BT-09, SD-01). The scenarios are a
+   list beside the editor; the open scenario's revisions are a numbered table naming the jobs that used each one (a
+   job records the revisions it runs in its plan, ScenarioJob.Plan.Revisions). Opening another scenario or revision,
+   starting a new one and leaving the page ask first when the form has unsaved changes. Archive… and loading the
+   example always ask first. Nothing saves or archives on load. *@
+<CPage TestId="scenarios">
+    <NavigationLock OnBeforeInternalNavigation="OnLeaving" ConfirmExternalNavigation="@Dirty" />
+    <PageHeader Title="Scenarios">
+        <Stamp>
+            @if (_groups is not null)
             {
-                <label>Read PDF as <select class="form-select" @bind="_pdfMode"><option value="pdf-text">Document text</option><option value="pdf-image">Rendered image (vision)</option></select></label>
-                <label>Page <input class="form-control" type="number" min="1" @bind="_page" /></label>
+                <span data-testid="scenarios-stamp">@Plural(_groups.Count, "scenario") · @Plural(_groups.Sum(g => g.Revisions.Count), "revision")</span>
             }
-            @if (_ext == ".xlsx") { <label>Worksheet and range <input class="form-control" placeholder="Sheet1!A1:D20" @bind="_range" /></label> }
-            <button class="btn btn-outline-secondary" type="button" disabled="@_adding" @onclick="AddFileAsync">Add input</button>
-        }
-        @foreach (var input in _inputs)
+        </Stamp>
+        <Actions>
+            @if (_groups is { Count: > 0 } || _composing)
+            {
+                <ActionButton Icon="plus" OnClick="@(() => Guard(OpenNew))" TestId="scenario-new">New scenario</ActionButton>
+            }
+        </Actions>
+    </PageHeader>
+
+    @if (_readError is not null)
+    {
+        <div class="c-g c-g--fill">
+            <Card Span="12" Title="Scenarios" Label="Scenarios, not read" TestId="scenarios-error">
+                <Callout Title="Scenarios were not read" Announce="true">
+                    <ChildContent>@_readError</ChildContent>
+                    <Actions><ActionButton Small="true" Icon="refresh" OnClick="ReadAgainAsync" TestId="scenarios-read-again">Read again</ActionButton></Actions>
+                </Callout>
+            </Card>
+        </div>
+    }
+    else if (_groups is null)
+    {
+        <div class="c-g c-g--fill">
+            <Card Span="3" Title="Scenarios" Note="reading…" Busy="true"><Region Status="RegionStatus.Loading" LoadingLabel="Reading the scenarios…" LoadingLines="4" /></Card>
+            <Card Span="9" Title="Brief" Note="the form opens when the list is read" Busy="true"><Region Status="RegionStatus.Loading" LoadingLabel="Reading the scenarios…" LoadingLines="4" /></Card>
+        </div>
+    }
+    else if (_groups.Count == 0 && !_composing)
+    {
+        <div class="c-g c-g--fill">
+            <Card Span="12" Title="Scenarios" Label="Scenarios, none yet" TestId="scenarios-empty">
+                <State><span class="c-count">0</span></State>
+                <ChildContent>
+                    <EmptyState Title="No scenario yet" Icon="edit">
+                        <ChildContent>A scenario is a repeatable test: a prompt, up to four input files, and how the answers are scored. A suite runs one or more scenarios on the models you pick.</ChildContent>
+                        <Actions>
+                            <ActionButton Small="true" Kind="ButtonKind.Primary" Icon="plus" OnClick="OpenNew" TestId="scenarios-first-new">New scenario</ActionButton>
+                            <ActionButton Small="true" OnClick="@(() => _exampleOpen = true)" aria-haspopup="dialog" TestId="scenarios-first-example">Start from the invoice example</ActionButton>
+                        </Actions>
+                    </EmptyState>
+                </ChildContent>
+            </Card>
+        </div>
+    }
+    else
+    {
+        <div class="c-g c-g--fill">
+            <section class="c-card c-s3 c-sc-listcard" aria-label="Scenarios" data-testid="scenario-list">
+                <div class="c-ch"><h2>Scenarios</h2><span class="c-count">@_groups.Count</span><span class="c-note">last saved first</span></div>
+                <div class="c-cb c-cb--flush c-sc-fix">
+                    <nav class="c-secnav c-sc-list" aria-label="Scenarios">
+                        @if (_open is null)
+                        {
+                            <button type="button" aria-current="true" data-testid="scenario-row-new">New scenario<small>not saved yet</small></button>
+                        }
+                        @foreach (var g in _groups)
+                        {
+                            <button type="button" aria-current="@(g.Id == _open?.Id ? "true" : null)" data-testid="@($"scenario-row-{g.Id:N}")"
+                                    @onclick="@(() => Guard(() => OpenRevision(g.Latest)))">@g.Latest.Title<small>@ListMeta(g)</small></button>
+                        }
+                        @if (_groups.Count == 0)
+                        {
+                            <p class="c-small c-muted c-sc-none">No saved scenario yet.</p>
+                        }
+                    </nav>
+                </div>
+                @if (OpenGroup is { } og)
+                {
+                    <div class="c-cb c-cb--flush c-sc-revwrap">
+                        <table class="c-tbl c-sc-revs" aria-label="Revisions of @og.Latest.Title" data-testid="scenario-revisions">
+                            <thead><tr><th>Revision<small>of @og.Latest.Title</small></th><th>Saved</th><th>Used by<small>jobs, newest first</small></th></tr></thead>
+                            <tbody>
+                                @foreach (var (rev, n) in og.Revisions.Select((r, i) => (r, i + 1)).Reverse())
+                                {
+                                    bool isOpen = rev.Revision == _open!.Revision;
+                                    <tr class="@(isOpen ? "c-sel" : null)" data-testid="@($"revision-row-{n}")">
+                                        <td>
+                                            @if (isOpen)
+                                            {
+                                                <b>@n</b> <span class="c-small c-muted">open</span>
+                                            }
+                                            else
+                                            {
+                                                <button type="button" class="c-btn c-btn--sm" aria-label="Open revision @n" data-testid="@($"revision-open-{n}")"
+                                                        @onclick="@(() => Guard(() => OpenRevision(rev)))">@n</button>
+                                            }
+                                        </td>
+                                        <td>@UiFormat.ShortDate(rev.SavedAt)</td>
+                                        <td class="c-sc-used" data-testid="@($"revision-jobs-{n}")">
+                                            @{ var used = JobsOf(rev.Revision); }
+                                            @if (used.Count == 0)
+                                            {
+                                                <span class="c-muted">not run</span>
+                                            }
+                                            @foreach (var job in used)
+                                            {
+                                                <a href="@ObjectLinks.Job(job.Id)">@UiFormat.ShortDate(job.StartedAt)</a>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+                <div class="c-cf">Saving never changes a revision. It adds one.</div>
+            </section>
+
+            <div class="c-col c-s9" data-testid="scenario-editor">
+                <header class="c-obar">
+                    <div class="c-o1">
+                        @if (_open is { } open)
+                        {
+                            <h2 data-testid="scenario-name">@open.Title</h2>
+                            <span class="c-id" data-testid="scenario-id">revision @NumberOf(open) · @open.Revision.ToString("N")[..8]</span>
+                            @if (Dirty)
+                            {
+                                <StateBadge Badge="true" Text="Unsaved changes" Tone="Tone.Busy" Icon="edit" TestId="scenario-state" />
+                            }
+                            else
+                            {
+                                <StateBadge Badge="true" Text="@($"Saved {UiFormat.ShortDate(open.SavedAt)}")" Tone="Tone.Ready" Icon="state-ready" TestId="scenario-state" />
+                            }
+                            <div class="c-btns">
+                                <ActionButton Small="true" Icon="play" Href="benchmark-jobs" TestId="scenario-run">Run in a suite</ActionButton>
+                                <ActionButton Small="true" Kind="ButtonKind.Danger" Icon="archive" OnClick="@(() => _archiveOpen = true)" aria-haspopup="dialog" TestId="scenario-archive">Archive…</ActionButton>
+                            </div>
+                        }
+                        else
+                        {
+                            <h2 data-testid="scenario-name">New scenario</h2>
+                            <StateBadge Badge="true" Text="Not saved yet" Tone="Tone.Idle" Icon="state-stopped" TestId="scenario-state" />
+                            <div class="c-btns">
+                                <ActionButton Small="true" OnClick="@(() => _exampleOpen = true)" aria-haspopup="dialog" TestId="scenario-example">Load the invoice example…</ActionButton>
+                            </div>
+                        }
+                    </div>
+                </header>
+
+                <div class="c-g c-sc-top">
+                    <section class="c-card c-s6" aria-label="Brief" data-testid="scenario-brief">
+                        <div class="c-ch"><h2>Brief</h2><span class="c-note">what the model is asked to do · all three are required</span></div>
+                        <div class="c-cb">
+                            <div class="c-field">
+                                <label for="sc-title">Title <small>@Count(_title, TitleMax)</small></label>
+                                <input class="@Invalid("title")" id="sc-title" maxlength="@TitleMax" @ref="_titleRef" data-testid="scenario-title"
+                                       aria-invalid="@Aria("title")" aria-describedby="@ErrId("title")" @bind="_title" @bind:event="oninput" @bind:after="@(() => Touched("title"))" />
+                                @FieldError("title")
+                            </div>
+                            <div class="c-field">
+                                <label for="sc-desc">Description <small>@Count(_description, DescriptionMax)</small></label>
+                                <textarea class="@Invalid("description") c-sc-desc" id="sc-desc" maxlength="@DescriptionMax" rows="2" @ref="_descRef" data-testid="scenario-description"
+                                          aria-invalid="@Aria("description")" aria-describedby="@ErrId("description")" @bind="_description" @bind:event="oninput" @bind:after="@(() => Touched("description"))"></textarea>
+                                @FieldError("description")
+                            </div>
+                            <div class="c-field c-grow">
+                                <label for="sc-prompt">Test prompt <small>@Count(_prompt, PromptMax)</small></label>
+                                <textarea class="@Invalid("prompt") c-sc-prompt" id="sc-prompt" maxlength="@PromptMax" rows="4" @ref="_promptRef" data-testid="scenario-prompt"
+                                          aria-invalid="@Aria("prompt")" aria-describedby="@ErrId("prompt")" @bind="_prompt" @bind:event="oninput" @bind:after="@(() => Touched("prompt"))"></textarea>
+                                @FieldError("prompt")
+                            </div>
+                        </div>
+                        <div class="c-cf"><span>File outputs: ask for <code>{"files":[{"name":"invoices.csv","content":"CSV text"}]}</code> · <code>base64</code> in place of <code>content</code> for a binary file.</span></div>
+                    </section>
+
+                    <div class="c-col c-s6">
+                        <section class="c-card c-sc-inputs" aria-label="Input files" data-testid="scenario-inputs">
+                            <div class="c-ch"><h2>Input files</h2><span class="c-count" data-testid="inputs-count">@_inputs.Count of @MaxInputs</span><span class="c-note">@MaxMiB MiB each · distinct names</span></div>
+                            <div class="c-cb c-cb--flush">
+                                @if (_inputs.Count == 0)
+                                {
+                                    <p class="c-small c-muted c-sc-none" data-testid="inputs-empty">No input files. A scenario can run on its prompt alone. Each saved revision keeps its input files private.</p>
+                                }
+                                else
+                                {
+                                    <table class="c-tbl" aria-label="Input files of this scenario">
+                                        <thead><tr><th>File<small>kept private with the revision</small></th><th>Read as</th><th>Selection</th><th class="c-min"><span class="c-sr">Remove</span></th></tr></thead>
+                                        <tbody>
+                                            @foreach (var input in _inputs)
+                                            {
+                                                <tr data-testid="@($"input-row-{input.Name}")">
+                                                    <td class="c-name">@input.Name</td>
+                                                    <td>@ReadAs(input.Mode)</td>
+                                                    <td>@SelectionText(input)</td>
+                                                    <td class="c-act"><ActionButton Small="true" Label="@($"Remove {input.Name}")" OnClick="() => RemoveInput(input)" DisabledReason="@(_adding ? "Reading a file" : null)" TestId="@($"input-remove-{input.Name}")">Remove</ActionButton></td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                }
+                            </div>
+                            <div class="c-cb c-sc-add">
+                                @if (_file is null)
+                                {
+                                    <div class="c-field">
+                                        <label for="sc-file">Add a file <small>PNG, JPG, JPEG, WEBP, PDF, DOCX or XLSX · up to @MaxMiB MiB</small></label>
+                                        @if (PickerOff is { } off)
+                                        {
+                                            <span class="c-why-off" id="sc-file-why" data-testid="input-picker-why">@off</span>
+                                            <InputFile @key="_uploadVersion" id="sc-file" class="c-input" disabled aria-describedby="sc-file-why" accept=".png,.jpg,.jpeg,.webp,.pdf,.docx,.xlsx" OnChange="PickFile" data-testid="input-picker" />
+                                        }
+                                        else
+                                        {
+                                            <InputFile @key="_uploadVersion" id="sc-file" class="c-input" accept=".png,.jpg,.jpeg,.webp,.pdf,.docx,.xlsx" OnChange="PickFile" data-testid="input-picker" />
+                                        }
+                                        <span class="c-hint">A name of letters, digits, spaces, dots, dashes and underscores, up to 96 characters.</span>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="c-stack" data-testid="input-picked">
+                                        <div class="c-row c-row--wrap"><b>@_file.Name</b><span class="c-small c-muted">picked, not added yet</span></div>
+                                        @if (_ext == ".pdf")
+                                        {
+                                            <div class="c-fields" style="--n:2">
+                                                <div class="c-field"><label for="sc-pdf">Read PDF as</label>
+                                                    <select class="c-input" id="sc-pdf" @bind="_pdfMode" data-testid="input-pdf-mode"><option value="pdf-text">Document text</option><option value="pdf-image">Rendered image (vision models)</option></select></div>
+                                                <div class="c-field"><label for="sc-page">Page <small>1 to 10,000</small></label>
+                                                    <input class="c-input c-input--num" id="sc-page" type="number" min="1" max="10000" @bind="_page" data-testid="input-page" /></div>
+                                            </div>
+                                        }
+                                        else if (_ext == ".xlsx")
+                                        {
+                                            <div class="c-field"><label for="sc-range">Worksheet and range <small>up to 4,096 cells</small></label>
+                                                <input class="c-input c-mono" id="sc-range" placeholder="Sheet1!A1:D20" maxlength="150" @bind="_range" data-testid="input-range" /></div>
+                                        }
+                                        else
+                                        {
+                                            <p class="c-small c-muted c-sc-flat">An image is sent as an image; a DOCX file is sent as its text. Nothing more to choose.</p>
+                                        }
+                                        @if (_addError is not null)
+                                        {
+                                            <div class="c-field"><span class="c-err" role="alert" data-testid="input-error"><Icon Name="state-failed" />@_addError</span></div>
+                                        }
+                                        <div class="c-btns">
+                                            <ActionButton Small="true" Icon="plus" OnClick="AddFileAsync" DisabledReason="@(_adding ? "Reading the file…" : null)" TestId="input-add">Add input</ActionButton>
+                                            <ActionButton Small="true" Kind="ButtonKind.Ghost" OnClick="ClearPicked" DisabledReason="@(_adding ? "Reading the file…" : null)" TestId="input-clear">Clear</ActionButton>
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+                        </section>
+
+                        <section class="c-card" aria-label="Expected answer fields" data-testid="scenario-expected">
+                            <div class="c-ch"><h2>Expected answer fields</h2><span class="c-note">optional · checked automatically</span></div>
+                            <div class="c-cb">
+                                <div class="c-field">
+                                    <label for="sc-exp">JSON object <small>1 to @ExpectedFieldsMax named fields · names up to @ExpectedNameMax characters · @ExpectedMax.ToString("N0", CultureInfo.InvariantCulture) characters at most</small></label>
+                                    <textarea class="@Invalid("expected") c-mono c-sc-exp" id="sc-exp" rows="2" maxlength="@ExpectedMax" placeholder='{"invoice":"A17","total":120.50}' @ref="_expRef" data-testid="scenario-expected-json"
+                                              aria-invalid="@Aria("expected")" aria-describedby="@ErrId("expected")" @bind="_expected" @bind:event="oninput" @bind:after="@(() => Touched("expected"))"></textarea>
+                                    @FieldError("expected")
+                                    <span class="c-hint">Ask the model for a JSON object. Each named field is scored against its expected JSON value. The model never sees the answer key.</span>
+                                </div>
+                            </div>
+                        </section>
+                    </div>
+                </div>
+
+                <ScenarioRubric Value="_rubric" ValueChanged="RubricChanged" Error="@(_errors.GetValueOrDefault("rubric"))" />
+
+                @if (ShowSaveBar)
+                {
+                    <div class="c-savebar" role="region" aria-label="@(_open is null ? "Not saved yet" : "Unsaved changes")" data-testid="scenario-savebar">
+                        @if (_errors.Count > 0)
+                        {
+                            <span class="c-result c-bad" role="alert" data-testid="scenario-save-result"><Icon Name="state-failed" /><span><b>Not saved: @Plural(_errors.Count, "field") @(_errors.Count == 1 ? "needs" : "need") a fix.</b> @string.Join(", ", _errors.Keys.Select(FieldName)). Your changes are kept.</span></span>
+                        }
+                        else if (_saveOutcome is not null)
+                        {
+                            <ResultLine Outcome="_saveOutcome" TestId="scenario-save-result" />
+                        }
+                        else if (Dirty)
+                        {
+                            <Icon Name="edit" /><span data-testid="scenario-changes"><b>@Plural(Changes.Count, "unsaved change"):</b> @string.Join(", ", Changes). Saving adds revision @NextNumber.</span>
+                        }
+                        <div class="c-btns">
+                            @if (Dirty)
+                            {
+                                <ActionButton OnClick="Discard" DisabledReason="@(_adding ? "Reading the file…" : null)" TestId="scenario-discard">Discard</ActionButton>
+                                <ActionButton Kind="ButtonKind.Primary" OnClick="SaveAsync" DisabledReason="@SaveOff" TestId="scenario-save">Save as revision @NextNumber</ActionButton>
+                            }
+                            else if (_open is null)
+                            {
+                                <ActionButton Kind="ButtonKind.Primary" DisabledReason="@SaveOff" TestId="scenario-save">Save as revision 1</ActionButton>
+                            }
+                            else if (_saveOutcome?.Tone == Tone.Ready)
+                            {
+                                <ActionButton Icon="play" Href="benchmark-jobs" TestId="scenario-run-after-save">Run in a suite</ActionButton>
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+
+    <ConfirmDialog @bind-Open="_leaveOpen" TestId="scenario-leave-dialog" Destructive="true" DangerFill="true"
+                   Title="@($"\"{_open?.Title ?? "New scenario"}\" has {Plural(Changes.Count, "unsaved change")}")"
+                   CancelLabel="Stay and keep editing" ConfirmLabel="@(_leaveTarget is null ? "Discard and open" : "Discard and leave")" Action="DiscardAndGoAsync">
+        <p>@(_open is null ? "Typed in the new form" : $"Changed since revision {NumberOf(_open)}"): @string.Join(", ", Changes).
+            @(_leaveTarget is null ? "Opening another scenario, another revision or a new form replaces what is in the form." : "Leaving the page drops them.")</p>
+        <p class="c-small c-muted">This question appears only when the form has unsaved changes.</p>
+    </ConfirmDialog>
+
+    <ConfirmDialog @bind-Open="_archiveOpen" TestId="scenario-archive-dialog" Destructive="true" DangerFill="true"
+                   Title="@ArchiveTitle" CancelLabel="Keep the scenario" ConfirmLabel="@ArchiveLabel" Action="ArchiveAsync">
+        @if (OpenGroup is { } ag)
         {
-            <div>@input.Name · @input.Mode @input.Selection <button class="btn btn-outline-secondary" type="button" disabled="@_adding" @onclick="() => RemoveInput(input)">Remove</button></div>
+            <p>Archiving hides the whole scenario: @RevisionList(ag.Revisions.Count), the one open now included. It leaves this list and can no longer be added to a suite.</p>
+            <dl class="c-kv">
+                <dt>Kept</dt><dd>@JobsKept(ag) A saved suite that already contains it keeps running the revision it holds.</dd>
+                @if (Dirty)
+                {
+                    <dt>Lost</dt><dd>The @Plural(Changes.Count, "unsaved change") in the form.</dd>
+                }
+                <dt>Cannot be undone here</dt><dd>This screen has no way to bring an archived scenario back.</dd>
+            </dl>
         }
-    </fieldset>
-</section>
-<section class="panel bench-panel">
-    <ScenarioRubric Value="_rubric" ValueChanged="value => _rubric = value" />
-    <label>Expected answer fields (optional JSON object)
-        <textarea class="form-control" rows="2" placeholder='{"invoice":"A17","total":120.50}' @bind="_expected"></textarea>
-    </label>
-    <p>Ask the model for a JSON object. Each named field is scored against its expected JSON value. The model never sees the answer key.</p>
-    <p>To collect text files, ask for a JSON response in this format: <code>{"files":[{"name":"invoices.csv","content":"CSV text"}]}</code>. Use <code>base64</code> in place of <code>content</code> for a binary file.</p>
-    <div class="bench-actions"><button class="btn btn-primary" disabled="@(_adding || _file is not null)" @onclick="SaveAsync">Save private revision</button>
-    @if (_selected is not null) { <button class="btn btn-outline-secondary" disabled="@_adding" @onclick="ArchiveAsync">Archive preset</button> }
-<a class="btn btn-outline-secondary" href="benchmark-jobs">Open job runner</a></div>
-</section>
-</div>
+    </ConfirmDialog>
+
+    <ConfirmDialog @bind-Open="_exampleOpen" TestId="scenario-example-dialog" Title="Start a new scenario from the invoice example?"
+                   CancelLabel="Keep the form" ConfirmLabel="Load the example" Action="LoadExampleAsync">
+        <p>The form becomes a new scenario with the example's title, description and test prompt. Input files, expected fields and review criteria start empty.</p>
+        <p>Nothing is saved until you press Save.@(Dirty ? " What is typed in the form now is replaced." : "")</p>
+    </ConfirmDialog>
+</CPage>
+
 @code {
-    private IReadOnlyList<ReviewCriterion> _rubric = [];
+    // The limits the store enforces (BenchmarkStore.SaveReviewedRevisionAsync, ScenarioInputs.ValidateExpected); the
+    // page tests check that the store refuses one past each.
+    internal const int TitleMax = 90, DescriptionMax = 400, PromptMax = 7000, MaxInputs = 4;
+    internal const int ExpectedMax = 4096, ExpectedFieldsMax = 32, ExpectedNameMax = 80;
+    private const int MaxMiB = ScenarioInputs.MaxBytes / (1024 * 1024);
+
+    private sealed record Group(Guid Id, IReadOnlyList<ScenarioRevision> Revisions)
+    {
+        public ScenarioRevision Latest => Revisions[^1];
+    }
+
+    private List<Group>? _groups;
+    private IReadOnlyList<ScenarioJob> _jobs = [];
+    private string? _readError;
+    private bool _composing;
+
+    // The revision the form started from; null is a new scenario.
+    private ScenarioRevision? _open;
+    private string _title = "", _description = "", _prompt = "", _expected = "";
     private List<ScenarioInput> _inputs = [];
-    private readonly Dictionary<Guid,ScenarioInputData> _pending = [];
+    private IReadOnlyList<ReviewCriterion> _rubric = [];
+    private readonly Dictionary<Guid, ScenarioInputData> _pending = [];
+
     private IBrowserFile? _file;
     private int _uploadVersion, _page = 1;
-    private string _expected = "", _ext = "", _pdfMode = "pdf-text", _range = "";
+    private string _ext = "", _pdfMode = "pdf-text", _range = "";
+    private string? _addError;
     private bool _adding;
-    private void PickFile(InputFileChangeEventArgs e)
+
+    private Dictionary<string, string> _errors = [];
+    private Outcome? _saveOutcome;
+    private ElementReference _titleRef, _descRef, _promptRef, _expRef;
+
+    private bool _leaveOpen, _archiveOpen, _exampleOpen, _leaving;
+    private Action? _leaveNext;
+    private string? _leaveTarget;
+
+    protected override async Task OnInitializedAsync()
     {
-        _file = e.File; _ext = Path.GetExtension(_file.Name).ToLowerInvariant();
-        _page = 1; _range = ""; _pdfMode = "pdf-text";
+        await ReadAsync();
+        if (_groups is { Count: > 0 }) OpenRevision(_groups[0].Latest);
     }
-    private void RemoveInput(ScenarioInput input) { _inputs.Remove(input); _pending.Remove(input.Id); }
-    private async Task AddFileAsync()
+
+    private async Task ReadAsync()
     {
-        if (_file is null || _adding) return;
-        _adding = true;
+        _readError = null;
         try
         {
-            if (_inputs.Count >= 4 || _inputs.Any(i => i.Name.Equals(_file.Name,StringComparison.OrdinalIgnoreCase)))
-                throw new ArgumentException("Choose up to four files with distinct names.");
-            using var stream = _file.OpenReadStream(ScenarioInputs.MaxBytes);
-            using var buffer = new MemoryStream();
-            await stream.CopyToAsync(buffer);
-            string mode = _ext switch { ".pdf" => _pdfMode, ".xlsx" => "worksheet", ".docx" => "document", _ => "image" };
-            var input = new ScenarioInput(Guid.NewGuid(), _file.Name, mode,_ext == ".pdf" ? _page.ToString(System.Globalization.CultureInfo.InvariantCulture) : _ext == ".xlsx" ? _range.Trim() : "");
-            var bytes = buffer.ToArray();
-            var prepared = await ScenarioInputs.PrepareAsync(input.Name,bytes,input.Mode,input.Selection,CancellationToken.None);
-            _pending.Add(input.Id,new ScenarioInputData(bytes,prepared));
-            _inputs.Add(input);
-            _message = "Input added. Save a revision to use it.";
+            var all = await Store.ScenarioRevisionsAsync();
+            _jobs = await Store.ScenarioJobsAsync();
+            _groups = [.. all.GroupBy(r => r.Id).Select(g => new Group(g.Key, [.. g.OrderBy(r => r.SavedAt)])).OrderByDescending(g => g.Latest.SavedAt)];
         }
-        catch (Exception ex) when (ex is IOException or InvalidDataException or ArgumentException or System.Xml.XmlException or InvalidOperationException) { _message = ex.Message; }
-        finally { _adding = false; _file = null; _uploadVersion++; }
-    }
-    private IReadOnlyList<ScenarioRevision> _revisions = [];
-    private ScenarioRevision? _selected;
-    private string _title = "", _description = "", _prompt = "";
-    private string? _message;
-    protected override async Task OnInitializedAsync() => _revisions = await Store.ScenarioRevisionsAsync();
-    private async Task ArchiveAsync()
-    {
-        if (_selected is null) return;
-        Store.ArchiveScenario(_selected.Id);
-        _revisions = await Store.ScenarioRevisionsAsync();
-        Select(new ChangeEventArgs());
-        _message = "Preset archived. Previous executions retain their prompt.";
-    }
-    private void Select(ChangeEventArgs e)
-    {
-        _selected = _revisions.FirstOrDefault(s => s.Revision.ToString() == e.Value?.ToString());
-        _rubric = _selected?.Rubric ?? []; _pending.Clear(); _inputs = [.. _selected?.Inputs ?? []]; _expected = _selected?.Expected ?? ""; _file = null; _uploadVersion++;
-        _title = _selected?.Title ?? ""; _description = _selected?.Description ?? ""; _prompt = _selected?.Prompt ?? "";
-    }
-    private async Task SaveAsync()
-    {
-        try
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
-            _selected = await Store.SaveReviewedRevisionAsync(_selected?.Id, _title, _description, _prompt, inputs: _inputs, expected: _expected, pending: _pending, rubric: _rubric);
-            _pending.Clear();
-            _title = _selected.Title; _description = _selected.Description;
-            _revisions = await Store.ScenarioRevisionsAsync();
-            _message = "Private revision saved.";
+            _readError = "The master could not read the saved scenarios from its disk just now. Nothing is lost: saved revisions are files on the master's disk.";
         }
-        catch (Exception ex) when (ex is ArgumentException or IOException or System.Text.Json.JsonException) { _message = ex.Message; }
     }
-    private void Example()
+
+    private async Task ReadAgainAsync()
     {
-        Select(new ChangeEventArgs());
+        await ReadAsync();
+        if (_groups is { Count: > 0 } && _open is null && !_composing) OpenRevision(_groups[0].Latest);
+    }
+
+    private Group? OpenGroup => _open is null ? null : _groups?.FirstOrDefault(g => g.Id == _open.Id);
+    private int NumberOf(ScenarioRevision r) => (_groups?.FirstOrDefault(g => g.Id == r.Id)?.Revisions.ToList().FindIndex(x => x.Revision == r.Revision) ?? -1) + 1;
+    private int NextNumber => (OpenGroup?.Revisions.Count ?? 0) + 1;
+
+    private List<ScenarioJob> JobsOf(Guid revision) => [.. _jobs.Where(j => j.Plan?.Revisions?.Contains(revision) == true).OrderByDescending(j => j.StartedAt)];
+
+    private string ListMeta(Group g)
+    {
+        var latest = g.Latest;
+        var parts = new List<string> { Plural(g.Revisions.Count, "revision") };
+        var has = new List<string>();
+        if (!string.IsNullOrWhiteSpace(latest.Expected)) has.Add("fields");
+        if (latest.Rubric is { Count: > 0 } rubric) has.Add(Plural(rubric.Count, "criterion", "criteria"));
+        if (latest.Inputs is { Count: > 0 } inputs) has.Add(Plural(inputs.Count, "file"));
+        if (has.Count > 0) parts.Add(string.Join(", ", has));
+        var ids = g.Revisions.Select(r => r.Revision).ToHashSet();
+        var last = _jobs.Where(j => j.Plan?.Revisions?.Any(ids.Contains) == true).Select(j => (DateTimeOffset?)j.StartedAt).Max();
+        parts.Add(last is { } at ? "last run " + UiFormat.ShortDate(at) : "never run");
+        return string.Join(" · ", parts);
+    }
+
+    // What differs from the revision the form started from, by the names the form shows.
+    private List<string> Changes
+    {
+        get
+        {
+            var b = _open;
+            var list = new List<string>();
+            if (_title != (b?.Title ?? "")) list.Add("Title");
+            if (_description != (b?.Description ?? "")) list.Add("Description");
+            if (_prompt != (b?.Prompt ?? "")) list.Add("Test prompt");
+            if (_file is not null || !_inputs.Select(i => i.Id).SequenceEqual((b?.Inputs ?? []).Select(i => i.Id))) list.Add("Input files");
+            if (_expected != (b?.Expected ?? "")) list.Add("Expected answer fields");
+            if (!_rubric.SequenceEqual(b?.Rubric ?? [])) list.Add("Human review criteria");
+            return list;
+        }
+    }
+
+    private bool Dirty => _groups is not null && Changes.Count > 0;
+
+    private bool ShowSaveBar => _open is null || Dirty || _saveOutcome is not null || _errors.Count > 0;
+
+    private string? SaveOff =>
+        _adding ? "Save is off while the picked file is read."
+        : _file is not null ? $"Save is off while a picked file is not added. Add {_file.Name} under Input files, or clear it."
+        : _open is null && (string.IsNullOrWhiteSpace(_title) || string.IsNullOrWhiteSpace(_description) || string.IsNullOrWhiteSpace(_prompt))
+            ? "Save is off until the brief is filled in: a title, a description and a test prompt."
+        : null;
+
+    private string? PickerOff =>
+        _adding ? "Reading the file…"
+        : _inputs.Count >= MaxInputs ? $"{MaxInputs} of {MaxInputs} files. Remove one to add another."
+        : null;
+
+    private void Guard(Action next)
+    {
+        if (!Dirty) { next(); return; }
+        _leaveNext = next;
+        _leaveTarget = null;
+        _leaveOpen = true;
+    }
+
+    // Leaving the page by a link or an address inside the console: held while the form has changes, and the same
+    // question is asked. Reloading, closing the tab or typing another site's address get the browser's own question
+    // (ConfirmExternalNavigation); the browser decides its words.
+    private void OnLeaving(LocationChangingContext context)
+    {
+        if (_leaving || !Dirty) return;
+        context.PreventNavigation();
+        var target = context.TargetLocation;
+        _leaveTarget = target;
+        _leaveNext = () => { _leaving = true; Nav.NavigateTo(target); };
+        _leaveOpen = true;
+        StateHasChanged();
+    }
+
+    private Task<Outcome?> DiscardAndGoAsync()
+    {
+        var next = _leaveNext;
+        bool leaving = _leaveTarget is not null;
+        _leaveNext = null;
+        _leaveTarget = null;
+        next?.Invoke();
+        if (!leaving) Toasts.Warn("Changes discarded. The form shows what you opened.");
+        return Task.FromResult<Outcome?>(null);
+    }
+
+    private void OpenNew()
+    {
+        _composing = true;
+        OpenRevision(null);
+    }
+
+    private void OpenRevision(ScenarioRevision? revision)
+    {
+        _open = revision;
+        _title = revision?.Title ?? "";
+        _description = revision?.Description ?? "";
+        _prompt = revision?.Prompt ?? "";
+        _expected = revision?.Expected ?? "";
+        _inputs = [.. revision?.Inputs ?? []];
+        _rubric = revision?.Rubric ?? [];
+        _pending.Clear();
+        ClearPicked();
+        _errors = [];
+        _saveOutcome = null;
+    }
+
+    private void Touched(string field)
+    {
+        _errors.Remove(field);
+        _saveOutcome = null;
+    }
+
+    private void RubricChanged(IReadOnlyList<ReviewCriterion> value)
+    {
+        _rubric = value;
+        Touched("rubric");
+    }
+
+    private void Discard()
+    {
+        OpenRevision(_open);
+        Toasts.Ok(_open is null ? "Changes discarded. The form is empty." : $"Changes discarded. The form shows revision {NumberOf(_open)}.");
+    }
+
+    private Task<Outcome?> LoadExampleAsync()
+    {
+        OpenNew();
         _title = "Extract invoice totals";
         _description = "Convert two invoice totals into a sorted CSV.";
         _prompt = "Invoice B04 totals SAR 89.00. Invoice A17 totals SAR 120.50. Return CSV with header invoice_id,total_sar, sorted by invoice_id. Preserve two decimal places.";
+        Toasts.Ok("Form filled with the invoice example as a new scenario. Not saved yet.");
+        return Task.FromResult<Outcome?>(null);
     }
+
+    private string ArchiveTitle => OpenGroup is { } g
+        ? g.Revisions.Count == 1 ? $"Archive \"{g.Latest.Title}\" and its revision?" : $"Archive \"{g.Latest.Title}\" with all {g.Revisions.Count} revisions?"
+        : "Archive this scenario?";
+
+    private string ArchiveLabel => OpenGroup is { Revisions.Count: > 1 } g ? $"Archive all {g.Revisions.Count} revisions" : "Archive the scenario";
+
+    private static string RevisionList(int count) => count switch
+    {
+        1 => "its one revision",
+        2 => "revisions 1 and 2",
+        _ => "revisions " + string.Join(", ", Enumerable.Range(1, count - 1)) + " and " + count.ToString(CultureInfo.InvariantCulture),
+    };
+
+    private string JobsKept(Group g)
+    {
+        var ids = g.Revisions.Select(r => r.Revision).ToHashSet();
+        int jobs = _jobs.Count(j => j.Plan?.Revisions?.Any(ids.Contains) == true);
+        return jobs == 0
+            ? "No job has used it yet."
+            : $"The {Plural(jobs, "job")} that used it keep their prompt, outputs, scores and reviews.";
+    }
+
+    private async Task<Outcome?> ArchiveAsync()
+    {
+        if (OpenGroup is not { } g) return Outcome.Fail("No saved scenario is open.");
+        try
+        {
+            Store.ArchiveScenario(g.Id);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return Outcome.Fail("Not archived: the master could not write the archive mark on its disk. Nothing changed.");
+        }
+        await ReadAsync();
+        if (_groups is { Count: > 0 }) OpenRevision(_groups[0].Latest); else OpenNew();
+        Toasts.Ok($"{g.Latest.Title} archived with {Plural(g.Revisions.Count, "revision")}. Jobs that used it keep their prompt.");
+        return null;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (SaveOff is not null) return;
+        _saveOutcome = null;
+        _errors = Problems(_title, _description, _prompt, _expected, _rubric);
+        if (_errors.Count > 0)
+        {
+            ElementReference? first = _errors.Keys.First() switch
+            {
+                "title" => _titleRef, "description" => _descRef, "prompt" => _promptRef, "expected" => _expRef, _ => null,
+            };
+            if (first is { } field) { try { await field.FocusAsync(); } catch (Exception ex) when (ex is InvalidOperationException or JSException or JSDisconnectedException) { } }
+            return;
+        }
+        int number = NextNumber;
+        int previous = _open is null ? 0 : NumberOf(_open);
+        try
+        {
+            var saved = await Store.SaveReviewedRevisionAsync(_open?.Id, _title, _description, _prompt, inputs: _inputs, expected: _expected, pending: _pending, rubric: _rubric);
+            await ReadAsync();
+            OpenRevision(saved);
+            _saveOutcome = Outcome.Ok($"Revision {number} saved at {saved.SavedAt.ToLocalTime().ToString("HH:mm", CultureInfo.InvariantCulture)} · {saved.Revision.ToString("N")[..8]}."
+                + (previous > 0 ? $" Jobs that already ran keep revision {previous}." : " You stay on this scenario."));
+        }
+        catch (Exception ex) when (ex is ArgumentException or JsonException)
+        {
+            _saveOutcome = Outcome.Fail("Not saved: the master refused the form. Check the fields and save again. Your changes are kept.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _saveOutcome = Outcome.Fail("Not saved: the master could not write the revision or read one of its saved input files. Your changes are kept.");
+        }
+    }
+
+    /// <summary>
+    /// Why the store would refuse this form, by field, in plain words (BenchmarkStore.SaveReviewedRevisionAsync,
+    /// ScenarioInputs.ValidateExpected, ScenarioReviews.ValidateRubric), in the order the fields are on the page.
+    /// </summary>
+    internal static Dictionary<string, string> Problems(string title, string description, string prompt, string? expected, IReadOnlyList<ReviewCriterion> rubric)
+    {
+        var problems = new Dictionary<string, string>();
+        if (string.IsNullOrWhiteSpace(title)) problems["title"] = "Enter a title. It names the scenario in suites, jobs and reviews.";
+        if (string.IsNullOrWhiteSpace(description)) problems["description"] = "Enter a description: one line on what the scenario tests.";
+        if (string.IsNullOrWhiteSpace(prompt)) problems["prompt"] = "Enter the test prompt: what the model is asked to do.";
+        if (ExpectedProblem(expected) is { } e) problems["expected"] = e;
+        if (RubricProblem(rubric) is { } r) problems["rubric"] = r;
+        return problems;
+    }
+
+    internal static string? ExpectedProblem(string? text)
+    {
+        const string example = "Example: {\"invoice\":\"A17\",\"total\":120.50}";
+        if (string.IsNullOrWhiteSpace(text)) return null;
+        if (text.Length > ExpectedMax) return $"Use {ExpectedMax.ToString("N0", CultureInfo.InvariantCulture)} characters at most.";
+        try
+        {
+            if (JsonNode.Parse(text) is not JsonObject obj) return "Not a JSON object: write the fields inside braces. " + example;
+            if (obj.Count is < 1 or > ExpectedFieldsMax) return $"Give 1 to {ExpectedFieldsMax} named fields; this object has {obj.Count}.";
+            if (obj.Any(k => string.IsNullOrWhiteSpace(k.Key) || k.Key.Length > ExpectedNameMax)) return $"Each field needs a name of 1 to {ExpectedNameMax} characters.";
+            return null;
+        }
+        catch (JsonException)
+        {
+            return "Not a JSON object: the text is not valid JSON. " + example;
+        }
+        catch (ArgumentException)
+        {
+            return "A field name appears twice. Each field needs its own name.";
+        }
+    }
+
+    internal static string? RubricProblem(IReadOnlyList<ReviewCriterion> rubric)
+    {
+        if (rubric.Count > ScenarioRubric.Max) return $"Use up to {ScenarioRubric.Max} criteria.";
+        for (int i = 0; i < rubric.Count; i++)
+        {
+            var c = rubric[i];
+            if (string.IsNullOrWhiteSpace(c.Name)) return $"Criterion {i + 1} needs a name.";
+            if (new[] { c.Low, c.Middle, c.High }.Any(string.IsNullOrWhiteSpace)) return $"Criterion {c.Name.Trim()} needs all three descriptions: 1, 3 and 5.";
+        }
+        var twice = rubric.GroupBy(c => c.Name.Trim(), StringComparer.OrdinalIgnoreCase).FirstOrDefault(g => g.Count() > 1);
+        return twice is null ? null : $"Two criteria are named {twice.Key}. Each criterion needs its own name.";
+    }
+
+    private static string FieldName(string key) => key switch
+    {
+        "title" => "Title", "description" => "Description", "prompt" => "Test prompt",
+        "expected" => "Expected answer fields", _ => "Human review criteria",
+    };
+
+    private string Invalid(string field) => _errors.ContainsKey(field) ? "c-input c-is-invalid" : "c-input";
+    private string? Aria(string field) => _errors.ContainsKey(field) ? "true" : null;
+    private string? ErrId(string field) => _errors.ContainsKey(field) ? $"sc-{field}-err" : null;
+
+    private RenderFragment? FieldError(string field) => _errors.TryGetValue(field, out var text)
+        ? @<span class="c-err" id="@($"sc-{field}-err")" data-testid="@($"scenario-{field}-error")"><Icon Name="state-failed" />@text</span>
+        : null;
+
+    private static string Count(string text, int max) =>
+        $"{text.Length.ToString("N0", CultureInfo.InvariantCulture)} of {max.ToString("N0", CultureInfo.InvariantCulture)} characters";
+
+    private static string Plural(int n, string one, string? many = null) =>
+        $"{n.ToString("N0", CultureInfo.InvariantCulture)} {(n == 1 ? one : many ?? one + "s")}";
+
+    /// <summary>How an input file is read, in words (changes.md 5.16): never the stored mode word.</summary>
+    internal static string ReadAs(string mode) => mode switch
+    {
+        "pdf-text" => "Document text",
+        "pdf-image" => "Rendered image (vision models)",
+        "worksheet" => "Worksheet",
+        "document" => "Document",
+        "image" => "Image",
+        _ => mode,
+    };
+
+    private static string SelectionText(ScenarioInput input) => input.Mode switch
+    {
+        "pdf-text" or "pdf-image" => "page " + input.Selection,
+        "worksheet" => input.Selection,
+        _ => "whole file",
+    };
+
+    private void PickFile(InputFileChangeEventArgs e)
+    {
+        _file = e.File;
+        _ext = Path.GetExtension(_file.Name).ToLowerInvariant();
+        _page = 1; _range = ""; _pdfMode = "pdf-text"; _addError = null;
+        _saveOutcome = null;
+    }
+
+    private void ClearPicked()
+    {
+        _file = null;
+        _addError = null;
+        _uploadVersion++;
+    }
+
+    private void RemoveInput(ScenarioInput input)
+    {
+        _inputs.Remove(input);
+        _pending.Remove(input.Id);
+        _saveOutcome = null;
+        Toasts.Ok(_open is { } open && open.Inputs?.Any(i => i.Id == input.Id) == true
+            ? $"{input.Name} taken out of the form. Revision {NumberOf(open)} keeps it; it is gone from revision {NextNumber} when you save."
+            : $"{input.Name} taken out of the form.");
+    }
+
+    private async Task AddFileAsync()
+    {
+        if (_file is null || _adding) return;
+        var file = _file;
+        _addError = AddPrecheck(file.Name, file.Size, _inputs);
+        if (_addError is not null) return;
+        _adding = true;
+        try
+        {
+            using var stream = file.OpenReadStream(ScenarioInputs.MaxBytes);
+            using var buffer = new MemoryStream();
+            await stream.CopyToAsync(buffer);
+            string mode = _ext switch { ".pdf" => _pdfMode, ".xlsx" => "worksheet", ".docx" => "document", _ => "image" };
+            var input = new ScenarioInput(Guid.NewGuid(), file.Name, mode, _ext == ".pdf" ? _page.ToString(CultureInfo.InvariantCulture) : _ext == ".xlsx" ? _range.Trim() : "");
+            var bytes = buffer.ToArray();
+            var prepared = await ScenarioInputs.PrepareAsync(input.Name, bytes, input.Mode, input.Selection, CancellationToken.None);
+            _pending.Add(input.Id, new ScenarioInputData(bytes, prepared));
+            _inputs.Add(input);
+            ClearPicked();
+            Toasts.Ok($"Input added: {input.Name}. Save a revision to use it.");
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or ArgumentException or System.Xml.XmlException or InvalidOperationException or JsonException)
+        {
+            _addError = $"{file.Name} was not added: {AddProblem(ex)}";
+        }
+        finally { _adding = false; }
+    }
+
+    /// <summary>The refusals the page can say before reading the file: count, distinct names, size, the name's characters.</summary>
+    internal static string? AddPrecheck(string name, long size, IReadOnlyList<ScenarioInput> inputs)
+    {
+        if (inputs.Count >= MaxInputs) return $"{name} was not added: a scenario has up to {MaxInputs} input files. Remove one first.";
+        if (inputs.Any(i => i.Name.Equals(name, StringComparison.OrdinalIgnoreCase))) return $"{name} was not added: a file with that name is already in the form. Input files need distinct names.";
+        if (size > ScenarioInputs.MaxBytes) return $"{name} was not added: it is {(size / 1048576.0).ToString("0.0", CultureInfo.InvariantCulture)} MiB, and a file can be up to {MaxMiB} MiB.";
+        if (!ScenarioInputs.ValidName(name)) return $"{name} was not added: rename it with letters, digits, spaces, dots, dashes and underscores (up to 96 characters, starting with a letter or digit).";
+        return null;
+    }
+
+    /// <summary>
+    /// The reason a file was refused: the product's own sentence when ScenarioInputs or the store said it, else a plain
+    /// sentence; never the framework's text (a broken DOCX or XLSX fails inside the zip reader with its own message).
+    /// </summary>
+    internal static string AddProblem(Exception ex) =>
+        ex.TargetSite?.DeclaringType?.Namespace?.StartsWith("MirbadLLM", StringComparison.Ordinal) == true
+            ? ex.Message
+            : "the file could not be read. Check that it is a valid PNG, JPEG, WebP, PDF, DOCX or XLSX file.";
 }
