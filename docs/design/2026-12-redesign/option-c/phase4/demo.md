@@ -21,7 +21,7 @@ Done. Three new words for `DEMO_STATES`:
 `unpaired` and `noportal` change only the publisher and go with anything.
 
 Start times (container start to the health file), measured here: `library` 96 s, `attention,jobs,library` 141 s,
-`jobs` 128 s (as in phase 3), `noportal` about 20 s (the calm fleet). All within the 300 s start period and the 330 s
+`jobs` 128 s (as in phase 3), `noportal` not timed (it is the calm fleet, 17 s in phase 3). All within the 300 s start period and the 330 s
 preview wait.
 
 ## 2. What another package can rely on: the ids, the addresses, what each shows
