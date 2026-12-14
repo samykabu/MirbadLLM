@@ -176,4 +176,35 @@ behaviour of the portal / token dates: nothing drawn that depends on them).
 
 ## 6. Checks
 
-Filled in below as they ran.
+The preview on 8094 (`mirbadllm-demo:p4-publishing`, built from this branch), `DEMO_STATES=jobs` (and
+`attention,jobs` for the configured state). The states were made on my own container only, with no outside call:
+
+- `MirbadLLM__Almanac__Origin=http://127.0.0.1:9` (a closed loopback port, so a status check reads Not checked) passed
+  to `docker run` in place of `preview.sh` (which has no way to pass a setting); `MirbadLLM__Almanac__Origin=` (empty)
+  for No portal; `MirbadLLM__Almanac__PublisherToken=demo-only-not-a-credential` for Set in configuration.
+- Five ledger files written into `/tmp/mirbadllm-demo/master/publications/` with `docker exec` (in the ledger's format,
+  section 2): the newest benchmark run and the tuning run of `fake-coder` (published), the scenario answer
+  `…d3c101` window 4096 repetition 1 (published), the oldest benchmark run (withdrawn), and a benchmark run id that
+  does not exist (published, "no longer saved").
+- The saved token "Almanac http://127.0.0.1:9" added on Access › Tokens with Playwright (a made-up value); later
+  removed again with the page's own Unpair… (the audit log then held `almanac.unpair`, succeeded, target
+  `127.0.0.1:9`, "saved token deleted").
+
+| Check | State | Result |
+|---|---|---|
+| `check.py --only almanac-publisher --no-others` (400/1366/1920, dark and light, states pressed, dialogs opened) | Paired with 5 records | 0 problems (first run found the record table 599 px wide at 400 px; fixed: the table scrolls in its card on a phone and the actions wrap) |
+| the same | Not paired (after Unpair), No portal with records, Set in configuration (`attention,jobs`) | 0 problems each |
+| `contrast.py`, same route | the four states | 0 under the floor (196, 174, 168, 214 text nodes) |
+| `keys.py` | Set in configuration, `attention,jobs` | 186 of 186 |
+| Height at 1366 | every state, the refused invitation included | 768 (1.00x); 1920: 1080 |
+| Nothing acts on load or on Esc | after each `check.py` run (it opens Unpair, Pair again and every Withdraw dialog and closes them with Esc) | the ledger files unchanged (4 active, 1 withdrawn), the token still saved |
+| Keyboard | Tab from the first link runs through the filter, each record's link, Open publication, Check status, Withdraw…; Enter on Withdraw… opens the dialog with "Keep it public" focused; Esc closes it | as expected |
+| Seen with Playwright, 1366 dark | Not paired, Paired, refused invitation (length rule), Not checked after Check status, No portal, Set in configuration, the three dialogs; 400 dark and 1920 light in Paired | screenshots `publishing-almanac-1366*.png` |
+
+Not seen in a browser (bUnit only): a refused or failed pairing from the portal, a successful Pair and Pair again
+(the container never paired: that would need a portal that answers), a check that finds the record still public or
+gone, a withdrawal that Model Almanac accepts, the ledger read error, the pager past 10 records.
+
+Screenshots: `publishing-almanac-1366.png` (Paired, 5 records), `-not-checked`, `-unpair-dialog`,
+`-pair-again-dialog`, `-withdraw-dialog`, `-unpaired` (right after Unpair…, with its result and toast), `-refused`,
+`-no-portal`, `-configured`.
