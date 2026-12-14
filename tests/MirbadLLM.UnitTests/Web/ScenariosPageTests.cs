@@ -221,6 +221,23 @@ public sealed class ScenariosPageTests : IDisposable
     }
 
     [Fact]
+    public async Task FirstUse_SaysWhatAScenarioIs_AndOffersANewOneAndTheExample()
+    {
+        using var ctx = Context();
+        var page = Render(ctx);
+
+        string empty = Text(page, "scenarios-empty");
+        Assert.Contains("No scenario yet", empty, StringComparison.Ordinal);
+        Assert.Contains("A scenario is a repeatable test", empty, StringComparison.Ordinal);
+        Assert.Equal("dialog", page.Find("[data-testid=scenarios-first-example]").GetAttribute("aria-haspopup"));
+
+        await page.Find("[data-testid=scenarios-first-new]").ClickAsync(new MouseEventArgs());
+        Assert.Equal("New scenario", Text(page, "scenario-name"));
+        Assert.Contains("No saved scenario yet.", Text(page, "scenario-list"), StringComparison.Ordinal);
+        Assert.Empty(await _store.ScenarioRevisionsAsync(Ct));
+    }
+
+    [Fact]
     public async Task ABlankNewForm_HasSaveOff_WithItsReason()
     {
         await SeedAsync();
