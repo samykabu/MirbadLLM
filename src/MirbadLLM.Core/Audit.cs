@@ -135,6 +135,9 @@ public static class AuditActions
     /// <summary>A stable name saved or deleted (the name is the target).</summary>
     public const string StableNames = "stable-names.settings";
 
+    /// <summary>The Model Almanac publisher credential of this installation dropped (Unpair) or replaced (Pair again).</summary>
+    public const string AlmanacUnpair = "almanac.unpair";
+
     /// <summary>Agent certificate rotated.</summary>
     public const string NodeRotateCert = "node.rotate-cert";
 
