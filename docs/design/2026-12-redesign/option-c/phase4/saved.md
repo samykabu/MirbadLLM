@@ -9,7 +9,9 @@ Saved runs (`Pages/SavedRuns.razor`, `/benchmark-history` and `/benchmark-histor
 `benchmark-history/<model>?run=<id>`, and the option C form of `Ui/AlmanacSubmit.razor` and `Ui/AlmanacWithdrawal.razor`
 as Saved runs needs them.
 
-State: built, tested, seen in a browser (section 4 says what was seen). What is left is in section 5.
+State: done. Built, tested (whole unit test project: 6,550 tests, 0 failed, 13 skipped; build 0 warnings, 0 errors),
+seen in a browser, `check.py` and `contrast.py` with no problem on my routes in `jobs`, `attention,jobs` and `jobs`
+with a publisher credential, `keys.py` 186 of 186. Section 5 lists what the lead does when integrating.
 
 ## 2. What another package may rely on
 
@@ -179,4 +181,51 @@ Findings (`_src/findings/40-library.tsv`, `00-cross.tsv`), on Saved runs:
 
 ## 5. For the lead
 
-Filled in at the end of the package.
+### Files outside my package, each change small
+
+- `MirbadLLM.Core/Audit.cs`: one action name, `run.delete` (allowed: "the audit service, one new action name").
+- `Api/JobApiEndpoints.cs`: the two DELETE routes and their handler; `docs/architecture.md`: the two routes named.
+- `tests/.../Multinode/AuditTests.cs`: the two routes added to the list of routes that write their own audit line.
+- `Orchestration/Benchmarking/AlmanacPublisher.cs` (publishing package's): one line, `PublicationLink(Guid id)`. If
+  the publishing package adds a method of the same purpose, keep one and point Saved runs at it.
+- `tests/.../Web/BenchmarkPartsCTests.cs` (phase 3's tests of the shared parts): the refusal now ends "Nothing is
+  public."; two tests added (status check in plain words, the receipt sentence).
+- `tests/.../Web/ModelBenchmarkHistoryTests.cs`: its two Saved runs tests follow the new markup (the snapshot is shown
+  at once; Publish asks first; "Archived" reads "removed model").
+
+### Integration
+
+- **Routes for `routes.json`** (I passed them with `--only`, `tools/ui-check/*` is yours): `/benchmark-history`,
+  `/benchmark-history/fake-coder`, a run address `/benchmark-history/fake-coder?run=<id>` (the demo's run ids are
+  start times, so they change each start unless the demo package fixes them), the same with `#publish`, and
+  `/benchmark-history/fake-coder?run=nope` (the "no such run" state).
+- **No `c.css` rule wanted.** My `.razor.css` has three layout rules (`.sr-opt`, `.sr-json`, the model picker's width).
+- **Other packages**: the Results library's row and winner links need nothing from me but `ObjectLinks.Run`. The
+  Publishing package's ledger list may want "Open publication" from `AlmanacPublisher.PublicationLink`.
+- **`AlmanacSubmit` and `AlmanacWithdrawal` lost their old look** (no page used it any more). `Withdraw…` is now
+  the danger look (dashed red) on every page, as the design draws it; the Benchmark page and the job's share
+  dialog show it that way too (`check.py` 0 problems on `/models/fake-coder/benchmark` and the completed job).
+
+### What I made on my own container (8093), and what I did not see
+
+- `jobs` (and `attention,jobs`) for the runs. For a credential I started the same image with
+  `MirbadLLM__Almanac__PublisherToken=not-a-real-token` and `MirbadLLM__Almanac__Origin=http://127.0.0.1:9` (a loopback
+  port where nothing listens, so nothing can reach Model Almanac), and wrote two ledger records into
+  `/tmp/mirbadllm-demo/master/publications/` (the newest completed benchmark Published, the tuning run Withdrawn).
+  A removed model `old-7b` (a copy of a demo run) and an unreadable `broken-1b` (`{ not json`) were files I wrote. A
+  `library` demo state with these would let the lead see them without hand work.
+- Deleted through the page by keyboard (a failed run): the toast, the row gone, the address without `run=`, the
+  `run.delete` line in the audit file. `DELETE /api/models/fake-coder/benchmarks/<id>` answered 204.
+- Not seen (tests only): a publish that goes through (`Publish_AsksFirst…`, `Publication_requires…`), a withdrawal that
+  goes through, the "could not be read" and loading states (read in the code), a run deleted by someone else while
+  the dialog was open (`Delete_OfARunAlreadyGone…`).
+- `check.py` opened the Delete, Publish and Withdraw dialogs and closed them with Esc; the run files and the ledger
+  were the same afterwards.
+
+### Seen and not mine
+
+- **An empty 404 from any `/api` DELETE becomes 405.** `UseStatusCodePagesWithReExecute("/not-found")` re-executes an
+  empty 404 as the Not found page, which answers only GET and POST: `DELETE /api/keys/nope` and
+  `DELETE /api/nodes/nope/job` answer 405. My endpoint's 404 carries a body, so it stays 404.
+- The page height at 1366 is 768 (1.00x) except a benchmark's Result tab, 880 (1.15x) in `jobs` and 933 (1.21x) in
+  `attention,jobs` (the pause banner): the result view's facts are two columns of key-values under the table.
