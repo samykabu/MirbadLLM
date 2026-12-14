@@ -26,7 +26,13 @@
     "/jobs?job=00000000000000000000000000d3b002",
     "/jobs?job=00000000000000000000000000d3b003",
     "/jobs?job=00000000000000000000000000d3b004",
-    "/jobs?job=00000000000000000000000000d3a001"
+    "/jobs?job=00000000000000000000000000d3a001",
+    "/benchmark-history",
+    "/benchmark-history/fake-coder",
+    "/benchmark-history/fake-coder?run=20261212T091500Z",
+    "/benchmark-history/fake-coder?run=20261210T100000Z",
+    "/benchmark-history/fake-retired",
+    "/almanac-publisher"
   ],
   "others": [
     "/models/new",
@@ -36,10 +42,8 @@
     "/services",
     "/backup",
     "/benchmarks",
-    "/benchmark-history",
     "/scenarios",
     "/scenario-reviews",
-    "/almanac-publisher",
     "/access",
     "/access/keys",
     "/access/tokens",

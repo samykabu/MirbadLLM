@@ -4,7 +4,7 @@ Branch `redesign/c-phase4`, cut from `redesign/option-c` at 5ef467a, pull reques
 `BUILD-PHASE0.md` to `BUILD-PHASE3.md` first; this phase follows their style decision, uses their parts and sits inside
 phase 1's frame.
 
-Status: wave 1 running (demo, saved, publishing). Section 1 is kept current by the lead.
+Status: wave 1 merged and integrated; wave 2 (library, scenarios, reviews) next. Section 1 is kept current by the lead.
 
 ## 1. Plan and where it stands
 
@@ -38,13 +38,21 @@ in the job pages wave 2 does not touch.
 | Package | Wave | Port | State | Owner of | Notes |
 |---|---|---|---|---|---|
 | Spine | 0 | — | done (this commit) | this file, `tools/ui-check/*`, `wwwroot/c.css`, `wwwroot/js/shell.js`, `Layout/*`, the shared parts of `Components/Ui/` (BUILD-PHASE0 section 2), `Ui/ObjectLinks.cs` (`Run` now carries `?run=`), `Ui/PublicationWords.cs` (new, the publication vocabulary), `phase4/coverage.md` | this file |
-| demo | 1 | 8092 | running | `deploy/demo/*`, `deploy/Dockerfile` (demo stage only, if needed), `tools/ui-check/preview.sh` and `.ps1`, `tools/ui-check/README.md` (its demo part), `tests/.../Deploy/DeployArtifactsTests*.cs` (demo tests) | `phase4/demo.md` |
-| saved | 1 | 8093 | running | `Pages/SavedRuns.razor` and `.css`, the delete of a saved run in `Orchestration/Benchmarking/BenchmarkStore.cs` (and an admin endpoint only if other saved-run actions have one), `Ui/AlmanacSubmit.razor`, `Ui/AlmanacWithdrawal.razor` (their option C form on Saved runs), `Ui/BenchmarkResultView.razor` only as Saved runs needs it, their tests | `phase4/saved.md` |
-| publishing | 1 | 8094 | running | `Pages/AlmanacSettings.razor` and `.css`, `Orchestration/Benchmarking/AlmanacPublisher.cs` (Unpair, Pair again), `PublicationLedger.cs` and `Web/.../PublicationLedgerUi*` (reading the list), their tests | `phase4/publishing.md` |
+| demo | 1 | 8092 | merged (c151409) | `deploy/demo/*`, `deploy/Dockerfile` (demo stage only, if needed), `tools/ui-check/preview.sh` and `.ps1`, `tools/ui-check/README.md` (its demo part), `tests/.../Deploy/DeployArtifactsTests*.cs` (demo tests) | `phase4/demo.md` |
+| saved | 1 | 8093 | merged (f6740c1) | `Pages/SavedRuns.razor` and `.css`, the delete of a saved run in `Orchestration/Benchmarking/BenchmarkStore.cs` (and an admin endpoint only if other saved-run actions have one), `Ui/AlmanacSubmit.razor`, `Ui/AlmanacWithdrawal.razor` (their option C form on Saved runs), `Ui/BenchmarkResultView.razor` only as Saved runs needs it, their tests | `phase4/saved.md` |
+| publishing | 1 | 8094 | merged (5a2824f) | `Pages/AlmanacSettings.razor` and `.css`, `Orchestration/Benchmarking/AlmanacPublisher.cs` (Unpair, Pair again), `PublicationLedger.cs` and `Web/.../PublicationLedgerUi*` (reading the list), their tests | `phase4/publishing.md` |
 | library | 2 | 8092 | not started | `Pages/BenchmarkLibrary.razor` and `.css`, its tests | `phase4/library.md` |
 | scenarios | 2 | 8093 | not started | `Pages/Scenarios.razor` and `.css`, `Ui/ScenarioRubric.razor`, the parts only it uses, their tests | `phase4/scenarios.md` |
 | reviews | 2 | 8094 | not started | `Pages/ScenarioReviews.razor` and `.css`, `Ui/ReviewOutput.razor`, `Ui/TrialReviewSummary.razor` (only as Reviews needs it; the job page uses it too), their tests | `phase4/reviews.md` |
 | jobs | 3 | 8092 | not started | the three phase 3 decisions: `Pages/EvaluateSummary.razor` (Running now), `Pages/ModelBenchmark.razor` and `Pages/ModelTune.razor` (off while a recovery job holds the model), `Orchestration/Benchmarking/ScenarioBatches.cs` and any other place that saves an exception's message as a note or reason, the shared cleanup next to `BenchmarkJobResults.PlainReason`; the filter by model on All jobs (`Pages/JobResults.razor`, `Ui/EvidenceBoard.razor` as needed); their tests | `phase4/jobs.md` |
+
+Integration after wave 1 (lead): both saved and publishing added `AlmanacPublisher.PublicationLink(Guid)`; one is
+kept. The withdraw dialog of `Ui/AlmanacWithdrawal.razor` said "you can publish again as a new record"; it now says
+Model Almanac can refuse to publish the run again, as Publishing's dialog and missed.md 5 item 4 do.
+`UiFormat.ShortDate` ("9 Dec 21:40", the year when not this year) is the library's date (XC-09, RV-04), moved from
+Publishing so wave 2 uses the same; Saved runs keeps `UiFormat.RunTime` like Benchmark and Tune (phase 3 left XC-09's
+one format for later). `routes.json`: `/benchmark-history`, `/benchmark-history/fake-coder`, two run addresses of the
+`library` demo, `/benchmark-history/fake-retired` (a removed model) and `/almanac-publisher` moved to `rebuilt`.
 
 Shared files a package may touch, each change small and listed in its notes: `Ui/ObjectLinks.cs` (a new address,
 with a test), `Program.cs` (an endpoint or a service registration), the audit service (one new action name).
@@ -82,12 +90,14 @@ addresses, demo states).
    reads `PublicationLedger`; Check status and Withdraw use the existing calls.
 5. **Model Almanac is never called** from a test, a check or the demo. The demo fakes it (demo package, section 2 of
    its notes says how); no real credential is touched.
-6. **Demo state `library` (demo).** Added to `DEMO_STATES`, alone or with `attention` and `jobs`. It makes what the
-   five screens need: saved benchmark and tuning runs (with `jobs`' runs, or its own), publication records in the
-   ledger (published, withdrawn, one whose status cannot be read), a paired publisher against a fake portal that the
-   container serves itself, scenarios with revisions (one archived, one with review criteria, a PDF and a sheet input),
-   finished trials with outputs to review (text, HTML, an image), a group with two models (blind) and saved ratings.
-   The demo package writes the words, the fixed ids and what each shows in `phase4/demo.md` section 2.
+6. **Demo state `library` (demo, merged).** `DEMO_STATES=library`, alone or with `attention` and `jobs`; `unpaired`
+   (no credential: pair on the page against the fake portal to get a saved token) and `noportal` (no portal origin).
+   A fake Model Almanac (`deploy/demo/portal.pl`) answers on `http://127.0.0.1:9900` inside the container in every
+   demo state, so nothing reaches the real portal. `library` makes saved runs with fixed ids on `fake-coder`,
+   `fake-assistant` and the removed model `fake-retired` (Published, Withdrawn, Not published here, Not checked),
+   five scenarios (three revisions with review criteria, a PDF with expected fields, a sheet, an archived one, an image
+   brief), two finished review jobs (`…d4b001`, `…d4b002`) with an HTML, a text and an image output, a saved rating
+   and a blind preference. Every id and address: `phase4/demo.md` section 2.
 7. **Filters by model.** The Results library filters by model with `benchmarks?model=<id>` (library); All jobs with
    `jobs?model=<id>#all` (jobs). Each package adds its address to `ObjectLinks` with a test, and the Summary's and
    the model pages' "n jobs" / "Scenario results" links use them (jobs package, wave 3).

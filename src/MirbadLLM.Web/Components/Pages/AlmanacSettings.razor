@@ -1,7 +1,6 @@
 @page "/almanac-publisher"
 @rendermode InteractiveServer
 @attribute [RebuiltPage]
-@using System.Globalization
 @using MirbadLLM.Orchestration.Benchmarking
 @inject AlmanacPublisher Publisher
 @inject BenchmarkStore Store
@@ -333,12 +332,8 @@
         _ => PublicationWords.Reason(state),
     };
 
-    /// <summary>One date format for the library (XC-09): "9 Dec 21:40", with the year when it is not this year.</summary>
-    private static string When(DateTimeOffset at)
-    {
-        var local = at.ToLocalTime();
-        return local.ToString(local.Year == DateTimeOffset.Now.Year ? "d MMM HH:mm" : "d MMM yyyy HH:mm", CultureInfo.InvariantCulture);
-    }
+    /// <summary>One date format for the library (XC-09).</summary>
+    private static string When(DateTimeOffset at) => UiFormat.ShortDate(at);
 
     /// <summary>The ledger's filter bar: the state filter and, when they are off, why Check and Withdraw are off.</summary>
     private RenderFragment LedgerTools => @<text>
