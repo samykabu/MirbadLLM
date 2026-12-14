@@ -136,7 +136,9 @@
                 <KeyValue Label="Goes with it" TestId="run-delete-goes">
                     @(doomed.Tuning
                         ? $"its baseline and its {Count(doomed.Tune!.Candidates.Count, "candidate")} with their figures and scores, and the record of the settings each one ran with"
-                        : "its figures, its checks and answers, and the record of the settings it measured")
+                        : doomed.Bench!.Result is null
+                            ? "the record of how it ended and of the settings it measured (it has no figures)"
+                            : "its figures, its checks and answers, and the record of the settings it measured")
                 </KeyValue>
                 <KeyValue Label="Stays">the model, its other runs, and scenario jobs</KeyValue>
             </KeyValues>
@@ -871,6 +873,13 @@
         {
             <EmptyState Title="Nothing to publish" Icon="upload" TestId="run-publish-none">
                 <ChildContent>A run can be published when it completed with a result. This one @(run.State == "Cancelled" ? "was cancelled" : "failed") and has no figures to publish.</ChildContent>
+                <Actions>
+                    <ActionButton Small="true" OnClick="@(() => _tab = "result")" TestId="run-publish-none-result">Open Result</ActionButton>
+                    @if (model.Registered)
+                    {
+                        <ActionButton Small="true" Href="@(run.Tuning ? ObjectLinks.ModelTune(model.Id) : ObjectLinks.ModelBenchmark(model.Id))">@(run.Tuning ? "Tune again…" : "Run again…")</ActionButton>
+                    }
+                </Actions>
             </EmptyState>
             return;
         }

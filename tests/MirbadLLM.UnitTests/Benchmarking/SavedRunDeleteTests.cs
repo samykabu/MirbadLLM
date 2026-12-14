@@ -155,6 +155,8 @@ public sealed class SavedRunDeleteTests : IAsyncDisposable
 
         Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, again.StatusCode);
+        // A body, so the app's status-code pages leave the 404 alone (an empty one is re-executed as the Not found page).
+        Assert.Contains("no such saved run", await again.Content.ReadAsStringAsync(ct), StringComparison.Ordinal);
         Assert.Equal(HttpStatusCode.NoContent, tuning.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, escape.StatusCode);
         Assert.Single(await Store().ListBenchmarksAsync("other", ct));

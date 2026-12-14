@@ -11,7 +11,7 @@
 }
 @if (Current is not null)
 {
-    <ActionButton Small="true" OnClick="@(() => _asking = true)" aria-haspopup="dialog" Label="@Label" TestId="@TestId">Withdraw…</ActionButton>
+    <ActionButton Small="true" Kind="ButtonKind.Danger" OnClick="@(() => _asking = true)" aria-haspopup="dialog" Label="@Label" TestId="@TestId">Withdraw…</ActionButton>
 }
 @if (_outcome is not null)
 {

@@ -191,7 +191,8 @@ public static class JobApiEndpoints
         {
             return await SavedRunDeletion.DeleteAsync(context.RequestServices, ActorOf(context), id, runId, tuning, ct)
                 ? Results.NoContent()
-                : Results.NotFound();
+                // A body, so the status-code pages do not re-execute a DELETE as the Not found page (that answers 405).
+                : Results.Problem(detail: "There is no such saved run of this model.", statusCode: StatusCodes.Status404NotFound);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
