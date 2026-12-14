@@ -216,23 +216,19 @@
                                 }
                             </div>
                             <div class="c-cb c-sc-add">
-                                @if (_file is null)
-                                {
-                                    <div class="c-field">
-                                        <label for="sc-file">Add a file <small>PNG, JPG, JPEG, WEBP, PDF, DOCX or XLSX · up to @MaxMiB MiB</small></label>
+                                @* The picker stays in the page while a file is picked: Blazor reads the file from this element when it is added. *@
+                                <div class="c-field" hidden="@(_file is not null)">
+                                    <label for="sc-file">Add a file <small>PNG, JPG, JPEG, WEBP, PDF, DOCX or XLSX · up to @MaxMiB MiB</small></label>
                                         @if (PickerOff is { } off)
                                         {
                                             <span class="c-why-off" id="sc-file-why" data-testid="input-picker-why">@off</span>
-                                            <InputFile @key="_uploadVersion" id="sc-file" class="c-input" disabled aria-describedby="sc-file-why" accept=".png,.jpg,.jpeg,.webp,.pdf,.docx,.xlsx" OnChange="PickFile" data-testid="input-picker" />
                                         }
-                                        else
-                                        {
-                                            <InputFile @key="_uploadVersion" id="sc-file" class="c-input" accept=".png,.jpg,.jpeg,.webp,.pdf,.docx,.xlsx" OnChange="PickFile" data-testid="input-picker" />
-                                        }
+                                        @* One element whatever its state, so a picked file is never lost by a re-render. *@
+                                        <InputFile @key="_uploadVersion" id="sc-file" class="c-input" disabled="@(PickerOff is not null)" aria-describedby="@(PickerOff is null ? null : "sc-file-why")"
+                                                   accept=".png,.jpg,.jpeg,.webp,.pdf,.docx,.xlsx" OnChange="PickFile" data-testid="input-picker" />
                                         <span class="c-hint">A name of letters, digits, spaces, dots, dashes and underscores, up to 96 characters.</span>
-                                    </div>
-                                }
-                                else
+                                </div>
+                                @if (_file is not null)
                                 {
                                     <div class="c-stack" data-testid="input-picked">
                                         <div class="c-row c-row--wrap"><b>@_file.Name</b><span class="c-small c-muted">picked, not added yet</span></div>
@@ -762,7 +758,7 @@
             ClearPicked();
             Toasts.Ok($"Input added: {input.Name}. Save a revision to use it.");
         }
-        catch (Exception ex) when (ex is IOException or InvalidDataException or ArgumentException or System.Xml.XmlException or InvalidOperationException or JsonException)
+        catch (Exception ex) when (ex is IOException or InvalidDataException or ArgumentException or System.Xml.XmlException or InvalidOperationException or JsonException or JSException)
         {
             _addError = $"{file.Name} was not added: {AddProblem(ex)}";
         }
@@ -784,7 +780,7 @@
     /// sentence; never the framework's text (a broken DOCX or XLSX fails inside the zip reader with its own message).
     /// </summary>
     internal static string AddProblem(Exception ex) =>
-        ex.TargetSite?.DeclaringType?.Namespace?.StartsWith("MirbadLLM", StringComparison.Ordinal) == true
-            ? ex.Message
-            : "the file could not be read. Check that it is a valid PNG, JPEG, WebP, PDF, DOCX or XLSX file.";
+        ex is JSException ? "the browser could not send the file. Pick it again."
+        : ex.TargetSite?.DeclaringType?.Namespace?.StartsWith("MirbadLLM", StringComparison.Ordinal) == true ? ex.Message
+        : "the file could not be read. Check that it is a valid PNG, JPEG, WebP, PDF, DOCX or XLSX file.";
 }

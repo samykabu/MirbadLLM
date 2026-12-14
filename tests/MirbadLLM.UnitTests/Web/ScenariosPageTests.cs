@@ -377,5 +377,6 @@ public sealed class ScenariosPageTests : IDisposable
         Assert.Equal("Choose a PNG, JPEG or WebP image.", Scenarios.AddProblem(product));
         var framework = Assert.ThrowsAny<InvalidDataException>(() => ScenarioInputs.PrepareAsync("a.docx", [1, 2, 3], "document", "", Ct).GetAwaiter().GetResult());
         Assert.Equal("the file could not be read. Check that it is a valid PNG, JPEG, WebP, PDF, DOCX or XLSX file.", Scenarios.AddProblem(framework));
+        Assert.Equal("the browser could not send the file. Pick it again.", Scenarios.AddProblem(new Microsoft.JSInterop.JSException("lost")));
     }
 }
