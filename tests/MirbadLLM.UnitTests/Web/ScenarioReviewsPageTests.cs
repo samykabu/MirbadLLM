@@ -161,12 +161,14 @@ public sealed class ScenarioReviewsPageTests : IDisposable
     [InlineData("no-window", "The link names the run but not its window and trial.")]
     [InlineData("not-reached", "That trial was Not reached: the run has no record of 8K·2.")]
     [InlineData("no-criteria", "Its scenario revision has no review criteria.")]
+    [InlineData("skipped", "That trial was Skipped, so it has no output.")]
     public async Task EachReasonALinkStopsWorking_IsSaidInWords(string kind, string reason)
     {
         var run = kind switch
         {
             "running" => await SaveAsync(Run(Alpha, Landing, [Ok(4096, 1)], finished: false)),
             "no-criteria" => await SaveAsync(Run(Alpha, Landing with { Rubric = null }, [Ok(4096, 1)])),
+            "skipped" => await SaveAsync(Run(Alpha, Landing, [Ok(4096, 1), new ScenarioTrial(8192, 1, null, "Skipped: the window is larger than the model's context.")])),
             _ => await SaveAsync(Run(Alpha, Landing, [Ok(4096, 1)])),
         };
         string address = kind switch
@@ -174,6 +176,7 @@ public sealed class ScenarioReviewsPageTests : IDisposable
             "unknown" => ObjectLinks.Review(Guid.NewGuid(), 4096, 1),
             "no-window" => $"scenario-reviews?run={run.Id}",
             "not-reached" => ObjectLinks.Review(run.Id, 8192, 2),
+            "skipped" => ObjectLinks.Review(run.Id, 8192, 1),
             _ => ObjectLinks.Review(run.Id, 4096, 1),
         };
         using var ctx = Context(address);

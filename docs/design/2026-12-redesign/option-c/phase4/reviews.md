@@ -152,3 +152,17 @@ saves on click, Next comparison) met, `ABlindVote_…`; 23 (blind off with a rea
   colour cannot go in scoped CSS, so the tabs sit on the card without it.
 - Rows that rest on tests only: the refusal and I/O failure sentences, "no finish record", "no review criteria",
   Skipped, the read error state (the demo has none of these).
+
+## 6. Checks run
+
+- `dotnet build tests/MirbadLLM.UnitTests`: 0 warnings, 0 errors. Full `dotnet test tests/MirbadLLM.UnitTests`: 6,593
+  tests, 6,579 passed, 13 skipped, 1 failed: `LogsTests.AnOpenStreamWithNoLine_WaitsThenSaysNoOutputYet_AndAskAgainOpensItAnew`
+  (not a file of this package; it passed when run again alone). The page's tests (16, with the Skipped case added after
+  the full run) and `ObjectLinksTests` pass.
+- Preview `mirbadllm-p4-reviews` on 8094: `check.py` and `contrast.py` on the five routes of section 5 in `library` and
+  `attention,jobs,library` (0 problems, 0 under the floor), and on `/scenario-reviews` plus one run address in the calm
+  fleet (0, 0). `keys.py` 186 of 186 in `library` and `attention,jobs,library`. Ballot files in the container: the
+  demo's two before and after every `check.py` run.
+- Playwright: every state at 400, 1366 and 1920 px, dark and light; keyboard only through both modes (a group and an
+  output from the lists, the preview switch, the tabs with the arrow keys, scores with Space, Save, Blind comparison,
+  a vote, Next comparison); no console error.
