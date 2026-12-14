@@ -379,7 +379,7 @@ public sealed partial class ModelWorkspaceTests
             Assert.Equal("1 run", cut.Find("[data-testid=overview-benchmark-runs]").TextContent.Trim());
             Assert.Equal("2 saved runs", cut.Find("[data-testid=overview-benchmark-saved]").TextContent.Trim());
             Assert.Equal(ObjectLinks.SavedRuns("alpha"), cut.Find("[data-testid=overview-benchmark-saved]").GetAttribute("href"));
-            Assert.Equal("jobs", cut.Find("[data-testid=overview-benchmark-jobs]").GetAttribute("href"));
+            Assert.Equal(ObjectLinks.AllJobsOf("alpha"), cut.Find("[data-testid=overview-benchmark-jobs]").GetAttribute("href")); // only this model's jobs (NAV-04)
             Assert.StartsWith("Measured with ", cut.Find("[data-testid=overview-benchmark-settings]").TextContent, StringComparison.Ordinal);
             Assert.Empty(cut.FindAll("[data-testid=overview-benchmark-empty]"));
 

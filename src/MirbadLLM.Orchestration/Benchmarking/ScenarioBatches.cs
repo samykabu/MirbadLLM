@@ -59,7 +59,7 @@ public sealed partial class ModelJobService
             }
             if (scenarioAdmissions?.StartInProgress(group.Key) == true)
                 preview = preview with { Blocker = $"A model start is in progress on {group.Key}. Check serving impact again after it settles." };
-            if ((await store.ScenarioJobsAsync(ct).ConfigureAwait(false)).Any(b => b.NodeId == group.Key && b.Roster is not null))
+            if (await RecoveryHoldingAsync(group.Key, ct).ConfigureAwait(false) is not null)
                 preview = preview with { Blocker = $"A job on {group.Key} is awaiting serving restoration." };
             result.Add(preview);
         }

@@ -131,7 +131,7 @@ else
                                 </KeyValue>
                                 <KeyValue Label="Tuning">@TuningText <a href="@ObjectLinks.ModelTune(Id)">Open Tune</a></KeyValue>
                                 <KeyValue Label="Saved runs">@(_savedCount == 0 ? "None yet." : $"{_savedCount} of this model.") <a href="@ObjectLinks.SavedRuns(Id)">Saved runs</a></KeyValue>
-                                <KeyValue Label="Scenario jobs">Listed on the <a href="jobs">Evidence Board</a>.</KeyValue>
+                                <KeyValue Label="Scenario jobs">Listed under <a href="@ObjectLinks.AllJobsOf(Id)">All jobs</a> on the Evidence Board.</KeyValue>
                                 <KeyValue Label="Requests" TestId="overview-router">@RouterLine</KeyValue>
                             </KeyValues>
                         </div>
@@ -182,7 +182,7 @@ else
                     else
                     {
                         <ActionButton Small="true" Href="@ObjectLinks.ModelBenchmark(Id)" TestId="overview-benchmark-runs">@(_runCount == 1 ? "1 run" : $"{_runCount} runs")</ActionButton>
-                        <ActionButton Small="true" Href="jobs" TestId="overview-benchmark-jobs">Scenario jobs</ActionButton>
+                        <ActionButton Small="true" Href="@ObjectLinks.AllJobsOf(Id)" TestId="overview-benchmark-jobs">Scenario jobs</ActionButton>
                         <ActionButton Small="true" Href="@ObjectLinks.SavedRuns(Id)" TestId="overview-benchmark-saved">@(_savedCount == 1 ? "1 saved run" : $"{_savedCount} saved runs")</ActionButton>
                     }
                 </Actions>

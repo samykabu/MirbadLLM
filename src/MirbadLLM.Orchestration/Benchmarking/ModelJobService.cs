@@ -929,6 +929,14 @@ public sealed partial class ModelJobService(
     private string NodeSuffix(string nodeId) =>
         string.Equals(nodeId, _bootstrapNodeId, StringComparison.Ordinal) ? "" : " on node " + nodeId;
 
+    /// <summary>
+    /// The saved scenario job that holds <paramref name="nodeId"/> while its serving set awaits recovery (it recorded a
+    /// roster that is not put back yet), or null. A benchmark or a tuning run on that node is refused while one does; the
+    /// pages read the same rule to switch Run benchmark and Start tuning off.
+    /// </summary>
+    public async Task<ScenarioJob?> RecoveryHoldingAsync(string nodeId, CancellationToken ct = default) =>
+        (await store.ScenarioJobsAsync(ct).ConfigureAwait(false)).FirstOrDefault(b => b.NodeId == nodeId && b.Roster is not null);
+
     private void ThrowIfBusy(string nodeId, JobKind requested, string modelId)
     {
         lock (_gate)
@@ -992,7 +1000,7 @@ public sealed partial class ModelJobService(
 
         try
         {
-            if ((await store.ScenarioJobsAsync(ct).ConfigureAwait(false)).Any(b => b.NodeId == nodeId && b.Roster is not null))
+            if (await RecoveryHoldingAsync(nodeId, ct).ConfigureAwait(false) is not null)
                 throw new InvalidOperationException($"A benchmark on {nodeId} is awaiting serving-set recovery.");
             if (!scenarioReservation) await AcquireOwnershipAsync(job, saved, now, ct).ConfigureAwait(false);
         }
@@ -1820,6 +1828,7 @@ public sealed partial class ModelJobService(
             return "no details were reported.";
         }
 
+        error = BenchmarkJobResults.PlainReason(error)!; // a record saved before jobs stopped saving exception text
         var lines = error.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         string line = lines.Length > 0 && lines[0].StartsWith(FailureReport.CausePrefix, StringComparison.Ordinal)
             ? lines[0][FailureReport.CausePrefix.Length..]

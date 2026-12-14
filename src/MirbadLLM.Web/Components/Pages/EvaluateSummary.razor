@@ -16,9 +16,10 @@
    and one action per line), and every model with its latest attempt of each kind, failed ones included (NAV-06), each
    date a link to that run (NAV-05) and links to all results of that model (NAV-04). It shows only figures the product
    already keeps; it starts, cancels and retries nothing.
-   Counts: the jobs under "Running now" are the jobs with a live runner and the jobs that need recovery are the
-   attention list's, both from ShellStatus, the reading the top bar and Activity use, so Evaluate's number in the top
-   bar is the running jobs plus the recovery lines here.
+   Counts: "Running now" counts the jobs with a live runner only (owner decision 1 on phase 3), ShellStatus.RunningJobs,
+   the number the top bar reads; a benchmark or tuning run of one model is listed under it but not counted. The jobs
+   that need recovery are the attention list's, from the same ShellStatus, so Evaluate's number in the top bar is the
+   count of "Running now" plus the recovery lines of "Needs you".
    Reads: the shared 5 s snapshot (models, states) and its ShellStatus; the job records on open and whenever the
    running or recovering jobs change, and on every refresh while a job runs, with that job's executions; each model's
    benchmark and tuning runs on open, when a model is added and when a benchmark or tuning run starts or ends. Read
@@ -374,19 +375,21 @@
         }
     }
 
-    private int RunningCount => RunningSuites.Count() + ModelRuns.Count();
+    /// <summary>The jobs that run, as the top bar counts them (<see cref="ShellStatus.RunningJobs"/>); the card's own list when the job service is not composed.</summary>
+    private int RunningCount => _shell.RunningJobs ?? RunningSuites.Count();
 
     private string RunningMeaning
     {
         get
         {
-            int suites = RunningSuites.Count(), runs = ModelRuns.Count();
-            return $"{Plural(suites, "job")}, {Plural(runs, "benchmark or tuning run")}";
+            int runs = ModelRuns.Count();
+            string jobs = $"{Plural(RunningCount, "job")} running";
+            return runs == 0 ? jobs : $"{jobs}; {Plural(runs, "benchmark or tuning run")} of one model listed, not counted";
         }
     }
 
     private RegionStatus RunningStatus => !Loaded ? RegionStatus.Loading : _jobsFailed ? RegionStatus.Error
-        : RunningCount == 0 ? RegionStatus.Empty : RegionStatus.Ready;
+        : !RunningSuites.Any() && !ModelRuns.Any() ? RegionStatus.Empty : RegionStatus.Ready;
 
     private RegionStatus NeedsStatus => !Loaded ? RegionStatus.Loading : _jobsFailed ? RegionStatus.Error
         : NeedsYou.Count == 0 ? RegionStatus.Empty : RegionStatus.Ready;
@@ -485,7 +488,7 @@
 
             var stopped = job.Outcomes?.FirstOrDefault(o => o.State != "Completed");
             needs.Add(new Need($"job-{job.Id:N}", "job", word == "Failed", word == "Failed" ? "state-failed" : "warning", $"{job.SuiteName ?? "Benchmark job"} {verb}",
-                $"{(stopped is null ? "" : $" on {stopped.Name}")}, {When(job.StartedAt)}", null, null, stopped?.Reason ?? job.Note, "Open job", ObjectLinks.Job(job.Id)));
+                $"{(stopped is null ? "" : $" on {stopped.Name}")}, {When(job.StartedAt)}", null, null, BenchmarkJobResults.PlainReason(stopped?.Reason ?? job.Note), "Open job", ObjectLinks.Job(job.Id)));
         }
 
         foreach (var model in Models)
@@ -493,7 +496,7 @@
             if (Runs(model.Id).Benchmarks.FirstOrDefault() is { Result: null, Cancelled: false } failed)
             {
                 needs.Add(new Need($"bench-{model.Id}", "benchmark", true, "state-failed", "Latest benchmark failed", $" on {model.ServedName}, {When(failed.StartedAt)}", null, null,
-                    failed.Error, "Open Benchmark", ObjectLinks.ModelBenchmark(model.Id)));
+                    BenchmarkJobResults.PlainReason(failed.Error), "Open Benchmark", ObjectLinks.ModelBenchmark(model.Id)));
             }
         }
 
@@ -641,7 +644,7 @@
                     else
                     {
                         <StateBadge Text="Failed" Tone="Tone.Failed" Icon="state-failed" />
-                        <span class="c-sub">@(latest.Error ?? "no result was saved")</span>
+                        <span class="c-sub">@(BenchmarkJobResults.PlainReason(latest.Error) ?? "no result was saved")</span>
                     }
                 }
                 else
@@ -676,7 +679,7 @@
                             break;
                         default:
                             <StateBadge Text="Failed" Tone="Tone.Failed" Icon="state-failed" />
-                            <span class="c-sub">@(tune.Error ?? "Tune shows why")</span>
+                            <span class="c-sub">@(BenchmarkJobResults.PlainReason(tune.Error) ?? "Tune shows why")</span>
                             break;
                     }
                 }
@@ -711,7 +714,7 @@
                     var links = new List<(string Text, string Href)>();
                     if (benchmarks.Count > 0) links.Add((Plural(benchmarks.Count, "benchmark"), ObjectLinks.ModelBenchmark(model.Id)));
                     if (tuning.Count > 0) links.Add((Plural(tuning.Count, "tuning run"), ObjectLinks.ModelTune(model.Id)));
-                    if (jobCount > 0) links.Add((Plural(jobCount, "job"), ObjectLinks.AllJobs));
+                    if (jobCount > 0) links.Add((Plural(jobCount, "job"), ObjectLinks.AllJobsOf(model.Id)));
                 }
                 @if (links.Count == 0)
                 {

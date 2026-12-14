@@ -133,6 +133,10 @@ else
                     {
                         <span data-testid="tune-held">@(held.Kind == JobKind.Tuning ? "A tuning run" : "A benchmark") on <a href="@ObjectLinks.ModelJob(held.ModelId, held.Kind == JobKind.Tuning)">@(_heldName ?? held.ModelId)</a> holds @(held.NodeId ?? Jobs.NodeOf(_model))@HeldLeft.</span>
                     }
+                    else if (_recovery is { } recovering)
+                    {
+                        <span data-testid="tune-recovery"><a href="@ObjectLinks.JobRecover(recovering.Id)">@JobRecovery.Title(recovering)</a> needs recovery and holds @(recovering.NodeId ?? Jobs.NodeOf(_model)).</span>
+                    }
                     else if (StartBlockedReason is null)
                     {
                         <span data-testid="tune-pause-short">@PauseShort; @_model.ServedName restarts once per candidate.</span>
@@ -413,6 +417,7 @@ else
     private string? StartBlockedReason =>
         RunningHere is not null ? "A tuning run of this model is running. Wait for it to end."
         : _job is not null ? "Wait for it, or cancel it on its page."
+        : _recovery is { } recovering ? JobRecovery.HeldReason(recovering)
         : _probeRefusal is not null ? _probeRefusal
         : _preview is null ? (_planError is null ? "Reading the plan…" : "The plan could not be computed.")
         : _steps.Count == 0 ? "Choose at least one step."
@@ -424,6 +429,9 @@ else
 
     private string? _probeRefusal;
     private IDeploymentQualification? _qualification;
+
+    /// <summary>The saved job that needs recovery and holds this model's node (owner decision 2 on phase 3); the service refuses a start while it does.</summary>
+    private ScenarioJob? _recovery;
 
     private string HeldLeft => _job is { } held && held.EstimatedEnd > _now ? $", {UiFormat.About(held.EstimatedEnd - _now)} left" : "";
 
@@ -1022,7 +1030,7 @@ else
     public static string ShortReason(string reason)
     {
         const int Max = 140;
-        string trimmed = reason.Trim();
+        string trimmed = (BenchmarkJobResults.PlainReason(reason) ?? reason).Trim(); // a reason saved before jobs stopped saving exception text
         if (trimmed.Contains('\n', StringComparison.Ordinal))
         {
             return UiFormat.FailureSummary(trimmed, Max);
@@ -1086,6 +1094,7 @@ else
         _status = await Runtime.GetStatusAsync(Id);
         _job = Jobs.JobAffecting(_model);
         _heldName = _job is { } held && held.ModelId != Id ? (await Registry.GetAsync(held.ModelId))?.ServedName : null;
+        _recovery = await JobRecovery.HoldingAsync(Jobs, _model);
         _pause ??= await JobPause.ReadAsync(Services, Id, null);
         _history = await Store.ListTuningAsync(Id);
         _selected = _selected is null
@@ -1177,7 +1186,7 @@ else
         catch (InvalidOperationException ex)
         {
             _preview = null;
-            _planError = ex.Message; // the product's own refusal sentence (a gate, a missing setting)
+            _planError = BenchmarkJobResults.PlainCause(ex); // the product's own refusal sentence (a gate, a missing setting)
         }
         catch (KeyNotFoundException)
         {
@@ -1306,7 +1315,7 @@ else
         }
         catch (Exception ex) when (ex is InvalidOperationException or KeyNotFoundException)
         {
-            return Outcome.Fail(ex is KeyNotFoundException ? $"{Id} is no longer a model here. Go back to Models." : ex.Message);
+            return Outcome.Fail(ex is KeyNotFoundException ? $"{Id} is no longer a model here. Go back to Models." : BenchmarkJobResults.PlainCause(ex));
         }
         catch (Exception ex) when (ex is HttpRequestException or MirbadLLM.Agent.Contracts.AgentUnreachableException)
         {
@@ -1396,7 +1405,7 @@ else
         }
         catch (InvalidOperationException ex)
         {
-            return Outcome.Fail($"Couldn't apply {candidate.Label}: {ex.Message}"); // the service's refusal sentence (a job holds the node, not accepted)
+            return Outcome.Fail($"Couldn't apply {candidate.Label}: {BenchmarkJobResults.PlainCause(ex)}"); // the service's refusal sentence (a job holds the node, not accepted)
         }
         catch (KeyNotFoundException)
         {

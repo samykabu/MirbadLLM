@@ -415,6 +415,52 @@ public sealed class EvidenceBoardPageTests : IDisposable
     }
 
     [Fact]
+    public async Task AllJobs_FiltersByModel_FromTheAddress_ShowsWhichModel_KeepsTheOtherFilters_AndSaysWhenTheModelHasNoJobs()
+    {
+        // Owner decision of phase 4 (NAV-01, NAV-04): jobs?model=<id>#all, the address ObjectLinks.AllJobsOf builds.
+        var withAlpha = Job("Failed", "Verified", models: ["alpha"]);
+        var withBeta = Job("Completed", "Verified", models: ["beta"]) with { StartedAt = DateTimeOffset.UtcNow.AddHours(-1) };
+        var withBoth = Job("Completed", "Verified") with { StartedAt = DateTimeOffset.UtcNow.AddHours(-2) };
+        await _store.SaveScenarioJobAsync(withAlpha);
+        await _store.SaveScenarioJobAsync(withBeta);
+        await _store.SaveScenarioJobAsync(withBoth);
+        _registry.Add(Gamma); // registered, in no job
+        using var ctx = Page(ObjectLinks.AllJobsOf("alpha"));
+        var nav = ctx.Services.GetRequiredService<NavigationManager>();
+
+        var page = ctx.Render<JobResults>();
+        page.WaitForAssertion(() => Assert.Equal("2 jobs with Alpha 8B · newest first", Text(page, "jobs-count")));
+        Assert.Equal("true", page.Find("#tab-all").GetAttribute("aria-selected"));
+        Assert.Equal([$"job-{withAlpha.Id:N}", $"job-{withBoth.Id:N}"], page.FindAll("[data-testid=jobs-groups] tbody tr").Select(r => r.GetAttribute("data-testid")));
+        // The filter is visible: the picker names the model; the bar shows the newest job with it.
+        var picked = page.Find("[data-testid=jobs-model] option[selected]");
+        Assert.Equal("alpha", picked.GetAttribute("value"));
+        Assert.Equal("Alpha 8B · 2 jobs", picked.TextContent);
+        Assert.Contains("c-sel", page.Find($"[data-testid=job-{withAlpha.Id:N}]").ClassName, StringComparison.Ordinal);
+
+        // The page's other filters still apply on top of the model.
+        page.Find("[data-testid=jobs-state]").Change("Completed");
+        page.WaitForAssertion(() => Assert.Equal($"job-{withBoth.Id:N}", Assert.Single(page.FindAll("[data-testid=jobs-groups] tbody tr")).GetAttribute("data-testid")));
+        page.Find("[data-testid=jobs-state]").Change("");
+
+        // Picking another model, then All models, changes the address and keeps the tab.
+        await page.InvokeAsync(() => page.Find("[data-testid=jobs-model]").Change("beta"));
+        Assert.EndsWith(ObjectLinks.AllJobsOf("beta"), nav.Uri, StringComparison.Ordinal);
+        page.WaitForAssertion(() => Assert.Equal("2 jobs with Beta 4B · newest first", Text(page, "jobs-count")));
+        await page.InvokeAsync(() => page.Find("[data-testid=jobs-model]").Change(""));
+        Assert.EndsWith(ObjectLinks.AllJobs, nav.Uri, StringComparison.Ordinal);
+        page.WaitForAssertion(() => Assert.Equal("3 jobs · newest first", Text(page, "jobs-count")));
+        Assert.Equal("true", page.Find("#tab-all").GetAttribute("aria-selected"));
+
+        // A model in no job says so plainly, with the way back to every model.
+        nav.NavigateTo(ObjectLinks.AllJobsOf("gamma"));
+        page.WaitForAssertion(() => Assert.Equal("No job has run Gamma 3B", page.Find("[data-testid=jobs-model-empty] h3").TextContent));
+        Assert.Contains("None of the 3 saved jobs has a deployment of Gamma 3B.", Text(page, "jobs-model-empty"), StringComparison.Ordinal);
+        Assert.Equal(ObjectLinks.AllJobs, page.Find("[data-testid=jobs-model-clear]").GetAttribute("href"));
+        Assert.Equal("Gamma 3B · no jobs", page.Find("[data-testid=jobs-model] option[selected]").TextContent);
+    }
+
+    [Fact]
     public async Task TheSelectedTrial_ShowsTheBasePrompt_TheExecutionNote_AndMatchOrMismatchPerField()
     {
         var job = Job("Partial", "Verified", models: ["alpha"], windows: [4096], repetitions: 1);

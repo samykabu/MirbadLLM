@@ -174,6 +174,29 @@ public static partial class BenchmarkJobResults
     private static bool IsProductAssembly(System.Reflection.Assembly assembly) =>
         assembly.GetName().Name?.StartsWith("MirbadLLM", StringComparison.Ordinal) == true;
 
+    /// <summary>
+    /// A saved job with its note, recovery note, outcome reasons and baseline errors through <see cref="PlainReason"/>: a
+    /// record saved before jobs stopped saving exception messages reads without stack or type names. The file is not changed.
+    /// </summary>
+    public static ScenarioJob Plain(ScenarioJob job)
+    {
+        ArgumentNullException.ThrowIfNull(job);
+        return job with
+        {
+            Note = PlainReason(job.Note),
+            RecoveryNote = PlainReason(job.RecoveryNote),
+            Outcomes = job.Outcomes?.Select(o => o with { Reason = PlainReason(o.Reason) }).ToList(),
+            Baselines = job.Baselines?.Select(b => b with { Error = PlainReason(b.Error) }).ToList(),
+        };
+    }
+
+    /// <summary>A saved execution with its note through <see cref="PlainReason"/> (trial errors are cleaned per cell).</summary>
+    public static ScenarioExecution Plain(ScenarioExecution run)
+    {
+        ArgumentNullException.ThrowIfNull(run);
+        return run.Note is null ? run : run with { Note = PlainReason(run.Note) };
+    }
+
     public static IReadOnlyList<JobGroup> Build(IReadOnlyList<ScenarioJob> jobs, IReadOnlyList<ScenarioExecution> runs,
         IReadOnlyList<ScenarioRevision> revisions, IReadOnlyList<PublicationRecord> publications,
         Func<Guid, bool> jobRunning, Func<ScenarioExecution, bool> standaloneLive, IReadOnlyDictionary<string, ModelDefinition>? models = null)
@@ -185,6 +208,8 @@ public static partial class BenchmarkJobResults
         ArgumentNullException.ThrowIfNull(jobRunning);
         ArgumentNullException.ThrowIfNull(standaloneLive);
         models ??= new Dictionary<string, ModelDefinition>(StringComparer.Ordinal);
+        jobs = [.. jobs.Select(Plain)];
+        runs = [.. runs.Select(Plain)];
         var published = publications.Where(p => p.Active).Select(p => p.ScenarioTrial).OfType<(Guid, int, int)>().ToHashSet();
         var byRevision = revisions.GroupBy(r => r.Revision).ToDictionary(g => g.Key, g => g.First());
         var jobIds = jobs.Select(j => j.Id).ToHashSet();

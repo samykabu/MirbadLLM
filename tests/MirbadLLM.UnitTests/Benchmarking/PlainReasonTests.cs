@@ -92,4 +92,37 @@ public sealed class PlainReasonTests
         Assert.Equal("The model returned HTTP 503: Still loading", cell.Reason);
         Assert.Equal(raw, cell.Trial!.Error);
     }
+
+    [Fact]
+    public void A_job_saved_before_the_change_reads_through_the_one_shared_cleanup_and_its_file_is_not_rewritten()
+    {
+        // Owner decision 3 on phase 3: records saved before jobs stopped saving exception text are shown cleaned, never the stack or type name.
+        const string stack = "System.IO.IOException: The node did not answer.\n   at MirbadLLM.Orchestration.Benchmarking.ModelJobService.RunAsync()";
+        var revision = new ScenarioRevision(Guid.NewGuid(), Guid.NewGuid(), DateTimeOffset.UtcNow, "S", "S", "Do it.");
+        var alpha = new ModelDefinition { Id = "alpha", ServedName = "Alpha 8B", ModelPath = "Alpha", MemoryBudgetGiB = 20, MaxModelLen = 16_384, Placement = new ModelPlacement("node-a") };
+        var plan = new ScenarioPlan([revision.Revision], ["alpha"], [4096], 1, false);
+        var job = new ScenarioJob(Guid.NewGuid(), plan, [], DateTimeOffset.UtcNow, "Failed", "Recovery required", "node-a", Note: stack, RecoveryNote: stack,
+            Baselines: [new ScenarioBaseline("alpha", 4096, null, stack)], Outcomes: [new ScenarioModelOutcome("alpha", "Alpha 8B", "Failed", stack)]);
+        var run = new ScenarioExecution(Guid.NewGuid(), revision, alpha, DateTimeOffset.UtcNow, [], "Failed", Note: stack, JobId: job.Id);
+
+        var group = Assert.Single(BenchmarkJobResults.Build([job], [run], [revision], [], _ => false, _ => false));
+
+        var shown = group.Job!;
+        Assert.Equal("The node did not answer.", shown.Note);
+        Assert.Equal("The node did not answer.", shown.RecoveryNote);
+        Assert.Equal("The node did not answer.", Assert.Single(shown.Outcomes!).Reason);
+        Assert.Equal("The node did not answer.", Assert.Single(shown.Baselines!).Error);
+        Assert.Equal("The node did not answer.", group.Models.Single().Scenarios.Single().Execution!.Note);
+        Assert.Equal("The node did not answer.", group.Models.Single().RestorationNote); // the board's restoration line reads the same note
+        Assert.Equal(stack, job.Note); // the saved record is not changed
+        Assert.Same(job.Plan, shown.Plan);
+    }
+
+    [Fact]
+    public void A_saved_runs_failure_cause_goes_through_the_same_cleanup()
+    {
+        Assert.Equal("Connection refused", ModelJobService.FailureCause("System.Net.Http.HttpRequestException (0x80004005): Connection refused\n   at MirbadLLM.Agent.AgentClient.SendAsync()"));
+        Assert.Equal("Alpha 8B did not return to Ready within 300 s.", ModelJobService.FailureCause("Alpha 8B did not return to Ready within 300 s."));
+        Assert.Equal("no details were reported.", ModelJobService.FailureCause(null));
+    }
 }

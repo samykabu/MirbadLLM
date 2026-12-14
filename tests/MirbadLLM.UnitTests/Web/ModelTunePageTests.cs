@@ -134,6 +134,31 @@ public sealed class ModelTunePageTests : IDisposable
     }
 
     [Fact]
+    public async Task ARecoveryJobHoldingTheNode_SwitchesStartTuningOff_WithTheReasonAndALinkToTheJob()
+    {
+        // Owner decision 2 on phase 3: off up front with the reason in words and the job one click away; the service still refuses.
+        var ct = Xunit.TestContext.Current.CancellationToken;
+        using var h = Create();
+        var store = h.Ctx.Services.GetRequiredService<BenchmarkStore>();
+        string node = h.Jobs.NodeOf(Qwen);
+        var stuck = new ScenarioJob(Guid.NewGuid(), new ScenarioPlan([Guid.NewGuid()], ["coder"], [4096], 1, false), [], DateTimeOffset.UtcNow.AddHours(-1),
+            "Interrupted", JobRecovery.RecoveryRequired, node, SuiteName: "Ledger suite", Roster: new ScenarioRoster([Coder], [Coder], ["coder"]));
+        await store.SaveScenarioJobAsync(stuck);
+
+        var cut = Render(h);
+
+        cut.WaitForAssertion(() => Assert.Equal($"{node} needs recovery after a job. Recover it on the job's page.", cut.Find("[data-testid=start-tuning-why]").TextContent), TimeSpan.FromSeconds(5));
+        Assert.True(cut.Find("[data-testid=start-tuning]").HasAttribute("disabled"));
+        var link = cut.Find("[data-testid=tune-recovery] a");
+        Assert.Equal(ObjectLinks.JobRecover(stuck.Id), link.GetAttribute("href"));
+        Assert.Equal(JobRecovery.Title(stuck), link.TextContent);
+
+        var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => h.Jobs.StartTuningAsync("qwen", TuningGoal.Balanced, ct: ct));
+        Assert.Equal($"A benchmark on {node} is awaiting serving-set recovery.", refused.Message);
+        Assert.Empty(h.Jobs.Running);
+    }
+
+    [Fact]
     public void UnknownModel_SaysSo_WithGoToModels()
     {
         using var h = Create();
