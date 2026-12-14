@@ -451,7 +451,7 @@
         <Footer><span>A group is one scenario revision, window and trial.</span></Footer>
     </Card>;
 
-    private RenderFragment PromptCard(Entry entry, int span, string note) => @<Card Span="span" Title="Task and trial prompt" Note="@note" Scroll="true" Class="c-rv-task" TestId="review-prompt">
+    private RenderFragment PromptCard(Entry entry, int span, string? note) => @<Card Span="span" Title="Task and trial prompt" Note="@note" Scroll="true" Class="c-rv-task" TestId="review-prompt">
         <Actions>
             <ActionButton Small="true" Icon="edit" Href="scenarios">Scenario</ActionButton>
             @if (entry.Run.JobId is Guid job)
@@ -540,7 +540,7 @@
 
     private RenderFragment BlindView(Entry a, Entry b) => @<GridCol Span="9" Class="c-rv-blind">
         <GridRow Class="c-rv-top">
-            @PromptCard(a, 5, "what both trials sent")
+            @PromptCard(a, 5, null)
             <Card Span="7" Title="What to look for" Note="no score in a blind comparison" Scroll="true" Class="c-rv-task" TestId="review-look-for">
                 <div class="c-fields" style="@($"--n:{Math.Min(3, a.Run.Scenario.Rubric!.Count)}")">
                     @foreach (var criterion in a.Run.Scenario.Rubric!)

@@ -24,6 +24,7 @@
 /* The prompt card and the criteria keep their own height (scrolling inside past it); the output takes the rest. */
 .c-rv ::deep .c-col > .c-card.c-rv-task, .c-rv ::deep .c-rv-top { flex: none; }
 .c-rv ::deep .c-rv-task > .c-cb { max-height: 176px; }
+.c-rv ::deep .c-card.c-rv-task > .c-cb.c-scroll { flex: 0 1 auto; }
 .c-rv ::deep .c-rv-task p { margin: 0; }
 .c-rv ::deep .c-col > .c-card.c-rv-bar { flex: none; }
 
@@ -37,12 +38,12 @@
 .c-rv ::deep .c-rv-frame { container-type: inline-size; }
 .c-rv ::deep .c-rv-fit { --s: min(1, tan(atan2(100cqw, var(--w)))); width: calc(var(--w) * var(--s)); height: calc(540px * var(--s)); overflow: hidden; }
 .c-rv ::deep .c-rv-fit > iframe { display: block; width: var(--w); height: 540px; border: 0; transform: scale(var(--s)); transform-origin: 0 0; }
-.c-rv ::deep .c-rv-img { margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.c-rv ::deep .c-rv-img { margin: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .c-rv ::deep .c-rv-img img { display: block; max-width: 100%; height: auto; }
 
 /* The group and output lists: names wrap rather than widen the card. */
 .c-rv ::deep .c-rv-groups td:first-child { white-space: normal; }
-.c-rv ::deep .c-rv-groups .c-btn { height: auto; min-height: 26px; white-space: normal; text-align: left; }
+.c-rv ::deep .c-rv-groups .c-btn { height: auto; min-height: 26px; padding-block: 3px; line-height: 1.3; white-space: normal; text-align: left; }
 .c-rv ::deep .c-rv-pad { margin: 0; padding: var(--c-pad); }
 
 /* The rating form. */
