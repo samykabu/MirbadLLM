@@ -94,7 +94,7 @@
                 {
                     <div class="c-cb c-cb--flush c-sc-revwrap">
                         <table class="c-tbl c-sc-revs" aria-label="Revisions of @og.Latest.Title" data-testid="scenario-revisions">
-                            <thead><tr><th>Revision<small>of @og.Latest.Title</small></th><th>Saved</th><th>Used by<small>jobs, newest first</small></th></tr></thead>
+                            <thead><tr><th>Revision<small>of @og.Latest.Title</small></th><th>Saved</th><th>Used by<small>jobs</small></th></tr></thead>
                             <tbody>
                                 @foreach (var (rev, n) in og.Revisions.Select((r, i) => (r, i + 1)).Reverse())
                                 {
@@ -569,9 +569,12 @@
     {
         var ids = g.Revisions.Select(r => r.Revision).ToHashSet();
         int jobs = _jobs.Count(j => j.Plan?.Revisions?.Any(ids.Contains) == true);
-        return jobs == 0
-            ? "No job has used it yet."
-            : $"The {Plural(jobs, "job")} that used it keep their prompt, outputs, scores and reviews.";
+        return jobs switch
+        {
+            0 => "No job has used it yet.",
+            1 => "The job that used it keeps its prompt, outputs, scores and reviews.",
+            _ => $"The {jobs.ToString(CultureInfo.InvariantCulture)} jobs that used it keep their prompt, outputs, scores and reviews.",
+        };
     }
 
     private async Task<Outcome?> ArchiveAsync()

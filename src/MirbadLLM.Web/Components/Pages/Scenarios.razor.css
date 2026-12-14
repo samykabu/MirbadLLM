@@ -2,8 +2,11 @@
 
 /* The scenario list: one column per row (the name and its line of facts), no trailing cell. */
 .c-sc-list button { grid-template-columns: minmax(0, 1fr); text-align: left; }
-.c-sc-revs td, .c-sc-revs th { white-space: nowrap; }
-.c-sc-used { white-space: normal !important; }
+/* The revision table fits the list's width: the heads may wrap, a date never breaks, several jobs wrap between dates. */
+.c-sc-revs th { white-space: normal; }
+.c-sc-revs td { white-space: nowrap; }
+.c-sc-revs .c-sc-used { white-space: normal; }
+.c-sc-used a { white-space: nowrap; }
 .c-sc-used a + a { margin-left: 8px; }
 
 /* The list and the add-file block keep their own height; the revision table and the add-file block sit under a rule. */

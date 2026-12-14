@@ -179,7 +179,7 @@ public sealed class ScenariosPageTests : IDisposable
         Assert.Contains("Archive \"Bakery\" with all 2 revisions?", body, StringComparison.Ordinal);
         Assert.Contains("revisions 1 and 2, the one open now included", body, StringComparison.Ordinal);
         Assert.Contains("can no longer be added to a suite", body, StringComparison.Ordinal);
-        Assert.Contains("The 1 job that used it keep their prompt", body, StringComparison.Ordinal);
+        Assert.Contains("The job that used it keeps its prompt, outputs, scores and reviews.", body, StringComparison.Ordinal);
         Assert.Contains("keeps running the revision it holds", body, StringComparison.Ordinal);
         Assert.Contains("This screen has no way to bring an archived scenario back.", body, StringComparison.Ordinal);
         Assert.Equal("Archive all 2 revisions", Text(page, "scenario-archive-dialog-confirm").Trim());
