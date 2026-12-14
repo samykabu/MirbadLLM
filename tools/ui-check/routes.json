@@ -32,7 +32,15 @@
     "/benchmark-history/fake-coder?run=20261212T091500Z",
     "/benchmark-history/fake-coder?run=20261210T100000Z",
     "/benchmark-history/fake-retired",
-    "/almanac-publisher"
+    "/almanac-publisher",
+    "/benchmarks",
+    "/benchmarks?model=fake-coder",
+    "/scenarios",
+    "/scenario-reviews",
+    "/scenario-reviews?run=00000000-0000-0000-0000-000000d4c101&window=4096&repetition=1",
+    "/scenario-reviews?run=00000000-0000-0000-0000-000000d4c102&window=4096&repetition=1",
+    "/scenario-reviews?run=00000000-0000-0000-0000-000000d4c201&window=4096&repetition=1",
+    "/scenario-reviews?run=00000000-0000-0000-0000-000000d4c101&window=8192&repetition=3"
   ],
   "others": [
     "/models/new",
@@ -41,9 +49,6 @@
     "/nodes/demo-dgx",
     "/services",
     "/backup",
-    "/benchmarks",
-    "/scenarios",
-    "/scenario-reviews",
     "/access",
     "/access/keys",
     "/access/tokens",
