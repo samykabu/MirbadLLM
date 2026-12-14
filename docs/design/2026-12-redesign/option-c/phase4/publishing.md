@@ -201,6 +201,10 @@ The preview on 8094 (`mirbadllm-demo:p4-publishing`, built from this branch), `D
 | Keyboard | Tab from the first link runs through the filter, each record's link, Open publication, Check status, Withdraw…; Enter on Withdraw… opens the dialog with "Keep it public" focused; Esc closes it | as expected |
 | Seen with Playwright, 1366 dark | Not paired, Paired, refused invitation (length rule), Not checked after Check status, No portal, Set in configuration, the three dialogs; 400 dark and 1920 light in Paired | screenshots `publishing-almanac-1366*.png` |
 
+Build and tests on 13b00c0 (the last code commit): `dotnet build tests/MirbadLLM.UnitTests` 0 warnings, 0
+errors; `dotnet test tests/MirbadLLM.UnitTests`, the whole project: 6,548 tests, 0 failed, 13 skipped (6,516 at the
+start of phase 4, plus this package's 25 and other spine tests). The container was stopped at the end.
+
 Not seen in a browser (bUnit only): a refused or failed pairing from the portal, a successful Pair and Pair again
 (the container never paired: that would need a portal that answers), a check that finds the record still public or
 gone, a withdrawal that Model Almanac accepts, the ledger read error, the pager past 10 records.
