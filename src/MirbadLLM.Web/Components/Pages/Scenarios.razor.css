@@ -1,0 +1,21 @@
+/* Evaluate › Scenarios (option C's "scenarios"): layout only. Colours, type, radius and shadow come from c.css. */
+
+/* The scenario list: one column per row (the name and its line of facts), no trailing cell. */
+.c-sc-list button { grid-template-columns: minmax(0, 1fr); text-align: left; }
+.c-sc-revs td, .c-sc-revs th { white-space: nowrap; }
+.c-sc-used { white-space: normal !important; }
+.c-sc-used a + a { margin-left: 8px; }
+
+/* The list and the add-file block keep their own height; the revision table and the add-file block sit under a rule. */
+.c-card > .c-sc-fix, .c-card > .c-sc-add { flex: 0 0 auto; }
+.c-card > .c-sc-add, .c-card > .c-sc-revwrap { border-top-width: 1px; border-top-style: solid; border-top-color: inherit; }
+
+/* Text areas: the prompt takes the height the brief has left. */
+textarea.c-sc-desc { min-height: 50px; height: 50px; }
+textarea.c-sc-prompt { min-height: 80px; flex: 1; }
+textarea.c-sc-exp { min-height: 50px; height: 50px; }
+
+/* A tall window gives the extra height to the brief and its prompt. */
+.c-sc-top { flex: 1; }
+.c-sc-none, .c-sc-flat { margin: 0; }
+.c-sc-none { padding: 10px var(--c-pad); }

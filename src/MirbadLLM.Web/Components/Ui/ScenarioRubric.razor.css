@@ -1,0 +1,14 @@
+/* The criteria card of Scenarios (option C): layout only. Colours, type, radius and shadow come from c.css. */
+.c-sc-rubric-card { flex: 0 0 auto; }
+.c-sc-rubric .c-sc-name { width: 19%; }
+.c-sc-rubric td { padding-top: 3px; padding-bottom: 3px; }
+.c-sc-none { margin: 0; padding: 10px var(--c-pad); }
+.c-sc-rubric-err { padding: 6px var(--c-pad); }
+
+/* On a phone each criterion is a block of four fields instead of a row that pushes the card sideways. */
+@media (max-width: 760px) {
+    .c-sc-rubric thead { display: none; }
+    .c-sc-rubric, .c-sc-rubric tbody, .c-sc-rubric tr, .c-sc-rubric td { display: block; width: auto; }
+    .c-sc-rubric td { height: auto; border: 0; }
+    .c-sc-rubric tr { padding: 4px 0 8px; }
+}
