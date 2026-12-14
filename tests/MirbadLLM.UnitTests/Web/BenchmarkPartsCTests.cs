@@ -273,7 +273,8 @@ public sealed class BenchmarkPartsCTests : IDisposable
         Assert.Empty(http.Requests);
         cut.Find("[data-testid=almanac-publish-dialog-confirm]").Click();
 
-        cut.WaitForAssertion(() => Assert.Equal("The portal already has a different snapshot for this run.",
+        // A refused first publication says that nothing is public (changes.md 5.28).
+        cut.WaitForAssertion(() => Assert.Equal("The portal already has a different snapshot for this run. Nothing is public.",
             cut.Find("[data-testid=almanac-publish-dialog-refusal] .c-ct").TextContent), TimeSpan.FromSeconds(5));
         Assert.Equal("true", cut.Find("[data-testid=almanac-publish-dialog]").GetAttribute("data-open"));
     }
@@ -304,5 +305,23 @@ public sealed class BenchmarkPartsCTests : IDisposable
         Assert.Equal("Model Almanac answered HTTP 404. Check again later.",
             AlmanacSubmit.Plain(new HttpRequestException("Response status code does not indicate success: 404 (Not Found).", null, System.Net.HttpStatusCode.NotFound), "Check"));
         Assert.Equal("Model Almanac did not confirm. Publish again.", AlmanacSubmit.Plain(new System.Text.Json.JsonException("'<' is an invalid start of a value."), "Publish"));
+        Assert.Equal("The portal returned an invalid publication receipt. You can retry.",
+            AlmanacSubmit.Plain(new HttpRequestException("The portal returned an invalid publication receipt. You can retry."), "Publish"));
+    }
+
+    [Fact]
+    public void StatusCheck_AFailure_IsAResultLineInPlainWords_AndAlwaysCheckKeepsTheButtonBesideWithdraw()
+    {
+        using var ctx = Publisher(_ => throw new HttpRequestException("No such host is known. (portal:443)"), out var http);
+        using var _ = http;
+        var cut = ctx.Render<CScope>(p => p.AddChildContent<AlmanacWithdrawal>(x => x
+            .Add(c => c.Source, "benchmark\nqwen\nrun-1").Add(c => c.PublicationId, Guid.NewGuid()).Add(c => c.AlwaysCheck, true)));
+
+        Assert.NotNull(cut.Find("[data-testid=almanac-withdraw]"));
+        cut.Find("[data-testid=almanac-withdraw-check]").Click();
+
+        cut.WaitForAssertion(() => Assert.Equal("Model Almanac could not be reached. Check the connection, then try again.",
+            cut.Find("[data-testid=almanac-withdraw-result]").TextContent.Trim()), TimeSpan.FromSeconds(5));
+        Assert.DoesNotContain("No such host", cut.Markup, StringComparison.Ordinal);
     }
 }

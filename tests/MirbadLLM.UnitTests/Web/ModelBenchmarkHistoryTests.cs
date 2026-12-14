@@ -19,7 +19,7 @@ namespace MirbadLLM.UnitTests.Web;
 /// <summary>
 /// bUnit tests for the Benchmark page's History part (option C): the workload and the settings summary render as a
 /// small, muted second line under the "When" cell instead of their own column, every column carries its unit, and the
-/// history is paged. Also Saved runs' publication of a benchmark run, which keeps its look until phase 4.
+/// history is paged. Also Saved runs' publication of a benchmark run (option C since phase 4; SavedRunsPageTests has the rest).
 /// </summary>
 public sealed class ModelBenchmarkHistoryTests : IDisposable
 {
@@ -40,7 +40,7 @@ public sealed class ModelBenchmarkHistoryTests : IDisposable
         settings, FakeCluster.Hash(settings), result ?? Results.Make(15.7, 159), Error: null, Cancelled: false);
 
     [Fact]
-    public void Publication_requires_explicit_click_and_sends_exactly_the_preview()
+    public async Task Publication_requires_explicit_click_and_sends_exactly_the_preview()
     {
         const string id = "00000000-0000-4000-8000-000000000001";
         var (ctx, _) = MakeContext(MakeRun("publish-test", Model));
@@ -55,12 +55,14 @@ public sealed class ModelBenchmarkHistoryTests : IDisposable
         ctx.Services.AddSingleton<IConfiguration>(new ConfigurationBuilder().AddInMemoryCollection(
             new Dictionary<string, string?> { ["MirbadLLM:Almanac:PublisherToken"] = "test-only" }).Build());
         ctx.Services.AddHttpClient(AlmanacPublisher.ClientName).ConfigurePrimaryHttpMessageHandler(() => handler);
+        ctx.Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>().NavigateTo("benchmark-history/qwen?run=publish-test#publish");
         var page = ctx.Render<SavedRuns>(p => p.Add(c => c.ModelId, "qwen"));
-        page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll("[data-testid=preview-publish-test]")));
-        page.ClickAt("[data-testid=preview-publish-test]");
-        var preview = page.Find("pre code").TextContent;
-        Assert.Empty(handler.Requests);
+        // Option C: the snapshot is on the Publish tab at once; Publish asks first, and only the confirm sends it.
+        page.WaitForAssertion(() => Assert.False(page.Find("[data-testid=publish-almanac]").HasAttribute("disabled")), TimeSpan.FromSeconds(5));
+        var preview = page.Find("[data-testid=run-snapshot]").TextContent;
         page.ClickAt("[data-testid=publish-almanac]");
+        Assert.Empty(handler.Requests);
+        await page.ClickAtAsync("[data-testid=publish-almanac-dialog-confirm]");
         page.WaitForAssertion(() => Assert.Contains($"/benchmarks/?result={id}", page.Markup));
         Assert.Equal(preview, Assert.Single(handler.RequestBodies).ReplaceLineEndings("\n"));
         Assert.Equal("Bearer", Assert.Single(handler.Requests).Headers.Authorization?.Scheme);
@@ -79,12 +81,13 @@ public sealed class ModelBenchmarkHistoryTests : IDisposable
             TuningRunStatus.Completed, Model, [], null, null, null, []);
         await store.SaveTuningAsync(tuning, Xunit.TestContext.Current.CancellationToken);
 
+        ctx.Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>().NavigateTo("benchmark-history/qwen#publish");
         var page = ctx.Render<SavedRuns>(p => p.Add(c => c.ModelId, "qwen"));
-        page.WaitForAssertion(() => Assert.Contains("Archived", page.Markup));
+        // "Archived" reads "Removed model" (changes.md 5.29); the history of a model no longer registered stays readable.
+        page.WaitForAssertion(() => Assert.Contains("removed model", page.Find("[data-testid=saved-runs-model]").TextContent));
         Assert.Contains("other-history", page.Markup);
-        Assert.Empty(page.FindAll("a[download]"));
-        page.ClickAt("[data-testid=preview-archived-run]");
-        var json = page.Find("pre code").TextContent;
+        Assert.Contains("no longer registered", page.Find("[data-testid=saved-runs-runs]").TextContent);
+        var json = page.Find("[data-testid=run-snapshot]").TextContent;
         using var document = System.Text.Json.JsonDocument.Parse(json);
         Assert.Equal("org/checkpoint", document.RootElement.GetProperty("repository").GetString());
         Assert.Equal(1, document.RootElement.GetProperty("schemaVersion").GetInt32());
