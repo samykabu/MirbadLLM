@@ -148,7 +148,7 @@ else
                     }
                     else if (_recovery is { } recovering)
                     {
-                        <span data-testid="benchmark-recovery"><a href="@ObjectLinks.JobRecover(recovering.Id)">@JobRecovery.Title(recovering)</a> needs recovery and holds @(recovering.NodeId ?? Jobs.NodeOf(_model)).</span>
+                        <span data-testid="benchmark-recovery"><a href="@ObjectLinks.JobRecover(recovering.Id)">@JobRecovery.Title(recovering)</a> needs recovery and holds @(recovering.NodeId ?? Jobs.NodeOf(_model)). Recover it on its page first.</span>
                     }
                     else if (RunBlockedReason is null)
                     {
@@ -211,7 +211,7 @@ else
                                 <ActionButton Small="true" Icon="gauge" DisabledReason="@RunBlockedReason" OnClick="OpenStart" aria-haspopup="@Opens" TestId="benchmark-empty-run">Run benchmark…</ActionButton>
                                 @if (RunBlockedReason is not null)
                                 {
-                                    <ActionButton Small="true" Href="@(_job is { } holder ? ObjectLinks.ModelJob(holder.ModelId, holder.Kind == JobKind.Tuning) : ObjectLinks.Model(Id))" TestId="benchmark-empty-next">@(_job is null ? "Open Overview" : "Open the running job")</ActionButton>
+                                    <ActionButton Small="true" Href="@(_job is { } holder ? ObjectLinks.ModelJob(holder.ModelId, holder.Kind == JobKind.Tuning) : _recovery is { } stuck ? ObjectLinks.JobRecover(stuck.Id) : ObjectLinks.Model(Id))" TestId="benchmark-empty-next">@(_job is not null ? "Open the running job" : _recovery is not null ? "Open the job" : "Open Overview")</ActionButton>
                                 }
                             </Actions>
                         </EmptyState>

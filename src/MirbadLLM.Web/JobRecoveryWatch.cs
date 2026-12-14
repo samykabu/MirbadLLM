@@ -46,11 +46,11 @@ public sealed record JobRecovery(string Key, string Name, string? NodeId, string
         }
     }
 
-    /// <summary>Why Run benchmark or Start tuning is off while <paramref name="job"/> holds the node, in a few words.</summary>
+    /// <summary>Why Run benchmark or Start tuning is off while <paramref name="job"/> holds the node, in a few words (the page links the job beside it).</summary>
     public static string HeldReason(ScenarioJob job)
     {
         ArgumentNullException.ThrowIfNull(job);
-        return $"{job.NodeId ?? "The node"} needs recovery after a job. Recover it on the job's page.";
+        return $"Off: {job.NodeId ?? "its node"} needs recovery.";
     }
 
     /// <summary>

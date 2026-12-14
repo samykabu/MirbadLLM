@@ -147,7 +147,7 @@ public sealed class ModelTunePageTests : IDisposable
 
         var cut = Render(h);
 
-        cut.WaitForAssertion(() => Assert.Equal($"{node} needs recovery after a job. Recover it on the job's page.", cut.Find("[data-testid=start-tuning-why]").TextContent), TimeSpan.FromSeconds(5));
+        cut.WaitForAssertion(() => Assert.Equal($"Off: {node} needs recovery.", cut.Find("[data-testid=start-tuning-why]").TextContent), TimeSpan.FromSeconds(5));
         Assert.True(cut.Find("[data-testid=start-tuning]").HasAttribute("disabled"));
         var link = cut.Find("[data-testid=tune-recovery] a");
         Assert.Equal(ObjectLinks.JobRecover(stuck.Id), link.GetAttribute("href"));

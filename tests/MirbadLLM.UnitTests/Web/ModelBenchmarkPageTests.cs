@@ -141,11 +141,12 @@ public sealed class ModelBenchmarkPageTests : IDisposable
         var cut = Render(h);
 
         Assert.True(cut.Find("[data-testid=run-benchmark]").HasAttribute("disabled"));
-        Assert.Equal($"{node} needs recovery after a job. Recover it on the job's page.", cut.Find("[data-testid=run-benchmark-why]").TextContent);
+        Assert.Equal($"Off: {node} needs recovery.", cut.Find("[data-testid=run-benchmark-why]").TextContent);
         var link = cut.Find("[data-testid=benchmark-recovery] a");
         Assert.Equal(ObjectLinks.JobRecover(stuck.Id), link.GetAttribute("href"));
         Assert.Equal(JobRecovery.Title(stuck), link.TextContent);
-        Assert.Contains($"needs recovery and holds {node}.", cut.Find("[data-testid=benchmark-recovery]").TextContent, StringComparison.Ordinal);
+        Assert.Contains($"needs recovery and holds {node}. Recover it on its page first.", cut.Find("[data-testid=benchmark-recovery]").TextContent, StringComparison.Ordinal);
+        Assert.Equal(ObjectLinks.JobRecover(stuck.Id), cut.Find("[data-testid=benchmark-empty-next]").GetAttribute("href")); // no run yet: the empty state leads there too
 
         var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => h.Jobs.StartBenchmarkAsync("qwen", ct));
         Assert.Equal($"A benchmark on {node} is awaiting serving-set recovery.", refused.Message);
