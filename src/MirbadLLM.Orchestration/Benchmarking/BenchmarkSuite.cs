@@ -1610,13 +1610,14 @@ public sealed partial class BenchmarkSuite(
                 ? new ToolCaseResult(name, true, $"{name}({Truncate(arguments, 120)})")
                 : new ToolCaseResult(name, false, $"{name}({Truncate(arguments, 120)}): {violation}");
         }
-        catch (JsonException ex)
+        catch (JsonException)
         {
-            return new ToolCaseResult(toolCase.ExpectedTool, false, "Arguments are not valid JSON: " + Truncate(ex.Message, 120));
+            // The parser's message names a byte position, not the cause.
+            return new ToolCaseResult(toolCase.ExpectedTool, false, "Arguments are not valid JSON.");
         }
         catch (Exception ex) when (ex is BenchmarkRequestException or HttpRequestException || (ex is OperationCanceledException && !ct.IsCancellationRequested))
         {
-            return new ToolCaseResult(toolCase.ExpectedTool, false, "Request failed: " + Truncate(ex.Message, 160));
+            return new ToolCaseResult(toolCase.ExpectedTool, false, "Request failed: " + Truncate(BenchmarkJobResults.PlainCause(ex), 160));
         }
     }
 

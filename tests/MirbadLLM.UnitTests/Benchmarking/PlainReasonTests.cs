@@ -20,6 +20,61 @@ public sealed class PlainReasonTests
     public void A_saved_error_reads_in_plain_words(string? saved, string? shown) =>
         Assert.Equal(shown, BenchmarkJobResults.PlainReason(saved));
 
+    [Theory]
+    [InlineData("System.InvalidOperationException: The node refused the start.\n   at MirbadLLM.Orchestration.Benchmarking.ModelJobService.BeginAsync(JobKind kind)\n   at System.Runtime.CompilerServices.TaskAwaiter.ThrowForNonSuccess(Task task)", "The node refused the start.")]
+    [InlineData("The serving set was not put back. ---> System.IO.IOException: C:\\data\\x.json is locked\n   at System.IO.File.Open(String path)\n   --- End of inner exception stack trace ---", "The serving set was not put back.")]
+    [InlineData("System.Net.Http.HttpRequestException (0x80004005): Connection refused", "Connection refused")]
+    [InlineData("Alpha 8B: TaskCanceledException: The operation was canceled.", "Alpha 8B: The operation was canceled.")]
+    [InlineData("   at MirbadLLM.Web.Foo.Bar() in /src/Foo.cs:line 12\n--- End of stack trace from previous location ---", "The server log has the details.")]
+    [InlineData("System.InvalidOperationException: The model returned HTTP 503: {\"error\":{\"message\":\"Still loading\"}}", "The model returned HTTP 503: Still loading")]
+    [InlineData("Alpha 8B did not return to Ready within 300 s. Check it on the Dashboard.", "Alpha 8B did not return to Ready within 300 s. Check it on the Dashboard.")]
+    public void A_saved_note_from_before_the_change_shows_no_exception_text(string saved, string shown)
+    {
+        string? plain = BenchmarkJobResults.PlainReason(saved);
+
+        Assert.Equal(shown, plain);
+        Assert.DoesNotContain("Exception", plain, StringComparison.Ordinal);
+        Assert.DoesNotContain("   at ", plain, StringComparison.Ordinal);
+        Assert.DoesNotContain("--->", plain, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_job_saves_the_cause_in_plain_words_never_a_foreign_exceptions_message()
+    {
+        Assert.Equal("A file on this host could not be read or written.", BenchmarkJobResults.PlainCause(Thrown(new IOException(@"C:\secret\jobs.json is locked"))));
+        Assert.Equal("A file on this host could not be read or written.", BenchmarkJobResults.PlainCause(Thrown(new UnauthorizedAccessException("Access to C:\\secret is denied."))));
+        Assert.Equal("A call was answered with HTTP 503.", BenchmarkJobResults.PlainCause(Thrown(new HttpRequestException("Response status code does not indicate success: 503", null, System.Net.HttpStatusCode.ServiceUnavailable))));
+        Assert.Equal("A node or the model could not be reached.", BenchmarkJobResults.PlainCause(Thrown(new HttpRequestException("No such host is known. (node-a:8080)"))));
+        Assert.Equal("A call did not answer in time.", BenchmarkJobResults.PlainCause(Thrown(new TaskCanceledException("The request was canceled due to the configured HttpClient.Timeout of 100 seconds elapsing."))));
+        Assert.Equal("An answer or a saved record could not be read.", BenchmarkJobResults.PlainCause(Thrown(new System.Text.Json.JsonException("'<' is an invalid start of a value. Path: $ | LineNumber: 0"))));
+
+        // A framework InvalidOperationException is not the product's sentence: it is thrown outside MirbadLLM code.
+        var framework = Assert.ThrowsAny<InvalidOperationException>(() => Array.Empty<int>().First());
+        Assert.Equal("An unexpected error stopped it. The server log has the details.", BenchmarkJobResults.PlainCause(framework));
+        Assert.Equal("An unexpected error stopped it. The server log has the details.", BenchmarkJobResults.PlainCause(new InvalidOperationException("never thrown")));
+    }
+
+    [Fact]
+    public void The_products_own_refusal_keeps_its_sentence()
+    {
+        Assert.Equal("A benchmark on node-a is awaiting serving-set recovery.",
+            BenchmarkJobResults.PlainCause(Thrown(new InvalidOperationException("A benchmark on node-a is awaiting serving-set recovery."))));
+        Assert.Equal("The model returned HTTP 503: Still loading",
+            BenchmarkJobResults.PlainCause(Thrown(new BenchmarkRequestException(503, """{"error":{"message":"Still loading"}}"""))));
+    }
+
+    private static Exception Thrown(Exception exception)
+    {
+        try
+        {
+            throw exception;
+        }
+        catch (Exception caught)
+        {
+            return caught;
+        }
+    }
+
     [Fact]
     public void A_failed_trial_cell_carries_the_plain_reason_and_the_record_keeps_the_raw_error()
     {

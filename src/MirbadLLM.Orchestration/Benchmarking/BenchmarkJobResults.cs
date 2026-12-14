@@ -1,3 +1,4 @@
+using System.Globalization;
 using MirbadLLM.Core;
 
 namespace MirbadLLM.Orchestration.Benchmarking;
@@ -71,12 +72,21 @@ public static partial class BenchmarkJobResults
     public const string StandaloneKey = "standalone";
 
     /// <summary>
-    /// A trial's saved error in plain words: "The model returned HTTP 503: {json body}" keeps the status and the body's
-    /// own message ("…HTTP 503: The model is still loading"), never the raw body (review XC-05). Anything else is kept as saved.
+    /// The one cleanup of a saved note, reason or error before a page shows it (review XC-05, owner decision 3 on phase 3):
+    /// records saved before jobs stopped saving exception messages can hold one. It drops stack lines ("at …"), an
+    /// inner-exception chain ("---&gt; …") and exception type names ("System.IO.IOException: "), and "The model returned
+    /// HTTP 503: {json body}" keeps the status and the body's own message ("…HTTP 503: The model is still loading"), never
+    /// the raw body. A plain sentence passes unchanged; text that was nothing but a stack reads "The server log has the details.".
     /// </summary>
     public static string? PlainReason(string? error)
     {
-        if (error is null || HttpBody().Match(error) is not { Success: true } match)
+        if (string.IsNullOrWhiteSpace(error))
+        {
+            return error;
+        }
+
+        error = WithoutExceptionText(error);
+        if (HttpBody().Match(error) is not { Success: true } match)
         {
             return error;
         }
@@ -102,6 +112,67 @@ public static partial class BenchmarkJobResults
 
     [System.Text.RegularExpressions.GeneratedRegex(@"^(?<head>.*\bHTTP \d{3})\s*:\s*(?<body>[\{\[].*)$", System.Text.RegularExpressions.RegexOptions.Singleline | System.Text.RegularExpressions.RegexOptions.CultureInvariant, 1000)]
     private static partial System.Text.RegularExpressions.Regex HttpBody();
+
+    /// <summary>A .NET exception type name, with its namespace and an HRESULT when printed ("System.Net.Http.HttpRequestException (0x80004005): ").</summary>
+    [System.Text.RegularExpressions.GeneratedRegex(@"(?:\b[A-Za-z_]\w*\.)*\b\w*Exception\b(?:\s*\(0x[0-9A-Fa-f]+\))?\s*:?[ \t]*", System.Text.RegularExpressions.RegexOptions.CultureInvariant, 1000)]
+    private static partial System.Text.RegularExpressions.Regex ExceptionType();
+
+    /// <summary>A stack frame ("   at Namespace.Type.Method(Args) in file:line 12") or a stack marker ("--- End of stack trace …").</summary>
+    [System.Text.RegularExpressions.GeneratedRegex(@"^\s*(?:at\s+\S+\(.*|at\s+[\w.`<>$]+\.[\w`<>$]+.*|---\s*End of .*)$", System.Text.RegularExpressions.RegexOptions.CultureInvariant, 1000)]
+    private static partial System.Text.RegularExpressions.Regex StackLine();
+
+    private static string WithoutExceptionText(string text)
+    {
+        int inner = text.IndexOf("--->", StringComparison.Ordinal);
+        if (inner >= 0)
+        {
+            text = text[..inner]; // an inner-exception chain is never shown; its outer message is
+        }
+
+        var lines = text.Split('\n')
+            .Where(line => !StackLine().IsMatch(line))
+            .Select(line => ExceptionType().Replace(line, "").Trim())
+            .Where(line => line.Length > 0)
+            .ToList();
+        return lines.Count == 0 ? "The server log has the details." : string.Join("\n", lines);
+    }
+
+    /// <summary>
+    /// What a job saves instead of an exception's message (owner decision 3 on phase 3): the cause in plain words. An
+    /// exception the product throws itself (an <see cref="InvalidOperationException"/>, an <see cref="ArgumentException"/> or a MirbadLLM exception type,
+    /// raised from MirbadLLM code) carries the product's own sentence, such as a start refusal, and keeps it through
+    /// <see cref="PlainReason"/>; any other exception (a file, a network, a parser, a bug) is named by its kind only. The
+    /// caller logs the exception itself.
+    /// </summary>
+    public static string PlainCause(Exception exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+        if (IsProductSentence(exception) && PlainReason(exception.Message) is { Length: > 0 } own)
+        {
+            return own;
+        }
+
+        return exception switch
+        {
+            TimeoutException or OperationCanceledException => "A call did not answer in time.",
+            HttpRequestException { StatusCode: { } status } => string.Create(CultureInfo.InvariantCulture, $"A call was answered with HTTP {(int)status}."),
+            HttpRequestException or System.Net.Sockets.SocketException => "A node or the model could not be reached.",
+            UnauthorizedAccessException or IOException => "A file on this host could not be read or written.",
+            System.Text.Json.JsonException or FormatException => "An answer or a saved record could not be read.",
+            _ => "An unexpected error stopped it. The server log has the details.",
+        };
+    }
+
+    private static bool IsProductSentence(Exception exception)
+    {
+        var type = exception.GetType();
+        bool productType = exception is InvalidOperationException or ArgumentException || IsProductAssembly(type.Assembly);
+        // The place it was thrown, so a framework InvalidOperationException ("Sequence contains no elements") is not taken for the product's words.
+        return productType && exception.TargetSite?.DeclaringType?.Assembly is { } thrownIn && IsProductAssembly(thrownIn);
+    }
+
+    private static bool IsProductAssembly(System.Reflection.Assembly assembly) =>
+        assembly.GetName().Name?.StartsWith("MirbadLLM", StringComparison.Ordinal) == true;
 
     public static IReadOnlyList<JobGroup> Build(IReadOnlyList<ScenarioJob> jobs, IReadOnlyList<ScenarioExecution> runs,
         IReadOnlyList<ScenarioRevision> revisions, IReadOnlyList<PublicationRecord> publications,
