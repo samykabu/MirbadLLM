@@ -151,11 +151,15 @@ public sealed class ScenariosPageTests : IDisposable
     {
         await SeedAsync();
         using var ctx = Context();
+        var links = ctx.JSInterop.SetupModule("./Components/Pages/Scenarios.razor.js");
+        links.SetupVoid("holdLinks", _ => true).SetVoidResult();
         var page = Render(ctx);
         var nav = ctx.Services.GetRequiredService<NavigationManager>();
         string here = nav.Uri;
+        Assert.Empty(links.Invocations); // a clean form holds nothing
 
         await page.Find("[data-testid=scenario-title]").InputAsync(new ChangeEventArgs { Value = "Badge, round" });
+        page.WaitForAssertion(() => Assert.Equal(true, links.Invocations["holdLinks"][^1].Arguments[0])); // the bars' links load in full: the browser asks
         await page.InvokeAsync(() => nav.NavigateTo("reviews"));
         Assert.Equal(here, nav.Uri);
         Assert.True(IsOpen(page, "scenario-leave-dialog"));
