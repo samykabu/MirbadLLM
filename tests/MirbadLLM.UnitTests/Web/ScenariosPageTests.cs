@@ -1,6 +1,7 @@
 using Bunit;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using MirbadLLM.Core;
@@ -63,8 +64,8 @@ public sealed class ScenariosPageTests : IDisposable
         return ctx;
     }
 
-    // Waits for the newest scenario to be open: bUnit runs the page's load on another thread, so a render can show
-    // the list before the load has opened a scenario.
+    // The interactions below are awaited (ClickAsync, InputAsync): right after the load the renderer can still be busy,
+    // and a plain Click() then returns before the posted event has run.
     private static IRenderedComponent<Scenarios> Render(BunitContext ctx)
     {
         var page = ctx.Render<Scenarios>();
@@ -104,7 +105,7 @@ public sealed class ScenariosPageTests : IDisposable
         using var ctx = Context();
         var page = Render(ctx);
 
-        page.FindAll(".c-sc-list button")[1].Click();
+        await page.FindAll(".c-sc-list button")[1].ClickAsync(new MouseEventArgs());
         Assert.Equal("Bakery", Text(page, "scenario-name"));
         Assert.StartsWith("revision 2 · ", Text(page, "scenario-id"), StringComparison.Ordinal);
         Assert.Contains("c-sel", page.Find("[data-testid=revision-row-2]").ClassName, StringComparison.Ordinal);
@@ -113,7 +114,7 @@ public sealed class ScenariosPageTests : IDisposable
         Assert.Equal(UiFormat.ShortDate(job.StartedAt), link.TextContent);
         Assert.Equal("not run", Text(page, "revision-jobs-1").Trim());
 
-        page.Find("[data-testid=revision-open-1]").Click(); // the form is clean: it opens at once
+        await page.Find("[data-testid=revision-open-1]").ClickAsync(new MouseEventArgs()); // the form is clean: it opens at once
         Assert.StartsWith("revision 1 · " + b1.Revision.ToString("N")[..8], Text(page, "scenario-id"), StringComparison.Ordinal);
         Assert.Equal("Build a page", page.Find("[data-testid=scenario-prompt]").GetAttribute("value"));
         Assert.Equal("0", page.Find("[data-testid=rubric-count]").TextContent[..1]);
@@ -126,20 +127,20 @@ public sealed class ScenariosPageTests : IDisposable
         using var ctx = Context();
         var page = Render(ctx);
 
-        page.Find("[data-testid=scenario-prompt]").Input("Draw a round badge");
+        await page.Find("[data-testid=scenario-prompt]").InputAsync(new ChangeEventArgs { Value = "Draw a round badge" });
         Assert.Equal("Unsaved changes", Text(page, "scenario-state").Trim());
         Assert.Contains("1 unsaved change: Test prompt. Saving adds revision 2.", Text(page, "scenario-changes"), StringComparison.Ordinal);
 
-        page.FindAll(".c-sc-list button")[1].Click();
+        await page.FindAll(".c-sc-list button")[1].ClickAsync(new MouseEventArgs());
         Assert.True(IsOpen(page, "scenario-leave-dialog"));
         Assert.Contains("Changed since revision 1: Test prompt.", Text(page, "scenario-leave-dialog"), StringComparison.Ordinal);
-        page.Find("[data-testid=scenario-leave-dialog-cancel]").Click();
+        await page.Find("[data-testid=scenario-leave-dialog-cancel]").ClickAsync(new MouseEventArgs());
         Assert.Equal("Badge", Text(page, "scenario-name"));
         Assert.Equal("Draw a round badge", page.Find("[data-testid=scenario-prompt]").GetAttribute("value"));
 
-        page.Find("[data-testid=scenario-new]").Click();
+        await page.Find("[data-testid=scenario-new]").ClickAsync(new MouseEventArgs());
         Assert.True(IsOpen(page, "scenario-leave-dialog"));
-        page.Find("[data-testid=scenario-leave-dialog-confirm]").Click();
+        await page.Find("[data-testid=scenario-leave-dialog-confirm]").ClickAsync(new MouseEventArgs());
         Assert.Equal("New scenario", Text(page, "scenario-name"));
         Assert.Equal("", page.Find("[data-testid=scenario-prompt]").GetAttribute("value") ?? "");
         Assert.Single(await _store.ScenarioRevisionsAsync(Ct), r => r.Title == "Badge"); // nothing was saved
@@ -154,13 +155,13 @@ public sealed class ScenariosPageTests : IDisposable
         var nav = ctx.Services.GetRequiredService<NavigationManager>();
         string here = nav.Uri;
 
-        page.Find("[data-testid=scenario-title]").Input("Badge, round");
+        await page.Find("[data-testid=scenario-title]").InputAsync(new ChangeEventArgs { Value = "Badge, round" });
         await page.InvokeAsync(() => nav.NavigateTo("reviews"));
         Assert.Equal(here, nav.Uri);
         Assert.True(IsOpen(page, "scenario-leave-dialog"));
         Assert.Equal("Discard and leave", Text(page, "scenario-leave-dialog-confirm").Trim());
 
-        page.Find("[data-testid=scenario-leave-dialog-confirm]").Click();
+        await page.Find("[data-testid=scenario-leave-dialog-confirm]").ClickAsync(new MouseEventArgs());
         Assert.EndsWith("/reviews", nav.Uri, StringComparison.Ordinal);
     }
 
@@ -170,9 +171,9 @@ public sealed class ScenariosPageTests : IDisposable
         await SeedAsync();
         using var ctx = Context();
         var page = Render(ctx);
-        page.FindAll(".c-sc-list button")[1].Click(); // Bakery, 2 revisions, 1 job
+        await page.FindAll(".c-sc-list button")[1].ClickAsync(new MouseEventArgs()); // Bakery, 2 revisions, 1 job
 
-        page.Find("[data-testid=scenario-archive]").Click();
+        await page.Find("[data-testid=scenario-archive]").ClickAsync(new MouseEventArgs());
         Assert.True(IsOpen(page, "scenario-archive-dialog"));
         string body = Text(page, "scenario-archive-dialog");
         Assert.Contains("Archive \"Bakery\" with all 2 revisions?", body, StringComparison.Ordinal);
@@ -183,11 +184,11 @@ public sealed class ScenariosPageTests : IDisposable
         Assert.Contains("This screen has no way to bring an archived scenario back.", body, StringComparison.Ordinal);
         Assert.Equal("Archive all 2 revisions", Text(page, "scenario-archive-dialog-confirm").Trim());
 
-        page.Find("[data-testid=scenario-archive-dialog-cancel]").Click();
+        await page.Find("[data-testid=scenario-archive-dialog-cancel]").ClickAsync(new MouseEventArgs());
         Assert.Equal(3, (await _store.ScenarioRevisionsAsync(Ct)).Count);
 
-        page.Find("[data-testid=scenario-archive]").Click();
-        page.Find("[data-testid=scenario-archive-dialog-confirm]").Click();
+        await page.Find("[data-testid=scenario-archive]").ClickAsync(new MouseEventArgs());
+        await page.Find("[data-testid=scenario-archive-dialog-confirm]").ClickAsync(new MouseEventArgs());
         page.WaitForAssertion(() => Assert.Equal("Badge", Text(page, "scenario-name")));
         Assert.DoesNotContain(await _store.ScenarioRevisionsAsync(Ct), r => r.Title == "Bakery");
         Assert.Single(page.FindAll(".c-sc-list button"));
@@ -199,15 +200,15 @@ public sealed class ScenariosPageTests : IDisposable
         await SeedAsync();
         using var ctx = Context();
         var page = Render(ctx);
-        page.FindAll(".c-sc-list button")[1].Click(); // Bakery r2 has a criterion
-        page.Find("[data-testid=scenario-new]").Click();
+        await page.FindAll(".c-sc-list button")[1].ClickAsync(new MouseEventArgs()); // Bakery r2 has a criterion
+        await page.Find("[data-testid=scenario-new]").ClickAsync(new MouseEventArgs());
 
-        page.Find("[data-testid=scenario-example]").Click();
+        await page.Find("[data-testid=scenario-example]").ClickAsync(new MouseEventArgs());
         Assert.True(IsOpen(page, "scenario-example-dialog"));
         Assert.Contains("Input files, expected fields and review criteria start empty", Text(page, "scenario-example-dialog"), StringComparison.Ordinal);
         Assert.Equal("", page.Find("[data-testid=scenario-title]").GetAttribute("value") ?? "");
 
-        page.Find("[data-testid=scenario-example-dialog-confirm]").Click();
+        await page.Find("[data-testid=scenario-example-dialog-confirm]").ClickAsync(new MouseEventArgs());
         Assert.Equal("New scenario", Text(page, "scenario-name"));
         Assert.Equal("Extract invoice totals", page.Find("[data-testid=scenario-title]").GetAttribute("value"));
         Assert.Equal("0 of 8", Text(page, "rubric-count"));
@@ -221,7 +222,7 @@ public sealed class ScenariosPageTests : IDisposable
         await SeedAsync();
         using var ctx = Context();
         var page = Render(ctx);
-        page.Find("[data-testid=scenario-new]").Click();
+        await page.Find("[data-testid=scenario-new]").ClickAsync(new MouseEventArgs());
 
         var save = page.Find("[data-testid=scenario-save]");
         Assert.True(save.HasAttribute("disabled"));
@@ -236,9 +237,9 @@ public sealed class ScenariosPageTests : IDisposable
         using var ctx = Context();
         var page = Render(ctx);
 
-        page.Find("[data-testid=scenario-title]").Input("");
-        page.Find("[data-testid=scenario-expected-json]").Input("{\"size\":96,}");
-        page.Find("[data-testid=scenario-save]").Click();
+        await page.Find("[data-testid=scenario-title]").InputAsync(new ChangeEventArgs { Value = "" });
+        await page.Find("[data-testid=scenario-expected-json]").InputAsync(new ChangeEventArgs { Value = "{\"size\":96,}" });
+        await page.Find("[data-testid=scenario-save]").ClickAsync(new MouseEventArgs());
 
         Assert.Equal("Enter a title. It names the scenario in suites, jobs and reviews.", Text(page, "scenario-title-error"));
         Assert.Contains("c-is-invalid", page.Find("[data-testid=scenario-title]").ClassName, StringComparison.Ordinal);
@@ -247,7 +248,7 @@ public sealed class ScenariosPageTests : IDisposable
         Assert.Contains("Not saved: 2 fields need a fix. Title, Expected answer fields. Your changes are kept.", Text(page, "scenario-save-result"), StringComparison.Ordinal);
         Assert.Single(await _store.ScenarioRevisionsAsync(Ct), r => r.Title == "Badge");
 
-        page.Find("[data-testid=scenario-title]").Input("Badge");
+        await page.Find("[data-testid=scenario-title]").InputAsync(new ChangeEventArgs { Value = "Badge" });
         Assert.Empty(page.FindAll("[data-testid=scenario-title-error]"));
     }
 
@@ -258,8 +259,8 @@ public sealed class ScenariosPageTests : IDisposable
         using var ctx = Context();
         var page = Render(ctx);
 
-        page.Find("[data-testid=scenario-prompt]").Input("Draw a round badge");
-        page.Find("[data-testid=scenario-save]").Click();
+        await page.Find("[data-testid=scenario-prompt]").InputAsync(new ChangeEventArgs { Value = "Draw a round badge" });
+        await page.Find("[data-testid=scenario-save]").ClickAsync(new MouseEventArgs());
 
         page.WaitForAssertion(() => Assert.Contains("Revision 2 saved at ", Text(page, "scenario-save-result"), StringComparison.Ordinal));
         Assert.Contains("Jobs that already ran keep revision 1.", Text(page, "scenario-save-result"), StringComparison.Ordinal);
@@ -283,7 +284,7 @@ public sealed class ScenariosPageTests : IDisposable
         page.WaitForAssertion(() => Assert.NotNull(page.Find("[data-testid=input-picked]")));
         Assert.Equal("Save is off while a picked file is not added. Add badge-ref.png under Input files, or clear it.", Text(page, "scenario-save-why"));
 
-        page.Find("[data-testid=input-add]").Click();
+        await page.Find("[data-testid=input-add]").ClickAsync(new MouseEventArgs());
         page.WaitForAssertion(() => Assert.NotNull(page.Find("[data-testid='input-row-badge-ref.png']")));
         var cells = page.FindAll("[data-testid='input-row-badge-ref.png'] td");
         Assert.Equal("Image", cells[1].TextContent);
