@@ -356,7 +356,7 @@
         return new Row
         {
             ModelId = id, Model = b.Settings, Kind = "Benchmark", Title = $"Benchmark · {workload}",
-            Plan = SettingChanges.Summary(b.Settings), At = b.StartedAt, State = Word(state), Result = BenchmarkResultLine(b),
+            Plan = UiFormat.ModelSpeculativeLabel(b.Settings) is var spec && spec == "Off" ? "no speculation" : spec, At = b.StartedAt, State = Word(state), Result = BenchmarkResultLine(b),
             Link = ObjectLinks.Run(id, b.Id), Sources = [$"benchmark\n{id}\n{b.Id}"], Provenance = b.Provenance,
             Headline = b.Result is { } result && (result.Embeddings?.Level(1)?.InputTokS ?? result.Level(1)?.PerRequestTokS) is { } value
                 ? (result.Embeddings is null ? UiFormat.Number(value) : UiFormat.Whole(value), result.Embeddings is null ? "1 client" : "1 client · input")
@@ -717,7 +717,7 @@
                 }
             </ChildContent>
             <Footer>
-                <span>Headline: 1-client tok/s (benchmark), gain of the best candidate (tuning), median decode tok/s at the smallest window (scenario). —: no figure.</span>
+                <span>Headline: 1-client tok/s, the best candidate's gain, or the median decode tok/s at the smallest window. —: no figure.</span>
                 <Pager Total="shown.Count" @bind-Page="_page" @bind-Size="_size" DefaultSize="PageSizes[0]" Sizes="PageSizes" QueryPrefix=""
                        ResetKey="@($"{ModelFilter}/{_family}/{Hardware}/{_kind}/{Publication}/{_query}")" Noun="runs" TestId="library-pager" />
             </Footer>
