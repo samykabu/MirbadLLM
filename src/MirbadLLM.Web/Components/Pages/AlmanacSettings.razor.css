@@ -7,7 +7,7 @@ p {
 
 /* On a phone the record's actions wrap under each other instead of pushing the table sideways. */
 @media (max-width: 700px) {
-    .c-btns {
+    .c-tbl td.c-act .c-btns {
         flex-wrap: wrap;
         justify-content: flex-start;
     }

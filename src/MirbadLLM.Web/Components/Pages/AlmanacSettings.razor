@@ -116,7 +116,7 @@
             </Card>
         </GridCol>
 
-        <Card Span="8" Title="Published from this installation" Busy="@(_records is null && _readError is null)" Class="c-al-ledger" TestId="almanac-ledger"
+        <Card Span="8" Title="Published from this installation" Busy="@(_records is null && _readError is null)" Class="c-al-ledger" Table="@(LedgerStatus is RegionStatus.Ready)" TestId="almanac-ledger"
               Tools="@(_records is { Count: > 0 } ? LedgerTools : null)">
             <State>
                 @if (_records is not null)
