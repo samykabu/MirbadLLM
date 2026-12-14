@@ -238,7 +238,7 @@ public sealed partial class DeployArtifactsTests
         string script = File.ReadAllText(RepoFile("deploy", "demo", "demo.sh")).ReplaceLineEndings("\n");
         string root = Regex.Match(script, @"^ROOT=(\S+)$", RegexOptions.Multiline).Groups[1].Value;
         string[] states = [.. Regex.Match(script, @"^ +(\w+(?: \| \w+)+)\) ;;$", RegexOptions.Multiline).Groups[1].Value.Split(" | ")];
-        Assert.Equal(["attention", "takeover", "empty", "password", "recovery", "jobs", "running"], states);
+        Assert.Equal(["attention", "takeover", "empty", "password", "recovery", "jobs", "running", "library", "unpaired", "noportal"], states);
         // Each state is documented where the script is described and where the preview is.
         string readme = File.ReadAllText(RepoFile("tools", "ui-check", "README.md"));
         Assert.All(states, state =>
@@ -280,6 +280,15 @@ public sealed partial class DeployArtifactsTests
         int previewWait = int.Parse(Regex.Match(File.ReadAllText(RepoFile("tools", "ui-check", "preview.sh")), @"\+ (\d+) \)\)").Groups[1].Value, CultureInfo.InvariantCulture);
         Assert.InRange(startPeriod, 240, previewWait);
 
+        // library files its saved runs, jobs and scenarios under fixed ids for the same reason: each run and job id is in the
+        // README, where the other packages look them up.
+        string[] runIds = [.. Regex.Matches(script, @"^  refile \w+ \S+ \S+ (\d{8}T\d{6}Z)$", RegexOptions.Multiline).Select(m => m.Groups[1].Value)];
+        Assert.Equal(5, runIds.Length);
+        string[] libraryJobs = [.. Regex.Matches(script, @"=(00000000-0000-0000-0000-000000d4b\d{3})").Select(m => m.Groups[1].Value)];
+        Assert.Equal(2, libraryJobs.Length);
+        Assert.All(runIds.Append("20261211T143000Z").Concat(libraryJobs.Select(id => id.Replace("-", "", StringComparison.Ordinal))),
+            id => Assert.Contains(id, readme, StringComparison.Ordinal));
+
         // The password and recovery states are the product's own settings, given to the master's process and nowhere else.
         Assert.Contains("${password:+MirbadLLM__AdminPassword=demo}", script, StringComparison.Ordinal);
         Assert.Contains("start_master MirbadLLM__Recovery__Mode=FleetRestore", script, StringComparison.Ordinal);
@@ -291,7 +300,7 @@ public sealed partial class DeployArtifactsTests
         }
 
         // A refusal comes before the script touches anything (it would clear its state folder and start a master next).
-        foreach (string bad in new[] { "calm", "attention,bogus", "empty attention", "jobs,empty", "empty running" })
+        foreach (string bad in new[] { "calm", "attention,bogus", "empty attention", "jobs,empty", "empty running", "library empty" })
         {
             var refused = await RunAsync(bash, ["deploy/demo/demo.sh"], new() { ["DEMO_STATES"] = bad });
             Assert.Equal(1, refused.Exit);

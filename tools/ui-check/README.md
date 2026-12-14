@@ -44,6 +44,27 @@ It is a list of words, separated by commas or spaces. The preview scripts pass i
 | `recovery` | The master alone in recovery mode: the recovery banner, the "backup is restored" pause and the Restore tab. No fleet. |
 | `jobs` | The calm fleet with finished evaluation work. `fake-coder` has two completed benchmark runs (Compare), one failed run and a finished Quick tuning run whose four candidates are all rejected (the fake model makes no tool call, so there is no winner). The Evidence Board has four finished jobs of the suite "Ledger suite" (table below). The fake models answer at 4 ms a token in this state, and the start takes about 2 min 10 s. Not with `empty`. |
 | `running` | A tuning run of `fake-coder` that keeps going: a Full search of seven candidates (about 6 min, 3 with `jobs`), and the next one when it ends. demo-dgx stays paused for tuning. Not with `empty`. |
+| `library` | What the library screens show (tables below): saved benchmark and tuning runs under fixed ids, publication records (Published, Withdrawn, one whose status the portal does not give), a removed model `fake-retired`, scenarios with revisions (one archived, review criteria, a PDF and a spreadsheet input, expected answer fields), two finished jobs whose outputs wait for review (HTML, text, an image) with a rating and a blind preference. The publisher is paired with the fake portal by a configured credential. About 2 min to start (real runs first, at 4 ms a token). Goes with `attention` and `jobs`; not with `empty`. |
+| `unpaired` | The publisher has no credential (with or without `library`). Pairing on `/almanac-publisher` with any invitation of 32 characters or more works against the fake portal and saves the token "Almanac http://127.0.0.1:9900", as a real pairing does. |
+| `noportal` | No portal origin is configured: the publisher has no destination and no credential is read. |
+
+Model Almanac is never called from the demo. In every state the master's portal origin is a fake portal the
+container serves on its own loopback (`deploy/demo/portal.pl`, `http://127.0.0.1:9900`), which answers the status
+check, publish, withdraw and pair calls from files; its log is `/tmp/mirbadllm-demo/logs/portal.log` in the container.
+
+The records of `library`, with their addresses (`phase4/demo.md` in the option C design folder says what each shows):
+
+| What | Address | Publication |
+|---|---|---|
+| `fake-coder` benchmark, Completed | `/benchmark-history/fake-coder?run=20261212T091500Z` | Published |
+| `fake-coder` benchmark, Failed | `/benchmark-history/fake-coder?run=20261211T143000Z` | — (not publishable) |
+| `fake-coder` tuning, Completed | `/benchmark-history/fake-coder?run=20261210T100000Z` | Withdrawn |
+| `fake-assistant` benchmark, Completed | `/benchmark-history/fake-assistant?run=20261212T100000Z` | Not published |
+| `fake-retired` (removed) benchmark | `/benchmark-history/fake-retired?run=20261208T090000Z` | The portal answers 503: "Not checked" |
+| `fake-retired` (removed) tuning | `/benchmark-history/fake-retired?run=20261208T093000Z` | Not published |
+| Review job: landing page on `fake-coder` and `fake-assistant` | `/jobs?job=00000000000000000000000000d4b001` | `fake-coder`'s trial Published |
+| Review job: badge on `fake-assistant` | `/jobs?job=00000000000000000000000000d4b002` | — |
+| The landing page outputs to review | `/scenario-reviews?run=00000000-0000-0000-0000-000000d4c101&window=4096&repetition=1` | — |
 
 The jobs of `jobs` (and of `attention`), with their addresses:
 
@@ -61,10 +82,11 @@ lists the others. The calm top bar does not change with `jobs`: no job is runnin
 The states come from the product's own code paths: more fake nodes and models, added through the same API as the
 calm fleet. Some things are written as files, in the formats the product writes, because no API produces them: the
 record of the interrupted job, the file in which `demo-away`'s agent names the master it obeys, and the suite, jobs,
-scenario runs and failed benchmark run of `jobs` (only the job runner page queues a job). The benchmark and tuning
+scenario runs and failed benchmark run of `jobs` (only the job runner page queues a job), and the saved runs, ledger,
+scenarios, jobs and reviews of `library` (filed again from real runs, or saved by hand where only a page saves them). The benchmark and tuning
 runs of `jobs` and `running` are real runs through the API. `demo.sh` says
 why at each. `docs/design/2026-12-redesign/option-c/phase1/demo.md` has how each state is produced and what was
-checked; `phase3/demo.md` the same for `jobs` and `running`.
+checked; `phase3/demo.md` the same for `jobs` and `running`; `phase4/demo.md` for `library`, `unpaired` and `noportal`.
 
 Four things need a step by hand:
 
