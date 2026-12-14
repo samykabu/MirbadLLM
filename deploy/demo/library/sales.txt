@@ -1,0 +1,16 @@
+A1	Region
+B1	Q1
+C1	Q2
+D1	Q3
+A2	Riyadh
+B2	1200
+C2	1350
+D2	1410
+A3	Jeddah
+B3	980
+C3	1010
+D3	1105
+A4	Dammam
+B4	640
+C4	700
+D4	690
