@@ -4,7 +4,7 @@ Branch `redesign/c-phase4`, cut from `redesign/option-c` at 5ef467a, pull reques
 `BUILD-PHASE0.md` to `BUILD-PHASE3.md` first; this phase follows their style decision, uses their parts and sits inside
 phase 1's frame.
 
-Status: wave 1 merged and integrated; wave 2 (library, scenarios, reviews) next. Section 1 is kept current by the lead.
+Status: wave 1 merged and integrated (836ee9f); wave 2 (library, scenarios, reviews) running. Section 1 is kept current by the lead.
 
 ## 1. Plan and where it stands
 
@@ -41,9 +41,9 @@ in the job pages wave 2 does not touch.
 | demo | 1 | 8092 | merged (c151409) | `deploy/demo/*`, `deploy/Dockerfile` (demo stage only, if needed), `tools/ui-check/preview.sh` and `.ps1`, `tools/ui-check/README.md` (its demo part), `tests/.../Deploy/DeployArtifactsTests*.cs` (demo tests) | `phase4/demo.md` |
 | saved | 1 | 8093 | merged (f6740c1) | `Pages/SavedRuns.razor` and `.css`, the delete of a saved run in `Orchestration/Benchmarking/BenchmarkStore.cs` (and an admin endpoint only if other saved-run actions have one), `Ui/AlmanacSubmit.razor`, `Ui/AlmanacWithdrawal.razor` (their option C form on Saved runs), `Ui/BenchmarkResultView.razor` only as Saved runs needs it, their tests | `phase4/saved.md` |
 | publishing | 1 | 8094 | merged (5a2824f) | `Pages/AlmanacSettings.razor` and `.css`, `Orchestration/Benchmarking/AlmanacPublisher.cs` (Unpair, Pair again), `PublicationLedger.cs` and `Web/.../PublicationLedgerUi*` (reading the list), their tests | `phase4/publishing.md` |
-| library | 2 | 8092 | not started | `Pages/BenchmarkLibrary.razor` and `.css`, its tests | `phase4/library.md` |
-| scenarios | 2 | 8093 | not started | `Pages/Scenarios.razor` and `.css`, `Ui/ScenarioRubric.razor`, the parts only it uses, their tests | `phase4/scenarios.md` |
-| reviews | 2 | 8094 | not started | `Pages/ScenarioReviews.razor` and `.css`, `Ui/ReviewOutput.razor`, `Ui/TrialReviewSummary.razor` (only as Reviews needs it; the job page uses it too), their tests | `phase4/reviews.md` |
+| library | 2 | 8092 | running | `Pages/BenchmarkLibrary.razor` and `.css`, its tests | `phase4/library.md` |
+| scenarios | 2 | 8093 | running | `Pages/Scenarios.razor` and `.css`, `Ui/ScenarioRubric.razor`, the parts only it uses, their tests | `phase4/scenarios.md` |
+| reviews | 2 | 8094 | running | `Pages/ScenarioReviews.razor` and `.css`, `Ui/ReviewOutput.razor`, `Ui/TrialReviewSummary.razor` (only as Reviews needs it; the job page uses it too), their tests | `phase4/reviews.md` |
 | jobs | 3 | 8092 | not started | the three phase 3 decisions: `Pages/EvaluateSummary.razor` (Running now), `Pages/ModelBenchmark.razor` and `Pages/ModelTune.razor` (off while a recovery job holds the model), `Orchestration/Benchmarking/ScenarioBatches.cs` and any other place that saves an exception's message as a note or reason, the shared cleanup next to `BenchmarkJobResults.PlainReason`; the filter by model on All jobs (`Pages/JobResults.razor`, `Ui/EvidenceBoard.razor` as needed); their tests | `phase4/jobs.md` |
 
 Integration after wave 1 (lead): both saved and publishing added `AlmanacPublisher.PublicationLink(Guid)`; one is
