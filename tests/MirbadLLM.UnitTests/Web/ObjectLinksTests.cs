@@ -46,6 +46,14 @@ public sealed class ObjectLinksTests
     }
 
     [Fact]
+    public void ATrialToReview_HasTheAddressTheJobPageLinksTo()
+    {
+        // The job page's "Review this output" (Ui/JobTrials.razor) writes the same address: run, window, repetition.
+        var run = Guid.Parse("00000000-0000-0000-0000-000000d4c101");
+        Assert.Equal("scenario-reviews?run=00000000-0000-0000-0000-000000d4c101&window=4096&repetition=1", ObjectLinks.Review(run, 4096, 1));
+    }
+
+    [Fact]
     public void Ids_AreEscaped_AndAddressesStayRelative()
     {
         const string id = "a b/c?d#e&f";

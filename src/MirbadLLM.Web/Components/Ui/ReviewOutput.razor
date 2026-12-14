@@ -1,38 +1,135 @@
 @using MirbadLLM.Orchestration.Benchmarking
-<div class="panel bench-panel">
-    <h3>@Label</h3>
-    @if (_html is not null)
-    {
-        <label>Preview size <select class="form-select" @bind="_width"><option value="390px">Mobile · 390 px</option><option value="1024px">Desktop · 1024 px</option></select></label>
-        <button class="btn btn-outline-secondary" type="button" @onclick="() => _playing = !_playing">@(_playing ? "Close preview" : "Open interactive preview")</button>
-        @if (_playing)
-        {
-            <div style="overflow:auto"><iframe title="@Label" sandbox="allow-scripts" credentialless referrerpolicy="no-referrer" style="@($"width:{_width};height:540px;background:white;border:0")" srcdoc="@(_policy + _html)"></iframe></div>
-        }
-    }
-    @foreach (var image in _images) { <img src="@image" alt="Generated artwork" style="max-width:100%;height:auto" /> }
-    <details open="@(_html is null && _images.Length == 0)"><summary>Response text</summary><pre>@Output</pre></details>
-</div>
+@* One output under review (option C, screen "reviews"; changes.md 5.19, 5.20): a card with the tabs Preview (only when
+   the response holds an HTML page), Response text (with its output tokens) and Images (with their count). The preview
+   is a sandboxed frame with scripts on and no network (the page's own Content-Security-Policy, no credentials, no
+   referrer), closed until the reviewer picks Mobile or Desktop; the page owns that choice, so one control sets it for
+   both outputs of a blind comparison. A desktop preview is laid out at 1024 px and scaled to the pane (RV-03). *@
+<Card Span="Span" Title="@Label" Note="@Note" Actions="Actions" Footer="@(string.IsNullOrEmpty(Facts) ? null : FactsLine)" Flush="true" BodyClass="c-rv-out" Class="c-rv-outcard" TestId="@TestId">
+    <ChildContent>
+        <Tabs Items="_tabs" @bind-SelectedId="_tab" AriaLabel="@($"Parts of {Label}")" TestId="@($"{Prefix}-tabs")">
+            @if (context == $"{Prefix}-preview")
+            {
+                @if (Preview == PreviewSize.Off)
+                {
+                    <EmptyState Icon="play" Title="Preview is off" HeadingLevel="3" TestId="@($"{Prefix}-preview-off")">
+                        <ChildContent>The response contains @_htmlName. The preview runs its scripts in a sandbox with no network access. Pick Mobile or Desktop to open it.</ChildContent>
+                        <Actions>
+                            <ActionButton Small="true" Icon="play" OnClick="() => PreviewChanged.InvokeAsync(PreviewSize.Mobile)" TestId="@($"{Prefix}-preview-open")">Open at 390 px</ActionButton>
+                        </Actions>
+                    </EmptyState>
+                }
+                else
+                {
+                    int width = Preview == PreviewSize.Desktop ? 1024 : 390;
+                    <div class="c-rv-frame" data-testid="@($"{Prefix}-preview")">
+                        <div class="c-rv-fit" style="@($"--w:{width}px")">
+                            <iframe title="@($"Sandboxed preview of {Label} at {width} px")" sandbox="allow-scripts" credentialless referrerpolicy="no-referrer"
+                                    style="background:white" srcdoc="@(Policy + _html)"></iframe>
+                        </div>
+                    </div>
+                    <span class="c-small c-muted">@_htmlName · sandboxed: scripts on, network off · @width × 540 px@(Preview == PreviewSize.Desktop ? ", scaled to this pane" : "")</span>
+                }
+            }
+            else if (context == $"{Prefix}-images")
+            {
+                @if (_images.Length == 0)
+                {
+                    <p class="c-muted" data-testid="@($"{Prefix}-no-images")">No images in this response. PNG, JPG and WEBP files that a response returns as base64 are shown here.</p>
+                }
+                else
+                {
+                    @foreach (var (image, i) in _images.Select((image, i) => (image, i)))
+                    {
+                        <figure class="c-rv-img">
+                            <img src="@image.Data" alt="@($"Image {i + 1} the response returned, {image.Name}")" />
+                            <figcaption class="c-small c-muted">@image.Name</figcaption>
+                        </figure>
+                    }
+                }
+            }
+            else
+            {
+                <pre class="c-log c-log--wrap" aria-label="@($"Response text of {Label}")" data-testid="@($"{Prefix}-text")">@Output</pre>
+            }
+        </Tabs>
+    </ChildContent>
+</Card>
+
 @code {
+    /// <summary>Off (the start, as before option C), Mobile 390 px or Desktop 1024 px.</summary>
+    public enum PreviewSize
+    {
+        Off,
+        Mobile,
+        Desktop,
+    }
+
+    /// <summary>One image the response returned as base64: its file name and a data address.</summary>
+    public sealed record Image(string Name, string Data);
+
     [Parameter, EditorRequired] public string Output { get; set; } = "";
+
+    /// <summary>The output tokens of the response, shown on the Response text tab.</summary>
+    [Parameter] public int? Tokens { get; set; }
+
     [Parameter] public string Label { get; set; } = "Output";
-    private const string _policy = "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">";
-    private string? _html, _previous;
-    private string _width = "390px";
-    private bool _playing;
-    private string[] _images = [];
+
+    /// <summary>Unique on the page: the tab ids are "&lt;prefix&gt;-preview", "-text" and "-images".</summary>
+    [Parameter] public string Prefix { get; set; } = "out";
+
+    [Parameter] public string? Note { get; set; }
+
+    [Parameter] public RenderFragment? Actions { get; set; }
+
+    /// <summary>One line under the output: where and how fast it was made (or, in a blind comparison, nothing until the vote).</summary>
+    [Parameter] public string? Facts { get; set; }
+
+    [Parameter] public PreviewSize Preview { get; set; }
+
+    /// <summary>The reviewer opened the preview from its "Preview is off" state.</summary>
+    [Parameter] public EventCallback<PreviewSize> PreviewChanged { get; set; }
+
+    [Parameter] public int Span { get; set; }
+
+    [Parameter] public string? TestId { get; set; }
+
+    private const string Policy = "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">";
+    private string? _html, _htmlName, _previous;
+
+    private RenderFragment FactsLine => @<span data-testid="@($"{Prefix}-facts")">@Facts</span>;
+    private Image[] _images = [];
+    private IReadOnlyList<TabItem> _tabs = [];
+    private string _tab = "";
+
+    /// <summary>The HTML page a response holds (its index.html, else its first .html file, else the response itself when it is a page), with its name.</summary>
+    public static (string? Html, string? Name) Page(string output)
+    {
+        ArgumentNullException.ThrowIfNull(output);
+        var files = ScenarioPublication.Files(output);
+        var file = files.FirstOrDefault(f => f.Name.Equals("index.html", StringComparison.OrdinalIgnoreCase) && f.Content is not null)
+            ?? files.FirstOrDefault(f => f.Name.EndsWith(".html", StringComparison.OrdinalIgnoreCase) && f.Content is not null);
+        if (file is not null) return (file.Content, file.Name);
+        var raw = output.Trim();
+        if (raw.StartsWith("```html", StringComparison.OrdinalIgnoreCase) && raw.EndsWith("```", StringComparison.Ordinal) && raw.Length >= 10) raw = raw[7..^3].Trim();
+        return raw.StartsWith("<!doctype html", StringComparison.OrdinalIgnoreCase) || raw.StartsWith("<html", StringComparison.OrdinalIgnoreCase)
+            ? (raw, "an HTML page") : (null, null);
+    }
+
+    /// <summary>The PNG, JPG and WEBP files the response returns as base64.</summary>
+    public static Image[] Images(string output) =>
+        [.. ScenarioPublication.Files(output).Where(f => f.Base64 is not null && Path.GetExtension(f.Name).ToLowerInvariant() is ".png" or ".jpg" or ".jpeg" or ".webp")
+            .Select(f => new Image(f.Name, "data:image/" + (Path.GetExtension(f.Name).ToLowerInvariant() is ".jpg" or ".jpeg" ? "jpeg" : Path.GetExtension(f.Name)[1..].ToLowerInvariant()) + ";base64," + f.Base64))];
+
     protected override void OnParametersSet()
     {
         if (Output == _previous) return;
         _previous = Output;
-        _playing = false;
-        var files = ScenarioPublication.Files(Output);
-        _html = files.FirstOrDefault(f=>f.Name.Equals("index.html",StringComparison.OrdinalIgnoreCase))?.Content ??
-            files.FirstOrDefault(f=>f.Name.EndsWith(".html",StringComparison.OrdinalIgnoreCase))?.Content;
-        var raw = Output.Trim();
-        if (raw.StartsWith("```html",StringComparison.OrdinalIgnoreCase) && raw.EndsWith("```",StringComparison.Ordinal) && raw.Length >= 10) raw = raw[7..^3].Trim();
-        if (raw.StartsWith("<!doctype html",StringComparison.OrdinalIgnoreCase) || raw.StartsWith("<html",StringComparison.OrdinalIgnoreCase)) _html ??= raw;
-        _images = files.Where(f=>f.Base64 is not null && Path.GetExtension(f.Name).ToLowerInvariant() is ".png" or ".jpg" or ".jpeg" or ".webp")
-            .Select(f=>"data:image/"+(Path.GetExtension(f.Name).ToLowerInvariant() is ".jpg" or ".jpeg" ? "jpeg" : Path.GetExtension(f.Name)[1..].ToLowerInvariant())+";base64,"+f.Base64).ToArray();
+        (_html, _htmlName) = Page(Output);
+        _images = Images(Output);
+        _tabs = [.. (_html is null ? Array.Empty<TabItem>() : [new TabItem($"{Prefix}-preview", "Preview")]),
+            new TabItem($"{Prefix}-text", "Response text", Tokens, CountNoun: "output tokens"),
+            new TabItem($"{Prefix}-images", "Images", _images.Length, CountNoun: _images.Length == 1 ? "image" : "images")];
+        // The part that shows the output best is open on arrival; Response text when there is no page and no image (as before).
+        _tab = _html is not null ? $"{Prefix}-preview" : _images.Length > 0 ? $"{Prefix}-images" : $"{Prefix}-text";
     }
 }

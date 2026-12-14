@@ -63,6 +63,10 @@ public static class ObjectLinks
     /// <summary>The Results library: every saved run, or only those of one model (owner decision of phase 4, NAV-01).</summary>
     public static string ResultsLibrary(string? modelId = null) => modelId is null ? "benchmarks" : $"benchmarks?model={Escape(modelId)}";
 
+    /// <summary>Reviews opened on one trial (changes.md 5.17): the run (a scenario execution), the window and the trial.</summary>
+    public static string Review(Guid runId, int window, int repetition) =>
+        FormattableString.Invariant($"scenario-reviews?run={runId}&window={window}&repetition={repetition}");
+
     /// <summary>The saved runs of one model.</summary>
     public static string SavedRuns(string modelId) => $"benchmark-history/{Escape(modelId)}";
 
