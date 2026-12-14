@@ -169,23 +169,27 @@
         (_query.Length == 0 || string.Join(' ', r.Family, r.ModelId, r.Title, r.Model.ServedName, r.Model.Runtime, r.Runtime, r.Hardware)
             .Contains(_query.Trim(), StringComparison.OrdinalIgnoreCase)))];
 
-    /// <summary>Why the publication filter is off, or null when every row has a settled answer.</summary>
+    /// <summary>
+    /// Why the publication filter is off, or null when every row it filters (the model's, with ?model=) has a settled
+    /// answer (BT-07).
+    /// </summary>
     private string? PublicationOffReason
     {
         get
         {
-            if (!_configured && _checkStarted && _rows.All(r => r.Publication != PublicationState.Checking))
+            var rows = Scoped;
+            if (!_configured && _checkStarted && rows.All(r => r.Publication != PublicationState.Checking))
             {
                 return "Off: no publisher credential.";
             }
 
-            int checking = _rows.Count(r => r.Publication == PublicationState.Checking);
+            int checking = rows.Count(r => r.Publication == PublicationState.Checking);
             if (checking > 0)
             {
-                return $"Off until every run is checked: {(_rows.Count - checking).ToString("N0", CultureInfo.InvariantCulture)} of {_rows.Count.ToString("N0", CultureInfo.InvariantCulture)}";
+                return $"Off until every run is checked: {(rows.Count - checking).ToString("N0", CultureInfo.InvariantCulture)} of {rows.Count.ToString("N0", CultureInfo.InvariantCulture)}";
             }
 
-            int silent = _rows.Count(r => r.Publication == PublicationState.NotChecked);
+            int silent = rows.Count(r => r.Publication == PublicationState.NotChecked);
             return silent > 0 ? $"Off: Model Almanac did not answer for {Count(silent, "run")}." : null;
         }
     }
@@ -339,7 +343,7 @@
     /// <summary>"Check again" (5.5): the rows Model Almanac did not answer for are asked again, and only those.</summary>
     private async Task CheckAgainAsync()
     {
-        var silent = _rows.Where(r => r.Publication == PublicationState.NotChecked).ToList();
+        var silent = Scoped.Where(r => r.Publication == PublicationState.NotChecked).ToList();
         foreach (var row in silent)
         {
             row.Publication = PublicationState.Checking;
@@ -607,7 +611,7 @@
                             {
                                 <a href="almanac-publisher"> Pair in Publishing</a>
                             }
-                            else if (_rows.Any(r => r.Publication == PublicationState.NotChecked) && _rows.All(r => r.Publication != PublicationState.Checking))
+                            else if (Scoped.Any(r => r.Publication == PublicationState.NotChecked) && Scoped.All(r => r.Publication != PublicationState.Checking))
                             {
                                 <ActionButton Small="true" Icon="refresh" OnClick="CheckAgainAsync" TestId="library-check-again">Check again</ActionButton>
                             }

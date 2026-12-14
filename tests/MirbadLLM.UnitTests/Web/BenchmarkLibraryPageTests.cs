@@ -289,6 +289,29 @@ public sealed class BenchmarkLibraryPageTests : IDisposable
     }
 
     [Fact]
+    public async Task WithAModelInTheAddress_TheFilterWaitsOnlyForThatModelsRuns()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await _store.SaveBenchmarkAsync(Bench(Newer), ct);
+        await _store.SaveBenchmarkAsync(Bench(Older, Other), ct);
+        string silent = Key($"benchmark\ngemma\n{Older}");
+        using var portal = new FakeHttpMessageHandler
+        {
+            Handler = request => new HttpResponseMessage(request.RequestUri!.AbsolutePath.EndsWith(silent, StringComparison.Ordinal)
+                ? HttpStatusCode.ServiceUnavailable : HttpStatusCode.NotFound),
+        };
+        using var ctx = Context(ObjectLinks.ResultsLibrary("qwen"), credential: true, portal: portal);
+        var page = Render(ctx);
+
+        page.WaitForAssertion(() => Assert.Equal(2, portal.Requests.Count));
+        Assert.Empty(page.FindAll("[data-testid=library-publication-why]"));
+        Assert.False(Button(page, "Not published here · 1").HasAttribute("disabled"));
+
+        ctx.Services.GetRequiredService<NavigationManager>().NavigateTo(ObjectLinks.ResultsLibrary());
+        page.WaitForAssertion(() => Assert.Contains("did not answer for 1 run", page.Find("[data-testid=library-publication-why]").TextContent, StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task TheNewestTuningWinner_IsShownWithoutAChoice_AndTheSelectPicksAnother()
     {
         var ct = TestContext.Current.CancellationToken;
