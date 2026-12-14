@@ -60,6 +60,10 @@ public static class ObjectLinks
     /// <summary>The Evaluate Summary (changes.md 4.28).</summary>
     public const string EvaluateSummary = "evaluate";
 
+    /// <summary>Reviews opened on one trial (changes.md 5.17): the run (a scenario execution), the window and the trial.</summary>
+    public static string Review(Guid runId, int window, int repetition) =>
+        FormattableString.Invariant($"scenario-reviews?run={runId}&window={window}&repetition={repetition}");
+
     /// <summary>The saved runs of one model.</summary>
     public static string SavedRuns(string modelId) => $"benchmark-history/{Escape(modelId)}";
 
