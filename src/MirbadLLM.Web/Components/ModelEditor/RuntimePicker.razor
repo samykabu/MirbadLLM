@@ -50,7 +50,8 @@
     {
         // D-26: only what the node reports, vLLM included; a runtime it does not run is never pressed.
         var offered = All.Where(k => OffersC(Node, k)).ToList();
-        var elsewhere = All.Where(k => !offered.Contains(k)).ToList();
+        // A fleet of one has no other node to name ("vLLM on no node" for each runtime told nothing).
+        var elsewhere = Nodes.Count > 1 ? All.Where(k => !offered.Contains(k)).ToList() : [];
         <div class="c-field">
             <FieldHelp Label="Runtime" For="placement-runtime" ShowLabel="false" Help="@ModelFieldHelp.Runtime" />
             @if (ClearedFrom is { } cleared)

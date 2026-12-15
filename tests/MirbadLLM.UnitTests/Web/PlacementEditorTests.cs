@@ -124,9 +124,12 @@ public sealed class PlacementEditorTests
             var edit = ctx.Render<ModelEditor>(p => p.Add(x => x.Id, "m1"));
             var add = ctx.Render<ModelEditor>();
 
+            // Add model (option C) has no Where step on a fleet of one with nothing to choose: its Plan card names the node.
+            Assert.Equal("dgx", edit.Find("[data-testid=field-node-readonly]").TextContent.Trim());
+            Assert.Equal("dgx", add.Find("[data-testid=plan-node]").TextContent.Trim());
+            Assert.Empty(add.FindAll("[data-testid=wizard-step-where]"));
             foreach (var cut in new[] { edit, add })
             {
-                Assert.Equal("dgx", cut.Find("[data-testid=field-node-readonly]").TextContent.Trim());
                 Assert.Empty(cut.FindAll("[data-testid=placement-section]"));
                 Assert.Empty(cut.FindAll("[data-testid=move-button]"));
                 Assert.Empty(cut.FindAll("[data-testid=unplace-button]"));
@@ -134,7 +137,7 @@ public sealed class PlacementEditorTests
                 Assert.Empty(cut.FindAll("[data-testid=move-dialog]"));
             }
 
-            Assert.Contains("Folder already on the DGX", add.Markup, StringComparison.Ordinal);
+            Assert.Contains("Folder on dgx", add.Find("[data-testid=source-folder-tab]").TextContent, StringComparison.Ordinal);
         }
         finally
         {
@@ -181,7 +184,7 @@ public sealed class PlacementEditorTests
 
             var cut = ctx.Render<ModelEditor>();
 
-            Assert.Equal("dgx", cut.Find("[data-testid=field-node-readonly]").TextContent.Trim());
+            Assert.Equal("dgx", cut.Find("[data-testid=plan-node]").TextContent.Trim());
             Assert.Empty(cut.FindAll("[data-testid=placement-section]"));
         }
         finally
@@ -344,16 +347,16 @@ public sealed class PlacementEditorTests
         using var ctx = cluster.Context();
         var cut = Loaded(ctx.Render<ModelEditor>());
 
-        Assert.Contains("Choose the node under Placement first", cut.Find("[data-testid=field-source-folder]").TextContent, StringComparison.Ordinal);
+        Assert.Contains("Choose the node under Where first", cut.Find("[data-testid=field-source-folder]").TextContent, StringComparison.Ordinal);
         cut.Find("[data-testid=field-id]").Change("new-on-pc");
         cut.Find("[data-testid=field-served-name]").Change("New-On-Pc");
         cut.Find("[data-testid=field-model-path]").Change("pc-only-ckpt");
         cut.Find("form").Submit();
         cut.WaitForAssertion(() => Assert.Contains("More than one node exists", cut.Find("[data-testid=save-error]").TextContent, StringComparison.Ordinal), Wait);
 
-        cut.ChangeAt("[data-testid=field-node]", "pc-office");
+        cut.ClickAt("[data-testid=node-option-pc-office]");
         cut.WaitForAssertion(() => Assert.Contains("pc-only-ckpt", cut.Find("[data-testid=field-source-folder]").TextContent, StringComparison.Ordinal), Wait);
-        Assert.Contains("Folder already on pc-office", cut.Markup, StringComparison.Ordinal);
+        Assert.Contains("Folder on pc-office", cut.Find("[data-testid=source-folder-tab]").TextContent, StringComparison.Ordinal);
         cut.Find("form").Submit();
         cut.WaitForAssertion(() => Assert.Contains("Tick at least one GPU on pc-office", cut.Find("[data-testid=save-error]").TextContent, StringComparison.Ordinal), Wait);
 
@@ -374,7 +377,7 @@ public sealed class PlacementEditorTests
         using var ctx = cluster.Context();
         var cut = Loaded(ctx.Render<ModelEditor>());
 
-        cut.ChangeAt("[data-testid=field-node]", "pc-office");
+        cut.ClickAt("[data-testid=node-option-pc-office]");
         cut.ChangeAt($"[data-testid=placement-gpus-check-{Gpu0}]", true);
         cut.Find("[data-testid=field-id]").Change("refused");
         cut.Find("[data-testid=field-served-name]").Change("Refused");

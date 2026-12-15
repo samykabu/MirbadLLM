@@ -88,14 +88,19 @@ public sealed class ModelEditorMlxTests : IDisposable
 
         cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=placement-runtime-mlx]")), Wait);
         Assert.Empty(cut.FindAll("[data-testid=placement-runtime-llamacpp]")); // the Mac reports no llama.cpp here
-        Assert.True(cut.Find("[data-testid=placement-runtime-vllm]").HasAttribute("checked"));
-        Assert.Equal("mac-mini also runs MLX (native process).", Text(cut, "[data-testid=placement-runtime-hint]"));
-        Assert.Equal("vLLM or MLX", Text(cut, "[data-testid=wizard-step-where] .wizard-step-hint"));
+        Assert.Empty(cut.FindAll("[data-testid=placement-runtime-vllm]")); // nor vLLM (D-26)
+        Assert.Equal("An MLX checkpoint folder, as a native process.", Text(cut, "[data-testid=placement-runtime-mlx] span"));
+        Assert.Equal("A node offers only the runtimes it reports.", Text(cut, "[data-testid=placement-runtime-hint]"));
 
-        cut.ChangeAt("[data-testid=placement-runtime-mlx]", "mlx");
+        // B 21: no runtime the node does not run is pressed; Next waits for the choice and says so.
+        Assert.Equal("false", cut.Find("[data-testid=placement-runtime-mlx]").GetAttribute("aria-pressed"));
+        Assert.True(cut.Find("[data-testid=wizard-next]").HasAttribute("disabled"));
+        Assert.Equal("Choose a runtime for mac-mini.", Text(cut, "[data-testid=wizard-next-hint]"));
 
-        cut.WaitForAssertion(() => Assert.True(cut.Find("[data-testid=placement-runtime-mlx]").HasAttribute("checked")), Wait);
-        Assert.Equal("mlx_lm.server serves an MLX checkpoint folder, as a native process on mac-mini.", Text(cut, "[data-testid=placement-runtime-hint]"));
+        cut.ClickAt("[data-testid=placement-runtime-mlx]");
+
+        cut.WaitForAssertion(() => Assert.Equal("true", cut.Find("[data-testid=placement-runtime-mlx]").GetAttribute("aria-pressed")), Wait);
+        Assert.False(cut.Find("[data-testid=wizard-next]").HasAttribute("disabled"));
         Assert.NotNull(cut.Find("[data-testid=mlx-section]"));
         Assert.Empty(cut.FindAll("[data-testid=field-max-model-len]")); // the vLLM sections are gone
         Assert.Empty(cut.FindAll("[data-testid=field-cuda-graph-mode]"));
@@ -111,7 +116,7 @@ public sealed class ModelEditorMlxTests : IDisposable
         cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=placement-runtime-llamacpp]")), Wait);
         Assert.Empty(cut.FindAll("[data-testid=placement-runtime-mlx]"));
         Assert.DoesNotContain("MLX", cut.Find("[data-testid=placement-runtime]").TextContent, StringComparison.Ordinal);
-        Assert.Equal("mac-mini also runs llama.cpp (native process).", Text(cut, "[data-testid=placement-runtime-hint]"));
+        Assert.Equal("One GGUF file, as a native process.", Text(cut, "[data-testid=placement-runtime-llamacpp] span"));
     }
 
     [Fact]
@@ -131,15 +136,15 @@ public sealed class ModelEditorMlxTests : IDisposable
     // ================================================================ the wizard
 
     [Fact]
-    public void Wizard_ForMlx_IsWhereCheckpointIdentityMlxSettingsReview_WithoutTuning_AndTheCheckpointNeedsTheFolder()
+    public void Wizard_ForMlx_HasTheSixSteps_AndTheCheckpointNeedsTheFolder()
     {
         using var ctx = Context(new FakeModelRegistry(), MacMini());
         var cut = NewMlx(ctx);
 
-        Assert.Equal(["where", "checkpoint", "identity", "memory", "review"], Steps(cut));
-        Assert.Empty(cut.FindAll("[data-testid=wizard-step-tuning]"));
-        Assert.Equal("MLX settings", Text(cut, "[data-testid=wizard-step-memory] .wizard-step-label"));
-        Assert.Equal("Context, cache, budget", Text(cut, "[data-testid=wizard-step-memory] .wizard-step-hint"));
+        // Option C (changes.md 3, new 12): the same six steps for every runtime; MLX tuning is the fifth.
+        Assert.Equal(["where", "checkpoint", "identity", "memory", "tuning", "review"], Steps(cut));
+        Assert.Equal("Memory and context", Text(cut, "[data-testid=wizard-step-memory] b"));
+        Assert.Equal("tuning, server", Text(cut, "[data-testid=wizard-step-tuning] span"));
 
         cut.ClickAt("[data-testid=wizard-next]");
         cut.WaitForAssertion(() => Assert.Equal("step", cut.Find("[data-testid=wizard-step-checkpoint]").GetAttribute("aria-current")), Wait);
@@ -158,18 +163,21 @@ public sealed class ModelEditorMlxTests : IDisposable
         Assert.Equal("qwen3-0-6b-4bit", cut.Find("[data-testid=field-id]").GetAttribute("value"));
         cut.ClickAt("[data-testid=wizard-next]");
         cut.WaitForAssertion(() => Assert.Equal("step", cut.Find("[data-testid=wizard-step-memory]").GetAttribute("aria-current")), Wait);
-        Assert.Equal("Next: Review", cut.Find("[data-testid=wizard-next]").TextContent.Trim());
+        Assert.Equal("Next: Tuning", Squash(cut.Find("[data-testid=wizard-next]").TextContent));
+        cut.ClickAt("[data-testid=wizard-next]");
+        cut.WaitForAssertion(() => Assert.Equal("step", cut.Find("[data-testid=wizard-step-tuning]").GetAttribute("aria-current")), Wait);
+        Assert.Equal("Next: Review", Squash(cut.Find("[data-testid=wizard-next]").TextContent));
         cut.ClickAt("[data-testid=wizard-next]");
 
         cut.WaitForAssertion(() => Assert.Equal("step", cut.Find("[data-testid=wizard-step-review]").GetAttribute("aria-current")), Wait);
         string review = Squash(cut.Find("[data-testid=wizard-review]").TextContent);
         Assert.Contains("mac-mini · MLX", review, StringComparison.Ordinal);
-        Assert.Contains("8,192 tokens per request × 4", review, StringComparison.Ordinal);
-        Assert.DoesNotContain("Tuning", review, StringComparison.Ordinal);
+        Assert.Contains("8,192 tok per request × 4", review, StringComparison.Ordinal);
+        Assert.Contains("MLX settings as set", review, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void Wizard_ForSglang_HasNoTuningStep_NamesItsRuntime_AndSuggestsTheNodesImages()
+    public void Wizard_ForSglang_NamesWhatItLoads_AndSuggestsTheNodesImages()
     {
         var node = MacMini() with
         {
@@ -179,13 +187,12 @@ public sealed class ModelEditorMlxTests : IDisposable
         using var ctx = Context(new FakeModelRegistry(), node);
         var cut = Rendered(ctx.Render<ModelEditor>(p => Quiet(p)));
         cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=placement-runtime-sglang]")), Wait);
-        Assert.Equal("mac-mini also runs SGLang.", Text(cut, "[data-testid=placement-runtime-hint]"));
-        Assert.Equal("vLLM or SGLang", Text(cut, "[data-testid=wizard-step-where] .wizard-step-hint"));
+        Assert.Equal("A checkpoint folder, in a Linux container.", Text(cut, "[data-testid=placement-runtime-sglang] span"));
 
-        cut.ChangeAt("[data-testid=placement-runtime-sglang]", "sglang");
+        cut.ClickAt("[data-testid=placement-runtime-sglang]");
 
-        cut.WaitForAssertion(() => Assert.Equal(["where", "checkpoint", "identity", "memory", "review"], Steps(cut)), Wait);
-        Assert.Equal("Container settings", Text(cut, "[data-testid=wizard-step-memory] .wizard-step-label"));
+        cut.WaitForAssertion(() => Assert.Equal(["where", "checkpoint", "identity", "memory", "tuning", "review"], Steps(cut)), Wait);
+        Assert.Equal("environment, image", Text(cut, "[data-testid=wizard-step-tuning] span"));
         Assert.Contains("--mem-fraction-static", Text(cut, "[data-testid=field-container-budget-hint]"), StringComparison.Ordinal);
         Assert.Equal(["lmsysorg/sglang:1"], cut.FindAll("[data-testid=field-image-suggestions] option").Select(o => o.GetAttribute("value")));
     }
@@ -200,9 +207,9 @@ public sealed class ModelEditorMlxTests : IDisposable
         var cut = Rendered(ctx.Render<ModelEditor>(p => Quiet(p)));
         cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=placement-runtime-nim]")), Wait);
 
-        cut.ChangeAt("[data-testid=placement-runtime-nim]", "nim");
+        cut.ClickAt("[data-testid=placement-runtime-nim]");
 
-        cut.WaitForAssertion(() => Assert.Equal(["where", "identity", "memory", "review"], Steps(cut)), Wait);
+        cut.WaitForAssertion(() => Assert.Equal(["where", "identity", "memory", "tuning", "review"], Steps(cut)), Wait);
         cut.Find("[data-testid=field-id]").Change("llama-nim");
         cut.Find("[data-testid=field-served-name]").Change("meta/llama");
         cut.Find("[data-testid=field-image]").Change("nvcr.io/nim/a:1");
@@ -235,10 +242,10 @@ public sealed class ModelEditorMlxTests : IDisposable
         var inspection = new ModelFolderInspector(Options.Create(new ModelStorageOptions { ModelsLocalPath = _root })).Inspect(Folder)!;
         Assert.True(inspection.KvBytesPerToken > 0);
         var expected = MlxArgsBuilder.Estimate(new MlxSettings { ModelFolder = Folder }, inspection);
-        cut.WaitForAssertion(() => Assert.Equal(UiFormat.GiB(expected.BudgetGiB), Text(cut, "[data-testid=mlx-estimate-budget]")), Wait);
-        Assert.Equal(UiFormat.GiB(expected.KvGiB), Text(cut, "[data-testid=mlx-estimate-kv]"));
-        Assert.Equal(UiFormat.GiB(0.5), Text(cut, "[data-testid=mlx-estimate-prompt-cache]"));
-        Assert.Equal(UiFormat.GiB(MlxArgsBuilder.RuntimeOverheadGiB), Text(cut, "[data-testid=mlx-estimate-overhead]"));
+        cut.WaitForAssertion(() => Assert.Equal(UiFormat.Decimal1(expected.BudgetGiB), Text(cut, "[data-testid=mlx-estimate-budget]")), Wait);
+        Assert.Equal(UiFormat.Decimal1(expected.KvGiB), Text(cut, "[data-testid=mlx-estimate-kv]"));
+        Assert.Equal(UiFormat.Decimal1(0.5), Text(cut, "[data-testid=mlx-estimate-prompt-cache]"));
+        Assert.Equal(UiFormat.Decimal1(MlxArgsBuilder.RuntimeOverheadGiB), Text(cut, "[data-testid=mlx-estimate-overhead]"));
         Assert.Equal(MlxEditing.Formula(expected), Text(cut, "[data-testid=mlx-estimate-formula]"));
         Assert.Matches(@"^1\.10 × \(\d+\.\d weights \+ \d+\.\d KV\) \+ 0\.5 prompt cache \+ 0\.5 overhead = \d+\.\d GiB$", Text(cut, "[data-testid=mlx-estimate-formula]"));
         Assert.Equal(Budget(expected.BudgetGiB), cut.Find("[data-testid=field-memory-budget]").GetAttribute("value"));
@@ -247,7 +254,7 @@ public sealed class ModelEditorMlxTests : IDisposable
         cut.ChangeAt("[data-testid=mlx-parallel]", "8");
         var doubled = MlxArgsBuilder.Estimate(new MlxSettings { ModelFolder = Folder, Parallel = 8 }, inspection);
         Assert.Equal(2 * expected.KvGiB, doubled.KvGiB, 9);
-        cut.WaitForAssertion(() => Assert.Equal(UiFormat.GiB(doubled.KvGiB), Text(cut, "[data-testid=mlx-estimate-kv]")), Wait);
+        cut.WaitForAssertion(() => Assert.Equal(UiFormat.Decimal1(doubled.KvGiB), Text(cut, "[data-testid=mlx-estimate-kv]")), Wait);
         Assert.Equal(Budget(doubled.BudgetGiB), cut.Find("[data-testid=field-memory-budget]").GetAttribute("value"));
 
         // A typed budget stays; "Use estimate" puts the estimate back.
@@ -261,7 +268,7 @@ public sealed class ModelEditorMlxTests : IDisposable
         cut.ChangeAt("[data-testid=mlx-kv-bits]", "4");
         cut.WaitForAssertion(() => Assert.Contains("one request at a time", Text(cut, "[data-testid=mlx-kv-bits-hint]"), StringComparison.Ordinal), Wait);
         var quantized = MlxArgsBuilder.Estimate(new MlxSettings { ModelFolder = Folder, Parallel = 8, KvBits = 4 }, inspection);
-        Assert.Equal(UiFormat.GiB(quantized.KvGiB), Text(cut, "[data-testid=mlx-estimate-kv]"));
+        Assert.Equal(UiFormat.Decimal1(quantized.KvGiB), Text(cut, "[data-testid=mlx-estimate-kv]"));
 
         // Trust remote code warns what it does.
         Assert.Empty(cut.FindAll("[data-testid=mlx-trust-remote-code-warning]"));
@@ -519,7 +526,7 @@ public sealed class ModelEditorMlxTests : IDisposable
     {
         var cut = Rendered(ctx.Render<ModelEditor>(p => Quiet(p)));
         cut.WaitForElement("[data-testid=placement-runtime-mlx]", Wait);
-        cut.ChangeAt("[data-testid=placement-runtime-mlx]", "mlx");
+        cut.ClickAt("[data-testid=placement-runtime-mlx]");
         cut.WaitForElement("[data-testid=mlx-section]", Wait);
         return cut;
     }
@@ -534,7 +541,7 @@ public sealed class ModelEditorMlxTests : IDisposable
         p.Add(x => x.LiveRefreshInterval, TimeSpan.FromHours(1));
 
     private static List<string> Steps(IRenderedComponent<ModelEditor> cut) =>
-        [.. cut.FindAll("[data-testid=wizard-steps] .wizard-step-btn").Select(b => b.GetAttribute("data-testid")!["wizard-step-".Length..])];
+        [.. cut.FindAll("[data-testid=wizard-steps] button").Select(b => b.GetAttribute("data-testid")!["wizard-step-".Length..])];
 
     private static string Text(IRenderedComponent<ModelEditor> cut, string selector) => Squash(cut.Find(selector).TextContent);
 

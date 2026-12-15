@@ -1076,7 +1076,7 @@ else
         {
             bool over = _model.MemoryBudgetGiB > FreeAfterReserve;
             string free = $"{UiFormat.GiB(Math.Max(0, FreeAfterReserve))} is free after the {UiFormat.GiB(_reserveGiB)} reserve";
-            <div class="c-fitcheck @(over || BudgetTooSmall ? "c-bad" : "c-ok")" data-testid="plan-fit">
+            <div class="c-fitcheck @(over || BudgetTooSmall ? "c-bad" : "c-ok")" data-testid="plan-fit" data-fits="@(over ? "false" : BudgetTooSmall ? "too-small" : "true")">
                 <Icon Name="@(over || BudgetTooSmall ? "state-failed" : "state-ready")" />
                 @if (over)
                 {

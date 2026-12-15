@@ -86,6 +86,7 @@ public sealed class ModelEditorTests : IDisposable
         var recipe = new MirbadLLM.Orchestration.Benchmarking.DeploymentRecipe(1, "Gemma", "org/model", new string('b',40),
             RuntimeKind.Vllm, digest, null, 8192, 8, null, "auto", true, null, null, null, null);
         var json = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(recipe, MirbadLLM.Orchestration.Benchmarking.BenchmarkStore.JsonOptions);
+        cut.Find("[data-testid=source-recipe-tab]").Click(); // the recipe is a checkpoint source of its own (changes.md 3, B 23)
         cut.FindComponent<Microsoft.AspNetCore.Components.Forms.InputFile>().UploadFiles(InputFileContent.CreateFromBinary(json,"recipe.json"));
         cut.WaitForElement("[data-testid=apply-recipe]",Wait).Click();
         cut.WaitForAssertion(() => Assert.Contains("Recipe loaded",cut.Markup),Wait);
@@ -150,7 +151,7 @@ public sealed class ModelEditorTests : IDisposable
         cut.Find("[data-testid=field-served-name]").Change("M");
         cut.Find("[data-testid=wizard-next]").Click();
         Assert.Equal("step", cut.Find("[data-testid=wizard-step-identity]").GetAttribute("aria-current"));
-        Assert.Contains("Fix the fields", cut.Find("[data-testid=wizard-next-hint]").TextContent, StringComparison.Ordinal);
+        Assert.Contains("Fix the field marked in red", cut.Find("[data-testid=wizard-next-hint]").TextContent, StringComparison.Ordinal);
         Assert.Contains("lowercase", cut.Markup, StringComparison.Ordinal);
 
         cut.Find("[data-testid=field-id]").Change("m");
@@ -282,7 +283,7 @@ public sealed class ModelEditorTests : IDisposable
         var cut = ctx.Render<ModelEditor>();
 
         Assert.Equal("Add model", cut.Find("[data-testid=page-title]").TextContent);
-        Assert.Equal("models", cut.Find(".page-header-back").GetAttribute("href"));
+        Assert.Equal("models", cut.Find("[data-testid=wizard-cancel]").GetAttribute("href")); // option C: Cancel, back to Models
         Assert.Empty(cut.FindAll("[data-testid=model-header]"));
         Assert.Empty(cut.FindAll("[data-testid=danger-zone]"));
     }
@@ -397,12 +398,15 @@ public sealed class ModelEditorTests : IDisposable
 
         var cut = ctx.Render<ModelEditor>();
 
+        // Option C: the Plan card says so (changes.md 3, B 22) and shows the verdict once there is a checkpoint.
         Assert.Empty(cut.FindAll("[data-testid=memory-budget-warning]"));
-        Assert.Empty(cut.FindAll(".budget-check--ok"));
+        Assert.Empty(cut.FindAll("[data-testid=plan-fit]"));
+        Assert.StartsWith("No fit check yet.", cut.Find("[data-testid=plan-fit-none]").TextContent.Trim(), StringComparison.Ordinal);
 
         cut.Find("[data-testid=field-model-path]").Change("checkpoints/some-model");
 
-        Assert.NotEmpty(cut.FindAll(".budget-check--ok"));
+        Assert.Empty(cut.FindAll("[data-testid=plan-fit-none]"));
+        Assert.Equal("true", cut.Find("[data-testid=plan-fit]").GetAttribute("data-fits"));
     }
 
     [Fact]
@@ -451,7 +455,7 @@ public sealed class ModelEditorTests : IDisposable
         using var ctx = MakeContext(registry);
 
         var cut = ctx.Render<ModelEditor>();
-        cut.Find("[data-testid=source-download-tab] input").Change(true);
+        cut.Find("[data-testid=source-download-tab]").Click();
 
         var controls = cut.FindAll("input:not([type=hidden]), select, textarea");
         Assert.NotEmpty(controls);
@@ -492,7 +496,7 @@ public sealed class ModelEditorTests : IDisposable
         Assert.Equal("test-folder", ((IHtmlInputElement)cut.Find("[data-testid=field-served-name]")).Value);
         Assert.Equal("qwen3_coder", ((IHtmlSelectElement)cut.Find("[data-testid=field-tool-call-parser]")).Value);
         Assert.Equal("qwen3", ((IHtmlSelectElement)cut.Find("[data-testid=field-reasoning-parser]")).Value);
-        Assert.Contains("Detected:", cut.Find("[data-testid=folder-inspection]").TextContent);
+        Assert.Contains("Read from the folder: Qwen3ForCausalLM", cut.Find("[data-testid=folder-inspection]").TextContent);
     }
 
     [Fact]
@@ -539,7 +543,7 @@ public sealed class ModelEditorTests : IDisposable
         using var ctx = MakeContext(registry, repoInspector: repoInspector);
 
         var cut = ctx.Render<ModelEditor>();
-        cut.Find("[data-testid=source-download-tab] input").Change(true);
+        cut.Find("[data-testid=source-download-tab]").Click();
         cut.Find("[data-testid=field-repo-id]").Change("orcarouter/Qwen3.8-Flash-Next-Uncensored-GGUF");
         cut.Find("[data-testid=inspect-repo-button]").Click();
 
@@ -565,7 +569,7 @@ public sealed class ModelEditorTests : IDisposable
         using var ctx = MakeContext(registry, downloader: downloader);
 
         var cut = ctx.Render<ModelEditor>();
-        cut.Find("[data-testid=source-download-tab] input").Change(true);
+        cut.Find("[data-testid=source-download-tab]").Click();
         cut.Find("[data-testid=field-repo-id]").Change("orcarouter/Qwen3.8-Flash-Next-Uncensored-GGUF");
         cut.Find("[data-testid=start-download-button]").Click();
 
@@ -610,12 +614,12 @@ public sealed class ModelEditorTests : IDisposable
         using var ctx = MakeContext(registry);
         var cut = ctx.Render<ModelEditor>();
 
-        Assert.Equal("field-id-error", cut.Find("[data-testid=field-id]").GetAttribute("aria-describedby"));
+        Assert.Equal("field-id-hint field-id-error", cut.Find("[data-testid=field-id]").GetAttribute("aria-describedby"));
         Assert.Equal("field-served-name-error", cut.Find("[data-testid=field-served-name]").GetAttribute("aria-describedby"));
         Assert.Equal("field-model-path-error", cut.Find("[data-testid=field-model-path]").GetAttribute("aria-describedby"));
         Assert.Equal("field-memory-budget-error memory-budget-hint", cut.Find("[data-testid=field-memory-budget]").GetAttribute("aria-describedby"));
-        Assert.Equal("field-max-model-len-error", cut.Find("[data-testid=field-max-model-len]").GetAttribute("aria-describedby"));
-        Assert.Equal("field-max-num-seqs-error", cut.Find("[data-testid=field-max-num-seqs]").GetAttribute("aria-describedby"));
+        Assert.Equal("field-max-model-len-hint field-max-model-len-error", cut.Find("[data-testid=field-max-model-len]").GetAttribute("aria-describedby"));
+        Assert.Equal("field-max-num-seqs-hint field-max-num-seqs-error", cut.Find("[data-testid=field-max-num-seqs]").GetAttribute("aria-describedby"));
         Assert.StartsWith("field-kv-cache-dtype-error", cut.Find("[data-testid=field-kv-cache-dtype]").GetAttribute("aria-describedby"), StringComparison.Ordinal);
         foreach (string id in new[] { "field-id-error", "field-served-name-error", "field-model-path-error", "field-memory-budget-error", "memory-budget-hint" })
         {
@@ -643,11 +647,11 @@ public sealed class ModelEditorTests : IDisposable
         foreach (string tag in new[] { "chat", "reasoning", "tool-calling" })
         {
             var toggle = cut.Find($"[data-testid=tag-toggle-{tag}]");
-            Assert.Equal("true", toggle.GetAttribute("aria-pressed"));
+            Assert.Equal("true", toggle.GetAttribute("aria-checked")); // option C draws each tag as a switch
             Assert.Contains("suggested", toggle.TextContent, StringComparison.Ordinal);
         }
 
-        Assert.Equal("false", cut.Find("[data-testid=tag-toggle-vision]").GetAttribute("aria-pressed"));
+        Assert.Equal("false", cut.Find("[data-testid=tag-toggle-vision]").GetAttribute("aria-checked"));
 
         cut.Find("[data-testid=field-id]").Change("new-model");
         cut.Find("form").Submit();
@@ -701,7 +705,7 @@ public sealed class ModelEditorTests : IDisposable
 
         Assert.NotNull(cut.Find("[data-testid=no-source-hint]"));
 
-        cut.Find("[data-testid=source-download-tab] input").Change(true);
+        cut.Find("[data-testid=source-download-tab]").Click();
         cut.Find("[data-testid=field-repo-id]").Change("ornith-ai/Ornith-1.5-9B");
         cut.Find("[data-testid=field-revision]").Change("main");
         cut.Find("[data-testid=start-download-button]").Click();
@@ -745,7 +749,7 @@ public sealed class ModelEditorTests : IDisposable
         ctx.Services.AddSingleton<ITokenStore>(tokens);
         var cut = ctx.Render<ModelEditor>();
 
-        cut.Find("[data-testid=source-download-tab] input").Change(true);
+        cut.Find("[data-testid=source-download-tab]").Click();
         Assert.Contains("hf-personal (…6789)", cut.Find("[data-testid=field-token]").TextContent, StringComparison.Ordinal);
         cut.Find("[data-testid=field-repo-id]").Change("meta-llama/Llama-3.1-8B-Instruct");
         cut.Find("[data-testid=field-token]").Change(saved.Id);
