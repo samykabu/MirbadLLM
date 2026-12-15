@@ -241,6 +241,69 @@ public sealed class ModelEditorNewCTests : IDisposable
     }
 
     [Fact]
+    public async Task AnAddTheRegistryCannotWrite_IsSaidInReviewInPlainWords_WithoutTheExceptionText()
+    {
+        // XC-05: a failure no step holds names no step and carries no exception text.
+        var registry = new FakeModelRegistry { WriteFailure = new IOException(@"Access to the path 'C:\data\models.json' is denied.") };
+        using var ctx = Context(registry);
+        var cut = ctx.Render<ModelEditor>();
+        FillTheDraft(cut);
+        NextUntil(cut, "review");
+
+        await cut.InvokeAsync(() => cut.Find("form").SubmitAsync());
+
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=wizard-refused]")), Wait);
+        Assert.Equal("The new model could not be written just now. Try again; if it keeps failing, the controller's log says why.", Text(cut, "save-error"));
+        Assert.Empty(cut.FindAll("[data-testid=save-error-go]"));
+        Assert.DoesNotContain("models.json", cut.Markup, StringComparison.Ordinal);
+        Assert.Equal("review", Current(cut));
+    }
+
+    [Fact]
+    public void AnEmptyId_HoldsNameAndTags_AndAClearedIdShowsTheOldEditorsMessage()
+    {
+        // cov 60: as in the old editor, an empty id holds the step with the step's own words, and a cleared id shows the
+        // framework's text of its [Required] (it has no message of its own, before and after the rebuild).
+        using var ctx = Context(new FakeModelRegistry());
+        var cut = ctx.Render<ModelEditor>();
+        cut.Find("[data-testid=field-model-path]").Change("checkpoints/m1");
+        cut.ClickAt("[data-testid=wizard-next]");
+        cut.Find("[data-testid=field-served-name]").Change("M1");
+
+        Assert.Equal("Fill in the id and the served name.", Text(cut, "wizard-next-hint"));
+        Assert.True(cut.Find("[data-testid=wizard-next]").HasAttribute("disabled"));
+
+        cut.Find("[data-testid=field-id]").Change("m1");
+        cut.Find("[data-testid=field-id]").Change("");
+
+        Assert.Equal("identity", Current(cut));
+        Assert.Equal("The Id field is required.", cut.Find("#field-id-error").TextContent.Trim());
+    }
+
+    [Fact]
+    public void AFolderReadFromTheNode_PutsTheSuggestedBudgetAndItsFormulaUnderMemoryBudget()
+    {
+        // cov 33: the suggestion exists only once a folder was read, so only Add model has it (Settings never had it).
+        string folder = Path.Combine(_root, "qwen-small");
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, "config.json"), """
+            { "architectures": ["Qwen3ForCausalLM"], "dtype": "bfloat16", "max_position_embeddings": 32768, "num_hidden_layers": 4,
+              "num_attention_heads": 8, "num_key_value_heads": 8, "head_dim": 64 }
+            """);
+        File.WriteAllBytes(Path.Combine(folder, "model.safetensors"), new byte[1024]);
+        using var ctx = Context(new FakeModelRegistry());
+        var cut = ctx.Render<ModelEditor>();
+
+        cut.Find("[data-testid=field-source-folder]").Change("qwen-small");
+
+        string hint = Text(cut, "memory-budget-hint");
+        Assert.Contains("Suggested: ", hint, StringComparison.Ordinal);
+        Assert.Contains("GiB weights + ", hint, StringComparison.Ordinal);
+        Assert.Contains("GiB runtime overhead + ", hint, StringComparison.Ordinal);
+        Assert.Contains("GiB KV cache (32,768 tokens @ fp8", hint, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void OpenedFromANode_ThatNodeIsChosen_AndTheWizardSaysSo()
     {
         var nodes = new ListOnlyNodeRegistry(ListOnlyNodeRegistry.Node("dgx") with { Approved = true }, ListOnlyNodeRegistry.Node("pc") with { Approved = true });

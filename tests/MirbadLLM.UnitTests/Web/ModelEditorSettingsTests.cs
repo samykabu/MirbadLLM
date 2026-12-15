@@ -256,6 +256,147 @@ public sealed class ModelEditorSettingsTests : IDisposable
         Assert.DoesNotContain(ModelEditor.AppliesNow(chat, before), c => c.Label == "Dimensions");
     }
 
+    private static string Words(IRenderedComponent<ModelEditor> cut, string testIdOrSelector) =>
+        System.Text.RegularExpressions.Regex.Replace(
+            cut.Find(testIdOrSelector.StartsWith('#') ? testIdOrSelector : $"[data-testid={testIdOrSelector}]").TextContent, @"\s+", " ").Trim();
+
+    private static ModelDefinition ContainerModel(RuntimeKind runtime, string image) => Model with
+    {
+        Runtime = runtime, ToolCallParser = null, ReasoningParser = null,
+        Container = new ContainerRuntimeSettings { Image = image },
+    };
+
+    [Fact]
+    public void AFieldThatDoesNotApply_IsOffWithItsReason_AndOnWhenItApplies()
+    {
+        // cov 255, 256 (new 7): vLLM's Mamba cache mode without a hybrid checkpoint, Image digest on the node's default image.
+        using var plain = Context(new FakeModelRegistry([Model]));
+        var cut = plain.Render<ModelEditor>(p => p.Add(x => x.Id, "m1"));
+
+        Assert.Equal("Off: only a hybrid (Mamba) checkpoint uses it.", Words(cut, "field-mamba-cache-mode-why"));
+        Assert.Empty(cut.FindAll("[data-testid=field-mamba-cache-mode]"));
+        Assert.Equal("Off: only an image picked above takes a digest; the node's default image needs none.", Words(cut, "field-image-digest-why"));
+        Assert.Empty(cut.FindAll("[data-testid=field-image-digest]"));
+
+        using var set = Context(new FakeModelRegistry([Model with { MambaCacheMode = "align", Image = "repo/vllm:a" }]));
+        var on = set.Render<ModelEditor>(p => p.Add(x => x.Id, "m1"));
+
+        Assert.Equal("align", on.Find("[data-testid=field-mamba-cache-mode]").GetAttribute("value"));
+        Assert.Empty(on.FindAll("[data-testid=field-mamba-cache-mode-why]"));
+        Assert.NotNull(on.Find("[data-testid=field-image-digest]"));
+        Assert.Empty(on.FindAll("[data-testid=field-image-digest-why]"));
+    }
+
+    [Fact]
+    public void ANimModel_HasNoCheckpointFields_AndItsSourceCardSaysWhy()
+    {
+        using var ctx = Context(new FakeModelRegistry([ContainerModel(RuntimeKind.Nim, "nvcr.io/nim/meta/llama-3.1-8b-instruct:1.0")]));
+        var cut = ctx.Render<ModelEditor>(p => p.Add(x => x.Id, "m1"));
+
+        Assert.Equal("A NIM image downloads its own model, so this model has no checkpoint folder and no download source.", Words(cut, "settings-source-nim"));
+        Assert.Empty(cut.FindAll("[data-testid=field-model-path]"));
+        Assert.Empty(cut.FindAll("[data-testid=field-source-repo]"));
+    }
+
+    [Fact]
+    public async Task TensorFoldDspark_HasNoDraftModelPath_SaysWhy_AndSavesNone()
+    {
+        // cov 258: the algorithms are dflash2 and dspark; dspark uses the drafter inside the checkpoint.
+        var model = ContainerModel(RuntimeKind.TensorFold, "ghcr.io/x/tensorfold:1") with
+        {
+            Speculative = new SpeculativeDecoding("dflash2", 0) { DraftModel = "/models/tf-draft" },
+        };
+        var registry = new FakeModelRegistry([model]);
+        using var ctx = Context(registry);
+        var cut = ctx.Render<ModelEditor>(p => p.Add(x => x.Id, "m1"));
+
+        Assert.Equal(["Choose an algorithm", "dflash2", "dspark"],
+            cut.FindAll("[data-testid=field-speculative-method] option").Select(o => o.TextContent.Trim()));
+        Assert.Equal("/models/tf-draft", cut.Find("[data-testid=field-speculative-draft-model]").GetAttribute("value"));
+        Assert.Empty(cut.FindAll("[data-testid=field-speculative-draft-model-why]"));
+
+        cut.Find("[data-testid=field-speculative-method]").Change("dspark");
+
+        Assert.Empty(cut.FindAll("[data-testid=field-speculative-draft-model]"));
+        Assert.Equal("dspark uses the drafter inside the checkpoint: no draft model path.", Words(cut, "field-speculative-draft-model-why"));
+
+        cut.Find("form").Submit();
+        var ct = Xunit.TestContext.Current.CancellationToken;
+        cut.WaitForAssertion(() => Assert.Equal("dspark", registry.GetAsync("m1", ct).GetAwaiter().GetResult()!.Speculative?.Method), Wait);
+        Assert.Null((await registry.GetAsync("m1", ct))!.Speculative!.DraftModel);
+    }
+
+    [Fact]
+    public void Sglang_OffersItsFiveAlgorithms_AndItsMemoryHintNamesTheFlagItReads()
+    {
+        // cov 259; missed 19: the product's SGLang sample is --mem-fraction-static, the one flag its hint and help name.
+        // --context-length and --max-running-requests (the design's sample) are neither read nor checked by the product.
+        var model = ContainerModel(RuntimeKind.Sglang, "lmsysorg/sglang:v1") with { Speculative = new SpeculativeDecoding("EAGLE3", 3) };
+        using var ctx = Context(new FakeModelRegistry([model]));
+        var cut = ctx.Render<ModelEditor>(p => p.Add(x => x.Id, "m1"));
+
+        Assert.Equal(["Choose an algorithm", "DFLASH", "EAGLE", "EAGLE3", "STANDALONE", "NGRAM"],
+            cut.FindAll("[data-testid=field-speculative-method] option").Select(o => o.TextContent.Trim()));
+        Assert.EndsWith("To limit it, set --mem-fraction-static in Extra args.", Words(cut, "field-container-budget-hint"), StringComparison.Ordinal);
+        Assert.Contains("--mem-fraction-static 0.8", Words(cut, "info-panel-field-extra-args"), StringComparison.Ordinal);
+        Assert.DoesNotContain("--context-length", cut.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("--max-running-requests", cut.Markup, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Limits_AreStatedOnTheirField_TheTagCountLineAndTheRangeMessages()
+    {
+        // missed 4: the tag limits in the count line under Tags, the budget and idle-stop ranges in their fields' messages.
+        var registry = new FakeModelRegistry([Model]);
+        using var ctx = Context(registry);
+        var cut = ctx.Render<ModelEditor>(p => p.Add(x => x.Id, "m1"));
+
+        Assert.StartsWith("0 of 12, up to 24 characters each.", Words(cut, "tags-hint"), StringComparison.Ordinal);
+
+        cut.Find("[data-testid=field-memory-budget]").Change("2000");
+        cut.Find("[data-testid=field-idle-stop-minutes]").Change("0");
+        cut.Find("form").Submit();
+
+        Assert.Equal("Memory budget is between 0.1 and 1000 GiB.", Words(cut, "#field-memory-budget-error"));
+        Assert.Equal("Enter 1 or more minutes, or leave it blank to never stop the model for being idle.", Words(cut, "#field-idle-stop-minutes-error"));
+    }
+
+    [Fact]
+    public void ASaveTheRegistryCannotWrite_SaysSoInPlainWords_WithoutTheExceptionText()
+    {
+        // XC-05: a failure no field holds (a full disk, a locked file) is said plainly in the save bar.
+        var registry = new FakeModelRegistry([Model]) { WriteFailure = new IOException(@"Access to the path 'C:\data\models.json' is denied.") };
+        using var ctx = Context(registry);
+        var cut = ctx.Render<ModelEditor>(p => p.Add(x => x.Id, "m1"));
+
+        cut.Find("[data-testid=field-served-name]").Change("M2");
+        cut.Find("form").Submit();
+
+        cut.WaitForAssertion(() => Assert.Equal("refused", cut.Find("[data-testid=settings-savebar]").GetAttribute("data-state")), Wait);
+        Assert.Equal("Not saved: the settings of m1 could not be written just now. Try again; if it keeps failing, the controller's log says why.",
+            Words(cut, "save-error"));
+        Assert.DoesNotContain("models.json", cut.Markup, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ARestartThatThrows_IsSaidInTheApplyDialogInPlainWords_WithoutTheExceptionText()
+    {
+        // XC-05 on Settings' one start: the Apply dialog's Restart now.
+        var runtime = Running();
+        using var ctx = Context(new FakeModelRegistry([Model]), runtime);
+        var cut = ctx.Render<ModelEditor>(p => p.Add(x => x.Id, "m1"));
+        cut.Find("[data-testid=field-cuda-graph-mode]").Change("PIECEWISE");
+        cut.Find("form").Submit();
+        cut.WaitForAssertion(() => Assert.Equal("true", cut.Find("[data-testid=apply-dialog]").GetAttribute("data-open")), Wait);
+
+        runtime.Failure = new HttpRequestException("Connection refused (10.1.2.3:7070) at System.Net.Sockets.Socket");
+        cut.Find("[data-testid=apply-dialog-confirm]").Click();
+
+        cut.WaitForAssertion(() => Assert.StartsWith("Couldn't restart M1: its node did not answer.", Words(cut, "apply-error"), StringComparison.Ordinal), Wait);
+        Assert.DoesNotContain("10.1.2.3", cut.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("System.Net", cut.Markup, StringComparison.Ordinal);
+    }
+
     /// <summary>A registry whose reads wait for the test, to see the page before the model is read.</summary>
     private sealed class GatedRegistry(IModelRegistry inner, Task gate) : IModelRegistry
     {

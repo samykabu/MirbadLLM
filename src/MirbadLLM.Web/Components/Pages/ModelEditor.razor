@@ -3029,6 +3029,14 @@ else
             _saveErrorDetails = [.. message.Details];
             return;
         }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or HttpRequestException or System.Text.Json.JsonException)
+        {
+            // XC-05: a write that fails for a reason no field holds is said in plain words, never with the exception's text.
+            // No id in Add model's text: StepOf would read "recipe-…" as a recipe problem.
+            _saveError = (IsNew ? "The new model" : $"Not saved: the settings of {definition.Id}") +
+                " could not be written just now. Try again; if it keeps failing, the controller's log says why.";
+            return;
+        }
 
         // The registry stamps the placement generation (a GPU change increments it): the next save from this page carries it.
         var stored = IsNew ? definition : await Registry.GetAsync(definition.Id) ?? definition;

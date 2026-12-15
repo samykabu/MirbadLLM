@@ -570,6 +570,39 @@ public sealed class PlacementEditorTests
     }
 
     [Fact]
+    public async Task Settings_AMoveStartedElsewhere_IsReadByTheLiveRefresh_AndThePlacementCardSaysItIsMoving()
+    {
+        // cov 100 (the moving callout) and cov 266 (the page re-reads a running move without being asked; 5 s by default).
+        Assert.Equal(TimeSpan.FromSeconds(5), new ModelEditor().LiveRefreshInterval);
+        await using var cluster = await PlacementCluster.StartAsync(MoveCluster.Model("m1", "m1-ckpt"));
+        await cluster.Cluster.Pc.SetDownloadsHeldAsync(true);
+        using var ctx = cluster.Context();
+        var cut = Loaded(ctx.Render<ModelEditor>(p => p.Add(x => x.Id, "m1").Add(x => x.LiveRefreshInterval, TimeSpan.FromMilliseconds(200))));
+        Assert.Empty(cut.FindAll("[data-testid=placement-move-active]"));
+
+        // Through the service, as the API or another browser would: the page is not told.
+        await cluster.Master.Moves.StartMoveAsync("m1", new ModelMoveRequest { TargetNodeId = "pc-office", GpuUuids = [Gpu0] }, new MoveCaller("admin:test", "test"), Ct);
+        await ExitEnv.UntilAsync(async () => (await cluster.Master.Client("pc-office").GetDownloadAsync("m1-ckpt", Ct))?.State == DownloadState.Downloading, "the download");
+
+        cut.WaitForAssertion(() =>
+        {
+            var callout = cut.Find("[data-testid=placement-move-active]");
+            Assert.Contains("Moving to pc-office", callout.TextContent, StringComparison.Ordinal);
+            Assert.Contains("GPUs and Move are off until it ends.", callout.TextContent, StringComparison.Ordinal);
+            Assert.Equal("View progress", cut.Find("[data-testid=view-move]").TextContent.Trim());
+        }, Wait);
+        Assert.Empty(cut.FindAll("[data-testid=move-button]"));
+        Assert.Empty(cut.FindAll("[data-testid=unplace-button]"));
+
+        // View progress opens the move's dialog; cancelling there leaves the model where it was.
+        cut.ClickAt("[data-testid=view-move]");
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=move-cancel]")), Wait);
+        cut.ClickAt("[data-testid=move-cancel]");
+        cut.WaitForAssertion(() => Assert.Contains("Nothing changed: m1 stays on dgx", cut.Find("[data-testid=move-failed]").TextContent, StringComparison.Ordinal), Wait);
+        await cluster.Cluster.Pc.SetDownloadsHeldAsync(false);
+    }
+
+    [Fact]
     public async Task MoveDialog_StartRefusedOnTheTarget_EndsDoneWithTheReason_AndStartAnywayNamesTheRefusingGpu()
     {
         // 30 GiB on one 16 GiB card: the per-GPU admission of pc-office refuses the start after the commit (D94, D96).
