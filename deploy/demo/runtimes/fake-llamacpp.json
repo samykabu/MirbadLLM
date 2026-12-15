@@ -1,0 +1,17 @@
+{
+  "id": "fake-llamacpp", "servedName": "demo/qwen3-8b-gguf", "almanacFamily": "Qwen3 8B", "defaultReasoningEffort": "low",
+  "advertisedContext": 16384, "modelPath": "demo-qwen3-8b-gguf", "memoryBudgetGiB": 10, "runtime": "llamacpp",
+  "llamaCpp": {
+    "modelFile": "demo-qwen3-8b-gguf/Qwen3-8B-Q4_K_M.gguf", "draftModelFile": "demo-qwen3-8b-gguf/Qwen3-0.6B-Q8_0.gguf",
+    "contextSize": 16384, "parallel": 2, "gpuLayers": 36, "flashAttention": true, "cacheTypeK": "q8_0", "cacheTypeV": "q8_0",
+    "batchSize": 1024, "microBatchSize": 256, "delivery": "process", "extraArgs": [ "--no-mmap", "--spec-draft-n-max", "8" ],
+    "chatTemplate": "builtin:chatml", "reasoning": true, "threads": 8, "gpuBudgetsGiB": [ 4, 6 ], "executableVersion": "b7050"
+  },
+  "autoStart": false, "tags": [ "chat", "reasoning", "speculative", "demo-runtime" ],
+  "sources": [
+    { "repoId": "Qwen/Qwen3-8B-GGUF", "folder": "demo-qwen3-8b-gguf", "revision": "main", "allowPatterns": [ "*Q4_K_M.gguf", "*Q8_0.gguf" ] },
+    { "repoId": "Qwen/Qwen3-0.6B-GGUF", "folder": "demo-qwen3-0.6b-gguf" }
+  ],
+  "placement": { "nodeId": "demo-pc", "gpuUuids": [ "GPU-00000000-0000-0000-0000-00000000de00", "GPU-00000000-0000-0000-0000-00000000de01" ] },
+  "keepServingDuringJobs": true, "startOnRequest": true, "idleStopMinutes": 45, "stopToMakeRoom": true
+}

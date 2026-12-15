@@ -1,0 +1,18 @@
+{
+  "id": "fake-sglang", "servedName": "demo/qwen3-8b-sglang", "almanacFamily": "Qwen3 8B", "defaultReasoningEffort": "medium",
+  "advertisedContext": 32768, "modelPath": "demo-qwen3-8b", "toolCallParser": null, "reasoningParser": null, "memoryBudgetGiB": 20, "runtime": "sglang",
+  "speculative": { "method": "EAGLE3", "num_speculative_tokens": 4, "model": "/models/demo-qwen3-8b-eagle3" },
+  "container": {
+    "image": "lmsysorg/sglang:v0.5.4", "imageDigest": "sha256:36632e3a37ce2151c67708341d500a998c1ff1137bf2ab9f4c4fb585dacdac3f",
+    "extraArgs": [ "--mem-fraction-static", "0.8", "--chunked-prefill-size", "4096" ],
+    "env": { "SGLANG_LOG_LEVEL": "info", "NCCL_DEBUG": "WARN" }, "secretEnv": { "HF_TOKEN": "huggingface" },
+    "registryLogin": { "host": "docker.io", "username": "demo-user", "tokenName": "docker-hub" }
+  },
+  "autoStart": false, "tags": [ "chat", "tool-calling", "speculative", "demo-runtime" ],
+  "sources": [
+    { "repoId": "Qwen/Qwen3-8B", "folder": "demo-qwen3-8b", "revision": "main" },
+    { "repoId": "demo-org/Qwen3-8B-EAGLE3", "folder": "demo-qwen3-8b-eagle3", "revision": "v1.0" }
+  ],
+  "placement": { "nodeId": "demo-dgx" },
+  "keepServingDuringJobs": true, "startOnRequest": true, "idleStopMinutes": 60, "stopToMakeRoom": true
+}
