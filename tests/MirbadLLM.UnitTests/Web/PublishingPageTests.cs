@@ -275,7 +275,12 @@ public sealed class PublishingPageTests : IDisposable
         Assert.Empty(_portal.Requests); // nothing is checked or withdrawn on arrival
 
         page.Find("[data-testid=almanac-filter-withdrawn]").Click();
-        Assert.Single(page.FindAll("[data-testid=almanac-ledger] tbody tr"));
+        page.WaitForAssertion(() =>
+        {
+            Assert.Equal("true", page.Find("[data-testid=almanac-filter-withdrawn]").GetAttribute("aria-pressed"));
+            Assert.Single(page.FindAll("[data-testid=almanac-ledger] tbody tr"));
+        }, Wait);
+        Assert.NotNull(page.Find($"[data-testid=almanac-record-{withdrawn:N}]"));
     }
 
     [Fact]
