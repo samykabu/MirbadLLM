@@ -49,6 +49,7 @@ the editor will use, and the date format). Wave 2 rebuilds Model settings and, b
 | integrate | 2b | 8092 | merged (e7851dc) | merges `redesign/c-phase5-settings` and wires Model settings to the parts package's option C cards (`LlamaCppSection`, `MlxSection` `Part`, `GpuPicker`, `PlacementSection`, `FieldHelp`); owns `Pages/ModelEditor.razor` (edit form), `Pages/ModelEditor.*.cs`, `LlamaCppSection`, `MlxSection`, `GpuPicker`, `FieldHelp`, `ModelFieldHelp.cs`, `SettingChanges.cs` for this; the Settings heights; their tests | `phase5/integrate.md` |
 | demo2 | 2b | 8093 | merged (ccc630e) | `deploy/demo/*`: `DEMO_STATES=attention,runtimes` must start (the `attention` node join is refused with "Too many enroll attempts" after `runtimes` joined its nodes) | `phase5/demo.md` (a section added) |
 | new | 3 | 8092 | running | `Pages/ModelEditor.razor` (the Add model wizard: everything `IsNew` draws), `Pages/ModelEditor.*.cs` partials it creates, the links that open Add model from a node (MO-16: the Nodes menu and the result of approving a node, one link each), their tests | `phase5/new.md` |
+| coverage | 3 | — | running | `phase5/coverage.md` (first form, from the package notes; the lead finishes it) | this file |
 
 Shared files a package may touch, each change small and listed in its notes: `Ui/ObjectLinks.cs` (a new address,
 with a test), `Program.cs` (a service registration), `tools/ui-check/routes.json` (the lead moves routes).
@@ -70,8 +71,6 @@ and tab in `phase5/integrate.md`). demo2 raises the enroll limit inside the demo
 than five join), so `attention,runtimes` and `attention,jobs,library,runtimes` start. Package branches and worktrees of
 waves 1 and 2 are removed. `routes.json`: the Settings of fake-coder, fake-vision and the seven runtime models are
 rebuilt; the phase checks run with `DEMO_STATES=attention,jobs,library,runtimes`.
-
-| coverage | 3 | — | running | `phase5/coverage.md` (first form, from the package notes; the lead finishes it) | this file |
 
 ## 2. Routes
 
