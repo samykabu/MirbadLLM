@@ -226,6 +226,37 @@ public sealed partial class DashboardGroupingTests
     // ---------- 23: models that are not running, each with its action ----------
 
     [Fact]
+    public void ALongServedName_IsShownWhole_AndNeitherItNorTheStateIsCut()
+    {
+        // phase 5 fixes: "meta/llama-3.1-8b-instruct" is NIM's own name; with a Starting clock beside it the table
+        // scrolled sideways at 1366. The name cell (c-ov-nmc) lets the whole name wrap (Dashboard.razor.css; the
+        // widths are checked in the browser); nothing in the name or the state is cut with an ellipsis.
+        const string nim = "meta/llama-3.1-8b-instruct";
+        const string tensorfold = "demo/qwen3-8b-tensorfold";
+        var runtime = new FakeModelRuntime();
+        runtime.SetStatus(new("ready", ModelState.Ready));
+        runtime.SetStatus(new("loading", ModelState.Starting, Since: DateTimeOffset.UtcNow.AddMinutes(-13)));
+        var history = new NodeMetricsHistory();
+        history.Kpis["ready"] = Gen(10);
+        using var ctx = Context(
+            [Model("ready", "dgx") with { ServedName = nim }, Model("loading", "dgx") with { ServedName = tensorfold }],
+            runtime, new FakeNodeStatusCache(Dgx()), new ListOnlyNodeRegistry(Record("dgx", "DGX Spark")), history);
+
+        var cut = ctx.Render<Dashboard>();
+
+        foreach (var (row, name) in new[] { ("model-row-ready", nim), ("model-off-loading", tensorfold) })
+        {
+            var cell = cut.Find($"tr[data-testid={row}] td.c-ov-nmc");
+            Assert.Equal(name, cell.QuerySelector(".c-ov-nm > a.c-name")!.TextContent.Trim());
+            Assert.Empty(cell.QuerySelectorAll(".c-clip, .c-nowrap"));
+        }
+
+        Assert.Equal("vLLM", cut.Find("tr[data-testid=model-row-ready] .c-ov-nm > .c-ov-where").TextContent); // one node: the runtime alone
+        Assert.Empty(cut.FindAll("[data-testid=model-off-state-loading] .c-clip, [data-testid=model-row-state-ready] .c-clip"));
+        Assert.StartsWith("Starting 13:", Words(cut.Find("[data-testid=model-off-state-loading]").TextContent), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void ModelsThatAreNotRunning_AreListed_FailedFirst_EachWithItsCauseAndItsAction()
     {
         var runtime = new FakeModelRuntime();

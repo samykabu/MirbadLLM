@@ -148,7 +148,10 @@
     <GridRow Fill="true">
         <Card Span="12" Title="Every model" Label="Every model, latest attempt of each kind" Table="@(ModelsStatus == RegionStatus.Ready)" TestId="evaluate-models">
             <NoteContent>
-                the latest attempt of each kind, also when it failed@(NotMeasured.Count > 0 ? $" · not measured yet: {string.Join(", ", NotMeasured)}" : "")
+                the latest attempt of each kind, also when it failed@(NotMeasured.Count > 0 ? $" · not measured yet: {string.Join(", ", NotMeasured.Take(NotMeasuredShown))}" : "")@if (NotMeasured.Count > NotMeasuredShown)
+                {
+                    <span title="@($"Not measured yet: {string.Join(", ", NotMeasured)}")" data-testid="evaluate-not-measured-more"> and @(NotMeasured.Count - NotMeasuredShown) more</span>
+                }
             </NoteContent>
             <Actions>
                 <ActionButton Small="true" Href="benchmarks" TestId="evaluate-library">Results library</ActionButton>
@@ -404,6 +407,10 @@
     private ScenarioJob? LastFinished => (_jobs ?? []).FirstOrDefault(j => !Jobs.IsScenarioPlanRunning(j.Id));
 
     private ModelDefinition? FirstToMeasure => Models.FirstOrDefault(m => StateOf(m) == ModelState.Ready) ?? Models.FirstOrDefault();
+
+    // The note has one line: up to three names, or two and "and N more" with every name in its tooltip. Once a model
+    // is measured the table below has a row for each model, "never" for each kind it lacks; Models lists them all.
+    private int NotMeasuredShown => NotMeasured.Count > 3 ? 2 : 3;
 
     private IReadOnlyList<string> NotMeasured => [.. Models.Where(m => Runs(m.Id) is { Benchmarks.Count: 0, Tuning.Count: 0 } && LatestJob(m.Id) is null && _modelJobs.All(j => j.ModelId != m.Id)).Select(m => m.ServedName)];
 
