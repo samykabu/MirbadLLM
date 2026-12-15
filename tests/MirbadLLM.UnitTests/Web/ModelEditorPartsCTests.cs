@@ -417,6 +417,7 @@ public sealed class ModelEditorPartsCTests
         var summary = new MirbadLLM.Agent.Contracts.GgufSummary
         {
             Folder = "models/m", File = "m-Q4_K_M.gguf", GgufVersion = 3, Architecture = "qwen3", BlockCount = 36, ContextLength = 40960,
+            TensorBytes = 4_000_000_000, FileBytes = 4_100_000_000,
         };
         var cut = RenderC<GgufPicker>(ctx, p => p.Add(x => x.Folder, "models/m").Add(x => x.File, "m-Q4_K_M.gguf").Add(x => x.Summary, summary));
 
