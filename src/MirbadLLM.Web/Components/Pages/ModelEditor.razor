@@ -236,12 +236,8 @@ else
 
     <EditForm @ref="_form" Model="_model" OnValidSubmit="SaveAsync" OnInvalidSubmit="OnInvalidSubmitAsync" data-testid="model-form" class="c-mn-form">
         <DataAnnotationsValidator />
-        @if (CurrentStep != WizardStep.Review)
-        {
-            @* The form's first submit button is its default one: disabled, it makes Enter in a field do nothing until the
-               review step, so a half-filled wizard is never added by accident. *@
-            <button type="submit" class="c-sr" disabled tabindex="-1" aria-hidden="true"></button>
-        }
+        @* Add model, the only submit button, is drawn on Review alone: before it, a form of many fields has no button for
+           Enter to press (implicit submission), so a half-filled wizard is never added by accident. *@
         <GridRow Fill="true">
             @if (HasWhereStep)
             {
@@ -285,13 +281,15 @@ else
             </div>
 
             <div class="c-mn-step" data-wizard-step="memory" hidden="@StepHidden(WizardStep.Memory)">
+                @* llama.cpp: Start and stop under the memory fields, the estimate is the tall card; MLX: under the short estimate
+                   (KIT rule 1 at 1366). *@
                 @if (IsLlamaCpp)
                 {
-                    @LlamaPart(EditorCard.Memory)
                     <GridCol Span="4">
-                        @LlamaPart(EditorCard.Estimate, 0)
+                        @LlamaPart(EditorCard.Memory, 0)
                         @SettingsStartStopCard
                     </GridCol>
+                    @LlamaPart(EditorCard.Estimate)
                 }
                 else if (IsMlx)
                 {
@@ -350,7 +348,7 @@ else
             @PlanCard
         </GridRow>
 
-        <div class="c-savebar" data-testid="wizard-footer">
+        <div class="c-savebar c-mn-bar" data-testid="wizard-footer">
             <span class="c-mono" data-testid="wizard-count">Step @(WizardIndex + 1) of @WizardSteps.Count</span>
             @if (CurrentStep == WizardStep.Review)
             {
@@ -803,7 +801,9 @@ else
         {
             WizardStep.Memory when !IsLlamaCpp && BudgetTooSmall => "The budget is too small for this context: raise it or lower Context per request.",
             WizardStep.Tuning when IsMlx && MlxSettingsProblem() is { } mlx => mlx,
-            WizardStep.Tuning when IsBasalt && BasaltArgs.Problem(Draft(_model.Id, _original)) is { } basalt => basalt,
+            // The pack filename is a field of Name and tags (Source card): the hint names that step.
+            WizardStep.Tuning when IsBasalt && BasaltArgs.Problem(Draft(_model.Id, _original)) is { } basalt =>
+                basalt.Contains(".basalt", StringComparison.Ordinal) ? $"{StepLabel(WizardStep.Identity)}: {basalt}" : basalt,
             WizardStep.Tuning when DigestProblem is { } digest => "Image digest: " + digest,
             WizardStep.Tuning when !IsLlamaCpp && !IsMlx && !IsSharedContainer && ExtraArgsPreview.Problems.Count > 0 =>
                 "Extra args: " + string.Join(" ", ExtraArgsPreview.Problems),
@@ -1052,11 +1052,11 @@ else
                         <dt>GPUs</dt><dd data-testid="plan-gpus">@PlanGpus</dd>
                         @if (!IsNim)
                         {
-                            <dt>Checkpoint</dt><dd class="c-num" data-testid="plan-checkpoint">@(string.IsNullOrWhiteSpace(_model.ModelPath) ? Later(WizardStep.Checkpoint) : "/models/" + _model.ModelPath)</dd>
+                            <dt>Checkpoint</dt><dd class="@(string.IsNullOrWhiteSpace(_model.ModelPath) ? "c-muted" : "c-num")" data-testid="plan-checkpoint">@(string.IsNullOrWhiteSpace(_model.ModelPath) ? Later(WizardStep.Checkpoint) : "/models/" + _model.ModelPath)</dd>
                         }
-                        <dt>Served name</dt><dd data-testid="plan-name">@(string.IsNullOrWhiteSpace(_model.ServedName) ? Later(WizardStep.Identity) : _model.ServedName)</dd>
-                        <dt>Memory budget</dt><dd class="c-num" data-testid="plan-budget">@(Reached(WizardStep.Memory) ? UiFormat.GiB(_model.MemoryBudgetGiB) : Later(WizardStep.Memory))</dd>
-                        <dt>Context</dt><dd class="c-num" data-testid="plan-context">@(Reached(WizardStep.Memory) ? PlanContext ?? "set by the server" : Later(WizardStep.Memory))</dd>
+                        <dt>Served name</dt><dd class="@(string.IsNullOrWhiteSpace(_model.ServedName) ? "c-muted" : null)" data-testid="plan-name">@(string.IsNullOrWhiteSpace(_model.ServedName) ? Later(WizardStep.Identity) : _model.ServedName)</dd>
+                        <dt>Memory budget</dt><dd class="@(Reached(WizardStep.Memory) ? "c-num" : "c-muted")" data-testid="plan-budget">@(Reached(WizardStep.Memory) ? UiFormat.GiB(_model.MemoryBudgetGiB) : Later(WizardStep.Memory))</dd>
+                        <dt>Context</dt><dd class="@(Reached(WizardStep.Memory) ? "c-num" : "c-muted")" data-testid="plan-context">@(Reached(WizardStep.Memory) ? PlanContext ?? "set by the server" : Later(WizardStep.Memory))</dd>
                         <dt>Start</dt><dd data-testid="plan-start">@PlanStart</dd>
                     </dl>
                     @PlanFit
@@ -1456,7 +1456,7 @@ else
     private RenderFragment ReviewRow(WizardStep step, string key, string label, RenderFragment decided) => __builder =>
     {
         <tr data-testid="@($"review-{key}")">
-            <th scope="row">@label</th>
+            <td><b>@label</b></td>
             <td>
                 @if (RefusedStep == step)
                 {
@@ -1516,7 +1516,7 @@ else
                     </Actions>
                 </Callout>
             }
-            <table class="c-tbl" data-testid="review-table">
+            <table class="c-tbl c-mn-review" data-testid="review-table">
                 <thead><tr><th scope="col">Step</th><th scope="col">Decided</th><th scope="col" class="c-act"><span class="c-sr">Edit</span></th></tr></thead>
                 <tbody>
                     @if (HasWhereStep)
@@ -1531,7 +1531,7 @@ else
                     @ReviewRow(WizardStep.Memory, "memory", "Memory and context", ReviewMemory)
                     @ReviewRow(WizardStep.Tuning, IsSharedContainer ? "container" : "tuning", "Tuning", ReviewTuning)
                     <tr data-testid="review-on-demand-row">
-                        <th scope="row">On demand</th>
+                        <td><b>On demand</b></td>
                         <td><span data-testid="review-on-demand">@(UiFormat.OnDemandLabel(_model.StartOnRequest, _model.IdleStopMinutes, _model.StopToMakeRoom) ?? "does not start on request · never stopped for being idle · not stopped to make room")</span></td>
                         <td class="c-act">
                             <ActionButton Small="true" Kind="ButtonKind.Ghost" Icon="edit" Label="Edit On demand" OnClick="() => GoToStepAsync(WizardStep.Memory)" TestId="review-edit-on-demand">Edit</ActionButton>
@@ -3965,16 +3965,18 @@ else
     private RenderFragment LlamaPart(EditorCard part, int? span = null) => __builder =>
     {
         <LlamaCppSection Part="part" Span="span" NodeId="@_nodeId" Form="_llama" OnChanged="OnLlamaChangedAsync" Summary="_gguf" Estimate="_estimate" EstimateError="@(_estimateError ?? _ggufError)"
-                         MemoryBudgetGiB="_model.MemoryBudgetGiB" MemoryBudgetGiBChanged="OnLlamaBudgetChangedAsync" Fit="@(_multiNode ? _fit : null)"
+                         MemoryBudgetGiB="_model.MemoryBudgetGiB" MemoryBudgetGiBChanged="OnLlamaBudgetChangedAsync" Fit="@(_multiNode && !IsNew ? _fit : null)"
                          Versions="LlamaVersions" AutoStart="_model.AutoStart" AutoStartChanged="v => _model.AutoStart = v" CpuOnly="CpuOnlyNode"
                          Vulkan="@((SelectedNode ?? _singleNode)?.Vulkan == true)" />
     };
+
+    // Add model passes no Fit to the parts: its fit check is the Plan card's (PlanFit), once.
 
     /// <summary>A card of the MLX part (its own Card, with the design's span); AutoStart is the bare switch for Start and stop.</summary>
     private RenderFragment MlxPart(EditorCard part, int? span = null) => __builder =>
     {
         <MlxSection Part="part" Span="span" NodeId="@_nodeId" Form="_mlx" OnChanged="OnMlxChangedAsync" Inspection="MemoryInspection" Estimate="_mlxEstimate"
-                    MemoryBudgetGiB="_model.MemoryBudgetGiB" MemoryBudgetGiBChanged="OnLlamaBudgetChangedAsync" Fit="@(_multiNode ? _fit : null)"
+                    MemoryBudgetGiB="_model.MemoryBudgetGiB" MemoryBudgetGiBChanged="OnLlamaBudgetChangedAsync" Fit="@(_multiNode && !IsNew ? _fit : null)"
                     Versions="MlxVersions" AutoStart="_model.AutoStart" AutoStartChanged="v => _model.AutoStart = v" />
     };
 

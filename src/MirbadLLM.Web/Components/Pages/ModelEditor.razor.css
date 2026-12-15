@@ -91,3 +91,20 @@
 .c-mn-log {
     max-height: 12lh;
 }
+
+/* Review: a long path or id wraps instead of pushing the table past a narrow window. */
+.c-mn-review td { overflow-wrap: anywhere; }
+
+/* The step bar ends the page flush with the window's bottom edge, where it sits while it sticks: the page's bottom
+   padding under it would only add height (KIT rule 1). */
+.c-mn-bar { margin-bottom: calc(-1 * var(--ss-sp-4)); }
+
+@media (max-width: 640px) {
+    .c-mn-bar { margin-bottom: -12px; }
+}
+
+/* The kit puts every card of a row on its own line on a phone (".c-g > *"); a step's cards are the grid's items
+   through the step wrapper, so the same rule is said for them. */
+@media (max-width: 760px) {
+    .c-mn-step > ::deep * { grid-column: span 12; }
+}
