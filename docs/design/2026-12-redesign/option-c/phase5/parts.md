@@ -32,10 +32,11 @@ as they did. The settings package (wave 2) and Add model (wave 3) place the C fo
   MLX concurrency with a quantized KV cache, MLX draft tokens without a draft folder, GPUs that cannot join tensor
   parallel.
 
-Checks, on commit `<final>`:
+Checks, on the last code commit of the branch:
 
 - `dotnet build tests/MirbadLLM.UnitTests`: 0 warnings, 0 errors.
-- `dotnet test tests/MirbadLLM.UnitTests`: see the final report for the totals (baseline 6,640, 13 skipped).
+- `dotnet test tests/MirbadLLM.UnitTests`: 6,725 tests, 6,712 passed, 0 failed, 13 skipped (baseline 6,640 with 13
+  skipped).
   `ModelEditorSaveParityTests` (24) pass with the fixtures unchanged.
 - New tests:
   - `Web/ModelEditorPartsCTests.cs` (22): bUnit, option C forms with the cascading `UiKit.C`, and the old forms where
@@ -294,5 +295,13 @@ model overview, and `check.py` passes there.
 5. **Settings package.** Place `PlacementSection ShowFit="false"` with a `FitCheck` under the budget field.
    `LlamaCppSection` and `MlxSection` take `Part` for the cards of "How it runs" and `Part=AutoStart` for the "Start
    and stop" card. Use `SettingNames` for the vLLM, SGLang, TensorFold and Basalt labels.
-6. `ModelFieldHelpTests` reads `phase5/fields.md`. A field added to the editor needs a row there and an entry in
+6. **The shared names reach the MCP tools too.** `mirbad_update_model` lists its changes through `SettingChanges`, so
+   an agent now reads "Concurrent requests" and "Extra args" there. `McpEndpointTests` and
+   `ContainerRuntimeArgsParserTests` expect the new labels. The tuning candidates ("Max num seqs 32") are not change
+   lists and keep their names.
+7. **Five markup snapshots re-recorded.** `ModelEditorVllmSnapshotTests` compares the old vLLM editor with
+   `tests/MirbadLLM.UnitTests/Web/Fixtures/editor-vllm-*.html`. Only help texts changed (new 9, B 30): ignoring
+   whitespace, every changed line is a `<dd>` of a help panel. They were re-recorded with `MIRBADLLM_RECORD_MN226=1`.
+   The save-parity fixtures are untouched.
+8. `ModelFieldHelpTests` reads `phase5/fields.md`. A field added to the editor needs a row there and an entry in
    `ByField`.
