@@ -104,8 +104,11 @@ showed the full time (the old editor prints no date that I found).
   the browser's question, as in phase 4 ("a link and a reload still ask as before").
 - A shortcut that leads somewhere ("g m", "g e", …) used `Blazor.navigateTo` and left a dirty Scenarios silently. While
   a guard is dirty it now loads the page in full, so the browser asks, as for a link. One condition in `go()`.
-- Chromium lets a script-started `history.forward()` be cancelled once; the browser's own Back and Forward (its
-  buttons, the keys, `page.go_back()` in Playwright) every time. `leave.py` therefore uses `page.go_back/go_forward`.
+- Seen in Chromium: after a cancelled traversal, a second script-started `history.forward()` fired no `navigate` event at
+  all, while the browser's own Back and Forward (`page.go_back()`/`go_forward()` in Playwright, as its buttons) were held
+  every time. `leave.py` therefore drives the browser's own Back and Forward.
+- A Back or Forward into another document (the page before was loaded in full) cannot be cancelled by a page; the
+  browser asks its own question there (beforeunload), as for a reload.
 - Not covered: browsers without the Navigation API (Back and Forward then leave without a question, as before); a step
   whose `navigate` event is not cancellable falls back to putting the address back (tested by forcing that path, 4.2).
   The browser decides the words of its own question (links, reload).
@@ -188,4 +191,28 @@ touch `AlmanacSettings.razor` or the publish/withdraw parts; its dates already u
   `StatTile`, would let it print the short date; until then it keeps "since 3 Nov".
 - `ModelCapabilityPanel.When` is removed; a package that called it uses `UiFormat.ShortDate`.
 - `UiFormat.RunTime` stays: the tooltip, and the date of Backup and Releases until their phase.
-- Checks, screenshots and the last full test run: filled in below.
+
+Checks run (container `mirbadllm-p5-answers` on 8094, stopped at the end):
+
+- `check.py --no-others` and `contrast.py --no-others` on the routes this package changed: `/`, `scenarios`, `evaluate`,
+  `benchmark-jobs`, `jobs`, `jobs?job=…d3b001`, `benchmark-history`, `benchmark-history/fake-coder` (and `?run=` of the
+  published benchmark and of the tuning run), `benchmark-history/fake-retired`, `models/fake-coder/overview`,
+  `…/benchmark`, `…/tune`, `benchmarks`, `almanac-publisher`; with `attention,jobs` also `models/fake-vision/overview`,
+  `models/fake-archive/tune`, `…/benchmark`, `jobs?job=…d3a001` and `…d3b002`.
+  - `library`: 1 problem, the Served tile's "since 15 Dec 05:11" clipped at 1366 (3.3); reverted, so the tile is as
+    before; the other 15 routes clean; contrast 4,582 text nodes, 0 under the floor.
+  - calm (no state), after the revert: 0 problems on 16 routes; contrast 2,400 nodes, 0 under.
+  - `attention,jobs`: 0 problems on 21 routes; contrast 6,260 nodes, 0 under.
+  check.py opened every dialog and closed it with Esc; nothing changed.
+- `keys.py` (in `library`): 186 of 186.
+- `leave.py` (in `library`): 20 of 20 (forward, back, clean, link, key, reload). The same run with the `navigate`
+  holding switched off in a copy of `shell.js` (served in place of the image's by Playwright) checks the `popstate`
+  fallback: 20 of 20. A Back into another document (Scenarios loaded in full): the browser asked (beforeunload) and the
+  page stayed.
+- Screenshots at 1366 dark: `answers-scenarios-back-1366.png` (the Back question; the address is still `/scenarios`),
+  `answers-saved-runs-1366.png` (1.15x, 880 px, as in phase 4), `answers-benchmark-1366.png` (1.01x),
+  `answers-tune-1366.png` (1.08x). On the three, every date reads "12 Dec 09:15" and its element's `title` is
+  "2026-12-12 09:15 UTC" (read from the page by script; no "yyyy-MM-dd" left in their text).
+- Last full run on this branch (code of 8709ce3): `dotnet build tests/MirbadLLM.UnitTests` 0 warnings 0 errors;
+  `dotnet test tests/MirbadLLM.UnitTests` 6,650 total, 6,637 passed, 13 skipped, 0 failed (6,640 before: 11 tests
+  added, `CapabilityDates_…` of `ModelWorkspaceTests.Overview` replaced by `UiFormatDateTests`).
