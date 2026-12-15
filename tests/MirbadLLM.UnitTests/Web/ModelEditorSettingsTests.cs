@@ -299,6 +299,49 @@ public sealed class ModelEditorSettingsTests : IDisposable
     }
 
     [Fact]
+    public void ACompilationConfigEdit_IsOneRowOfTheSaveBar()
+    {
+        // cov 269: the typed text and the saved keys are the same setting, so the bar names it once.
+        using var ctx = Context(new FakeModelRegistry([Model]), Running());
+        var cut = ctx.Render<ModelEditor>(p => p.Add(x => x.Id, "m1"));
+
+        cut.Find("[data-testid=field-compilation-config]").Change("""{"mode":3}""");
+
+        string changes = Words(cut, "save-changes");
+        Assert.Contains("1 unsaved change", changes, StringComparison.Ordinal);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(changes, "Other compilation-config keys"));
+    }
+
+    [Fact]
+    public async Task BasaltAsANativeProcess_HasNoImageOrContainerFields_SaysWhy_AndSavesNoContainer()
+    {
+        // cov 257: the image, digest, registry and variables exist only when the node runs Basalt in a container.
+        var model = Model with
+        {
+            Runtime = RuntimeKind.Basalt, ToolCallParser = null, ReasoningParser = null, MaxModelLen = 8192, MaxNumSeqs = 1, KvCacheDtype = "auto",
+            Basalt = new BasaltSettings { ModelFile = "model.basalt", Delivery = LaunchDelivery.Process },
+        };
+        var registry = new FakeModelRegistry([model]);
+        using var ctx = Context(registry);
+        var cut = ctx.Render<ModelEditor>(p => p.Add(x => x.Id, "m1"));
+
+        Assert.Equal("Basalt runs as a process on this node, so there is no image to pick.", Words(cut, "settings-server-process"));
+        Assert.Equal("Basalt runs as a process on this node, not in a container, so it has no container variables.", Words(cut, "settings-environment-off"));
+        foreach (string field in new[] { "field-image", "field-image-digest", "field-registry-token", "field-container-env", "field-container-secret-env" })
+        {
+            Assert.Empty(cut.FindAll($"[data-testid={field}]"));
+        }
+
+        cut.Find("[data-testid=field-served-name]").Change("M2");
+        cut.Find("form").Submit();
+        var ct = Xunit.TestContext.Current.CancellationToken;
+        cut.WaitForAssertion(() => Assert.Equal("M2", registry.GetAsync("m1", ct).GetAwaiter().GetResult()!.ServedName), Wait);
+        var saved = (await registry.GetAsync("m1", ct))!;
+        Assert.Null(saved.Container);
+        Assert.Equal(LaunchDelivery.Process, saved.Basalt!.Delivery);
+    }
+
+    [Fact]
     public async Task TensorFoldDspark_HasNoDraftModelPath_SaysWhy_AndSavesNone()
     {
         // cov 258: the algorithms are dflash2 and dspark; dspark uses the drafter inside the checkpoint.

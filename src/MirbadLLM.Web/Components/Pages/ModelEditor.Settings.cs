@@ -114,7 +114,7 @@ public partial class ModelEditor
         // A JSON text that does not parse saves as nothing: still a change the user made, and Save says what is wrong.
         if (!IsLlamaCpp && !IsMlx && !IsSharedContainer)
         {
-            AddText(list, "Other compilation-config keys", "Compilation config", _baselineCompilationJson, _model.CompilationExtraJson);
+            AddText(list, "Other compilation-config keys", "Other compilation-config keys", _baselineCompilationJson, _model.CompilationExtraJson);
             AddText(list, "Advanced speculative keys", "Speculative decoding", _baselineSpeculativeJson, _model.SpeculativeExtraJson);
         }
 
