@@ -19,7 +19,7 @@ State: built and tested; browser checks in section 5 of this file's history (see
    benchmark on <node> is awaiting serving-set recovery.") and the suite preview's blocker use it. The pages read it
    through `JobRecovery.HoldingAsync(jobs, model)` on every load (every 10 s and when a job ends): the button is off
    with `JobRecovery.HeldReason(job)` ("Off: <node> needs recovery.") and the
-   start card's footer links the job (`ObjectLinks.JobRecover(id)`, its title as the link text). The service's refusal
+   start card's footer reads "Recover <job> first." with the job linked (`ObjectLinks.JobRecover(id)`); with no run yet, the empty state's second button is "Open the job". The service's refusal
    stays as the backstop (tested).
 3. **No exception message reaches a page or a saved job note** (owner decision 3). 7d80e5f: `BenchmarkJobResults.PlainCause(Exception)`
    is what a job saves (the product's own sentence when MirbadLLM code threw it, else the kind of cause in words); the

@@ -135,7 +135,7 @@ else
                     }
                     else if (_recovery is { } recovering)
                     {
-                        <span data-testid="tune-recovery"><a href="@ObjectLinks.JobRecover(recovering.Id)">@JobRecovery.Title(recovering)</a> needs recovery and holds @(recovering.NodeId ?? Jobs.NodeOf(_model)). Recover it on its page first.</span>
+                        <span data-testid="tune-recovery">Recover <a href="@ObjectLinks.JobRecover(recovering.Id)">@JobRecovery.Title(recovering)</a> first.</span>
                     }
                     else if (StartBlockedReason is null)
                     {
