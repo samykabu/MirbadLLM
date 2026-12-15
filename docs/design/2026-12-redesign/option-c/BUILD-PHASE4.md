@@ -4,7 +4,7 @@ Branch `redesign/c-phase4`, cut from `redesign/option-c` at 5ef467a, pull reques
 `BUILD-PHASE0.md` to `BUILD-PHASE3.md` first; this phase follows their style decision, uses their parts and sits inside
 phase 1's frame.
 
-Status: waves 1 and 2 merged and integrated; wave 3 (jobs) running.
+Status: all three waves merged and integrated (jobs merged at cd6cd65); the lead's checks of the whole phase are running (section 5).
 
 ## 1. Plan and where it stands
 
@@ -44,7 +44,7 @@ in the job pages wave 2 does not touch.
 | library | 2 | 8092 | merged (108314a) | `Pages/BenchmarkLibrary.razor` and `.css`, its tests | `phase4/library.md` |
 | scenarios | 2 | 8093 | merged (066cff0) | `Pages/Scenarios.razor` and `.css`, `Ui/ScenarioRubric.razor`, the parts only it uses, their tests | `phase4/scenarios.md` |
 | reviews | 2 | 8094 | merged (19f3d6d) | `Pages/ScenarioReviews.razor` and `.css`, `Ui/ReviewOutput.razor`, `Ui/TrialReviewSummary.razor` (only as Reviews needs it; the job page uses it too), their tests | `phase4/reviews.md` |
-| jobs | 3 | 8092 | running | the three phase 3 decisions: `Pages/EvaluateSummary.razor` (Running now), `Pages/ModelBenchmark.razor` and `Pages/ModelTune.razor` (off while a recovery job holds the model), `Orchestration/Benchmarking/ScenarioBatches.cs` and any other place that saves an exception's message as a note or reason, the shared cleanup next to `BenchmarkJobResults.PlainReason`; the filter by model on All jobs (`Pages/JobResults.razor`, `Ui/EvidenceBoard.razor` as needed); their tests | `phase4/jobs.md` |
+| jobs | 3 | 8092 | merged (cd6cd65) | the three phase 3 decisions: `Pages/EvaluateSummary.razor` (Running now), `Pages/ModelBenchmark.razor` and `Pages/ModelTune.razor` (off while a recovery job holds the model), `Orchestration/Benchmarking/ScenarioBatches.cs` and any other place that saves an exception's message as a note or reason, the shared cleanup next to `BenchmarkJobResults.PlainReason`; the filter by model on All jobs (`Pages/JobResults.razor`, `Ui/EvidenceBoard.razor` as needed); their tests | `phase4/jobs.md` |
 
 Integration after wave 1 (lead): both saved and publishing added `AlmanacPublisher.PublicationLink(Guid)`; one is
 kept. The withdraw dialog of `Ui/AlmanacWithdrawal.razor` said "you can publish again as a new record"; it now says
@@ -60,6 +60,11 @@ visible reason). `routes.json`: `/benchmarks`, `/benchmarks?model=fake-coder`, `
 three review addresses of the `library` demo and one of a trial that does not exist moved to `rebuilt`. A Logs test
 (`LogsTests.LeavingThePage_ClosesItsStream`, `…AnOpenStreamWithNoLine…`) failed once in three full runs (lead,
 scenarios, reviews) and passed on its own each time; not a file of this phase.
+
+Integration after wave 3 (lead): the jobs package was stopped by an account limit after its first code commit
+(7d80e5f) and finished by a new worker on Opus from the pushed branch. Merged without conflict. `routes.json`:
+`/jobs?model=fake-coder` and `/models/fake-archive/benchmark` (Run benchmark off for the recovery job in `attention`)
+moved to `rebuilt`.
 
 Shared files a package may touch, each change small and listed in its notes: `Ui/ObjectLinks.cs` (a new address,
 with a test), `Program.cs` (an endpoint or a service registration), the audit service (one new action name).
@@ -111,7 +116,38 @@ addresses, demo states).
 
 ## 4. Decisions
 
-Filled in as the packages land.
+Each package's section 3 has the full list with reasons. The ones the owner should know:
+
+1. **Saved runs Delete** (owner decision 1). `BenchmarkStore` deletes one benchmark or tuning run file of a model;
+   the model, its other runs and scenario jobs stay. The product's other saved-run actions have admin endpoints, so
+   Delete has two: `DELETE /api/models/{id}/benchmarks/{runId}` and `DELETE /api/models/{id}/tuning/{runId}` (204, or
+   404 with a body), each writing an audit line under the new action `run.delete`, as the page does. The confirmation
+   names the run, says what goes with it and, from the ledger, that an active publication stays on Model Almanac
+   (withdraw it first) and that Publishing keeps a record pointing at a run that is gone. Publishing lists such a
+   record as "no longer saved on this installation", without a link. Delete sits at the end of the run's tab bar
+   (the card header was too wide at 1366). `saved.md` 3.
+2. **Pair again is one confirmed step** that replaces the credential only after Model Almanac accepts the new
+   invitation; Unpair, then pair, would leave the installation unpaired whenever the new invitation is wrong.
+   **Unpair** deletes the saved token and a left-over "pending" token for the same portal. Both are audited under one
+   new action, `almanac.unpair`. With a credential from the configuration both are absent and the card says why.
+   `publishing.md` 3.1-3.3.
+3. **Publication words.** One helper, `Ui/PublicationWords.cs`. The Results library reads statuses on arrival (it has
+   no other source) and shows Checking, Published, Not published here, Withdrawn, Not checked and the dash. Saved runs
+   and Publishing never call Model Almanac on load: their words come from the local ledger, and a status check is the
+   user's button. Publishing keeps "Published since …" when unpaired (the Unpair dialog promises it stays published);
+   Check and Withdraw are off then, with the reason.
+4. **Filters by model**: `benchmarks?model=<id>` and `jobs?model=<id>#all`, each a select beside the page's other
+   filters, with a "no runs/jobs of this model" state. The Summary's, Overview's, Benchmark's and Saved runs' links
+   use them.
+5. **Phase 3 decisions** (jobs package): "Running now" takes its count from `ShellStatus`, the top bar's source, and
+   still lists benchmark and tuning runs under it, uncounted, with a tooltip. "Holds" is the service's rule, now in
+   one place (`ModelJobService.RecoveryHoldingAsync`); Run benchmark and Start tuning read "Off: <node> needs
+   recovery." and the start card's footer links "Recover <job> first.". A job saves `BenchmarkJobResults.PlainCause`
+   (a plain sentence) and logs the exception; old records are cleaned when read by `BenchmarkJobResults.Plain` /
+   `PlainReason` (stack lines, inner chains and type names dropped), never rewritten.
+6. **The demo fakes Model Almanac in every state** (`deploy/demo/portal.pl` on the container's loopback), so the calm
+   demo's Publishing shows the destination `127.0.0.1:9900`. `library` uses a configured credential (a saved token
+   cannot be written without the master's Data Protection keys); `unpaired` gives the saved-token path by pairing.
 
 ## 5. Checks of the whole phase
 
@@ -123,7 +159,25 @@ The list is `phase4/coverage.md`.
 
 ## 7. Where the build differs from the design
 
-Filled in as the packages land.
+Each package's section 3 lists every difference with its reason. In short:
+
+- **Left out, the product has no source** (build-common rule 1): a tuning run's search name ("Quick") and "not
+  applied", "Where" (node, GPU, runtime) of a tuning run, "read 2 s ago" stamps, "stopped by an admin", the design's
+  figure under a ledger row ("39.6 tok/s"), "1 of 6 trials" under a published scenario run, the library's "did not
+  answer within 5 s", the library's "Fit the window" page size.
+- **Not built**: the Scenarios bar's "3 jobs used it" (no address lists one scenario's jobs; the revision table links
+  each job), the unsaved-changes dialog's third button "Save as revision n, then open" (`ConfirmDialog` has two), the
+  two blind preview panes scrolling together (sandboxed documents), the line under an output's tabs (a colour rule).
+- **Unsaved changes on Scenarios**: Back and Forward leave without a question (enhanced navigation bypasses
+  `NavigationLock`; covering it needs a history hook in `shell.js`). Everything else asks.
+- **Moved or added**: Saved runs keeps a Checks tab (the old page showed the answers; coverage row 63); Delete sits at
+  the end of the tab bar; one preview control for both blind outputs, in the page head (changes.md 5.20 says one);
+  the Reviews output picker is a list (the design's later drawing); Scenarios opens the scenario saved last.
+- **Words** follow the behaviour: "Tokens" for "Saved tokens", "Paste a single-use invitation from Model Almanac",
+  the expected-fields limit is 4,096 characters for the whole object (the code's rule; the design says per value),
+  "402" in the Response text tab's pill (the shared `Tabs` prints an int).
+- **Dates**: the library, Publishing and Reviews use `UiFormat.ShortDate` ("9 Dec 21:40", XC-09); Saved runs keeps
+  `UiFormat.RunTime` like Benchmark and Tune (phase 3 left XC-09's one format for later).
 
 ## 8. What is left
 
