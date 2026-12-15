@@ -80,7 +80,38 @@ No row of `_src/cov/25-model-editor.tsv` or `_src/findings/25-model-editor.tsv` 
 - `Ui/StatTile.razor` changed by one parameter (`DetailTitle`), as authorised; no `c.css` rule wanted (the leaderboard's
   layout is in `Dashboard.razor.css`, layout only).
 - BUILD-PHASE5 section 1 says the Served tile was left to this package: it is done (XC-09 for phases 1 to 4).
+- `shellwidth.py` finds one problem, on `/models/fake-coder/settings` at 400 px (document 405 px, the widest element
+  in the page's header): the model editor, which the settings package rebuilds; that route is still under `others`.
+- Heights at 1366 dark in `attention,jobs,library,runtimes`: Overview 1,819 px (2.37x), Evaluate 1,290 px (1.68x), both
+  from 15 models in their tables (KIT rule 1's figure is for the calm fleet; the lists grow with the fleet). The
+  Overview's height did not change from the wrap: the long names sit in "Not running" rows that are two lines high
+  already.
+- Container `mirbadllm-p5-fixes` stopped; the image of d0a4c74 (`mirbadllm-demo:p5-fixes-base`) removed with its
+  temporary worktree. Port 8090 was not touched.
 
 ## 6. Checks of the wave 1 tree
 
-(filled in below when the runs end)
+The merged wave 1 tree (1489b6b) with these fixes, image built from this worktree, port 8094, `--no-others`, all 42
+rebuilt routes of `tools/ui-check/routes.json`. Two runs: the whole set on 188b81f (names cut with an ellipsis), then,
+after the switch to wrapping (e543b9b, which changes only the Overview's name cell), `check.py` on all 42 routes again
+in the full state and `check.py` and `contrast.py` on `/` and `/monitoring` in every state.
+
+| State | `check.py` (42 routes) | `contrast.py` (42 routes, two themes) | Overview `/`, `/monitoring` on e543b9b | Other checks |
+|---|---|---|---|---|
+| calm | 0 problems | 5,498 text nodes, 0 under the floor | check 0, contrast 1,111 nodes 0 under | `keys.py` 186 of 186 |
+| `attention,jobs` | 0 | 10,994, 0 under | check 0, contrast 1,560 nodes 0 under | |
+| `library` | 0 | 8,892, 0 under | check 0, contrast 1,112 nodes 0 under | `leave.py` (Scenarios) 20 of 20, 0 problems |
+| `runtimes` | 0 (was 1: the `/evaluate` note) | 6,190, 0 under | check 0, contrast 1,368 nodes 0 under | |
+| `attention,jobs,library,runtimes` | 0 (was 6: the `/evaluate` note and 5 on the Overview table); 0 again on e543b9b, 132 dialogs opened and closed with Esc | 13,424, 0 under | contrast 1,800 nodes 0 under | `keys.py` 186 of 186; `shellwidth.py --routes all --widths 400,1366,1920 --no-stress`: 1 problem, `/models/fake-coder/settings` at 400 px (the editor, `others`, section 5), every other route ok |
+
+`oldpages.py` in `attention`, d0a4c74 (start of phase 5, built from a temporary worktree, removed afterwards) against
+this tree, on `/nodes`, `/nodes/demo-dgx`, `/services`, `/backup`, `/access`, `/releases`: same structure and styles on
+every page (no element on one side only, no class or style changed). On each page the same 28 elements moved: all in
+the Activity panel (`aside`, outside the 1366 window, so 0.00 % of pixels differ): the recovery item's title "Benchmark
+job · 15 Dec 07:47" is one line where it was two ("… · 2026-12-15 07:47 UTC"), so the items under it move up 20 px. That
+is the answers package's date format (`JobRecovery.Title`), on purpose. `/nodes/demo-dgx` has 0.19 % of pixels
+different: live figures. None of the three fixes touches these pages (`StatTile`'s new parameter renders nothing
+unless it is set).
+
+Unit tests: `dotnet build tests/MirbadLLM.UnitTests` 0 warnings, 0 errors; `dotnet test tests/MirbadLLM.UnitTests` on
+e543b9b: 6,686 total, 6,673 passed, 13 skipped, 0 failed (4 tests new in this package).
