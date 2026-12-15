@@ -43,11 +43,10 @@
                     bool selected = row.Id == SelectedId;
                     <tr class="@(selected ? "c-sel" : null)" data-testid="@($"model-row-{row.Id}")" @key="row.Id">
                         <td class="c-ov-nmc">
-                            <span class="c-ov-nm"><span class="c-num c-muted c-ov-rank" data-testid="@($"model-rank-{row.Id}")" aria-label="@($"Rank {rank}")">@rank</span><a class="c-name c-clip" href="@ObjectLinks.Model(row.Id)" title="@row.Name"><span class="c-dot8" style="@($"color:{row.Color}")"></span> @row.Name</a></span>
-                            @if (row.Where is { } where)
-                            {
-                                <span class="c-sub c-ov-where c-clip" title="@where">@where</span>
-                            }
+                            <span class="c-ov-nm"><span class="c-num c-muted c-ov-rank" data-testid="@($"model-rank-{row.Id}")" aria-label="@($"Rank {rank}")">@rank</span><a class="c-name c-clip" href="@ObjectLinks.Model(row.Id)" title="@row.Name"><span class="c-dot8" style="@($"color:{row.Color}")"></span> @row.Name</a>@if (row.Where is { } where)
+                                {
+                                    <span class="c-sub c-ov-where c-clip" title="@where">@where</span>
+                                }</span>
                         </td>
                         <td><StateBadge Text="@row.StateText" Tone="@StateBadge.ToneOf(row.StateTone)" Icon="@row.StateIcon" TestId="@($"model-row-state-{row.Id}")" /></td>
                         <td class="c-r">
