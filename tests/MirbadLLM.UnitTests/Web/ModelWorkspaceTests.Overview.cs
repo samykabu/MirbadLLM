@@ -586,7 +586,7 @@ public sealed partial class ModelWorkspaceTests
 
             var cut = Overview(ctx);
             cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=overview-about-tab-capabilities]")), Wait);
-            cut.Find("[data-testid=overview-about-tab-capabilities]").Click();
+            await cut.InvokeAsync(() => cut.Find("[data-testid=overview-about-tab-capabilities]").Click()); // the page may render again between a Find and a Click
 
             cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=capability-group-not-checked]")), Wait); // the results are read from disk
             Assert.False(cut.Find("#tabpanel-capabilities").HasAttribute("hidden"));
