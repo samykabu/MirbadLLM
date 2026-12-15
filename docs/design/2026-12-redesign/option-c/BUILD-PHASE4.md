@@ -4,7 +4,7 @@ Branch `redesign/c-phase4`, cut from `redesign/option-c` at 5ef467a, pull reques
 `BUILD-PHASE0.md` to `BUILD-PHASE3.md` first; this phase follows their style decision, uses their parts and sits inside
 phase 1's frame.
 
-Status: all three waves merged and integrated (jobs merged at cd6cd65); the lead's checks of the whole phase passed (section 5); pull request open into `redesign/option-c`.
+Status: all three waves merged and integrated (jobs merged at cd6cd65); the lead's checks of the whole phase passed (section 5); pull request #84 open into `redesign/option-c`, CI green at 016b824.
 
 ## 1. Plan and where it stands
 
@@ -164,6 +164,14 @@ screenshots), with the demo image built from it on ports 8092 and 8093, loopback
 | `shellwidth.py --routes all --widths 400,1366,1920 --no-stress` (`attention`) | the top bar fits at every width (exit 0) |
 | `oldpages.py`, the 11 pages nobody rebuilt, against the owner's phase 3 preview (`attention`) | no style change from this phase; the differences are the fleet's data (the old preview had run 27 hours: `fake-reasoner` no longer Starting, so the Activity panel lists one item fewer; Backup's last run; one model dot on Nodes) |
 
+CI (pull request #84): the Linux job failed four times in a row, each time on one different bUnit test that is timing
+sensitive on the slower runner; Windows passed each time. Each was fixed in the test, never in what it checks:
+`PublishingPageTests.TheLedger_…` (waits for the filter to apply), `ScenarioReviewsPageTests.ABlindVote_…` (waits for
+the focus call that runs after the render), `ModelWorkspaceTests.Capabilities_OfAFailedModel_…` (Find and Click inside
+`InvokeAsync`), and the two `LogsTests` named in section 1 (the waiting line is checked right after Ask again; the
+cancelled stream's close is awaited). The two Logs tests also failed locally about once in ten runs before the fix and
+passed 12 of 12 after. CI green at 016b824; the full suite passed locally on that tree (6,640, 0 failed, 13 skipped).
+
 Page height at 1366 x 768 on this phase's routes (KIT rule 1, target 1.00x, up to 1.25x): Saved runs up to 1.21x
 (a benchmark's Result tab with the pause banner, `attention,jobs,library`), the Results library up to 1.18x
 (`attention,jobs,library`, 10 rows and the banner), `/models/fake-archive/benchmark` 1.14x; the rest 1.00x to
@@ -209,4 +217,4 @@ Each package's section 3 lists every difference with its reason. In short:
   hook in `shell.js`.
 - The library's and Saved runs' result-line helpers repeat about 20 lines; a later phase can share them.
 - `Ui/JobTrials.razor:234` can use `ObjectLinks.Review(...)` (same address, one line).
-- The flaky `LogsTests` (section 1) is not this phase's file; it passed in the lead's full run.
+- Other bUnit tests may still be timing sensitive on the Linux runner; four were fixed in this phase (section 5).
