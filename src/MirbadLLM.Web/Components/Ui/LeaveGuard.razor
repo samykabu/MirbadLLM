@@ -1,0 +1,99 @@
+@namespace MirbadLLM.Web.Components.Ui
+@using Microsoft.AspNetCore.Components.Routing
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+@* Leaving a page that has unsaved changes (BUILD-PHASE5 contract 3; how a page mounts it: phase5/answers.md section 2).
+   While Dirty:
+   - a navigation the app makes (NavigationManager) is held by NavigationLock, and OnAsk gets its address;
+   - Back and Forward are held by the history hook of js/shell.js: it reads data-leave-guard below, puts the address
+     back and presses the hidden button, and OnAsk gets null;
+   - a link or a shortcut loads its page in full (shell.js), and that, a reload, closing the tab or another address get
+     the browser's own question (ConfirmExternalNavigation).
+   The page asks its own question in OnAsk, then calls LeaveAsync (yes) or Stay (no). Nothing else is drawn. *@
+<NavigationLock OnBeforeInternalNavigation="OnLeavingAsync" ConfirmExternalNavigation="Held" />
+<span hidden data-leave-guard="@(Held ? "dirty" : "clean")" data-testid="leave-guard"><button type="button" data-leave-ask data-testid="leave-guard-ask" @onclick="OnHistoryStepAsync">Ask before leaving</button></span>
+
+@code {
+    private bool _going;
+    private bool _history;
+    private string? _target;
+
+    /// <summary>The page has changes that leaving would drop.</summary>
+    [Parameter]
+    public bool Dirty { get; set; }
+
+    /// <summary>
+    /// The user tried to leave while <see cref="Dirty"/>: the page asks its own question. The argument is the address
+    /// asked for by an app navigation, or null for Back or Forward (the page's own address is already back).
+    /// </summary>
+    [Parameter]
+    public EventCallback<string?> OnAsk { get; set; }
+
+    private bool Held => Dirty && !_going;
+
+    /// <summary>The user said yes: the held navigation happens (the address, or the same history step again).</summary>
+    public async Task LeaveAsync()
+    {
+        if (_history)
+        {
+            _history = false;
+            Release();
+            await GoAsync();
+        }
+        else if (_target is { } target)
+        {
+            _target = null;
+            Release();
+            Nav.NavigateTo(target);
+        }
+    }
+
+    /// <summary>The user said no: the held navigation is dropped and the page stays as it is.</summary>
+    public void Stay()
+    {
+        _history = false;
+        _target = null;
+    }
+
+    private async Task OnLeavingAsync(LocationChangingContext context)
+    {
+        if (!Held) return;
+        context.PreventNavigation();
+        _history = false;
+        _target = context.TargetLocation;
+        await OnAsk.InvokeAsync(_target);
+    }
+
+    private async Task OnHistoryStepAsync()
+    {
+        _target = null;
+        _history = true;
+        if (Held)
+        {
+            await OnAsk.InvokeAsync(null);
+        }
+        else
+        {
+            await LeaveAsync(); // clean by the time the step arrived: nothing to ask
+        }
+    }
+
+    private async Task GoAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("mirbadllmLeave.go");
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException or InvalidOperationException)
+        {
+            _going = false; // the circuit is gone, or the shell script is not there: the page stays and stays held
+            StateHasChanged();
+        }
+    }
+
+    private void Release()
+    {
+        _going = true;
+        StateHasChanged();
+    }
+}

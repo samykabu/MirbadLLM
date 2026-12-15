@@ -1,13 +1,16 @@
 // App shell behaviour that must work in the statically rendered layout (no Blazor events there):
 // theme toggle, keeping the theme across Blazor enhanced navigation, the skip link, keyboard focus for tabs
 // (no server round trip), row menus, the client-side clocks behind "Updated Xs ago" stamps, and the shell's
-// layers and keys: the Activity panel, Find, the shortcuts list and the keyboard shortcuts.
+// layers and keys: the Activity panel, Find, the shortcuts list and the keyboard shortcuts, and the hold on leaving a
+// page that has unsaved changes.
 //
 // Hooks a page or a banner may put on its own buttons and links (BUILD-PHASE1.md, contract 3):
 //   data-activity-open   opens the Activity panel
 //   data-find-open       opens Find
 //   data-shortcuts-open  opens the shortcuts list
 //   data-tour-start      starts the tour (js/tour.js)
+//   data-leave-guard     "dirty" holds Back, Forward, links and shortcuts while a page has unsaved changes
+//                        (drawn by Ui/LeaveGuard only; see "Leaving a page with unsaved changes" below)
 // No address is written in this file: a key that leads somewhere reads its address from the shortcuts list
 // (Layout/ShortcutsDialog.razor writes data-key and data-href from NavMap and ObjectLinks).
 (function () {
@@ -162,6 +165,93 @@
         var tab = document.getElementById('tab-' + link.hash.slice(1));
         if (tab && tab.getAttribute('role') === 'tab' && tab.getAttribute('aria-selected') !== 'true') tab.click();
     });
+
+    // ---- Leaving a page with unsaved changes ----
+    // A page with a form mounts Ui/LeaveGuard, which draws <span hidden data-leave-guard="dirty|clean"> holding a
+    // <button data-leave-ask> (phase5/answers.md section 2). While one says "dirty":
+    // - Back and Forward: enhanced navigation loads the other page without NavigationLock hearing of it, so the step is
+    //   caught here first (window, capture phase: before Blazor's popstate listeners), the address is put back with
+    //   history.go and the page is asked (its button). When the page lets go it calls mirbadllmLeave.go(), which takes
+    //   the same step again and lets Blazor follow it.
+    // - A link, or a shortcut that leads somewhere: enhanced navigation is off for it, so the page loads in full and the
+    //   browser asks (beforeunload, which the guard's NavigationLock sets), as for a reload or closing the tab.
+    // Blazor numbers the entries it makes (history.state._index, none for a hash link); the step is the difference of
+    // the numbers, as Blazor's own NavigationLock counts it.
+    function dirtyGuard() {
+        return document.querySelector('[data-leave-guard="dirty"]');
+    }
+
+    function pageOf(href) {
+        return href.split('#')[0];
+    }
+
+    function entryAt(previous) {
+        var state = history.state;
+        var page = pageOf(location.href);
+        var numbered = state && typeof state._index === 'number';
+        // shortcut: an entry Blazor did not number (a hash link) counts as its page's number, or 0 on another page as
+        // Blazor counts it; a jump across such an entry of another page can miscount. Upgrade if a page leaves by hash links.
+        return { index: numbered ? state._index : previous && previous.page === page ? previous.index : 0, page: page };
+    }
+
+    var shownEntry = entryAt(null);
+    var heldStep = 0;    // the step the page is asked about
+    var quietSteps = 0;  // our own steps back to the page: Blazor must not hear them
+    var letGo = false;   // the held step, taken again after the page said yes
+
+    window.addEventListener('popstate', function (event) {
+        if (quietSteps > 0) {
+            quietSteps--;
+            event.stopImmediatePropagation();
+            return;
+        }
+
+        var guard = letGo ? null : dirtyGuard();
+        letGo = false;
+        var target = entryAt(shownEntry);
+        var step = target.index - shownEntry.index;
+        if (guard && step !== 0 && target.page !== shownEntry.page) {
+            event.stopImmediatePropagation();
+            heldStep = step;
+            quietSteps++;
+            history.go(-step);
+            var ask = guard.querySelector('[data-leave-ask]');
+            if (ask) ask.click();
+            return;
+        }
+
+        shownEntry = target;
+    }, true);
+
+    window.addEventListener('hashchange', function () {
+        shownEntry = entryAt(shownEntry);
+    });
+
+    if (window.Blazor && typeof window.Blazor.addEventListener === 'function') {
+        window.Blazor.addEventListener('enhancedload', function () {
+            shownEntry = entryAt(null);
+        });
+    }
+
+    window.addEventListener('click', function (event) {
+        if (!(event.target instanceof Element) || !event.target.closest('a[href]')) return;
+        if (dirtyGuard()) {
+            document.body.setAttribute('data-enhance-nav', 'false');
+        } else if (document.body.getAttribute('data-enhance-nav') === 'false') {
+            document.body.removeAttribute('data-enhance-nav');
+        }
+    }, true);
+
+    window.mirbadllmLeave = {
+        go: function () {
+            var step = heldStep;
+            heldStep = 0;
+            if (step !== 0) {
+                letGo = true;
+                history.go(step);
+            }
+        }
+    };
 
     // ---- Tabs: roving focus in the browser ----
     // Arrow keys / Home / End on a tab in any [data-roving-tabs] list move focus immediately, update the
@@ -510,7 +600,7 @@
 
     function go(path) {
         var url = new URL(path, document.baseURI).href;
-        if (window.Blazor && typeof window.Blazor.navigateTo === 'function') {
+        if (window.Blazor && typeof window.Blazor.navigateTo === 'function' && !dirtyGuard()) {
             window.Blazor.navigateTo(url);
         } else {
             location.href = url;
