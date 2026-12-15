@@ -560,7 +560,8 @@ public sealed partial class ModelEditorSaveParityTests : IDisposable
     /// <summary><see cref="Seed"/> with every switch on and every optional setting of the runtime filled.</summary>
     private static ModelDefinition Full(RuntimeKind runtime)
     {
-        var model = Seed(runtime) with { AutoStart = true, StartOnRequest = true, StopToMakeRoom = true, KeepServingDuringJobs = true };
+        var model = Seed(runtime) with { AutoStart = true, StartOnRequest = true, StopToMakeRoom = true, KeepServingDuringJobs = true,
+            InstallRecipeId = "recipe-parity", HostMemoryBudgetGiB = 12 }; // two members with no field: kept from the stored model
         return runtime switch
         {
             RuntimeKind.Vllm => model with
@@ -577,6 +578,7 @@ public sealed partial class ModelEditorSaveParityTests : IDisposable
                 LlamaCpp = model.LlamaCpp! with
                 {
                     ProjectorFile = "par-llamacpp/mmproj.gguf",
+                    SplitMode = LlamaCppSplitMode.Layer, // no field: kept from the stored model
                     DraftModelFile = "drafts/small.gguf",
                     ContextSize = 16_384,
                     Parallel = 2,
