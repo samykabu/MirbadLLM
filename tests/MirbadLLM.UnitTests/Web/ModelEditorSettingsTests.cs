@@ -166,6 +166,18 @@ public sealed class ModelEditorSettingsTests : IDisposable
     }
 
     [Fact]
+    public void AnUnknownModel_SaysSo_WithBothWaysOut()
+    {
+        using var ctx = Context(new FakeModelRegistry([Model]));
+        var cut = ctx.Render<ModelEditor>(p => p.Add(x => x.Id, "gone"));
+
+        var empty = cut.WaitForElement("[data-testid=editor-not-found]", Wait);
+        Assert.Contains("No model called \"gone\"", empty.TextContent, StringComparison.Ordinal);
+        Assert.Equal(["models", "models/new"], empty.QuerySelectorAll("a").Select(a => a.GetAttribute("href")));
+        Assert.Empty(cut.FindAll("[data-testid=model-form]"));
+    }
+
+    [Fact]
     public void LeavingWithChanges_AsksTheQuestion_AndTheYesLeaves()
     {
         using var ctx = Context(new FakeModelRegistry([Model]));
