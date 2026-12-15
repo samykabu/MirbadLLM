@@ -1,0 +1,19 @@
+{
+  "id": "fake-tensorfold", "servedName": "demo/qwen3-8b-tensorfold", "almanacFamily": "Qwen3 8B",
+  "advertisedContext": 16384, "modelPath": "demo-qwen3-8b", "kvCacheDtype": "bf16", "maxModelLen": 16384, "maxNumSeqs": 4,
+  "toolCallParser": null, "reasoningParser": null, "memoryBudgetGiB": 18, "runtime": "tensorfold",
+  "speculative": { "method": "dflash2", "model": "/models/demo-qwen3-8b-dflash" },
+  "container": {
+    "image": "ghcr.io/demo-org/tensorfold:0.4.1", "imageDigest": "sha256:4d3a7f006b6945fae1a3ba37df5263b3bbe25b777576b116bf394a355a4155f8",
+    "extraArgs": [ "--log-requests" ],
+    "env": { "TENSORFOLD_LOG": "info" }, "secretEnv": { "HF_TOKEN": "huggingface" },
+    "registryLogin": { "host": "ghcr.io", "username": "demo-user", "tokenName": "github" }
+  },
+  "autoStart": false, "tags": [ "chat", "code", "speculative", "demo-runtime" ],
+  "sources": [
+    { "repoId": "Qwen/Qwen3-8B", "folder": "demo-qwen3-8b", "revision": "main" },
+    { "repoId": "demo-org/Qwen3-8B-DFlash", "folder": "demo-qwen3-8b-dflash" }
+  ],
+  "placement": { "nodeId": "demo-dgx" },
+  "keepServingDuringJobs": true, "startOnRequest": true, "idleStopMinutes": 15, "stopToMakeRoom": true
+}
