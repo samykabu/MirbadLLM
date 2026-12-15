@@ -91,7 +91,7 @@ else
     {
         <details open="@(RecipeQuery is not null)">
             <summary>Import a Model Almanac recipe</summary>
-            <label>Recipe JSON <InputFile OnChange="ReadRecipeFileAsync" accept=".json,application/json" /></label>
+            <label>Recipe JSON <InputFile data-testid="field-recipe-file" OnChange="ReadRecipeFileAsync" accept=".json,application/json" /></label>
             @if (_recipe is { } recipe)
             {
                 <p>@recipe.ModelName · @recipe.Repository @recipe.Revision · @recipe.Runtime · @recipe.Context tokens · @recipe.Parallel slots</p>
@@ -508,7 +508,7 @@ else
                         @if (ModelCapabilities.CanConfigureEffort(_runtime))
                         {
                         <label>Default reasoning effort for chat requests
-                            <InputSelect class="form-select" @bind-Value="_model.DefaultReasoningEffort"><option value="">Runtime default</option>
+                            <InputSelect class="form-select" data-testid="field-reasoning-effort" @bind-Value="_model.DefaultReasoningEffort"><option value="">Runtime default</option>
                                 @foreach (var level in ReasoningEffort.Levels) { <option value="@level">@level</option> }
                             </InputSelect>
                         </label>
@@ -518,8 +518,8 @@ else
                         {
                             <small class="muted">@qualification.Reason</small>
                         }
-                        <label>Almanac model family (optional)<InputText class="form-control" maxlength="120" @bind-Value="_model.AlmanacFamily" placeholder="Gemma 3 12B" /></label>
-                        <label>Advertised maximum context in tokens (if known)<InputNumber class="form-control" @bind-Value="_model.AdvertisedContext" /></label>
+                        <label>Almanac model family (optional)<InputText class="form-control" data-testid="field-almanac-family" maxlength="120" @bind-Value="_model.AlmanacFamily" placeholder="Gemma 3 12B" /></label>
+                        <label>Advertised maximum context in tokens (if known)<InputNumber class="form-control" data-testid="field-advertised-context" @bind-Value="_model.AdvertisedContext" /></label>
                         <div id="field-served-name-error"><ValidationMessage For="() => _model.ServedName" /></div>
                     </div>
                     @if (!_multiNode)
@@ -670,12 +670,12 @@ else
                                         </div>
                                         <div class="field">
                                             <label class="field-label" for="@($"extra-source-revision-{n}")">Revision</label>
-                                            <input class="form-control num" id="@($"extra-source-revision-{n}")" @bind="row.Revision"
+                                            <input class="form-control num" id="@($"extra-source-revision-{n}")" data-testid="@($"extra-source-revision-{n}")" @bind="row.Revision"
                                                    placeholder="Default branch" autocomplete="off" spellcheck="false" />
                                         </div>
                                         <div class="field">
                                             <label class="field-label" for="@($"extra-source-patterns-{n}")">Allow patterns</label>
-                                            <input class="form-control num" id="@($"extra-source-patterns-{n}")" @bind="row.PatternsText"
+                                            <input class="form-control num" id="@($"extra-source-patterns-{n}")" data-testid="@($"extra-source-patterns-{n}")" @bind="row.PatternsText"
                                                    placeholder="Download defaults" autocomplete="off" spellcheck="false" />
                                         </div>
                                         <div class="source-row-actions">
@@ -754,7 +754,7 @@ else
                         }
                     </div>
                     <div class="field-grid">
-                        <div class="field"><FieldHelp Label="Memory budget (GiB)" For="field-memory-budget" Help="@ModelFieldHelp.MemoryBudgetGiB" /><InputNumber class="form-control num" id="field-memory-budget" aria-describedby="field-container-budget-hint" @bind-Value="_model.MemoryBudgetGiB" /><div class="field-hint" id="field-container-budget-hint" data-testid="field-container-budget-hint">Checked before the model starts, but the server sizes its own memory.@if (_runtime == RuntimeKind.Sglang) {<text> To limit it, set <span class="text-nowrap">--mem-fraction-static</span> in Extra args.</text>}</div></div>
+                        <div class="field"><FieldHelp Label="Memory budget (GiB)" For="field-memory-budget" Help="@ModelFieldHelp.MemoryBudgetGiB" /><InputNumber class="form-control num" id="field-memory-budget" data-testid="field-memory-budget" aria-describedby="field-container-budget-hint" @bind-Value="_model.MemoryBudgetGiB" /><div class="field-hint" id="field-container-budget-hint" data-testid="field-container-budget-hint">Checked before the model starts, but the server sizes its own memory.@if (_runtime == RuntimeKind.Sglang) {<text> To limit it, set <span class="text-nowrap">--mem-fraction-static</span> in Extra args.</text>}</div></div>
                         @if (!IsBasalt || BasaltDelivery == LaunchDelivery.Container)
                         {
                             <div class="field field--wide"><label class="field-label" for="field-image">Image</label><InputText class="form-control num" id="field-image" data-testid="field-image" list="field-image-suggestions" @bind-Value="_model.Image" />
@@ -780,27 +780,27 @@ else
                         {
                             <div class="field field--wide">
                                 <label class="field-label" for="field-basalt-pack">Pack filename</label>
-                                <InputText class="form-control num" id="field-basalt-pack" @bind-Value="_basaltFile" placeholder="model.basalt" />
+                                <InputText class="form-control num" id="field-basalt-pack" data-testid="field-basalt-pack" @bind-Value="_basaltFile" placeholder="model.basalt" />
                             </div>
                             <div class="field">
                                 <label class="field-label" for="field-basalt-context">Context tokens per request</label>
-                                <InputNumber class="form-control num" id="field-basalt-context" @bind-Value="_model.MaxModelLen" />
+                                <InputNumber class="form-control num" id="field-basalt-context" data-testid="field-basalt-context" @bind-Value="_model.MaxModelLen" />
                             </div>
                             <div class="field">
                                 <label class="field-label" for="field-basalt-slots">Concurrent requests</label>
-                                <InputNumber class="form-control num" id="field-basalt-slots" @bind-Value="_model.MaxNumSeqs" />
+                                <InputNumber class="form-control num" id="field-basalt-slots" data-testid="field-basalt-slots" @bind-Value="_model.MaxNumSeqs" />
                             </div>
                             <div class="field">
                                 <label class="field-label" for="field-basalt-kv">KV cache type</label>
-                                <InputText class="form-control num" id="field-basalt-kv" @bind-Value="_model.KvCacheDtype" placeholder="auto" />
+                                <InputText class="form-control num" id="field-basalt-kv" data-testid="field-basalt-kv" @bind-Value="_model.KvCacheDtype" placeholder="auto" />
                             </div>
                             <div class="field">
                                 <label class="field-label" for="field-basalt-short-read">Short read (tokens)</label>
-                                <InputNumber class="form-control num" id="field-basalt-short-read" @bind-Value="_basaltShortRead" placeholder="64" aria-describedby="field-basalt-short-read-hint" />
+                                <InputNumber class="form-control num" id="field-basalt-short-read" data-testid="field-basalt-short-read" @bind-Value="_basaltShortRead" placeholder="64" aria-describedby="field-basalt-short-read-hint" />
                             </div>
                             <div class="field">
                                 <label class="field-label" for="field-basalt-vision">Image input</label>
-                                <InputSelect class="form-select" id="field-basalt-vision" @bind-Value="_basaltVision">
+                                <InputSelect class="form-select" id="field-basalt-vision" data-testid="field-basalt-vision" @bind-Value="_basaltVision">
                                     <option value="">Off</option>
                                     <option value="dynamic">In the engine (dynamic)</option>
                                     <option value="cpu">On the CPU</option>
@@ -812,17 +812,17 @@ else
                         {
                             <div class="field">
                                 <FieldHelp Label="Context tokens per request" For="field-tensorfold-context" Help="@ModelFieldHelp.TensorFoldContext" />
-                                <InputNumber class="form-control num" id="field-tensorfold-context" @bind-Value="_model.MaxModelLen" />
+                                <InputNumber class="form-control num" id="field-tensorfold-context" data-testid="field-tensorfold-context" @bind-Value="_model.MaxModelLen" />
                                 <ValidationMessage For="() => _model.MaxModelLen" />
                             </div>
                             <div class="field">
                                 <FieldHelp Label="Concurrent slots" For="field-tensorfold-slots" Help="@ModelFieldHelp.TensorFoldSlots" />
-                                <InputNumber class="form-control num" id="field-tensorfold-slots" @bind-Value="_model.MaxNumSeqs" />
+                                <InputNumber class="form-control num" id="field-tensorfold-slots" data-testid="field-tensorfold-slots" @bind-Value="_model.MaxNumSeqs" />
                                 <ValidationMessage For="() => _model.MaxNumSeqs" />
                             </div>
                             <div class="field">
                                 <label class="field-label" for="field-tensorfold-kv">KV cache dtype</label>
-                                <InputSelect class="form-select" id="field-tensorfold-kv" @bind-Value="_model.KvCacheDtype">
+                                <InputSelect class="form-select" id="field-tensorfold-kv" data-testid="field-tensorfold-kv" @bind-Value="_model.KvCacheDtype">
                                     <option value="auto">FP8 (default)</option>
                                     <option value="fp8">FP8</option>
                                     <option value="bf16">BF16</option>
@@ -879,7 +879,7 @@ else
                                 </div>
                             }
                         }
-                        <div class="field field--wide"><label class="form-check"><InputCheckbox class="form-check-input" @bind-Value="_model.AutoStart" /><span>Start automatically</span></label></div>
+                        <div class="field field--wide"><label class="form-check"><InputCheckbox class="form-check-input" data-testid="field-autostart" @bind-Value="_model.AutoStart" /><span>Start automatically</span></label></div>
                     </div>
                 </section>
             }
@@ -1137,7 +1137,7 @@ else
                         </div>
                         <div class="field">
                             <FieldHelp Label="Num speculative tokens" For="field-speculative-num-tokens" Help="@ModelFieldHelp.SpeculativeNumTokens" />
-                            <InputNumber class="form-control num" id="field-speculative-num-tokens" @bind-Value="_model.SpeculativeNumTokens"
+                            <InputNumber class="form-control num" id="field-speculative-num-tokens" data-testid="field-speculative-num-tokens" @bind-Value="_model.SpeculativeNumTokens"
                                          aria-describedby="field-speculative-num-tokens-error" />
                             <div id="field-speculative-num-tokens-error"><ValidationMessage For="() => _model.SpeculativeNumTokens" /></div>
                         </div>
@@ -1240,7 +1240,7 @@ else
                         <FieldHelp Label="Auto-start on boot" For="autoStart" ShowLabel="false" Help="@ModelFieldHelp.AutoStart">
                             <Leading>
                                 <div class="form-check form-switch switch-row">
-                                    <InputCheckbox class="form-check-input" role="switch" @bind-Value="_model.AutoStart" id="autoStart" />
+                                    <InputCheckbox class="form-check-input" role="switch" @bind-Value="_model.AutoStart" id="autoStart" data-testid="field-autostart" />
                                     <label class="form-check-label" for="autoStart">Start when the controller boots</label>
                                 </div>
                             </Leading>

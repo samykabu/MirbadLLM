@@ -1,0 +1,92 @@
+{
+  "Id": "par-basalt",
+  "ServedName": "Parity basalt renamed",
+  "AlmanacFamily": "Family B",
+  "AdvertisedContext": 131072,
+  "ModelPath": "par-basalt-v2",
+  "Quantization": null,
+  "KvCacheDtype": "fp8",
+  "MaxModelLen": 16384,
+  "MaxNumSeqs": 2,
+  "MaxNumBatchedTokens": null,
+  "MemoryBudgetGiB": 48.5,
+  "ToolCallParser": null,
+  "ReasoningParser": null,
+  "EnablePrefixCaching": true,
+  "Speculative": null,
+  "CudaGraphMode": null,
+  "CompilationConfig": null,
+  "AsyncScheduling": null,
+  "MambaCacheMode": null,
+  "Image": null,
+  "ExtraArgs": [],
+  "AutoStart": true,
+  "Tags": [
+    "code",
+    "custom-b"
+  ],
+  "Sources": [
+    {
+      "RepoId": "org/par-v2",
+      "Folder": "par-basalt-v2",
+      "Revision": "rev-b",
+      "AllowPatterns": [
+        "*.safetensors",
+        "*.json"
+      ]
+    },
+    {
+      "RepoId": "org/extra-2",
+      "Folder": "extra-2",
+      "Revision": "r2",
+      "AllowPatterns": [
+        "*.gguf"
+      ]
+    },
+    {
+      "RepoId": "org/extra-3",
+      "Folder": "extra-3",
+      "Revision": "r3",
+      "AllowPatterns": [
+        "*.txt"
+      ]
+    }
+  ],
+  "Placement": {
+    "NodeId": "pc",
+    "GpuUuids": [
+      "GPU-parity-0001-0000-0000-000000000000"
+    ],
+    "GpuIndices": [
+      1
+    ]
+  },
+  "Runtime": "basalt",
+  "Basalt": {
+    "ModelFile": "model-v2.basalt",
+    "Delivery": "container",
+    "ShortRead": 32,
+    "Vision": "dynamic"
+  },
+  "Container": {
+    "Image": "ghcr.io/parity/basalt:2",
+    "ImageDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "ExtraArgs": [],
+    "Env": {
+      "HF_HOME": "/cache",
+      "LOG_LEVEL": "debug"
+    },
+    "SecretEnv": {
+      "HF_TOKEN": "hf token"
+    },
+    "RegistryLogin": {
+      "Host": "ghcr.io",
+      "Username": "parity-bot",
+      "TokenName": "registry token"
+    }
+  },
+  "KeepServingDuringJobs": true,
+  "StartOnRequest": true,
+  "IdleStopMinutes": 45,
+  "StopToMakeRoom": true
+}
