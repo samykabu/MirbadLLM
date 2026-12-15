@@ -1,0 +1,62 @@
+{
+  "Id": "par-gguf-dl",
+  "ServedName": "par-gguf-dl",
+  "ModelPath": "par-gguf-dl",
+  "Quantization": null,
+  "KvCacheDtype": "fp8",
+  "MaxModelLen": 262144,
+  "MaxNumSeqs": 16,
+  "MaxNumBatchedTokens": null,
+  "MemoryBudgetGiB": 36,
+  "ToolCallParser": null,
+  "ReasoningParser": null,
+  "EnablePrefixCaching": true,
+  "Speculative": null,
+  "CudaGraphMode": null,
+  "CompilationConfig": null,
+  "AsyncScheduling": null,
+  "MambaCacheMode": null,
+  "Image": null,
+  "ExtraArgs": [],
+  "AutoStart": false,
+  "Tags": [
+    "chat",
+    "vision"
+  ],
+  "Sources": [
+    {
+      "RepoId": "org/par-gguf",
+      "Folder": "par-gguf-dl",
+      "Revision": null,
+      "AllowPatterns": [
+        "m-Q4_K_M.gguf",
+        "mmproj-F16.gguf"
+      ]
+    }
+  ],
+  "Placement": {
+    "NodeId": "pc",
+    "GpuUuids": [
+      "GPU-parity-0000-0000-0000-000000000000"
+    ],
+    "GpuIndices": [
+      0
+    ]
+  },
+  "Runtime": "llamacpp",
+  "LlamaCpp": {
+    "ModelFile": "par-gguf-dl/m-Q4_K_M.gguf",
+    "ProjectorFile": "par-gguf-dl/mmproj-F16.gguf",
+    "ContextSize": 32768,
+    "Parallel": 4,
+    "GpuLayers": 999,
+    "FlashAttention": null,
+    "CacheTypeK": null,
+    "CacheTypeV": null,
+    "BatchSize": null,
+    "MicroBatchSize": null,
+    "Delivery": "process",
+    "Image": null,
+    "ExtraArgs": []
+  }
+}

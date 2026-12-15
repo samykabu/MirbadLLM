@@ -1,0 +1,47 @@
+{
+  "Id": "par-dl",
+  "ServedName": "par-dl",
+  "AdvertisedContext": 32768,
+  "ModelPath": "par-dl",
+  "Quantization": null,
+  "KvCacheDtype": "fp8",
+  "MaxModelLen": 32768,
+  "MaxNumSeqs": 16,
+  "MaxNumBatchedTokens": null,
+  "MemoryBudgetGiB": 8,
+  "ToolCallParser": null,
+  "ReasoningParser": null,
+  "EnablePrefixCaching": true,
+  "Speculative": null,
+  "CudaGraphMode": null,
+  "CompilationConfig": null,
+  "AsyncScheduling": null,
+  "MambaCacheMode": null,
+  "Image": null,
+  "ExtraArgs": [],
+  "AutoStart": false,
+  "Tags": [
+    "chat"
+  ],
+  "Sources": [
+    {
+      "RepoId": "org/par-dl",
+      "Folder": "par-dl",
+      "Revision": "main",
+      "AllowPatterns": [
+        "*.safetensors",
+        "*.json",
+        "tokenizer*"
+      ]
+    }
+  ],
+  "Placement": {
+    "NodeId": "pc",
+    "GpuUuids": [
+      "GPU-parity-0000-0000-0000-000000000000"
+    ],
+    "GpuIndices": [
+      0
+    ]
+  }
+}
