@@ -130,6 +130,19 @@ public sealed class ModelEditorPartsCTests
         Assert.Contains(text, box.TextContent, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("Fits on pc-office: needs 12 GiB, 40 GiB free.", "Needs 12 GiB, 40 GiB free.")]
+    [InlineData("Does not fit on pc-office now: needs 12 GiB, 8 GiB free.", "Needs 12 GiB, 8 GiB free.")]
+    [InlineData("Fits on pc-office on GPU 0, GPU 1: needs 12 GiB.", "On GPU 0, GPU 1: needs 12 GiB.")]
+    [InlineData("Fit on pc-office unknown: no fresh reading.", "No fresh reading.")]
+    [InlineData("Fits on mac: needs 12 GiB.", "Fits on mac: needs 12 GiB.")]
+    [InlineData("Something else.", "Something else.")]
+    public void FitCheck_NamesTheNodeOnce(string message, string detail)
+    {
+        // The verdict line already names the node; the planner's message would name it again.
+        Assert.Equal(detail, FitCheck.Detail(message, "pc-office"));
+    }
+
     // ---- runtime picker (D-26, MO-15, B 21) ----
 
     [Fact]

@@ -238,10 +238,10 @@ public sealed partial class NavMapTests
     [Fact]
     public void TheRebuiltMark_CanNameSomeRoutesOfAPage()
     {
-        // Model settings is rebuilt while Add model, the same page class, keeps the old frame until wave 3.
+        // Model settings and Add model share a page class; the mark names each of its routes (Add model since phase 5 wave 3).
         Assert.True(NavMap.Find("/models/example-8b/settings").Rebuilt);
         Assert.True(NavMap.Find("/models/example-8b").Rebuilt);
-        Assert.False(NavMap.Find("/models/new").Rebuilt);
+        Assert.True(NavMap.Find("/models/new").Rebuilt);
         Assert.Equal(["/models/{Id}/settings", "/models/{Id}"], new RebuiltPageAttribute("/models/{Id}/settings", "/models/{Id}").Templates);
         Assert.Empty(new RebuiltPageAttribute().Templates);
     }

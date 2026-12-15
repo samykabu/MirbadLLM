@@ -42,6 +42,9 @@ public static class ObjectLinks
     /// <summary>A node.</summary>
     public static string Node(string id) => $"nodes/{Escape(id)}";
 
+    /// <summary>Add model with the node already chosen (changes.md new 14, review MO-16): the wizard reads <c>?node=</c>.</summary>
+    public static string AddModelOn(string nodeId) => $"models/new?node={Escape(nodeId)}";
+
     /// <summary>The Services page opened on a node (it reads <c>?node=</c>): where other GPU work on that node is stopped.</summary>
     public static string NodeServices(string nodeId) => $"services?node={Escape(nodeId)}";
 

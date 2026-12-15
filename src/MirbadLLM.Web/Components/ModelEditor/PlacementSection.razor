@@ -340,7 +340,7 @@ else
                 : $"GPU {g.Index?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "?"} {UiFormat.Missing}")) + " GiB free";
         }
 
-        return fit.FreeGiB is { } f ? $"{UiFormat.GiB(f)} free after the {UiFormat.GiB(fit.ReserveGiB)} reserve" : "free memory unknown (no fresh reading)";
+        return fit.FreeGiB is { } f ? $"{UiFormat.GiB(Math.Max(0, f))} free after the {UiFormat.GiB(fit.ReserveGiB)} reserve" : "free memory unknown (no fresh reading)";
     }
 
     private async Task PickNodeAsync(PlacementNode node)

@@ -6,6 +6,7 @@
 @if (Fit is { } fit)
 {
     string node = NodeId ?? "the node";
+    string detail = Detail(fit.Message, NodeId);
     bool tooSmall = fit.Fits == true && BudgetTooSmall;
     var tone = tooSmall ? Tone.Failed : fit.Fits switch { true => Tone.Ready, false => Tone.Failed, _ => Tone.Busy };
     <div class="@CClass.Join("c-fitcheck", CClass.ToneClass(tone))" aria-live="polite" data-testid="@TestId"
@@ -13,19 +14,19 @@
         <Icon Name="@(tone switch { Tone.Ready => "state-ready", Tone.Failed => "state-failed", _ => "clock" })" />
         @if (tooSmall)
         {
-            <span><b>Room on @node, but the budget is too small.</b> It is below what this context needs, so the model won't start. @fit.Message</span>
+            <span><b>Room on @node, but the budget is too small.</b> It is below what this context needs, so the model won't start. @detail</span>
         }
         else if (fit.Fits == true)
         {
-            <span><b>Fits on @node now.</b> @fit.Message</span>
+            <span><b>Fits on @node now.</b> @detail</span>
         }
         else if (fit.Fits == false)
         {
-            <span><b>Does not fit on @node right now.</b> @fit.Message You can still save it; starting asks you to confirm.</span>
+            <span><b>Does not fit on @node right now.</b> @detail You can still save it; starting asks you to confirm.</span>
         }
         else
         {
-            <span><b>No fresh reading from @node.</b> @fit.Message The fit is checked again when the model starts.</span>
+            <span><b>No fresh reading from @node.</b> @detail The fit is checked again when the model starts.</span>
         }
     </div>
 }
@@ -45,4 +46,41 @@
 
     [Parameter]
     public string TestId { get; set; } = "placement-fit";
+
+    /// <summary>
+    /// The product's fit message without the verdict it starts with ("Fits on node-a: needs …" becomes "Needs …"): the
+    /// bold line already names the verdict and the node, so the node is not named twice. A message that does not start
+    /// with a verdict for <paramref name="nodeId"/> is kept as it is.
+    /// </summary>
+    internal static string Detail(string message, string? nodeId)
+    {
+        if (string.IsNullOrEmpty(message) || string.IsNullOrEmpty(nodeId))
+        {
+            return message;
+        }
+
+        foreach (string verdict in (string[])["Does not fit on ", "Fits on ", "Fit on "])
+        {
+            string head = verdict + nodeId;
+            if (!message.StartsWith(head, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            string rest = message[head.Length..];
+            foreach (string word in (string[])[" now", " unknown"])
+            {
+                if (rest.StartsWith(word, StringComparison.Ordinal))
+                {
+                    rest = rest[word.Length..];
+                }
+            }
+
+            // "on GPU 0, GPU 1: needs …" names where it fits; ": needs …" only follows the verdict.
+            rest = rest.StartsWith(": ", StringComparison.Ordinal) ? rest[2..] : rest.StartsWith(" on ", StringComparison.Ordinal) ? rest[1..] : "";
+            return rest.Length == 0 ? message : char.ToUpperInvariant(rest[0]) + rest[1..];
+        }
+
+        return message;
+    }
 }

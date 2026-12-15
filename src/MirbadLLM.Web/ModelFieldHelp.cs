@@ -462,6 +462,7 @@ public static class ModelFieldHelp
         // Add model: checkpoint
         ["source-folder-tab"] = SourceMode,
         ["source-download-tab"] = SourceMode,
+        ["source-recipe-tab"] = SourceMode,
         ["field-recipe-file"] = RecipeFile,
         ["field-source-folder"] = SourceFolder,
         ["field-repo-id"] = RepoId,

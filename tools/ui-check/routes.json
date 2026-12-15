@@ -51,10 +51,10 @@
     "/models/fake-sglang/settings",
     "/models/fake-nim/settings",
     "/models/fake-tensorfold/settings",
-    "/models/fake-basalt/settings"
+    "/models/fake-basalt/settings",
+    "/models/new"
   ],
   "others": [
-    "/models/new",
     "/nodes",
     "/nodes/demo-dgx",
     "/services",

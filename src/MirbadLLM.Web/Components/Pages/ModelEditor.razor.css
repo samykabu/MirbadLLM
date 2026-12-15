@@ -1,20 +1,3 @@
-/* The single node, shown read-only where a field would be (MN-118): aligned with the controls next to it, not one. */
-.field-static {
-    display: flex;
-    align-items: center;
-    min-height: var(--ss-control-h);
-    overflow-wrap: anywhere;
-}
-
-/* One line under the model header saying what Settings changes, kept to a readable measure. */
-.editor-lede {
-    max-width: 78ch;
-    margin: calc(-1 * var(--ss-sp-2)) 0 var(--ss-sp-4);
-    color: var(--ss-text-muted);
-    text-wrap: pretty;
-}
-
-
 /* Model settings (option C, phase 5): layout only. The wrapper and the form let the tab panels and the save bar sit in
    the page's column, so the row of a tab takes the height left and the bar sticks to the window (design ".me-wrap"). */
 .c-ms, .c-ms ::deep .c-ms-form {
@@ -88,4 +71,40 @@
         flex-basis: 100%;
         text-align: left;
     }
+}
+
+/* Add model (option C, phase 5 wave 3): layout only. The wrapper and the form let the row of steps and the footer sit
+   in the page's column; each step's cards and the Plan card are the row's cells, and only the current step is shown. */
+.c-mn, .c-mn ::deep .c-mn-form {
+    display: contents;
+}
+
+.c-mn-step {
+    display: contents;
+}
+
+.c-mn-step[hidden] {
+    display: none;
+}
+
+/* A failed download's output: open, but no taller than a dozen lines. */
+.c-mn-log {
+    max-height: 12lh;
+}
+
+/* Review: a long path or id wraps instead of pushing the table past a narrow window. */
+.c-mn-review td { overflow-wrap: anywhere; }
+
+/* The step bar ends the page flush with the window's bottom edge, where it sits while it sticks: the page's bottom
+   padding under it would only add height (KIT rule 1). */
+.c-mn-bar { margin-bottom: calc(-1 * var(--ss-sp-4)); }
+
+@media (max-width: 640px) {
+    .c-mn-bar { margin-bottom: -12px; }
+}
+
+/* The kit puts every card of a row on its own line on a phone (".c-g > *"); a step's cards are the grid's items
+   through the step wrapper, so the same rule is said for them. */
+@media (max-width: 760px) {
+    .c-mn-step > ::deep * { grid-column: span 12; }
 }
