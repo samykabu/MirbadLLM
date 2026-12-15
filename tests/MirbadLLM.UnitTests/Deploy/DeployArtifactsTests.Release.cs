@@ -271,9 +271,13 @@ public sealed partial class DeployArtifactsTests
         // minute when no real runs sit between them. Above the product's limit of attempts per address a minute (attention
         // and runtimes: 6 nodes) the last join was refused, so the script gives that master one attempt per node, through
         // the product's setting, in both of its starts; at or below the limit it changes nothing.
-        Match permits = Regex.Match(script, @"^\(\( \$\{#JOINERS\[@\]\} \+ 2 <= (\d+) \)\) \|\| settings\+=\(""MirbadLLM__Enrollment__RateLimitPermits=\$\(\( \$\{#JOINERS\[@\]\} \+ 2 \)\)""\)$", RegexOptions.Multiline);
+        Match permits = Regex.Match(script, @"^\(\( \$\{#JOINERS\[@\]\} \+ 2 <= (\d+) \)\) \|\| settings\+=\(""(MirbadLLM__\w+)=\$\(\( \$\{#JOINERS\[@\]\} \+ 2 \)\)""\)$", RegexOptions.Multiline);
         Assert.True(permits.Success, "demo.sh raises the enroll limit for the nodes it joins");
         Assert.Equal(new EnrollmentOptions().RateLimitPermits, int.Parse(permits.Groups[1].Value, CultureInfo.InvariantCulture));
+        // The name is the product's setting: bound as the master binds its environment, it sets the enroll limit.
+        EnrollmentOptions raised = new ConfigurationBuilder().AddInMemoryCollection([KeyValuePair.Create(permits.Groups[2].Value.Replace("__", ":", StringComparison.Ordinal), (string?)"6")])
+            .Build().GetSection(EnrollmentOptions.SectionName).Get<EnrollmentOptions>()!;
+        Assert.Equal(6, raised.RateLimitPermits);
         Assert.True(joins.Count + 1 > new EnrollmentOptions().RateLimitPermits, "all states together enroll more nodes than the product's limit");
         Assert.Equal(2, Regex.Count(script, @"^ *start_master ""\$\{settings\[@\]\}"" ", RegexOptions.Multiline));
         var added = Regex.Matches(script, @"^ +add_model (\S+) (\S+) ", RegexOptions.Multiline).Where(m => !m.Groups[1].Value.StartsWith('"')).ToList();
