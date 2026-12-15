@@ -51,6 +51,8 @@ public sealed class ModelEditorMultinodeTests : IDisposable
     private Bunit.BunitContext MakeContext(IModelRegistry registry, INodeRegistry? nodes = null)
     {
         var ctx = new Bunit.BunitContext();
+        // Settings hooks its text fields once it is drawn (the leave question sees a typed change).
+        ctx.JSInterop.SetupModule("./Components/Pages/ModelEditor.razor.js").SetupVoid("commitOnInput").SetVoidResult();
         ctx.Services.AddSingleton<IModelRegistry>(registry);
         ctx.Services.AddSingleton<IModelRuntime>(new FakeModelRuntime());
         ctx.Services.AddSingleton<IMemoryProbe>(new FakeMemoryProbe(new MemorySnapshot(128, 64)));

@@ -2836,6 +2836,10 @@ else
 
     private string? CudaGraphModeHint => _catalog.CudaGraphModes.FirstOrDefault(o => o.Value == (_model.CudaGraphMode ?? ""))?.Hint;
 
+    /// <summary>Settings' hint: the catalog's PIECEWISE line names one machine (B30), so Settings says it for any node.</summary>
+    private string? SettingsCudaGraphModeHint =>
+        _model.CudaGraphMode == "PIECEWISE" ? "MTP needs it: FULL crashed in cuBLAS when it was measured." : CudaGraphModeHint;
+
     private string? SpeculativeMethodHint => _catalog.SpeculativeMethods.FirstOrDefault(o => o.Value == _model.SpeculativeMethod)?.Hint;
 
     private static double DownloadPercent(DownloadStatus status) =>
@@ -4962,15 +4966,15 @@ else
                 <div class="c-field">
                     <FieldHelp Label="CUDA graph mode" For="field-cuda-graph-mode" Help="@ModelFieldHelp.CudaGraphMode" />
                     <select class="c-input" id="field-cuda-graph-mode" data-testid="field-cuda-graph-mode" @bind="_model.CudaGraphMode"
-                            aria-describedby="@(CudaGraphModeHint is null ? null : "field-cuda-graph-mode-hint")">
+                            aria-describedby="@(SettingsCudaGraphModeHint is null ? null : "field-cuda-graph-mode-hint")">
                         @foreach (var option in _catalog.CudaGraphModes)
                         {
                             <option value="@option.Value">@option.Label</option>
                         }
                     </select>
-                    @if (CudaGraphModeHint is not null)
+                    @if (SettingsCudaGraphModeHint is not null)
                     {
-                        <span class="c-hint" id="field-cuda-graph-mode-hint" data-testid="field-cuda-graph-mode-hint">@CudaGraphModeHint</span>
+                        <span class="c-hint" id="field-cuda-graph-mode-hint" data-testid="field-cuda-graph-mode-hint">@SettingsCudaGraphModeHint</span>
                     }
                 </div>
                 <div class="c-field">
@@ -5374,11 +5378,11 @@ else
                         <span data-testid="save-error">Not saved: @(_saveError.StartsWith("Not saved: ", StringComparison.Ordinal) ? _saveError["Not saved: ".Length..] : _saveError)</span>
                         @if (where.Length > 0)
                         {
-                            <b data-testid="save-error-where"> @where@(_saveErrorField is null ? "" : $": {_saveErrorField}")</b>
+                            @(" ")<b data-testid="save-error-where">@where@(_saveErrorField is null ? "" : $": {_saveErrorField}")</b>
                         }
                         @if (_changes.Count > 0)
                         {
-                            <span> Your @Count(_changes.Count, "change") @(_changes.Count == 1 ? "is" : "are") kept.</span>
+                            @(" ")<span>Your @Count(_changes.Count, "change") @(_changes.Count == 1 ? "is" : "are") kept.</span>
                         }
                     </span>
                     @if (_saveErrorDetails.Count > 0)

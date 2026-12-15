@@ -170,7 +170,13 @@ public sealed class ModelEditorSettingsTests : IDisposable
         using var ctx = Context(new FakeModelRegistry([Model]));
         var go = ctx.JSInterop.SetupVoid("mirbadllmLeave.go");
         go.SetVoidResult();
+        var module = ctx.JSInterop.SetupModule(Module);
+        var commit = module.SetupVoid("commitOnInput");
+        commit.SetVoidResult();
         var cut = ctx.Render<ModelEditor>(p => p.Add(x => x.Id, "m1"));
+
+        // A typed text field commits at once (the browser's Back never sends "change"), hooked once per page.
+        cut.WaitForAssertion(() => Assert.Single(commit.Invocations), Wait);
 
         Assert.Equal("clean", cut.Find("[data-leave-guard]").GetAttribute("data-leave-guard"));
         cut.Find("[data-testid=field-memory-budget]").Change("40");
