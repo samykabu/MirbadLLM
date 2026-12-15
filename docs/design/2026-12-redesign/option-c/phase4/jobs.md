@@ -6,7 +6,7 @@ and stopped on an account limit; a second worker checked it, kept it and finishe
 
 ## 1. What the package is and where it stands
 
-State: built and tested; browser checks in section 5 of this file's history (see "Checked" below).
+State: done (built, tested, seen in the browser, pushed). Nothing of the package is left; see "Checked" below.
 
 1. **"Running now" counts jobs only** (owner decision 1 on phase 3). `Pages/EvaluateSummary.razor`: the count is
    `ShellStatus.RunningJobs`, the number the top bar's Evaluate count reads (jobs with a live runner), so the card and
@@ -48,7 +48,22 @@ State: built and tested; browser checks in section 5 of this file's history (see
    the Overview's "Scenario jobs" button and its "Scenario jobs" line, and Saved runs' "Scenario runs: Results
    library" under a model's runs (`ObjectLinks.ResultsLibrary(model.Id)`, the library package's method).
 
-Checked: see section 4 and the report of the last run at the end of this file.
+Checked:
+
+- `dotnet build tests/MirbadLLM.UnitTests`: 0 warnings, 0 errors. `dotnet test tests/MirbadLLM.UnitTests` (whole
+  project): see the last line of this file.
+- Preview on 8092 in `attention,jobs`, calm and `jobs`: `check.py` and `contrast.py` on `evaluate`, `jobs`,
+  `jobs?model=fake-coder`, `models/fake-coder/benchmark`, `models/fake-coder/tune` (and in `attention,jobs` also
+  `jobs?model=fake-embed`, `models/fake-archive/benchmark`, `models/fake-archive/tune`): 0 problems, 0 text under the
+  contrast floor; `keys.py` 186 of 186 in each state.
+- Seen at 1366 dark (screenshots in this folder): `jobs-all-jobs-filtered-1366.png` (All jobs with fake-coder, the
+  picker reads "fake-coder · 3 jobs", "3 jobs with fake-coder"), `jobs-evaluate-1366.png` (Running now 0, top bar
+  Evaluate 1 = the one recovery line), `jobs-benchmark-recovery-1366.png` and `jobs-tune-recovery-1366.png`
+  (`attention`: `fake-archive` on demo-old, held by the recovery job: "Off: demo-old needs recovery.", "Recover
+  Benchmark job · … first." linked to the job, the empty state's "Open the job"). `jobs?model=fake-embed` showed "No job
+  has run fake-embed" (read in the browser, not kept as a screenshot).
+- Heights at 1366 (KIT rule 1): All jobs 1.00x; Tune of fake-archive 1.00x; Benchmark of fake-archive 1.14x; the
+  Summary 1.30x in `attention,jobs` (eight model rows; 1.00x in calm and `jobs`), which this package did not change.
 
 ## 2. What another package may call or rely on
 
@@ -101,7 +116,7 @@ is the library package's; it still opens `jobs?job=…`).
   `AllJobsOf`), `ModelWorkspaceTests.Overview_LastBenchmarkAndTuning_…`; Benchmark's link read in the code and seen.
 - XC-05 (00-cross, "exception text and internal words never reach the user"), the job pages' part: **met** for what
   jobs save and for old records' stack and type names. `PlainReasonTests` (all), `ModelJobServiceTests.ANodeThatThrowsSavesAPlainSentenceAndLogsTheException`,
-  `TuningCorrectnessTests` (two updated), `EvaluateSummaryTests.A_note_saved_before_jobs_stopped_saving_exception_text_…`.
+  `TuningCorrectnessTests` (two updated), `RemoteJobTests.ABenchmarkOfAModelTheAgentDoesNotRunFailsWithTheAgentsMessage` (updated: the outcome reads the agent's sentence, no longer the raw JSON with `model_not_running`), `EvaluateSummaryTests.A_note_saved_before_jobs_stopped_saving_exception_text_…`.
   Not met for other areas: `RestoreJobService` (backup restore jobs), Backup, NodeDetail, ModelEditor and the MCP tools
   still show or return exception messages; they are other phases' screens.
 - Owner decision 1: `EvaluateSummaryTests.Running_jobs_and_jobs_that_need_recovery_add_up_…` (card count = jobs = top
@@ -122,3 +137,9 @@ is the library package's; it still opens `jobs?job=…`).
   Ready, so on its Benchmark page the recovery reason shows (it comes before the state reason).
 - `BenchmarkJobResults.Build` now copies every job and execution once (a `with` per record with a note). It is called
   on every job page refresh (2 s while a job runs); the cost is small next to reading the files.
+- The off button's reason in the start card's footer wraps narrowly beside the button (the footer's off pair, a shared
+  part); it reads, but a wider pair would look better. The same happens for "Wait for it, or cancel it on its page."
+
+Last full run (`dotnet test tests/MirbadLLM.UnitTests`, at the notes commit): 6,640 tests, 6,627 passed, 13 skipped,
+0 failing. One earlier full run had `LogsTests.AnOpenStreamWithNoLine_WaitsThenSaysNoOutputYet_AndAskAgainOpensItAnew`
+fail once; it passed alone (26 of 26 LogsTests) and in the next full run, the flaky test BUILD-PHASE4 already names.
