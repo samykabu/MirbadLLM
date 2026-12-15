@@ -6,179 +6,262 @@
    LlamaCppEditing.Runtime(node). An existing model keeps its runtime (its settings belong to it); a new one picks it.
    The ids, data-testids and DOM are the ones PlacementSection rendered, so nothing a test or the markup fixtures pin
    has moved. *@
-@if (Node is null && ShowWithoutNode)
+@if (Kit == UiKit.C)
 {
-    @* Add model before a node is chosen: both runtimes are named, neither can be picked yet. *@
-    <div class="field">
-        <FieldHelp Label="Runtime" For="placement-runtime-pending" ShowLabel="false" Help="@LlamaCppFieldHelp.Runtime">
-            <Leading><span class="field-label" id="placement-runtime-label">Runtime</span></Leading>
-        </FieldHelp>
-        <div class="segmented" role="radiogroup" aria-labelledby="placement-runtime-label" aria-describedby="placement-runtime-hint"
-             data-testid="placement-runtime-pending">
-            <label class="segmented-option segmented-option--disabled">
-                <input type="radio" name="placement-runtime" id="placement-runtime-pending" value="vllm" checked disabled />
-                vLLM
-            </label>
-            <label class="segmented-option segmented-option--disabled">
-                <input type="radio" name="placement-runtime" value="llamacpp" disabled />
-                llama.cpp
-            </label>
+    @* Option C (changes.md new 13, D-26, B 21; review MO-15). Before a node is chosen: all seven runtimes, what each loads and
+       the nodes that run each. With a node: that node's runtimes as cards (vLLM too only when the node reports it) and, under
+       them, the nodes that run the others. On Settings the runtime is fixed: its name and the node's other runtimes. *@
+    @if (Node is null && ShowWithoutNode)
+    {
+        <div class="c-field" data-testid="placement-runtime-pending">
+            <FieldHelp Label="Runtime" For="placement-runtime-pending" ShowLabel="false" Help="@ModelFieldHelp.Runtime" />
+            <table class="c-tbl" aria-labelledby="placement-runtime-pending-label" data-testid="placement-runtime-table">
+                <thead><tr><th scope="col">Runtime</th><th scope="col">It loads</th><th scope="col">Runs on</th></tr></thead>
+                <tbody>
+                    @foreach (var kind in All)
+                    {
+                        var on = NodesRunning(kind);
+                        <tr data-testid="@($"placement-runtime-row-{Slug(kind)}")">
+                            <td><b>@LlamaCppEditing.RuntimeName(kind)</b></td>
+                            <td>@Loads(kind, null)</td>
+                            <td class="c-mono">@(on.Count == 0 ? "no node" : string.Join(", ", on))</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            <span class="c-hint" id="placement-runtime-hint">Choose the node first: the choice appears here once the node is known. A node offers only the runtimes it reports.</span>
         </div>
-        <div class="field-hint" id="placement-runtime-hint">Choose the node first: vLLM runs on every node, the others only on nodes that report them.</div>
-    </div>
+    }
+    else if (Node is not null && RuntimeLocked)
+    {
+        var others = All.Where(k => k != Runtime && OffersC(Node, k)).Select(LlamaCppEditing.RuntimeName).ToList();
+        <div class="c-field" data-testid="placement-runtime">
+            <FieldHelp Label="Runtime" For="placement-runtime" ShowLabel="false" Help="@ModelFieldHelp.Runtime" />
+            <span class="c-row c-row--wrap">
+                <b data-testid="@($"placement-runtime-{Slug(Runtime)}")">@LlamaCppEditing.RuntimeName(Runtime)</b><span class="c-tag">set when added</span>
+            </span>
+            <span class="c-hint" id="placement-runtime-hint" data-testid="placement-runtime-hint">
+                @Loads(Runtime, Node) @(others.Count == 0 ? $"{Node.Id} runs no other runtime." : $"{Node.Id} also runs {UiFormat.JoinNames(others, "and")}.")
+                To change it, add a new model from the same checkpoint.
+            </span>
+        </div>
+    }
+    else if (Node is not null)
+    {
+        var offered = All.Where(k => OffersC(Node, k) || (k == Runtime && ClearedFrom is null)).ToList();
+        var elsewhere = All.Where(k => !offered.Contains(k)).ToList();
+        <div class="c-field">
+            <FieldHelp Label="Runtime" For="placement-runtime" ShowLabel="false" Help="@ModelFieldHelp.Runtime" />
+            @if (ClearedFrom is { } cleared)
+            {
+                <Callout Tone="Tone.Busy" Title="@($"The runtime was cleared: {Node.Id} does not run {LlamaCppEditing.RuntimeName(cleared)}")" Announce="true" TestId="placement-runtime-cleared">
+                    @if (offered.Count == 0)
+                    {
+                        <span>@Node.Id reports no runtime a model can be added with. Pick another node.</span>
+                    }
+                    else
+                    {
+                        <span>Pick @UiFormat.JoinNames(offered.Select(LlamaCppEditing.RuntimeName).ToList(), "or"); the next steps follow the runtime.</span>
+                    }
+                </Callout>
+            }
+            <div class="c-option-cards" role="group" aria-labelledby="placement-runtime-label" aria-describedby="placement-runtime-hint"
+                 style="@($"--n: {Math.Clamp(offered.Count, 1, 5)}")" data-testid="placement-runtime">
+                @foreach (var kind in offered)
+                {
+                    bool on = kind == Runtime && ClearedFrom is null;
+                    <button type="button" class="c-ocard" aria-pressed="@(on ? "true" : "false")" data-testid="@($"placement-runtime-{Slug(kind)}")"
+                            @onclick="() => PickAsync(kind)">
+                        <b>@LlamaCppEditing.RuntimeName(kind)</b><span>@Loads(kind, Node)</span>
+                    </button>
+                }
+            </div>
+            <span class="c-hint" id="placement-runtime-hint" data-testid="placement-runtime-hint">
+                @if (elsewhere.Count > 0)
+                {
+                    <span>Not on @(Node.Id): @string.Join("; ", elsewhere.Select(k => $"{LlamaCppEditing.RuntimeName(k)} on {Where(k)}")). </span>
+                }
+                <span>A node offers only the runtimes it reports.</span>
+            </span>
+        </div>
+    }
 }
-else if (Node is not null)
+else
 {
-    var llamaCpp = LlamaCppEditing.Runtime(Node);
-    var mlx = MlxEditing.Runtime(Node);
-    bool offerLlamaCpp = llamaCpp is not null || IsLlamaCpp;
-    @* MLX (docs/macos/implementation-plan.md, Phase 3) is offered only by a node that reports it (an Apple Silicon node),
-       or kept by a model that already is one; every other node renders exactly as before. *@
-    bool offerMlx = mlx is not null || IsMlx;
-    bool offerSglang = Node.RuntimeKinds.Contains(RuntimeKind.Sglang) || IsSglang;
-    bool offerNim = Node.RuntimeKinds.Contains(RuntimeKind.Nim) || IsNim;
-    bool offerTensorFold = Node.RuntimeKinds.Contains(RuntimeKind.TensorFold) || IsTensorFold;
-    bool offerBasalt = Node.RuntimeKinds.Contains(RuntimeKind.Basalt) || Runtime == RuntimeKind.Basalt;
-    bool offerChoice = offerLlamaCpp || offerMlx || offerSglang || offerNim || offerTensorFold || offerBasalt;
-    <div class="field">
-        <FieldHelp Label="Runtime" For="placement-runtime" ShowLabel="false" Help="@(offerMlx ? MlxFieldHelp.Runtime : offerLlamaCpp ? LlamaCppFieldHelp.Runtime : ModelFieldHelp.Runtime)">
-            <Leading><span class="field-label" id="placement-runtime-label">Runtime</span></Leading>
-        </FieldHelp>
-        <div class="segmented" role="radiogroup" aria-labelledby="placement-runtime-label" data-testid="placement-runtime"
-             aria-describedby="@(offerChoice ? "placement-runtime-hint" : null)">
-            @if (!offerChoice)
-            {
-                <label class="segmented-option">
-                    <input type="radio" name="placement-runtime" id="placement-runtime" checked value="vllm" />
+    @if (Node is null && ShowWithoutNode)
+    {
+        @* Add model before a node is chosen: both runtimes are named, neither can be picked yet. *@
+        <div class="field">
+            <FieldHelp Label="Runtime" For="placement-runtime-pending" ShowLabel="false" Help="@LlamaCppFieldHelp.Runtime">
+                <Leading><span class="field-label" id="placement-runtime-label">Runtime</span></Leading>
+            </FieldHelp>
+            <div class="segmented" role="radiogroup" aria-labelledby="placement-runtime-label" aria-describedby="placement-runtime-hint"
+                 data-testid="placement-runtime-pending">
+                <label class="segmented-option segmented-option--disabled">
+                    <input type="radio" name="placement-runtime" id="placement-runtime-pending" value="vllm" checked disabled />
                     vLLM
                 </label>
-            }
-            else
-            {
-                <label class="segmented-option @(RuntimeLocked && Runtime != RuntimeKind.Vllm ? "segmented-option--disabled" : null)">
-                    <input type="radio" name="placement-runtime" id="placement-runtime" value="vllm" data-testid="placement-runtime-vllm"
-                           checked="@(Runtime == RuntimeKind.Vllm)" disabled="@(RuntimeLocked && Runtime != RuntimeKind.Vllm)" @onchange="() => SetRuntimeAsync(RuntimeKind.Vllm)" />
-                    vLLM
+                <label class="segmented-option segmented-option--disabled">
+                    <input type="radio" name="placement-runtime" value="llamacpp" disabled />
+                    llama.cpp
                 </label>
-                @if (offerLlamaCpp)
-                {
-                    <label class="segmented-option @(RuntimeLocked && !IsLlamaCpp ? "segmented-option--disabled" : null)">
-                        <input type="radio" name="placement-runtime" value="llamacpp" data-testid="placement-runtime-llamacpp"
-                               checked="@IsLlamaCpp" disabled="@(RuntimeLocked && !IsLlamaCpp)" @onchange="() => SetRuntimeAsync(RuntimeKind.LlamaCpp)" />
-                        llama.cpp
-                    </label>
-                }
-                @if (offerMlx)
-                {
-                    <label class="segmented-option @(RuntimeLocked && !IsMlx ? "segmented-option--disabled" : null)">
-                        <input type="radio" name="placement-runtime" value="mlx" data-testid="placement-runtime-mlx"
-                               checked="@IsMlx" disabled="@(RuntimeLocked && !IsMlx)" @onchange="() => SetRuntimeAsync(RuntimeKind.Mlx)" />
-                        MLX
-                    </label>
-                }
-                @if (offerSglang)
-                {
-                    <label class="segmented-option @(RuntimeLocked && !IsSglang ? "segmented-option--disabled" : null)">
-                        <input type="radio" name="placement-runtime" value="sglang" data-testid="placement-runtime-sglang"
-                               checked="@IsSglang" disabled="@(RuntimeLocked && !IsSglang)" @onchange="() => SetRuntimeAsync(RuntimeKind.Sglang)" />
-                        SGLang
-                    </label>
-                }
-                @if (offerBasalt)
-                {
-                    <label class="segmented-option @(RuntimeLocked && Runtime != RuntimeKind.Basalt ? "segmented-option--disabled" : null)">
-                        <input type="radio" name="placement-runtime" value="basalt" data-testid="placement-runtime-basalt"
-                               checked="@(Runtime == RuntimeKind.Basalt)" disabled="@(RuntimeLocked && Runtime != RuntimeKind.Basalt)"
-                               @onchange="() => SetRuntimeAsync(RuntimeKind.Basalt)" />
-                        Basalt
-                    </label>
-                }
-                @if (offerTensorFold)
-                {
-                    <label class="segmented-option @(RuntimeLocked && !IsTensorFold ? "segmented-option--disabled" : null)">
-                        <input type="radio" name="placement-runtime" value="tensorfold" data-testid="placement-runtime-tensorfold"
-                               checked="@IsTensorFold" disabled="@(RuntimeLocked && !IsTensorFold)" @onchange="() => SetRuntimeAsync(RuntimeKind.TensorFold)" />
-                        TensorFold
-                    </label>
-                }
-                @if (offerNim)
-                {
-                    <label class="segmented-option @(RuntimeLocked && !IsNim ? "segmented-option--disabled" : null)">
-                        <input type="radio" name="placement-runtime" value="nim" data-testid="placement-runtime-nim"
-                               checked="@IsNim" disabled="@(RuntimeLocked && !IsNim)" @onchange="() => SetRuntimeAsync(RuntimeKind.Nim)" />
-                        NIM
-                    </label>
-                }
-            }
+            </div>
+            <div class="field-hint" id="placement-runtime-hint">Choose the node first: vLLM runs on every node, the others only on nodes that report them.</div>
         </div>
-        @if (offerChoice)
-        {
-            <div class="field-hint" id="placement-runtime-hint" data-testid="placement-runtime-hint">
-                @if (IsLlamaCpp)
+    }
+    else if (Node is not null)
+    {
+        var llamaCpp = LlamaCppEditing.Runtime(Node);
+        var mlx = MlxEditing.Runtime(Node);
+        bool offerLlamaCpp = llamaCpp is not null || IsLlamaCpp;
+        @* MLX (docs/macos/implementation-plan.md, Phase 3) is offered only by a node that reports it (an Apple Silicon node),
+           or kept by a model that already is one; every other node renders exactly as before. *@
+        bool offerMlx = mlx is not null || IsMlx;
+        bool offerSglang = Node.RuntimeKinds.Contains(RuntimeKind.Sglang) || IsSglang;
+        bool offerNim = Node.RuntimeKinds.Contains(RuntimeKind.Nim) || IsNim;
+        bool offerTensorFold = Node.RuntimeKinds.Contains(RuntimeKind.TensorFold) || IsTensorFold;
+        bool offerBasalt = Node.RuntimeKinds.Contains(RuntimeKind.Basalt) || Runtime == RuntimeKind.Basalt;
+        bool offerChoice = offerLlamaCpp || offerMlx || offerSglang || offerNim || offerTensorFold || offerBasalt;
+        <div class="field">
+            <FieldHelp Label="Runtime" For="placement-runtime" ShowLabel="false" Help="@(offerMlx ? MlxFieldHelp.Runtime : offerLlamaCpp ? LlamaCppFieldHelp.Runtime : ModelFieldHelp.Runtime)">
+                <Leading><span class="field-label" id="placement-runtime-label">Runtime</span></Leading>
+            </FieldHelp>
+            <div class="segmented" role="radiogroup" aria-labelledby="placement-runtime-label" data-testid="placement-runtime"
+                 aria-describedby="@(offerChoice ? "placement-runtime-hint" : null)">
+                @if (!offerChoice)
                 {
-                    <span>llama-server serves one GGUF file@(llamaCpp?.Delivery == LaunchDelivery.Process ? $", as a native process on {Node.Id}" : llamaCpp is null ? "" : $", in a container on {Node.Id}").</span>
-                }
-                else if (IsMlx)
-                {
-                    <span>mlx_lm.server serves an MLX checkpoint folder, as a native process on @Node.Id.</span>
-                }
-                else if (IsSglang)
-                {
-                    <span>SGLang serves an OpenAI-compatible endpoint in a Linux container on @Node.Id.</span>
-                }
-                else if (Runtime == RuntimeKind.Basalt)
-                {
-                    <span>Basalt serves a .basalt pack on one Blackwell GPU.</span>
-                }
-                else if (IsTensorFold)
-                {
-                    <span>TensorFold serves an OpenAI-compatible endpoint from a CUDA container on @Node.Id.</span>
-                }
-                else if (IsNim)
-                {
-                    <span>NIM serves an OpenAI-compatible endpoint from an approved NVIDIA container on @Node.Id.</span>
+                    <label class="segmented-option">
+                        <input type="radio" name="placement-runtime" id="placement-runtime" checked value="vllm" />
+                        vLLM
+                    </label>
                 }
                 else
                 {
-                    var others = new List<string>();
-                    if (offerLlamaCpp)
+                    <label class="segmented-option @(RuntimeLocked && Runtime != RuntimeKind.Vllm ? "segmented-option--disabled" : null)">
+                        <input type="radio" name="placement-runtime" id="placement-runtime" value="vllm" data-testid="placement-runtime-vllm"
+                               checked="@(Runtime == RuntimeKind.Vllm)" disabled="@(RuntimeLocked && Runtime != RuntimeKind.Vllm)" @onchange="() => SetRuntimeAsync(RuntimeKind.Vllm)" />
+                        vLLM
+                    </label>
+                    @if (offerLlamaCpp)
                     {
-                        others.Add(llamaCpp?.Delivery == LaunchDelivery.Process ? "llama.cpp (native process)" : "llama.cpp");
+                        <label class="segmented-option @(RuntimeLocked && !IsLlamaCpp ? "segmented-option--disabled" : null)">
+                            <input type="radio" name="placement-runtime" value="llamacpp" data-testid="placement-runtime-llamacpp"
+                                   checked="@IsLlamaCpp" disabled="@(RuntimeLocked && !IsLlamaCpp)" @onchange="() => SetRuntimeAsync(RuntimeKind.LlamaCpp)" />
+                            llama.cpp
+                        </label>
                     }
-
-                    if (offerMlx)
+                    @if (offerMlx)
                     {
-                        others.Add("MLX (native process)");
+                        <label class="segmented-option @(RuntimeLocked && !IsMlx ? "segmented-option--disabled" : null)">
+                            <input type="radio" name="placement-runtime" value="mlx" data-testid="placement-runtime-mlx"
+                                   checked="@IsMlx" disabled="@(RuntimeLocked && !IsMlx)" @onchange="() => SetRuntimeAsync(RuntimeKind.Mlx)" />
+                            MLX
+                        </label>
                     }
-
-                    if (offerSglang)
+                    @if (offerSglang)
                     {
-                        others.Add("SGLang");
+                        <label class="segmented-option @(RuntimeLocked && !IsSglang ? "segmented-option--disabled" : null)">
+                            <input type="radio" name="placement-runtime" value="sglang" data-testid="placement-runtime-sglang"
+                                   checked="@IsSglang" disabled="@(RuntimeLocked && !IsSglang)" @onchange="() => SetRuntimeAsync(RuntimeKind.Sglang)" />
+                            SGLang
+                        </label>
                     }
-
-                    if (offerNim)
+                    @if (offerBasalt)
                     {
-                        others.Add("NIM");
+                        <label class="segmented-option @(RuntimeLocked && Runtime != RuntimeKind.Basalt ? "segmented-option--disabled" : null)">
+                            <input type="radio" name="placement-runtime" value="basalt" data-testid="placement-runtime-basalt"
+                                   checked="@(Runtime == RuntimeKind.Basalt)" disabled="@(RuntimeLocked && Runtime != RuntimeKind.Basalt)"
+                                   @onchange="() => SetRuntimeAsync(RuntimeKind.Basalt)" />
+                            Basalt
+                        </label>
                     }
-
-                    if (offerTensorFold)
+                    @if (offerTensorFold)
                     {
-                        others.Add("TensorFold");
+                        <label class="segmented-option @(RuntimeLocked && !IsTensorFold ? "segmented-option--disabled" : null)">
+                            <input type="radio" name="placement-runtime" value="tensorfold" data-testid="placement-runtime-tensorfold"
+                                   checked="@IsTensorFold" disabled="@(RuntimeLocked && !IsTensorFold)" @onchange="() => SetRuntimeAsync(RuntimeKind.TensorFold)" />
+                            TensorFold
+                        </label>
                     }
-                    if (offerBasalt)
+                    @if (offerNim)
                     {
-                        others.Add("Basalt");
+                        <label class="segmented-option @(RuntimeLocked && !IsNim ? "segmented-option--disabled" : null)">
+                            <input type="radio" name="placement-runtime" value="nim" data-testid="placement-runtime-nim"
+                                   checked="@IsNim" disabled="@(RuntimeLocked && !IsNim)" @onchange="() => SetRuntimeAsync(RuntimeKind.Nim)" />
+                            NIM
+                        </label>
                     }
-
-                    <span>@Node.Id also runs @UiFormat.JoinNames(others, "and").</span>
-                }
-                @if (RuntimeLocked)
-                {
-                    <span> The runtime is chosen when a model is added.</span>
                 }
             </div>
-        }
-    </div>
+            @if (offerChoice)
+            {
+                <div class="field-hint" id="placement-runtime-hint" data-testid="placement-runtime-hint">
+                    @if (IsLlamaCpp)
+                    {
+                        <span>llama-server serves one GGUF file@(llamaCpp?.Delivery == LaunchDelivery.Process ? $", as a native process on {Node.Id}" : llamaCpp is null ? "" : $", in a container on {Node.Id}").</span>
+                    }
+                    else if (IsMlx)
+                    {
+                        <span>mlx_lm.server serves an MLX checkpoint folder, as a native process on @Node.Id.</span>
+                    }
+                    else if (IsSglang)
+                    {
+                        <span>SGLang serves an OpenAI-compatible endpoint in a Linux container on @Node.Id.</span>
+                    }
+                    else if (Runtime == RuntimeKind.Basalt)
+                    {
+                        <span>Basalt serves a .basalt pack on one Blackwell GPU.</span>
+                    }
+                    else if (IsTensorFold)
+                    {
+                        <span>TensorFold serves an OpenAI-compatible endpoint from a CUDA container on @Node.Id.</span>
+                    }
+                    else if (IsNim)
+                    {
+                        <span>NIM serves an OpenAI-compatible endpoint from an approved NVIDIA container on @Node.Id.</span>
+                    }
+                    else
+                    {
+                        var others = new List<string>();
+                        if (offerLlamaCpp)
+                        {
+                            others.Add(llamaCpp?.Delivery == LaunchDelivery.Process ? "llama.cpp (native process)" : "llama.cpp");
+                        }
+
+                        if (offerMlx)
+                        {
+                            others.Add("MLX (native process)");
+                        }
+
+                        if (offerSglang)
+                        {
+                            others.Add("SGLang");
+                        }
+
+                        if (offerNim)
+                        {
+                            others.Add("NIM");
+                        }
+
+                        if (offerTensorFold)
+                        {
+                            others.Add("TensorFold");
+                        }
+                        if (offerBasalt)
+                        {
+                            others.Add("Basalt");
+                        }
+
+                        <span>@Node.Id also runs @UiFormat.JoinNames(others, "and").</span>
+                    }
+                    @if (RuntimeLocked)
+                    {
+                        <span> The runtime is chosen when a model is added.</span>
+                    }
+                </div>
+            }
+        </div>
+    }
 }
 
 @code {
@@ -211,6 +294,82 @@ else if (Node is not null)
         node is not null && (LlamaCppEditing.Runtime(node) is not null || MlxEditing.Runtime(node) is not null ||
             node.RuntimeKinds.Contains(RuntimeKind.Sglang) || node.RuntimeKinds.Contains(RuntimeKind.Nim) || node.RuntimeKinds.Contains(RuntimeKind.TensorFold) || node.RuntimeKinds.Contains(RuntimeKind.Basalt) ||
             runtime is RuntimeKind.LlamaCpp or RuntimeKind.Mlx or RuntimeKind.Sglang or RuntimeKind.Nim or RuntimeKind.TensorFold or RuntimeKind.Basalt);
+
+    /// <summary>Every node offered (Add model), so option C can name the nodes that run each runtime.</summary>
+    [Parameter]
+    public IReadOnlyList<PlacementNode> Nodes { get; set; } = [];
+
+    /// <summary>
+    /// The runtime a node change cleared (changes.md B 21): option C then picks none, says the new node does not run it and
+    /// names the runtimes it does. The page sets it when it resets the runtime on a node change, and clears it once one is picked.
+    /// </summary>
+    [Parameter]
+    public RuntimeKind? ClearedFrom { get; set; }
+
+    [CascadingParameter]
+    public UiKit Kit { get; set; }
+
+    /// <summary>The seven runtimes, in the order option C lists them.</summary>
+    private static readonly RuntimeKind[] All =
+        [RuntimeKind.Vllm, RuntimeKind.LlamaCpp, RuntimeKind.Mlx, RuntimeKind.Sglang, RuntimeKind.Nim, RuntimeKind.TensorFold, RuntimeKind.Basalt];
+
+    /// <summary>
+    /// True when <paramref name="node"/> reports <paramref name="kind"/> (D-26: vLLM too, only when reported; a node that
+    /// reports no runtime at all counts as vLLM, as <see cref="PlacementNode.RuntimeKinds"/> does).
+    /// </summary>
+    public static bool OffersC(PlacementNode node, RuntimeKind kind)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        return kind switch
+        {
+            RuntimeKind.LlamaCpp => LlamaCppEditing.Runtime(node) is not null,
+            RuntimeKind.Mlx => MlxEditing.Runtime(node) is not null,
+            _ => node.RuntimeKinds.Contains(kind),
+        };
+    }
+
+    /// <summary>What a runtime loads, in a few words; with a node, llama.cpp and Basalt say how that node runs them.</summary>
+    public static string Loads(RuntimeKind kind, PlacementNode? node) => kind switch
+    {
+        RuntimeKind.LlamaCpp => LlamaCppEditing.Runtime(node)?.Delivery switch
+        {
+            LaunchDelivery.Process => "One GGUF file, as a native process.",
+            LaunchDelivery.Container => "One GGUF file, in a container.",
+            _ => "One GGUF file.",
+        },
+        RuntimeKind.Mlx => "An MLX checkpoint folder, as a native process.",
+        RuntimeKind.Sglang => "A checkpoint folder, in a Linux container.",
+        RuntimeKind.Nim => "An approved NVIDIA container that brings its own model.",
+        RuntimeKind.TensorFold => "A checkpoint folder, in a CUDA container.",
+        RuntimeKind.Basalt => "A .basalt pack on one Blackwell GPU.",
+        _ => "A checkpoint folder, in a container.",
+    };
+
+    private static string Slug(RuntimeKind kind) => kind switch
+    {
+        RuntimeKind.LlamaCpp => "llamacpp",
+        RuntimeKind.Mlx => "mlx",
+        RuntimeKind.Sglang => "sglang",
+        RuntimeKind.Nim => "nim",
+        RuntimeKind.TensorFold => "tensorfold",
+        RuntimeKind.Basalt => "basalt",
+        _ => "vllm",
+    };
+
+    private List<string> NodesRunning(RuntimeKind kind) => [.. Nodes.Where(n => OffersC(n, kind)).Select(n => n.Id)];
+
+    private string Where(RuntimeKind kind) => NodesRunning(kind) is { Count: > 0 } on ? UiFormat.JoinNames(on, "and") : "no node";
+
+    private async Task PickAsync(RuntimeKind kind)
+    {
+        if (RuntimeLocked || (kind == Runtime && ClearedFrom is null))
+        {
+            return;
+        }
+
+        Runtime = kind;
+        await RuntimeChanged.InvokeAsync(kind);
+    }
 
     private bool IsLlamaCpp => Runtime == RuntimeKind.LlamaCpp;
 

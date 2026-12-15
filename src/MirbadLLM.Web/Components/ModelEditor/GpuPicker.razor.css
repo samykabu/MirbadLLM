@@ -95,3 +95,23 @@
     flex: 0 1 160px;
     min-width: 0;
 }
+
+/* Option C (layout only; the look is c.css): a GPU per row, its budget input at the end of the row on a llama.cpp split. */
+.c-me-gpus {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+}
+
+.c-me-gpu {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 104px;
+    gap: 8px;
+    align-items: center;
+    min-width: 0;
+}
+
+.c-me-meta {
+    display: block;
+    overflow-wrap: anywhere;
+}

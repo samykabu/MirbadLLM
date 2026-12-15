@@ -1,0 +1,48 @@
+@namespace MirbadLLM.Web.Components.ModelEditor
+@* The fit check of the model's placement in option C (changes.md new 10): it sits next to Memory budget. The page puts it
+   under its budget field (vLLM, SGLang, NIM, TensorFold, Basalt) and gives PlacementSection ShowFit="false"; the
+   llama.cpp and MLX sections draw it under their own budget. The verdict is the master's answer from the node's last
+   telemetry (NodeFitResult); the agent decides at start. Renders nothing without a fit. *@
+@if (Fit is { } fit)
+{
+    string node = NodeId ?? "the node";
+    bool tooSmall = fit.Fits == true && BudgetTooSmall;
+    var tone = tooSmall ? Tone.Failed : fit.Fits switch { true => Tone.Ready, false => Tone.Failed, _ => Tone.Busy };
+    <div class="@CClass.Join("c-fitcheck", CClass.ToneClass(tone))" aria-live="polite" data-testid="@TestId"
+         data-fits="@(tooSmall ? "too-small" : fit.Fits switch { true => "true", false => "false", _ => "unknown" })">
+        <Icon Name="@(tone switch { Tone.Ready => "state-ready", Tone.Failed => "state-failed", _ => "clock" })" />
+        @if (tooSmall)
+        {
+            <span><b>Room on @node, but the budget is too small.</b> It is below what this context needs, so the model won't start. @fit.Message</span>
+        }
+        else if (fit.Fits == true)
+        {
+            <span><b>Fits on @node now.</b> @fit.Message</span>
+        }
+        else if (fit.Fits == false)
+        {
+            <span><b>Does not fit on @node right now.</b> @fit.Message You can still save it; starting asks you to confirm.</span>
+        }
+        else
+        {
+            <span><b>No fresh reading from @node.</b> @fit.Message The fit is checked again when the model starts.</span>
+        }
+    </div>
+}
+
+@code {
+    /// <summary>The node the fit is for, named in the verdict ("the node" when not given).</summary>
+    [Parameter]
+    public string? NodeId { get; set; }
+
+    /// <summary>The fit of the current budget and GPUs on that node.</summary>
+    [Parameter]
+    public NodeFitResult? Fit { get; set; }
+
+    /// <summary>True when the vLLM budget is below the model's minimum for its context: room on the node is then no fit.</summary>
+    [Parameter]
+    public bool BudgetTooSmall { get; set; }
+
+    [Parameter]
+    public string TestId { get; set; } = "placement-fit";
+}

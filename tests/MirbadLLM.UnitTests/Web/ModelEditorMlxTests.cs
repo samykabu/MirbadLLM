@@ -388,7 +388,7 @@ public sealed class ModelEditorMlxTests : IDisposable
 
         cut.WaitForAssertion(() => Assert.Equal("true", cut.Find("[data-testid=apply-dialog]").GetAttribute("data-open")), Wait);
         var changes = cut.FindAll("[data-testid=apply-changes] tbody tr").Select(tr => { var td = tr.QuerySelectorAll("td"); return $"{td[0].TextContent}: {td[1].TextContent} → {td[2].TextContent}"; }).ToList();
-        Assert.Equal(["Parallel requests: 2 → 6"], changes);
+        Assert.Equal(["Concurrent requests: 2 → 6"], changes);
         Assert.Equal(6, (await registry.GetAsync(model.Id, Ct))!.Mlx!.Parallel); // saved before asking
     }
 
@@ -433,9 +433,9 @@ public sealed class ModelEditorMlxTests : IDisposable
 
         Assert.Equal(
             [
-                "Parallel requests: 2 → 8", "KV cache bits: full precision → 4-bit",
+                "Concurrent requests: 2 → 8", "KV cache type: full precision → 4-bit",
                 "Chat template arguments: {\"enable_thinking\":false} → {\"enable_thinking\":true}", "mlx-lm version: node default → 0.31.0",
-                "MLX extra args: --temp 0.6 → none",
+                "Extra args: --temp 0.6 → none",
             ],
             MlxEditing.RestartNeeded(before, after).Select(c => c.ToString()));
 

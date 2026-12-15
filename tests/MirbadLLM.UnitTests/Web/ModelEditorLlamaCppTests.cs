@@ -634,7 +634,7 @@ public sealed class ModelEditorLlamaCppTests
         cut.WaitForAssertion(() =>
         {
             var changes = cut.FindAll("[data-testid=apply-changes] tbody tr").Select(tr => { var td = tr.QuerySelectorAll("td"); return $"{td[0].TextContent}: {td[1].TextContent} → {td[2].TextContent}"; }).ToList();
-            Assert.Equal(["Parallel slots: 2 → 4"], changes);
+            Assert.Equal(["Concurrent requests: 2 → 4"], changes);
         }, Wait);
         var saved = (await cluster.Master.Get<IModelRegistry>().GetAsync(model.Id, Ct))!;
         Assert.Equal((4, (bool?)false), (saved.LlamaCpp!.Parallel, saved.LlamaCpp.EmulateDimensions));
@@ -782,7 +782,7 @@ public sealed class ModelEditorLlamaCppTests
             LlamaCpp = before.LlamaCpp! with { ContextSize = 4096, ExecutableVersion = "b11400", EmulateDimensions = false, ExtraArgs = ["-sm", "row"] },
         };
         Assert.Equal(
-            ["Context per request: 8,192 tokens → 4,096 tokens", "llama.cpp version: node default → b11400", "llama.cpp extra args: none → -sm row"],
+            ["Context per request: 8,192 tokens → 4,096 tokens", "llama.cpp version: node default → b11400", "Extra args: none → -sm row"],
             LlamaCppEditing.RestartNeeded(before, after).Select(c => c.ToString()));
     }
 
