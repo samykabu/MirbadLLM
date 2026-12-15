@@ -228,6 +228,9 @@ public sealed class ModelEditorPartsCTests
         Assert.Equal("Budget of GPU 0, GiB", input.GetAttribute("aria-label"));
         Assert.NotNull(cut.Find($"[data-testid=placement-gpus-option-{GpuB}] [data-testid=placement-gpus-budget-1]"));
         Assert.Equal("checkbox", cut.Find($"[data-testid=placement-gpus-check-{GpuA}]").GetAttribute("type"));
+        // The UUID is written short, as the design does, and stays whole in its tooltip.
+        var uuid = row.QuerySelector($"[title='{GpuA}']")!;
+        Assert.Equal("GPU-aaaa…00", uuid.TextContent);
 
         input.Change("6");
         Assert.NotNull(budgets);
@@ -405,5 +408,24 @@ public sealed class ModelEditorPartsCTests
         Assert.Equal(1, reads);
         Assert.Contains("not a GGUF", cut.Find("[data-testid=gguf-error]").TextContent, StringComparison.Ordinal);
         Assert.NotNull(cut.Find("[data-testid=info-toggle-field-gguf-file]"));
+    }
+
+    [Fact]
+    public void GgufPicker_C_FolderShape_WritesTheHeaderAsOneLine_WithEachValueFindable()
+    {
+        using var ctx = NewContext();
+        var summary = new MirbadLLM.Agent.Contracts.GgufSummary
+        {
+            Folder = "models/m", File = "m-Q4_K_M.gguf", GgufVersion = 3, Architecture = "qwen3", BlockCount = 36, ContextLength = 40960,
+        };
+        var cut = RenderC<GgufPicker>(ctx, p => p.Add(x => x.Folder, "models/m").Add(x => x.File, "m-Q4_K_M.gguf").Add(x => x.Summary, summary));
+
+        var line = cut.Find("[data-testid=gguf-summary]");
+        Assert.Equal("P", line.TagName); // one hint line, not a table (the design's Source card)
+        Assert.Equal("m-Q4_K_M.gguf", cut.Find("[data-testid=gguf-summary-file]").TextContent);
+        Assert.Equal("qwen3", cut.Find("[data-testid=gguf-summary-arch]").TextContent);
+        Assert.Equal("36", cut.Find("[data-testid=gguf-summary-layers]").TextContent);
+        Assert.Equal("40,960 tokens", cut.Find("[data-testid=gguf-summary-context]").TextContent);
+        Assert.Equal("none (chat model)", cut.Find("[data-testid=gguf-summary-pooling]").TextContent);
     }
 }
