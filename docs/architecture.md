@@ -426,7 +426,7 @@ launch argument: changing one needs no restart and does not change the config ha
   (prefix-cache hit); tool call (schema-without-properties case) and 8 objective questions scored by regex.
   Other Ready models' `num_requests_running` (from `IMetricsHistory`) during each run → noisy flag.
   Results: `{DataPath}/benchmarks/{modelId}/{yyyyMMddTHHmmssZ}.json` with the settings read back from the
-  container and its config hash. API: `POST /api/models/{id}/benchmark`, `GET /api/models/{id}/benchmarks`,
+  container and its config hash. API: `POST /api/models/{id}/benchmark`, `GET /api/models/{id}/benchmarks`, `DELETE /api/models/{id}/benchmarks/{runId}` (audited `run.delete`),
   `GET|DELETE /api/benchmark`.
 - **Workload presets** (schema v2; `WorkloadProfiles`, `WorkloadScorer`): Interactive chat, Agents & tools,
   Throughput / batch, Long documents, Embeddings. A preset picks the workloads, the score components and the guards.
@@ -507,7 +507,7 @@ launch argument: changing one needs no restart and does not change the config ha
   Balanced = √(N1 gain × N16 gain) with the same guard. The saved settings are restored at the end, on cancel
   and on failure (and at boot for a leftover tuning container); the winner is only applied by the user
   (Apply best → save → restart dialog). Results: `{DataPath}/tuning/{modelId}/{timestamp}.json`. API:
-  `POST /api/models/{id}/tune` (`{goal, steps}`), `GET /api/models/{id}/tuning`, `GET|DELETE /api/tuning`.
+  `POST /api/models/{id}/tune` (`{goal, steps}`), `GET /api/models/{id}/tuning`, `DELETE /api/models/{id}/tuning/{runId}`, `GET|DELETE /api/tuning`.
 
 ## Model tags and backup & restore
 

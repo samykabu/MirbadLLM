@@ -179,7 +179,7 @@ public sealed class TuningCorrectnessTests : IDisposable
 
         var failed = Assert.Single(run.Candidates, c => c.Label == "Max num seqs 8");
         Assert.Equal(CandidateOutcome.Failed, failed.Outcome);
-        Assert.Equal("Launch failed: Docker hiccup", failed.Reason);
+        Assert.Equal("Launch failed: A node or the model could not be reached.", failed.Reason); // the exception's own text stays in the log
         Assert.Equal(["qwen"], h.Cluster.Stops);
         Assert.Contains(run.Candidates, c => c.Label == "Max num seqs 32" && c.Outcome == CandidateOutcome.Accepted);
         Assert.Equal(TuningRunStatus.Completed, run.Status);
@@ -263,7 +263,8 @@ public sealed class TuningCorrectnessTests : IDisposable
         var run = await TuneAsync(h);
 
         Assert.Equal(TuningRunStatus.Failed, run.Status);
-        Assert.Contains("could not remove the failed candidate's container: Docker is unreachable", run.Error, StringComparison.Ordinal);
+        Assert.Contains("could not remove the failed candidate's container. A node or the model could not be reached.", run.Error, StringComparison.Ordinal);
+        Assert.DoesNotContain("Docker is unreachable", run.Error, StringComparison.Ordinal); // the exception's own text stays in the log
         Assert.Equal(CandidateOutcome.Failed, Assert.Single(run.Candidates, c => c.Label == "Max num seqs 8").Outcome);
         Assert.DoesNotContain(run.Candidates, c => c.Label == "Max num seqs 32");
 

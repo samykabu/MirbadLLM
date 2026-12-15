@@ -122,6 +122,16 @@ public static class UiFormat
     public static string Seconds(double? value) =>
         !HasValue(value) ? Missing : value!.Value < 10 ? $"{value.Value.ToString("0.00", Culture)} s" : $"{value.Value.ToString("0.0", Culture)} s";
 
+    /// <summary>
+    /// The short date of option C (KIT rule 11, review XC-09): "9 Dec 21:40", with the year when it is not this year.
+    /// Used by the library's screens; Benchmark, Tune and Saved runs still use <see cref="RunTime"/>.
+    /// </summary>
+    public static string ShortDate(DateTimeOffset at)
+    {
+        var local = at.ToLocalTime();
+        return local.ToString(local.Year == DateTimeOffset.Now.Year ? "d MMM HH:mm" : "d MMM yyyy HH:mm", CultureInfo.InvariantCulture);
+    }
+
     /// <summary>When a run happened, in the controller's local time: "2026-09-29 14:05" (" UTC" when that is UTC).</summary>
     public static string RunTime(DateTimeOffset at)
     {

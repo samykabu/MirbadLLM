@@ -135,6 +135,9 @@ public static class AuditActions
     /// <summary>A stable name saved or deleted (the name is the target).</summary>
     public const string StableNames = "stable-names.settings";
 
+    /// <summary>The Model Almanac publisher credential of this installation dropped (Unpair) or replaced (Pair again).</summary>
+    public const string AlmanacUnpair = "almanac.unpair";
+
     /// <summary>Agent certificate rotated.</summary>
     public const string NodeRotateCert = "node.rotate-cert";
 
@@ -149,6 +152,9 @@ public static class AuditActions
 
     /// <summary>Benchmark or tuning job started or cancelled.</summary>
     public const string Job = "job";
+
+    /// <summary>A saved benchmark or tuning run deleted (the run id is the target, the kind the detail).</summary>
+    public const string RunDelete = "run.delete";
 
     /// <summary>Download started or cancelled.</summary>
     public const string Download = "download";

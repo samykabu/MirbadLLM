@@ -57,21 +57,24 @@ public static class ObjectLinks
     /// <summary>Every job, finished ones included: the "All jobs" tab of the Evidence Board (changes.md 4.16).</summary>
     public const string AllJobs = "jobs#all";
 
+    /// <summary>All jobs with one model in them (owner decision of phase 4, NAV-01, NAV-04): the "All jobs" tab filtered by that model.</summary>
+    public static string AllJobsOf(string modelId) => $"jobs?model={Escape(modelId)}#all";
+
     /// <summary>The Evaluate Summary (changes.md 4.28).</summary>
     public const string EvaluateSummary = "evaluate";
+
+    /// <summary>The Results library: every saved run, or only those of one model (owner decision of phase 4, NAV-01).</summary>
+    public static string ResultsLibrary(string? modelId = null) => modelId is null ? "benchmarks" : $"benchmarks?model={Escape(modelId)}";
+
+    /// <summary>Reviews opened on one trial (changes.md 5.17): the run (a scenario execution), the window and the trial.</summary>
+    public static string Review(Guid runId, int window, int repetition) =>
+        FormattableString.Invariant($"scenario-reviews?run={runId}&window={window}&repetition={repetition}");
 
     /// <summary>The saved runs of one model.</summary>
     public static string SavedRuns(string modelId) => $"benchmark-history/{Escape(modelId)}";
 
-    /// <summary>
-    /// A saved benchmark or tuning run. Today the closest address is the saved runs of the run's model; the run id is
-    /// taken now so that callers do not change when it joins the address (owner decision, phase 4).
-    /// </summary>
-    public static string Run(string modelId, string runId)
-    {
-        ArgumentNullException.ThrowIfNull(runId);
-        return SavedRuns(modelId);
-    }
+    /// <summary>A saved benchmark or tuning run: the saved runs of its model with that run selected (changes.md 5.30, NAV-05).</summary>
+    public static string Run(string modelId, string runId) => $"{SavedRuns(modelId)}?run={Escape(runId)}";
 
     /// <summary>
     /// Where the "paused" notice of a maintenance window leads: the Restore tab for a restore (it has no model), the

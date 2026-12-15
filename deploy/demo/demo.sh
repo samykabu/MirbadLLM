@@ -35,11 +35,23 @@
 #              finished benchmark jobs of a saved suite: Completed with a technical baseline, Failed, baseline only, and
 #              Cancelled. Not with empty. tools/ui-check/README.md lists the job ids.
 #   running    a tuning run of fake-coder that keeps running: when one ends, the next starts. Not with empty.
+#   library    what the library screens show: saved benchmark and tuning runs under fixed ids (one published, one
+#              withdrawn, one whose status the portal does not give, one failed, two of a removed model fake-retired),
+#              scenarios with revisions (one archived, one with review criteria, a PDF and a spreadsheet input, expected
+#              answer fields), two finished jobs whose outputs wait for review (HTML, text, an image) with a rating and a
+#              blind preference, and a publisher paired with the fake portal by a configured credential. Real benchmark
+#              and tuning runs through the API first (as jobs; with jobs, its runs). Not with empty.
+#   unpaired   the publisher has no credential: pair it on the Publishing page with any invitation of 32 characters or
+#              more, which the fake portal accepts (a saved token, as a real pairing leaves).
+#   noportal   no portal origin is configured: the publisher has no destination at all.
+#
+# Model Almanac is never called. In every state the master's portal origin is the fake portal this script starts on the
+# container's loopback (deploy/demo/portal.pl, http://127.0.0.1:9900), which answers the publisher's calls from files.
 #
 # Every state comes from the product's own code: the same API calls and agents as the calm fleet. Some files are written
 # by hand, in the formats the product writes, because no API produces them: the record of the interrupted job of
-# "attention" with its hold on the model, the fencing file of "takeover", and the suite, the jobs, their scenario runs and
-# one failed benchmark run of "jobs" (each below, with the reason).
+# "attention" with its hold on the model, the fencing file of "takeover", the suite, the jobs, their scenario runs and
+# one failed benchmark run of "jobs", and the records of "library" (each below, with the reason).
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -56,12 +68,12 @@ STATES="${STATES//,/ }"
 has() { [[ "$STATES" == *" $1 "* ]]; }
 for state in $STATES; do
   case "$state" in
-    attention | takeover | empty | password | recovery | jobs | running) ;;
-    *) echo "DEMO_STATES: '$state' is not a state. The states are attention, takeover, empty, password, recovery, jobs and running." >&2; exit 1 ;;
+    attention | takeover | empty | password | recovery | jobs | running | library | unpaired | noportal) ;;
+    *) echo "DEMO_STATES: '$state' is not a state. The states are attention, takeover, empty, password, recovery, jobs, running, library, unpaired and noportal." >&2; exit 1 ;;
   esac
 done
 if has empty; then
-  for other in attention jobs running; do
+  for other in attention jobs running library; do
     if has "$other"; then echo "DEMO_STATES: 'empty' and '$other' do not go together." >&2; exit 1; fi
   done
   MODELS=""
@@ -73,6 +85,14 @@ if has attention; then JOINERS+=(demo-lab demo-old demo-new); fi
 if has takeover; then JOINERS+=(demo-away); fi
 password=""
 if has password; then password=yes; fi
+# The publisher's portal (AlmanacPublisher): the fake one below, never Model Almanac. Its origin must be https or http on
+# loopback; an empty one is no portal. library pairs it with a configured credential (MirbadLLM__Almanac__PublisherToken,
+# the product's other way to hold one); a pairing on the page saves a token named "Almanac http://127.0.0.1:9900" instead.
+PORTAL_PORT=9900
+PORTAL="http://127.0.0.1:$PORTAL_PORT/"
+CREDENTIAL=""
+if has library && ! has unpaired; then CREDENTIAL=demo-publisher-credential-not-a-secret; fi
+if has noportal; then PORTAL=""; fi
 
 step() { echo "==> $*"; }
 
@@ -130,9 +150,9 @@ done
 
 echo "MirbadLLM demo: fake nodes, fake models and generated traffic. No login: keep the port on loopback."
 export ASPNETCORE_ENVIRONMENT=Development DOTNET_ENVIRONMENT=Development
-# jobs: every agent's fake models answer at 4 ms a token (agent.*.json say 20), so the real benchmark and tuning runs
-# below take about 100 s instead of about 5 min. Their figures mean nothing either way.
-if has jobs; then export MIRBADLLM_AGENT_DevFakeRuntime__TokenDelay=00:00:00.004; fi
+# jobs and library: every agent's fake models answer at 4 ms a token (agent.*.json say 20), so the real benchmark and
+# tuning runs below take about 100 s instead of about 5 min. Their figures mean nothing either way.
+if has jobs || has library; then export MIRBADLLM_AGENT_DevFakeRuntime__TokenDelay=00:00:00.004; fi
 
 start_master() { # [NAME=value...]: more settings for this start
   ( cd /app && exec env \
@@ -148,6 +168,8 @@ start_master() { # [NAME=value...]: more settings for this start
       MirbadLLM__Enrollment__BootstrapAgentAddress=https://127.0.0.1:9443 \
       MirbadLLM__DevJoinTokens__Nodes__0=demo-pc \
       MirbadLLM__DevJoinTokens__OutputDirectory="$ROOT/join" \
+      MirbadLLM__Almanac__Origin="$PORTAL" \
+      MirbadLLM__Almanac__PublisherToken="$CREDENTIAL" \
       "$@" dotnet MirbadLLM.Web.dll ) >>"$ROOT/logs/master.log" 2>&1 &
   MASTER=$!
   wait_until 90 "the master" http GET /healthz
@@ -175,6 +197,10 @@ add_model() { wait_until 120 "node $2 to accept $1" http POST /api/models "$(def
 start_model() { wait_until 120 "a start of $1" http POST "/api/models/$1/start"; }
 
 model_is() { [[ "$(http GET /api/status)" == *"\"id\":\"$1\",\"state\":\"$2\""* ]]; } # <id> <state>
+
+# The fake portal, in every state, so nothing the master's publisher does leaves the container. Its log is logs/portal.log.
+mkdir -p "$ROOT/portal"
+start portal perl "$HERE/portal.pl" "$PORTAL_PORT" "$ROOT/portal"
 
 if has recovery; then
   step "Starting the master alone, in recovery mode (DEMO_STATES=recovery)"
@@ -208,12 +234,14 @@ done
 served() { local list; list="$(http GET /v1/models)" && for entry in $MODELS; do [[ "$list" == *"\"${entry%%:*}\""* ]] || return 1; done; }
 wait_until 90 "the fake models in /v1/models" served
 
-if has jobs; then
-  step "Running benchmarks and a tuning run, and writing finished jobs (DEMO_STATES=jobs)"
+if has jobs || has library; then
+  step "Running benchmarks and a tuning run (DEMO_STATES=jobs or library)"
   # Real runs through the API the Benchmark and Tune pages call, one job per node at a time, the two nodes side by side.
-  # Two benchmarks of fake-coder (so Benchmark can compare two runs), then a Quick tuning run of it; on demo-pc the runs
-  # whose results the finished jobs below carry as their technical baselines. Each benchmark adds the prefix-cache sweep,
-  # as a job's baseline does. The fake model cannot call tools, so every tuning candidate is rejected and there is no winner.
+  # jobs: two benchmarks of fake-coder (so Benchmark can compare two runs), then a Quick tuning run of it; on demo-pc the
+  # runs whose results the finished jobs below carry as their technical baselines. library alone: one benchmark of
+  # fake-coder and of fake-assistant and the tuning run, which it files again under fixed ids. Each benchmark adds the
+  # prefix-cache sweep, as a job's baseline does. The fake model cannot call tools, so every tuning candidate is rejected
+  # and there is no winner.
   runs() { { ls "$ROOT/master/$1/$2" 2>/dev/null || true; } | sort; } # <benchmarks|tuning> <model>: its saved runs, oldest first
   more_runs() { (( $(runs "$1" "$2" | wc -l) > $3 )); }
   measure() { # <benchmark|tune> <model> [json]: starts the run (retried while the node is busy) and waits for its record
@@ -223,17 +251,15 @@ if has jobs; then
     wait_until 120 "a $1 run of $2 to start" http POST "$path" "${3:-}"
     wait_until 240 "the $1 run of $2" more_runs "$kind" "$2" "$before"
   }
-  ( measure benchmark fake-coder && measure benchmark fake-coder && measure tune fake-coder '{"search":"Quick"}' ) & dgx=$!
-  ( for model in fake-assistant fake-assistant fake-chat-small fake-chat-small fake-chat-small; do measure benchmark "$model"; done ) & pc=$!
-  wait "$dgx" && wait "$pc" || fail "the benchmark and tuning runs of DEMO_STATES=jobs did not finish"
+  dgx_runs="benchmark benchmark tune" pc_models="fake-assistant fake-assistant fake-chat-small fake-chat-small fake-chat-small"
+  has jobs || { dgx_runs="benchmark tune"; pc_models="fake-assistant"; }
+  ( for kind in $dgx_runs; do
+      if [[ "$kind" == tune ]]; then measure tune fake-coder '{"search":"Quick"}'; else measure benchmark fake-coder; fi
+    done ) & dgx=$!
+  ( for model in $pc_models; do measure benchmark "$model"; done ) & pc=$!
+  wait "$dgx" && wait "$pc" || fail "the benchmark and tuning runs of DEMO_STATES=$DEMO_STATES did not finish"
 
-  # Written by hand: the suite, four finished jobs of it and their scenario runs. Only the job runner page queues a job
-  # (ModelJobService.QueueScenarioPlanAsync has no API), and a job that really runs here ends "Interrupted" with its
-  # restoration retried 30 s later, because restoring two models of one node races their starts. So these are the
-  # records such jobs leave, in the formats the product writes (ScenarioJob, ScenarioExecution, ScenarioSuite), with
-  # fixed ids. Their trials carry the fake runtime's answer and times like those it measures at 4 ms a token, no
-  # provenance (no publication), and the technical baselines are the results of the benchmark runs above (the same
-  # measurement on the same model, which a job's baseline takes at each window).
+  # What the records of jobs and library below are written with, in the formats the product writes.
   now=$(date +%s)
   at() { date -u -d "@$1" +%Y-%m-%dT%H:%M:%S+00:00; }
   put() { # <folder> <id>, the JSON on stdin: written whole, so a page never reads half a record
@@ -255,10 +281,6 @@ if has jobs; then
     printf -v "hash_${model//-/_}" '%s' "$(json_field configurationDigest "$ROOT/master/capability-probes/$model/Chat.json")"
   done
   result() { value "$ROOT/master/benchmarks/$1/$(runs benchmarks "$1" | sed -n "$2p")" result; } # <model> <nth run>
-  suite=00000000-0000-0000-0000-000000d3b100 completed=00000000-0000-0000-0000-000000d3b001
-  failed=00000000-0000-0000-0000-000000d3b002 baseline=00000000-0000-0000-0000-000000d3b003
-  cancelled=00000000-0000-0000-0000-000000d3b004
-
   answer="$(printf 'this is a fake answer from the mirbadllm dev runtime %.0s' {1..12})this is a fake answer from the mirbadllm"
   trial() { # <window> <repetition> <seed> [error, JSON-escaped]: a measured trial, or a failed one
     if [[ -n "${4:-}" ]]; then
@@ -275,13 +297,26 @@ if has jobs; then
     echo "$list"
   }
   all6="4096:1 4096:2 4096:3 8192:1 8192:2 8192:3"
-  execution() { # <id> <job> <model> <started> <finished> <status> <trials>: one scenario run of a job
-    local def="def_${3//-/_}"
+  execution() { # <id> <job> <model> <started> <finished> <status> <trials> [scenario revision file, window]: a scenario run of a job
+    local def="def_${3//-/_}" windows="4096, 8192" repetitions=3 limit=768
+    [[ -z "${8:-}" ]] || { windows="$9" repetitions=1 limit=null; } # a saved scenario of library: one trial, no built-in cap
     put scenario-executions "$1" <<EOF
-{ "id": "$1", "scenario": $(cat "$ledger"), "model": ${!def}, "startedAt": "$(at "$4")", "trials": [ $7 ], "status": "$6",
+{ "id": "$1", "scenario": $(cat "${8:-$ledger}"), "model": ${!def}, "startedAt": "$(at "$4")", "trials": [ $7 ], "status": "$6",
   "finishedAt": "$(at "$5")", "note": null, "provenance": null, "restorePending": false, "unloadAfterJob": false, "jobId": "$2",
-  "protocol": { "windows": [ 4096, 8192 ], "repetitions": 3, "outputLimit": 768, "presetProtocol": false, "version": 1, "concurrency": 1,
+  "protocol": { "windows": [ $windows ], "repetitions": $repetitions, "outputLimit": $limit, "presetProtocol": false, "version": 1, "concurrency": 1,
     "temperature": 0, "thinking": "off-requested", "clock": "client monotonic clock, from request send" } }
+EOF
+  }
+  # A failed benchmark run of fake-coder: the product saves one when the run stops on an error, here the model leaving
+  # Ready mid-run, which the fake runtime never does. Its settings and provenance are the newest real run's.
+  failed_run() { # <start time>
+    local real="$ROOT/master/benchmarks/fake-coder/$(runs benchmarks fake-coder | tail -n 1)" id
+    id="$(date -u -d "@$1" +%Y%m%dT%H%M%SZ)"
+    put benchmarks/fake-coder "$id" <<EOF
+{ "id": "$id", "modelId": "fake-coder", "origin": "OnDemand", "startedAt": "$(at "$1")", "finishedAt": "$(at $(( $1 + 9 )))",
+  "settings": $(value "$real" settings), "configHash": "$hash_fake_coder", "result": null,
+  "error": "fake-coder stopped being Ready (state: Failed).", "cancelled": false, "preset": null, "proxy": "agent-mtls-loopback",
+  "provenance": $(value "$real" provenance) }
 EOF
   }
   pause() { local hash="hash_${1//-/_}"; echo "{ \"id\": \"$1\", \"name\": \"$1\", \"configHash\": \"${!hash}\", \"placementGeneration\": 0 }"; }
@@ -305,11 +340,25 @@ EOF
     done
     echo "$list"
   }
+  outcome() { echo "{ \"modelId\": \"$1\", \"name\": \"$1\", \"state\": \"$2\", \"reason\": null, \"next\": null }"; }
+fi
+
+if has jobs; then
+  step "Writing finished jobs (DEMO_STATES=jobs)"
+  # Written by hand: the suite, four finished jobs of it and their scenario runs. Only the job runner page queues a job
+  # (ModelJobService.QueueScenarioPlanAsync has no API), and a job that really runs here ends "Interrupted" with its
+  # restoration retried 30 s later, because restoring two models of one node races their starts. So these are the
+  # records such jobs leave, in the formats the product writes (ScenarioJob, ScenarioExecution, ScenarioSuite), with
+  # fixed ids. Their trials carry the fake runtime's answer and times like those it measures at 4 ms a token, no
+  # provenance (no publication), and the technical baselines are the results of the benchmark runs above (the same
+  # measurement on the same model, which a job's baseline takes at each window).
+  suite=00000000-0000-0000-0000-000000d3b100 completed=00000000-0000-0000-0000-000000d3b001
+  failed=00000000-0000-0000-0000-000000d3b002 baseline=00000000-0000-0000-0000-000000d3b003
+  cancelled=00000000-0000-0000-0000-000000d3b004
   plan() { # <models, comma-separated> <include baseline>: the suite's plan
     echo "{ \"revisions\": [ \"f9548a1d-407f-4cae-8504-f1931eed4402\" ], \"modelIds\": [ \"${1//,/\", \"}\" ], \"windows\": [ 4096, 8192 ],
     \"repetitions\": 3, \"presetProtocol\": false, \"useMemoryReserve\": false, \"suiteId\": \"$suite\", \"includeBaseline\": $2 }"
   }
-  outcome() { echo "{ \"modelId\": \"$1\", \"name\": \"$1\", \"state\": \"$2\", \"reason\": null, \"next\": null }"; }
 
   put scenario-suites "$suite" <<EOF
 { "id": "$suite", "name": "Ledger suite", "revisions": [ "f9548a1d-407f-4cae-8504-f1931eed4402" ], "windows": [ 4096, 8192 ],
@@ -373,15 +422,170 @@ EOF
   "allowPauses": true, "activeModel": null, "baselines": null, "suiteName": "Ledger suite", "outcomes": [] }
 EOF
 
-  # A failed benchmark run of fake-coder, yesterday: the product saves one when the run stops on an error, here the model
-  # leaving Ready mid-run, which the fake runtime never does. Its settings and provenance are the first real run's.
-  t=$(( now - 86400 - 7 * 3600 )); first="$ROOT/master/benchmarks/fake-coder/$(runs benchmarks fake-coder | head -n 1)"
-  id="$(date -u -d "@$t" +%Y%m%dT%H%M%SZ)"
-  put benchmarks/fake-coder "$id" <<EOF
-{ "id": "$id", "modelId": "fake-coder", "origin": "OnDemand", "startedAt": "$(at "$t")", "finishedAt": "$(at $(( t + 9 )))",
-  "settings": $(value "$first" settings), "configHash": "$hash_fake_coder", "result": null,
-  "error": "fake-coder stopped being Ready (state: Failed).", "cancelled": false, "preset": null, "proxy": "agent-mtls-loopback",
-  "provenance": $(value "$first" provenance) }
+  # A failed benchmark run of fake-coder, yesterday.
+  failed_run $(( now - 86400 - 7 * 3600 ))
+fi
+
+if has library; then
+  step "Writing the library: saved runs, publications, scenarios and outputs to review (DEMO_STATES=library)"
+  # Written by hand, in the formats the product writes (BenchmarkRun, TuningRun, PublicationRecord, ScenarioRevision,
+  # ScenarioInputData, ScenarioExecution, ScenarioJob, ReviewBallot), with fixed ids, so the pages' notes and the UI checks
+  # can name them (docs/design/2026-12-redesign/option-c/phase4/demo.md). No API makes them: a run takes its id from the
+  # moment it starts, scenarios and reviews are saved from their pages, a job is queued from the job runner page, and a
+  # publication is recorded only when a portal confirms it. The saved runs are the real runs above, filed again under a
+  # fixed id and start time; each publication record comes with the fake portal's answer for it.
+  real=("$ROOT"/master/benchmarks/*/*.json "$ROOT"/master/tuning/*/*.json)
+  epoch() { date -u -d "${1:0:4}-${1:4:2}-${1:6:2}T${1:9:2}:${1:11:2}:${1:13:2}Z" +%s; } # <run id>: its start time
+  refile() { # <benchmarks|tuning> <real model> <model> <fixed id>: the newest real run of a model, under a fixed id (and model)
+    local from="$ROOT/master/$1/$2/$(runs "$1" "$2" | tail -n 1)" t took
+    t=$(epoch "$4")
+    took=$(( $(date -d "$(value "$from" finishedAt | tr -d '"')" +%s) - $(date -d "$(value "$from" startedAt | tr -d '"')" +%s) ))
+    sed -e "s/^  \"id\": .*/  \"id\": \"$4\",/" -e "s/^  \"startedAt\": .*/  \"startedAt\": \"$(at "$t")\",/" \
+      -e "s/^  \"finishedAt\": .*/  \"finishedAt\": \"$(at $(( t + took )))\",/" -e "s/$2/$3/g" "$from" | put "$1/$3" "$4"
+  }
+  # fake-coder: a completed benchmark (published), a failed one and a completed tuning run (withdrawn); fake-assistant: a
+  # completed benchmark (never published); fake-retired, a model that is no longer registered: a benchmark (its status
+  # cannot be read) and a tuning run.
+  refile benchmarks fake-coder fake-coder 20261212T091500Z
+  failed_run "$(epoch 20261211T143000Z)"
+  refile tuning fake-coder fake-coder 20261210T100000Z
+  refile benchmarks fake-assistant fake-assistant 20261212T100000Z
+  refile benchmarks fake-assistant fake-retired 20261208T090000Z
+  refile tuning fake-coder fake-retired 20261208T093000Z
+  has jobs || rm -f "${real[@]}" # alone, the real runs were only the material of these; jobs keeps its own
+
+  # The publication ledger (PublicationLedger.cs: publications/<SHA-256 of the source>.json) and what the fake portal
+  # answers for each source under the same key: the receipt of a live publication, a withdrawn one, or a 503, so its
+  # status reads "Not checked". A source the portal has no file for is 404: "Not published here".
+  publication() { # <source, JSON-escaped> <publication id> <recorded> <portal: active, withdrawn or a status> [withdrawn]
+    local key withdrawn=null
+    key="$(printf '%b' "$1" | sha256sum | cut -c1-64)"
+    [[ -z "${5:-}" ]] || withdrawn="\"$(at "$5")\""
+    put publications "$key" <<<"{ \"source\": \"$1\", \"publicationId\": \"$2\", \"recordedAt\": \"$(at "$3")\", \"withdrawnAt\": $withdrawn }"
+    case "$4" in
+      active) echo "{\"id\":\"$2\",\"withdrawn\":0}" ;;
+      withdrawn) echo "{\"id\":\"$2\",\"withdrawn\":1}" ;;
+      *) echo "$4" ;;
+    esac >"$ROOT/portal/$key"
+  }
+  publication 'benchmark\nfake-coder\n20261212T091500Z' 00000000-0000-0000-0000-000000d4e001 "$(epoch 20261212T101500Z)" active
+  publication tuning/fake-coder/20261210T100000Z 00000000-0000-0000-0000-000000d4e002 "$(epoch 20261210T110000Z)" withdrawn \
+    "$(epoch 20261211T090000Z)"
+  publication 'benchmark\nfake-retired\n20261208T090000Z' 00000000-0000-0000-0000-000000d4e003 "$(epoch 20261208T100000Z)" 503
+  publication scenario/00000000-0000-0000-0000-000000d4c101/4096/1 00000000-0000-0000-0000-000000d4e004 \
+    "$(epoch 20261210T120000Z)" active
+
+  # Scenarios (Scenarios.cs: scenario-revisions/<revision>.json, the inputs in scenario-inputs/<input>.json with the file
+  # and the text the product reads from it, an archived scenario's marker in scenario-archive/<id>).
+  esc() { sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' -e 's/\t/\\t/g' -e 's/\f/\\f/g' -e 's/\r//g' | awk 'NR > 1 { printf "\\n" } { printf "%s", $0 }'; }
+  revision() { # <id> <revision> <saved at> <title> <description> <prompt> [inputs] [expected] [rubric]: JSON-escaped text, JSON values
+    put scenario-revisions "$2" <<EOF
+{ "id": "$1", "revision": "$2", "savedAt": "$(at "$3")", "title": "$4", "description": "$5", "prompt": "$6",
+  "inputs": ${7:-null}, "expected": ${8:-null}, "rubric": ${9:-null} }
+EOF
+  }
+  criterion() { echo "{ \"name\": \"$1\", \"low\": \"$2\", \"middle\": \"$3\", \"high\": \"$4\" }"; }
+  input() { # <input id> <file of deploy/demo/library>, the text the product reads from it on stdin
+    local text; text="$(esc)"
+    put scenario-inputs "$1" <<<"{ \"original\": \"$(base64 -w0 "$HERE/library/$2")\", \"prepared\": { \"text\": \"$text\", \"imageUrl\": null } }"
+  }
+  page=00000000-0000-0000-0000-000000d4a100 bank=00000000-0000-0000-0000-000000d4a200 sales=00000000-0000-0000-0000-000000d4a300
+  notes=00000000-0000-0000-0000-000000d4a400 badge=00000000-0000-0000-0000-000000d4a500
+  brief="Write a one-page website for Crumb and Co., a neighbourhood bakery: a header, today's bread, opening hours and a contact line. Plain HTML and CSS in one file."
+  as_files='Return JSON {\"files\":[{\"name\":\"index.html\",\"content\":\"...\"}]}.'
+  rubric="[ $(criterion Layout "Sections are hard to find" "Clear on a wide screen" "Clear on a phone and a wide screen"),
+    $(criterion Copy "Placeholder or wrong facts" "Right facts, flat wording" "Right facts, inviting wording"),
+    $(criterion Accessibility "No headings or labels" "Headings, some low contrast" "Headings, labels and good contrast") ]"
+  # The landing page: three revisions; the third adds the review criteria, and its outputs are the ones to review.
+  revision "$page" 00000000-0000-0000-0000-000000d4a101 "$(epoch 20261205T090000Z)" "Landing page for a bakery" \
+    "A one-page site for a neighbourhood bakery." "$brief"
+  revision "$page" 00000000-0000-0000-0000-000000d4a102 "$(epoch 20261206T140000Z)" "Landing page for a bakery" \
+    "A one-page site for a neighbourhood bakery, returned as a file." "$brief $as_files"
+  revision "$page" 00000000-0000-0000-0000-000000d4a103 "$(epoch 20261209T103000Z)" "Landing page for a bakery" \
+    "A one-page site for a neighbourhood bakery, returned as a file and judged by people." "$brief $as_files" "" "" "$rubric"
+  # A PDF statement read as text (by the image's pdftotext, as the product reads it), with expected answer fields.
+  pdftotext -f 1 -l 1 -layout -enc UTF-8 "$HERE/library/statement.pdf" - | input 00000000-0000-0000-0000-000000d4a210 statement.pdf
+  revision "$bank" 00000000-0000-0000-0000-000000d4a201 "$(epoch 20261207T110000Z)" "Read a bank statement" \
+    "Find the closing balance in a PDF statement." \
+    'Read the attached statement. Return only JSON {\"closing_balance\": number, \"currency\": text}.' \
+    '[ { "id": "00000000-0000-0000-0000-000000d4a210", "name": "statement.pdf", "mode": "pdf-text", "selection": "1" } ]' \
+    '"{\"closing_balance\":4210.55,\"currency\":\"SAR\"}"'
+  # A spreadsheet range (the cells as the product lists them: address, tab, value).
+  input 00000000-0000-0000-0000-000000d4a310 sales.xlsx <"$HERE/library/sales.txt"
+  revision "$sales" 00000000-0000-0000-0000-000000d4a301 "$(epoch 20261208T130000Z)" "Total quarterly sales" \
+    "Add up a sales sheet by region." \
+    "Using the attached sheet, give each region's total for Q1 to Q3 and the grand total, as CSV with the header region,total." \
+    '[ { "id": "00000000-0000-0000-0000-000000d4a310", "name": "sales.xlsx", "mode": "worksheet", "selection": "Sales!A1:D4" } ]'
+  # Archived.
+  revision "$notes" 00000000-0000-0000-0000-000000d4a401 "$(epoch 20261201T090000Z)" "Summarise a meeting" \
+    "Five bullet points from a page of meeting notes." \
+    "Summarise these notes in five bullet points: the team agreed to move the release to Thursday, Sara owns the changelog, the demo needs a new data set, support asked for a status page, and the next review is in two weeks."
+  mkdir -p "$ROOT/master/scenario-archive" && : >"$ROOT/master/scenario-archive/${notes//-/}"
+  # The badge: an image answer, judged by people.
+  revision "$badge" 00000000-0000-0000-0000-000000d4a501 "$(epoch 20261209T140000Z)" "Badge for the team page" \
+    "A small square badge, judged by people." \
+    'Draw a 96 by 96 pixel PNG badge for the platform team: a disc in the team colour with a bar across it. Return JSON {\"files\":[{\"name\":\"badge.png\",\"base64\":\"...\"}]}.' \
+    "" "" "[ $(criterion "Fits the brief" "Not a badge" "A badge, off brief" "The badge the brief asks for"),
+    $(criterion Legibility "Unreadable at 96 px" "Readable up close" "Clear at 96 px") ]"
+
+  # Two finished jobs whose outputs wait for review (ScenarioReviews.razor lists the trials with an output of a finished
+  # run whose scenario has review criteria, grouped by revision, window and repetition): the landing page on fake-coder
+  # (HTML, so the interactive preview opens) and fake-assistant (plain text), a group of two models, so a blind comparison
+  # can start; the badge on fake-assistant alone (a PNG in base64). The trials carry the real runs' provenance.
+  prov_coder="$(value "$ROOT/master/benchmarks/fake-coder/20261212T091500Z.json" provenance)"
+  prov_assistant="$(value "$ROOT/master/benchmarks/fake-assistant/20261212T100000Z.json" provenance)"
+  reply() { # <output, JSON-escaped> <provenance> <seconds> <output tokens>: one finished trial at 4K
+    printf '{ "window": 4096, "repetition": 1, "sample": { "elapsedSeconds": %s, "firstTokenSeconds": 0.061, "inputTokens": 96, "outputTokens": %d, "output": "%s", "finishReason": "stop", "fixtureHash": null, "cachedTokens": null, "noisy": null, "lastTokenSeconds": %s }, "error": null, "provenance": %s, "checks": null, "qualityScore": null }' \
+      "$3" "$4" "$1" "$3" "$2"
+  }
+  html="$(esc <<'EOF'
+{"files":[{"name":"index.html","content":"<!doctype html><html lang='en'><head><meta charset='utf-8'><title>Crumb and Co.</title><style>body{font-family:Georgia,serif;margin:0;color:#2b2118;background:#fbf6ee}header{background:#7a4b2a;color:#fff;padding:24px}main{padding:8px 24px 24px;max-width:640px}li{margin:4px 0}</style></head><body><header><h1>Crumb and Co.</h1><p>Neighbourhood bakery since 2009</p></header><main><h2>Today's bread</h2><ul><li>Sourdough loaf</li><li>Seeded rye</li><li>Cardamom buns</li></ul><h2>Opening hours</h2><p>Every day from 7:00 to 15:00, closed on Fridays.</p><h2>Contact</h2><p>12 Olive Street, hello@crumb.example</p></main></body></html>"}]}
+EOF
+)"
+  text="$(esc <<'EOF'
+Crumb and Co. - neighbourhood bakery since 2009
+
+Today's bread: sourdough loaf, seeded rye and cardamom buns.
+Opening hours: every day from 7:00 to 15:00, closed on Fridays.
+Contact: 12 Olive Street, hello@crumb.example
+
+Put these sections in a header and three blocks of your page.
+EOF
+)"
+  png="$(esc <<<"{\"files\":[{\"name\":\"badge.png\",\"base64\":\"$(base64 -w0 "$HERE/library/badge.png")\"}]}")"
+  reviews=00000000-0000-0000-0000-000000d4b001 drawing=00000000-0000-0000-0000-000000d4b002
+  coder_page=00000000-0000-0000-0000-000000d4c101 assistant_page=00000000-0000-0000-0000-000000d4c102
+  t=$(epoch 20261209T110000Z)
+  execution "$coder_page" "$reviews" fake-coder $(( t + 15 )) $(( t + 31 )) Completed "$(reply "$html" "$prov_coder" 1.912 402)" \
+    "$ROOT/master/scenario-revisions/00000000000000000000000000d4a103.json" 4096
+  execution "$assistant_page" "$reviews" fake-assistant $(( t + 140 )) $(( t + 152 )) Completed "$(reply "$text" "$prov_assistant" 0.734 96)" \
+    "$ROOT/master/scenario-revisions/00000000000000000000000000d4a103.json" 4096
+  job() { # <id> <revision> <dgx models> <pc models> <started>: a finished one-window job of a saved scenario, at 4K
+    local models="${3:+$3,}$4"
+    put scenario-jobs "$1" <<EOF
+{ "id": "$1", "plan": { "revisions": [ "$2" ], "modelIds": [ "${models//,/\", \"}" ], "windows": [ 4096 ], "repetitions": 1,
+    "presetProtocol": false, "useMemoryReserve": false, "suiteId": null, "includeBaseline": false },
+  "preview": [ $(preview "$3" "$4") ], "startedAt": "$(at "$5")", "evaluation": "Completed", "restoration": "Verified",
+  "nodeId": "demo-pc", "note": null, "roster": null, "recoveryNote": null, "allowPauses": true, "activeModel": null,
+  "baselines": null, "suiteName": null, "outcomes": [ $(for m in ${models//,/ }; do outcome "$m" Completed; done | paste -sd, -) ] }
+EOF
+  }
+  job "$reviews" 00000000-0000-0000-0000-000000d4a103 fake-coder fake-assistant "$t"
+  t=$(epoch 20261209T150000Z)
+  execution 00000000-0000-0000-0000-000000d4c201 "$drawing" fake-assistant $(( t + 15 )) $(( t + 22 )) Completed \
+    "$(reply "$png" "$prov_assistant" 0.388 160)" "$ROOT/master/scenario-revisions/00000000000000000000000000d4a501.json" 4096
+  job "$drawing" 00000000-0000-0000-0000-000000d4a501 "" fake-assistant "$t"
+  # A saved rating and a blind preference of the landing page (ScenarioReviews.cs: scenario-reviews/<revision>/<window>/
+  # <repetition>/<ballot>.json): Mona rated fake-coder's page; Omar preferred it to fake-assistant's without knowing which.
+  put scenario-reviews/00000000000000000000000000d4a103/4096/1 00000000-0000-0000-0000-000000d4d001 <<EOF
+{ "id": "00000000-0000-0000-0000-000000d4d001", "at": "$(at "$(epoch 20261210T080000Z)")", "run": "$coder_page", "opponent": null,
+  "reviewer": "Mona", "scores": [ 4, 5, 3 ], "comment": "Clear and warm. The bread list needs prices.", "shareComment": true,
+  "winner": null, "cannotJudge": false }
+EOF
+  put scenario-reviews/00000000000000000000000000d4a103/4096/1 00000000-0000-0000-0000-000000d4d002 <<EOF
+{ "id": "00000000-0000-0000-0000-000000d4d002", "at": "$(at "$(epoch 20261210T081000Z)")", "run": "$coder_page",
+  "opponent": "$assistant_page", "reviewer": "Omar", "scores": [], "comment": "", "shareComment": false, "winner": "$coder_page",
+  "cannotJudge": false }
 EOF
 fi
 

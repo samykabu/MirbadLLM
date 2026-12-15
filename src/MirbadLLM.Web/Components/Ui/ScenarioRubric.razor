@@ -1,29 +1,81 @@
 @using MirbadLLM.Orchestration.Benchmarking
-<fieldset>
-    <legend>Human review</legend>
-    <p>Define what reviewers should look for. Ratings stay with this saved revision.</p>
-    @foreach (var item in Value.Select((criterion, index) => (criterion, index)))
-    {
-        var c = item.criterion;
-        <fieldset class="panel">
-            <legend>@(string.IsNullOrWhiteSpace(c.Name) ? "New criterion" : c.Name)</legend>
-            <label>Criterion <input class="form-control" maxlength="80" value="@c.Name" @onchange="e => Change(item.index,c with { Name = Text(e) })" /></label>
-            <label>1 · Needs work <input class="form-control" maxlength="200" value="@c.Low" @onchange="e => Change(item.index,c with { Low = Text(e) })" /></label>
-            <label>3 · Meets expectations <input class="form-control" maxlength="200" value="@c.Middle" @onchange="e => Change(item.index,c with { Middle = Text(e) })" /></label>
-            <label>5 · Excellent <input class="form-control" maxlength="200" value="@c.High" @onchange="e => Change(item.index,c with { High = Text(e) })" /></label>
-            <button class="btn btn-outline-secondary" type="button" @onclick="() => Remove(item.index)">Remove criterion</button>
-        </fieldset>
-    }
-    <button class="btn btn-outline-secondary" type="button" disabled="@(Value.Count >= 8)" @onclick="Add">Add criterion</button>
-    @if (Value.Count == 0) { <button class="btn btn-outline-secondary" type="button" @onclick="Preset">Use game review rubric</button> }
-</fieldset>
+@inject Toasts Toasts
+@* The human review criteria of a scenario (option C "scenarios", changes.md 5.15, cov 40-library rows 28-30): a card with
+   the count "n of 8", one table row per criterion (name and the meaning of scores 1, 3 and 5), Add criterion (off at
+   8, with the reason) and, on an empty list, "Use game review rubric". The limits are ScenarioReviews.ValidateRubric's.
+   Error is the page's plain sentence when a save was refused because of the criteria. *@
+<section class="c-card c-sc-rubric-card" aria-label="Human review criteria" data-testid="scenario-rubric">
+    <div class="c-ch">
+        <h2>Human review criteria</h2>
+        <span class="c-count" data-testid="rubric-count">@Value.Count of @Max</span>
+        <span class="c-note">rated 1 to 5 on Reviews · ratings stay with their revision</span>
+        <div class="c-btns">
+            @if (Value.Count == 0)
+            {
+                <ActionButton Small="true" OnClick="Preset" TestId="rubric-preset">Use game review rubric</ActionButton>
+            }
+            <ActionButton Small="true" Icon="plus" OnClick="Add" TestId="rubric-add"
+                          DisabledReason="@(Value.Count >= Max ? $"{Max} of {Max}: remove one to add another." : null)">Add criterion</ActionButton>
+        </div>
+    </div>
+    <div class="c-cb c-cb--flush">
+        @if (Value.Count == 0)
+        {
+            <p class="c-small c-muted c-sc-none" data-testid="rubric-empty">No review criteria. Without one, the outputs of this scenario are not offered on Reviews. Add a criterion, or start from the game review rubric: Playability, UI clarity and Visual design.</p>
+        }
+        else
+        {
+            <table class="c-tbl c-sc-rubric" aria-label="Human review criteria">
+                <thead><tr><th class="c-sc-name">Criterion<small>@NameMax characters</small></th><th>1 · Needs work<small>@TextMax characters</small></th><th>3 · Meets expectations<small>@TextMax characters</small></th><th>5 · Excellent<small>@TextMax characters</small></th><th class="c-min"><span class="c-sr">Remove</span></th></tr></thead>
+                <tbody>
+                    @foreach (var (c, index) in Value.Select((criterion, index) => (criterion, index)))
+                    {
+                        int n = index + 1;
+                        <tr data-testid="rubric-row-@n">
+                            <td><input class="c-input" maxlength="@NameMax" value="@c.Name" placeholder="Criterion" aria-label="Criterion @n: name" @onchange="e => Change(index, c with { Name = Text(e) })" /></td>
+                            <td><input class="c-input" maxlength="@TextMax" value="@c.Low" placeholder="1 · Needs work" aria-label="Criterion @n: what a score of 1 means" @onchange="e => Change(index, c with { Low = Text(e) })" /></td>
+                            <td><input class="c-input" maxlength="@TextMax" value="@c.Middle" placeholder="3 · Meets expectations" aria-label="Criterion @n: what a score of 3 means" @onchange="e => Change(index, c with { Middle = Text(e) })" /></td>
+                            <td><input class="c-input" maxlength="@TextMax" value="@c.High" placeholder="5 · Excellent" aria-label="Criterion @n: what a score of 5 means" @onchange="e => Change(index, c with { High = Text(e) })" /></td>
+                            <td class="c-act"><ActionButton Small="true" IconOnly="true" Icon="trash" Label="@($"Remove criterion {n}{(string.IsNullOrWhiteSpace(c.Name) ? "" : ": " + c.Name)}")" OnClick="() => Remove(index)" TestId="@($"rubric-remove-{n}")" /></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+        @if (!string.IsNullOrEmpty(Error))
+        {
+            <div class="c-field c-sc-rubric-err"><span class="c-err" id="c-sc-rubric-err" data-testid="rubric-error"><Icon Name="state-failed" />@Error</span></div>
+        }
+    </div>
+</section>
+
 @code {
+    /// <summary>At most this many criteria (ScenarioReviews.ValidateRubric).</summary>
+    public const int Max = 8;
+
+    /// <summary>A criterion's name is at most this long (ScenarioReviews.ValidateRubric).</summary>
+    public const int NameMax = 80;
+
+    /// <summary>Each score's description is at most this long (ScenarioReviews.ValidateRubric).</summary>
+    public const int TextMax = 200;
+
     [Parameter] public IReadOnlyList<ReviewCriterion> Value { get; set; } = [];
     [Parameter] public EventCallback<IReadOnlyList<ReviewCriterion>> ValueChanged { get; set; }
+
+    /// <summary>Why the last save was refused because of the criteria, in plain words; null when nothing is wrong.</summary>
+    [Parameter] public string? Error { get; set; }
+
     private static string Text(ChangeEventArgs e) => e.Value?.ToString() ?? "";
     private Task Change(int index, ReviewCriterion value) => ValueChanged.InvokeAsync(Value.Select((c,i)=>i==index?value:c).ToArray());
     private Task Add() => ValueChanged.InvokeAsync([..Value,new("","","","")]);
-    private Task Remove(int index) => ValueChanged.InvokeAsync(Value.Where((_,i)=>i!=index).ToArray());
+    private async Task Remove(int index)
+    {
+        var name = Value[index].Name;
+        await ValueChanged.InvokeAsync(Value.Where((_,i)=>i!=index).ToArray());
+        Toasts.Ok(string.IsNullOrWhiteSpace(name)
+            ? $"Criterion {index + 1} taken out of the form. It is gone for good only when you save."
+            : $"Criterion {name} taken out of the form. It is gone for good only when you save.");
+    }
     private Task Preset() => ValueChanged.InvokeAsync([
         new("Playability","Cannot complete a round","Playable with occasional input issues","Controls respond through play and restart"),
         new("UI clarity","Score or game state is unclear","Score and game-over state are visible","Controls, score and restart are easy to discover"),

@@ -3,6 +3,7 @@ using TestContext = Xunit.TestContext;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using MirbadLLM.Core;
@@ -59,7 +60,7 @@ public sealed class ModelJobServiceTests : IDisposable
 
     private Harness Create(double? gpu = 2, ModelFolderInspection? inspection = null, TimeSpan? drainTimeout = null, double? free = null,
         Func<string, NodeFitRequest, CancellationToken, Task<NodeFitResult?>>? fit = null, IRouterStats? routerStats = null, IOwnershipStore? ownership = null,
-        TimeSpan? settle = null)
+        TimeSpan? settle = null, ILogger<ModelJobService>? logger = null)
     {
         var registry = new FakeModelRegistry().Add(Saved);
         var cluster = new FakeCluster().Running(Saved);
@@ -79,7 +80,7 @@ public sealed class ModelJobServiceTests : IDisposable
                 CandidateStartTimeout = TimeSpan.FromSeconds(10),
                 MemorySettleTimeout = settle ?? TimeSpan.FromSeconds(5),
             },
-            NullLogger<ModelJobService>.Instance,
+            logger ?? NullLogger<ModelJobService>.Instance,
             new ContainerNetworkTargets(),
             _ => inspection ?? WithMtp,
             scenarioFit: fit ?? ((node, request, _) => Task.FromResult<NodeFitResult?>(free is { } available ? new()
@@ -132,9 +133,10 @@ public sealed class ModelJobServiceTests : IDisposable
         using var ctx = RenderConsole(h);
         var page = ctx.Render<BenchmarkLibrary>();
         page.WaitForAssertion(() => Assert.Equal(2, page.FindAll("tbody tr").Count));
-        Assert.Single(page.FindAll("section.bench-panel"));
-        await page.InvokeAsync(() => page.FindAll("button").Single(b => b.TextContent.Trim() == "GPU Beta").Click());
-        Assert.Equal("true", page.FindAll("button").Single(b => b.TextContent.Trim() == "GPU Beta").GetAttribute("aria-pressed"));
+        // One family (the Almanac family both deployments share) in the list beside the one table (changes.md 5.2).
+        Assert.Single(page.FindAll("[data-testid=library-families] .c-ocard"), b => b.TextContent.Contains("Qwen family", StringComparison.Ordinal));
+        await page.InvokeAsync(() => page.FindAll("button").Single(b => b.TextContent.Trim() == "GPU Beta · 1").Click());
+        Assert.Equal("true", page.FindAll("button").Single(b => b.TextContent.Trim() == "GPU Beta · 1").GetAttribute("aria-pressed"));
         Assert.Contains("Qwen B", Assert.Single(page.FindAll("tbody tr")).TextContent, StringComparison.Ordinal);
         await page.InvokeAsync(() => page.FindAll("button").Single(b => b.TextContent.Trim() == "All hardware").Click());
         Assert.Equal(2, page.FindAll("tbody tr").Count);
@@ -560,6 +562,71 @@ public sealed class ModelJobServiceTests : IDisposable
         Assert.Equal([4096, 8192, 4096], h.Cluster.Launches.Select(l => l.Definition.MaxModelLen));
         Assert.Equal([target.Id, target.Id], h.Suite.ScenarioTargets);
         Assert.Equal(ModelState.Stopped, (await h.Cluster.GetStatusAsync(target.Id, ct)).State);
+    }
+
+    [Fact]
+    public async Task ANodeThatThrowsSavesAPlainSentenceAndLogsTheException()
+    {
+        // Owner decision 3 on phase 3: an exception's message never reaches the job's record; the server log keeps it.
+        int checksOnA = 0;
+        var thrown = new IOException(@"C:\secret\fit.json is locked by another process");
+        var log = new ExceptionLogger();
+        var h = Create(logger: log, fit: (node, request, _) =>
+        {
+            if (node == "node-a" && ++checksOnA > 1)
+            {
+                throw thrown;
+            }
+
+            return Task.FromResult<NodeFitResult?>(new()
+            {
+                NodeId = node, Model = MemoryModel.Unified, FreeGiB = 120, NeedGiB = request.Definition!.MemoryBudgetGiB,
+                Fits = true, FitsPhysicalCapacity = true, Message = "120 GiB free"
+            });
+        });
+        var ct = TestContext.Current.CancellationToken;
+        var onA = Saved with { Id = "on-a", ServedName = "On A", Placement = new ModelPlacement("node-a"), MaxModelLen = 4096 };
+        var onB = onA with { Id = "on-b", ServedName = "On B", Placement = new ModelPlacement("node-b") };
+        h.Registry.Add(onA).Add(onB);
+        await h.Cluster.StopAsync(Saved.Id, ct);
+        var revision = await h.Store.SaveRevisionAsync(null, "First", "First task", "One", ct);
+
+        await h.Jobs.QueueScenarioPlanAsync(new ScenarioPlan([revision.Revision], [onA.Id, onB.Id], [4096], 1, false), [], ct);
+        await h.Jobs.WhenIdleAsync().WaitAsync(ct);
+
+        var job = Assert.Single(await h.Store.ScenarioJobsAsync(ct));
+        Assert.Equal("The job could not start on node-a. A file on this host could not be read or written.", job.Outcomes![0].Reason);
+        string saved = await File.ReadAllTextAsync(Directory.GetFiles(_dataPath, $"{job.Id:N}*", SearchOption.AllDirectories).Single(), ct);
+        Assert.DoesNotContain("secret", saved, StringComparison.Ordinal);
+        Assert.DoesNotContain("IOException", saved, StringComparison.Ordinal);
+        Assert.Contains(log.Exceptions, e => ReferenceEquals(e, thrown));
+    }
+
+    /// <summary>Keeps the exceptions logged, so a test can see the log has what the record does not.</summary>
+    private sealed class ExceptionLogger : ILogger<ModelJobService>
+    {
+        private readonly List<Exception> _exceptions = [];
+
+        public IReadOnlyList<Exception> Exceptions
+        {
+            get
+            {
+                lock (_exceptions) return [.. _exceptions];
+            }
+        }
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            if (exception is not null)
+            {
+                lock (_exceptions) _exceptions.Add(exception);
+            }
+        }
     }
 
     [Fact]
@@ -1037,16 +1104,18 @@ public sealed class ModelJobServiceTests : IDisposable
         ctx.Services.AddSingleton(h.Store);
         ctx.Services.AddSingleton(h.Jobs);
         ctx.Services.AddSingleton<IModelRegistry>(h.Registry);
+        ctx.Services.AddSingleton(new global::MirbadLLM.Web.Components.Ui.Toasts());
         var cut = ctx.Render<global::MirbadLLM.Web.Components.Pages.Scenarios>();
-        void Click(string label) => cut.FindAll("button").Single(b => b.TextContent == label).Click();
-        Click("Use invoice extraction preset");
+        Task Click(string testId) => cut.WaitForElement($"[data-testid={testId}]").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+        await Click("scenarios-first-example"); // no scenario yet: start from the invoice example, which asks first
+        await Click("scenario-example-dialog-confirm");
         cut.FindComponent<Microsoft.AspNetCore.Components.Forms.InputFile>().UploadFiles(InputFileContent.CreateFromBinary(
             Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jP1sAAAAASUVORK5CYII="), "invoice.png", contentType: "image/png"));
-        Click("Add input");
-        cut.WaitForAssertion(() => Assert.Contains("invoice.png", cut.Markup));
+        await Click("input-add");
+        cut.WaitForAssertion(() => Assert.Contains("invoice.png", cut.Find("[data-testid=scenario-inputs]").TextContent));
         Assert.Empty(await h.Store.ScenarioRevisionsAsync(TestContext.Current.CancellationToken));
-        Click("Save private revision");
-        cut.WaitForAssertion(() => Assert.Contains("Private revision saved.", cut.Markup));
+        await Click("scenario-save");
+        cut.WaitForAssertion(() => Assert.StartsWith("Revision 1 saved at ", cut.Find("[data-testid=scenario-save-result]").TextContent.Trim(), StringComparison.Ordinal));
         Assert.DoesNotContain("Qwen · qwen", cut.Markup);
         var revision = Assert.Single(await h.Store.ScenarioRevisionsAsync(TestContext.Current.CancellationToken));
         Assert.Equal("invoice.png",Assert.Single(revision.Inputs!).Name);

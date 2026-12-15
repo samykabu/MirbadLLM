@@ -929,6 +929,14 @@ public sealed partial class ModelJobService(
     private string NodeSuffix(string nodeId) =>
         string.Equals(nodeId, _bootstrapNodeId, StringComparison.Ordinal) ? "" : " on node " + nodeId;
 
+    /// <summary>
+    /// The saved scenario job that holds <paramref name="nodeId"/> while its serving set awaits recovery (it recorded a
+    /// roster that is not put back yet), or null. A benchmark or a tuning run on that node is refused while one does; the
+    /// pages read the same rule to switch Run benchmark and Start tuning off.
+    /// </summary>
+    public async Task<ScenarioJob?> RecoveryHoldingAsync(string nodeId, CancellationToken ct = default) =>
+        (await store.ScenarioJobsAsync(ct).ConfigureAwait(false)).FirstOrDefault(b => b.NodeId == nodeId && b.Roster is not null);
+
     private void ThrowIfBusy(string nodeId, JobKind requested, string modelId)
     {
         lock (_gate)
@@ -992,7 +1000,7 @@ public sealed partial class ModelJobService(
 
         try
         {
-            if ((await store.ScenarioJobsAsync(ct).ConfigureAwait(false)).Any(b => b.NodeId == nodeId && b.Roster is not null))
+            if (await RecoveryHoldingAsync(nodeId, ct).ConfigureAwait(false) is not null)
                 throw new InvalidOperationException($"A benchmark on {nodeId} is awaiting serving-set recovery.");
             if (!scenarioReservation) await AcquireOwnershipAsync(job, saved, now, ct).ConfigureAwait(false);
         }
@@ -1095,7 +1103,7 @@ public sealed partial class ModelJobService(
     }
 
     private JobOutcome FailedOutcome(JobState job, Exception ex) =>
-        new(job.JobId, job.Kind, job.ModelId, "", "Failed", _time.GetUtcNow(), ex.Message);
+        new(job.JobId, job.Kind, job.ModelId, "", "Failed", _time.GetUtcNow(), BenchmarkJobResults.PlainCause(ex)); // the caller logged the exception
 
     /// <summary>Ends a job once (later calls are no-ops): exits its window, releases its record, frees its node.</summary>
     private async Task FinishAsync(JobState job, JobOutcome outcome)
@@ -1193,7 +1201,7 @@ public sealed partial class ModelJobService(
         }
         catch (Exception ex)
         {
-            error = ex.Message;
+            error = BenchmarkJobResults.PlainCause(ex);
             JobLog.JobFailed(logger, ex, job.ModelId);
         }
 
@@ -1341,13 +1349,13 @@ public sealed partial class ModelJobService(
             }
 
             status = TuningRunStatus.Failed;
-            error = ex.Message;
+            error = BenchmarkJobResults.PlainCause(ex);
             JobLog.JobFailed(logger, ex, job.ModelId);
         }
         catch (Exception ex)
         {
             status = TuningRunStatus.Failed;
-            error = ex.Message;
+            error = BenchmarkJobResults.PlainCause(ex);
             JobLog.JobFailed(logger, ex, job.ModelId);
         }
 
@@ -1603,7 +1611,8 @@ public sealed partial class ModelJobService(
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
-            return await FailAsync($"Benchmark failed: {ex.Message}", cleanup: !reuseRunning).ConfigureAwait(false);
+            JobLog.StepFailed(logger, ex, job.ModelId, "benchmark of a candidate");
+            return await FailAsync($"Benchmark failed: {BenchmarkJobResults.PlainCause(ex)}", cleanup: !reuseRunning).ConfigureAwait(false);
         }
 
         double benchmarkSeconds = Math.Round((_time.GetUtcNow() - benchmarkStart).TotalSeconds, 1);
@@ -1666,14 +1675,14 @@ public sealed partial class ModelJobService(
             }
             catch (ModelMemoryAdmissionException ex)
             {
-                return (ex.Message, false);
+                return (BenchmarkJobResults.PlainCause(ex), false);
             }
             catch (ModelStartConflictException ex)
             {
                 string other = ex.StartingModelId ?? "another model";
                 if (attempt > 1)
                 {
-                    return ($"Not started: {other} was still starting. {ex.Message}", false);
+                    return ($"Not started: {other} was still starting. {BenchmarkJobResults.PlainCause(ex)}", false);
                 }
 
                 var wait = jobOptions.OtherModelStartWait ?? _options.StartupTimeout;
@@ -1686,7 +1695,8 @@ public sealed partial class ModelJobService(
             }
             catch (Exception ex)
             {
-                return ($"Launch failed: {ex.Message}", true);
+                JobLog.StepFailed(logger, ex, settings.Id, "launch");
+                return ($"Launch failed: {BenchmarkJobResults.PlainCause(ex)}", true);
             }
         }
     }
@@ -1770,7 +1780,7 @@ public sealed partial class ModelJobService(
         }
         catch (Exception ex)
         {
-            throw new TuningInfrastructureException($"Tuning stopped: could not remove the failed candidate's container: {ex.Message}", ex);
+            throw new TuningInfrastructureException($"Tuning stopped: could not remove the failed candidate's container. {BenchmarkJobResults.PlainCause(ex)}", ex);
         }
     }
 
@@ -1787,7 +1797,8 @@ public sealed partial class ModelJobService(
             }
             catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
             {
-                return (null, $"Status check failed while starting: {ex.Message}");
+                JobLog.StepFailed(logger, ex, modelId, "status check");
+                return (null, $"Status check failed while starting: {BenchmarkJobResults.PlainCause(ex)}");
             }
 
             switch (status.State)
@@ -1817,6 +1828,7 @@ public sealed partial class ModelJobService(
             return "no details were reported.";
         }
 
+        error = BenchmarkJobResults.PlainReason(error)!; // a record saved before jobs stopped saving exception text
         var lines = error.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         string line = lines.Length > 0 && lines[0].StartsWith(FailureReport.CausePrefix, StringComparison.Ordinal)
             ? lines[0][FailureReport.CausePrefix.Length..]
@@ -1868,7 +1880,7 @@ public sealed partial class ModelJobService(
         catch (Exception ex)
         {
             JobLog.RestoreFailed(logger, ex, modelId);
-            return $"Could not restore the saved settings: {ex.Message}. Restart the model from the Dashboard.";
+            return $"Could not restore the saved settings: {BenchmarkJobResults.PlainCause(ex).TrimEnd('.')}. Restart the model from the Dashboard.";
         }
     }
 
@@ -2271,4 +2283,8 @@ internal static partial class JobLog
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Could not release the job's ownership record of {ModelId}; boot recovery releases it.")]
     public static partial void ReleaseFailed(ILogger logger, Exception exception, string modelId);
+
+    /// <summary>The full exception behind a plain sentence a job saved (BenchmarkJobResults.PlainCause): the record never holds it.</summary>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The {Step} of a job on {Subject} failed; its record says why in plain words.")]
+    public static partial void StepFailed(ILogger logger, Exception exception, string subject, string step);
 }

@@ -248,7 +248,8 @@ public sealed class LogsTests
         await ctx.DisposeComponentsAsync();
 
         Assert.Equal(1, runtime.Opened);
-        Assert.Equal(1, runtime.Closed);
+        // The reader ends on its own task once the page cancels it, which can be just after disposal returns.
+        Assert.True(SpinWait.SpinUntil(() => runtime.Closed == 1, Wait), $"closed {runtime.Closed} of 1 stream");
     }
 
     // ---- a stream that is lost, ends, or stays silent (changes.md 2.28, review D-09) ----
@@ -437,10 +438,11 @@ public sealed class LogsTests
         Assert.Equal(ObjectLinks.Model("alpha"), cut.Find("[data-testid=log-quiet] a").GetAttribute("href"));
 
         cut.ClickAt("[data-testid=log-ask]");
+        // Checked at once: on a slow runner the 700 ms quiet timer can run out again while the test waits below.
+        Assert.NotEmpty(cut.FindAll("[data-testid=log-waiting]"));
 
         cut.WaitForAssertion(() => Assert.Equal(2, runtime.Opened), Wait);
         cut.WaitForAssertion(() => Assert.Equal(1, runtime.Closed), Wait); // the stream it replaced is closed
-        Assert.NotEmpty(cut.FindAll("[data-testid=log-waiting]"));
         runtime.Stream(1).Writer.TryWrite("INFO first");
         WaitForLines(cut, "INFO first\n");
     }

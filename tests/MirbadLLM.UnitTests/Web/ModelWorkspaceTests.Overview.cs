@@ -379,7 +379,7 @@ public sealed partial class ModelWorkspaceTests
             Assert.Equal("1 run", cut.Find("[data-testid=overview-benchmark-runs]").TextContent.Trim());
             Assert.Equal("2 saved runs", cut.Find("[data-testid=overview-benchmark-saved]").TextContent.Trim());
             Assert.Equal(ObjectLinks.SavedRuns("alpha"), cut.Find("[data-testid=overview-benchmark-saved]").GetAttribute("href"));
-            Assert.Equal("jobs", cut.Find("[data-testid=overview-benchmark-jobs]").GetAttribute("href"));
+            Assert.Equal(ObjectLinks.AllJobsOf("alpha"), cut.Find("[data-testid=overview-benchmark-jobs]").GetAttribute("href")); // only this model's jobs (NAV-04)
             Assert.StartsWith("Measured with ", cut.Find("[data-testid=overview-benchmark-settings]").TextContent, StringComparison.Ordinal);
             Assert.Empty(cut.FindAll("[data-testid=overview-benchmark-empty]"));
 
@@ -586,7 +586,7 @@ public sealed partial class ModelWorkspaceTests
 
             var cut = Overview(ctx);
             cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=overview-about-tab-capabilities]")), Wait);
-            cut.Find("[data-testid=overview-about-tab-capabilities]").Click();
+            await cut.InvokeAsync(() => cut.Find("[data-testid=overview-about-tab-capabilities]").Click()); // the page may render again between a Find and a Click
 
             cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=capability-group-not-checked]")), Wait); // the results are read from disk
             Assert.False(cut.Find("#tabpanel-capabilities").HasAttribute("hidden"));

@@ -128,6 +128,38 @@ public sealed class ModelBenchmarkPageTests : IDisposable
     }
 
     [Fact]
+    public async Task ARecoveryJobHoldingTheNode_SwitchesRunBenchmarkOff_WithTheReasonAndALinkToTheJob()
+    {
+        // Owner decision 2 on phase 3: off up front with the reason in words and the job one click away; the service still refuses.
+        var ct = Xunit.TestContext.Current.CancellationToken;
+        using var h = Create();
+        string node = h.Jobs.NodeOf(Qwen);
+        var stuck = new ScenarioJob(Guid.NewGuid(), new ScenarioPlan([Guid.NewGuid()], ["coder"], [4096], 1, false), [], DateTimeOffset.UtcNow.AddHours(-1),
+            "Failed", JobRecovery.RecoveryRequired, node, SuiteName: "Game build suite", Roster: new ScenarioRoster([Coder], [Coder], ["coder"]));
+        await h.Store.SaveScenarioJobAsync(stuck);
+
+        var cut = Render(h);
+
+        Assert.True(cut.Find("[data-testid=run-benchmark]").HasAttribute("disabled"));
+        Assert.Equal($"Off: {node} needs recovery.", cut.Find("[data-testid=run-benchmark-why]").TextContent);
+        var link = cut.Find("[data-testid=benchmark-recovery] a");
+        Assert.Equal(ObjectLinks.JobRecover(stuck.Id), link.GetAttribute("href"));
+        Assert.Equal(JobRecovery.Title(stuck), link.TextContent);
+        Assert.Equal($"Recover {JobRecovery.Title(stuck)} first.", cut.Find("[data-testid=benchmark-recovery]").TextContent);
+        Assert.Equal(ObjectLinks.JobRecover(stuck.Id), cut.Find("[data-testid=benchmark-empty-next]").GetAttribute("href")); // no run yet: the empty state leads there too
+
+        var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => h.Jobs.StartBenchmarkAsync("qwen", ct));
+        Assert.Equal($"A benchmark on {node} is awaiting serving-set recovery.", refused.Message);
+        Assert.Empty(h.Jobs.Running);
+
+        // Once the serving set is back (no roster), Run benchmark is on again.
+        await h.Store.SaveScenarioJobAsync(stuck with { Restoration = "Verified", Roster = null });
+        var again = Render(h);
+        Assert.False(again.Find("[data-testid=run-benchmark]").HasAttribute("disabled"));
+        Assert.Empty(again.FindAll("[data-testid=benchmark-recovery]"));
+    }
+
+    [Fact]
     public void UnknownModel_SaysSo_WithGoToModelsAndTheResultsLibrary()
     {
         using var h = Create();
