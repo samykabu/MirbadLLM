@@ -221,6 +221,10 @@ fi
 step "Starting the master"
 settings=()
 for i in "${!JOINERS[@]}"; do settings+=("MirbadLLM__DevJoinTokens__Nodes__$(( i + 1 ))=${JOINERS[$i]}"); done
+# Every node enrolls once on the enroll listener, all from 127.0.0.1 and within a minute when no jobs or library runs sit
+# between them: demo-dgx, demo-pc and the joiners. The product allows 5 attempts per address a minute; with more nodes
+# (attention and runtimes: 6) this master allows one per node, so the last join is not refused "Too many enroll attempts".
+(( ${#JOINERS[@]} + 2 <= 5 )) || settings+=("MirbadLLM__Enrollment__RateLimitPermits=$(( ${#JOINERS[@]} + 2 ))")
 start_master "${settings[@]}" ${JOINERS[0]:+MirbadLLM__DevJoinTokens__AutoApprove=false}
 
 # runtimes: demo-dgx also offers NIM, with the image of fake-nim approved (Agent:EnableNim and Agent:ApprovedImages, a
