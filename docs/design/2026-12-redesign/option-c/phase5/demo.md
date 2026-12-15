@@ -206,5 +206,6 @@ in section 2. No findings row of `_src/findings/25-model-editor.tsv` or `00-cros
   problems (the `/evaluate` clip and the Overview table above); `contrast.py`: 13,418 text nodes, 0 under the floor. The
   SGLang and NIM screenshots were taken in this state (the job banner of `jobs` shows on them).
 - Calm demo (no `DEMO_STATES`), same image: nodes demo-dgx and demo-pc only, the 4 calm models; `check.py`: 0 problems on
-  the 42 rebuilt routes.
-- `dotnet build tests/MirbadLLM.UnitTests`: 0 warnings, 0 errors; `dotnet test tests/MirbadLLM.UnitTests`: see below.
+  the 42 rebuilt routes; `contrast.py`: 5,492 text nodes, 0 under the floor; `keys.py`: 186 of 186 checks passed.
+- `dotnet build tests/MirbadLLM.UnitTests`: 0 warnings, 0 errors. `dotnet test tests/MirbadLLM.UnitTests`: 6,648 tests, 6,635 passed, 13 skipped, 0 failed (8 of them new: 6 in `DevFakeProcessRuntimesTests`, 2 in `DeployArtifactsTests.Runtimes`).
+- Container `mirbadllm-p5-demo` stopped at the end; port 8090 was not touched.
