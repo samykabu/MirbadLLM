@@ -226,10 +226,11 @@ public sealed partial class DashboardGroupingTests
     // ---------- 23: models that are not running, each with its action ----------
 
     [Fact]
-    public void ALongServedName_IsCutWithItsFullTextAsTheTitle_WhileTheStateIsNeverCut()
+    public void ALongServedName_IsShownWhole_AndNeitherItNorTheStateIsCut()
     {
         // phase 5 fixes: "meta/llama-3.1-8b-instruct" is NIM's own name; with a Starting clock beside it the table
-        // scrolled sideways at 1366. The name may be cut (c-clip, full text as the title); the state may not.
+        // scrolled sideways at 1366. The name cell (c-ov-nmc) lets the whole name wrap (Dashboard.razor.css; the
+        // widths are checked in the browser); nothing in the name or the state is cut with an ellipsis.
         const string nim = "meta/llama-3.1-8b-instruct";
         const string tensorfold = "demo/qwen3-8b-tensorfold";
         var runtime = new FakeModelRuntime();
@@ -246,12 +247,11 @@ public sealed partial class DashboardGroupingTests
         foreach (var (row, name) in new[] { ("model-row-ready", nim), ("model-off-loading", tensorfold) })
         {
             var cell = cut.Find($"tr[data-testid={row}] td.c-ov-nmc");
-            var link = cell.QuerySelector("a.c-name")!;
-            Assert.Contains("c-clip", link.ClassList);
-            Assert.Equal(name, link.GetAttribute("title"));
-            Assert.Equal(name, link.TextContent.Trim());
+            Assert.Equal(name, cell.QuerySelector(".c-ov-nm > a.c-name")!.TextContent.Trim());
+            Assert.Empty(cell.QuerySelectorAll(".c-clip, .c-nowrap"));
         }
 
+        Assert.Equal("vLLM", cut.Find("tr[data-testid=model-row-ready] .c-ov-nm > .c-ov-where").TextContent); // one node: the runtime alone
         Assert.Empty(cut.FindAll("[data-testid=model-off-state-loading] .c-clip, [data-testid=model-row-state-ready] .c-clip"));
         Assert.StartsWith("Starting 13:", Words(cut.Find("[data-testid=model-off-state-loading]").TextContent), StringComparison.Ordinal);
     }

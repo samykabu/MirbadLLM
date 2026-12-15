@@ -43,9 +43,9 @@
                     bool selected = row.Id == SelectedId;
                     <tr class="@(selected ? "c-sel" : null)" data-testid="@($"model-row-{row.Id}")" @key="row.Id">
                         <td class="c-ov-nmc">
-                            <span class="c-ov-nm"><span class="c-num c-muted c-ov-rank" data-testid="@($"model-rank-{row.Id}")" aria-label="@($"Rank {rank}")">@rank</span><a class="c-name c-clip" href="@ObjectLinks.Model(row.Id)" title="@row.Name"><span class="c-dot8" style="@($"color:{row.Color}")"></span> @row.Name</a>@if (row.Where is { } where)
+                            <span class="c-ov-nm"><span class="c-num c-muted c-ov-rank" data-testid="@($"model-rank-{row.Id}")" aria-label="@($"Rank {rank}")">@rank</span><a class="c-name" href="@ObjectLinks.Model(row.Id)"><span class="c-dot8" style="@($"color:{row.Color}")"></span> @row.Name</a>@if (row.Where is { } where)
                                 {
-                                    <span class="c-sub c-ov-where c-clip" title="@where">@where</span>
+                                    <span class="c-sub c-ov-where">@where</span>
                                 }</span>
                         </td>
                         <td><StateBadge Text="@row.StateText" Tone="@StateBadge.ToneOf(row.StateTone)" Icon="@row.StateIcon" TestId="@($"model-row-state-{row.Id}")" /></td>
@@ -123,7 +123,7 @@
                     {
                         <tr class="@(off.State == ModelState.Failed ? "c-bad" : null)" data-testid="@($"model-off-{off.Id}")" @key="@($"off-{off.Id}")">
                             <td class="c-ov-nmc">
-                                <span class="c-ov-nm"><span class="c-num c-muted c-ov-rank"></span><a class="c-name c-clip" href="@ObjectLinks.Model(off.Id)" title="@off.Name"><span class="c-dot8" style="@($"color:{off.Color}")"></span> @off.Name</a></span>
+                                <span class="c-ov-nm"><span class="c-num c-muted c-ov-rank"></span><a class="c-name" href="@ObjectLinks.Model(off.Id)"><span class="c-dot8" style="@($"color:{off.Color}")"></span> @off.Name</a></span>
                             </td>
                             <td><StateBadge State="off.State" Since="off.Since" Now="Now" TestId="@($"model-off-state-{off.Id}")" /></td>
                             <td colspan="5" class="c-txt c-wrap c-p2" data-testid="@($"model-off-why-{off.Id}")">
