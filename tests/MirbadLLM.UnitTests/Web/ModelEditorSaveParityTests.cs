@@ -943,8 +943,49 @@ public sealed partial class ModelEditorSaveParityTests : IDisposable
     /// <summary>Add model: each field sits in a step; the driver walks to it with Next (or the stepper for an earlier step).</summary>
     private sealed class WizardDriver(IRenderedComponent<ModelEditor> cut) : EditorDriver(cut)
     {
+        /// <summary>
+        /// As <see cref="EditorDriver.Set"/>, except the node: option C's Add model draws the nodes as cards
+        /// (changes.md 3, new 13), so picking one presses its card.
+        /// </summary>
+        public new void Set(string testId, string value)
+        {
+            if (testId == "field-node" && Cut.FindAll($"button{Sel($"node-option-{value}")}").Count > 0)
+            {
+                Choose($"node-option-{value}");
+                return;
+            }
+
+            base.Set(testId, value);
+        }
+
+        /// <summary>
+        /// As <see cref="EditorDriver.Choose"/>, except an option card (a pressed button in option C: runtime, node,
+        /// checkpoint source), which is pressed when it is not already.
+        /// </summary>
+        public new void Choose(string testId)
+        {
+            Reach(testId);
+            if (Cut.WaitForElement(Sel(testId), Wait) is { TagName: "BUTTON" } card)
+            {
+                if (card.GetAttribute("aria-pressed") != "true")
+                {
+                    Cut.ClickAt(Sel(testId));
+                }
+
+                return;
+            }
+
+            base.Choose(testId);
+        }
+
         protected override void Reach(string testId)
         {
+            // The recipe file is drawn only once its source card is chosen (changes.md 3, B 23).
+            if (testId == "field-recipe-file" && Cut.FindAll(Sel(testId)).Count == 0)
+            {
+                Choose("source-recipe-tab");
+            }
+
             // Every step is drawn and only the current one shown: the field's step is the section around it.
             if (Cut.FindAll(Sel(testId)) is [var first, ..] && first.Closest("[data-wizard-step]")?.GetAttribute("data-wizard-step") is { } step)
             {

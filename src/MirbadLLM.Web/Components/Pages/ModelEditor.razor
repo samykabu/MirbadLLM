@@ -367,7 +367,9 @@ else
                 }
                 @if (CurrentStep != WizardStep.Review)
                 {
-                    <ActionButton Kind="ButtonKind.Primary" OnClick="NextStepAsync" TestId="wizard-next" Attributes="NextAttributes">Next: @StepLabel(WizardSteps[WizardIndex + 1])<Icon Name="chevron-right" /></ActionButton>
+                    @* The label is read now: the button can redraw its content after Next has moved past this step. *@
+                    string nextLabel = StepLabel(WizardSteps[WizardIndex + 1]);
+                    <ActionButton Kind="ButtonKind.Primary" OnClick="NextStepAsync" TestId="wizard-next" Attributes="NextAttributes">Next: @nextLabel<Icon Name="chevron-right" /></ActionButton>
                 }
                 else if (_added is null)
                 {
