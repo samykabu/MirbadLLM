@@ -24,9 +24,8 @@ Done. Settings is rebuilt as the design `model-settings`, for all seven runtimes
 - Every required or range field has its message in the product's words (`EditModel` attributes).
 - Registry login is a select of saved token names when `ITokenStore` is registered; otherwise the text box stays.
 
-Last full run: `dotnet build tests/MirbadLLM.UnitTests` 0 warnings, 0 errors; `dotnet test tests/MirbadLLM.UnitTests`
-6,694 total, 6,681 passed, 13 skipped, 0 failed (commit c8af55b; later commits were checked with the
-`ModelEditor|PlacementEditor` filter, 280 tests, 0 failed, and the new Settings tests). `ModelEditorSaveParityTests`
+Last full run (commit 9ef8f36): `dotnet build tests/MirbadLLM.UnitTests` 0 warnings, 0 errors;
+`dotnet test tests/MirbadLLM.UnitTests` 6,696 total, 6,683 passed, 13 skipped, 0 failed. `ModelEditorSaveParityTests`
 pass with the fixtures unchanged; only `SettingsDriver.Reach` (opens the field's tab) and the switch helper (clicks a
 `role=switch` button) changed.
 
