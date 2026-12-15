@@ -230,7 +230,7 @@ public sealed class McpEndpointTests : IDisposable
         Assert.Equal((524_288, 2), (model.LlamaCpp!.ContextSize, model.LlamaCpp.Parallel));
 
         var slotsUpdate = await CallTool(client, key, "mirbad_update_model", new { modelId = model.Id, parallelSlots = 1 });
-        Assert.Contains("Parallel slots", slotsUpdate, StringComparison.Ordinal);
+        Assert.Contains("Concurrent requests", slotsUpdate, StringComparison.Ordinal);
         model = (await Models().GetAsync(model.Id))!;
         Assert.Equal((524_288, 1), (model.LlamaCpp!.ContextSize, model.LlamaCpp.Parallel));
         Assert.Equal(["-c", "524288", "-np", "1"], LlamaCppArgsBuilder.Build(model, gpuCount: 0).SkipWhile(arg => arg != "-c").Take(4));
@@ -580,7 +580,7 @@ public sealed class McpEndpointTests : IDisposable
         string updated = await CallTool(client, key, "mirbad_update_model", new { modelId = "sg", extraArgs = Parsers, speculativeTokens = 8 });
 
         Assert.DoesNotContain("\"isError\":true", updated, StringComparison.Ordinal);
-        Assert.Contains("Container extra args: none \\u2192 --tool-call-parser qwen3_coder", updated, StringComparison.Ordinal);
+        Assert.Contains("Extra args: none \\u2192 --tool-call-parser qwen3_coder", updated, StringComparison.Ordinal);
         Assert.Contains("mirbad_stop_model", updated, StringComparison.Ordinal);
         var model = await Models().GetAsync("sg");
         Assert.Equal(Parsers, model!.Container!.ExtraArgs);
