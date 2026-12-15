@@ -146,6 +146,10 @@ else
                     {
                         <span data-testid="benchmark-held">@(held.Kind == JobKind.Tuning ? "A tuning run" : "A benchmark") on <a href="@ObjectLinks.ModelJob(held.ModelId, held.Kind == JobKind.Tuning)">@(_heldName ?? held.ModelId)</a> holds @(held.NodeId ?? Jobs.NodeOf(_model))@HeldLeft.</span>
                     }
+                    else if (_recovery is { } recovering)
+                    {
+                        <span data-testid="benchmark-recovery">Recover <a href="@ObjectLinks.JobRecover(recovering.Id)">@JobRecovery.Title(recovering)</a> first.</span>
+                    }
                     else if (RunBlockedReason is null)
                     {
                         <span data-testid="benchmark-pause-short">@(_pause?.Footnote ?? JobPause.Everything.Footnote)</span>
@@ -186,7 +190,7 @@ else
                         </AlmanacSubmit>
                     }
                 }
-                <ActionButton Small="true" Href="jobs" TestId="benchmark-scenario-results">Scenario results</ActionButton>
+                <ActionButton Small="true" Href="@ObjectLinks.AllJobsOf(Id)" TestId="benchmark-scenario-results">Scenario results</ActionButton>
                 <ActionButton Small="true" Href="@ObjectLinks.SavedRuns(Id)" TestId="benchmark-saved-runs">Saved runs</ActionButton>
             </Actions>
             <ChildContent>
@@ -207,7 +211,7 @@ else
                                 <ActionButton Small="true" Icon="gauge" DisabledReason="@RunBlockedReason" OnClick="OpenStart" aria-haspopup="@Opens" TestId="benchmark-empty-run">Run benchmark…</ActionButton>
                                 @if (RunBlockedReason is not null)
                                 {
-                                    <ActionButton Small="true" Href="@(_job is { } holder ? ObjectLinks.ModelJob(holder.ModelId, holder.Kind == JobKind.Tuning) : ObjectLinks.Model(Id))" TestId="benchmark-empty-next">@(_job is null ? "Open Overview" : "Open the running job")</ActionButton>
+                                    <ActionButton Small="true" Href="@(_job is { } holder ? ObjectLinks.ModelJob(holder.ModelId, holder.Kind == JobKind.Tuning) : _recovery is { } stuck ? ObjectLinks.JobRecover(stuck.Id) : ObjectLinks.Model(Id))" TestId="benchmark-empty-next">@(_job is not null ? "Open the running job" : _recovery is not null ? "Open the job" : "Open Overview")</ActionButton>
                                 }
                             </Actions>
                         </EmptyState>
@@ -374,6 +378,8 @@ else
             ? "A benchmark of this model is running. Wait for it to end."
         : _job is not null
             ? "Wait for it, or cancel it on its page."
+        : _recovery is { } recovering
+            ? JobRecovery.HeldReason(recovering)
             : _model is not null && ModelCapabilities.Task(_model) is { Callable: false } unsupported
                 ? unsupported.Reason
             : Pooling == PoolingMode.Reranker && _model is not null && !ModelCapabilities.RerankEndpoint(_model)
@@ -383,6 +389,9 @@ else
                 : _probeRefusal;
 
     private string? _probeRefusal;
+
+    /// <summary>The saved job that needs recovery and holds this model's node (owner decision 2 on phase 3); the service refuses a start while it does.</summary>
+    private ScenarioJob? _recovery;
 
     /// <summary>A button that opens the start dialog says so, unless it is off (an opener that is off cannot be pressed).</summary>
     private string? Opens => RunBlockedReason is null ? "dialog" : null;
@@ -454,6 +463,7 @@ else
         _status = await Runtime.GetStatusAsync(Id);
         _job = Jobs.JobAffecting(_model);
         _heldName = _job is { } held && held.ModelId != Id ? (await Registry.GetAsync(held.ModelId))?.ServedName : null;
+        _recovery = await JobRecovery.HoldingAsync(Jobs, _model);
         _pause ??= await JobPause.ReadAsync(Services, Id, null);
         _estimate = await Jobs.EstimateBenchmarkAsync(Id);
         _history = await Store.ListBenchmarksAsync(Id);
@@ -549,7 +559,7 @@ else
         }
         catch (Exception ex) when (ex is InvalidOperationException or KeyNotFoundException)
         {
-            return Outcome.Fail(ex is KeyNotFoundException ? $"{Id} is no longer a model here. Go back to Models." : ex.Message);
+            return Outcome.Fail(ex is KeyNotFoundException ? $"{Id} is no longer a model here. Go back to Models." : BenchmarkJobResults.PlainCause(ex));
         }
         catch (HttpRequestException)
         {

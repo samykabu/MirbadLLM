@@ -566,7 +566,7 @@
     {
         try
         {
-            _jobs = await Store.ScenarioJobsAsync();
+            _jobs = [.. (await Store.ScenarioJobsAsync()).Select(BenchmarkJobResults.Plain)]; // records saved before jobs stopped saving exception text
             _recoveries = Services.GetService<JobRecoveryWatch>() is { } watch
                 ? await watch.GetAsync(_allModels)
                 : JobRecovery.From(_jobs, Jobs.IsScenarioPlanRunning, _allModels);
@@ -730,7 +730,7 @@
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
         {
-            _saveOutcome = Outcome.Fail(ex.Message); // the store's own sentences ("A selected revision is unavailable. Refresh the scenario list.")
+            _saveOutcome = Outcome.Fail(BenchmarkJobResults.PlainCause(ex)); // the store's own sentences ("A selected revision is unavailable. Refresh the scenario list.")
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -784,7 +784,7 @@
     /// else is a fault below the page and is said in plain words.
     /// </summary>
     private static string Plain(Exception ex, string what) => ex is ArgumentException or InvalidOperationException
-        ? $"{what}: {ex.Message}"
+        ? $"{what}: {BenchmarkJobResults.PlainCause(ex)}"
         : $"{what}: a node or the job store did not answer. Try again in a moment.";
 
     // ---- the jobs ----
@@ -821,7 +821,7 @@
         }
         catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
         {
-            return Outcome.Fail($"The retry could not run: {(ex is InvalidOperationException ? ex.Message : "a node did not answer")}. The job's page shows what was not put back.");
+            return Outcome.Fail($"The retry could not run: {(ex is InvalidOperationException ? BenchmarkJobResults.PlainCause(ex).TrimEnd('.') : "a node did not answer")}. The job's page shows what was not put back.");
         }
         await RefreshJobsAsync();
         var after = _jobs.FirstOrDefault(j => j.Id == job.Id);

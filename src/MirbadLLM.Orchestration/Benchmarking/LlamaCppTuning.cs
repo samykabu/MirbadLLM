@@ -303,7 +303,7 @@ public static class LlamaCppTuning
         }
         catch (ArgumentException ex)
         {
-            return new LlamaCppFit(null, null, "not checked: " + ex.Message);
+            return new LlamaCppFit(null, null, "not checked: " + BenchmarkJobResults.PlainCause(ex));
         }
 
         string numbers = string.Create(Culture,

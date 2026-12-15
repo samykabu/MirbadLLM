@@ -270,7 +270,8 @@ public sealed partial class ModelJobService
                     }
                     catch (Exception ex) when (!ct.IsCancellationRequested)
                     {
-                        trials.Add(new(window, i, null, ex.Message));
+                        JobLog.StepFailed(logger, ex, model.Id, "trial");
+                        trials.Add(new(window, i, null, BenchmarkJobResults.PlainCause(ex)));
                     }
                     await store.SaveExecutionAsync(run).ConfigureAwait(false);
                 }
@@ -278,7 +279,7 @@ public sealed partial class ModelJobService
             run = run with { Status = trials.All(t => t.Error is null) ? "Completed" : "Partial" };
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { run = run with { Status = "Cancelled" }; }
-        catch (Exception ex) { run = run with { Status = "Failed", Note = ex.Message }; }
+        catch (Exception ex) { JobLog.StepFailed(logger, ex, model.Id, "run"); run = run with { Status = "Failed", Note = BenchmarkJobResults.PlainCause(ex) }; }
         finally
         {
             if (touched && !unload)
@@ -292,7 +293,8 @@ public sealed partial class ModelJobService
                 }
                 catch (Exception ex)
                 {
-                    run = run with { Status = "Restore required", Note = ex.Message, RestorePending = true };
+                    JobLog.StepFailed(logger, ex, model.Id, "serving restoration");
+                    run = run with { Status = "Restore required", Note = BenchmarkJobResults.PlainCause(ex), RestorePending = true };
                 }
             }
             run = run with { FinishedAt = _time.GetUtcNow() };

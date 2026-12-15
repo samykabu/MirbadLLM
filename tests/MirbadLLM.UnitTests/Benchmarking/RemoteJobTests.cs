@@ -247,7 +247,9 @@ public sealed class RemoteJobTests
         await env.Jobs.WhenIdleAsync();
 
         Assert.Equal("Failed", env.Jobs.LastOutcome?.Status);
-        Assert.Contains(ErrorCodes.ModelNotRunning, env.Jobs.LastOutcome?.Error, StringComparison.Ordinal);
+        // The agent's own sentence, without the raw JSON body and its error code (review XC-05, owner decision 3 on phase 3).
+        Assert.StartsWith("The model returned HTTP 503: Model 'qwen' is not running on node", env.Jobs.LastOutcome?.Error, StringComparison.Ordinal);
+        Assert.DoesNotContain(ErrorCodes.ModelNotRunning, env.Jobs.LastOutcome?.Error, StringComparison.Ordinal);
         Assert.Equal(0, env.DirectCalls);
     }
 

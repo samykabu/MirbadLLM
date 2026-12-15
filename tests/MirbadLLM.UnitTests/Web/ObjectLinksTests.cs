@@ -35,6 +35,8 @@ public sealed class ObjectLinksTests
         Assert.Equal("jobs?job=0f8fad5bd9cb469fa16570867728950e#recover", ObjectLinks.JobRecover(job));
         Assert.Equal("jobs?job=standalone", ObjectLinks.Job("standalone"));
         Assert.Equal("jobs#all", ObjectLinks.AllJobs);
+        // All jobs filtered to one model (owner decision of phase 4, NAV-01): the model in the query, the tab in the hash.
+        Assert.Equal("jobs?model=qwen#all", ObjectLinks.AllJobsOf("qwen"));
         Assert.Equal("benchmark-history/qwen", ObjectLinks.SavedRuns("qwen"));
         // A run opens the saved runs of its model with that run selected (changes.md 5.30).
         Assert.Equal("benchmark-history/qwen?run=20261209-221000", ObjectLinks.Run("qwen", "20261209-221000"));
@@ -63,6 +65,7 @@ public sealed class ObjectLinksTests
         [
             ObjectLinks.Model(id), ObjectLinks.ModelSettings(id), ObjectLinks.ModelLogs(id), ObjectLinks.ModelBenchmark(id),
             ObjectLinks.ModelTune(id), ObjectLinks.Node(id), ObjectLinks.Job(id), ObjectLinks.SavedRuns(id), ObjectLinks.Run(id, "r"), ObjectLinks.NodeServices(id), ObjectLinks.ResultsLibrary(id),
+            ObjectLinks.AllJobsOf(id),
         ];
 
         Assert.All(links, link =>

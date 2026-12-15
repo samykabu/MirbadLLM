@@ -57,6 +57,9 @@ public static class ObjectLinks
     /// <summary>Every job, finished ones included: the "All jobs" tab of the Evidence Board (changes.md 4.16).</summary>
     public const string AllJobs = "jobs#all";
 
+    /// <summary>All jobs with one model in them (owner decision of phase 4, NAV-01, NAV-04): the "All jobs" tab filtered by that model.</summary>
+    public static string AllJobsOf(string modelId) => $"jobs?model={Escape(modelId)}#all";
+
     /// <summary>The Evaluate Summary (changes.md 4.28).</summary>
     public const string EvaluateSummary = "evaluate";
 

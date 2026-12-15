@@ -24,6 +24,36 @@ public sealed record JobRecovery(string Key, string Name, string? NodeId, string
     }
 
     /// <summary>
+    /// The saved job whose serving set awaits recovery on the node of <paramref name="model"/>, by the job service's own
+    /// rule (<see cref="ModelJobService.RecoveryHoldingAsync"/>): while it holds the node, Run benchmark and Start tuning
+    /// are off (owner decision 2 on phase 3). Null when none, and when the jobs cannot be read: the service still refuses.
+    /// </summary>
+    public static async Task<ScenarioJob?> HoldingAsync(ModelJobService jobs, ModelDefinition? model)
+    {
+        ArgumentNullException.ThrowIfNull(jobs);
+        if (model is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            return await jobs.RecoveryHoldingAsync(jobs.NodeOf(model)).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Why Run benchmark or Start tuning is off while <paramref name="job"/> holds the node, in a few words (the page links the job beside it).</summary>
+    public static string HeldReason(ScenarioJob job)
+    {
+        ArgumentNullException.ThrowIfNull(job);
+        return $"Off: {job.NodeId ?? "its node"} needs recovery.";
+    }
+
+    /// <summary>
     /// True for the only saved jobs that can read "Needs recovery": restoration recorded as failed, or the job saved as
     /// queued or running (it is interrupted when no runner is live). Every other job is settled, so it is not looked at.
     /// </summary>

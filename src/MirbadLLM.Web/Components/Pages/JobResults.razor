@@ -273,6 +273,8 @@
     [SupplyParameterFromQuery(Name = "scenario")] public string? ScenarioKey { get; set; }
     [SupplyParameterFromQuery(Name = "trial")] public string? TrialKey { get; set; }
     [SupplyParameterFromQuery(Name = "compare")] public string? CompareKey { get; set; }
+    /// <summary>All jobs shows only the jobs with this model in them (owner decision of phase 4, NAV-01): <c>ObjectLinks.AllJobsOf(id)</c>.</summary>
+    [SupplyParameterFromQuery(Name = "model")] public string? ModelFilter { get; set; }
     // revision, window, node and repetition are read by EvidenceBoard from the same address.
 
     private const int SwitchFinished = 5;
@@ -408,7 +410,9 @@
     private void Reselect()
     {
         if (_groups is null) return;
-        _selected = string.IsNullOrWhiteSpace(JobKey) ? _groups.FirstOrDefault() : _groups.FirstOrDefault(g => g.Key == JobKey);
+        // Filtered by a model and no job named: the newest job with that model, so the bar and the list agree.
+        _selected = !string.IsNullOrWhiteSpace(JobKey) ? _groups.FirstOrDefault(g => g.Key == JobKey)
+            : _groups.FirstOrDefault(HasModel) ?? _groups.FirstOrDefault();
     }
 
     /// <summary>A publish, status check or withdrawal changed the ledger: re-read it while keeping the selection.</summary>
@@ -584,7 +588,7 @@
         }
         catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
         {
-            return Outcome.Fail($"The retry could not run: {(ex is InvalidOperationException ? ex.Message : "a node did not answer")}. What to do next shows what was not put back.");
+            return Outcome.Fail($"The retry could not run: {(ex is InvalidOperationException ? BenchmarkJobResults.PlainCause(ex).TrimEnd('.') : "a node did not answer")}. What to do next shows what was not put back.");
         }
 
         await Refresh();
@@ -642,7 +646,7 @@
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
         {
-            _rerunRefusal = $"The check refused it: {ex.Message}";
+            _rerunRefusal = $"The check refused it: {BenchmarkJobResults.PlainCause(ex)}";
         }
         catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
         {
@@ -660,7 +664,7 @@
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
         {
-            return Outcome.Fail($"The job was not queued: {ex.Message}");
+            return Outcome.Fail($"The job was not queued: {BenchmarkJobResults.PlainCause(ex)}");
         }
         catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
         {
@@ -910,7 +914,22 @@
             (find.Length == 0 || JobWords.Title(g).Contains(find, StringComparison.OrdinalIgnoreCase) || g.Key.Contains(find, StringComparison.OrdinalIgnoreCase)
                 || g.Models.Any(m => m.ServedName.Contains(find, StringComparison.OrdinalIgnoreCase) || m.ModelId.Contains(find, StringComparison.OrdinalIgnoreCase)))
             && (_stateFilter.Length == 0 || StateKey(g) == _stateFilter || (_stateFilter == "recovery" && JobWords.Restoration(g).Word == "Needs recovery"))
-            && (_suiteFilter.Length == 0 || SuiteKey(g) == _suiteFilter))];
+            && (_suiteFilter.Length == 0 || SuiteKey(g) == _suiteFilter)
+            && HasModel(g))];
+    }
+
+    /// <summary>True when no model filter is set, or the job has a deployment of that model.</summary>
+    private bool HasModel(JobGroup g) => ModelFilter is not { Length: > 0 } id || g.Models.Any(m => m.ModelId == id);
+
+    /// <summary>The filtered model's name: its served name in a job or the registry, else the id in the address.</summary>
+    private string ModelName(string id) =>
+        _groups!.SelectMany(g => g.Models).FirstOrDefault(m => m.ModelId == id)?.ServedName ?? _models.GetValueOrDefault(id)?.ServedName ?? id;
+
+    /// <summary>Opens All jobs filtered by the picked model (or every model), keeping the selected job in the address.</summary>
+    private void PickModel(ChangeEventArgs e)
+    {
+        string? id = e.Value?.ToString() is { Length: > 0 } picked ? picked : null;
+        Nav.NavigateTo(Nav.ToAbsoluteUri(Nav.GetUriWithQueryParameter("model", id)).GetLeftPart(UriPartial.Query) + "#all", replace: true);
     }
 
     private static string StateKey(JobGroup g) => JobWords.State(g).Word switch
@@ -927,7 +946,12 @@
         var filtered = Filtered();
         var standalone = jobs.FirstOrDefault(g => g.Job is null);
         var suites = jobs.Where(g => g.Job is not null).GroupBy(SuiteKey).OrderBy(g => g.Key, StringComparer.Ordinal).ToList();
-        string filterKey = $"{_find}|{_stateFilter}|{_suiteFilter}";
+        string filterKey = $"{_find}|{_stateFilter}|{_suiteFilter}|{ModelFilter}";
+        string? model = ModelFilter is { Length: > 0 } picked ? picked : null;
+        var byModel = jobs.Where(g => g.Job is not null).SelectMany(g => g.Models.Select(m => (m.ModelId, Job: g.Key))).Distinct()
+            .GroupBy(p => p.ModelId, StringComparer.Ordinal).Select(p => (Id: p.Key, Name: ModelName(p.Key), Jobs: p.Count()))
+            .OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToList();
+        bool modelHasNone = model is not null && !jobs.Any(HasModel);
         <GridRow Fill="true">
             <Card Span="12" Label="All jobs" Table="true" TestId="jobs-groups">
                 <Tools>
@@ -951,15 +975,48 @@
                             <option value="standalone">Standalone records · @standalone.Models.Sum(m => m.Scenarios.Count)</option>
                         }
                     </select>
-                    <span class="c-right" data-testid="jobs-count">@JobWords.Plural(filtered.Count(g => g.Job is not null), "job") · newest first</span>
+                    <select class="c-input c-jb-auto" aria-label="Model" @onchange="PickModel" data-testid="jobs-model">
+                        <option value="" selected="@(model is null)">All models</option>
+                        @foreach (var m in byModel)
+                        {
+                            <option value="@m.Id" selected="@(m.Id == model)">@m.Name · @JobWords.Plural(m.Jobs, "job")</option>
+                        }
+                        @if (model is not null && byModel.All(m => m.Id != model))
+                        {
+                            <option value="@model" selected>@ModelName(model) · no jobs</option>
+                        }
+                    </select>
+                    <span class="c-right" data-testid="jobs-count">@JobWords.Plural(filtered.Count(g => g.Job is not null), "job")@(model is null ? "" : $" with {ModelName(model)}") · newest first</span>
                 </Tools>
                 <ChildContent>
                     <Region Status="@(filtered.Count == 0 ? RegionStatus.NoMatch : RegionStatus.Ready)" TestId="jobs-list">
                         <NoMatch>
-                            <EmptyState NoMatch="true" Icon="search" Title="No job matches">
-                                <ChildContent>No job matches the search and the filters.</ChildContent>
-                                <Actions><ActionButton Small="true" OnClick="ClearFilters" TestId="jobs-clear">Clear the filters</ActionButton></Actions>
-                            </EmptyState>
+                            @if (modelHasNone)
+                            {
+                                <EmptyState Icon="search" Title="@($"No job has run {ModelName(model!)}")" TestId="jobs-model-empty">
+                                    <ChildContent>@(_models.ContainsKey(model!) ? $"None of the {JobWords.Plural(jobs.Count(g => g.Job is not null), "saved job")} has a deployment of {ModelName(model!)}. Run a suite on it to start its results." : $"No model called {model} is registered, and no saved job names it.")</ChildContent>
+                                    <Actions>
+                                        <ActionButton Small="true" Href="@ObjectLinks.AllJobs" TestId="jobs-model-clear">Show every model</ActionButton>
+                                        @if (_models.ContainsKey(model!))
+                                        {
+                                            <ActionButton Small="true" Icon="play" Href="benchmark-jobs">Run a suite</ActionButton>
+                                        }
+                                    </Actions>
+                                </EmptyState>
+                            }
+                            else
+                            {
+                                <EmptyState NoMatch="true" Icon="search" Title="No job matches">
+                                    <ChildContent>No job @(model is null ? "" : $"with {ModelName(model)} ")matches the search and the filters.</ChildContent>
+                                    <Actions>
+                                        <ActionButton Small="true" OnClick="ClearFilters" TestId="jobs-clear">Clear the filters</ActionButton>
+                                        @if (model is not null)
+                                        {
+                                            <ActionButton Small="true" Href="@ObjectLinks.AllJobs" TestId="jobs-model-clear">Show every model</ActionButton>
+                                        }
+                                    </Actions>
+                                </EmptyState>
+                            }
                         </NoMatch>
                         <ChildContent>
                             <table class="c-tbl" aria-label="Every job, newest first">

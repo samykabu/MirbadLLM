@@ -39,7 +39,7 @@ public sealed partial class BenchmarkSuite
             try { trials.Add(await RerankOnceAsync(target, query, relevant, ct).ConfigureAwait(false)); }
             catch (Exception ex) when (!ct.IsCancellationRequested && ex is HttpRequestException or JsonException or InvalidDataException or OperationCanceledException)
             {
-                trials.Add(new(query, null, null, ex.Message));
+                trials.Add(new(query, null, null, BenchmarkJobResults.PlainCause(ex)));
             }
             windows.Add(new RunWindow(start, _time.GetUtcNow()));
         }

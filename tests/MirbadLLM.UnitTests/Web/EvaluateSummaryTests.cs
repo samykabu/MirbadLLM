@@ -164,10 +164,10 @@ public sealed class EvaluateSummaryTests : IDisposable
         Assert.Contains("Cancelled", job.TextContent, StringComparison.Ordinal);
         Assert.Equal(ObjectLinks.Job(latest.Id), job.QuerySelector("a")!.GetAttribute("href"));
 
-        // Every result of the model is one click from its row (NAV-04).
+        // Every result of the model is one click from its row (NAV-04); its jobs open All jobs filtered by it.
         var results = page.Find("[data-testid=evaluate-results-alpha]").QuerySelectorAll("a");
         Assert.Equal(["2 benchmarks", "1 tuning run", "2 jobs"], results.Select(a => a.TextContent));
-        Assert.Equal([ObjectLinks.ModelBenchmark("alpha"), ObjectLinks.ModelTune("alpha"), ObjectLinks.AllJobs], results.Select(a => a.GetAttribute("href")));
+        Assert.Equal([ObjectLinks.ModelBenchmark("alpha"), ObjectLinks.ModelTune("alpha"), ObjectLinks.AllJobsOf("alpha")], results.Select(a => a.GetAttribute("href")));
 
         // A model with no run of a kind says "never"; a stopped model needs to be Ready for a benchmark.
         Assert.Contains("never", Text(page, "evaluate-bench-beta"), StringComparison.Ordinal);
@@ -258,6 +258,7 @@ public sealed class EvaluateSummaryTests : IDisposable
             int jobsRunning = page.FindAll("[data-testid^=evaluate-running-job-]").Count;
             int recovering = page.FindAll("[data-kind=recovery]").Count;
             Assert.Equal((1, 1), (jobsRunning, recovering));
+            Assert.Equal("1", Text(page, "evaluate-running-count")); // the card's count is the jobs it lists
 
             var bar = ctx.Render<TopBarLive>();
             var count = bar.Find("[data-testid=goal-count-evaluate]");
@@ -274,7 +275,7 @@ public sealed class EvaluateSummaryTests : IDisposable
     }
 
     [Fact]
-    public async Task A_benchmark_or_tuning_run_of_a_model_is_running_now_too()
+    public async Task A_benchmark_or_tuning_run_of_a_model_is_listed_under_running_now_but_counted_as_the_top_bar_counts()
     {
         var ct = TestContext.Current.CancellationToken;
         _cluster.Running(Alpha);
@@ -289,7 +290,12 @@ public sealed class EvaluateSummaryTests : IDisposable
             Assert.Contains("Benchmark of Alpha 8B", Text(page, "evaluate-running-run-alpha"), StringComparison.Ordinal);
             Assert.Equal(ObjectLinks.ModelBenchmark("alpha"), page.Find("[data-testid=evaluate-running-run-alpha] a").GetAttribute("href"));
             Assert.Contains("Running", Text(page, "evaluate-bench-alpha"), StringComparison.Ordinal);
-            Assert.Equal("1", Text(page, "evaluate-running-count"));
+            // Owner decision 1 on phase 3: "Running now" counts jobs only, as the top bar's Evaluate number does, so the two agree.
+            Assert.Equal("0", Text(page, "evaluate-running-count"));
+            Assert.Equal("0 jobs running; 1 benchmark or tuning run of one model listed, not counted", page.Find("[data-testid=evaluate-running-count]").GetAttribute("title"));
+            Assert.Empty(page.FindAll("[data-testid=evaluate-running-empty]")); // the run is listed, so the card is not empty
+            var bar = ctx.Render<TopBarLive>();
+            Assert.Empty(bar.FindAll("[data-testid=goal-count-evaluate]")); // the top bar counts no job either
             Assert.DoesNotContain("not measured yet", page.Find("[data-testid=evaluate-models] .c-note").TextContent, StringComparison.Ordinal); // it is being measured
         }
         finally
@@ -297,6 +303,26 @@ public sealed class EvaluateSummaryTests : IDisposable
             _suite.Gate.TrySetResult();
             await _jobs.WhenIdleAsync().WaitAsync(TimeSpan.FromSeconds(15), ct);
         }
+    }
+
+    [Fact]
+    public async Task A_note_saved_before_jobs_stopped_saving_exception_text_reads_without_the_stack_or_type_name()
+    {
+        _cluster.Running(Alpha);
+        using var ctx = Page(Alpha);
+        var now = DateTimeOffset.UtcNow;
+        const string raw = "System.Net.Http.HttpRequestException (0x80004005): The node did not answer.\n   at MirbadLLM.Orchestration.Agents.AgentClient.SendAsync()";
+        var failed = Job("Ledger suite", now.AddHours(-1), "Failed", "Verified", "alpha") with { Note = raw };
+        await _store.SaveScenarioJobAsync(failed);
+        await _store.SaveBenchmarkAsync(Bench("alpha", now.AddHours(-2), null, raw), TestContext.Current.CancellationToken);
+
+        var page = ctx.Render<EvaluateSummary>();
+        page.WaitForAssertion(() => Assert.NotNull(page.Find($"[data-testid=evaluate-need-job-{failed.Id:N}]")));
+
+        Assert.Contains("The node did not answer.", Text(page, $"evaluate-need-job-{failed.Id:N}"), StringComparison.Ordinal);
+        Assert.Contains("The node did not answer.", Text(page, "evaluate-bench-alpha"), StringComparison.Ordinal);
+        Assert.DoesNotContain("Exception", page.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("AgentClient", page.Markup, StringComparison.Ordinal);
     }
 
     [Fact]
