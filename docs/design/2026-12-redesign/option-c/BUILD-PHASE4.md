@@ -4,7 +4,7 @@ Branch `redesign/c-phase4`, cut from `redesign/option-c` at 5ef467a, pull reques
 `BUILD-PHASE0.md` to `BUILD-PHASE3.md` first; this phase follows their style decision, uses their parts and sits inside
 phase 1's frame.
 
-Status: all three waves merged and integrated (jobs merged at cd6cd65); the lead's checks of the whole phase are running (section 5).
+Status: all three waves merged and integrated (jobs merged at cd6cd65); the lead's checks of the whole phase passed (section 5); pull request open into `redesign/option-c`.
 
 ## 1. Plan and where it stands
 
@@ -151,7 +151,27 @@ Each package's section 3 has the full list with reasons. The ones the owner shou
 
 ## 5. Checks of the whole phase
 
-Filled in at the end.
+Run by the lead on the merged tree (59d6490: the jobs merge cd6cd65 plus the `routes.json` change; later commits add only notes and
+screenshots), with the demo image built from it on ports 8092 and 8093, loopback only.
+
+| Check | Result |
+|---|---|
+| `dotnet build tests/MirbadLLM.UnitTests` | 0 warnings, 0 errors |
+| `dotnet test tests/MirbadLLM.UnitTests`, the whole project | 6,640 tests, 6,627 passed, 13 skipped, 0 failed (6,516 at the start of the phase) |
+| `check.py --no-others`, all 42 rebuilt routes (phases 1 to 4), 400, 1366 and 1920 px, dark and light | 0 problems in each of: calm, `attention`, `jobs`, `attention,jobs`, `library`, `attention,jobs,library` |
+| `contrast.py --no-others`, same routes | 0 under the floor (text nodes: 5,492 / 8,516 / 8,476 / 10,994 / 8,892 / 12,600) |
+| `keys.py` | 186 of 186 in each of the six states |
+| `shellwidth.py --routes all --widths 400,1366,1920 --no-stress` (`attention`) | the top bar fits at every width (exit 0) |
+| `oldpages.py`, the 11 pages nobody rebuilt, against the owner's phase 3 preview (`attention`) | no style change from this phase; the differences are the fleet's data (the old preview had run 27 hours: `fake-reasoner` no longer Starting, so the Activity panel lists one item fewer; Backup's last run; one model dot on Nodes) |
+
+Page height at 1366 x 768 on this phase's routes (KIT rule 1, target 1.00x, up to 1.25x): Saved runs up to 1.21x
+(a benchmark's Result tab with the pause banner, `attention,jobs,library`), the Results library up to 1.18x
+(`attention,jobs,library`, 10 rows and the banner), `/models/fake-archive/benchmark` 1.14x; the rest 1.00x to
+1.10x; at 1920 x 1080 1.00x everywhere. Pages of phase 3 that are taller: `/evaluate` 1.30x and `/benchmark-jobs`
+1.42x in `attention,jobs` (eight model rows and the banner; phase 3's layout, unchanged here).
+
+Not checked by the lead: Model Almanac itself (never called; the demo's fake portal answers), a publish or withdraw
+that goes through against the fake portal (tests only, as the packages say), the screens on a real fleet.
 
 ## 6. Coverage and findings
 
@@ -181,4 +201,12 @@ Each package's section 3 lists every difference with its reason. In short:
 
 ## 8. What is left
 
-Filled in at the end.
+- **XC-05 elsewhere**: exception text still reaches backup restore jobs, Backup, Node detail, the model editor and the
+  MCP tools (`phase4/jobs.md` section 1). Those are other phases' screens.
+- **XC-09**: Saved runs, Benchmark and Tune use `UiFormat.RunTime`; the library, Publishing and Reviews use
+  `UiFormat.ShortDate`. One format is left for a later phase.
+- **Scenarios' Back and Forward** leave a form with unsaved changes without a question; covering them needs a history
+  hook in `shell.js`.
+- The library's and Saved runs' result-line helpers repeat about 20 lines; a later phase can share them.
+- `Ui/JobTrials.razor:234` can use `ObjectLinks.Review(...)` (same address, one line).
+- The flaky `LogsTests` (section 1) is not this phase's file; it passed in the lead's full run.
