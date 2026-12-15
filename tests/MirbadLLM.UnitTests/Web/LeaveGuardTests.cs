@@ -131,8 +131,8 @@ public sealed class LeaveGuardTests
         Assert.Contains("document.querySelector('[data-leave-guard=\"dirty\"]')", shell, StringComparison.Ordinal);
         Assert.Contains("guard.querySelector('[data-leave-ask]')", shell, StringComparison.Ordinal);
         Assert.Contains("window.mirbadllmLeave = {", shell, StringComparison.Ordinal);
-        Assert.Contains("window.addEventListener('popstate', function (event) {", shell, StringComparison.Ordinal);
-        Assert.Contains("}, true);", shell, StringComparison.Ordinal); // capture phase: before Blazor's own listeners
+        Assert.Contains("navigation.addEventListener('navigate', function (event) {", shell, StringComparison.Ordinal); // holds the step before the address moves
+        Assert.Contains("window.addEventListener('popstate', function () {", shell, StringComparison.Ordinal); // or puts the address back after it
     }
 
     private static string RepoFile(string relative, [CallerFilePath] string here = "")

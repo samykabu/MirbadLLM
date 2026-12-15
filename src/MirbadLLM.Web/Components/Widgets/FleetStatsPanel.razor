@@ -46,12 +46,12 @@
     [Parameter]
     public string Note { get; set; } = "whole fleet · never scoped";
 
-    /// <summary>Clock for "since 3 Nov" (the year shows only when it differs).</summary>
+    /// <summary>Clock for "since 3 Nov 08:00" (the year shows only when it differs).</summary>
     [Parameter]
     public DateTimeOffset Now { get; set; } = DateTimeOffset.UtcNow;
 
     private string CountedSince => CountingSince is { } since
-        ? $"since {since.UtcDateTime.ToString(since.UtcDateTime.Year == Now.UtcDateTime.Year ? "d MMM" : "d MMM yyyy", CultureInfo.InvariantCulture)}"
+        ? $"since {UiFormat.ShortDate(since, Now)}"
         : "not counted";
 
     private string[] StreakParts => CrashFree is { } streak ? Streak(streak).Split(' ', 2) : [];

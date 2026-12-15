@@ -123,16 +123,21 @@ public static class UiFormat
         !HasValue(value) ? Missing : value!.Value < 10 ? $"{value.Value.ToString("0.00", Culture)} s" : $"{value.Value.ToString("0.0", Culture)} s";
 
     /// <summary>
-    /// The short date of option C (KIT rule 11, review XC-09): "9 Dec 21:40", with the year when it is not this year.
-    /// Used by the library's screens; Benchmark, Tune and Saved runs still use <see cref="RunTime"/>.
+    /// The one date of option C (KIT rule 11, review XC-09, the owner's answer 3 on phase 4): "9 Dec 21:40" in the
+    /// controller's local time, with the year when it is not the year of <paramref name="now"/> (this year by default).
+    /// Every rebuilt page prints a date with it; where a page showed more (the year, the zone), the element keeps that in
+    /// its tooltip with <see cref="RunTime"/>. A time alone, a duration or a running clock is not a date.
     /// </summary>
-    public static string ShortDate(DateTimeOffset at)
+    public static string ShortDate(DateTimeOffset at, DateTimeOffset? now = null)
     {
         var local = at.ToLocalTime();
-        return local.ToString(local.Year == DateTimeOffset.Now.Year ? "d MMM HH:mm" : "d MMM yyyy HH:mm", CultureInfo.InvariantCulture);
+        return local.ToString(local.Year == (now ?? DateTimeOffset.Now).ToLocalTime().Year ? "d MMM HH:mm" : "d MMM yyyy HH:mm", Culture);
     }
 
-    /// <summary>When a run happened, in the controller's local time: "2026-09-29 14:05" (" UTC" when that is UTC).</summary>
+    /// <summary>
+    /// The full time, in the controller's local time: "2026-09-29 14:05" (" UTC" when that is UTC). The tooltip of a
+    /// <see cref="ShortDate"/>, and the date of the pages later phases rebuild (Backup, Releases).
+    /// </summary>
     public static string RunTime(DateTimeOffset at)
     {
         var local = at.ToLocalTime();

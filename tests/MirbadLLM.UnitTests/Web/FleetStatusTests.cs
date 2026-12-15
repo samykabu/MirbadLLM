@@ -68,7 +68,7 @@ public sealed class FleetStatusTests
                 (AttentionKind.Model, "vision-12b", "example-vision-12b", "Failed", "models/vision-12b/overview"),
                 (AttentionKind.Node, "node-b", "node-b", "Degraded", "nodes/node-b"),
                 (AttentionKind.Node, "node-d", "node-d", "Pending approval", "nodes/node-d"),
-                (AttentionKind.Job, GameBuildJob.ToString("N"), $"Game build suite · {UiFormat.RunTime(Now.AddDays(-1))}", "Needs recovery",
+                (AttentionKind.Job, GameBuildJob.ToString("N"), $"Game build suite · {UiFormat.ShortDate(Now.AddDays(-1))}", "Needs recovery",
                     $"jobs?job={GameBuildJob:N}"),
             ],
             status.Attention.Select(a => (a.Kind, a.Id, a.Name, a.Reason, a.Href)).ToArray());

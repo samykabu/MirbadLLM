@@ -16,11 +16,11 @@ public sealed record JobRecovery(string Key, string Name, string? NodeId, string
     /// <summary><see cref="ScenarioJob.Restoration"/> of a job whose restoration failed.</summary>
     public const string RecoveryRequired = "Recovery required";
 
-    /// <summary>"Game build suite · 2026-12-09 13:00": the job's title on the Evidence Board and wherever a job is named.</summary>
+    /// <summary>"Game build suite · 9 Dec 13:00": the job's title on the Evidence Board and wherever a job is named.</summary>
     public static string Title(ScenarioJob job)
     {
         ArgumentNullException.ThrowIfNull(job);
-        return $"{job.SuiteName ?? "Benchmark job"} · {UiFormat.RunTime(job.StartedAt)}";
+        return $"{job.SuiteName ?? "Benchmark job"} · {UiFormat.ShortDate(job.StartedAt)}";
     }
 
     /// <summary>

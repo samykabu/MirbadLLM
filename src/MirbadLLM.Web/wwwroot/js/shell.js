@@ -169,14 +169,14 @@
     // ---- Leaving a page with unsaved changes ----
     // A page with a form mounts Ui/LeaveGuard, which draws <span hidden data-leave-guard="dirty|clean"> holding a
     // <button data-leave-ask> (phase5/answers.md section 2). While one says "dirty":
-    // - Back and Forward: enhanced navigation loads the other page without NavigationLock hearing of it, so the step is
-    //   caught here first (window, capture phase: before Blazor's popstate listeners), the address is put back with
-    //   history.go and the page is asked (its button). When the page lets go it calls mirbadllmLeave.go(), which takes
-    //   the same step again and lets Blazor follow it.
+    // - Back and Forward to another page: enhanced navigation would load it without NavigationLock hearing of it, so the
+    //   step is held here and the page is asked (its button). When the page lets go it calls mirbadllmLeave.go(), which
+    //   takes the step again and lets Blazor follow it. The step is held by the Navigation API (its navigate event comes
+    //   before the address changes); when the browser does not let it be cancelled, the address is put back after the
+    //   fact (popstate; Blazor then loads the page again and keeps its live form). Without the Navigation API (it gives
+    //   the size of a step: enhanced navigation leaves history.state empty) Back and Forward are not held.
     // - A link, or a shortcut that leads somewhere: enhanced navigation is off for it, so the page loads in full and the
     //   browser asks (beforeunload, which the guard's NavigationLock sets), as for a reload or closing the tab.
-    // Blazor numbers the entries it makes (history.state._index, none for a hash link); the step is the difference of
-    // the numbers, as Blazor's own NavigationLock counts it.
     function dirtyGuard() {
         return document.querySelector('[data-leave-guard="dirty"]');
     }
@@ -185,52 +185,57 @@
         return href.split('#')[0];
     }
 
-    function entryAt(previous) {
-        var state = history.state;
-        var page = pageOf(location.href);
-        var numbered = state && typeof state._index === 'number';
-        // shortcut: an entry Blazor did not number (a hash link) counts as its page's number, or 0 on another page as
-        // Blazor counts it; a jump across such an entry of another page can miscount. Upgrade if a page leaves by hash links.
-        return { index: numbered ? state._index : previous && previous.page === page ? previous.index : 0, page: page };
+    function entryIndex() {
+        return window.navigation && navigation.currentEntry ? navigation.currentEntry.index : -1;
     }
 
-    var shownEntry = entryAt(null);
-    var heldStep = 0;    // the step the page is asked about
-    var quietSteps = 0;  // our own steps back to the page: Blazor must not hear them
+    var shown = { index: entryIndex(), href: location.href };
+    var held = null;     // the step the page is asked about: { key } (not taken yet) or { step } (taken and undone)
+    var quietSteps = 0;  // our own steps back to the page: they are not a leave
     var letGo = false;   // the held step, taken again after the page said yes
 
-    window.addEventListener('popstate', function (event) {
+    function askBeforeLeaving(guard, step) {
+        held = step;
+        var ask = guard.querySelector('[data-leave-ask]');
+        if (ask) ask.click();
+    }
+
+    if (window.navigation) {
+        navigation.addEventListener('navigate', function (event) {
+            if (event.navigationType !== 'traverse' || letGo || quietSteps > 0 || !event.cancelable) return;
+            var guard = dirtyGuard();
+            if (!guard || pageOf(event.destination.url) === pageOf(location.href)) return;
+            event.preventDefault();
+            askBeforeLeaving(guard, { key: event.destination.key });
+        });
+    }
+
+    window.addEventListener('popstate', function () {
         if (quietSteps > 0) {
             quietSteps--;
-            event.stopImmediatePropagation();
             return;
         }
 
         var guard = letGo ? null : dirtyGuard();
         letGo = false;
-        var target = entryAt(shownEntry);
-        var step = target.index - shownEntry.index;
-        if (guard && step !== 0 && target.page !== shownEntry.page) {
-            event.stopImmediatePropagation();
-            heldStep = step;
+        var index = entryIndex();
+        if (guard && pageOf(location.href) !== pageOf(shown.href) && index >= 0 && shown.index >= 0 && index !== shown.index) {
             quietSteps++;
-            history.go(-step);
-            var ask = guard.querySelector('[data-leave-ask]');
-            if (ask) ask.click();
+            history.go(shown.index - index);
+            askBeforeLeaving(guard, { step: index - shown.index });
             return;
         }
 
-        shownEntry = target;
-    }, true);
-
-    window.addEventListener('hashchange', function () {
-        shownEntry = entryAt(shownEntry);
+        shown = { index: index, href: location.href };
     });
 
+    function remember() {
+        shown = { index: entryIndex(), href: location.href };
+    }
+
+    window.addEventListener('hashchange', remember);
     if (window.Blazor && typeof window.Blazor.addEventListener === 'function') {
-        window.Blazor.addEventListener('enhancedload', function () {
-            shownEntry = entryAt(null);
-        });
+        window.Blazor.addEventListener('enhancedload', remember);
     }
 
     window.addEventListener('click', function (event) {
@@ -244,11 +249,14 @@
 
     window.mirbadllmLeave = {
         go: function () {
-            var step = heldStep;
-            heldStep = 0;
-            if (step !== 0) {
-                letGo = true;
-                history.go(step);
+            var step = held;
+            held = null;
+            if (!step) return;
+            letGo = true;
+            if (step.key) {
+                navigation.traverseTo(step.key);
+            } else {
+                history.go(step.step);
             }
         }
     };

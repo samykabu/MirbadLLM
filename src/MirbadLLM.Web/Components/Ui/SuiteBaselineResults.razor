@@ -26,7 +26,7 @@
                         <tr class="@(on ? "c-sel" : null)" data-testid="baseline-row">
                             <td rowspan="@Math.Max(1, levels.Count)">
                                 <button type="button" class="c-btn c-btn--ghost c-btn--sm" aria-pressed="@(on ? "true" : "false")" @onclick="() => _selected = index">@block.Model.ServedName · @JobWords.Tokens(block.Window)</button>
-                                <span class="c-sub"><StateBadge Text="@state.Word" Tone="@state.Tone" Icon="@state.Icon" />@(Jobs.Count > 1 ? $" {UiFormat.RunTime(block.Group.StartedAt)}" : "")</span>
+                                <span class="c-sub"><StateBadge Text="@state.Word" Tone="@state.Tone" Icon="@state.Icon" />@(Jobs.Count > 1 ? $" {UiFormat.ShortDate(block.Group.StartedAt)}" : "")</span>
                             </td>
                             @if (levels.Count == 0)
                             {

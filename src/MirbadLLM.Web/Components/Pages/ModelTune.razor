@@ -548,14 +548,14 @@ else
     private RenderFragment ResultPart(TuningRun run) => __builder =>
     {
         <div class="c-row c-row--wrap" data-testid="tune-run-note">
-            <b class="c-num">@UiFormat.RunTime(run.StartedAt)</b>
+            <b class="c-num" title="@UiFormat.RunTime(run.StartedAt)">@UiFormat.ShortDate(run.StartedAt)</b>
             <span>@GoalName(run.Goal)@(WorkloadProfiles.IsPreset(run.Goal) ? "" : " (an earlier goal name)")</span>
             <StateBadge Text="@StatusWord(run.Status)" Tone="@StatusTone(run.Status)" />
             <span class="c-small c-muted">@(run.Status == TuningRunStatus.Completed ? "took" : "stopped after") @UiFormat.Duration(run.FinishedAt - run.StartedAt) · @run.Candidates.Count candidates@(run.SchemaVersion >= TuningRun.CurrentSchemaVersion && WorkloadProfiles.IsPreset(run.Goal) && run.Status == TuningRunStatus.Completed ? " · top two and baseline re-measured" : "")</span>
         </div>
         @if (run.Error is not null)
         {
-            <Callout Tone="@(run.Status == TuningRunStatus.Failed ? Tone.Failed : Tone.Busy)" Title="@($"The tuning run of {UiFormat.RunTime(run.StartedAt)} {(run.Status == TuningRunStatus.Failed ? "failed" : "stopped")} on {_model!.ServedName}")"
+            <Callout Tone="@(run.Status == TuningRunStatus.Failed ? Tone.Failed : Tone.Busy)" Title="@($"The tuning run of {UiFormat.ShortDate(run.StartedAt)} {(run.Status == TuningRunStatus.Failed ? "failed" : "stopped")} on {_model!.ServedName}")"
                      TestId="tune-run-error">
                 <ChildContent>@ModelJobService.FailureCause(run.Error)@(RestoreNote(run) is { } restored ? $" {restored}" : "")@(run.Winner is null ? " No winner." : "")</ChildContent>
                 <Actions>
@@ -605,14 +605,14 @@ else
         <div class="c-row c-row--wrap">
             <b>Measured so far</b>
             <StateBadge Text="Running" Tone="Tone.Busy" Icon="state-starting" />
-            <span class="c-small c-muted"><span class="c-num">@UiFormat.RunTime(job.StartedAt)</span> · @GoalName(job.Goal ?? TuningGoal.Balanced) · rows appear as each candidate ends</span>
+            <span class="c-small c-muted"><span class="c-num" title="@UiFormat.RunTime(job.StartedAt)">@UiFormat.ShortDate(job.StartedAt)</span> · @GoalName(job.Goal ?? TuningGoal.Balanced) · rows appear as each candidate ends</span>
         </div>
         @CandidatesTable(job.Candidates, job.Goal ?? TuningGoal.Balanced, null, null, job)
         @if (_history.FirstOrDefault() is { } last)
         {
             <div class="c-row c-row--wrap" data-testid="tune-latest">
                 <span>
-                    Latest finished run: <span class="c-num">@UiFormat.RunTime(last.StartedAt)</span>, @StatusWord(last.Status).ToLowerInvariant()@(last.Winner is { Index: > 0 } best
+                    Latest finished run: <span class="c-num" title="@UiFormat.RunTime(last.StartedAt)">@UiFormat.ShortDate(last.StartedAt)</span>, @StatusWord(last.Status).ToLowerInvariant()@(last.Winner is { Index: > 0 } best
                         ? $", best {best.Label} ({UiFormat.SignedPercent(last.WinnerGainPercent)})." : ", no winner to apply.")
                 </span>
                 @if (last.Winner is { Index: > 0 } lastBest)
@@ -629,7 +629,7 @@ else
         bool pooling = candidates.Any(c => c.Result?.Embeddings is not null) ||
             candidates.FirstOrDefault() is { } first && PoolingDetection.Detect(first.Settings) != PoolingMode.None;
         <div class="c-tbl-wrap c-tu-wrap">
-        <table class="c-tbl c-tbl--nw" aria-label="@(live ? "Candidates measured so far" : $"Candidates of the run of {UiFormat.RunTime(_selected?.StartedAt ?? DateTimeOffset.MinValue)}")" data-testid="tune-results">
+        <table class="c-tbl c-tbl--nw" aria-label="@(live ? "Candidates measured so far" : $"Candidates of the run of {UiFormat.ShortDate(_selected?.StartedAt ?? DateTimeOffset.MinValue)}")" data-testid="tune-results">
             <thead>
                 <tr>
                     <th>Candidate<small>what it varies</small></th>
@@ -736,7 +736,7 @@ else
     {
         double top = run.Candidates.Where(c => UiFormat.HasValue(c.Score)).Select(c => c.Score!.Value).DefaultIfEmpty(0).Max();
         <div class="c-tbl-wrap c-tu-wrap">
-        <table class="c-tbl" aria-label="@($"What each candidate ran with and what was noted, run of {UiFormat.RunTime(run.StartedAt)}")" data-testid="tune-notes-table">
+        <table class="c-tbl" aria-label="@($"What each candidate ran with and what was noted, run of {UiFormat.ShortDate(run.StartedAt)}")" data-testid="tune-notes-table">
             <thead>
                 <tr>
                     <th class="c-tu-w12">Candidate</th>
@@ -983,7 +983,7 @@ else
                     <tr class="@(past == _selected ? "c-sel" : past.Status == TuningRunStatus.Failed ? "c-bad" : null)" data-testid="@($"history-row-{past.Id}")">
                         <td>
                             @* A link to this page's Result part: Blazor's link handling would follow any other address before the click runs. *@
-                            <a class="c-name c-num" href="@(ObjectLinks.ModelTune(Id) + "#result")" @onclick="() => ViewRunAsync(past)" data-testid="@($"view-{past.Id}")">@UiFormat.RunTime(past.StartedAt)</a>
+                            <a class="c-name c-num" href="@(ObjectLinks.ModelTune(Id) + "#result")" @onclick="() => ViewRunAsync(past)" title="@UiFormat.RunTime(past.StartedAt)" data-testid="@($"view-{past.Id}")">@UiFormat.ShortDate(past.StartedAt)</a>
                             <span class="c-sub">@GoalName(past.Goal)</span>
                         </td>
                         <td><StateBadge Text="@StatusWord(past.Status)" Tone="@StatusTone(past.Status)" /></td>

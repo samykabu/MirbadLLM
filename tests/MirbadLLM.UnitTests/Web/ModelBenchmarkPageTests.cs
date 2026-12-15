@@ -284,14 +284,14 @@ public sealed class ModelBenchmarkPageTests : IDisposable
         var older = MakeRun("run-1", now.AddDays(-2), Results.Make(11, 111));
         using var h = Create(true, false, MakeRun("run-2", now.AddHours(-1), Results.Make(22, 222)), older);
         var cut = Render(h);
-        Assert.Contains(UiFormat.RunTime(now.AddHours(-1)), cut.Find("[data-testid=benchmark-result-line]").TextContent, StringComparison.Ordinal);
+        Assert.Contains(UiFormat.ShortDate(now.AddHours(-1)), cut.Find("[data-testid=benchmark-result-line]").TextContent, StringComparison.Ordinal);
 
         Part(cut, "history");
         // A run's date is a link to this page's Result part, where a click shows that run (a link elsewhere would be followed first).
         Assert.Equal(ObjectLinks.ModelBenchmark("qwen") + "#result", cut.Find("[data-testid=view-run-1]").GetAttribute("href"));
         cut.ClickAt("[data-testid=view-run-1]");
 
-        cut.WaitForAssertion(() => Assert.Contains(UiFormat.RunTime(older.StartedAt), cut.Find("[data-testid=benchmark-result-line]").TextContent, StringComparison.Ordinal),
+        cut.WaitForAssertion(() => Assert.Contains(UiFormat.ShortDate(older.StartedAt), cut.Find("[data-testid=benchmark-result-line]").TextContent, StringComparison.Ordinal),
             TimeSpan.FromSeconds(5));
         Assert.Equal("true", cut.Find("[data-testid=benchmark-parts-tab-result]").GetAttribute("aria-selected"));
     }

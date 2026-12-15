@@ -374,7 +374,8 @@ public sealed partial class ModelWorkspaceTests
             cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=overview-benchmark-summary]")), Wait); // the saved runs are read from disk
             var summary = cut.Find("[data-testid=overview-benchmark-summary]");
             Assert.Equal(ObjectLinks.ModelBenchmark("alpha"), summary.QuerySelector("a")!.GetAttribute("href"));
-            Assert.Equal(ModelCapabilityPanel.When(started), summary.QuerySelector("a")!.TextContent);
+            Assert.Equal(UiFormat.ShortDate(started), summary.QuerySelector("a")!.TextContent);
+            Assert.Equal(UiFormat.RunTime(started), summary.QuerySelector("a")!.GetAttribute("title")); // the full time stays in the tooltip
             Assert.Contains(BenchmarkCells.N16(Results.Make(15.7, 159)), summary.TextContent, StringComparison.Ordinal);
             Assert.Equal("1 run", cut.Find("[data-testid=overview-benchmark-runs]").TextContent.Trim());
             Assert.Equal("2 saved runs", cut.Find("[data-testid=overview-benchmark-saved]").TextContent.Trim());
@@ -557,7 +558,7 @@ public sealed partial class ModelWorkspaceTests
             var rows = cut.Find("[data-testid=overview-capabilities]").QuerySelectorAll("tbody tr:not(.c-cap-note)").Select(r => r.GetAttribute("data-testid")).ToList();
             Assert.Equal(["capability-chat", "capability-toolcalling", "capability-coding", "capability-vision", "capability-visionjpeg", "capability-embedding", "capability-reranking"], rows);
             Assert.Equal("Works", cut.Find("[data-testid=capability-chat-state]").TextContent.Trim());
-            Assert.Equal(ModelCapabilityPanel.When(checkedAt), cut.Find("[data-testid=capability-chat] time").TextContent.Replace('\u00A0', ' ')); // it breaks between day and hour only
+            Assert.Equal(UiFormat.ShortDate(checkedAt), cut.Find("[data-testid=capability-chat] time").TextContent.Replace('\u00A0', ' ')); // it breaks between day and hour only
             Assert.Empty(cut.FindAll("[data-testid=capability-chat-by]")); // the record does not say who ran it, so the page does not either
             Assert.Equal("Not offered", cut.Find("[data-testid=capability-embedding-state]").TextContent.Trim());
             Assert.Empty(cut.FindAll("[data-testid=capability-embedding-result]")); // and what the old check said is not shown
@@ -594,7 +595,7 @@ public sealed partial class ModelWorkspaceTests
             Assert.Empty(cut.FindAll("[data-testid=capability-group-works]"));
             string notChecked = cut.Find("[data-testid=capability-group-not-checked]").TextContent;
             Assert.Contains("Chat", notChecked, StringComparison.Ordinal);
-            Assert.Contains($"Chat ({ModelCapabilityPanel.When(checkedAt)}, was Works before)", notChecked, StringComparison.Ordinal);
+            Assert.Contains($"Chat ({UiFormat.ShortDate(checkedAt)}, was Works before)", notChecked, StringComparison.Ordinal);
             Assert.Contains("The last result is not counted: the model is not running", notChecked, StringComparison.Ordinal);
             Assert.DoesNotContain("digest", notChecked, StringComparison.Ordinal); // the record's own sentence stays out of the page
             Assert.DoesNotContain("No task probe was recorded", notChecked, StringComparison.Ordinal); // "Not checked" already says it
@@ -605,17 +606,6 @@ public sealed partial class ModelWorkspaceTests
             Assert.Equal("Start the model to check", cut.Find("[data-testid=capability-check-why]").TextContent);
         }
         finally { path.Delete(recursive: true); }
-    }
-
-    [Fact]
-    public void CapabilityDates_AreDayMonthAndTime_WithTheYearOnlyWhenItDiffers()
-    {
-        var offset = TimeZoneInfo.Local.GetUtcOffset(new DateTime(2026, 12, 9, 21, 40, 0, DateTimeKind.Unspecified));
-        var at = new DateTimeOffset(2026, 12, 9, 21, 40, 0, offset);
-        string zone = offset == TimeSpan.Zero ? " UTC" : "";
-
-        Assert.Equal("9 Dec 21:40" + zone, ModelCapabilityPanel.When(at, at.AddDays(2)));
-        Assert.Equal("9 Dec 2026 21:40" + zone, ModelCapabilityPanel.When(at, at.AddYears(1)));
     }
 
     // ------------------------------------------------------------------ the charts
