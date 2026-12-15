@@ -4,7 +4,7 @@ Branch `redesign/c-phase5`, cut from `redesign/option-c` at d0a4c74, pull reques
 `BUILD-PHASE0.md` to `BUILD-PHASE4.md` first; this phase follows their style decision, uses their parts, sits inside
 phase 1's frame and keeps phase 2's model header on Settings.
 
-Status: wave 1 starting (section 1 is kept current by the lead).
+Status: wave 1 merged (f40b8cb parity, 2fd0ef3 demo, 8401d71 answers); wave 2 (settings, parts) running, with a fixes package for what the wave 1 checks found.
 
 ## 1. Plan and where it stands
 
@@ -40,15 +40,27 @@ the editor will use, and the date format). Wave 2 rebuilds Model settings and, b
 | Package | Wave | Port | State | Owner of | Notes |
 |---|---|---|---|---|---|
 | Spine | 0 | — | done | this file, `tools/ui-check/*`, `wwwroot/c.css`, `Layout/*`, the shared parts of `Components/Ui/` (BUILD-PHASE0 section 2), `phase5/coverage.md`, `phase5/fields.md` (final form) | this file |
-| parity | 1 | 8092 | running | `tests/MirbadLLM.UnitTests/Web/ModelEditorSaveParityTests.cs` and its fixtures, the first form of `phase5/fields.md`, `data-testid`s added to fields of `Pages/ModelEditor.razor` and `Components/ModelEditor/*` that have none (attributes only, nothing else in those files) | `phase5/parity.md` |
-| demo | 1 | 8093 | running | `deploy/demo/*`, `deploy/Dockerfile` (demo stage only, if needed), `tools/ui-check/preview.sh` and `.ps1`, `tools/ui-check/README.md` (its demo part), `tests/.../Deploy/DeployArtifactsTests*.cs` (demo tests), the agent's fake runtime only if a runtime cannot be shown without it | `phase5/demo.md` |
-| answers | 1 | 8094 | running | `wwwroot/js/shell.js` (the history hook), a new shared part `Ui/LeaveGuard.razor` (or the name its notes give), `Pages/Scenarios.razor` and `.js` (its use of the hook), `Ui/UiFormat.cs` (the one date format), the date lines of `Pages/SavedRuns.razor`, `Pages/ModelBenchmark.razor`, `Pages/ModelTune.razor` and of any other page of phases 1 to 4 that prints a date in another format, their tests | `phase5/answers.md` |
-| settings | 2 | 8092 | waiting | `Pages/ModelEditor.razor` (the edit form: everything `!IsNew` draws, the save bar, the tabs, the failed callout, the Delete card, the loading state) and `.razor.css`, new partial files `Pages/ModelEditor.*.cs` and new field components under `Components/ModelEditor/` it creates, their tests | `phase5/settings.md` |
-| parts | 2 | 8093 | waiting | the existing `Components/ModelEditor/*` (`GpuPicker`, `LlamaCppSection`, `MlxSection`, `FieldHelp`, `GgufPicker`, `PlacementSection`, `RuntimePicker`, `UnplaceModelDialog`; `MoveModelDialog` and `RecipeTargetReport` only as Settings needs them, phase 2 gave them option C on the Overview), `ModelFieldHelp.cs`, `SettingChanges.cs` (one name per setting, changes.md B 20), their tests | `phase5/parts.md` |
+| parity | 1 | 8092 | merged (f40b8cb) | `tests/MirbadLLM.UnitTests/Web/ModelEditorSaveParityTests.cs` and its fixtures, the first form of `phase5/fields.md`, `data-testid`s added to fields of `Pages/ModelEditor.razor` and `Components/ModelEditor/*` that have none (attributes only, nothing else in those files) | `phase5/parity.md` |
+| demo | 1 | 8093 | merged (2fd0ef3) | `deploy/demo/*`, `deploy/Dockerfile` (demo stage only, if needed), `tools/ui-check/preview.sh` and `.ps1`, `tools/ui-check/README.md` (its demo part), `tests/.../Deploy/DeployArtifactsTests*.cs` (demo tests), the agent's fake runtime only if a runtime cannot be shown without it | `phase5/demo.md` |
+| answers | 1 | 8094 | merged (8401d71) | `wwwroot/js/shell.js` (the history hook), a new shared part `Ui/LeaveGuard.razor` (or the name its notes give), `Pages/Scenarios.razor` and `.js` (its use of the hook), `Ui/UiFormat.cs` (the one date format), the date lines of `Pages/SavedRuns.razor`, `Pages/ModelBenchmark.razor`, `Pages/ModelTune.razor` and of any other page of phases 1 to 4 that prints a date in another format, their tests | `phase5/answers.md` |
+| settings | 2 | 8092 | running | `Pages/ModelEditor.razor` (the edit form: everything `!IsNew` draws, the save bar, the tabs, the failed callout, the Delete card, the loading state) and `.razor.css`, new partial files `Pages/ModelEditor.*.cs` and new field components under `Components/ModelEditor/` it creates, their tests | `phase5/settings.md` |
+| parts | 2 | 8093 | running | the existing `Components/ModelEditor/*` (`GpuPicker`, `LlamaCppSection`, `MlxSection`, `FieldHelp`, `GgufPicker`, `PlacementSection`, `RuntimePicker`, `UnplaceModelDialog`; `MoveModelDialog` and `RecipeTargetReport` only as Settings needs them, phase 2 gave them option C on the Overview), `ModelFieldHelp.cs`, `SettingChanges.cs` (one name per setting, changes.md B 20), their tests | `phase5/parts.md` |
+| fixes | 2 | 8094 | running | what the wave 1 checks found on pages of phases 1 to 4 with `DEMO_STATES=runtimes`: the Overview's models table at 1366, the Evaluate Summary's "not measured yet" note, the Served tile's date (XC-09); `Ui/StatTile.razor` (a tooltip on the detail line), `Pages/EvaluateSummary.razor`, `Pages/Dashboard.razor` and `Widgets/*` as needed; the lead's checks of the wave 1 tree | `phase5/fixes.md` |
 | new | 3 | 8092 | waiting | `Pages/ModelEditor.razor` (the Add model wizard: everything `IsNew` draws), `Pages/ModelEditor.*.cs` partials it creates, the links that open Add model from a node (MO-16: the Nodes menu and the result of approving a node, one link each), their tests | `phase5/new.md` |
 
 Shared files a package may touch, each change small and listed in its notes: `Ui/ObjectLinks.cs` (a new address,
 with a test), `Program.cs` (a service registration), `tools/ui-check/routes.json` (the lead moves routes).
+
+Integration after wave 1 (lead): merged without conflict. The parity package added 19 `data-testid`s to the old editor
+and 24 tests (Settings with every field changed and with no change, per runtime; Add model per runtime and from a
+download, a GGUF repo and a recipe) against 17 fixtures recorded on the old editor; drivers `SettingsDriver` and
+`WizardDriver` are the only place a test reaches a field (`phase5/parity.md`). The demo package added the state
+`runtimes` (a third node `demo-mac` for MLX, native llama.cpp on `demo-pc`, NIM on `demo-dgx`, seven stopped models
+`fake-vllm`, `fake-llamacpp`, `fake-mlx`, `fake-sglang`, `fake-nim`, `fake-tensorfold`, `fake-basalt`); its checks
+found two pages of earlier phases that do not hold 15 models (the fixes package). The answers package added
+`Ui/LeaveGuard.razor` and the history hook in `shell.js` (Navigation API), moved Scenarios to it, added
+`tools/ui-check/leave.py`, and moved every date of phases 1 to 4 to `UiFormat.ShortDate`, except the Overview's Served
+tile (fixes package).
 
 ## 2. Routes
 
