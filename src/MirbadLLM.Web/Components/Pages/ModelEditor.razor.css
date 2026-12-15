@@ -14,3 +14,74 @@
     text-wrap: pretty;
 }
 
+
+/* Model settings (option C, phase 5): layout only. The wrapper and the form let the tab panels and the save bar sit in
+   the page's column, so the row of a tab takes the height left and the bar sticks to the window (design ".me-wrap"). */
+.c-ms, .c-ms ::deep .c-ms-form {
+    display: contents;
+}
+
+.c-ms-pane {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+}
+
+.c-ms-pane[hidden] {
+    display: none;
+}
+
+.c-ms-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0 12px;
+}
+
+.c-ms-bar .c-stamp {
+    margin-left: auto;
+    white-space: normal;
+    text-align: right;
+}
+
+.c-ms-tags {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2px 8px;
+}
+
+.c-ms-x4 {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    gap: 4px 6px;
+    align-items: center;
+}
+
+.c-ms-x4 > :nth-child(4) {
+    grid-column: 1;
+}
+
+/* A part of ModelEditor/ inside one of these cards draws no panel of its own around its fields: the card is the panel,
+   and its title says what the section heading said. */
+.c-ms ::deep .c-ms-part .panel.form-section {
+    display: contents;
+}
+
+.c-ms ::deep .c-ms-part .form-section-intro h2 {
+    display: none;
+}
+
+@media (max-width: 760px) {
+    .c-ms-tags {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .c-ms-bar {
+        flex-wrap: wrap;
+    }
+
+    .c-ms-bar .c-stamp {
+        text-align: left;
+    }
+}

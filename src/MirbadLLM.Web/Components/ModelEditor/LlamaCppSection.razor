@@ -8,6 +8,8 @@
    the llama-server version (node default or a pinned one, RuntimeCapability.Versions) and the extra args with the flags
    a save refuses (LlamaCppFlags: owned, path-valued and typed, D126). *@
 
+@if (Show.HasFlag(SectionParts.Settings))
+{
 <section class="panel form-section" aria-labelledby="sec-llamacpp" data-testid="llamacpp-section">
     <div class="form-section-intro">
         <h2 id="sec-llamacpp">llama.cpp settings</h2>
@@ -183,7 +185,10 @@
         }
     </div>
 </section>
+}
 
+@if (Show.HasFlag(SectionParts.Memory))
+{
 <section class="panel form-section" aria-labelledby="sec-llamacpp-memory" data-testid="llamacpp-memory">
     <div class="form-section-intro">
         <h2 id="sec-llamacpp-memory">Memory</h2>
@@ -261,7 +266,10 @@
         </div>
     </div>
 </section>
+}
 
+@if (Show.HasFlag(SectionParts.Server))
+{
 <section class="panel form-section" aria-labelledby="sec-llamacpp-server" data-testid="llamacpp-server">
     <div class="form-section-intro">
         <h2 id="sec-llamacpp-server">llama-server</h2>
@@ -330,8 +338,13 @@
         </div>
     </div>
 </section>
+}
 
 @code {
+    /// <summary>The sections to draw; Model settings places each in its own card.</summary>
+    [Parameter]
+    public SectionParts Show { get; set; } = SectionParts.All;
+
     /// <summary>The settings being edited (changed in place; <see cref="OnChanged"/> follows every change).</summary>
     [Parameter, EditorRequired]
     public LlamaCppForm Form { get; set; } = new();

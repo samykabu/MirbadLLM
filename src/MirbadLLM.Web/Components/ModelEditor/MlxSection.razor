@@ -8,6 +8,8 @@
    pinned one, RuntimeCapability.Versions) and the extra args with the flags a save refuses (MlxFlags). Laid out like
    LlamaCppSection, with the same design-system classes. *@
 
+@if (Show.HasFlag(SectionParts.Settings))
+{
 <section class="panel form-section" aria-labelledby="sec-mlx" data-testid="mlx-section">
     <div class="form-section-intro">
         <h2 id="sec-mlx">MLX settings</h2>
@@ -101,7 +103,10 @@
         </div>
     </div>
 </section>
+}
 
+@if (Show.HasFlag(SectionParts.Memory))
+{
 <section class="panel form-section" aria-labelledby="sec-mlx-memory" data-testid="mlx-memory">
     <div class="form-section-intro">
         <h2 id="sec-mlx-memory">Memory</h2>
@@ -155,7 +160,10 @@
         </div>
     </div>
 </section>
+}
 
+@if (Show.HasFlag(SectionParts.Server))
+{
 <section class="panel form-section" aria-labelledby="sec-mlx-server" data-testid="mlx-server">
     <div class="form-section-intro">
         <h2 id="sec-mlx-server">mlx_lm.server</h2>
@@ -216,8 +224,13 @@
         </div>
     </div>
 </section>
+}
 
 @code {
+    /// <summary>The sections to draw; Model settings places each in its own card.</summary>
+    [Parameter]
+    public SectionParts Show { get; set; } = SectionParts.All;
+
     /// <summary>The settings being edited (changed in place; <see cref="OnChanged"/> follows every change).</summary>
     [Parameter, EditorRequired]
     public MlxForm Form { get; set; } = new();
