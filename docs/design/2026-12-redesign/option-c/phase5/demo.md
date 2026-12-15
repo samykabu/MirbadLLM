@@ -209,3 +209,50 @@ in section 2. No findings row of `_src/findings/25-model-editor.tsv` or `00-cros
   the 42 rebuilt routes; `contrast.py`: 5,492 text nodes, 0 under the floor; `keys.py`: 186 of 186 checks passed.
 - `dotnet build tests/MirbadLLM.UnitTests`: 0 warnings, 0 errors. `dotnet test tests/MirbadLLM.UnitTests`: 6,648 tests, 6,635 passed, 13 skipped, 0 failed (8 of them new: 6 in `DevFakeProcessRuntimesTests`, 2 in `DeployArtifactsTests.Runtimes`).
 - Container `mirbadllm-p5-demo` stopped at the end; port 8090 was not touched.
+
+## demo2: `attention` with `runtimes` starts
+
+**State: done.** `DEMO_STATES=attention,runtimes` stopped at the `attention` joins with "join failed (RateLimited): Too
+many enroll attempts from this address". Every demo node enrolls once on the master's enroll listener, all from
+127.0.0.1: demo-dgx from its bootstrap bundle, demo-pc and the joiners with `join`. The product allows
+`EnrollmentOptions.RateLimitPermits` (5) attempts per address in a fixed one-minute window. `attention` and `runtimes`
+together enroll 6 nodes, and with no benchmark runs between them all 6 fall in one window. With `jobs` or `library`
+the runs sit between the `runtimes` join and the `attention` joins, so that combination worked already.
+
+What changed (`deploy/demo/demo.sh` only): when more than 5 nodes enroll (`${#JOINERS[@]} + 2`), the script adds
+`MirbadLLM__Enrollment__RateLimitPermits=<that count>` to the master's settings. Both master starts (the first one and
+the restart of `attention`/`password`) take the same `settings` array. Fewer nodes add nothing, so the calm demo and
+every combination of 5 nodes or fewer (`attention`, `runtimes`, `takeover`, ...) run the product's own limit. The
+product's code and its default (5 a minute) are unchanged; the setting exists only in this script's environment.
+
+Read in the code: `EnrollmentOptions.SectionName` is `MirbadLLM:Enrollment`, bound in `AddMirbadLLMEnrollment` from the
+master's configuration (`WebApplication.CreateBuilder`, so environment variables with `__` bind as the other
+`MirbadLLM__Enrollment__*` settings of `start_master` do). `EnrollRateLimiter` is a singleton that reads
+`RateLimitPermits` once, when it is created, so the value must be there when the process starts: it is, as an
+environment variable of the master's process. `/enroll/rekey` shares the same budget; the demo makes no rekey calls.
+
+Tests (`DeployArtifactsTests.Release.cs`): the calm demo test checks the master's settings keep the product's limit;
+`DemoStates_AddFakeNodesAndModelsOnly_AndRefuseAnUnknownState` checks the script's line raises it only above the
+product's default, that the setting it names binds to `EnrollmentOptions.RateLimitPermits` through configuration, that
+the states together enroll more nodes than the default, and that both master starts take the settings.
+
+### Checks run (demo2)
+
+- The script's line run in bash for each joiner set: none, `attention`, `runtimes` add nothing; `attention,runtimes`
+  adds 6; `attention,takeover,runtimes` adds 7.
+- `DEMO_STATES=attention,runtimes`, image built from this branch, port 8093: healthy. The master's environment has
+  `MirbadLLM__Enrollment__RateLimitPermits=6`; no log has "Too many" or "RateLimited". Nodes: demo-dgx, demo-pc,
+  demo-mac, demo-lab, demo-old approved, demo-new pending approval (demo-away belongs to `takeover`, not run). 15
+  models: the 4 calm ones Ready, the 7 `fake-<runtime>` Stopped, fake-reasoner Starting, fake-vision Failed, fake-embed
+  and fake-archive Stopped.
+- `DEMO_STATES=attention,jobs,library,runtimes`: healthy, the same 6 nodes and 15 models, limit 6.
+- `check.py --only models/fake-vision/settings,models/fake-vllm/settings --no-others` in both: the pages render; one
+  problem each, "wide" at 400 px (405 and 442 px: the Runtime field's hint "demo-dgx also runs llama.cpp, ..." and a
+  stamp). That is the model settings page, not the demo; left for the packages that rebuild it.
+- `dotnet build tests/MirbadLLM.UnitTests`: 0 warnings, 0 errors. `dotnet test tests/MirbadLLM.UnitTests`: 6,729 tests,
+  6,716 passed, 13 skipped, 0 failed.
+- Not run here: the calm demo in a container (the line adds nothing there, checked in bash and by the test), `contrast.py`
+  and `keys.py` (no page changed).
+
+What the lead must know: `attention,runtimes` now starts on its own; nothing else to integrate. A new state that adds
+a joining node raises the count by itself.
