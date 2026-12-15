@@ -91,10 +91,10 @@ public sealed class ModelEditorMultinodeTests : IDisposable
             Assert.Equal(System.Text.Json.JsonSerializer.Serialize(Placed.LlamaCpp), System.Text.Json.JsonSerializer.Serialize(saved.LlamaCpp));
         }, TimeSpan.FromSeconds(15));
 
-        // The save goes on after the write (it reads the stored model back, then leaves the page): wait for it to finish
-        // before the registry and its directory go away (W9 review MN-132: an IOException on models.json in Dispose).
-        var nav = ctx.Services.GetRequiredService<Bunit.TestDoubles.BunitNavigationManager>();
-        cut.WaitForAssertion(() => Assert.NotEmpty(nav.History), TimeSpan.FromSeconds(15));
+        // The save goes on after the write (it reads the stored model back, then says so in the save bar; Settings stays
+        // open): wait for it to finish before the registry and its directory go away (W9 review MN-132: an IOException on
+        // models.json in Dispose).
+        cut.WaitForElement("[data-testid=save-saved]", TimeSpan.FromSeconds(15));
     }
 
     /// <summary>
@@ -123,6 +123,9 @@ public sealed class ModelEditorMultinodeTests : IDisposable
             "Not saved: the placement of qwen3-embedding-4b changed while this page was open (a move, an unplace or another editor); " +
             "it is now unplaced. The page shows it now and your other edits are still in the form: check them and save again.",
             cut.Find("[data-testid=save-error]").TextContent.Trim()), TimeSpan.FromSeconds(5));
+        // The bar names where to look and goes there (changes.md 3, new 3).
+        Assert.Equal("Where and what › Node", cut.Find("[data-testid=save-error-where]").TextContent.Trim());
+        Assert.Contains("Your 1 change is kept.", cut.Find("[data-testid=settings-savebar]").TextContent, StringComparison.Ordinal);
         var stored = (await master.Models.GetAsync(model.Id, Ct))!;
         Assert.Null(stored.Placement);
         Assert.True(stored.EnablePrefixCaching); // nothing of the refused save was written
@@ -138,9 +141,8 @@ public sealed class ModelEditorMultinodeTests : IDisposable
             Assert.Null(saved.Placement); // never reverted to dgx
         }, TimeSpan.FromSeconds(5));
 
-        // Let the save finish (read-back, then leaving the page) before the registry is disposed (see above).
-        var nav = ctx.Services.GetRequiredService<Bunit.TestDoubles.BunitNavigationManager>();
-        cut.WaitForAssertion(() => Assert.NotEmpty(nav.History), TimeSpan.FromSeconds(5));
+        // Let the save finish (read-back, then the saved line) before the registry is disposed (see above).
+        cut.WaitForElement("[data-testid=save-saved]", TimeSpan.FromSeconds(5));
     }
 
     [Fact]

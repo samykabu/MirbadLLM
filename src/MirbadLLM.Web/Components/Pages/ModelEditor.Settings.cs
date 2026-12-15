@@ -179,15 +179,18 @@ public partial class ModelEditor
             yield break;
         }
 
+        bool refusedFieldMarked = false;
         foreach (var (field, tab, element) in ValidatedFields())
         {
             if (form.GetValidationMessages(field).FirstOrDefault() is { } message)
             {
+                refusedFieldMarked |= element == _saveErrorAt;
                 yield return (tab, element, message);
             }
         }
 
-        if (_saveError is not null && _saveErrorTab is not null)
+        // A refusal that points at a field already marked is the same error, not a second one.
+        if (_saveError is not null && _saveErrorTab is not null && !refusedFieldMarked)
         {
             yield return (_saveErrorTab, _saveErrorAt ?? "", _saveError);
         }
@@ -235,6 +238,7 @@ public partial class ModelEditor
     /// <summary>Settings' invalid submit: the first refused field names its tab and gets the focus (changes.md 3, new 3).</summary>
     private Task OnSettingsInvalidAsync()
     {
+        _saveError = null; // count this submit's errors, not the last refusal
         if (SettingsErrors().FirstOrDefault() is { Field.Length: > 0 } first)
         {
             int count = SettingsErrors().Count();
@@ -244,6 +248,11 @@ public partial class ModelEditor
             _saveErrorAt = first.Field;
             _saveErrorField = first.Message;
             GoToField(first.Tab, first.Field);
+        }
+        else
+        {
+            _saveError = "A setting is not valid: check the marked fields and save again.";
+            _saveErrorTab = null;
         }
 
         return Task.CompletedTask;
@@ -304,6 +313,7 @@ public partial class ModelEditor
         "add-extra-source" => "Extra checkpoints",
         "placement-gpus" or "single-node-gpus" => "GPUs",
         "placement-section" => "Placement",
+        "field-node-readonly" => "Node",
         "llamacpp-section" or "llamacpp-server" => "llama.cpp settings",
         "mlx-section" or "mlx-server" => "MLX settings",
         _ => "",
@@ -324,7 +334,7 @@ public partial class ModelEditor
             _ when error.Contains("Basalt", StringComparison.OrdinalIgnoreCase) && error.Contains("pack", StringComparison.OrdinalIgnoreCase) => (TabWhere, "field-basalt-pack"),
             _ when error.Contains("saved token", StringComparison.Ordinal) => (TabServer, _model.ContainerSecretEnvText.Contains('=') ? "field-container-secret-env" : "field-registry-token"),
             _ when error.Contains("is not NAME=value", StringComparison.Ordinal) => (TabRun, "field-container-env"),
-            _ when error.Contains("placement", StringComparison.OrdinalIgnoreCase) || error.Contains(" holds ", StringComparison.Ordinal) => (TabWhere, _multiNode ? "placement-section" : "single-node-gpus"),
+            _ when error.Contains("placement", StringComparison.OrdinalIgnoreCase) || error.Contains(" holds ", StringComparison.Ordinal) => (TabWhere, _multiNode ? "placement-section" : _singleNode is { Discrete: true } ? "single-node-gpus" : "field-node-readonly"),
             _ when IsLlamaCpp => (TabRun, "llamacpp-section"),
             _ when IsMlx => (TabRun, "mlx-section"),
             _ when _runtime == RuntimeKind.Sglang && error.Contains("speculative", StringComparison.OrdinalIgnoreCase) => (TabRun, "field-speculative-method"),

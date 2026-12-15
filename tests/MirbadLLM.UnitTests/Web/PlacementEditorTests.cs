@@ -81,7 +81,7 @@ public sealed class PlacementEditorTests
 
             var cut = ctx.Render<ModelEditor>(p => p.Add(x => x.Id, "sg"));
             Assert.Empty(cut.FindAll("[data-testid=field-speculative-method]"));
-            cut.Find("[data-testid=field-speculative-enabled]").Change(true);
+            cut.Find("[data-testid=field-speculative-enabled]").Click();
             cut.Find("[data-testid=field-speculative-draft-model]").Change("/models/sg-dflash");
             cut.Find("form").Submit();
             Assert.Contains("needs an algorithm", cut.Find("[data-testid=save-error]").TextContent, StringComparison.Ordinal);
@@ -207,7 +207,7 @@ public sealed class PlacementEditorTests
             cut.Find("[data-testid=field-image-digest]").Change("sha256:XYZ");
             Assert.Contains("64 lowercase hex", cut.Find("[data-testid=field-image-digest-error]").TextContent, StringComparison.Ordinal);
             cut.Find("form").Submit();
-            Assert.StartsWith("Image digest:", cut.Find("[data-testid=save-error]").TextContent.Trim(), StringComparison.Ordinal);
+            Assert.StartsWith("Not saved: Image digest:", cut.Find("[data-testid=save-error]").TextContent.Trim(), StringComparison.Ordinal);
             Assert.Equal(Digest, (await registry.GetAsync("m1", Ct))!.ImageDigest);
 
             cut.Find("[data-testid=field-image-digest]").Change(Digest.Replace("0123", "4567", StringComparison.Ordinal));
@@ -252,7 +252,7 @@ public sealed class PlacementEditorTests
         cut.WaitForAssertion(() =>
         {
             Assert.Contains("free after the", cut.Find($"[data-testid=placement-gpus-option-{Gpu1}]").TextContent, StringComparison.Ordinal);
-            Assert.Contains("Fits on pc-office", cut.Find("[data-testid=placement-fit]").TextContent, StringComparison.Ordinal);
+            Assert.Contains("Fits on pc-office", cut.Find("[data-testid=memory-budget-fit]").TextContent, StringComparison.Ordinal);
         }, Wait);
     }
 
@@ -581,7 +581,7 @@ public sealed class PlacementEditorTests
         cut.WaitForAssertion(() => Assert.Contains("Does not fit on pc-office", cut.Find("[data-testid=move-fit]").TextContent, StringComparison.Ordinal), Wait);
         cut.ClickAt("[data-testid=move-confirm]");
 
-        cut.WaitForAssertion(() => Assert.Contains("starting it there was refused", cut.Find("[data-testid=move-done-error]").TextContent, StringComparison.Ordinal), Wait);
+        cut.WaitForAssertion(() => Assert.Contains("the start there was refused", cut.Find("[data-testid=move-done-error]").TextContent, StringComparison.Ordinal), Wait);
         Assert.Equal("Moved big to pc-office, not started", cut.Find("[data-testid=move-dialog-title]").TextContent);
         cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=placement-move-error]")), Wait); // the page says it too
 
@@ -657,7 +657,7 @@ public sealed class PlacementEditorTests
         cut.ClickAt("[data-testid=confirm-unplace]");
         if (!signedIn)
         {
-            cut.WaitForAssertion(() => Assert.Contains("Sign in to the portal", cut.Find("[data-testid=unplace-error]").TextContent, StringComparison.Ordinal), Wait);
+            cut.WaitForAssertion(() => Assert.Contains("Sign in to the portal", cut.Find("[data-testid=unplace-dialog-refusal]").TextContent, StringComparison.Ordinal), Wait);
             Assert.Equal("dgx", (await cluster.Master.Models.GetAsync("m1", Ct))!.Placement!.NodeId);
             return;
         }

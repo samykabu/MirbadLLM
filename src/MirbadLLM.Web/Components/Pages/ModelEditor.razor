@@ -89,7 +89,7 @@ else
                             }
                             @if (error)
                             {
-                                <span class="c-sr">, </span><span class="c-count c-bad" data-testid="@($"settings-tab-{tab}-error")">@(SettingsErrors().Count(e => e.Tab == tab)) error</span>
+                                <span class="c-sr">, </span><span class="c-count c-bad" data-testid="@($"settings-tab-{tab}-error")">@Count(SettingsErrors().Count(e => e.Tab == tab), "error")</span>
                             }
                         </button>
                     }
@@ -1092,7 +1092,7 @@ else
                                 <div class="budget-check @(fit.Fits == false || roomButTooSmall ? "budget-check--over" : fit.Fits == true ? "budget-check--ok" : null)" data-testid="memory-budget-fit"
                                      data-fits="@(roomButTooSmall ? "too-small" : fit.Fits switch { true => "true", false => "false", _ => "unknown" })">
                                     <Icon Name="@(fit.Fits == true && !roomButTooSmall ? "check" : "warning")" />
-                                    <span>@(roomButTooSmall ? RoomButTooSmallText(_nodeId) : fit.Message)</span>
+                                    <span>@(roomButTooSmall ? RoomButTooSmallText(_nodeId) : PlacementEditing.FitLine(fit) + (fit.Fits == false ? " You can still save it; starting asks you to confirm." : ""))</span>
                                 </div>
                             }
                             @if (ShowBudgetCheck)
@@ -3489,7 +3489,12 @@ else
             bool tuning = string.Equals(activeJob.JobKind, "tuning", StringComparison.Ordinal);
             int waiting = _lastSaved.Count(c => c.Restart);
             _saveNotice = $"Saved {SavedAt()}. The restart waits: {(tuning ? "a tuning run" : "a benchmark")} is measuring {definition.Id}. " +
-                (waiting > 0 ? $"Apply the {Count(waiting, "waiting setting")} from the header when the job ends." : "Nothing waits for a restart.") +
+                (waiting switch
+                {
+                    0 => "Nothing waits for a restart.",
+                    1 => "Apply the waiting setting from the header when the job ends.",
+                    _ => $"Apply the {waiting} waiting settings from the header when the job ends.",
+                }) +
                 (liftedNote is null ? "" : " " + liftedNote);
             _savedHeld = tuning;
             _original = stored;
@@ -4217,29 +4222,29 @@ else
         [RegularExpression("^[a-z0-9][a-z0-9-]{0,39}$", ErrorMessage = "Id must be lowercase letters/digits/hyphens, start with a letter or digit, max 40 characters.")]
         public string Id { get; set; } = "";
 
-        [Required]
+        [Required(ErrorMessage = "Give the model a served name: clients ask for the model by this name.")]
         public string ServedName { get; set; } = "";
         public string? DefaultReasoningEffort {get;set;}
         [MaxLength(120)] public string? AlmanacFamily { get; set; }
-        [Range(1, int.MaxValue)] public int? AdvertisedContext { get; set; }
+        [Range(1, int.MaxValue, ErrorMessage = "Advertised context is a number of tokens, 1 or more. Leave it blank to advertise the context per request.")] public int? AdvertisedContext { get; set; }
 
-        [Required]
+        [Required(ErrorMessage = "Give the model path: the folder or file of the weights on the node.")]
         public string ModelPath { get; set; } = "";
 
         public string? Quantization { get; set; }
 
-        [Required]
+        [Required(ErrorMessage = "Choose a KV cache type.")]
         public string KvCacheDtype { get; set; } = "fp8";
 
-        [Range(1, int.MaxValue)]
+        [Range(1, int.MaxValue, ErrorMessage = "Context per request is a number of tokens, 1 or more.")]
         public int MaxModelLen { get; set; } = 262_144;
 
-        [Range(1, int.MaxValue)]
+        [Range(1, int.MaxValue, ErrorMessage = "Concurrent requests is 1 or more.")]
         public int MaxNumSeqs { get; set; } = 16;
 
         public int? MaxNumBatchedTokens { get; set; }
 
-        [Range(0.1, 1000)]
+        [Range(0.1, 1000, ErrorMessage = "Memory budget is between 0.1 and 1000 GiB.")]
         public double MemoryBudgetGiB { get; set; } = 36;
 
         public string? ToolCallParser { get; set; } = "qwen3_coder";
@@ -4256,7 +4261,7 @@ else
         public bool SpeculativeEnabled { get; set; }
         public string SpeculativeMethod { get; set; } = "";
 
-        [Range(1, int.MaxValue)]
+        [Range(1, int.MaxValue, ErrorMessage = "Speculative tokens is 1 or more.")]
         public int SpeculativeNumTokens { get; set; } = 1;
 
         public string SpeculativeDraftModel { get; set; } = "";
@@ -4720,7 +4725,7 @@ else
             <div class="c-fitcheck @(fit.Fits == false || roomButTooSmall ? "c-bad" : fit.Fits == true ? "c-ok" : "c-warn")" data-testid="memory-budget-fit"
                  data-fits="@(roomButTooSmall ? "too-small" : fit.Fits switch { true => "true", false => "false", _ => "unknown" })">
                 <Icon Name="@(fit.Fits == true && !roomButTooSmall ? "check" : "warning")" />
-                <span>@(roomButTooSmall ? RoomButTooSmallText(_nodeId) : fit.Message)</span>
+                <span>@(roomButTooSmall ? RoomButTooSmallText(_nodeId) : PlacementEditing.FitLine(fit) + (fit.Fits == false ? " You can still save it; starting asks you to confirm." : ""))</span>
             </div>
         }
         else if (ShowBudgetCheck)
@@ -5360,8 +5365,8 @@ else
             <div class="c-savebar" role="alert" data-testid="settings-savebar" data-state="refused">
                 <Icon Name="state-failed" />
                 <div class="c-stack">
-                    <span data-testid="save-error">
-                        Not saved: @(_saveError.StartsWith("Not saved: ", StringComparison.Ordinal) ? _saveError["Not saved: ".Length..] : _saveError)
+                    <span>
+                        <span data-testid="save-error">Not saved: @(_saveError.StartsWith("Not saved: ", StringComparison.Ordinal) ? _saveError["Not saved: ".Length..] : _saveError)</span>
                         @if (where.Length > 0)
                         {
                             <b data-testid="save-error-where"> @where@(_saveErrorField is null ? "" : $": {_saveErrorField}")</b>
