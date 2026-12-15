@@ -333,7 +333,7 @@ public sealed class ModelTunePageTests : IDisposable
             Run("run-cancel", now.AddDays(-1), TuningRunStatus.Cancelled, null, null, Candidate(0, CandidateOutcome.Accepted, Qwen)),
             Run("run-fail", now.AddDays(-2), TuningRunStatus.Failed, null, "Cause: node-a stopped answering while the candidate loaded\nstack", Candidate(0, CandidateOutcome.Accepted, Qwen)));
         var cut = Render(h);
-        Assert.Contains(UiFormat.RunTime(now.AddHours(-1)), cut.Find("[data-testid=tune-run-note]").TextContent, StringComparison.Ordinal);
+        Assert.Contains(UiFormat.ShortDate(now.AddHours(-1)), cut.Find("[data-testid=tune-run-note]").TextContent, StringComparison.Ordinal);
 
         cut.ClickAt("[data-testid=tune-parts-tab-history]");
         cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=tune-history]")), TimeSpan.FromSeconds(5));
@@ -369,7 +369,7 @@ public sealed class ModelTunePageTests : IDisposable
         var cut = Render(h, runId: "run-old");
 
         Assert.Equal("models/qwen/tune?run=run-old", ObjectLinks.TuningRun("qwen", "run-old"));
-        Assert.Contains(UiFormat.RunTime(now.AddDays(-3)), cut.Find("[data-testid=tune-run-note]").TextContent, StringComparison.Ordinal);
+        Assert.Contains(UiFormat.ShortDate(now.AddDays(-3)), cut.Find("[data-testid=tune-run-note]").TextContent, StringComparison.Ordinal);
         // The baseline stayed best: nothing to apply.
         Assert.Contains("already the best of what was tried. Nothing to apply.", cut.Find("[data-testid=tune-winner]").TextContent, StringComparison.Ordinal);
         Assert.Empty(cut.FindAll("[data-testid=apply-best]"));

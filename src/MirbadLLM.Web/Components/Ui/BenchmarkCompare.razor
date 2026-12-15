@@ -36,8 +36,8 @@
         <thead>
             <tr>
                 <th>Metric</th>
-                <th class="c-r">A<small>@UiFormat.RunTime(A.StartedAt)</small></th>
-                <th class="c-r">B<small>@UiFormat.RunTime(B.StartedAt)</small></th>
+                <th class="c-r">A<small title="@UiFormat.RunTime(A.StartedAt)">@UiFormat.ShortDate(A.StartedAt)</small></th>
+                <th class="c-r">B<small title="@UiFormat.RunTime(B.StartedAt)">@UiFormat.ShortDate(B.StartedAt)</small></th>
                 <th class="c-r">Change<small>B against A</small></th>
                 <th>Verdict</th>
             </tr>
@@ -78,7 +78,7 @@ else
 <div class="panel compare" data-testid="benchmark-compare">
     <div class="compare-head">
         <h3>Compare runs</h3>
-        <span class="muted">A = @UiFormat.RunTime(A.StartedAt) · B = @UiFormat.RunTime(B.StartedAt)</span>
+        <span class="muted">A = @UiFormat.ShortDate(A.StartedAt) · B = @UiFormat.ShortDate(B.StartedAt)</span>
     </div>
     @if (Changes.Count > 0)
     {

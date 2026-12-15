@@ -151,15 +151,13 @@ public sealed class ScenariosPageTests : IDisposable
     {
         await SeedAsync();
         using var ctx = Context();
-        var links = ctx.JSInterop.SetupModule("./Components/Pages/Scenarios.razor.js");
-        links.SetupVoid("holdLinks", _ => true).SetVoidResult();
         var page = Render(ctx);
         var nav = ctx.Services.GetRequiredService<NavigationManager>();
         string here = nav.Uri;
-        Assert.Empty(links.Invocations); // a clean form holds nothing
+        Assert.Equal("clean", page.Find("[data-leave-guard]").GetAttribute("data-leave-guard")); // a clean form holds nothing
 
         await page.Find("[data-testid=scenario-title]").InputAsync(new ChangeEventArgs { Value = "Badge, round" });
-        page.WaitForAssertion(() => Assert.Equal(true, links.Invocations["holdLinks"][^1].Arguments[0])); // the bars' links load in full: the browser asks
+        Assert.Equal("dirty", page.Find("[data-leave-guard]").GetAttribute("data-leave-guard")); // shell.js holds Back, Forward and the bars' links
         await page.InvokeAsync(() => nav.NavigateTo("reviews"));
         Assert.Equal(here, nav.Uri);
         Assert.True(IsOpen(page, "scenario-leave-dialog"));
@@ -167,6 +165,40 @@ public sealed class ScenariosPageTests : IDisposable
 
         await page.Find("[data-testid=scenario-leave-dialog-confirm]").ClickAsync(new MouseEventArgs());
         Assert.EndsWith("/reviews", nav.Uri, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task BackOrForward_WithUnsavedEdits_AsksThePagesQuestion_StayKeepsTheForm_DiscardTakesTheStep()
+    {
+        await SeedAsync();
+        using var ctx = Context();
+        var go = ctx.JSInterop.SetupVoid("mirbadllmLeave.go");
+        go.SetVoidResult();
+        var page = Render(ctx);
+        var nav = ctx.Services.GetRequiredService<NavigationManager>();
+        string here = nav.Uri;
+        await page.Find("[data-testid=scenario-prompt]").InputAsync(new ChangeEventArgs { Value = "Draw a round badge" });
+
+        // shell.js caught the step, put the address back and pressed the guard's button.
+        await page.Find("[data-testid=leave-guard-ask]").ClickAsync(new MouseEventArgs());
+        Assert.True(IsOpen(page, "scenario-leave-dialog"));
+        Assert.Equal("Discard and leave", Text(page, "scenario-leave-dialog-confirm").Trim());
+        Assert.Contains("Changed since revision 1: Test prompt.", Text(page, "scenario-leave-dialog"), StringComparison.Ordinal);
+        Assert.Contains("Leaving the page drops them.", Text(page, "scenario-leave-dialog"), StringComparison.Ordinal);
+
+        await page.Find("[data-testid=scenario-leave-dialog-cancel]").ClickAsync(new MouseEventArgs());
+        Assert.False(IsOpen(page, "scenario-leave-dialog"));
+        Assert.Equal("Draw a round badge", page.Find("[data-testid=scenario-prompt]").GetAttribute("value"));
+        Assert.Equal("dirty", page.Find("[data-leave-guard]").GetAttribute("data-leave-guard"));
+        Assert.Empty(go.Invocations);
+
+        await page.Find("[data-testid=leave-guard-ask]").ClickAsync(new MouseEventArgs());
+        await page.Find("[data-testid=scenario-leave-dialog-confirm]").ClickAsync(new MouseEventArgs());
+        Assert.Single(go.Invocations); // the same step again, once
+        Assert.Equal(here, nav.Uri); // the history step is the browser's; the page made no navigation of its own
+        Assert.Equal("clean", page.Find("[data-leave-guard]").GetAttribute("data-leave-guard"));
+        Assert.Empty(_toasts.Entries); // leaving says nothing: the next page shows
+        Assert.Single(await _store.ScenarioRevisionsAsync(Ct), r => r.Title == "Badge"); // nothing was saved
     }
 
     [Fact]

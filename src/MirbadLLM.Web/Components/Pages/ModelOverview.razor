@@ -121,7 +121,7 @@ else
                                 <KeyValue Label="Last benchmark">
                                     @if (_lastRun is { Result: { } result } run)
                                     {
-                                        <a href="@ObjectLinks.ModelBenchmark(Id)">@ModelCapabilityPanel.When(run.StartedAt)</a>
+                                        <a href="@ObjectLinks.ModelBenchmark(Id)" title="@UiFormat.RunTime(run.StartedAt)">@UiFormat.ShortDate(run.StartedAt)</a>
                                         <span> · @BenchmarkCells.Labels(result.Embeddings is not null).N1 @BenchmarkCells.N1(result) · @BenchmarkCells.Labels(result.Embeddings is not null).N16 @BenchmarkCells.N16(result)</span>
                                     }
                                     else
@@ -194,7 +194,7 @@ else
                             <thead><tr><th>Run</th><th class="c-r">@labels.N1</th><th class="c-r">@labels.N16</th><th class="c-r c-p2">@labels.P95</th><th class="c-r">@labels.Check</th><th class="c-p2">Noise</th></tr></thead>
                             <tbody>
                                 <tr data-testid="overview-benchmark-summary">
-                                    <td><a href="@ObjectLinks.ModelBenchmark(Id)">@ModelCapabilityPanel.When(run.StartedAt)</a>@if ((run.Preset ?? result.Preset) is { } preset)
+                                    <td><a href="@ObjectLinks.ModelBenchmark(Id)" title="@UiFormat.RunTime(run.StartedAt)">@UiFormat.ShortDate(run.StartedAt)</a>@if ((run.Preset ?? result.Preset) is { } preset)
                                         {
                                             <span class="c-sub">@ModelTune.GoalName(preset)</span>
                                         }</td>
@@ -598,15 +598,15 @@ else
     {
         null => "No tuning run yet.",
         { Status: TuningRunStatus.Completed, Winner: { } winner } run when winner.Index == 0 =>
-            $"{ModelCapabilityPanel.When(run.StartedAt)}, {ModelTune.GoalName(run.Goal)}: the saved settings are already the best of what was tried. Nothing to apply.",
+            $"{UiFormat.ShortDate(run.StartedAt)}, {ModelTune.GoalName(run.Goal)}: the saved settings are already the best of what was tried. Nothing to apply.",
         { Status: TuningRunStatus.Completed, Winner: { } winner } run when IsApplied(winner) =>
-            $"{ModelCapabilityPanel.When(run.StartedAt)}, best for {ModelTune.GoalName(run.Goal)}: {winner.Label}. Already the model's settings.",
+            $"{UiFormat.ShortDate(run.StartedAt)}, best for {ModelTune.GoalName(run.Goal)}: {winner.Label}. Already the model's settings.",
         { Status: TuningRunStatus.Completed, Winner: { } winner } run =>
             $"Best for {ModelTune.GoalName(run.Goal)}: {winner.Label}, {UiFormat.SignedPercent(run.WinnerGainPercent)} vs the baseline on the goal's score. " +
-            $"Measured {ModelCapabilityPanel.When(run.StartedAt)}. Saved, not applied: applying restarts the model.",
-        { Status: TuningRunStatus.Completed } run => $"{ModelCapabilityPanel.When(run.StartedAt)}, {ModelTune.GoalName(run.Goal)}: the run ended without a best setting.",
-        { Status: TuningRunStatus.Cancelled } run => $"The last tuning run ({ModelCapabilityPanel.When(run.StartedAt)}, {ModelTune.GoalName(run.Goal)}) was cancelled.",
-        { } run => $"The last tuning run ({ModelCapabilityPanel.When(run.StartedAt)}, {ModelTune.GoalName(run.Goal)}) failed. Tune shows why.",
+            $"Measured {UiFormat.ShortDate(run.StartedAt)}. Saved, not applied: applying restarts the model.",
+        { Status: TuningRunStatus.Completed } run => $"{UiFormat.ShortDate(run.StartedAt)}, {ModelTune.GoalName(run.Goal)}: the run ended without a best setting.",
+        { Status: TuningRunStatus.Cancelled } run => $"The last tuning run ({UiFormat.ShortDate(run.StartedAt)}, {ModelTune.GoalName(run.Goal)}) was cancelled.",
+        { } run => $"The last tuning run ({UiFormat.ShortDate(run.StartedAt)}, {ModelTune.GoalName(run.Goal)}) failed. Tune shows why.",
     };
 
     // ------------------------------------------------------------------ Placement
@@ -812,7 +812,7 @@ else
 
     private string LogNote => LogLines.Count == 0 ? "nothing was captured"
         : Restarting ? $"{Lines(LogLines.Count)} kept at the last failure"
-        : $"{Lines(LogLines.Count)} kept at the failure{(_status?.Since is { } at ? $", {ModelCapabilityPanel.When(at)}" : "")}";
+        : $"{Lines(LogLines.Count)} kept at the failure{(_status?.Since is { } at ? $", {UiFormat.ShortDate(at)}" : "")}";
 
     private static string Lines(int count) => count == 1 ? "1 line" : $"{count} lines";
 

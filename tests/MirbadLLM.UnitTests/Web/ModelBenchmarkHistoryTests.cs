@@ -158,7 +158,8 @@ public sealed class ModelBenchmarkHistoryTests : IDisposable
         var row = cut.Find("[data-testid=history-row-run-1]");
         var whenCell = row.QuerySelectorAll("td")[1];
 
-        Assert.Equal(UiFormat.RunTime(run.StartedAt), whenCell.QuerySelector("a.c-name")!.TextContent);
+        Assert.Equal(UiFormat.ShortDate(run.StartedAt), whenCell.QuerySelector("a.c-name")!.TextContent);
+        Assert.Equal(UiFormat.RunTime(run.StartedAt), whenCell.QuerySelector("a.c-name")!.GetAttribute("title")); // the full time stays in the tooltip
 
         var settingsLine = whenCell.QuerySelector(".c-sub")!;
         Assert.Equal("Classic suite · " + SettingChanges.Summary(tuned), settingsLine.TextContent);
