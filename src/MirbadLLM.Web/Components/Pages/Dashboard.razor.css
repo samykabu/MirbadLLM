@@ -22,6 +22,11 @@
 .c-ov ::deep .c-ov-lb .c-spark { width: 40px; }
 .c-ov ::deep .c-ov-rank { display: inline-block; width: 16px; }
 .c-ov ::deep .c-ov-lb .c-ov-where { padding-left: 16px; }
+/* A long served name ("meta/llama-3.1-8b-instruct") is cut with an ellipsis, its full text in the title (KIT rule 3),
+   so the table holds at 1366: max-width 0 keeps the name out of the column's minimum, which the states and figures set. */
+.c-ov ::deep .c-ov-lb td.c-ov-nmc { max-width: 0; }
+.c-ov ::deep .c-ov-lb .c-ov-nm { display: flex; align-items: baseline; white-space: nowrap; min-width: 0; }
+.c-ov ::deep .c-ov-lb .c-ov-rank { flex: none; }
 
 /* Signal: the plot takes the height the card has left; the figures of each model line up in four columns. */
 .c-ov ::deep .c-ov-signal { display: flex; flex-direction: column; gap: var(--ss-sp-2); flex: 1; min-height: 0; }

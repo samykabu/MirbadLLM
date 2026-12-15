@@ -226,6 +226,37 @@ public sealed partial class DashboardGroupingTests
     // ---------- 23: models that are not running, each with its action ----------
 
     [Fact]
+    public void ALongServedName_IsCutWithItsFullTextAsTheTitle_WhileTheStateIsNeverCut()
+    {
+        // phase 5 fixes: "meta/llama-3.1-8b-instruct" is NIM's own name; with a Starting clock beside it the table
+        // scrolled sideways at 1366. The name may be cut (c-clip, full text as the title); the state may not.
+        const string nim = "meta/llama-3.1-8b-instruct";
+        const string tensorfold = "demo/qwen3-8b-tensorfold";
+        var runtime = new FakeModelRuntime();
+        runtime.SetStatus(new("ready", ModelState.Ready));
+        runtime.SetStatus(new("loading", ModelState.Starting, Since: DateTimeOffset.UtcNow.AddMinutes(-13)));
+        var history = new NodeMetricsHistory();
+        history.Kpis["ready"] = Gen(10);
+        using var ctx = Context(
+            [Model("ready", "dgx") with { ServedName = nim }, Model("loading", "dgx") with { ServedName = tensorfold }],
+            runtime, new FakeNodeStatusCache(Dgx()), new ListOnlyNodeRegistry(Record("dgx", "DGX Spark")), history);
+
+        var cut = ctx.Render<Dashboard>();
+
+        foreach (var (row, name) in new[] { ("model-row-ready", nim), ("model-off-loading", tensorfold) })
+        {
+            var cell = cut.Find($"tr[data-testid={row}] td.c-ov-nmc");
+            var link = cell.QuerySelector("a.c-name")!;
+            Assert.Contains("c-clip", link.ClassList);
+            Assert.Equal(name, link.GetAttribute("title"));
+            Assert.Equal(name, link.TextContent.Trim());
+        }
+
+        Assert.Empty(cut.FindAll("[data-testid=model-off-state-loading] .c-clip, [data-testid=model-row-state-ready] .c-clip"));
+        Assert.StartsWith("Starting 13:", Words(cut.Find("[data-testid=model-off-state-loading]").TextContent), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void ModelsThatAreNotRunning_AreListed_FailedFirst_EachWithItsCauseAndItsAction()
     {
         var runtime = new FakeModelRuntime();

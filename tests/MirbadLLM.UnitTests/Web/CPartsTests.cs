@@ -197,6 +197,25 @@ public sealed class CPartsTests
     }
 
     [Fact]
+    public void StatTile_OptionC_DetailTitle_IsTheDetailsTooltip_AndANameKeepsItsOwnTitle()
+    {
+        using var ctx = NewContext();
+        var served = ctx.Render<StatTile>(p => p.AddCascadingValue(UiKit.C).Add(x => x.Label, "Served").Add(x => x.Value, "18")
+            .Add(x => x.Detail, "since 3 Nov").Add(x => x.DetailTitle, "since 3 Nov 05:11").Add(x => x.TestId, "served"));
+        var detail = served.Find("[data-testid=served-detail]");
+        Assert.Equal("since 3 Nov", detail.TextContent);
+        Assert.Equal("since 3 Nov 05:11", detail.GetAttribute("title"));
+        Assert.Equal("c-d", detail.ClassName); // a short form, not a name: never cut
+
+        var plain = ctx.Render<StatTile>(p => p.AddCascadingValue(UiKit.C).Add(x => x.Label, "Tokens").Add(x => x.Value, "9").Add(x => x.Detail, "today"));
+        Assert.False(plain.Find(".c-d").HasAttribute("title"));
+
+        var named = ctx.Render<StatTile>(p => p.AddCascadingValue(UiKit.C).Add(x => x.Label, "GPU use").Add(x => x.Value, "40")
+            .Add(x => x.Detail, "busiest: node-a").Add(x => x.DetailIsName, true).Add(x => x.DetailTitle, "ignored"));
+        Assert.Equal("busiest: node-a", named.Find(".c-d").GetAttribute("title"));
+    }
+
+    [Fact]
     public void Kpis_Inline_IsAStripInsideACard_WithItsColumns()
     {
         using var ctx = NewContext();

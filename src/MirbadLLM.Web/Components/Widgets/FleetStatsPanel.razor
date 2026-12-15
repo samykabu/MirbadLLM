@@ -8,7 +8,7 @@
 <Card Span="0" Title="Fleet totals" Note="@Note" Flush="true" Class="c-ov-fix" TestId="fleet-stats">
     <Kpis Inline="true" Columns="4" Class="c-ov-figs"
           Label="Fleet totals, whole fleet: requests served since counting began, tokens generated today, the failed share of the requests routed since the master started, and the time without a crash">
-        <StatTile Label="Served" TestId="fleet-requests" Value="@Parts(Requests).Value" Unit="@($"{Parts(Requests).Suffix} req".Trim())" Detail="@CountedSince" />
+        <StatTile Label="Served" TestId="fleet-requests" Value="@Parts(Requests).Value" Unit="@($"{Parts(Requests).Suffix} req".Trim())" Detail="@CountedSince" DetailTitle="@CountedSinceFull" />
         <StatTile Label="Tokens" TestId="fleet-tokens-today" Value="@Parts(TokensToday).Value" Unit="@Parts(TokensToday).Suffix" Detail="today" />
         <StatTile Label="Failed" TestId="fleet-failed" Value="@(Routed > 0 ? UiFormat.Number(100.0 * Failed / Routed) : null)" Unit="%"
                   Detail="@(Routed > 0 ? $"of {(Routed >= 1_000_000 ? Compact(Routed) : UiFormat.Whole(Routed))}" : "none routed")" />
@@ -50,9 +50,11 @@
     [Parameter]
     public DateTimeOffset Now { get; set; } = DateTimeOffset.UtcNow;
 
-    private string CountedSince => CountingSince is { } since
-        ? $"since {since.UtcDateTime.ToString(since.UtcDateTime.Year == Now.UtcDateTime.Year ? "d MMM" : "d MMM yyyy", CultureInfo.InvariantCulture)}"
-        : "not counted";
+    // The one date format (UiFormat.ShortDate) in the tooltip; the tile has room for its day only, so the line drops
+    // the time ("since 3 Nov") and both come from the same string, so they never name different days.
+    private string? CountedSinceFull => CountingSince is { } since ? $"since {UiFormat.ShortDate(since, Now)}" : null;
+
+    private string CountedSince => CountedSinceFull is { } full ? full[..full.LastIndexOf(' ')] : "not counted";
 
     private string[] StreakParts => CrashFree is { } streak ? Streak(streak).Split(' ', 2) : [];
 

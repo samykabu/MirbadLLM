@@ -81,6 +81,39 @@ public sealed class EvaluateSummaryTests : IDisposable
     private static string Text(IRenderedComponent<EvaluateSummary> page, string testId) => page.Find($"[data-testid={testId}]").TextContent.Trim();
 
     [Fact]
+    public void Many_unmeasured_models_name_two_and_the_count_in_the_note_with_every_name_in_its_tooltip()
+    {
+        // phase 5 fixes: with 11 unmeasured models the one-line note ran out of its box. Up to three names are written
+        // out; past three, two and "and N more", whose tooltip names them all; each model still has its own row.
+        var models = Enumerable.Range(1, 5).Select(i => Alpha with { Id = $"m{i}", ServedName = $"Model {i}" }).ToArray();
+        using var ctx = Page(models);
+
+        var page = ctx.Render<EvaluateSummary>();
+        page.WaitForAssertion(() => Assert.NotNull(page.Find("[data-testid=evaluate-models-empty]")));
+
+        string note = string.Join(' ', page.Find("[data-testid=evaluate-models] .c-note").TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        Assert.Matches(@"· not measured yet: Model \d, Model \d and 3 more$", note);
+        string title = page.Find("[data-testid=evaluate-not-measured-more]").GetAttribute("title")!;
+        Assert.StartsWith("Not measured yet: ", title, StringComparison.Ordinal);
+        Assert.All(models, m => Assert.Contains(m.ServedName, title, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Three_unmeasured_models_are_all_named_in_the_note()
+    {
+        var models = Enumerable.Range(1, 3).Select(i => Alpha with { Id = $"m{i}", ServedName = $"Model {i}" }).ToArray();
+        using var ctx = Page(models);
+
+        var page = ctx.Render<EvaluateSummary>();
+        page.WaitForAssertion(() => Assert.NotNull(page.Find("[data-testid=evaluate-models-empty]")));
+
+        string note = page.Find("[data-testid=evaluate-models] .c-note").TextContent;
+        Assert.Contains("not measured yet: ", note, StringComparison.Ordinal);
+        Assert.All(models, m => Assert.Contains(m.ServedName, note, StringComparison.Ordinal));
+        Assert.Empty(page.FindAll("[data-testid=evaluate-not-measured-more]"));
+    }
+
+    [Fact]
     public void First_use_says_nothing_is_measured_yet_and_offers_the_first_benchmark()
     {
         _cluster.Running(Alpha);

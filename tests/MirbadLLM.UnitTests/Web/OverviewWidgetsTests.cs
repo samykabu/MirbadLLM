@@ -1,6 +1,7 @@
 using Bunit;
 using Microsoft.AspNetCore.Components.Web;
 using MirbadLLM.Core;
+using MirbadLLM.Web;
 using MirbadLLM.Web.Components.Ui;
 using MirbadLLM.Web.Components.Widgets;
 
@@ -222,6 +223,9 @@ public sealed class OverviewWidgetsTests
 
     // ---------- Fleet totals ----------
 
+    // Noon UTC: the same day in every time zone the tests run in (the date is the controller's local time).
+    private static readonly DateTimeOffset Since = new(2026, 11, 3, 12, 0, 0, TimeSpan.Zero);
+
     [Fact]
     public void FleetTotals_PrintEachFigureWithItsUnit_AndSayWhatIsNotCounted()
     {
@@ -230,13 +234,16 @@ public sealed class OverviewWidgetsTests
 
         var cut = ctx.Render<FleetStatsPanel>(p => p.AddCascadingValue(UiKit.C)
             .Add(x => x.Requests, 1_840_000L).Add(x => x.TokensToday, 9_600_000d).Add(x => x.CrashFree, TimeSpan.FromDays(2.4)).Add(x => x.CrashedEver, true)
-            .Add(x => x.CountingSince, new DateTimeOffset(2026, 11, 3, 0, 0, 0, TimeSpan.Zero)).Add(x => x.Routed, 133_823L).Add(x => x.Failed, 2_007L).Add(x => x.Now, now));
+            .Add(x => x.CountingSince, Since).Add(x => x.Routed, 133_823L).Add(x => x.Failed, 2_007L).Add(x => x.Now, now));
 
         Assert.Equal("Fleet totals", cut.Find("h2").TextContent);
         Assert.Equal("whole fleet · never scoped", cut.Find(".c-note").TextContent);
         string Part(string id, string part) => cut.Find($"[data-testid=fleet-{id}-{part}]").TextContent;
         string Tile(string id) => $"{Part(id, "value")}|{Part(id, "unit")}|{Part(id, "detail")}";
         Assert.Equal("1.84|M req|since 3 Nov", Tile("requests"));
+        // XC-09: the one date format, whole, in the tooltip; the tile has room for its day only.
+        Assert.Equal($"since {UiFormat.ShortDate(Since, now)}", cut.Find("[data-testid=fleet-requests-detail]").GetAttribute("title"));
+        Assert.StartsWith("since 3 Nov ", cut.Find("[data-testid=fleet-requests-detail]").GetAttribute("title"), StringComparison.Ordinal);
         Assert.Equal("9.6|M|today", Tile("tokens-today"));
         Assert.Equal("1.5|%|of 133,823", Tile("failed"));
         Assert.Equal("2|days|since a crash", Tile("crash-free"));
@@ -246,6 +253,11 @@ public sealed class OverviewWidgetsTests
         var none = ctx.Render<FleetStatsPanel>(p => p.AddCascadingValue(UiKit.C).Add(x => x.Now, now));
         Assert.Equal("—", none.Find("[data-testid=fleet-requests-value]").TextContent);
         Assert.Equal("not counted", none.Find("[data-testid=fleet-requests-detail]").TextContent);
+        Assert.False(none.Find("[data-testid=fleet-requests-detail]").HasAttribute("title"));
+
+        // Another year: the year shows, in the line and in the tooltip.
+        var lastYear = ctx.Render<FleetStatsPanel>(p => p.AddCascadingValue(UiKit.C).Add(x => x.CountingSince, Since).Add(x => x.Now, now.AddYears(1)));
+        Assert.Equal("since 3 Nov 2026", lastYear.Find("[data-testid=fleet-requests-detail]").TextContent);
         Assert.Equal("—", none.Find("[data-testid=fleet-failed-value]").TextContent);
         Assert.Equal("none routed", none.Find("[data-testid=fleet-failed-detail]").TextContent);
         Assert.Equal("—", none.Find("[data-testid=fleet-crash-free-value]").TextContent);
