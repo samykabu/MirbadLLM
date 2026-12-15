@@ -114,6 +114,14 @@ textarea.c-input { min-height: 68px; resize: vertical; }
 .c-switch i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--ss-panel); transition: transform var(--ss-dur) var(--ss-ease); }
 .c-switch[aria-checked=true] i { background: var(--ss-accent); }
 .c-switch[aria-checked=true] i::after { transform: translateX(12px); }
+/* Product addition, phase 5: a switch that is a check box (role="switch") for forms whose fields are check boxes (the model
+   editor's parts): the box stays for keyboard, forms and tests, the track shows its state. */
+.c-switch:has(> input) { position: relative; }
+.c-switch > input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; }
+.c-switch > input:checked + i { background: var(--ss-accent); }
+.c-switch > input:checked + i::after { transform: translateX(12px); }
+.c-switch > input:focus-visible + i { outline: 2px solid var(--ss-focus); outline-offset: 2px; }
+.c-switch:has(> input:disabled) { opacity: .5; cursor: not-allowed; }
 
 /* ---------- shell: goals on top, the goal's pages right under them ---------- */
 .c-topbar { position: sticky; top: 0; z-index: 40; height: var(--c-top); display: flex; align-items: center; gap: var(--ss-sp-3); padding: 0 var(--ss-sp-4); background: color-mix(in srgb, var(--ss-page) 88%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--ss-border); }
@@ -284,6 +292,13 @@ a.c-chip b { color: var(--ss-accent-text); }
 .c-help > .c-tip { display: none; position: absolute; z-index: 45; top: 20px; left: -8px; width: 280px; padding: 8px 10px; background: var(--ss-elevated); border: 1px solid var(--ss-border); border-radius: var(--ss-radius); box-shadow: var(--ss-shadow-2); font: 400 var(--ss-fs-100)/1.45 var(--ss-font-sans); color: var(--ss-text); white-space: normal; }
 .c-help.c-open > .c-tip { display: block; }
 .c-help--r > .c-tip { left: auto; right: -8px; }
+/* Product addition, phase 5: the help opens as a native popover (ModelEditor/FieldHelp.razor), so it needs no script, closes on Esc
+   or an outside click and is not cut off by a card; next to its button where anchor positioning works, centred elsewhere. */
+.c-help > .c-tip[popover] { position: fixed; inset: 0; height: fit-content; margin: auto; }
+.c-help > .c-tip[popover]:popover-open { display: block; }
+@supports (position-anchor: --a) { .c-help > .c-tip[popover] { inset: auto; margin: 4px 0 0; position-area: bottom span-right; position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline; } }
+.c-help > .c-tip b { display: block; font-weight: 600; }
+.c-help > .c-tip b + span { display: block; margin-bottom: 4px; }
 .c-savebar { position: sticky; bottom: 0; z-index: 20; display: flex; gap: var(--ss-sp-3); align-items: center; min-height: 44px; padding: 6px var(--c-pad); background: var(--ss-elevated); border: 1px solid var(--ss-border); border-radius: var(--ss-radius-lg); box-shadow: var(--ss-shadow-2); font-size: var(--ss-fs-200); }
 .c-savebar .c-btns { margin-left: auto; flex-wrap: nowrap; }
 .c-fitcheck { display: flex; gap: 8px; align-items: flex-start; padding: 6px 10px; border-radius: var(--ss-radius); background: var(--ss-sunken); font-size: var(--ss-fs-100); }
