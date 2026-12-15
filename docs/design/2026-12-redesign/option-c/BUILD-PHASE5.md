@@ -1,0 +1,103 @@
+# Option C build, phase 5: the model editor (Model settings and Add model), plus the owner's answers on phase 4
+
+Branch `redesign/c-phase5`, cut from `redesign/option-c` at d0a4c74, pull request into `redesign/option-c`. Read
+`BUILD-PHASE0.md` to `BUILD-PHASE4.md` first; this phase follows their style decision, uses their parts, sits inside
+phase 1's frame and keeps phase 2's model header on Settings.
+
+Status: wave 1 starting (section 1 is kept current by the lead).
+
+## 1. Plan and where it stands
+
+Scope: `changes.md` section 3, every row of `_src/cov/25-model-editor.tsv` (269) and `_src/findings/25-model-editor.tsv`
+(11), the rows of `_src/findings/00-cross.tsv` that name these screens (XC-02, XC-04, XC-05, XC-08), `missed.md`
+section 3, `_work/progress/25-model-editor.md`, every row of `_work/fields25.tsv` (197) and `_work/fields25-new.tsv`
+(48), and the owner's answers on phase 4 (`work/briefs/build-phase5.md`):
+
+1. Publishing keeps "Published since …" for an unpaired installation, Check and Withdraw off: kept as built.
+2. Back and Forward are covered by the unsaved-changes question on Scenarios and on the model editor: one history
+   hook in `shell.js` that both use, with tests.
+3. One date format everywhere: the short one ("9 Dec 21:40", the year only when not this year), through one shared
+   formatter; Saved runs, Benchmark and Tune move to it; the full time stays in a tooltip where a page shows it today.
+   Closes XC-09 for phases 1 to 5.
+4. XC-08, XC-11 and XC-12 stay "not this phase" where a phase's screens are not named.
+
+The rule that matters most: **no field is lost**. `phase5/fields.md` has one line per row of both field files and
+per field the editor has today that neither file names: where it lives in the rebuilt editor and how it was checked.
+Saving must write exactly what the old editor wrote: the parity package records, on the old editor, the model
+definition each runtime saves for a full set of inputs, and the same tests must pass on the rebuilt editor.
+
+The work is split into packages, as in phases 1 to 4. Each has its own branch `redesign/c-phase5-<name>` and worktree
+`work/c-p5-<name>`, writes its notes to `phase5/<name>.md` and is merged into `redesign/c-phase5` by the lead. The
+rules every package worker follows are `work/briefs/phase5-package-common.md` (outside the repository, next to the
+phase briefs). Workers run on Opus, at most three at a time, in the foreground.
+
+Three waves. The editor is one page (`Pages/ModelEditor.razor`, about 4,200 lines) for both screens, so the two
+screens are rebuilt one after the other, not side by side. Wave 1 builds what the rebuild stands on: the parity
+tests and the field list on the old editor, a demo model per runtime, and the owner's two answers (the history hook
+the editor will use, and the date format). Wave 2 rebuilds Model settings and, beside it, the editor's own parts
+(`Components/ModelEditor/*`). Wave 3 rebuilds Add model on what wave 2 left.
+
+| Package | Wave | Port | State | Owner of | Notes |
+|---|---|---|---|---|---|
+| Spine | 0 | — | done | this file, `tools/ui-check/*`, `wwwroot/c.css`, `Layout/*`, the shared parts of `Components/Ui/` (BUILD-PHASE0 section 2), `phase5/coverage.md`, `phase5/fields.md` (final form) | this file |
+| parity | 1 | 8092 | running | `tests/MirbadLLM.UnitTests/Web/ModelEditorSaveParityTests.cs` and its fixtures, the first form of `phase5/fields.md`, `data-testid`s added to fields of `Pages/ModelEditor.razor` and `Components/ModelEditor/*` that have none (attributes only, nothing else in those files) | `phase5/parity.md` |
+| demo | 1 | 8093 | running | `deploy/demo/*`, `deploy/Dockerfile` (demo stage only, if needed), `tools/ui-check/preview.sh` and `.ps1`, `tools/ui-check/README.md` (its demo part), `tests/.../Deploy/DeployArtifactsTests*.cs` (demo tests), the agent's fake runtime only if a runtime cannot be shown without it | `phase5/demo.md` |
+| answers | 1 | 8094 | running | `wwwroot/js/shell.js` (the history hook), a new shared part `Ui/LeaveGuard.razor` (or the name its notes give), `Pages/Scenarios.razor` and `.js` (its use of the hook), `Ui/UiFormat.cs` (the one date format), the date lines of `Pages/SavedRuns.razor`, `Pages/ModelBenchmark.razor`, `Pages/ModelTune.razor` and of any other page of phases 1 to 4 that prints a date in another format, their tests | `phase5/answers.md` |
+| settings | 2 | 8092 | waiting | `Pages/ModelEditor.razor` (the edit form: everything `!IsNew` draws, the save bar, the tabs, the failed callout, the Delete card, the loading state) and `.razor.css`, new partial files `Pages/ModelEditor.*.cs` and new field components under `Components/ModelEditor/` it creates, their tests | `phase5/settings.md` |
+| parts | 2 | 8093 | waiting | the existing `Components/ModelEditor/*` (`GpuPicker`, `LlamaCppSection`, `MlxSection`, `FieldHelp`, `GgufPicker`, `PlacementSection`, `RuntimePicker`, `UnplaceModelDialog`; `MoveModelDialog` and `RecipeTargetReport` only as Settings needs them, phase 2 gave them option C on the Overview), `ModelFieldHelp.cs`, `SettingChanges.cs` (one name per setting, changes.md B 20), their tests | `phase5/parts.md` |
+| new | 3 | 8092 | waiting | `Pages/ModelEditor.razor` (the Add model wizard: everything `IsNew` draws), `Pages/ModelEditor.*.cs` partials it creates, the links that open Add model from a node (MO-16: the Nodes menu and the result of approving a node, one link each), their tests | `phase5/new.md` |
+
+Shared files a package may touch, each change small and listed in its notes: `Ui/ObjectLinks.cs` (a new address,
+with a test), `Program.cs` (a service registration), `tools/ui-check/routes.json` (the lead moves routes).
+
+## 2. Routes
+
+Today's routes stay. Rebuilt in this phase and moved to `rebuilt` in `tools/ui-check/routes.json` by the lead when the
+package is merged: `/models/fake-coder/settings`, the settings of the demo's model of each runtime, the failed model's
+settings in `attention`, `/models/new`.
+
+## 3. Contracts between the packages
+
+BUILD-PHASE1 to BUILD-PHASE4 section 3 still hold (scope, rebuilt pages, hooks, the model header, the lifecycle and
+Apply dialogs, `ObjectLinks`, job and run addresses, demo states).
+
+1. **Field `data-testid`s (parity).** Every field of the editor has a `data-testid` (`field-<name>`, or the one it
+   has today). Settings, parts and new keep every one on the element that takes the value now. The parity tests drive
+   the fields only through them.
+2. **Save parity (parity).** `ModelEditorSaveParityTests`: per runtime (vLLM, llama.cpp, MLX, SGLang, NIM,
+   TensorFold, Basalt) an existing model is opened in Settings, every field of that runtime is given a new value,
+   Save is pressed, and the saved `ModelDefinition` is compared field by field with a fixture recorded on the old
+   editor; Add model the same for each runtime the wizard can create. How a test reaches a field (open a tab, a step,
+   a switch) sits in one helper per screen, so wave 2 and 3 change the helper, never a fixture.
+3. **Leaving with unsaved changes (answers).** One part both Scenarios and the editor mount: it asks the page's own
+   question for a link, a reload and Back or Forward (the history hook in `shell.js`). Its parameters and how a page
+   uses it: `phase5/answers.md` section 2.
+4. **Dates (answers).** One formatter for a date in a page (`UiFormat.ShortDate`, the full time in a tooltip where a
+   page shows it today). The editor uses it for any date it prints.
+5. **Demo models (demo).** `DEMO_STATES=runtimes`, alone or with the other states, adds a stopped model of each
+   runtime with a full set of settings, on a node that offers that runtime. Ids and addresses: `phase5/demo.md`.
+6. **The editor's parts (parts).** The components under `Components/ModelEditor/` keep their parameters; a package may
+   add parameters. Inside `CPage` they draw option C (switches for on/off, the help button on every field, a per-GPU
+   budget as an input on the GPU row, the runtime list that names the nodes that run each runtime); anywhere else as
+   today. `SettingChanges` names each setting as the form does (one name per setting).
+7. **Save, Apply, Restart, Delete, Move and Unplace** keep the product's calls and confirmations and never act on load.
+
+## 4. Decisions
+
+(filled in as the packages report)
+
+## 5. Checks of the whole phase
+
+(filled in by the lead)
+
+## 6. Coverage and findings
+
+The list is `phase5/coverage.md`; the field list is `phase5/fields.md`.
+
+## 7. Where the build differs from the design
+
+(filled in by the lead)
+
+## 8. What is left
+
+(filled in by the lead)
