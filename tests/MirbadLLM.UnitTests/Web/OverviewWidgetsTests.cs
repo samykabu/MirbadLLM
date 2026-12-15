@@ -1,7 +1,6 @@
 using Bunit;
 using Microsoft.AspNetCore.Components.Web;
 using MirbadLLM.Core;
-using MirbadLLM.Web;
 using MirbadLLM.Web.Components.Ui;
 using MirbadLLM.Web.Components.Widgets;
 
@@ -237,7 +236,7 @@ public sealed class OverviewWidgetsTests
         Assert.Equal("whole fleet · never scoped", cut.Find(".c-note").TextContent);
         string Part(string id, string part) => cut.Find($"[data-testid=fleet-{id}-{part}]").TextContent;
         string Tile(string id) => $"{Part(id, "value")}|{Part(id, "unit")}|{Part(id, "detail")}";
-        Assert.Equal($"1.84|M req|since {UiFormat.ShortDate(new DateTimeOffset(2026, 11, 3, 0, 0, 0, TimeSpan.Zero), now)}", Tile("requests")); // the one date format
+        Assert.Equal("1.84|M req|since 3 Nov", Tile("requests"));
         Assert.Equal("9.6|M|today", Tile("tokens-today"));
         Assert.Equal("1.5|%|of 133,823", Tile("failed"));
         Assert.Equal("2|days|since a crash", Tile("crash-free"));

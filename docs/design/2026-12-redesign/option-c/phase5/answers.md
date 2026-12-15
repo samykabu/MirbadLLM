@@ -22,10 +22,10 @@ Files changed:
 - `UiFormat.cs` (`ShortDate` takes the clock; `RunTime` is the tooltip); `Pages/SavedRuns.razor`,
   `Pages/ModelBenchmark.razor`, `Pages/ModelTune.razor`, `Pages/EvaluateSummary.razor`, `Pages/ModelOverview.razor`,
   `Ui/ModelCapabilityPanel.razor` (its own `When` is gone), `Ui/BenchmarkCompare.razor`, `Ui/EvidenceBoard.razor`,
-  `Ui/SuiteBaselineResults.razor`, `Widgets/FleetStatsPanel.razor`, `JobRecoveryWatch.cs` (job titles)
+  `Ui/SuiteBaselineResults.razor`, `JobRecoveryWatch.cs` (job titles)
 - tests: new `LeaveGuardTests.cs` (6), new `UiFormatDateTests.cs` (4), `ScenariosPageTests.cs` (one test rewritten, one
   new), and the expected text of `SavedRunsPageTests`, `ModelBenchmarkPageTests`, `ModelBenchmarkHistoryTests`,
-  `ModelTunePageTests`, `FleetStatusTests`, `OverviewWidgetsTests`, `ModelWorkspaceTests.Overview`
+  `ModelTunePageTests`, `FleetStatusTests`, `ModelWorkspaceTests.Overview`
 - new `tools/ui-check/leave.py` (a reusable browser check; the lead owns `tools/ui-check/*`, so it is a new file and
   no other file there changed)
 
@@ -128,7 +128,7 @@ or a toast has no element of its own and shows the short date only.
 
 | Page (route) | Dates now | Before |
 |---|---|---|
-| Overview `/` | Served tile "since 3 Nov 08:00" | "since 3 Nov" (UTC, no time) |
+| Overview `/` | Served tile: kept "since 3 Nov" (day only, UTC), see below | |
 | Model overview `/models/{id}/overview` | capability checked and next try, benchmark links (tooltip), tuning and failure sentences | own `When`: "9 Dec 21:40 UTC" |
 | Benchmark `/models/{id}/benchmark` | result lead, history rows, compare headers (tooltip); failed callout, publish and withdraw titles, aria-labels | `RunTime` "2026-12-09 21:40 UTC" |
 | Tune `/models/{id}/tune` | run note, live line, latest finished, history links (tooltip); callout, table labels | `RunTime` |
@@ -146,6 +146,10 @@ Left as they are, because they are not a date:
   21:40:05 UTC" (the log's clock), Run a suite "Checked 21:40" and "queued at 21:40", Scenarios "Revision 3 saved at
   14:22";
 - durations and clocks: "took 4m 12s", elapsed clocks, "Updated 5 s ago" stamps, the sign-in pause countdown.
+- The Overview's Served tile keeps "since 3 Nov": "since 15 Dec 05:11" does not fit the tile at 1366 (103 px of text in
+  92, `check.py` "clip"; 99 at 1920) and `StatTile`'s detail has no tooltip of its own. Both are the lead's (`c.css`
+  `.c-kpi .c-d` is `nowrap`, `Ui/StatTile`). The lead decides: let the detail wrap, or give StatTile a detail tooltip
+  and print the short date. Not changed here.
 - The Error page's "9 Dec 21:40 UTC": the same short format with the zone on purpose, because it is the master's UTC
   clock and the reader matches it against the log (which prints UTC). Left as it is.
 
@@ -170,7 +174,7 @@ touch `AlmanacSettings.razor` or the publish/withdraw parts; its dates already u
 | Row | State | How checked |
 |---|---|---|
 | BT-09 (`_src/findings/40-library.tsv:4`), changes.md 5.10: unsaved edits ask first, also on leaving the page; phase 4 rated Back and Forward not covered (phase4/coverage.md, BT-09 cell; phase4/scenarios.md 3.2) | met (Back and Forward now covered on Scenarios) | `LeaveGuardTests` (6), `ScenariosPageTests.BackOrForward_WithUnsavedEdits…` and `LeavingThePage_WithUnsavedEdits…`; `leave.py` on the demo (`library`): Back and Forward ask, Stay keeps the edit and the address, the yes goes, a clean Back goes at once, a link, "g m" and a reload get the browser's question; seen at 1366 dark (`answers-scenarios-back-1366.png`) |
-| XC-09 (`_src/findings/00-cross.tsv:9`), the date part, phases 1 to 5 | met for the rebuilt pages of phases 1 to 4 (3.3); the model editor's part is contract 4 (wave 2, 3) | `UiFormatDateTests` (this year, another year, local time, tooltip); page tests updated to the new text and tooltips (`SavedRunsPageTests.TheRunAddress…`, `ModelBenchmarkHistoryTests`, `ModelWorkspaceTests.Overview`, …); seen at 1366 dark on Saved runs, Benchmark and Tune (`answers-*-1366.png`) |
+| XC-09 (`_src/findings/00-cross.tsv:9`), the date part, phases 1 to 5 | partly: met on the rebuilt pages of phases 1 to 4 but the Overview's Served tile, which keeps "since 3 Nov" for lack of room (3.3, the lead's call); the model editor's part is contract 4 (wave 2, 3) | `UiFormatDateTests` (this year, another year, local time, tooltip); page tests updated to the new text and tooltips (`SavedRunsPageTests.TheRunAddress…`, `ModelBenchmarkHistoryTests`, `ModelWorkspaceTests.Overview`, …); seen at 1366 dark on Saved runs, Benchmark and Tune (`answers-*-1366.png`) |
 | `_src/cov/25-model-editor.tsv:96` (Model settings: the save bar with unsaved changes, MO-09), the leaving part | partly: the part exists; settings mounts it (wave 2) | section 2 |
 | XC-09 phase 4 "partly" in saved's words (dates were `RunTime`) | met | as XC-09 |
 
@@ -180,6 +184,8 @@ touch `AlmanacSettings.razor` or the publish/withdraw parts; its dates already u
   browser's own Back and Forward and dismisses the browser's questions; it changes nothing on the demo.
 - No `c.css` rule wanted. No `routes.json` change.
 - The model editor packages: section 2.
+- The Served tile of the Overview (3.3): a wrap rule for `.c-kpi .c-d` at desktop widths, or a detail tooltip in
+  `StatTile`, would let it print the short date; until then it keeps "since 3 Nov".
 - `ModelCapabilityPanel.When` is removed; a package that called it uses `UiFormat.ShortDate`.
 - `UiFormat.RunTime` stays: the tooltip, and the date of Backup and Releases until their phase.
 - Checks, screenshots and the last full test run: filled in below.
