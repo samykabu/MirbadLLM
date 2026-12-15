@@ -69,6 +69,7 @@ public sealed class ModelEditorSettingsTests : IDisposable
         Assert.Empty(cut.FindAll("[data-testid$=-changed]"));
         Assert.True(Shown(cut, "g-where"));
 
+        Assert.Equal("24", cut.Find("[data-testid=field-tag-input]").GetAttribute("maxlength")); // a tag's own limit (cov 266)
         cut.Find("[data-testid=field-memory-budget]").Change("40");
         AddTag(cut, "long-context");
 
@@ -188,6 +189,32 @@ public sealed class ModelEditorSettingsTests : IDisposable
         Assert.Empty(go.Invocations);
         cut.Find("[data-testid=settings-leave-confirm]").Click();
         cut.WaitForAssertion(() => Assert.Single(go.Invocations), Wait);
+    }
+
+    [Fact]
+    public async Task RegistryLogin_IsASelectOfTheSavedTokens_AndKeepsAnUnsavedName()
+    {
+        var ct = Xunit.TestContext.Current.CancellationToken;
+        var model = new ModelDefinition
+        {
+            Id = "sg", ServedName = "SG", ModelPath = "sg", Runtime = RuntimeKind.Sglang, ToolCallParser = null, ReasoningParser = null,
+            Container = new ContainerRuntimeSettings { Image = "nvcr.io/team/sglang:1", RegistryLogin = new ContainerRegistryLogin("nvcr.io", "$oauthtoken", "old-login") },
+        };
+        var registry = new FakeModelRegistry([model]);
+        using var tokens = new MirbadLLM.Orchestration.JsonTokenStore(
+            Options.Create(new MirbadLLMOptions { DataPath = _root }), new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider(), TimeProvider.System);
+        await tokens.AddAsync("ngc-team", "nvapi-secret-value", ct);
+        using var ctx = Context(registry);
+        ctx.Services.AddSingleton<ITokenStore>(tokens);
+        var cut = ctx.Render<ModelEditor>(p => p.Add(x => x.Id, "sg"));
+
+        var select = cut.WaitForElement("select[data-testid=field-registry-token]", Wait);
+        Assert.Equal(["No login", "ngc-team", "old-login (not saved)"], select.QuerySelectorAll("option").Select(o => o.TextContent.Trim()));
+        Assert.DoesNotContain("nvapi-secret-value", cut.Markup, StringComparison.Ordinal); // names only, never a value
+
+        select.Change("ngc-team");
+        cut.Find("form").Submit();
+        cut.WaitForAssertion(() => Assert.Equal("ngc-team", registry.GetAsync("sg", ct).GetAwaiter().GetResult()!.Container!.RegistryLogin!.TokenName), Wait);
     }
 
     [Theory]
