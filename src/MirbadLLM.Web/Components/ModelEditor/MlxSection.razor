@@ -339,7 +339,7 @@ else
                 <div class="c-field">
                     <FieldHelp Label="@SettingNames.ConcurrentRequests" For="mlx-parallel" Help="@MlxFieldHelp.Parallel" />
                     <input type="number" class="c-input c-input--num" id="mlx-parallel" data-testid="mlx-parallel" min="1" max="@MlxArgsBuilder.MaxParallel" inputmode="numeric"
-                           aria-describedby="mlx-parallel-hint" value="@Form.Parallel.ToString(CultureInfo.InvariantCulture)" @onchange="e => SetIntAsync(e, v => Form.Parallel = v)" />
+                           aria-describedby="mlx-parallel-hint" disabled="@(Form.KvBits.Length > 0)" value="@Form.Parallel.ToString(CultureInfo.InvariantCulture)" @onchange="e => SetIntAsync(e, v => Form.Parallel = v)" />
                     @if (Form.KvBits.Length > 0)
                     {
                         <span class="c-why-off" id="mlx-parallel-hint">Does not apply with a quantized KV cache: it serves one request at a time.</span>

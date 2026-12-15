@@ -48,7 +48,8 @@
     }
     else if (Node is not null)
     {
-        var offered = All.Where(k => OffersC(Node, k) || (k == Runtime && ClearedFrom is null)).ToList();
+        // D-26: only what the node reports, vLLM included; a runtime it does not run is never pressed.
+        var offered = All.Where(k => OffersC(Node, k)).ToList();
         var elsewhere = All.Where(k => !offered.Contains(k)).ToList();
         <div class="c-field">
             <FieldHelp Label="Runtime" For="placement-runtime" ShowLabel="false" Help="@ModelFieldHelp.Runtime" />
@@ -327,6 +328,12 @@ else
             _ => node.RuntimeKinds.Contains(kind),
         };
     }
+
+    /// <summary>
+    /// B 21: the runtime a node change clears (the chosen runtime when the new node does not run it), or null. The page
+    /// passes it to PlacementSection's ClearedRuntime so the runtime step says so and names the new node's runtimes.
+    /// </summary>
+    public static RuntimeKind? ClearedBy(PlacementNode node, RuntimeKind runtime) => OffersC(node, runtime) ? null : runtime;
 
     /// <summary>What a runtime loads, in a few words; with a node, llama.cpp and Basalt say how that node runs them.</summary>
     public static string Loads(RuntimeKind kind, PlacementNode? node) => kind switch

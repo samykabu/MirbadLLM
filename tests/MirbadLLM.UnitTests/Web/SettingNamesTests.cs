@@ -26,7 +26,7 @@ public sealed class SettingNamesTests
         {
             MaxModelLen = 32_768,
             MaxNumSeqs = 8,
-            KvCacheDtype = "fp8",
+            KvCacheDtype = "auto",
             MemoryBudgetGiB = 24,
             Speculative = new SpeculativeDecoding("mtp", 1),
         };
@@ -44,7 +44,7 @@ public sealed class SettingNamesTests
         foreach (var runtime in new[] { RuntimeKind.TensorFold, RuntimeKind.Basalt })
         {
             var before = Vllm with { Runtime = runtime };
-            var after = before with { MaxModelLen = 16_384, MaxNumSeqs = 4, KvCacheDtype = "fp8" };
+            var after = before with { MaxModelLen = 16_384, MaxNumSeqs = 4, KvCacheDtype = "auto" };
 
             var labels = SettingChanges.AllRestartNeeded(before, after).Select(c => c.Label).ToList();
 
