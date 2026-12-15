@@ -53,6 +53,8 @@ public sealed class ModelEditorTests : IDisposable
         string root = modelsRoot ?? (_tempDirs.Count > 0 ? _tempDirs[^1] : CreateEmptyModelsRoot());
 
         var ctx = new Bunit.BunitContext();
+        // Settings hooks its text fields once it is drawn (the leave question sees a typed change).
+        ctx.JSInterop.SetupModule("./Components/Pages/ModelEditor.razor.js").SetupVoid("commitOnInput").SetVoidResult();
         ctx.Services.AddSingleton<IModelRegistry>(registry);
         ctx.Services.AddSingleton<IModelRuntime>(runtime ?? new FakeModelRuntime());
         ctx.Services.AddSingleton<IMemoryProbe>(new FakeMemoryProbe(new MemorySnapshot(128, 64)));
@@ -261,9 +263,13 @@ public sealed class ModelEditorTests : IDisposable
 
         var cut = ctx.Render<ModelEditor>(parameters => parameters.Add(p => p.Id, model.Id));
 
+        // Option C: Delete is its own card on Server and lifecycle; Save is in the save bar, which shows only with a change.
         Assert.NotNull(cut.Find("[data-testid=danger-zone] [data-testid=delete-button]"));
-        Assert.Empty(cut.FindAll(".form-footer [data-testid=delete-button]"));
-        Assert.NotNull(cut.Find(".form-footer [data-testid=save-button]"));
+        Assert.Equal("g-server", cut.Find("[data-testid=delete-button]").Closest("[role=tabpanel]")!.Id);
+        Assert.Empty(cut.FindAll("[data-testid=settings-savebar]"));
+        cut.Find("[data-testid=field-served-name]").Change("Older");
+        Assert.NotNull(cut.Find("[data-testid=settings-savebar] [data-testid=save-button]"));
+        Assert.Empty(cut.FindAll("[data-testid=settings-savebar] [data-testid=delete-button]"));
         // Edit mode carries the model header with Settings as the current tab.
         Assert.Equal("page", cut.Find("[data-testid=model-tab-settings]").GetAttribute("aria-current"));
     }
@@ -307,6 +313,8 @@ public sealed class ModelEditorTests : IDisposable
         using var ctx = MakeContext(registry);
         ctx.JSInterop.Mode = JSRuntimeMode.Loose;
 
+        var toasts = new MirbadLLM.Web.Components.Ui.Toasts();
+        ctx.Services.AddSingleton(toasts);
         var cut = ctx.Render<ModelEditor>(parameters => parameters.Add(p => p.Id, model.Id));
         cut.Find("[data-testid=delete-button]").Click();
 
@@ -319,6 +327,10 @@ public sealed class ModelEditorTests : IDisposable
         cut.Find("[data-testid=confirm-delete]").Click();
 
         cut.WaitForAssertion(() => Assert.Null(registry.GetAsync(model.Id, Xunit.TestContext.Current.CancellationToken).GetAwaiter().GetResult()), Wait);
+
+        // After a delete the user is on Models, with a message that names the model (changes.md B 16).
+        Assert.EndsWith("/models", ctx.Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>().Uri, StringComparison.Ordinal);
+        Assert.Contains(toasts.Entries, e => e.Outcome.Text.Contains("Old deleted", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -343,10 +355,18 @@ public sealed class ModelEditorTests : IDisposable
         ctx.Services.AddSingleton<IModelRegistry>(registry);
         ctx.JSInterop.Mode = JSRuntimeMode.Loose;
         var cut = ctx.Render<ModelEditor>(parameters => parameters.Add(p => p.Id, model.Id));
-        cut.Find("[data-testid=delete-button]").Click();
+        cut.WaitForElement("[data-testid=delete-button]", Wait).Click();
         cut.Find("[data-testid=confirm-delete]").Click();
 
-        cut.WaitForAssertion(() => Assert.Contains("held-model", cut.Find("[data-testid=save-error]").TextContent, StringComparison.Ordinal), Wait);
+        // The refusal is printed in the Delete card, with who holds the model and what to do (D-10), not in the save bar.
+        cut.WaitForAssertion(() =>
+        {
+            string refusal = cut.Find("[data-testid=danger-zone] [data-testid=delete-refusal]").TextContent;
+            Assert.Contains("held-model", refusal, StringComparison.Ordinal);
+            Assert.Contains("benchmark", refusal, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("once that has finished", refusal, StringComparison.Ordinal);
+        }, Wait);
+        Assert.Empty(cut.FindAll("[data-testid=save-error]"));
         Assert.NotNull(await registry.GetAsync(model.Id, ct));
     }
 
@@ -394,7 +414,7 @@ public sealed class ModelEditorTests : IDisposable
 
         var cut = ctx.Render<ModelEditor>(parameters => parameters.Add(p => p.Id, model.Id));
 
-        Assert.NotEmpty(cut.FindAll(".budget-check--ok"));
+        Assert.NotEmpty(cut.FindAll("[data-testid=memory-budget-fits]"));
     }
 
     [Fact]
@@ -647,10 +667,10 @@ public sealed class ModelEditorTests : IDisposable
         using var ctx = MakeContext(registry);
         var cut = ctx.Render<ModelEditor>(parameters => parameters.Add(p => p.Id, model.Id));
 
-        // Suggested (default parsers) but not applied on an existing model.
+        // Suggested (default parsers) but not applied on an existing model. Settings draws each tag as a switch.
         Assert.Contains("suggested", cut.Find("[data-testid=tag-toggle-chat]").TextContent, StringComparison.Ordinal);
-        Assert.Equal("false", cut.Find("[data-testid=tag-toggle-chat]").GetAttribute("aria-pressed"));
-        Assert.Equal("true", cut.Find("[data-testid=tag-toggle-vision]").GetAttribute("aria-pressed"));
+        Assert.Equal("false", cut.Find("[data-testid=tag-toggle-chat]").GetAttribute("aria-checked"));
+        Assert.Equal("true", cut.Find("[data-testid=tag-toggle-vision]").GetAttribute("aria-checked"));
 
         cut.Find("[data-testid=tag-toggle-vision]").Click();
         cut.Find("[data-testid=tag-toggle-code]").Click();

@@ -272,6 +272,22 @@ public static class ModelFieldHelp
         Why: "A node that runs only approved digests refuses an image without one. Changing it needs a restart.",
         Example: "sha256:4f0c… as printed by docker buildx imagetools inspect.");
 
+    /// <summary>The image of a container runtime (SGLang, NIM, TensorFold, Basalt); <see cref="Image"/> is vLLM's.</summary>
+    public static readonly FieldHelpText ContainerImage = new(
+        What: "The container image the runtime runs in, with its tag.",
+        Why: "MirbadLLM owns the model path, served name, host and port; the image decides the runtime's version.",
+        Example: "lmsysorg/sglang with a pinned tag rather than latest.");
+
+    public static readonly FieldHelpText ContainerImageDigest = new(
+        What: "The sha256 digest the image must match.",
+        Why: "A node that only runs approved images refuses an image without a digest it knows.",
+        Example: "sha256:… copied from the registry page of that tag.");
+
+    public static readonly FieldHelpText ContainerExtraArgs = new(
+        What: "More flags for the server, one flag and its value per line.",
+        Why: "They are appended last, after the flags MirbadLLM sets.",
+        Example: "--mem-fraction-static 0.8");
+
     public static readonly FieldHelpText ExtraArgs = new(
         What: "Raw arguments appended after the ones MirbadLLM builds, one per line.",
         Why: "For options that have no field. A flag that has a field is moved into it on save, in any spelling, because a raw " +

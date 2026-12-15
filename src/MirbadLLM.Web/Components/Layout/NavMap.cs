@@ -281,14 +281,17 @@ public static class NavMap
         var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var type in assembly.GetTypes())
         {
-            if (type.GetCustomAttribute<RebuiltPageAttribute>() is null)
+            if (type.GetCustomAttribute<RebuiltPageAttribute>() is not { } mark)
             {
                 continue;
             }
 
             foreach (var route in type.GetCustomAttributes<RouteAttribute>())
             {
-                set.Add(route.Template);
+                if (mark.Templates.Count == 0 || mark.Templates.Contains(route.Template, StringComparer.OrdinalIgnoreCase))
+                {
+                    set.Add(route.Template);
+                }
             }
         }
 
