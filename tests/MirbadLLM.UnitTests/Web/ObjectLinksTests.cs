@@ -42,6 +42,9 @@ public sealed class ObjectLinksTests
         Assert.Equal("benchmark-history/qwen?run=20261209-221000", ObjectLinks.Run("qwen", "20261209-221000"));
         // The GPU check's Services link opens the busy node (changes.md 4.3, review D-02).
         Assert.Equal("services?node=node-b", ObjectLinks.NodeServices("node-b"));
+        // Add model opened from a node has that node chosen (changes.md new 14, review MO-16).
+        Assert.Equal("models/new?node=node-b", ObjectLinks.AddModelOn("node-b"));
+        Assert.Equal("models/new?node=a%20b", ObjectLinks.AddModelOn("a b"));
         // The Results library, whole or filtered to one model (owner decision of phase 4, NAV-01).
         Assert.Equal("benchmarks", ObjectLinks.ResultsLibrary());
         Assert.Equal("benchmarks?model=qwen", ObjectLinks.ResultsLibrary("qwen"));
