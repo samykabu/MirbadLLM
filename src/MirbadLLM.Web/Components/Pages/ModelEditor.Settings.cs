@@ -529,6 +529,26 @@ public partial class ModelEditor
         }
     }
 
+    /// <summary>Once the form is drawn: text fields commit as they are typed, so the leave question sees the change.</summary>
+    private async Task CommitOnInputAsync()
+    {
+        _commitOnInput = true;
+        try
+        {
+            _settingsModule ??= await JS.InvokeAsync<IJSObjectReference>("import", "./Components/Pages/ModelEditor.razor.js");
+            if (_settingsModule is not null)
+            {
+                await _settingsModule.InvokeVoidAsync("commitOnInput");
+            }
+        }
+        catch (Exception ex) when (ex is JSException or InvalidOperationException or TaskCanceledException or JSDisconnectedException)
+        {
+            // Without it a text field commits when it loses the focus, as it did before.
+        }
+    }
+
+    private bool _commitOnInput;
+
     private async Task FocusPendingFieldAsync()
     {
         if (_focusField is not { Length: > 0 } field)

@@ -1926,6 +1926,11 @@ else
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (!IsNew && _loaded && _original is not null && !_commitOnInput)
+        {
+            await CommitOnInputAsync();
+        }
+
         if (_focusField is not null)
         {
             await FocusPendingFieldAsync();
