@@ -249,6 +249,8 @@ the states together enroll more nodes than the default, and that both master sta
 - `check.py --only models/fake-vision/settings,models/fake-vllm/settings --no-others` in both: the pages render; one
   problem each, "wide" at 400 px (405 and 442 px: the Runtime field's hint "demo-dgx also runs llama.cpp, ..." and a
   stamp). That is the model settings page, not the demo; left for the packages that rebuild it.
+- `dotnet build tests/MirbadLLM.UnitTests`: 0 warnings, 0 errors. `dotnet test tests/MirbadLLM.UnitTests`: 6,729 tests,
+  6,716 passed, 13 skipped, 0 failed.
 - Not run here: the calm demo in a container (the line adds nothing there, checked in bash and by the test), `contrast.py`
   and `keys.py` (no page changed).
 
