@@ -103,7 +103,7 @@
                     }
                     <ActionButton Small="true" OnClick="OnRead" TestId="gguf-read-button">Read header</ActionButton>
                 </div>
-                <span class="c-hint">Relative to the folder. The header gives the layers, the trained context and the pooling.</span>
+                <span class="c-hint">Relative to the folder. Read header fills the layers, the trained context and the pooling.</span>
             </div>
 
             <div aria-live="polite">
@@ -113,17 +113,15 @@
                 }
                 @if (Summary is { } cs)
                 {
-                    <dl class="c-kv c-kv--2" data-testid="gguf-summary">
-                        <dt>File</dt><dd class="c-mono" data-testid="gguf-summary-file">@cs.File@(cs.SplitCount > 1 ? $" (+{cs.SplitCount - 1} parts)" : "")</dd>
-                        <dt>Architecture</dt><dd data-testid="gguf-summary-arch">@cs.Architecture</dd>
-                        <dt>Type</dt><dd>@(cs.FileType ?? UiFormat.Missing)</dd>
-                        <dt>Size</dt><dd class="c-num">@UiFormat.Bytes(cs.FileBytes)</dd>
-                        <dt>Layers</dt><dd class="c-num" data-testid="gguf-summary-layers">@cs.BlockCount.ToString(CultureInfo.InvariantCulture)</dd>
-                        <dt>Trained context</dt><dd class="c-num" data-testid="gguf-summary-context">@(cs.ContextLength is { } ctx ? ctx.ToString("N0", CultureInfo.InvariantCulture) + " tokens" : UiFormat.Missing)</dd>
-                        <dt>Pooling</dt><dd data-testid="gguf-summary-pooling">@(cs.PoolingType ?? "none (chat model)")</dd>
-                        <dt>Attention</dt><dd>@(cs.CausalAttention == false ? "non-causal" : "causal")</dd>
-                        <dt>Chat template</dt><dd>@(cs.HasChatTemplate ? "in the file" : "none in the file")</dd>
-                    </dl>
+                    @* One line of the header, as the design writes it; every value keeps its testid. *@
+                    <p class="c-hint" data-testid="gguf-summary">
+                        Header of <span class="c-mono" data-testid="gguf-summary-file">@cs.File@(cs.SplitCount > 1 ? $" (+{cs.SplitCount - 1} parts)" : "")</span>:
+                        <span data-testid="gguf-summary-arch">@cs.Architecture</span> · @(cs.FileType ?? UiFormat.Missing) · <span class="c-num">@UiFormat.Bytes(cs.FileBytes)</span>
+                        · <span class="c-num" data-testid="gguf-summary-layers">@cs.BlockCount.ToString(CultureInfo.InvariantCulture)</span> layers
+                        · trained on <span class="c-num" data-testid="gguf-summary-context">@(cs.ContextLength is { } ctx ? ctx.ToString("N0", CultureInfo.InvariantCulture) + " tokens" : UiFormat.Missing)</span>
+                        · pooling <span data-testid="gguf-summary-pooling">@(cs.PoolingType ?? "none (chat model)")</span>
+                        · @(cs.CausalAttention == false ? "non-causal" : "causal") attention · chat template @(cs.HasChatTemplate ? "in the file" : "not in the file").
+                    </p>
                     @if (Estimate is { } cestimate)
                     {
                         <div data-testid="gguf-fit">@FitLinesC(cestimate.BudgetGiB, atLeast: false)</div>

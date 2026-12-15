@@ -728,9 +728,9 @@ else
                         @(VersionHint ?? "A version marked not verified no longer matches its install manifest: the model will not start with it until it is repaired.")
                     </span>
                 </div>
-                <div class="c-field">
+                <div class="c-field c-wide">
                     <FieldHelp Label="Extra args" For="field-llama-extra-args" Help="@LlamaCppFieldHelp.ExtraArgs" />
-                    <textarea class="c-input c-mono" id="field-llama-extra-args" data-testid="field-llama-extra-args" rows="4" spellcheck="false"
+                    <textarea class="c-input c-mono" id="field-llama-extra-args" data-testid="field-llama-extra-args" rows="3" spellcheck="false"
                               aria-describedby="@(Refused.Count > 0 ? "field-llama-extra-args-hint field-llama-extra-args-error" : "field-llama-extra-args-hint")"
                               aria-invalid="@(Refused.Count > 0 ? "true" : null)" @bind="Form.ExtraArgsText" @bind:event="oninput" @bind:after="ChangedAsync"></textarea>
                     @if (Refused.Count > 0)
@@ -739,7 +739,8 @@ else
                     }
                     <span class="c-hint" id="field-llama-extra-args-hint">One flag per line, appended last, each line split at spaces.</span>
                 </div>
-                <div class="c-field" data-testid="llama-extra-args-hint">
+                @* Wide: one line per group of flags, so the card stays short (the design's half column wraps every line). *@
+                <div class="c-field c-wide" data-testid="llama-extra-args-hint">
                     <span class="c-lbl">A save refuses</span>
                     @foreach (var (flags, reason) in LlamaCppEditing.RefusedHint)
                     {

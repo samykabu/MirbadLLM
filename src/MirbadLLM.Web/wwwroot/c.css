@@ -103,6 +103,8 @@ textarea.c-input { min-height: 68px; resize: vertical; }
 .c-input:focus { border-color: var(--ss-accent); outline: none; }
 .c-input[disabled], .c-input[readonly] { background: var(--ss-sunken); color: var(--ss-text-muted); }
 .c-input.c-is-invalid { border-color: var(--ss-failed); }
+/* Product addition, phase 5: a Blazor input the form refuses carries aria-invalid="true" (its class is "invalid", which c.css cannot name). */
+.c-input[aria-invalid="true"] { border-color: var(--ss-failed); }
 .c-input--num { text-align: right; font-family: var(--ss-font-mono); font-feature-settings: "tnum" 1; }
 .c-check { display: inline-flex; gap: 8px; align-items: flex-start; cursor: pointer; }
 .c-check input { margin-top: 3px; }
@@ -279,7 +281,8 @@ a.c-chip b { color: var(--ss-accent-text); }
 .c-fields .c-wide { grid-column: 1 / -1; }
 .c-fields .c-w2 { grid-column: span 2; }
 .c-field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.c-field > label, .c-field > .c-lbl { font-size: var(--ss-fs-100); font-weight: 500; color: var(--ss-text); display: flex; gap: 6px; align-items: center; min-height: 18px; white-space: nowrap; }
+/* Product addition, phase 5: a check box switch (label.c-switch) in a field is its control, not its label (:where keeps the weight). */
+.c-field > label:where(:not(.c-switch)), .c-field > .c-lbl { font-size: var(--ss-fs-100); font-weight: 500; color: var(--ss-text); display: flex; gap: 6px; align-items: center; min-height: 18px; white-space: nowrap; }
 .c-field > label small, .c-field > .c-lbl small { font-weight: 400; color: var(--ss-text-muted); overflow: hidden; text-overflow: ellipsis; }
 .c-field .c-hint { font-size: var(--ss-fs-100); color: var(--ss-text-muted); }
 .c-field .c-err { font-size: var(--ss-fs-100); color: var(--ss-failed); display: flex; gap: 4px; align-items: flex-start; }

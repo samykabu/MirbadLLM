@@ -3,6 +3,7 @@
 @page "/models/{Id}"
 @page "/models/{Id}/settings"
 @rendermode InteractiveServer
+@attribute [RebuiltPage("/models/{Id}/settings", "/models/{Id}")]
 @implements IAsyncDisposable
 @using System.Globalization
 @using MirbadLLM.Orchestration
@@ -20,6 +21,174 @@
 
 <PageTitle>@(IsNew ? "Add model" : $"{_model.ServedName} · Settings") · MirbadLLM</PageTitle>
 
+@if (!IsNew)
+{
+@* Model settings (option C, design "model-settings"; changes.md 3, coverage 25, findings MO-08 to MO-14, D-10). Three
+   groups as tabs (Where and what, How it runs, Server and lifecycle), a tab opens from its hash (#g-run); each tab
+   label counts its changed fields and marks an error. The save bar shows only with changes, a refusal or a saved
+   line. Add model (/models/new) keeps the old markup below until wave 3. Layout rules: ModelEditor.razor.css ".c-ms". *@
+<CPage TestId="model-settings">
+<div class="c-ms">
+@if (_notFound)
+{
+    <PageHeader Title="Model settings" />
+    <GridRow Fill="true">
+        <Card Span="12" Label="Model not found">
+            <EmptyState Title="@($"No model called \"{Id}\"")" Icon="search" TestId="editor-not-found">
+                <ChildContent>It may have been deleted. Pick a model from the list, or add it again.</ChildContent>
+                <Actions>
+                    <ActionButton Kind="ButtonKind.Primary" Href="models">Go to Models</ActionButton>
+                    <ActionButton Icon="plus" Href="models/new">Add model</ActionButton>
+                </Actions>
+            </EmptyState>
+        </Card>
+    </GridRow>
+}
+else if (!_loaded)
+{
+    <PageHeader Title="@(Id ?? "")" />
+    <GridRow Fill="true">
+        <Card Span="12" Label="Settings, loading" Busy="true" Note="Reading the model's settings…" TestId="settings-loading">
+            <Region Status="RegionStatus.Loading" LoadingLabel="Reading the model's settings…" />
+        </Card>
+    </GridRow>
+}
+else
+{
+    _changes = ComputeChanges();
+    <ModelHeader ModelId="@(Id ?? "")" Current="settings" StatusChanged="OnHeaderStatusAsync" />
+    <LeaveGuard @ref="_guard" Dirty="SettingsDirty" OnAsk="AskToLeave" />
+
+    @if (ShowFailure)
+    {
+        <Callout Tone="Tone.Failed" Title="@FailureTitle" Announce="true" TestId="settings-failed">
+            <ChildContent>@FailureSettings</ChildContent>
+            <Actions>
+                <ActionButton Small="true" Href="@ObjectLinks.Model(Id!)" TestId="settings-failed-fixes">See what failed and the fixes</ActionButton>
+                <ActionButton Small="true" Icon="logs" Href="@ObjectLinks.ModelLogs(Id!)" TestId="settings-failed-log">Log</ActionButton>
+            </Actions>
+        </Callout>
+    }
+
+    <EditForm @ref="_form" Model="_model" OnValidSubmit="SaveAsync" OnInvalidSubmit="OnInvalidSubmitAsync" data-testid="model-form" class="c-ms-form">
+        <DataAnnotationsValidator />
+        <Card Span="12" Label="Setting groups" Flush="true" TestId="settings-groups">
+            <div class="c-ms-bar">
+                <div class="c-tabs" role="tablist" aria-label="Setting groups" data-roving-tabs data-testid="settings-tabs">
+                    @foreach (string tab in Tabs)
+                    {
+                        bool selected = _tab == tab;
+                        int changed = ChangedOn(tab);
+                        bool error = ErrorOn(tab);
+                        <button type="button" role="tab" id="@($"tab-{tab}")" aria-selected="@(selected ? "true" : "false")" aria-controls="@tab"
+                                tabindex="@(selected ? "0" : "-1")" data-testid="@($"settings-tab-{tab}")" @onclick="() => SelectTab(tab)">
+                            @TabName(tab)
+                            @if (changed > 0)
+                            {
+                                <span class="c-sr">, </span><span class="c-count c-warn" data-testid="@($"settings-tab-{tab}-changed")">@changed changed</span>
+                            }
+                            @if (error)
+                            {
+                                <span class="c-sr">, </span><span class="c-count c-bad" data-testid="@($"settings-tab-{tab}-error")">@Count(SettingsErrors().Count(e => e.Tab == tab), "error")</span>
+                            }
+                        </button>
+                    }
+                </div>
+                <span class="c-stamp" data-testid="editor-lede">@BarText</span>
+            </div>
+        </Card>
+
+        <div class="c-tabpane c-ms-pane" role="tabpanel" id="@TabWhere" aria-labelledby="tab-g-where" hidden="@(_tab != TabWhere)" data-settings-tab="@TabWhere">
+            <GridRow Fill="true">
+                @SettingsPlacementCard
+                <GridCol Span="4">@SettingsIdentityCard</GridCol>
+                <GridCol Span="4">@SettingsSourceCard</GridCol>
+            </GridRow>
+        </div>
+
+        <div class="c-tabpane c-ms-pane" role="tabpanel" id="@TabRun" aria-labelledby="tab-g-run" hidden="@(_tab != TabRun)" data-settings-tab="@TabRun">
+            <GridRow Fill="true">
+                @if (IsLlamaCpp)
+                {
+                    @LlamaPart(EditorCard.Memory)
+                    @LlamaPart(EditorCard.Tuning)
+                    @LlamaPart(EditorCard.Estimate)
+                }
+                else if (IsMlx)
+                {
+                    @MlxPart(EditorCard.Memory)
+                    @MlxPart(EditorCard.Tuning)
+                    @MlxPart(EditorCard.Estimate)
+                }
+                else if (IsSharedContainer)
+                {
+                    <GridCol Span="4">@SettingsMemoryCard</GridCol>
+                    <GridCol Span="@(_runtime is RuntimeKind.Sglang or RuntimeKind.TensorFold ? 4 : 8)">@SettingsEnvironmentCard</GridCol>
+                    @if (_runtime is RuntimeKind.Sglang or RuntimeKind.TensorFold)
+                    {
+                        <GridCol Span="4">@SettingsSpeculativeCard</GridCol>
+                    }
+                }
+                else
+                {
+                    <GridCol Span="4">@SettingsMemoryCard</GridCol>
+                    <GridCol Span="4">
+                        @SettingsParsersCard
+                        @SettingsPerformanceCard
+                    </GridCol>
+                    <GridCol Span="4">@SettingsSpeculativeCard</GridCol>
+                }
+            </GridRow>
+        </div>
+
+        <div class="c-tabpane c-ms-pane" role="tabpanel" id="@TabServer" aria-labelledby="tab-g-server" hidden="@(_tab != TabServer)" data-settings-tab="@TabServer">
+            <GridRow Fill="true">
+                @if (IsLlamaCpp)
+                {
+                    @LlamaPart(EditorCard.Server)
+                }
+                else if (IsMlx)
+                {
+                    @MlxPart(EditorCard.Server)
+                }
+                else
+                {
+                    <GridCol Span="6">@SettingsServerCard</GridCol>
+                }
+                <GridCol Span="3">@SettingsStartStopCard</GridCol>
+                <GridCol Span="3">@SettingsDeleteCard</GridCol>
+            </GridRow>
+        </div>
+
+        @SettingsSaveBar
+    </EditForm>
+
+    <ApplyChangesDialog @ref="_apply" OnFinished="AfterApplyAsync" />
+    @if (_multiNode && _original is not null)
+    {
+        <MoveModelDialog @ref="_moveDialog" Model="_original" Nodes="_nodes" Running="IsRunning" OnChanged="AfterMoveChangedAsync" />
+        <UnplaceModelDialog @ref="_unplace" Model="_original" Running="IsRunning" OnUnplaced="AfterMoveChangedAsync" />
+    }
+
+    <ConfirmDialog @bind-Open="_deleteOpen" Title="@($"Delete {_model.ServedName}?")" ConfirmLabel="Delete model" Destructive="true" DangerFill="true"
+                   OnConfirm="DeleteAsync" TestId="delete-dialog" ConfirmTestId="confirm-delete">
+        <p>
+            This removes @_model.ServedName from MirbadLLM and queues the cleanup of its checkpoint folders, including <code>/models/@_model.ModelPath</code>, and of its container image.
+            Files and images another model uses are kept.
+        </p>
+    </ConfirmDialog>
+
+    <ConfirmDialog @bind-Open="_leaveOpen" TestId="settings-leave" ConfirmTestId="settings-leave-confirm" Destructive="true" DangerFill="true"
+                   Title="@($"Leave {_model.ServedName} with {Count(_changes.Count, "unsaved change")}?")"
+                   CancelLabel="Stay and keep editing" ConfirmLabel="Discard and leave" Action="LeaveSettingsAsync" OnCancel="() => _guard?.Stay()">
+        <p>Not saved: @Names([.. _changes.Select(c => c.Change.Label).Distinct()]). Leaving drops these changes; the model keeps its saved settings.</p>
+    </ConfirmDialog>
+}
+</div>
+</CPage>
+}
+else
+{
 @if (_notFound)
 {
     <PageHeader Title="Model settings" BackHref="models" BackLabel="Models" />
@@ -147,7 +316,7 @@ else
     <div class="form-sections@(IsNew ? " wizard" : null)">
         @if (_multiNode)
         {
-            RenderFragment placement = @<PlacementSection Nodes="_nodes" IsNew="IsNew" NodeId="@_nodeId" NodeIdChanged="OnNodeChangedAsync" NodeMissing="_nodeMissing"
+            RenderFragment placement = @<PlacementSection ClearedRuntime="_clearedRuntime" Nodes="_nodes" IsNew="IsNew" NodeId="@_nodeId" NodeIdChanged="OnNodeChangedAsync" NodeMissing="_nodeMissing"
                               GpuUuids="_gpus" GpuUuidsChanged="OnGpusChangedAsync" StoredGpus="_original?.Placement?.GpuUuids"
                               NodeFits="_nodeFits" Fit="_fit" KeepServing="_keepServing" KeepServingChanged="v => _keepServing = v"
                               Move="_move" MovesAvailable="@(_moves is not null)"
@@ -915,7 +1084,7 @@ else
                                 <div class="budget-check @(fit.Fits == false || roomButTooSmall ? "budget-check--over" : fit.Fits == true ? "budget-check--ok" : null)" data-testid="memory-budget-fit"
                                      data-fits="@(roomButTooSmall ? "too-small" : fit.Fits switch { true => "true", false => "false", _ => "unknown" })">
                                     <Icon Name="@(fit.Fits == true && !roomButTooSmall ? "check" : "warning")" />
-                                    <span>@(roomButTooSmall ? RoomButTooSmallText(_nodeId) : fit.Message)</span>
+                                    <span>@(roomButTooSmall ? RoomButTooSmallText(_nodeId) : PlacementEditing.FitLine(fit) + (fit.Fits == false ? " You can still save it; starting asks you to confirm." : ""))</span>
                                 </div>
                             }
                             @if (ShowBudgetCheck)
@@ -1372,6 +1541,8 @@ else
     }
 }
 
+}
+
 @code {
     private enum SourceMode { Folder, Download }
 
@@ -1735,7 +1906,7 @@ else
     {
         if (!IsNew)
         {
-            return Task.CompletedTask;
+            return OnSettingsInvalidAsync();
         }
 
         bool identity = Invalid(form, () => _model.Id) is not null || Invalid(form, () => _model.ServedName) is not null
@@ -1747,6 +1918,16 @@ else
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (!IsNew && _loaded && _original is not null && !_commitOnInput)
+        {
+            await CommitOnInputAsync();
+        }
+
+        if (_focusField is not null)
+        {
+            await FocusPendingFieldAsync();
+        }
+
         if (_focusStep && _stepButtons.TryGetValue(CurrentStep, out var button))
         {
             _focusStep = false;
@@ -1935,6 +2116,42 @@ else
     private PeriodicTimer? _pollTimer;
     private Task? _pollLoop;
 
+    /// <summary>The form reads a stored model (on load, and Settings' Discard).</summary>
+    private void LoadForm(ModelDefinition stored)
+    {
+        _model.LoadFrom(stored);
+        if (stored.Runtime == RuntimeKind.LlamaCpp)
+        {
+            _runtime = RuntimeKind.LlamaCpp;
+            _llama = LlamaCppForm.From(stored.LlamaCpp ?? new LlamaCppSettings { ModelFile = "" }, stored.ModelPath);
+            _budgetTouched = true;
+        }
+        else if (stored.Runtime == RuntimeKind.Mlx)
+        {
+            _runtime = RuntimeKind.Mlx;
+            _mlx = MlxForm.From(stored.Mlx ?? new MlxSettings { ModelFolder = stored.ModelPath });
+            _budgetTouched = true;
+        }
+        else if (stored.Runtime is RuntimeKind.Sglang or RuntimeKind.Nim or RuntimeKind.TensorFold or RuntimeKind.Basalt)
+        {
+            _runtime = stored.Runtime;
+            _basaltFile = stored.Basalt?.ModelFile ?? "";
+            _basaltShortRead = stored.Basalt?.ShortRead;
+            _basaltVision = stored.Basalt?.Vision ?? "";
+            _model.Image = stored.Container?.Image ?? "";
+            _model.ImageDigest = stored.Container?.ImageDigest ?? "";
+            _model.ExtraArgsText = LlamaCppEditing.FormatExtraArgs(stored.Container?.ExtraArgs);
+            _model.ContainerEnvText = ContainerEditing.Format(stored.Container?.Env);
+            _model.ContainerSecretEnvText = ContainerEditing.Format(stored.Container?.SecretEnv);
+            _model.RegistryUsername = stored.Container?.RegistryLogin?.Username ?? "";
+            _model.RegistryTokenName = stored.Container?.RegistryLogin?.TokenName ?? "";
+            _budgetTouched = true;
+        }
+
+        _tags = [.. stored.Tags ?? []];
+        _tagsTouched = true;
+    }
+
     protected override async Task OnInitializedAsync()
     {
         // Resolved once (MN-132): the live refresh loop runs until DisposeAsync awaits it, and a lookup from a scope that is
@@ -1967,37 +2184,7 @@ else
                 return;
             }
 
-            _model.LoadFrom(existing);
-            if (existing.Runtime == RuntimeKind.LlamaCpp)
-            {
-                _runtime = RuntimeKind.LlamaCpp;
-                _llama = LlamaCppForm.From(existing.LlamaCpp ?? new LlamaCppSettings { ModelFile = "" }, existing.ModelPath);
-                _budgetTouched = true;
-            }
-            else if (existing.Runtime == RuntimeKind.Mlx)
-            {
-                _runtime = RuntimeKind.Mlx;
-                _mlx = MlxForm.From(existing.Mlx ?? new MlxSettings { ModelFolder = existing.ModelPath });
-                _budgetTouched = true;
-            }
-            else if (existing.Runtime is RuntimeKind.Sglang or RuntimeKind.Nim or RuntimeKind.TensorFold or RuntimeKind.Basalt)
-            {
-                _runtime = existing.Runtime;
-                _basaltFile = existing.Basalt?.ModelFile ?? "";
-                _basaltShortRead = existing.Basalt?.ShortRead;
-                _basaltVision = existing.Basalt?.Vision ?? "";
-                _model.Image = existing.Container?.Image ?? "";
-                _model.ImageDigest = existing.Container?.ImageDigest ?? "";
-                _model.ExtraArgsText = LlamaCppEditing.FormatExtraArgs(existing.Container?.ExtraArgs);
-                _model.ContainerEnvText = ContainerEditing.Format(existing.Container?.Env);
-                _model.ContainerSecretEnvText = ContainerEditing.Format(existing.Container?.SecretEnv);
-                _model.RegistryUsername = existing.Container?.RegistryLogin?.Username ?? "";
-                _model.RegistryTokenName = existing.Container?.RegistryLogin?.TokenName ?? "";
-                _budgetTouched = true;
-            }
-
-            _tags = [.. existing.Tags ?? []];
-            _tagsTouched = true;
+            LoadForm(existing);
             _original = existing;
             try
             {
@@ -2010,6 +2197,7 @@ else
 
             var status = await Runtime.GetStatusAsync(Id!);
             _runningState = status.State;
+            _status = status;
             _deleteDisabled = status.State is ModelState.Starting or ModelState.Ready or ModelState.Stopping;
 
             // A running model already holds its saved budget; a restart releases it first, so count it as free.
@@ -2053,6 +2241,13 @@ else
             await RefreshMoveAsync();
             StartLiveRefresh();
         }
+
+        if (!IsNew && _status is { } loadedStatus)
+        {
+            await LoadSettingsAsync(loadedStatus);
+        }
+
+        _loaded = true;
     }
 
     // --- Placement (design §12.2; MN-118) ---
@@ -2071,6 +2266,9 @@ else
     private string? _nodeId;
     private IReadOnlyList<string> _gpus = [];
     private bool _keepServing;
+
+    /// <summary>The runtime the last node change cleared (changes.md B 21), until a runtime is picked.</summary>
+    private RuntimeKind? _clearedRuntime;
     private bool _nodeMissing;
     private IReadOnlyDictionary<string, NodeFitResult?> _nodeFits = new Dictionary<string, NodeFitResult?>();
     private NodeFitResult? _fit;
@@ -2186,6 +2384,7 @@ else
     private async Task OnNodeChangedAsync(string? nodeId)
     {
         _nodeId = nodeId;
+        var cleared = SelectedNode is { } picked ? RuntimePicker.ClearedBy(picked, _runtime) : null;
         _gpus = [];
         _nodeMissing = false;
         _selectedFolder = "";
@@ -2219,6 +2418,7 @@ else
         }
 
         await RefreshFitAsync();
+        _clearedRuntime = cleared; // after the runtime reset above, which clears it
     }
 
     private async Task OnGpusChangedAsync(IReadOnlyList<string> gpus)
@@ -2608,6 +2808,7 @@ else
     private Task OnHeaderStatusAsync(ModelStatus status)
     {
         _runningState = status.State;
+        _status = status;
         _deleteDisabled = status.State is ModelState.Starting or ModelState.Ready or ModelState.Stopping;
         return Task.CompletedTask;
     }
@@ -2631,6 +2832,10 @@ else
     private string? QuantizationHint => _catalog.Quantizations.FirstOrDefault(o => OptionValue(o.Value) == (_model.Quantization ?? ""))?.Hint;
 
     private string? CudaGraphModeHint => _catalog.CudaGraphModes.FirstOrDefault(o => o.Value == (_model.CudaGraphMode ?? ""))?.Hint;
+
+    /// <summary>Settings' hint: the catalog's PIECEWISE line names one machine (B30), so Settings says it for any node.</summary>
+    private string? SettingsCudaGraphModeHint =>
+        _model.CudaGraphMode == "PIECEWISE" ? "MTP needs it: FULL crashed in cuBLAS when it was measured." : CudaGraphModeHint;
 
     private string? SpeculativeMethodHint => _catalog.SpeculativeMethods.FirstOrDefault(o => o.Value == _model.SpeculativeMethod)?.Hint;
 
@@ -3079,6 +3284,24 @@ else
 
     private async Task SaveAsync()
     {
+        _saveErrorTab = null;
+        _saveErrorAt = null;
+        _saveErrorField = null;
+        _savedText = null;
+        _savedWaits = false;
+        _lastSaved = _changes;
+        await SaveCoreAsync();
+        if (!IsNew && _saveError is { } refused && _saveErrorTab is null)
+        {
+            PointRefusal(refused);
+        }
+    }
+
+    /// <summary>The changes the last save wrote, for the saved line and the Apply dialog's outcome.</summary>
+    private IReadOnlyList<PendingChange> _lastSaved = [];
+
+    private async Task SaveCoreAsync()
+    {
         if (_appliedRecipe is { } recipe && (_runtime != recipe.Runtime || !RecipeFits(recipe)))
         { _saveError = "Select a target compatible with the imported recipe."; return; }
         _saveError = null;
@@ -3269,11 +3492,20 @@ else
         // restart is deferred, and let the operator apply it from the Dashboard once the job finishes.
         if (Services.GetService<IMaintenanceMode>()?.Active.FirstOrDefault(w => w.ModelId == definition.Id) is { } activeJob)
         {
-            string jobWord = string.Equals(activeJob.JobKind, "tuning", StringComparison.Ordinal) ? "tuning" : "a benchmark";
-            _saveNotice = $"Saved. The restart is blocked while {jobWord} runs; apply it from the Dashboard when the job finishes." +
+            bool tuning = string.Equals(activeJob.JobKind, "tuning", StringComparison.Ordinal);
+            int waiting = _lastSaved.Count(c => c.Restart);
+            _saveNotice = $"Saved {SavedAt()}. The restart waits: {(tuning ? "a tuning run" : "a benchmark")} is measuring {definition.Id}. " +
+                (waiting switch
+                {
+                    0 => "Nothing waits for a restart.",
+                    1 => "Apply the waiting setting from the header when the job ends.",
+                    _ => $"Apply the {waiting} waiting settings from the header when the job ends.",
+                }) +
                 (liftedNote is null ? "" : " " + liftedNote);
+            _savedHeld = tuning;
             _original = stored;
             ResetPlacementFrom(stored);
+            ResetBaseline();
             return;
         }
 
@@ -3281,7 +3513,15 @@ else
         bool running = _runningState is ModelState.Starting or ModelState.Ready;
         if (!running || _original is null || RestartNeeded(_original, definition).Count == 0 || _apply is null)
         {
-            Nav.NavigateTo("/");
+            // Settings stays open and says what applies now and what waits for a start (changes.md B 16).
+            _original = stored;
+            if (_multiNode)
+            {
+                ResetPlacementFrom(stored);
+            }
+
+            _savedText = SavedText(_lastSaved) + (liftedNote is null ? "" : " " + liftedNote);
+            ResetBaseline();
             return;
         }
 
@@ -3293,7 +3533,9 @@ else
             ResetPlacementFrom(stored);
         }
 
-        _saveNotice = liftedNote is null ? null : "Saved. " + liftedNote;
+        _savedText = SavedText(_lastSaved) + (liftedNote is null ? "" : " " + liftedNote);
+        _savedWaits = true;
+        ResetBaseline();
         await _apply.OpenAsync(definition, RestartNeeded(launched, definition), launched.MemoryBudgetGiB);
     }
 
@@ -3316,8 +3558,17 @@ else
 
     private Task AfterApplyAsync(bool restarted)
     {
-        _ = restarted;
-        Nav.NavigateTo("/");
+        if (IsNew)
+        {
+            Nav.NavigateTo("/");
+        }
+        else if (restarted)
+        {
+            // Settings stays open: the bar says the model restarts with what was saved.
+            _savedText = SavedText(_lastSaved, restarting: true);
+            _savedWaits = false;
+        }
+
         return Task.CompletedTask;
     }
 
@@ -3337,13 +3588,24 @@ else
         }
         catch (ModelBusyException ex)
         {
-            // A job, move or restore holds the model (design §6.7; composed by the W7 review MN-126): say so, don't crash.
-            _saveError = EditorRefusals.Delete(ex, Id).Text;
-            _saveErrorDetails = [];
+            // A job, move or restore holds the model (design §6.7; composed by the W7 review MN-126): said in the Delete
+            // card, with who holds it and what to do (D-10).
+            _deleteRefusal = ex.Holder is null
+                ? $"Not deleted: {Id} is in use. Stop the model, or wait for its job or move to end, then delete it."
+                : EditorRefusals.Delete(ex, Id).Text;
+            return;
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or KeyNotFoundException or HttpRequestException)
+        {
+            // XC-05: the cause in plain words, never the exception's text.
+            _deleteRefusal = $"Not deleted: {Id} could not be removed just now. Nothing was changed; try again, and open its log if it keeps failing.";
             return;
         }
 
-        Nav.NavigateTo("/");
+        // Models, with a message that names the model (changes.md B 16).
+        _leaving = true;
+        Services.GetService<Toasts>()?.Ok($"{_model.ServedName} deleted. The cleanup of its files is queued.");
+        Nav.NavigateTo("models");
     }
 
     public async ValueTask DisposeAsync()
@@ -3565,6 +3827,7 @@ else
 
     private async Task OnRuntimeChangedAsync(RuntimeKind kind)
     {
+        _clearedRuntime = null;
         bool wasNim = IsNim;
         _runtime = kind;
         if (IsBasalt)
@@ -3966,29 +4229,29 @@ else
         [RegularExpression("^[a-z0-9][a-z0-9-]{0,39}$", ErrorMessage = "Id must be lowercase letters/digits/hyphens, start with a letter or digit, max 40 characters.")]
         public string Id { get; set; } = "";
 
-        [Required]
+        [Required(ErrorMessage = "Give the model a served name: clients ask for the model by this name.")]
         public string ServedName { get; set; } = "";
         public string? DefaultReasoningEffort {get;set;}
         [MaxLength(120)] public string? AlmanacFamily { get; set; }
-        [Range(1, int.MaxValue)] public int? AdvertisedContext { get; set; }
+        [Range(1, int.MaxValue, ErrorMessage = "Advertised context is a number of tokens, 1 or more. Leave it blank to advertise the context per request.")] public int? AdvertisedContext { get; set; }
 
-        [Required]
+        [Required(ErrorMessage = "Give the model path: the folder or file of the weights on the node.")]
         public string ModelPath { get; set; } = "";
 
         public string? Quantization { get; set; }
 
-        [Required]
+        [Required(ErrorMessage = "Choose a KV cache type.")]
         public string KvCacheDtype { get; set; } = "fp8";
 
-        [Range(1, int.MaxValue)]
+        [Range(1, int.MaxValue, ErrorMessage = "Context per request is a number of tokens, 1 or more.")]
         public int MaxModelLen { get; set; } = 262_144;
 
-        [Range(1, int.MaxValue)]
+        [Range(1, int.MaxValue, ErrorMessage = "Concurrent requests is 1 or more.")]
         public int MaxNumSeqs { get; set; } = 16;
 
         public int? MaxNumBatchedTokens { get; set; }
 
-        [Range(0.1, 1000)]
+        [Range(0.1, 1000, ErrorMessage = "Memory budget is between 0.1 and 1000 GiB.")]
         public double MemoryBudgetGiB { get; set; } = 36;
 
         public string? ToolCallParser { get; set; } = "qwen3_coder";
@@ -4005,7 +4268,7 @@ else
         public bool SpeculativeEnabled { get; set; }
         public string SpeculativeMethod { get; set; } = "";
 
-        [Range(1, int.MaxValue)]
+        [Range(1, int.MaxValue, ErrorMessage = "Speculative tokens is 1 or more.")]
         public int SpeculativeNumTokens { get; set; } = 1;
 
         public string SpeculativeDraftModel { get; set; } = "";
@@ -4195,4 +4458,984 @@ else
         var patterns = (text ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         return patterns.Length == 0 ? null : patterns;
     }
+
+    // ================================================================ Model settings (option C, phase 5 wave 2)
+    // The cards of the Settings tabs. Memory and context, Parsers, Performance, Speculative decoding and Server and image
+    // are fragments so Add model's Memory and Tuning steps (wave 3) can place the same cards.
+
+    private string BarText => (IsLlamaCpp ? "llama-server arguments" : IsMlx ? "mlx_lm.server arguments" : IsNim ? "NIM container settings"
+        : IsBasalt ? "Basalt settings" : LlamaCppEditing.RuntimeName(_runtime) + " launch arguments")
+        + ": they apply at the next start. Save asks whether to restart now.";
+
+    private string? Bad<T>(System.Linq.Expressions.Expression<Func<T>> field) => _form?.EditContext is { } form ? Invalid(form, field) : null;
+
+    /// <summary>An on/off setting (changes.md 3, new 6; MO-14): a switch that says what On means.</summary>
+    private RenderFragment SettingsSwitch(string id, string testId, bool on, Action toggle, string text, string? describedBy = null) => __builder =>
+    {
+        <button type="button" class="c-switch" role="switch" id="@id" aria-checked="@(on ? "true" : "false")" aria-describedby="@describedBy"
+                data-testid="@testId" @onclick="toggle"><i></i>@text</button>
+    };
+
+    /// <summary>A card of the llama.cpp part (its own Card, with the design's span); AutoStart is the bare switch for Start and stop.</summary>
+    private RenderFragment LlamaPart(EditorCard part) => __builder =>
+    {
+        <LlamaCppSection Part="part" NodeId="@_nodeId" Form="_llama" OnChanged="OnLlamaChangedAsync" Summary="_gguf" Estimate="_estimate" EstimateError="@(_estimateError ?? _ggufError)"
+                         MemoryBudgetGiB="_model.MemoryBudgetGiB" MemoryBudgetGiBChanged="OnLlamaBudgetChangedAsync" Fit="@(_multiNode ? _fit : null)"
+                         Versions="LlamaVersions" AutoStart="_model.AutoStart" AutoStartChanged="v => _model.AutoStart = v" CpuOnly="CpuOnlyNode"
+                         Vulkan="@((SelectedNode ?? _singleNode)?.Vulkan == true)" />
+    };
+
+    /// <summary>A card of the MLX part (its own Card, with the design's span); AutoStart is the bare switch for Start and stop.</summary>
+    private RenderFragment MlxPart(EditorCard part) => __builder =>
+    {
+        <MlxSection Part="part" NodeId="@_nodeId" Form="_mlx" OnChanged="OnMlxChangedAsync" Inspection="MemoryInspection" Estimate="_mlxEstimate"
+                    MemoryBudgetGiB="_model.MemoryBudgetGiB" MemoryBudgetGiBChanged="OnLlamaBudgetChangedAsync" Fit="@(_multiNode ? _fit : null)"
+                    Versions="MlxVersions" AutoStart="_model.AutoStart" AutoStartChanged="v => _model.AutoStart = v" />
+    };
+
+    /// <summary>Where and what › Placement, on a fleet of several nodes and on a fleet of one (changes.md 3, new 10).</summary>
+    private RenderFragment SettingsPlacementCard => __builder =>
+    {
+        @if (_multiNode)
+        {
+            @* The part draws its own "Placement" card; the fit check sits next to Memory budget (ShowFit false). *@
+            <PlacementSection Span="4" ShowFit="false" ClearedRuntime="_clearedRuntime" Nodes="_nodes" IsNew="false" NodeId="@_nodeId" NodeIdChanged="OnNodeChangedAsync" NodeMissing="_nodeMissing"
+                                  GpuUuids="_gpus" GpuUuidsChanged="OnGpusChangedAsync" StoredGpus="_original?.Placement?.GpuUuids"
+                                  NodeFits="_nodeFits" Fit="_fit" KeepServing="_keepServing" KeepServingChanged="v => _keepServing = v"
+                                  Move="_move" MovesAvailable="@(_moves is not null)"
+                                  OnMove="() => OpenMoveAsync(progress: false)" OnUnplace="OpenUnplace" OnViewMove="() => OpenMoveAsync(progress: true)"
+                                  Runtime="_runtime" RuntimeChanged="OnRuntimeChangedAsync" GpuBudgets="_llama.GpuBudgets" GpuBudgetsChanged="OnGpuBudgetsChangedAsync"
+                                  MemoryBudgetGiB="_model.MemoryBudgetGiB" TensorSplit="@LlamaTensorSplit" BudgetTooSmall="BudgetTooSmall" />
+        }
+        else
+        {
+            <Card Span="4" Title="Placement" TestId="settings-placement">
+                <div class="c-fields" style="--n:1">
+                    <div class="c-field">
+                        <FieldHelp Label="Node" For="field-node-readonly" Help="@ModelFieldHelp.Node" ShowLabel="false" />
+                        <span class="c-mono" aria-labelledby="field-node-readonly-label" id="field-node-readonly" data-testid="field-node-readonly">@SingleNodeText</span>
+                        <span class="c-hint">The only node of this fleet. With a second node, Move and Unplace appear here.</span>
+                    </div>
+                    @if (RuntimePicker.Offers(_singleNode, _runtime))
+                    {
+                        <RuntimePicker Node="_singleNode" IsNew="false" Runtime="_runtime" RuntimeChanged="OnRuntimeChangedAsync" />
+                    }
+                    @if (_singleNode is { Discrete: true })
+                    {
+                        @SingleNodeGpus
+                    }
+                    else
+                    {
+                        <div class="c-field">
+                            <span class="c-lbl">GPUs</span>
+                            <span>All of @SingleNodeText: unified memory, no GPU to pick.</span>
+                        </div>
+                    }
+                </div>
+            </Card>
+        }
+    };
+
+    /// <summary>Where and what › Identity and tags.</summary>
+    private RenderFragment SettingsIdentityCard => __builder =>
+    {
+        <Card Span="0" Title="Identity and tags" TestId="settings-identity">
+            <div class="c-fields" style="--n:2">
+                <div class="c-field">
+                    <FieldHelp Label="Id" For="field-id" Help="@ModelFieldHelp.Id" />
+                    <InputText class="c-input c-mono" id="field-id" @bind-Value="_model.Id" disabled data-testid="field-id" />
+                </div>
+                <div class="c-field">
+                    <FieldHelp Label="Served name" For="field-served-name" Help="@ModelFieldHelp.ServedName" />
+                    <InputText class="c-input" id="field-served-name" @bind-Value="_model.ServedName" data-testid="field-served-name" autocomplete="off" spellcheck="false"
+                               aria-describedby="field-served-name-error" />
+                    <div class="c-err" id="field-served-name-error"><ValidationMessage For="() => _model.ServedName" /></div>
+                </div>
+                @if (ModelCapabilities.CanConfigureEffort(_runtime))
+                {
+                    <div class="c-field">
+                        <FieldHelp Label="Reasoning effort" For="field-reasoning-effort" Help="@ModelFieldHelp.ReasoningEffort" />
+                        <InputSelect class="c-input" id="field-reasoning-effort" data-testid="field-reasoning-effort" @bind-Value="_model.DefaultReasoningEffort">
+                            <option value="">Runtime default</option>
+                            @foreach (var level in ReasoningEffort.Levels)
+                            {
+                                <option value="@level">@level</option>
+                            }
+                        </InputSelect>
+                        @if (_original is not null && ModelCapabilities.Task(_original) is { State: QualificationState.Conflicting } qualification)
+                        {
+                            <span class="c-hint">@qualification.Reason</span>
+                        }
+                    </div>
+                }
+                <div class="c-field">
+                    <FieldHelp Label="Model family" For="field-almanac-family" Help="@ModelFieldHelp.AlmanacFamily" />
+                    <InputText class="c-input" id="field-almanac-family" data-testid="field-almanac-family" maxlength="120" @bind-Value="_model.AlmanacFamily" placeholder="Gemma 3 12B"
+                               aria-describedby="field-almanac-family-error" />
+                    <div class="c-err" id="field-almanac-family-error"><ValidationMessage For="() => _model.AlmanacFamily" /></div>
+                </div>
+                <div class="c-field">
+                    <FieldHelp Label="Advertised context" For="field-advertised-context" Help="@ModelFieldHelp.AdvertisedContext" />
+                    <InputNumber class="c-input c-input--num" id="field-advertised-context" data-testid="field-advertised-context" @bind-Value="_model.AdvertisedContext"
+                                 placeholder="Unknown" aria-describedby="field-advertised-context-error" />
+                    <div class="c-err" id="field-advertised-context-error"><ValidationMessage For="() => _model.AdvertisedContext" /></div>
+                </div>
+                <div class="c-field c-wide">
+                    <FieldHelp Label="Tags" For="field-tag-input" ShowLabel="false" Help="@ModelFieldHelp.Tags" />
+                    <div class="c-stack" role="group" aria-labelledby="field-tag-input-label" aria-describedby="tags-hint" data-testid="tag-editor">
+                        <div class="c-ms-tags">
+                            @foreach (var info in ModelTags.BuiltIn)
+                            {
+                                bool on = EffectiveTags.Contains(info.Id);
+                                bool suggested = SuggestedTags.Contains(info.Id);
+                                <button type="button" class="c-switch" role="switch" aria-checked="@(on ? "true" : "false")" title="@info.Description"
+                                        data-testid="@($"tag-toggle-{info.Id}")" @onclick="() => ToggleTag(info.Id)">
+                                    <i></i>@info.Label
+                                    @if (suggested)
+                                    {
+                                        <span class="c-hint">suggested</span>
+                                    }
+                                </button>
+                            }
+                        </div>
+                        @if (CustomTags.Count > 0)
+                        {
+                            <ul class="c-row c-row--wrap c-ms-list" aria-label="Custom tags" data-testid="tag-custom-list">
+                                @foreach (string tag in CustomTags)
+                                {
+                                    <li class="c-chip" data-testid="@($"tag-custom-{tag}")">
+                                        <b>@tag</b>
+                                        <ActionButton Small="true" Kind="ButtonKind.Ghost" Icon="close" IconOnly="true" Label="@($"Remove tag {tag}")"
+                                                      OnClick="() => RemoveTag(tag)" TestId="@($"tag-remove-{tag}")" />
+                                    </li>
+                                }
+                            </ul>
+                        }
+                        <div class="c-row">
+                            @* form="…" names no form, so Enter here adds the tag instead of submitting the editor. *@
+                            <input class="c-input c-mono" id="field-tag-input" form="tag-input-detached" data-testid="field-tag-input" aria-label="Add a custom tag"
+                                   placeholder="Your own, e.g. long-context" autocomplete="off" spellcheck="false" maxlength="@ModelTags.MaxLength"
+                                   aria-describedby="@Described("tags-hint", _tagError is null ? null : "tag-error")" aria-invalid="@(_tagError is null ? null : "true")"
+                                   @bind="_tagInput" @bind:event="oninput" @onkeydown="OnTagKeyDown" />
+                            <ActionButton Small="true" Icon="plus" OnClick="AddCustomTag" TestId="tag-add">Add tag</ActionButton>
+                            @if (UnappliedSuggestions.Count > 0)
+                            {
+                                <ActionButton Small="true" Kind="ButtonKind.Ghost" OnClick="AddSuggestedTags" TestId="tag-add-suggested">Add suggested (@UnappliedSuggestions.Count)</ActionButton>
+                            }
+                        </div>
+                        @if (_tagError is not null)
+                        {
+                            <div class="c-err" id="tag-error" role="alert" data-testid="tag-error">@_tagError</div>
+                        }
+                        <span class="c-hint" id="tags-hint" data-testid="tags-hint">
+                            <span class="c-mono">@EffectiveTags.Count</span> of <span class="c-mono">@ModelTags.MaxTags</span>, up to @ModelTags.MaxLength characters each. Changing tags never needs a restart.
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </Card>
+    };
+
+    /// <summary>Where and what › Source: the GGUF first on llama.cpp, the model path, the download source (changes.md 3, new 10).</summary>
+    private RenderFragment SettingsSourceCard => __builder =>
+    {
+        <Card Span="0" Title="Source" TestId="settings-source">
+            @if (IsNim)
+            {
+                <p class="c-why-off" data-testid="settings-source-nim">A NIM image downloads its own model, so this model has no checkpoint folder and no download source.</p>
+            }
+            else
+            {
+                <div class="c-fields" style="--n:2">
+                    @if (IsLlamaCpp)
+                    {
+                        <div class="c-field c-wide" data-testid="llamacpp-gguf">
+                            <GgufPicker Folder="@_model.ModelPath" Candidates="_ggufCandidates" File="@_llama.File" FileChanged="f => _llama.File = f"
+                                        OnRead="ReadGgufAsync" Summary="_gguf" Error="@_ggufError" Estimate="_estimate" Rooms="GgufRooms" />
+                        </div>
+                    }
+                    <div class="c-field c-wide">
+                        <FieldHelp Label="Model path" For="field-model-path" Help="@ModelFieldHelp.ModelPath" />
+                        <InputText class="c-input c-mono" id="field-model-path" @bind-Value="_model.ModelPath" data-testid="field-model-path" autocomplete="off" spellcheck="false"
+                                   aria-describedby="field-model-path-error" />
+                        <div class="c-err" id="field-model-path-error"><ValidationMessage For="() => _model.ModelPath" /></div>
+                    </div>
+                    @if (IsBasalt)
+                    {
+                        <div class="c-field c-wide">
+                            <FieldHelp Label="Pack filename" For="field-basalt-pack" Help="@ModelFieldHelp.BasaltPack" />
+                            <InputText class="c-input c-mono" id="field-basalt-pack" data-testid="field-basalt-pack" @bind-Value="_basaltFile" placeholder="model.basalt" />
+                        </div>
+                    }
+                    @if (string.IsNullOrWhiteSpace(_model.SourceRepoId) && _model.ExtraSources.Count == 0)
+                    {
+                        <div class="c-field c-wide">
+                            <div class="c-fitcheck c-warn" data-testid="no-source-hint"><Icon Name="warning" /><span>No download source: after a restore this model can't be downloaded again. Add the Hugging Face repo it came from.</span></div>
+                        </div>
+                    }
+                    <div class="c-field">
+                        <FieldHelp Label="Repo id" For="field-source-repo" Help="@ModelFieldHelp.SourceRepo" />
+                        <input class="c-input c-mono" id="field-source-repo" data-testid="field-source-repo" @bind="_model.SourceRepoId"
+                               placeholder="owner/name" autocomplete="off" spellcheck="false" aria-describedby="source-repo-hint" />
+                    </div>
+                    <div class="c-field">
+                        <FieldHelp Label="Revision" For="field-source-revision" Help="@ModelFieldHelp.SourceRevision" />
+                        <input class="c-input c-mono" id="field-source-revision" data-testid="field-source-revision" @bind="_model.SourceRevision"
+                               placeholder="Default branch" autocomplete="off" spellcheck="false" />
+                    </div>
+                    <div class="c-field c-wide">
+                        <FieldHelp Label="Allow patterns" For="field-source-patterns" Help="@ModelFieldHelp.SourceAllowPatterns" />
+                        <input class="c-input c-mono" id="field-source-patterns" data-testid="field-source-patterns" @bind="_model.SourcePatternsText"
+                               placeholder="Download defaults" autocomplete="off" spellcheck="false" />
+                        <span class="c-hint" id="source-repo-hint">Downloads into <code>/models/@(string.IsNullOrWhiteSpace(_model.ModelPath) ? "…" : _model.ModelPath)</code>, the model path.</span>
+                    </div>
+                    <div class="c-field c-wide">
+                        <FieldHelp Label="Extra checkpoints" For="add-extra-source" ShowLabel="false" Help="@ModelFieldHelp.ExtraSources" />
+                        @if (_model.ExtraSources.Count > 0)
+                        {
+                            <ul class="c-stack c-ms-list" aria-labelledby="add-extra-source-label" data-testid="extra-sources">
+                                @for (int i = 0; i < _model.ExtraSources.Count; i++)
+                                {
+                                    var row = _model.ExtraSources[i];
+                                    int n = i + 1;
+                                    <li class="c-ms-x4" data-testid="@($"extra-source-{n}")">
+                                        <input class="c-input c-mono" id="@($"extra-source-repo-{n}")" data-testid="@($"extra-source-repo-{n}")" @bind="row.RepoId"
+                                               aria-label="@($"Repo id of extra checkpoint {n}")" placeholder="owner/name" autocomplete="off" spellcheck="false" />
+                                        <input class="c-input c-mono" id="@($"extra-source-folder-{n}")" data-testid="@($"extra-source-folder-{n}")" @bind="row.Folder"
+                                               aria-label="@($"Folder of extra checkpoint {n}")" placeholder="Folder under /models" autocomplete="off" spellcheck="false" />
+                                        <ActionButton Small="true" Kind="ButtonKind.Ghost" Icon="trash" IconOnly="true" Label="@($"Remove extra checkpoint {n}")"
+                                                      OnClick="() => _model.ExtraSources.Remove(row)" TestId="@($"remove-extra-source-{n}")" />
+                                        <input class="c-input c-mono" id="@($"extra-source-revision-{n}")" data-testid="@($"extra-source-revision-{n}")" @bind="row.Revision"
+                                               aria-label="@($"Revision of extra checkpoint {n}")" placeholder="Default branch" autocomplete="off" spellcheck="false" />
+                                        <input class="c-input c-mono" id="@($"extra-source-patterns-{n}")" data-testid="@($"extra-source-patterns-{n}")" @bind="row.PatternsText"
+                                               aria-label="@($"Allow patterns of extra checkpoint {n}")" placeholder="Download defaults" autocomplete="off" spellcheck="false" />
+                                    </li>
+                                }
+                            </ul>
+                        }
+                        <div><ActionButton Small="true" Icon="plus" OnClick="() => _model.ExtraSources.Add(new SourceRow())" TestId="add-extra-source" id="add-extra-source">Add a checkpoint</ActionButton></div>
+                    </div>
+                </div>
+            }
+        </Card>
+    };
+
+    /// <summary>The fit check of the memory budget, next to the field (changes.md 3, new 10).</summary>
+    private RenderFragment SettingsFitCheck => __builder =>
+    {
+        if (_multiNode && _fit is not null)
+        {
+            @* The same verdict the llama.cpp and MLX memory cards draw (ModelEditor/FitCheck). *@
+            <FitCheck NodeId="@_nodeId" Fit="_fit" BudgetTooSmall="BudgetTooSmall" TestId="memory-budget-fit" />
+        }
+        else if (ShowBudgetCheck)
+        {
+            if (_model.MemoryBudgetGiB > FreeAfterReserve)
+            {
+                <div class="c-fitcheck c-bad" data-testid="memory-budget-warning">
+                    <Icon Name="warning" />
+                    <span>Won't fit right now: needs <span class="c-mono">@UiFormat.GiB(_model.MemoryBudgetGiB)</span>, <span class="c-mono">@UiFormat.GiB(Math.Max(0, FreeAfterReserve))</span> free after the <span class="c-mono">@UiFormat.GiB(_reserveGiB)</span> reserve. You can still save it; starting will ask you to confirm.</span>
+                </div>
+            }
+            else if (BudgetTooSmall)
+            {
+                <div class="c-fitcheck c-bad" data-testid="memory-budget-room-too-small"><Icon Name="warning" /><span>@RoomButTooSmallText(null)</span></div>
+            }
+            else
+            {
+                <div class="c-fitcheck c-ok" data-testid="memory-budget-fits">
+                    <Icon Name="check" />
+                    <span>Fits right now: <span class="c-mono">@UiFormat.GiB(FreeAfterReserve)</span> free after the <span class="c-mono">@UiFormat.GiB(_reserveGiB)</span> reserve (of <span class="c-mono">@UiFormat.GiB(_memory.TotalGiB)</span>).</span>
+                </div>
+            }
+        }
+    };
+
+    /// <summary>How it runs › Memory and context: vLLM, and the container runtimes (SGLang, NIM, TensorFold, Basalt).</summary>
+    private RenderFragment SettingsMemoryCard => __builder =>
+    {
+        <Card Span="0" Title="Memory and context" TestId="settings-memory">
+            <div class="c-fields" style="--n:2">
+                <div class="c-field c-wide">
+                    <FieldHelp Label="Memory budget" For="field-memory-budget" Help="@ModelFieldHelp.MemoryBudgetGiB" />
+                    <div class="c-unit">
+                        <InputNumber class="c-input c-input--num" id="field-memory-budget" @bind-Value="_model.MemoryBudgetGiB" @bind-Value:after="RefreshFitAsync" data-testid="field-memory-budget"
+                                     aria-describedby="field-memory-budget-error memory-budget-hint" />
+                        <span>GiB</span>
+                    </div>
+                    <div class="c-err" id="field-memory-budget-error"><ValidationMessage For="() => _model.MemoryBudgetGiB" /></div>
+                    <div class="c-stack" id="memory-budget-hint" data-testid="memory-budget-hint">
+                        @if (IsSharedContainer)
+                        {
+                            <span class="c-hint" data-testid="field-container-budget-hint">Checked before the model starts; the server sizes its own memory.@if (_runtime == RuntimeKind.Sglang) {<text> To limit it, set --mem-fraction-static in Extra args.</text>}</span>
+                        }
+                        else if (_suggestionFormula is not null)
+                        {
+                            <span class="c-hint">Suggested: <span class="c-mono">@_suggestionFormula</span></span>
+                        }
+                        @if (!IsSharedContainer && BudgetTooSmall && MemoryInspection is { } mi)
+                        {
+                            <div class="c-fitcheck c-bad" data-testid="memory-budget-too-small">
+                                <Icon Name="warning" />
+                                <span>Too small for this context: one <span class="c-mono">@_model.MaxModelLen.ToString("N0", CultureInfo.InvariantCulture)</span>-token request needs about <span class="c-mono">@UiFormat.GiB(Math.Ceiling(mi.MinimumBudgetGiB(_model.MaxModelLen)))</span> (<span class="c-mono">@mi.WeightsGiB.ToString("F1", CultureInfo.InvariantCulture)</span> weights + <span class="c-mono">@ModelFolderInspector.RuntimeOverheadGiB.ToString("F1", CultureInfo.InvariantCulture)</span> runtime + <span class="c-mono">@mi.KvGiB(_model.MaxModelLen).ToString("F1", CultureInfo.InvariantCulture)</span> KV cache GiB). vLLM will refuse to start. Raise the budget or lower Context per request.</span>
+                            </div>
+                        }
+                        @SettingsFitCheck
+                    </div>
+                </div>
+                @if (IsTensorFold)
+                {
+                    <div class="c-field">
+                        <FieldHelp Label="Context per request" For="field-tensorfold-context" Help="@ModelFieldHelp.TensorFoldContext" />
+                        <InputNumber class="c-input c-input--num" id="field-tensorfold-context" data-testid="field-tensorfold-context" @bind-Value="_model.MaxModelLen" aria-describedby="field-tensorfold-context-error" />
+                        <div class="c-err" id="field-tensorfold-context-error"><ValidationMessage For="() => _model.MaxModelLen" /></div>
+                    </div>
+                    <div class="c-field">
+                        <FieldHelp Label="Concurrent requests" For="field-tensorfold-slots" Help="@ModelFieldHelp.TensorFoldSlots" />
+                        <InputNumber class="c-input c-input--num" id="field-tensorfold-slots" data-testid="field-tensorfold-slots" @bind-Value="_model.MaxNumSeqs" aria-describedby="field-tensorfold-slots-error" />
+                        <div class="c-err" id="field-tensorfold-slots-error"><ValidationMessage For="() => _model.MaxNumSeqs" /></div>
+                    </div>
+                    <div class="c-field">
+                        <FieldHelp Label="KV cache type" For="field-tensorfold-kv" Help="@ModelFieldHelp.TensorFoldKv" />
+                        <InputSelect class="c-input" id="field-tensorfold-kv" data-testid="field-tensorfold-kv" @bind-Value="_model.KvCacheDtype">
+                            <option value="auto">FP8 (default)</option>
+                            <option value="fp8">FP8</option>
+                            <option value="bf16">BF16</option>
+                        </InputSelect>
+                    </div>
+                }
+                else if (IsBasalt)
+                {
+                    <div class="c-field">
+                        <FieldHelp Label="Context per request" For="field-basalt-context" Help="@ModelFieldHelp.ContextPerRequest" />
+                        <InputNumber class="c-input c-input--num" id="field-basalt-context" data-testid="field-basalt-context" @bind-Value="_model.MaxModelLen" aria-describedby="field-basalt-context-error" />
+                        <div class="c-err" id="field-basalt-context-error"><ValidationMessage For="() => _model.MaxModelLen" /></div>
+                    </div>
+                    <div class="c-field">
+                        <FieldHelp Label="Concurrent requests" For="field-basalt-slots" Help="@ModelFieldHelp.ConcurrentRequests" />
+                        <InputNumber class="c-input c-input--num" id="field-basalt-slots" data-testid="field-basalt-slots" @bind-Value="_model.MaxNumSeqs" aria-describedby="field-basalt-slots-error" />
+                        <div class="c-err" id="field-basalt-slots-error"><ValidationMessage For="() => _model.MaxNumSeqs" /></div>
+                    </div>
+                    <div class="c-field">
+                        <FieldHelp Label="KV cache type" For="field-basalt-kv" Help="@ModelFieldHelp.BasaltKv" />
+                        <InputText class="c-input c-mono" id="field-basalt-kv" data-testid="field-basalt-kv" @bind-Value="_model.KvCacheDtype" placeholder="auto" aria-describedby="field-basalt-kv-error" />
+                        <div class="c-err" id="field-basalt-kv-error"><ValidationMessage For="() => _model.KvCacheDtype" /></div>
+                    </div>
+                    <div class="c-field">
+                        <FieldHelp Label="Short read" For="field-basalt-short-read" Help="@ModelFieldHelp.BasaltShortRead" />
+                        <div class="c-unit">
+                            <InputNumber class="c-input c-input--num" id="field-basalt-short-read" data-testid="field-basalt-short-read" @bind-Value="_basaltShortRead" placeholder="64" />
+                            <span>tokens</span>
+                        </div>
+                    </div>
+                    <div class="c-field">
+                        <FieldHelp Label="Image input" For="field-basalt-vision" Help="@ModelFieldHelp.BasaltVision" />
+                        <InputSelect class="c-input" id="field-basalt-vision" data-testid="field-basalt-vision" @bind-Value="_basaltVision">
+                            <option value="">Off</option>
+                            <option value="dynamic">In the engine (dynamic)</option>
+                            <option value="cpu">On the CPU</option>
+                        </InputSelect>
+                    </div>
+                }
+                else if (!IsSharedContainer)
+                {
+                    <div class="c-field">
+                        <FieldHelp Label="Context per request" For="field-max-model-len" Help="@ModelFieldHelp.MaxModelLen" />
+                        <select class="c-input c-input--num" id="field-max-model-len" data-testid="field-max-model-len" @bind="MaxModelLenSelection"
+                                aria-describedby="field-max-model-len-hint field-max-model-len-error" aria-invalid="@Bad(() => _model.MaxModelLen)">
+                            @foreach (int preset in _maxModelLenPresets)
+                            {
+                                <option value="@preset">@preset.ToString("N0", CultureInfo.InvariantCulture) tokens</option>
+                            }
+                            <option value="custom">Custom…</option>
+                        </select>
+                        @if (MaxModelLenSelection == "custom")
+                        {
+                            <InputNumber class="c-input c-input--num" @bind-Value="_model.MaxModelLen" data-testid="field-max-model-len-custom" aria-label="Custom context per request, in tokens"
+                                         aria-describedby="field-max-model-len-error" />
+                        }
+                        <span class="c-hint" id="field-max-model-len-hint">--max-model-len</span>
+                        <div class="c-err" id="field-max-model-len-error"><ValidationMessage For="() => _model.MaxModelLen" /></div>
+                    </div>
+                    <div class="c-field">
+                        <FieldHelp Label="Concurrent requests" For="field-max-num-seqs" Help="@ModelFieldHelp.MaxNumSeqs" />
+                        <select class="c-input c-input--num" id="field-max-num-seqs" data-testid="field-max-num-seqs" @bind="MaxNumSeqsSelection"
+                                aria-describedby="field-max-num-seqs-hint field-max-num-seqs-error" aria-invalid="@Bad(() => _model.MaxNumSeqs)">
+                            @foreach (int preset in VllmOptionsCatalog.MaxNumSeqsPresets)
+                            {
+                                <option value="@preset">@preset</option>
+                            }
+                            <option value="custom">Custom…</option>
+                        </select>
+                        @if (MaxNumSeqsSelection == "custom")
+                        {
+                            <InputNumber class="c-input c-input--num" @bind-Value="_model.MaxNumSeqs" data-testid="field-max-num-seqs-custom" aria-label="Custom concurrent requests"
+                                         aria-describedby="field-max-num-seqs-error" />
+                        }
+                        <span class="c-hint" id="field-max-num-seqs-hint">--max-num-seqs</span>
+                        <div class="c-err" id="field-max-num-seqs-error"><ValidationMessage For="() => _model.MaxNumSeqs" /></div>
+                    </div>
+                    <div class="c-field">
+                        <FieldHelp Label="Max batched tokens" For="field-max-num-batched-tokens" Help="@ModelFieldHelp.MaxNumBatchedTokens" />
+                        <select class="c-input c-input--num" id="field-max-num-batched-tokens" data-testid="field-max-num-batched-tokens" @bind="MaxNumBatchedTokensSelection">
+                            <option value="">vLLM default</option>
+                            @foreach (int preset in MaxNumBatchedTokensPresets)
+                            {
+                                <option value="@preset">@preset.ToString("N0", CultureInfo.InvariantCulture)</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="c-field">
+                        <FieldHelp Label="KV cache type" For="field-kv-cache-dtype" Help="@ModelFieldHelp.KvCacheDtype" />
+                        <select class="c-input" id="field-kv-cache-dtype" data-testid="field-kv-cache-dtype" @bind="_model.KvCacheDtype"
+                                aria-describedby="@Described("field-kv-cache-dtype-error", KvCacheDtypeHint is null ? null : "field-kv-cache-dtype-hint")"
+                                aria-invalid="@Bad(() => _model.KvCacheDtype)">
+                            @foreach (var option in _catalog.KvCacheDtypes)
+                            {
+                                <option value="@option.Value">@option.Label</option>
+                            }
+                        </select>
+                        <div class="c-err" id="field-kv-cache-dtype-error"><ValidationMessage For="() => _model.KvCacheDtype" /></div>
+                        @if (KvCacheDtypeHint is not null)
+                        {
+                            <span class="c-hint" id="field-kv-cache-dtype-hint" data-testid="field-kv-cache-dtype-hint">@KvCacheDtypeHint</span>
+                        }
+                    </div>
+                    <div class="c-field c-wide">
+                        <FieldHelp Label="Quantization" For="field-quantization" Help="@ModelFieldHelp.Quantization" />
+                        <select class="c-input" id="field-quantization" data-testid="field-quantization" @bind="_model.Quantization"
+                                aria-describedby="@(QuantizationHint is null ? null : "field-quantization-hint")">
+                            @foreach (var option in _catalog.Quantizations)
+                            {
+                                <option value="@OptionValue(option.Value)">@option.Label</option>
+                            }
+                        </select>
+                        @if (QuantizationHint is not null)
+                        {
+                            <span class="c-hint" id="field-quantization-hint" data-testid="field-quantization-hint">@QuantizationHint</span>
+                        }
+                    </div>
+                }
+            </div>
+        </Card>
+    };
+
+    /// <summary>How it runs › Parsers (vLLM).</summary>
+    private RenderFragment SettingsParsersCard => __builder =>
+    {
+        <Card Span="0" Title="Parsers" TestId="settings-parsers">
+            <div class="c-fields" style="--n:2">
+                <div class="c-field">
+                    <FieldHelp Label="Tool call parser" For="field-tool-call-parser" Help="@ModelFieldHelp.ToolCallParser" />
+                    <select class="c-input" id="field-tool-call-parser" data-testid="field-tool-call-parser" @bind="_model.ToolCallParser">
+                        <option value="">None</option>
+                        @foreach (string parser in _catalog.ToolCallParsers)
+                        {
+                            <option value="@parser">@parser</option>
+                        }
+                    </select>
+                </div>
+                <div class="c-field">
+                    <FieldHelp Label="Reasoning parser" For="field-reasoning-parser" Help="@ModelFieldHelp.ReasoningParser" />
+                    <select class="c-input" id="field-reasoning-parser" data-testid="field-reasoning-parser" @bind="_model.ReasoningParser">
+                        <option value="">None</option>
+                        @foreach (string parser in _catalog.ReasoningParsers)
+                        {
+                            <option value="@parser">@parser</option>
+                        }
+                    </select>
+                </div>
+            </div>
+        </Card>
+    };
+
+    /// <summary>How it runs › Performance (vLLM). Mamba cache mode is shown off, with the reason, for a checkpoint that is not hybrid (new 7).</summary>
+    private RenderFragment SettingsPerformanceCard => __builder =>
+    {
+        <Card Span="0" Title="Performance" TestId="settings-performance">
+            <div class="c-fields" style="--n:2">
+                <div class="c-field">
+                    <FieldHelp Label="CUDA graph mode" For="field-cuda-graph-mode" Help="@ModelFieldHelp.CudaGraphMode" />
+                    <select class="c-input" id="field-cuda-graph-mode" data-testid="field-cuda-graph-mode" @bind="_model.CudaGraphMode"
+                            aria-describedby="@(SettingsCudaGraphModeHint is null ? null : "field-cuda-graph-mode-hint")">
+                        @foreach (var option in _catalog.CudaGraphModes)
+                        {
+                            <option value="@option.Value">@option.Label</option>
+                        }
+                    </select>
+                    @if (SettingsCudaGraphModeHint is not null)
+                    {
+                        <span class="c-hint" id="field-cuda-graph-mode-hint" data-testid="field-cuda-graph-mode-hint">@SettingsCudaGraphModeHint</span>
+                    }
+                </div>
+                <div class="c-field">
+                    <FieldHelp Label="Prefix caching" For="field-prefix-caching" Help="@ModelFieldHelp.EnablePrefixCaching" />
+                    <select class="c-input" id="field-prefix-caching" data-testid="field-prefix-caching" @bind="_model.PrefixCaching">
+                        <option value="">vLLM default</option>
+                        <option value="on">On</option>
+                        <option value="off">Off</option>
+                    </select>
+                </div>
+                <div class="c-field">
+                    <FieldHelp Label="Async scheduling" For="field-async-scheduling" Help="@ModelFieldHelp.AsyncScheduling" />
+                    <select class="c-input" id="field-async-scheduling" data-testid="field-async-scheduling" @bind="_model.AsyncScheduling">
+                        <option value="">vLLM default</option>
+                        <option value="on">On</option>
+                        <option value="off">Off</option>
+                    </select>
+                </div>
+                <div class="c-field">
+                    <FieldHelp Label="Mamba cache mode" For="field-mamba-cache-mode" Help="@ModelFieldHelp.MambaCacheMode" />
+                    @if (ShowMambaCacheMode)
+                    {
+                        <select class="c-input" id="field-mamba-cache-mode" data-testid="field-mamba-cache-mode" @bind="_model.MambaCacheMode">
+                            <option value="">vLLM default</option>
+                            @foreach (string mode in MambaCacheModeOptions)
+                            {
+                                <option value="@mode">@mode</option>
+                            }
+                        </select>
+                    }
+                    else
+                    {
+                        <span class="c-why-off" id="field-mamba-cache-mode" data-testid="field-mamba-cache-mode-why">Off: only a hybrid (Mamba) checkpoint uses it.</span>
+                    }
+                </div>
+                <div class="c-field c-wide">
+                    <FieldHelp Label="Other compilation-config keys" For="field-compilation-config" Help="@ModelFieldHelp.CompilationConfig" />
+                    <InputText class="c-input c-mono" id="field-compilation-config" data-testid="field-compilation-config" @bind-Value="_model.CompilationExtraJson"
+                               placeholder="{}" spellcheck="false" aria-describedby="field-compilation-config-hint" />
+                    <span class="c-hint" id="field-compilation-config-hint">A JSON object, e.g. {"mode":3}, for --compilation-config.</span>
+                </div>
+            </div>
+        </Card>
+    };
+
+    /// <summary>How it runs › Speculative decoding: vLLM, SGLang and TensorFold.</summary>
+    private RenderFragment SettingsSpeculativeCard => __builder =>
+    {
+        bool vllm = !IsSharedContainer;
+        var help = vllm ? ModelFieldHelp.SpeculativeEnabled : IsTensorFold ? ModelFieldHelp.TensorFoldSpeculative : ModelFieldHelp.SglangSpeculativeEnabled;
+        <Card Span="0" Title="Speculative decoding" TestId="settings-speculative">
+            <div class="c-fields" style="--n:2">
+                <div class="c-field c-wide">
+                    <FieldHelp Label="Speculative decoding" For="speculativeEnabled" ShowLabel="false" Help="@help" />
+                    @SettingsSwitch("speculativeEnabled", "field-speculative-enabled", _model.SpeculativeEnabled, () => _model.SpeculativeEnabled = !_model.SpeculativeEnabled,
+                        "Draft tokens ahead and verify them")
+                </div>
+                @if (!_model.SpeculativeEnabled)
+                {
+                    <p class="c-why-off c-wide" data-testid="speculative-off">Off. Turn it on to choose the method and the draft model.</p>
+                }
+                else if (vllm)
+                {
+                    <div class="c-field">
+                        <FieldHelp Label="Method" For="field-speculative-method" Help="@ModelFieldHelp.SpeculativeMethod" />
+                        <select class="c-input" id="field-speculative-method" data-testid="field-speculative-method" @bind="_model.SpeculativeMethod"
+                                aria-describedby="@(SpeculativeMethodHint is null ? null : "field-speculative-method-hint")">
+                            <option value="">None (inferred from the draft model)</option>
+                            @foreach (var option in _catalog.SpeculativeMethods.Where(o => o.Value != "none"))
+                            {
+                                <option value="@option.Value">@option.Label</option>
+                            }
+                            @if (!string.IsNullOrEmpty(_model.SpeculativeMethod) && !_catalog.SpeculativeMethods.Any(o => o.Value == _model.SpeculativeMethod))
+                            {
+                                <option value="@_model.SpeculativeMethod">@_model.SpeculativeMethod</option>
+                            }
+                        </select>
+                        @if (SpeculativeMethodHint is not null)
+                        {
+                            <span class="c-hint" id="field-speculative-method-hint" data-testid="field-speculative-method-hint">@SpeculativeMethodHint</span>
+                        }
+                    </div>
+                    <div class="c-field">
+                        <FieldHelp Label="Speculative tokens" For="field-speculative-num-tokens" Help="@ModelFieldHelp.SpeculativeNumTokens" />
+                        <InputNumber class="c-input c-input--num" id="field-speculative-num-tokens" data-testid="field-speculative-num-tokens" @bind-Value="_model.SpeculativeNumTokens"
+                                     aria-describedby="field-speculative-num-tokens-error" />
+                        <div class="c-err" id="field-speculative-num-tokens-error"><ValidationMessage For="() => _model.SpeculativeNumTokens" /></div>
+                    </div>
+                    <div class="c-field c-wide">
+                        <FieldHelp Label="Draft model path" For="field-speculative-draft-model" Help="@ModelFieldHelp.SpeculativeDraftModel" />
+                        <InputText class="c-input c-mono" id="field-speculative-draft-model" data-testid="field-speculative-draft-model"
+                                   @bind-Value="_model.SpeculativeDraftModel" placeholder="/models/…" spellcheck="false" />
+                    </div>
+                    <div class="c-field c-wide">
+                        <FieldHelp Label="Advanced speculative keys" For="field-speculative-extra" Help="@ModelFieldHelp.SpeculativeExtra" />
+                        <InputText class="c-input c-mono" id="field-speculative-extra" data-testid="field-speculative-extra"
+                                   @bind-Value="_model.SpeculativeExtraJson" placeholder="{&quot;moe_backend&quot;:&quot;triton&quot;}" spellcheck="false" />
+                    </div>
+                    @if (NeedsPiecewiseAdvice)
+                    {
+                        <div class="c-field c-wide">
+                            <div class="c-fitcheck c-warn" role="status" data-testid="mtp-piecewise-advice">
+                                <Icon Name="warning" />
+                                <span>MTP needs the PIECEWISE CUDA graph mode: FULL crashed in cuBLAS when it was measured.</span>
+                            </div>
+                            <div><ActionButton Small="true" OnClick="SetPiecewise" TestId="set-piecewise">Set PIECEWISE</ActionButton></div>
+                        </div>
+                    }
+                }
+                else
+                {
+                    <div class="c-field">
+                        <FieldHelp Label="Algorithm" For="field-speculative-method" Help="@(IsTensorFold ? ModelFieldHelp.TensorFoldSpeculative : ModelFieldHelp.SglangSpeculativeAlgorithm)" />
+                        <select class="c-input" id="field-speculative-method" data-testid="field-speculative-method" @bind="_model.SpeculativeMethod">
+                            <option value="">Choose an algorithm</option>
+                            @foreach (string algorithm in ContainerSpeculativeMethods)
+                            {
+                                <option value="@algorithm">@algorithm</option>
+                            }
+                            @if (!string.IsNullOrEmpty(_model.SpeculativeMethod) && !ContainerSpeculativeMethods.Contains(_model.SpeculativeMethod))
+                            {
+                                <option value="@_model.SpeculativeMethod">@_model.SpeculativeMethod</option>
+                            }
+                        </select>
+                    </div>
+                    @if (!IsTensorFold)
+                    {
+                        <div class="c-field">
+                            <FieldHelp Label="Draft depth" For="field-speculative-num-tokens" Help="@ModelFieldHelp.SglangSpeculativeDepth" />
+                            <InputNumber class="c-input c-input--num" id="field-speculative-num-tokens" data-testid="field-speculative-num-tokens" @bind-Value="_model.SpeculativeNumTokens"
+                                         aria-describedby="field-speculative-num-tokens-error" />
+                            <div class="c-err" id="field-speculative-num-tokens-error"><ValidationMessage For="() => _model.SpeculativeNumTokens" /></div>
+                        </div>
+                    }
+                    @if (IsTensorFold && _model.SpeculativeMethod == "dspark")
+                    {
+                        <p class="c-why-off c-wide" data-testid="field-speculative-draft-model-why">dspark uses the drafter inside the checkpoint: no draft model path.</p>
+                    }
+                    else
+                    {
+                        <div class="c-field c-wide">
+                            <FieldHelp Label="Draft model path" For="field-speculative-draft-model" Help="@(IsTensorFold ? ModelFieldHelp.TensorFoldDraftModel : ModelFieldHelp.SglangSpeculativeDraftModel)" />
+                            <InputText class="c-input c-mono" id="field-speculative-draft-model" data-testid="field-speculative-draft-model"
+                                       @bind-Value="_model.SpeculativeDraftModel" placeholder="/models/…" spellcheck="false" />
+                            @if (DraftFolderWithoutSource is { } draftFolder)
+                            {
+                                <span class="c-hint" data-testid="field-speculative-draft-source-hint">
+                                    @draftFolder isn't listed under Extra checkpoints. It must already be on the node, and the model can't be moved until you add it there.
+                                </span>
+                            }
+                        </div>
+                    }
+                }
+            </div>
+        </Card>
+    };
+
+    /// <summary>How it runs › Environment (container runtimes).</summary>
+    private RenderFragment SettingsEnvironmentCard => __builder =>
+    {
+        <Card Span="0" Title="Environment" Note="the container's variables" TestId="settings-environment">
+            @if (IsBasalt && BasaltDelivery != LaunchDelivery.Container)
+            {
+                <p class="c-why-off" data-testid="settings-environment-off">Basalt runs as a process on this node, not in a container, so it has no container variables.</p>
+            }
+            else
+            {
+                <div class="c-fields" style="--n:1">
+                    <div class="c-field">
+                        <FieldHelp Label="Environment variables" For="field-container-env" Help="@ModelFieldHelp.ContainerEnv" />
+                        <InputTextArea class="c-input c-mono" id="field-container-env" data-testid="field-container-env" rows="3" spellcheck="false" aria-describedby="field-container-env-hint" @bind-Value="_model.ContainerEnvText" />
+                        <span class="c-hint" id="field-container-env-hint">One NAME=value per line. These values show in the portal and the API, so never put a key here.</span>
+                    </div>
+                    <div class="c-field">
+                        <FieldHelp Label="Secret variables" For="field-container-secret-env" Help="@ModelFieldHelp.SecretEnv" />
+                        <InputTextArea class="c-input c-mono" id="field-container-secret-env" data-testid="field-container-secret-env" rows="3" spellcheck="false" aria-describedby="field-container-secret-env-hint"
+                                       placeholder="@(IsNim ? "NGC_API_KEY=my NGC key" : "")" @bind-Value="_model.ContainerSecretEnvText" />
+                        <span class="c-hint" id="field-container-secret-env-hint">One NAME=saved token name per line. Save the value under <a href="access/tokens">Access &gt; Tokens</a> first. It is read when the model starts, and Docker keeps it in the container's settings on the node.</span>
+                    </div>
+                </div>
+            }
+        </Card>
+    };
+
+    /// <summary>Server and lifecycle › Server and image: vLLM and the container runtimes (llama.cpp and MLX use their part).</summary>
+    private RenderFragment SettingsServerCard => __builder =>
+    {
+        <Card Span="0" Title="Server and image" TestId="settings-server">
+            @if (!IsSharedContainer)
+            {
+                <div class="c-fields" style="--n:1">
+                    <div class="c-field">
+                        <FieldHelp Label="Image" For="field-image" Help="@ModelFieldHelp.Image" />
+                        <select class="c-input c-mono" id="field-image" data-testid="field-image" @bind="_model.Image" @bind:after="OnImageChanged">
+                            <option value="" data-testid="field-image-default">@DefaultImageLabel</option>
+                            @foreach (string image in _catalog.Images)
+                            {
+                                <option value="@image">@image</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="c-field">
+                        <FieldHelp Label="Image digest" For="field-image-digest" Help="@ModelFieldHelp.ImageDigest" />
+                        @if (!string.IsNullOrWhiteSpace(_model.Image))
+                        {
+                            <input class="c-input c-mono" id="field-image-digest" data-testid="field-image-digest" @bind="_model.ImageDigest"
+                                   placeholder="sha256:…" autocomplete="off" spellcheck="false"
+                                   aria-describedby="@Described("field-image-digest-hint", DigestProblem is null ? null : "field-image-digest-error")"
+                                   aria-invalid="@(DigestProblem is null ? null : "true")" />
+                            @if (DigestProblem is not null)
+                            {
+                                <div class="c-err" id="field-image-digest-error" data-testid="field-image-digest-error">@DigestProblem</div>
+                            }
+                            <span class="c-hint" id="field-image-digest-hint">Pins this image to an approved digest. A node that runs only approved images needs it.</span>
+                        }
+                        else
+                        {
+                            <span class="c-why-off" id="field-image-digest" data-testid="field-image-digest-why">Off: only an image picked above takes a digest; the node's default image needs none.</span>
+                        }
+                    </div>
+                    <div class="c-field">
+                        <FieldHelp Label="Extra args" For="field-extra-args" Help="@ModelFieldHelp.ExtraArgs" />
+                        <InputTextArea class="c-input c-mono" id="field-extra-args" data-testid="field-extra-args" rows="3" @bind-Value="_model.ExtraArgsText" spellcheck="false"
+                                       aria-describedby="field-extra-args-hint" />
+                        <span class="c-hint" id="field-extra-args-hint">
+                            One per line. A flag that has its own field (speculative and compilation config, concurrent requests, max batched tokens,
+                            KV cache type, prefix caching, async scheduling, mamba cache mode@(_multiNode ? ", and the tensor parallel size when GPUs are ticked" : "")) moves into that field when you save,
+                            so vLLM gets each one once.
+                        </span>
+                        @if (ExtraArgsPreview.Lifted.Count > 0)
+                        {
+                            <div class="c-fitcheck c-warn" role="status" data-testid="extra-args-lifted">
+                                <Icon Name="info" />
+                                <span>On save, these move into their fields: @string.Join(", ", ExtraArgsPreview.Lifted.Select(l => $"{l.Flag} → {l.Field}")).</span>
+                            </div>
+                        }
+                        @if (ExtraArgsPreview.Problems.Count > 0)
+                        {
+                            <div class="c-fitcheck c-bad" role="alert" data-testid="extra-args-problems"><Icon Name="state-failed" /><span>@string.Join(" ", ExtraArgsPreview.Problems)</span></div>
+                        }
+                    </div>
+                </div>
+            }
+            else if (IsBasalt && BasaltDelivery != LaunchDelivery.Container)
+            {
+                <p class="c-why-off" data-testid="settings-server-process">Basalt runs as a process on this node, so there is no image to pick.</p>
+            }
+            else
+            {
+                <div class="c-fields" style="--n:2">
+                    <div class="c-field c-wide">
+                        <FieldHelp Label="Image" For="field-image" Help="@ModelFieldHelp.ContainerImage" />
+                        <InputText class="c-input c-mono" id="field-image" data-testid="field-image" list="field-image-suggestions" @bind-Value="_model.Image" />
+                        <datalist id="field-image-suggestions" data-testid="field-image-suggestions">
+                            @foreach (string image in ContainerImageSuggestions)
+                            {
+                                <option value="@image"></option>
+                            }
+                        </datalist>
+                    </div>
+                    <div class="c-field c-wide">
+                        <FieldHelp Label="Image digest" For="field-image-digest" Help="@ModelFieldHelp.ContainerImageDigest" />
+                        <InputText class="c-input c-mono" id="field-image-digest" data-testid="field-image-digest" @bind-Value="_model.ImageDigest" placeholder="@(IsNim ? "sha256:… (required)" : "sha256:…")" />
+                    </div>
+                    <div class="c-field">
+                        <FieldHelp Label="Registry login: saved token" For="field-registry-token" Help="@ModelFieldHelp.RegistryToken" />
+                        @if (_tokenNames is { } tokens)
+                        {
+                            <InputSelect class="c-input c-mono" id="field-registry-token" data-testid="field-registry-token" aria-describedby="field-registry-hint" @bind-Value="_model.RegistryTokenName">
+                                <option value="">No login</option>
+                                @foreach (string name in tokens)
+                                {
+                                    <option value="@name">@name</option>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(_model.RegistryTokenName) && !tokens.Contains(_model.RegistryTokenName, StringComparer.OrdinalIgnoreCase))
+                                {
+                                    <option value="@_model.RegistryTokenName">@_model.RegistryTokenName (not saved)</option>
+                                }
+                            </InputSelect>
+                        }
+                        else
+                        {
+                            <InputText class="c-input c-mono" id="field-registry-token" data-testid="field-registry-token" spellcheck="false" autocomplete="off" data-1p-ignore data-lpignore="true" data-bwignore
+                                       aria-describedby="field-registry-hint" @bind-Value="_model.RegistryTokenName" />
+                        }
+                    </div>
+                    <div class="c-field">
+                        <FieldHelp Label="Registry login: username" For="field-registry-username" Help="@ModelFieldHelp.RegistryUsername" />
+                        <InputText class="c-input c-mono" id="field-registry-username" data-testid="field-registry-username" spellcheck="false" autocomplete="off" data-1p-ignore data-lpignore="true" data-bwignore
+                                   placeholder="$oauthtoken" aria-describedby="field-registry-hint" @bind-Value="_model.RegistryUsername" />
+                    </div>
+                    <span class="c-hint c-wide" id="field-registry-hint">For a private image only. The token is sent only to this image's registry; save it under <a href="access/tokens">Access &gt; Tokens</a>. nvcr.io uses the username $oauthtoken and your NGC key.</span>
+                    @if (!IsBasalt)
+                    {
+                        <div class="c-field c-wide">
+                            <FieldHelp Label="Extra args" For="field-extra-args" Help="@ModelFieldHelp.ContainerExtraArgs" />
+                            <InputTextArea class="c-input c-mono" id="field-extra-args" data-testid="field-extra-args" rows="3" @bind-Value="_model.ExtraArgsText" aria-describedby="field-container-extra-hint" />
+                            <span class="c-hint" id="field-container-extra-hint">One flag and its value per line, appended after the flags MirbadLLM sets.</span>
+                        </div>
+                    }
+                </div>
+            }
+        </Card>
+    };
+
+    /// <summary>Server and lifecycle › Start and stop: with MirbadLLM (llama.cpp and MLX draw it from their part), on request, idle, memory.</summary>
+    private RenderFragment SettingsStartStopCard => __builder =>
+    {
+        <Card Span="0" Title="Start and stop" Note="apply at once" TestId="on-demand-settings">
+            <div class="c-fields" style="--n:1">
+                @if (IsLlamaCpp)
+                {
+                    @LlamaPart(EditorCard.AutoStart)
+                }
+                else if (IsMlx)
+                {
+                    @MlxPart(EditorCard.AutoStart)
+                }
+                else
+                {
+                    <div class="c-field">
+                        <FieldHelp Label="With MirbadLLM" For="autoStart" ShowLabel="false" Help="@ModelFieldHelp.AutoStart" />
+                        @SettingsSwitch("autoStart", "field-autostart", _model.AutoStart, () => _model.AutoStart = !_model.AutoStart, "Start when MirbadLLM starts")
+                    </div>
+                }
+                <div class="c-field">
+                    <FieldHelp Label="On request" For="startOnRequest" ShowLabel="false" Help="@ModelFieldHelp.StartOnRequest" />
+                    @SettingsSwitch("startOnRequest", "field-start-on-request", _model.StartOnRequest, () => _model.StartOnRequest = !_model.StartOnRequest,
+                        "Start when a request names it", "on-demand-runtime-hint")
+                    <span class="c-hint" id="on-demand-runtime-hint" data-testid="on-demand-runtime-hint">
+                        Suits llama.cpp and MLX. vLLM, SGLang and NIM take 2–5 minutes to start, so a client waiting for one of them may time out first.
+                    </span>
+                </div>
+                <div class="c-field">
+                    <FieldHelp Label="Stop after idle" For="field-idle-stop-minutes" Help="@ModelFieldHelp.IdleStopMinutes" />
+                    <div class="c-unit">
+                        <InputNumber class="c-input c-input--num" id="field-idle-stop-minutes" data-testid="field-idle-stop-minutes" @bind-Value="_model.IdleStopMinutes"
+                                     placeholder="Never" aria-describedby="field-idle-stop-minutes-error" />
+                        <span>minutes</span>
+                    </div>
+                    <div class="c-err" id="field-idle-stop-minutes-error"><ValidationMessage For="() => _model.IdleStopMinutes" /></div>
+                </div>
+                <div class="c-field">
+                    <FieldHelp Label="When memory is short" For="stopToMakeRoom" ShowLabel="false" Help="@ModelFieldHelp.StopToMakeRoom" />
+                    @SettingsSwitch("stopToMakeRoom", "field-stop-to-make-room", _model.StopToMakeRoom, () => _model.StopToMakeRoom = !_model.StopToMakeRoom,
+                        "May be stopped to make room")
+                </div>
+            </div>
+        </Card>
+    };
+
+    /// <summary>Server and lifecycle › Delete this model: a refusal is printed here, with who holds it and what to do (D-10).</summary>
+    private RenderFragment SettingsDeleteCard => __builder =>
+    {
+        <Card Span="0" Title="Delete this model" TestId="danger-zone">
+            <ChildContent>
+                <div class="c-stack">
+                    <div class="c-danger">
+                        <div class="c-t">
+                            <b>Delete @_model.ServedName</b>
+                            Removes the model from MirbadLLM and cleans up its unused files and container image.
+                        </div>
+                        <ActionButton Kind="ButtonKind.Danger" Icon="trash" DisabledReason="@(_deleteDisabled ? "Stop the model first: a running model can't be deleted." : null)"
+                                      OnClick="OpenDelete" TestId="delete-button">Delete model…</ActionButton>
+                    </div>
+                    @if (_deleteRefusal is not null)
+                    {
+                        <Callout Tone="Tone.Failed" Title="@_deleteRefusal" Announce="true" TestId="delete-refusal" />
+                    }
+                </div>
+            </ChildContent>
+            <Footer><span>After a delete you are on Models, with a message that names the model.</span></Footer>
+        </Card>
+    };
+
+    private void OpenDelete()
+    {
+        _deleteRefusal = null;
+        _deleteOpen = true;
+    }
+
+    /// <summary>
+    /// The save bar (changes.md 3, new 1 and 3; MO-09, MO-12): only with changes, a refusal or a saved line. It names the
+    /// changed settings with old and new value and how many need a restart; a refusal names its tab and field and goes
+    /// there; a save says what applies now and what waits for a restart (B 16).
+    /// </summary>
+    private RenderFragment SettingsSaveBar => __builder =>
+    {
+        if (_saveError is not null)
+        {
+            string refusedField = FieldName(_saveErrorAt ?? "");
+            string where = _saveErrorTab is { } tab ? (refusedField.Length > 0 ? $"{TabName(tab)} › {refusedField}" : TabName(tab)) : "";
+            <div class="c-savebar" role="alert" data-testid="settings-savebar" data-state="refused">
+                <Icon Name="state-failed" />
+                <div class="c-stack">
+                    <span>
+                        <span data-testid="save-error">Not saved: @(_saveError.StartsWith("Not saved: ", StringComparison.Ordinal) ? _saveError["Not saved: ".Length..] : _saveError)</span>
+                        @if (where.Length > 0)
+                        {
+                            @(" ")<b data-testid="save-error-where">@where@(_saveErrorField is null ? "" : $": {_saveErrorField}")</b>
+                        }
+                        @if (_changes.Count > 0)
+                        {
+                            @(" ")<span>Your @Count(_changes.Count, "change") @(_changes.Count == 1 ? "is" : "are") kept.</span>
+                        }
+                    </span>
+                    @if (_saveErrorDetails.Count > 0)
+                    {
+                        <ul class="c-stack" data-testid="save-error-details">
+                            @foreach (string detail in _saveErrorDetails)
+                            {
+                                <li>@detail</li>
+                            }
+                        </ul>
+                    }
+                </div>
+                <div class="c-btns">
+                    @if (_saveErrorTab is { } goTab)
+                    {
+                        <ActionButton Small="true" OnClick="GoToRefusedField" TestId="save-error-go">@(refusedField.Length > 0 ? "Go to field" : $"Go to {TabName(goTab)}")</ActionButton>
+                    }
+                    <ActionButton Small="true" OnClick="DiscardAsync" TestId="save-discard">Discard</ActionButton>
+                    <ActionButton Small="true" Kind="ButtonKind.Primary" Type="submit" TestId="save-button">Save again</ActionButton>
+                </div>
+            </div>
+        }
+        else if (_changes.Count > 0)
+        {
+            <div class="c-savebar" role="status" data-testid="settings-savebar" data-state="dirty">
+                <Icon Name="edit" />
+                <span data-testid="save-changes">
+                    <b>@Count(_changes.Count, "unsaved change"):</b>
+                    @string.Join(", ", _changes.Select(c => ChangeText(c.Change))).
+                    <span data-testid="save-restart">@RestartLine(_changes)</span>
+                </span>
+                <div class="c-btns">
+                    <ActionButton Small="true" OnClick="DiscardAsync" TestId="save-discard">Discard</ActionButton>
+                    <ActionButton Small="true" Kind="ButtonKind.Primary" Type="submit" TestId="save-button">Save</ActionButton>
+                </div>
+            </div>
+        }
+        else if (_saveNotice is not null)
+        {
+            <div class="c-savebar" role="status" data-testid="settings-savebar" data-state="held">
+                <Icon Name="warning" />
+                <span data-testid="save-notice">@_saveNotice</span>
+                <div class="c-btns">
+                    <ActionButton Small="true" Href="@ObjectLinks.ModelJob(Id!, _savedHeld)" TestId="save-notice-job">@(_savedHeld ? "Open the tuning run" : "Open the benchmark")</ActionButton>
+                </div>
+            </div>
+        }
+        else if (_savedText is not null)
+        {
+            <div class="c-savebar" role="status" data-testid="settings-savebar" data-state="saved">
+                <Icon Name="check" />
+                <span data-testid="save-saved">@_savedText</span>
+                <div class="c-btns">
+                    @if (_savedWaits && IsRunningNow)
+                    {
+                        <ActionButton Small="true" OnClick="DismissSaved" TestId="save-later">Later</ActionButton>
+                        <ActionButton Small="true" Kind="ButtonKind.Primary" OnClick="OpenPendingApplyAsync" TestId="save-apply">Apply…</ActionButton>
+                    }
+                    else
+                    {
+                        <ActionButton Small="true" Kind="ButtonKind.Ghost" Icon="close" IconOnly="true" Label="Dismiss" OnClick="DismissSaved" TestId="save-dismiss" />
+                    }
+                </div>
+            </div>
+        }
+    };
+
+    private void DismissSaved() => _savedText = null;
 }

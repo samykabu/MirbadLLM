@@ -47,4 +47,9 @@
     .c-mh .c-tabs {
         flex-wrap: wrap;
     }
+
+    /* The stamp next to the state ("starts on request · stops after 30 min idle · …") wraps instead of widening the page. */
+    .c-mh-state .c-stamp {
+        white-space: normal;
+    }
 }

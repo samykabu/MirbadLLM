@@ -353,10 +353,12 @@ public sealed class ModelEditorMlxTests : IDisposable
 
         Assert.Empty(cut.FindAll("[data-testid=field-max-model-len]"));
         Assert.Empty(cut.FindAll("[data-testid=field-cuda-graph-mode]"));
-        Assert.Contains("Every setting is an mlx_lm.server launch argument", cut.Markup, StringComparison.Ordinal);
-        Assert.True(cut.Find("[data-testid=placement-runtime-mlx]").HasAttribute("checked"));
-        Assert.True(cut.Find("[data-testid=placement-runtime-vllm]").HasAttribute("disabled"));
-        Assert.Contains("The runtime is chosen when a model is added.", Text(cut, "[data-testid=placement-runtime-hint]"), StringComparison.Ordinal);
+        Assert.Contains("mlx_lm.server arguments: they apply at the next start.", cut.Find("[data-testid=editor-lede]").TextContent, StringComparison.Ordinal);
+        // Settings names the fixed runtime (option C: text, not a choice) and offers no other.
+        Assert.Equal("B", cut.Find("[data-testid=placement-runtime-mlx]").TagName);
+        Assert.Empty(cut.FindAll("[data-testid=placement-runtime-vllm]"));
+        Assert.Empty(cut.FindAll("[data-testid=placement-runtime] .c-ocard, [data-testid=placement-runtime] input"));
+        Assert.Contains("To change it, add a new model from the same checkpoint.", Text(cut, "[data-testid=placement-runtime-hint]"), StringComparison.Ordinal);
         Assert.Equal("16384", cut.Find("[data-testid=mlx-context]").GetAttribute("value"));
         Assert.Equal("2", cut.Find("[data-testid=mlx-parallel]").GetAttribute("value"));
         Assert.Equal("--temp 0.6", cut.Find("[data-testid=mlx-extra-args]").GetAttribute("value"));
@@ -365,8 +367,7 @@ public sealed class ModelEditorMlxTests : IDisposable
 
         Submit(cut);
 
-        var nav = ctx.Services.GetRequiredService<Bunit.TestDoubles.BunitNavigationManager>();
-        cut.WaitForAssertion(() => Assert.NotEmpty(nav.History), Wait);
+        cut.WaitForElement("[data-testid=save-saved]", Wait); // Settings stays open and says it saved
         var saved = (await registry.GetAsync(model.Id, Ct))!;
         Assert.Equal(JsonSerializer.Serialize(model.Mlx), JsonSerializer.Serialize(saved.Mlx));
         Assert.Equal(RuntimeKind.Mlx, saved.Runtime);

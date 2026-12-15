@@ -832,8 +832,19 @@ public sealed partial class ModelEditorSaveParityTests : IDisposable
         /// <summary>Turns a switch or check box on or off.</summary>
         public void Switch(string testId, bool on)
         {
-            Visible(testId);
-            Cut.ChangeAt(Sel(testId), on);
+            var element = Visible(testId);
+            if (element.GetAttribute("role") == "switch" && element.TagName == "BUTTON")
+            {
+                // Option C draws an on/off setting as a switch button (changes.md 3, new 6): press it when it differs.
+                if (element.GetAttribute("aria-checked") != (on ? "true" : "false"))
+                {
+                    Cut.ClickAt(Sel(testId));
+                }
+            }
+            else
+            {
+                Cut.ChangeAt(Sel(testId), on);
+            }
         }
 
         /// <summary>Picks a radio option: the radio itself, or the one inside the labelled option.</summary>
@@ -913,12 +924,17 @@ public sealed partial class ModelEditorSaveParityTests : IDisposable
         }
     }
 
-    /// <summary>Settings: today one long form, so every field is in view; the rebuild opens the field's tab here.</summary>
+    /// <summary>Settings: three tabs (Where and what, How it runs, Server and lifecycle); the driver opens the field's tab.</summary>
     private sealed class SettingsDriver(IRenderedComponent<ModelEditor> cut) : EditorDriver(cut)
     {
         protected override void Reach(string testId)
         {
-            // One page, no tabs: nothing to open.
+            // Every tab is drawn and only the selected one shown: the field's tab is the panel around it.
+            if (Cut.FindAll(Sel(testId)) is [var first, ..] && first.Closest("[data-settings-tab]")?.GetAttribute("data-settings-tab") is { } tab &&
+                Cut.Find($"[data-testid=settings-tab-{tab}]").GetAttribute("aria-selected") != "true")
+            {
+                Cut.ClickAt($"[data-testid=settings-tab-{tab}]");
+            }
         }
 
         public override void Save() => Submit();

@@ -554,8 +554,10 @@ public sealed class ModelEditorLlamaCppTests
         var cut = Loaded(ctx.Render<ModelEditor>(p => Quiet(p.Add(x => x.Id, model.Id))));
 
         cut.WaitForElement("[data-testid=llamacpp-section]", Wait);
-        Assert.True(cut.Find("[data-testid=placement-runtime-llamacpp]").HasAttribute("checked"));
-        Assert.True(cut.Find("[data-testid=placement-runtime-vllm]").HasAttribute("disabled")); // the runtime is fixed once added
+        // Settings names the fixed runtime (option C: text, not a choice) and offers no other.
+        Assert.Equal("B", cut.Find("[data-testid=placement-runtime-llamacpp]").TagName);
+        Assert.Empty(cut.FindAll("[data-testid=placement-runtime-vllm]"));
+        Assert.Empty(cut.FindAll("[data-testid=placement-runtime] .c-ocard, [data-testid=placement-runtime] input"));
         Assert.Equal("8192", cut.Find("[data-testid=field-llama-context]").GetAttribute("value"));
         Assert.Equal("2", cut.Find("[data-testid=field-llama-parallel]").GetAttribute("value"));
         Assert.Equal("off", cut.Find("[data-testid=field-llama-flash]").GetAttribute("value"));
@@ -573,8 +575,7 @@ public sealed class ModelEditorLlamaCppTests
 
         Submit(cut);
 
-        var nav = ctx.Services.GetRequiredService<Bunit.TestDoubles.BunitNavigationManager>();
-        cut.WaitForAssertion(() => Assert.NotEmpty(nav.History), Wait);
+        cut.WaitForElement("[data-testid=save-saved]", Wait); // Settings stays open and says it saved
         var saved = (await cluster.Master.Get<IModelRegistry>().GetAsync(model.Id, Ct))!;
         Assert.Equal(JsonSerializer.Serialize(model.LlamaCpp), JsonSerializer.Serialize(saved.LlamaCpp));
         Assert.Equal((model.Runtime, model.ModelPath, model.MemoryBudgetGiB, model.AutoStart), (saved.Runtime, saved.ModelPath, saved.MemoryBudgetGiB, saved.AutoStart));
@@ -597,16 +598,15 @@ public sealed class ModelEditorLlamaCppTests
 
         // The stored file's header is read on load (the GGUF section of an existing model).
         cut.WaitForAssertion(() => Assert.Equal(File, cut.Find("[data-testid=gguf-summary-file]").TextContent.Trim()), Wait);
-        Assert.Equal("4.0 GiB", cut.Find("[data-testid=llama-estimate-weights]").TextContent.Trim());
+        Assert.Equal("4.0", cut.Find("[data-testid=llama-estimate-weights]").TextContent.Trim()); // Settings: GiB is in the column head
 
         cut.ChangeAt("[data-testid=field-gguf-file]", "Qwen3-Embedding-4B-F16.gguf");
         cut.ClickAt("[data-testid=gguf-read-button]");
-        cut.WaitForAssertion(() => Assert.Equal("7.5 GiB", cut.Find("[data-testid=llama-estimate-weights]").TextContent.Trim()), Wait);
+        cut.WaitForAssertion(() => Assert.Equal("7.5", cut.Find("[data-testid=llama-estimate-weights]").TextContent.Trim()), Wait);
         Assert.Equal("8192", cut.Find("[data-testid=field-llama-context]").GetAttribute("value")); // an edit's settings are not re-filled
         Submit(cut);
 
-        var nav = ctx.Services.GetRequiredService<Bunit.TestDoubles.BunitNavigationManager>();
-        cut.WaitForAssertion(() => Assert.True(nav.History.Count > 0,
+        cut.WaitForAssertion(() => Assert.True(cut.FindAll("[data-testid=save-saved]").Count > 0,
             "not saved: " + string.Join(" | ", cut.FindAll("[data-testid=save-error], [data-testid=save-error-details], [data-testid=save-notice], [data-testid=apply-changes]").Select(e => e.TextContent.Trim()))), Wait);
         var saved = (await cluster.Master.Get<IModelRegistry>().GetAsync(model.Id, Ct))!;
         Assert.Equal($"{Folder}/Qwen3-Embedding-4B-F16.gguf", saved.LlamaCpp!.ModelFile);
@@ -650,9 +650,11 @@ public sealed class ModelEditorLlamaCppTests
 
         Assert.Empty(cut.FindAll("[data-testid=llamacpp-section]"));
         Assert.NotNull(cut.Find("[data-testid=field-max-model-len]"));
-        Assert.True(cut.Find("[data-testid=placement-runtime-vllm]").HasAttribute("checked"));
-        Assert.True(cut.Find("[data-testid=placement-runtime-llamacpp]").HasAttribute("disabled"));
-        Assert.Contains("Every setting is a vLLM launch argument", cut.Markup, StringComparison.Ordinal);
+        // Settings names the fixed runtime (option C: text, not a choice) and offers no other.
+        Assert.Equal("B", cut.Find("[data-testid=placement-runtime-vllm]").TagName);
+        Assert.Empty(cut.FindAll("[data-testid=placement-runtime-llamacpp]"));
+        Assert.Empty(cut.FindAll("[data-testid=placement-runtime] .c-ocard, [data-testid=placement-runtime] input"));
+        Assert.Contains("vLLM launch arguments: they apply at the next start.", cut.Find("[data-testid=editor-lede]").TextContent, StringComparison.Ordinal);
         // A vLLM placement keeps the equal-capacity rule (the GPUs here are equal; the llama.cpp budgets never show).
         cut.ChangeAt($"[data-testid=placement-gpus-check-{Gpu1}]", true);
         cut.WaitForAssertion(() => Assert.Contains("--tensor-parallel-size 2", cut.Find("[data-testid=placement-gpus-hint]").TextContent, StringComparison.Ordinal), Wait);
@@ -663,8 +665,7 @@ public sealed class ModelEditorLlamaCppTests
         await cut.InvokeAsync(() => cut.Find("[data-testid=field-prefix-caching]").Change("off"));
         Submit(cut);
 
-        var nav = ctx.Services.GetRequiredService<Bunit.TestDoubles.BunitNavigationManager>();
-        cut.WaitForAssertion(() => Assert.NotEmpty(nav.History), Wait);
+        cut.WaitForElement("[data-testid=save-saved]", Wait); // Settings stays open and says it saved
         var saved = (await cluster.Master.Get<IModelRegistry>().GetAsync("m2", Ct))!;
         Assert.Equal(
             JsonSerializer.Serialize(model with { EnablePrefixCaching = false, Placement = null, Tags = [] }),
@@ -1000,9 +1001,20 @@ public sealed partial class ModelEditorVllmSnapshotTests
         {
             string markup = Normalize(Render(scenario, root));
             string path = FixturePath($"editor-vllm-{scenario}.html");
-            if (Environment.GetEnvironmentVariable("MIRBADLLM_RECORD_MN226") is { Length: > 0 })
+            if (Environment.GetEnvironmentVariable("MIRBADLLM_RECORD_MN226") is { Length: > 0 } && !scenario.Contains("edit", StringComparison.Ordinal))
             {
                 File.WriteAllText(path, markup);
+                return;
+            }
+
+            if (scenario.Contains("edit", StringComparison.Ordinal))
+            {
+                // Settings is rebuilt (option C, phase 5): the old markup is kept as the record of its fields, and
+                // every data-testid of it must still be on the page (fields.md: "Every field keeps its data-testid").
+                var missing = TestIds(File.ReadAllText(path)).Except(TestIds(markup), StringComparer.Ordinal)
+                    .Where(id => id != "save-button") // the save bar shows only once something changed (ModelEditorTests)
+                    .ToList();
+                Assert.True(missing.Count == 0, "Settings lost: " + string.Join(", ", missing));
                 return;
             }
 
@@ -1066,6 +1078,9 @@ public sealed partial class ModelEditorVllmSnapshotTests
 
         return cut.Markup;
     }
+
+    private static IEnumerable<string> TestIds(string markup) =>
+        System.Text.RegularExpressions.Regex.Matches(markup, @"data-testid=""([^""]+)""").Select(m => m.Groups[1].Value).Distinct(StringComparer.Ordinal);
 
     private static string FixturePath(string name, [System.Runtime.CompilerServices.CallerFilePath] string sourceFile = "") =>
         Path.Combine(Path.GetDirectoryName(sourceFile)!, "Fixtures", name);
