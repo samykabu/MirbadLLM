@@ -1,6 +1,6 @@
 {
   "id": "fake-nim", "servedName": "meta/llama-3.1-8b-instruct", "almanacFamily": "Llama 3.1 8B",
-  "advertisedContext": 32768, "modelPath": "fake-nim", "toolCallParser": null, "reasoningParser": null, "memoryBudgetGiB": 24, "runtime": "nim",
+  "advertisedContext": 32768, "modelPath": "fake-nim", "maxModelLen": 32768, "maxNumSeqs": 8, "toolCallParser": null, "reasoningParser": null, "memoryBudgetGiB": 24, "runtime": "nim",
   "container": {
     "image": "nvcr.io/nim/meta/llama-3.1-8b-instruct:1.8.4", "imageDigest": "sha256:a6fcf7dc0f7cadde3b9ca8b412c21446ffdeb060a5757a42ea21a106adc1fb7e",
     "extraArgs": [ "--max-model-len", "32768" ],

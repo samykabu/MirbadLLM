@@ -1,6 +1,6 @@
 {
   "id": "fake-sglang", "servedName": "demo/qwen3-8b-sglang", "almanacFamily": "Qwen3 8B", "defaultReasoningEffort": "medium",
-  "advertisedContext": 32768, "modelPath": "demo-qwen3-8b", "toolCallParser": null, "reasoningParser": null, "memoryBudgetGiB": 20, "runtime": "sglang",
+  "advertisedContext": 32768, "modelPath": "demo-qwen3-8b", "maxModelLen": 32768, "maxNumSeqs": 8, "toolCallParser": null, "reasoningParser": null, "memoryBudgetGiB": 20, "runtime": "sglang",
   "speculative": { "method": "EAGLE3", "num_speculative_tokens": 4, "model": "/models/demo-qwen3-8b-eagle3" },
   "container": {
     "image": "lmsysorg/sglang:v0.5.4", "imageDigest": "sha256:36632e3a37ce2151c67708341d500a998c1ff1137bf2ab9f4c4fb585dacdac3f",
