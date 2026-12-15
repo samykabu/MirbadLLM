@@ -946,7 +946,7 @@ else
         var toasts = Services.GetService<Toasts>();
         if (_addStart)
         {
-            Task start = Services.GetService<ModelStartService>() is { } starts ? starts.StartAsync(added.Id) : Runtime.StartAsync(added.Id);
+            Task start = StartAddedAsync(added.Id);
             _ = start.ContinueWith(static t => _ = t.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
             if (await Task.WhenAny(start, Task.Delay(StartAnswerWait)) == start && start.Exception?.GetBaseException() is { } refused)
             {
@@ -966,6 +966,19 @@ else
         Nav.NavigateTo(ObjectLinks.Model(added.Id));
     }
 
+    /// <summary>The product's start (the queue when the host has one); a refusal thrown before its first await ends in the task too.</summary>
+    private async Task StartAddedAsync(string id)
+    {
+        if (Services.GetService<ModelStartService>() is { } starts)
+        {
+            await starts.StartAsync(id);
+        }
+        else
+        {
+            await Runtime.StartAsync(id);
+        }
+    }
+
     private void AddAnother() => Nav.NavigateTo("models/new", forceLoad: true);
 
     /// <summary>The step that holds what a refused Add points at (new 18), or null when the refusal names no field.</summary>
@@ -975,6 +988,7 @@ else
     private static WizardStep? StepOf(string error, string element) => element switch
     {
         _ when error.StartsWith("Choose the GGUF file", StringComparison.Ordinal) => WizardStep.Checkpoint,
+        _ when error.Contains("Served name", StringComparison.Ordinal) || error.Contains("Id '", StringComparison.Ordinal) => WizardStep.Identity,
         _ when error.StartsWith("Per-GPU budgets", StringComparison.Ordinal) || error.Contains("recipe", StringComparison.OrdinalIgnoreCase) => WizardStep.Where,
         "placement-gpus" or "single-node-gpus" or "placement-section" or "field-node-readonly" => WizardStep.Where,
         "field-served-name" or "field-model-path" or "field-almanac-family" or "field-advertised-context" or "field-basalt-pack" or "add-extra-source" => WizardStep.Identity,
