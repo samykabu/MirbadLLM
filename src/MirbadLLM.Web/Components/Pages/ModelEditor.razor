@@ -4600,7 +4600,7 @@ else
                         </div>
                         @if (CustomTags.Count > 0)
                         {
-                            <ul class="c-row c-row--wrap" aria-label="Custom tags" data-testid="tag-custom-list">
+                            <ul class="c-row c-row--wrap c-ms-list" aria-label="Custom tags" data-testid="tag-custom-list">
                                 @foreach (string tag in CustomTags)
                                 {
                                     <li class="c-chip" data-testid="@($"tag-custom-{tag}")">
@@ -4693,7 +4693,7 @@ else
                         <FieldHelp Label="Extra checkpoints" For="add-extra-source" ShowLabel="false" Help="@ModelFieldHelp.ExtraSources" />
                         @if (_model.ExtraSources.Count > 0)
                         {
-                            <ul class="c-stack" aria-labelledby="add-extra-source-label" data-testid="extra-sources">
+                            <ul class="c-stack c-ms-list" aria-labelledby="add-extra-source-label" data-testid="extra-sources">
                                 @for (int i = 0; i < _model.ExtraSources.Count; i++)
                                 {
                                     var row = _model.ExtraSources[i];
@@ -4723,14 +4723,10 @@ else
     /// <summary>The fit check of the memory budget, next to the field (changes.md 3, new 10).</summary>
     private RenderFragment SettingsFitCheck => __builder =>
     {
-        if (_multiNode && _fit is { } fit)
+        if (_multiNode && _fit is not null)
         {
-            bool roomButTooSmall = fit.Fits == true && BudgetTooSmall;
-            <div class="c-fitcheck @(fit.Fits == false || roomButTooSmall ? "c-bad" : fit.Fits == true ? "c-ok" : "c-warn")" data-testid="memory-budget-fit"
-                 data-fits="@(roomButTooSmall ? "too-small" : fit.Fits switch { true => "true", false => "false", _ => "unknown" })">
-                <Icon Name="@(fit.Fits == true && !roomButTooSmall ? "check" : "warning")" />
-                <span>@(roomButTooSmall ? RoomButTooSmallText(_nodeId) : PlacementEditing.FitLine(fit) + (fit.Fits == false ? " You can still save it; starting asks you to confirm." : ""))</span>
-            </div>
+            @* The same verdict the llama.cpp and MLX memory cards draw (ModelEditor/FitCheck). *@
+            <FitCheck NodeId="@_nodeId" Fit="_fit" BudgetTooSmall="BudgetTooSmall" TestId="memory-budget-fit" />
         }
         else if (ShowBudgetCheck)
         {

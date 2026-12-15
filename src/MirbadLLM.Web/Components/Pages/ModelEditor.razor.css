@@ -57,6 +57,13 @@
     gap: 2px 8px;
 }
 
+/* A list of the form's own rows (custom tags, extra checkpoints): flush with the fields, no bullets. */
+.c-ms-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
 .c-ms-x4 {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
