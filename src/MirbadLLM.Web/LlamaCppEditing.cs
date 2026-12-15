@@ -401,16 +401,16 @@ public static class LlamaCppEditing
     /// </summary>
     public static IReadOnlyList<(string Flags, string Reason)> RefusedHint { get; } =
     [
-        ("-c, --ctx-size", "Context per request × Parallel slots"),
-        ("-np, --parallel", "Parallel slots"),
+        ("-c, --ctx-size", SettingNames.ContextPerRequest + " × " + SettingNames.ConcurrentRequests),
+        ("-np, --parallel", SettingNames.ConcurrentRequests),
         ("-ngl, --gpu-layers, --n-gpu-layers", "GPU layers"),
         ("-b, --batch-size · -ub, --ubatch-size", "Batch / Micro-batch"),
-        ("-ctk, --cache-type-k · -ctv, --cache-type-v", "K / V cache type"),
+        ("-ctk, --cache-type-k · -ctv, --cache-type-v", SettingNames.KvCacheType + " · keys / values"),
         ("-fa, --flash-attn", "Flash attention"),
-        ("--embedding, --embeddings, --pooling", "Embedding mode and Pooling"),
+        ("--embedding, --embeddings, --pooling", "Model kind and Pooling"),
         ("-ts, --tensor-split, -mg, --main-gpu", "Per-GPU budgets (the tensor split) and the GPUs under Placement"),
         ("--host, --port, --api-key, --alias, -m, --model, --fit, --log-file, --device", "set by MirbadLLM for every model"),
-        ("-md, --model-draft, --spec-draft-model", "Draft model"),
+        ("-md, --model-draft, --spec-draft-model", SettingNames.SpeculativeDecoding),
         ("--ui, --no-ui, --webui, --no-webui, --cache-ram, -cram", "fixed off by MirbadLLM (no web UI, no host-RAM prompt cache)"),
         ("-hf, --hf-token, --lora, --mmproj, --chat-template-file, …", "any flag that takes a path, a URL or a download source"),
     ];

@@ -152,6 +152,13 @@ public partial class ModelEditor
         Add("Model family", before.AlmanacFamily ?? "none", after.AlmanacFamily ?? "none");
         Add("Advertised context", before.AdvertisedContext?.ToString("N0", culture) ?? "unknown", after.AdvertisedContext?.ToString("N0", culture) ?? "unknown");
         Add("Source", Sources(before.Sources), Sources(after.Sources));
+        // The router reads it on each request (no restart), and no other change list names it. A change of Model kind
+        // already names the switch that carries it along.
+        if (before.LlamaCpp is { Embedding: true } a && after.LlamaCpp is { Embedding: true } b)
+        {
+            Add("Dimensions", a.EmulatesDimensions ? "answered" : "off", b.EmulatesDimensions ? "answered" : "off");
+        }
+
         Add("During jobs on this node", before.KeepServingDuringJobs ? "keeps serving" : "pauses", after.KeepServingDuringJobs ? "keeps serving" : "pauses");
         Add("With MirbadLLM", before.AutoStart ? "starts" : "off", after.AutoStart ? "starts" : "off");
         Add("On request", before.StartOnRequest ? "starts" : "off", after.StartOnRequest ? "starts" : "off");

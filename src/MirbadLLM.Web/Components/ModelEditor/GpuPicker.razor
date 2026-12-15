@@ -36,7 +36,7 @@
                             {
                                 <span>Free memory </span><span class="c-num">@UiFormat.Missing</span><span> (no fresh reading) · </span>
                             }
-                            <span class="c-mono">@gpu.Uuid</span>
+                            <span class="c-mono" title="@gpu.Uuid">@ShortUuid(gpu.Uuid)</span>
                         </span>
                         @if (!allowed)
                         {
@@ -209,6 +209,9 @@ else
 }
 
 @code {
+    /// <summary>Option C: "GPU-4f1c…0a" as the design writes it; the full UUID is the tooltip.</summary>
+    internal static string ShortUuid(string uuid) => uuid.Length > 14 ? $"{uuid[..8]}…{uuid[^2..]}" : uuid;
+
     /// <summary>The node's GPUs in index order.</summary>
     [Parameter, EditorRequired]
     public IReadOnlyList<GpuCapability> Gpus { get; set; } = [];

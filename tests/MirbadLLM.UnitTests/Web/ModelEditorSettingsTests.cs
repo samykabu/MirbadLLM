@@ -241,6 +241,21 @@ public sealed class ModelEditorSettingsTests : IDisposable
     public void AChange_CountsOnTheTabOfItsField(string label, string tab) =>
         Assert.Equal(tab, ModelEditor.TabOf(label));
 
+    [Fact]
+    public void TheDimensionsSwitch_OfAnEmbeddingModel_IsAChangeThatAppliesNow_UnderItsFormName()
+    {
+        var before = Model with { Runtime = RuntimeKind.LlamaCpp, LlamaCpp = new LlamaCppSettings { ModelFile = "e.gguf", Embedding = true } };
+        var after = before with { LlamaCpp = before.LlamaCpp! with { EmulateDimensions = false } };
+
+        var change = Assert.Single(ModelEditor.AppliesNow(before, after));
+        Assert.Equal(("Dimensions", "answered", "off"), (change.Label, change.Old, change.New));
+        Assert.Empty(MirbadLLM.Web.SettingChanges.AllRestartNeeded(before, after)); // the router reads it: no restart
+
+        // A chat model has no such switch: turning embedding on is the Model kind change alone.
+        var chat = before with { LlamaCpp = before.LlamaCpp! with { Embedding = false } };
+        Assert.DoesNotContain(ModelEditor.AppliesNow(chat, before), c => c.Label == "Dimensions");
+    }
+
     /// <summary>A registry whose reads wait for the test, to see the page before the model is read.</summary>
     private sealed class GatedRegistry(IModelRegistry inner, Task gate) : IModelRegistry
     {

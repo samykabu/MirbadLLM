@@ -239,7 +239,7 @@ public sealed class PlacementEditorTests
         var cut = Loaded(ctx.Render<ModelEditor>(p => p.Add(x => x.Id, "m2").Add(x => x.LiveRefreshInterval, TimeSpan.FromMilliseconds(200))));
 
         Assert.Contains("pc-office", cut.Find("[data-testid=placement-node-id]").TextContent, StringComparison.Ordinal);
-        Assert.Contains("Move to another node", cut.Find("[data-testid=move-button]").TextContent, StringComparison.Ordinal);
+        Assert.Contains("Move…", cut.Find("[data-testid=move-button]").TextContent, StringComparison.Ordinal);
         Assert.NotNull(cut.Find("[data-testid=unplace-button]"));
         Assert.Empty(cut.FindAll("[data-testid=field-node-readonly]"));
         Assert.Empty(cut.FindAll("[data-testid=field-node]")); // the node of an existing model is not a field: changing it is a move
@@ -635,7 +635,7 @@ public sealed class PlacementEditorTests
         cut.WaitForAssertion(() =>
         {
             Assert.NotNull(cut.Find("[data-testid=placement-unplaced]"));
-            Assert.Contains("Move to a node", cut.Find("[data-testid=move-button]").TextContent, StringComparison.Ordinal);
+            Assert.Contains("Place on a node…", cut.Find("[data-testid=move-button]").TextContent, StringComparison.Ordinal);
             Assert.Empty(cut.FindAll("[data-testid=unplace-button]"));
         }, Wait);
     }

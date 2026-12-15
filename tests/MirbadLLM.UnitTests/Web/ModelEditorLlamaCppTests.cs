@@ -554,8 +554,10 @@ public sealed class ModelEditorLlamaCppTests
         var cut = Loaded(ctx.Render<ModelEditor>(p => Quiet(p.Add(x => x.Id, model.Id))));
 
         cut.WaitForElement("[data-testid=llamacpp-section]", Wait);
-        Assert.True(cut.Find("[data-testid=placement-runtime-llamacpp]").HasAttribute("checked"));
-        Assert.True(cut.Find("[data-testid=placement-runtime-vllm]").HasAttribute("disabled")); // the runtime is fixed once added
+        // Settings names the fixed runtime (option C: text, not a choice) and offers no other.
+        Assert.Equal("B", cut.Find("[data-testid=placement-runtime-llamacpp]").TagName);
+        Assert.Empty(cut.FindAll("[data-testid=placement-runtime-vllm]"));
+        Assert.Empty(cut.FindAll("[data-testid=placement-runtime] .c-ocard, [data-testid=placement-runtime] input"));
         Assert.Equal("8192", cut.Find("[data-testid=field-llama-context]").GetAttribute("value"));
         Assert.Equal("2", cut.Find("[data-testid=field-llama-parallel]").GetAttribute("value"));
         Assert.Equal("off", cut.Find("[data-testid=field-llama-flash]").GetAttribute("value"));
@@ -596,11 +598,11 @@ public sealed class ModelEditorLlamaCppTests
 
         // The stored file's header is read on load (the GGUF section of an existing model).
         cut.WaitForAssertion(() => Assert.Equal(File, cut.Find("[data-testid=gguf-summary-file]").TextContent.Trim()), Wait);
-        Assert.Equal("4.0 GiB", cut.Find("[data-testid=llama-estimate-weights]").TextContent.Trim());
+        Assert.Equal("4.0", cut.Find("[data-testid=llama-estimate-weights]").TextContent.Trim()); // Settings: GiB is in the column head
 
         cut.ChangeAt("[data-testid=field-gguf-file]", "Qwen3-Embedding-4B-F16.gguf");
         cut.ClickAt("[data-testid=gguf-read-button]");
-        cut.WaitForAssertion(() => Assert.Equal("7.5 GiB", cut.Find("[data-testid=llama-estimate-weights]").TextContent.Trim()), Wait);
+        cut.WaitForAssertion(() => Assert.Equal("7.5", cut.Find("[data-testid=llama-estimate-weights]").TextContent.Trim()), Wait);
         Assert.Equal("8192", cut.Find("[data-testid=field-llama-context]").GetAttribute("value")); // an edit's settings are not re-filled
         Submit(cut);
 
@@ -648,8 +650,10 @@ public sealed class ModelEditorLlamaCppTests
 
         Assert.Empty(cut.FindAll("[data-testid=llamacpp-section]"));
         Assert.NotNull(cut.Find("[data-testid=field-max-model-len]"));
-        Assert.True(cut.Find("[data-testid=placement-runtime-vllm]").HasAttribute("checked"));
-        Assert.True(cut.Find("[data-testid=placement-runtime-llamacpp]").HasAttribute("disabled"));
+        // Settings names the fixed runtime (option C: text, not a choice) and offers no other.
+        Assert.Equal("B", cut.Find("[data-testid=placement-runtime-vllm]").TagName);
+        Assert.Empty(cut.FindAll("[data-testid=placement-runtime-llamacpp]"));
+        Assert.Empty(cut.FindAll("[data-testid=placement-runtime] .c-ocard, [data-testid=placement-runtime] input"));
         Assert.Contains("vLLM launch arguments: they apply at the next start.", cut.Find("[data-testid=editor-lede]").TextContent, StringComparison.Ordinal);
         // A vLLM placement keeps the equal-capacity rule (the GPUs here are equal; the llama.cpp budgets never show).
         cut.ChangeAt($"[data-testid=placement-gpus-check-{Gpu1}]", true);
