@@ -1,0 +1,41 @@
+name: Prepare Muse Glimmer 1.5 NVFP4 on the DGX
+
+on:
+  push:
+    branches: [codex/muse-glimmer-15-dgx-prepare]
+
+permissions: {}
+
+concurrency:
+  group: deploy-dgx-spark
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: github.repository == 'samykabu/MirbadLLM' && github.actor == 'samykabu'
+    runs-on: [self-hosted, dgx-spark]
+    timeout-minutes: 60
+    steps:
+      - name: Build and check the pinned GB10 image for MirbadLLM
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "::add-mask::$(hostname)"
+          image=mirbadllm/muse-glimmer-15:8716dad-opt5a-gb10
+          docker build --platform linux/arm64 --progress plain -t "$image" - <<'DOCKERFILE'
+          FROM vllm/vllm-openai@sha256:2abda28d50bf84be954eb207cbe0f0bae70579b7c457761cdf0b4131b86e0c1e
+          ADD https://github.com/tonyd2wild/Muse-Glimmer-1.5-30B-NVFP4-DGX-Spark.git#8716dadcf5fdba35ac9b812168a957b29f14e734:overlay/vllm /opt/muse
+          RUN set -eu; cd /usr/local/lib/python3.14/dist-packages/vllm; \
+              for f in model_executor/models/muse_glimmer.py v1/worker/gpu/sample/prompt_logprob.py v1/core/kv_cache_planning.py v1/worker/gpu/spec_decode/adaptive_verification.py; do \
+                test -s "$f"; cp "/opt/muse/${f##*/}" "$f"; python3 -m py_compile "$f"; \
+              done
+          ENV HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 VLLM_CACHE_ROOT=/root/.cache/muse-15-opt5a-k15-c10
+          ENTRYPOINT ["vllm", "serve"]
+          DOCKERFILE
+          docker run --rm --network none --gpus all --entrypoint python3 "$image" -c '
+          import torch, vllm
+          from vllm.model_executor.models import muse_glimmer
+          from vllm.v1.worker.gpu.spec_decode import adaptive_verification
+          assert torch.cuda.get_device_capability() == (12, 1)
+          print(vllm.__version__, torch.cuda.get_device_name())'
+          docker image inspect --format '{{.Id}}' "$image"
