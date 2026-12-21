@@ -90,14 +90,12 @@ public sealed partial class MoveService
         if (model.Container is { } container)
         {
             bool present = HasImage(caps.Images, container.Image, container.ImageDigest);
-            // An agent that reports only MiaQwen4Build builds the image without the libjpeg-turbo layer that vision needs,
-            // and one that stops at MiaQwen4BuildJpeg leaves TensorFold's loader on Mia's distro library path.
-            bool builder = caps.Features.Contains(AgentFeatures.MiaQwen4BuildJpegLoader);
-            bool outdated = !builder && (caps.Features.Contains(AgentFeatures.MiaQwen4Build) || caps.Features.Contains(AgentFeatures.MiaQwen4BuildJpeg));
+            bool builder = caps.Features.Contains(AgentFeatures.MiaQwen4BuildVision);
+            bool outdated = !builder && AgentFeatures.RecipeBuilds.Any(caps.Features.Contains);
             bool supported = builder && container.Image == recipe.LocalImage && !caps.Features.Contains(AgentFeatures.ImagesDigestPinned);
             items.Add(new("Engine image", outdated ? "Agent upgrade required" : !supported ? "Unsupported" : present ? "Verify upstream image" : "Build on target",
-                supported ? $"{container.Image} from {recipe.Source}, using {recipe.BuildScript} with the pinned libjpeg-turbo layer." :
-                outdated ? "Update the target's agent. Its recipe builder does not point TensorFold's JPEG loader at the verified libjpeg-turbo library that vision needs." :
+                supported ? $"{container.Image} from {recipe.Source}, using {recipe.BuildScript} with upstream JPEG and WebP support." :
+                outdated ? "Update the target's agent. Its recipe builder uses an older TensorFold revision." :
                 $"The target needs the upstream recipe builder and must permit {recipe.LocalImage}.", !supported));
         }
 

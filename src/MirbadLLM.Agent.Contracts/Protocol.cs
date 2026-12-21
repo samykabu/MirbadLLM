@@ -364,7 +364,7 @@ public static class AgentFeatures
     /// <summary>
     /// The Qwen4 TensorFold recipe build adds the pinned libjpeg-turbo layer that vision JPEG loading needs. Agents that
     /// report it also report <see cref="MiaQwen4Build"/>. The layer alone does not reach TensorFold's loader, which reads
-    /// <c>TENSORFOLD_LIBTURBOJPEG</c> first; current controllers require <see cref="MiaQwen4BuildJpegLoader"/>.
+    /// <c>TENSORFOLD_LIBTURBOJPEG</c> first. Current controllers require <see cref="MiaQwen4BuildVision"/>.
     /// </summary>
     public const string MiaQwen4BuildJpeg = "recipes.mia-qwen4-tensorfold.libjpeg-turbo.v1";
 
@@ -372,9 +372,12 @@ public static class AgentFeatures
     /// The libjpeg-turbo layer also sets <c>TENSORFOLD_LIBTURBOJPEG</c> to the verified library, which TensorFold's loader
     /// uses ahead of the ldconfig cache, and upgrades an image from the earlier layer only by its exact rebuilt image ID.
     /// Agents that report it also report <see cref="MiaQwen4Build"/> and <see cref="MiaQwen4BuildJpeg"/>, so older
-    /// controllers keep working; the controller only builds the recipe image on agents that report this one.
+    /// controllers keep working.
     /// </summary>
     public const string MiaQwen4BuildJpegLoader = "recipes.mia-qwen4-tensorfold.libjpeg-turbo.v2";
+
+    /// <summary>Mia's upstream build with pinned JPEG and WebP decoders and the SharedKey graph fix.</summary>
+    public const string MiaQwen4BuildVision = "recipes.mia-qwen4-tensorfold.vision.9d5ad0d9143a";
 
 
     /// <summary>
@@ -461,7 +464,7 @@ public static class AgentFeatures
     public static IReadOnlyList<string> ModelCleanup { get; } = [ModelImageDelete];
 
     /// <summary>Node-managed builds of pinned upstream model recipes.</summary>
-    public static IReadOnlyList<string> RecipeBuilds { get; } = [MiaQwen4Build, MiaQwen4BuildJpeg, MiaQwen4BuildJpegLoader];
+    public static IReadOnlyList<string> RecipeBuilds { get; } = [MiaQwen4Build, MiaQwen4BuildJpeg, MiaQwen4BuildJpegLoader, MiaQwen4BuildVision];
 }
 
 /// <summary>Logical volumes and fixed mount targets a launch spec may use (design §10.3).</summary>

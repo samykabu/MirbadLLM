@@ -18,6 +18,7 @@ public sealed class RecipeTests
     public async Task RecipeInstallAndMoveUseTargetInventoryAndKeepOtherModelsRunning()
     {
         var recipe = InstallRecipe.Find("qwen4-35b-fp8-tensorfold-v1");
+        Assert.EndsWith("/" + MirbadLLM.Agent.Storage.MiaQwen4Engine.Revision, recipe.Source, StringComparison.Ordinal);
         var command = TensorFoldArgs.Build(recipe.Model with { InstallRecipeId = recipe.Id }, 8000);
         Assert.Equal("serve", command[0]);
         Assert.Equal("/models/Qwen4-35B-A3B-FP8", command[1]);
@@ -83,8 +84,8 @@ public sealed class RecipeTests
         var onOldAgent = placed with { Id = "qwen4-old-agent", ServedName = "qwen4-old-agent", Placement = new ModelPlacement(MoveCluster.Source) };
         var unplaced = placed with { Id = "qwen4-unplaced", ServedName = "qwen4-unplaced", Placement = null };
 
-        // The DGX runs an agent from before the loader fix: it reports the first libjpeg-turbo builder but not the loader one.
-        await using var cluster = await MoveCluster.StartAsync(o => WithTensorFold(o, loader: false), o => WithTensorFold(o), [],
+        // The DGX still builds the previous JPEG overlay.
+        await using var cluster = await MoveCluster.StartAsync(o => WithTensorFold(o, upstreamVision: false), o => WithTensorFold(o), [],
             MoveCluster.Model("live", "live-weights"), placed, onOldAgent, unplaced);
         cluster.Dgx.AddFolder("live-weights");
         await using var master = await cluster.StartMasterAsync();
@@ -132,11 +133,11 @@ public sealed class RecipeTests
         Assert.Equal(MoveCluster.Target, again.NodeId);
     }
 
-    private static FakeAgentOptions WithTensorFold(FakeAgentOptions o, bool loader = true)
+    private static FakeAgentOptions WithTensorFold(FakeAgentOptions o, bool upstreamVision = true)
     {
-        string[] recipeBuilds = loader
-            ? [AgentFeatures.MiaQwen4Build, AgentFeatures.MiaQwen4BuildJpeg, AgentFeatures.MiaQwen4BuildJpegLoader]
-            : [AgentFeatures.MiaQwen4Build, AgentFeatures.MiaQwen4BuildJpeg];
+        string[] recipeBuilds = upstreamVision
+            ? [.. AgentFeatures.RecipeBuilds]
+            : [AgentFeatures.MiaQwen4Build, AgentFeatures.MiaQwen4BuildJpeg, AgentFeatures.MiaQwen4BuildJpegLoader];
         return o with
         {
             Features = [.. o.Features, AgentFeatures.DownloadsHfNative, .. recipeBuilds],
