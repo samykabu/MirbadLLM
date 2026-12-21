@@ -1,0 +1,65 @@
+name: Prepare TensorFold 1.4.7 and Mia images for DGX Spark
+on:
+  push:
+    branches: [codex/tf-147-images]
+    paths: [.github/workflows/prepare-tf-147.yml]
+permissions: {}
+concurrency:
+  group: deploy-dgx-spark
+  cancel-in-progress: false
+jobs:
+  prepare:
+    if: github.repository == 'samykabu/MirbadLLM' && github.actor == 'samykabu'
+    runs-on: [self-hosted, dgx-spark]
+    timeout-minutes: 120
+    steps:
+      - name: Verify official ARM64 release
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "::add-mask::$(hostname)"
+          docker build --platform linux/arm64 --progress plain -t tensorfold:1.4.7 - <<'DOCKERFILE'
+          FROM nvidia/cuda:13.0.2-runtime-ubuntu24.04
+          ADD --checksum=sha256:6083bfb04371858f87b5a4f3831ffe34d89aadf2201f1fb4bae350241bc32571 https://github.com/ashhart/TensorFold/releases/download/v1.4.7/tensorfold-1.4.7-linux-aarch64.tar.gz /tmp/tf.tar.gz
+          RUN mkdir /opt/tf && tar xzf /tmp/tf.tar.gz -C /opt/tf --strip-components=1 && rm /tmp/tf.tar.gz && test -s /opt/tf/lib/libtfgrammar.so
+          ENV PATH=/opt/tf/bin:$PATH
+          CMD ["tensorfold-native","--version"]
+          DOCKERFILE
+          docker run --rm --network none --entrypoint tensorfold-native tensorfold:1.4.7 --version | grep -F '1.4.7'
+          docker image inspect --format 'Official {{.Id}}' tensorfold:1.4.7
+      - name: Build Qwen4 with the upstream vision libraries
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          image=tensorfold:mia-upstream-9d5ad0d9143a
+          docker build --platform linux/arm64 --progress plain -t "$image" -f Dockerfile.source 'https://github.com/MiaAI-Lab/Qwen4-35B-FP8-DGX-Spark.git#9d5ad0d9143afea23876a37e557eddc2b4670fc4:TensorFold'
+          docker run --rm --network none "$image" --version
+          docker run --rm --network none --entrypoint sh "$image" -ec 'test -s "$TENSORFOLD_LIBTURBOJPEG" && test -s "$TENSORFOLD_LIBWEBP" && test -s /opt/tensorfold/native/lib/libtfgrammar.so'
+          docker image inspect --format 'Qwen {{.Id}}' "$image"
+      - name: Build Inkling with the pinned patch set
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "::add-mask::$(hostname)"
+          model_root=$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/models"}}{{.Source}}{{end}}{{end}}' mirbadllm-agent)
+          [[ "$model_root" = /* && -d "$model_root/Inkling-2-Mini" && -d "$model_root/Inkling-2-Mini-DFlash2" ]]
+          echo "::add-mask::$model_root"
+          checkout=$(mktemp -d "$RUNNER_TEMP/tensorfold-inkling.XXXXXX")
+          git clone -q https://github.com/MiaAI-Lab/Inkling-2-Mini-DGX-Spark-TensorFold.git "$checkout"
+          git -C "$checkout" checkout -q --detach fa47a7e065de169688586a31c24e97284dd3bedd
+          cd "$checkout"
+          IMAGE=tensorfold-inkling2:fa47a7e065de MODEL_FETCH=0 \
+          MODEL_DIR="$model_root/Inkling-2-Mini" \
+          DRAFTER_DIR="$model_root/Inkling-2-Mini-DFlash2" \
+          STATE_DIR="$RUNNER_TEMP/tensorfold-inkling-state" \
+          KERNEL_CACHE="$RUNNER_TEMP/tensorfold-inkling-cache" \
+          MEM_FLOOR_GIB=24 ./scripts/prepare.sh
+          image=tensorfold-inkling2:fa47a7e065de-mirbad
+          docker build --pull=false -t "$image" - <<'DOCKERFILE'
+          FROM tensorfold-inkling2:fa47a7e065de
+          ENV TENSORFOLD_MEMORY_RESERVE_GIB=9 TF_INKLING2_ATTN_FP8=1 TF_INKLING2_PREFILL_TC=1 TF_INKLING2_ATTN_FP8_TC=1
+          DOCKERFILE
+          docker run --rm --network none --entrypoint tensorfold-native "$image" --version
+          docker image inspect --format 'Inkling {{.Id}}' "$image"
