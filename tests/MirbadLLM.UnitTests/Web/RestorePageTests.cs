@@ -220,6 +220,33 @@ public sealed class RestorePageTests : IDisposable
     }
 
     [Fact]
+    public async Task AModelAlreadyHere_IsReplacedByDefault_AndKeepingItIsOneChoiceTheConfirmationRepeats()
+    {
+        // missed.md 7 item 14: "Replace with the backup's" is the default; the choice shows only when a ticked model exists here.
+        var file = await BackupFileAsync(null);
+        var page = Create(models: Alpha);
+        using var ctx = page.Context;
+        var cut = Render(ctx);
+        Upload(cut, file.Bytes, file.Name);
+        cut.ClickAt("[data-testid=preview-restore]");
+        cut.WaitForAssertion(() => Assert.Equal("Preview", Current(cut)), TimeSpan.FromSeconds(10));
+        cut.ClickAt("[data-testid=restore-go-choose]");
+
+        Assert.Equal("true", cut.Find("[data-testid=existing-replace]").GetAttribute("aria-pressed"));
+        Assert.Equal("false", cut.Find("[data-testid=existing-skip]").GetAttribute("aria-pressed"));
+        cut.ClickAt("[data-testid=restore-button]");
+        Assert.Contains("1 replacing the definition here", cut.Find("[data-testid=restore-plan]").TextContent, StringComparison.Ordinal);
+
+        cut.ClickAt("[data-testid=existing-skip]");
+        Assert.Equal("true", cut.Find("[data-testid=existing-skip]").GetAttribute("aria-pressed"));
+        Assert.Contains("1 already here are kept as they are", cut.Find("[data-testid=restore-plan]").TextContent, StringComparison.Ordinal);
+
+        cut.ChangeAt("[data-testid=select-alpha]", false);
+        Assert.Empty(cut.FindAll("[data-testid=existing-mode]")); // nothing ticked exists here: no choice to make
+        Assert.Null(page.Restores.Current); // nothing ran
+    }
+
+    [Fact]
     public async Task EachOption_SaysWhatItDoes_AndUntickingStartRunningChangesThePlan()
     {
         var file = await BackupFileAsync(null, d => d with
