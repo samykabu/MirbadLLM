@@ -230,11 +230,17 @@ read-only; Delete there answers with the refusal in the dialog), fleet recovery,
 - **Checks run** (port 8092, `check.py --no-others --only backup,restore,restore?step=1,restore?step=2,restore?step=3,models`):
   `DEMO_STATES=backups,restoring`: 0 problems (backup, restore, models); contrast 838 text nodes, 0 under the floor;
   keys.py 186 of 186 (after the keys.py fix). `DEMO_STATES=attention,operate,backups,restored`: 0 problems on 6 routes;
-  contrast 1,408 text nodes, 0 under; keys.py 186 of 186. Calm fleet: section "Checks", below.
-- **Height (KIT rule 1) at 1366:** Restore 1.00x in every step pressed by check.py; step 3 with the demo's file (six
-  models, three unmatched backup nodes, long placement sentences) 1.48x before the last layout change, see Checks.
-  Backups 1.37x to 1.39x in `backups` (a failed run callout, a running restore, three Setup items with system messages);
-  see Checks for the calm figure. The extra height is the failure and the Setup items, shown open as KIT rule 7 asks.
+  contrast 1,408 text nodes, 0 under; keys.py 186 of 186. Calm fleet (no state): 0 problems on backup, restore and
+  `restore?step=1..4`; contrast 512 text nodes, 0 under; keys.py 186 of 186. 400, 1366 and 1920 px, dark and light, as
+  check.py runs them; my own Playwright shots at 400 (Backups, Restore run and Choose) and 1920 light were looked at.
+- **Height (KIT rule 1) at 1366:** Restore 1.00x in every step check.py opens and in Run (running and finished); step 3
+  with the demo's file read (six models, three unmatched backup nodes, a placement sentence per row) 1.34x with the
+  attention banner, about 1.27x without it. Backups 1.26x in the calm fleet (three Setup items: the demo folder is
+  missing, no passphrase, no host agent), 1.37x in `backups` (plus the failed-run callout), 1.39x with a running restore's
+  notice too. The extra height is the failure and the Setup items shown open (KIT rule 7), not a card set by hand.
+- **Screenshots** (1366 dark, committed in `phase7/`): `backup-backup-1366.png` (calm), `backup-backup-failed-1366.png`
+  (`backups`, the failed run), `backup-restore-1366.png` (step 1 with a listed file chosen), `backup-restore-run-1366.png`
+  (`restoring`), `backup-restore-done-1366.png` (`restored`). No passphrase or password is typed in any of them.
 - **Files outside the package:** `Layout/NavMap.cs` (+1 route, a comment), `Ui/ObjectLinks.cs` (Restore, RestoreFile;
   ObjectLinksTests), `MasterHosting.cs` (recovery gate: `/restore` served, other pages redirect to it; P2CompositionTests and
   RecoveryExitTests follow), `MirbadLLM.Core/Audit.cs` (`AuditActions.BackupDelete`), shell tests that pinned
@@ -246,4 +252,6 @@ read-only; Delete there answers with the refusal in the dialog), fleet recovery,
   fresh worktree. I wrote it again from `phase7/demo.md` and its test (six models, three nodes, no secrets), unignored the
   folder in `.gitignore`, and checked that `backups`, `restoring` and `restored` show the rows the demo notes describe.
 - **Token picker (keys):** expected option C look inside `CPage` and the same-tab "Add a token" (7.19).
+- **Tests:** `dotnet build tests/MirbadLLM.UnitTests` 0 warnings, 0 errors; `dotnet test tests/MirbadLLM.UnitTests` (whole
+  project) 6,985 tests, 6,971 passed, 14 skipped, 0 failed. The preview container `mirbadllm-p7-backup` is stopped.
 - **No `c.css` rule wanted.** Page layout rules are in `Backup.razor.css` and `Restore.razor.css`.
