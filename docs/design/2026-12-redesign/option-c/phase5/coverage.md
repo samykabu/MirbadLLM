@@ -18,24 +18,24 @@ States:
 
 | Source | Rows | met | partly | not met | placed, unchecked | not listed |
 |---|---|---|---|---|---|---|
-| `_src/cov/25-model-editor.tsv` | 269 | 268 | 0 | 0 | 1 | 0 |
+| `_src/cov/25-model-editor.tsv` | 269 | 269 | 0 | 0 | 0 | 0 |
 | `_src/findings/25-model-editor.tsv` | 11 | 11 | 0 | 0 | 0 | 0 |
 | `_src/findings/00-cross.tsv` (XC-02, 04, 05, 08, 09) | 5 | 1 | 4 | 0 | 0 | 0 |
 | `changes.md` section 3 | 29 | 28 | 1 | 0 | 0 | 0 |
 | `missed.md` section 3 | 19 | 17 | 1 | 1 | 0 | 0 |
-| All | 333 | 325 | 6 | 1 | 1 | 0 |
+| All | 333 | 326 | 6 | 1 | 0 | 0 |
 
 How the rows were checked (every row; the strongest check a row has, in this order: seen, browser check, test only,
 code only, no check):
 
 | Source | Rated rows | seen | browser check | test only | code only | no check |
 |---|---|---|---|---|---|---|
-| `_src/cov/25-model-editor.tsv` | 269 | 39 | 190 | 39 | 1 | 0 |
+| `_src/cov/25-model-editor.tsv` | 269 | 39 | 190 | 40 | 0 | 0 |
 | `_src/findings/25-model-editor.tsv` | 11 | 9 | 0 | 2 | 0 | 0 |
 | `_src/findings/00-cross.tsv` (XC-02, 04, 05, 08, 09) | 5 | 2 | 0 | 3 | 0 | 0 |
 | `changes.md` section 3 | 29 | 15 | 1 | 13 | 0 | 0 |
 | `missed.md` section 3 | 19 | 5 | 1 | 12 | 1 | 0 |
-| All | 333 | 70 | 192 | 69 | 2 | 0 |
+| All | 333 | 70 | 192 | 70 | 1 | 0 |
 
 - 146 of the cov rows are Settings field rows (108 to 253). Each was found drawn in its tab and card by the browser
   sweep of the `runtimes` demo at 1366 and is saved through the parity tests S/U, except Mamba cache mode (130),
@@ -45,8 +45,8 @@ code only, no check):
   N13) and the four vLLM speculative-decoding rows 84 to 87 (N41 to N44: Method, Speculative tokens, Draft model path,
   Advanced speculative keys; shown once the switch is on), which rest on tests only.
 - Rows that rest on tests only, besides those eight: 2, 5, 7, 9, 12, 16, 20, 21, 24, 25, 39, 40, 98, 100 to 106,
-  257 to 260, 262, 263, 265 to 269; MO-16, D-10; XC-02, XC-04, XC-05; B 16, B 20 to B 22, B 30, D-10, New 4, New 8,
-  New 11, New 14, New 16, New 18, New 19; missed 1, 4 to 6, 9 to 14, 16, 19. On the code only: row 28 and missed 3.
+  28, 257 to 260, 262, 263, 265 to 269; MO-16, D-10; XC-02, XC-04, XC-05; B 16, B 20 to B 22, B 30, D-10, New 4, New 8,
+  New 11, New 14, New 16, New 18, New 19; missed 1, 4 to 6, 9 to 14, 16, 19. On the code only: missed 3.
   No row is left without a check.
 - "Seen" on an Add model row means `new.md` marks it D (seen in the `runtimes` demo); where a note claimed a test that
   does not hold, the cell says so.
@@ -62,8 +62,8 @@ in their cells.
 
 1. **missed 3** (`RecipeFits` reads the llama.cpp image for every recipe that is not vLLM): recorded as it is by
    parity and left unchanged by new; open, for the owner. Counted `not met`.
-2. **Row 28** (conflicting qualification under the identity fields): placed and read in the code only. No demo model
-   conflicts and no test builds one.
+2. **Row 28** (conflicting qualification): closed by finish. It had been placed inside the Reasoning effort field, so
+   three runtimes lost it; it now sits under Tags for every runtime, with a test.
 3. **Cross findings.** XC-02, XC-04, XC-05 and XC-08 are met on this phase's screens and counted `partly` by phase 4's
    rule (a cross finding met on this phase's screens only). XC-02's naming part is met here; the Tune page's tuning
    candidates ("Max num seqs 32", "KV cache dtype" in `TuningPlanner` and `SearchPlanner`) keep their own names: another
@@ -73,8 +73,7 @@ in their cells.
    old editor wrote no defaults or limits into hints either, and writing every default into a hint would be new text.
 6. **Height with the `attention` banner**: Add model measures 1.27x on the `attention,runtimes` demo (new.md 4), above
    the 1.25x the phase uses; 1.08x without the banner.
-7. **Add model gaps from new.md 3**, unchanged: the Add node dialog's approve has no link to Add model (MO-16's links
-   are the Nodes menu and the row approve); TokenPicker in the Download source has no option C style (fields.md N10).
+7. **Add model gaps from new.md 3**: the Add node dialog's approve now links to Add model too (finish, MO-16); TokenPicker in the Download source has no option C style (fields.md N10).
 8. **Tests named wrongly in the notes** (the claim holds under another test, or no test held it until finish):
    row 29, "single-node contexts in ModelEditorTests", is `PlacementEditorTests.SingleNode_ShowsTheNodeReadOnly_…`;
    row 33, "Fits right now" by `EditingAnExistingModel_AlwaysShowsTheFitCheck`, which only finds `memory-budget-fits`,
@@ -87,7 +86,9 @@ in their cells.
 9. **What finish changed and checked.** Product code: a registry write that fails for a reason no field holds (I/O,
    HTTP, JSON, invalid operation) is said in plain words on Settings and Add model instead of escaping the handler
    (`ModelEditor.razor`, XC-05); an MLX model path change is one row of the save bar, not two ("Checkpoint folder",
-   `MlxEditing`); a compilation-config edit is one row, not two (`ModelEditor.Settings.cs` looked for the old name).
+   `MlxEditing`); a compilation-config edit is one row, not two (`ModelEditor.Settings.cs` looked for the old name); the
+   task-conflict line shows for every runtime again, under Tags (row 28); approving in the Add node dialog links to
+   Add model on that node, as a row approve does (`AddNodeDialog`, `Nodes.razor`, MO-16).
    New tests in `ModelEditorSettingsTests`, `ModelEditorNewCTests`, `ModelEditorPartsCTests`, `PlacementEditorTests`
    and `SettingNamesTests`, each named in its row.
 
@@ -139,7 +140,7 @@ in their cells.
 | 25 | Step Checkpoint: download failed (summary, "Full output" disclosure, "Retry … | Add model | met | 2 Checkpoint › Download source › failed (`download-failed`, `download-output` open, Retry, Copy full output, Dismiss) and complete | new: T `ModelEditorNewCTests.AFailedDownload_ShowsItsCauseAndTheWholeOutputOpen_WithRetryAndCopy` (no fold, Copy → "Copied"); complete: `ModelEditorTests.DownloadRunningOnTheNode_…_AndCompletesIntoTheForm`; `ZeroMatchDownloadFailure_ShowsTheErrorInline`. [test only] |
 | 26 | GgufPicker, repo mode: table Variant (radio) / Size / Parts / Fit per GPU, … | Add model | met | 2 Checkpoint › Download source › GGUF variants | new: as row 23. [seen] |
 | 27 | GgufPicker, folder mode: "GGUF file" select or text input, "Read header", … | both | met | Settings: Where and what › Source (llama.cpp, first field); Add model: 2 Checkpoint › Folder source, GGUF file and Read header | Settings part: settings, integrate: seen (header as one hint line); `ModelEditorPartsCTests.GgufPicker_C_FolderShape_WritesTheHeaderAsOneLine_WithEachValueFindable`. Add model: fields.md N15 (browser check; Read header not pressed in the demo), N(llamacpp). [seen] |
-| 28 | Step Name and tags: conflicting-qualification reason under the identity fields | Settings | placed, unchecked | Where and what › Identity and tags, under Tags | settings: placed, read in the code (`ModelEditor.razor` prints `qualification.Reason` as the hint); no demo model has a conflict. [code only] |
+| 28 | Step Name and tags: conflicting-qualification reason under the identity fields | Settings | met | Where and what › Identity and tags, under Tags (`tags-task-conflict`) | settings placed it inside the Reasoning effort field, so NIM, TensorFold and Basalt lost it (the old editor printed it for every runtime); finish moved it under Tags. `ModelEditorSettingsTests.ConflictingTaskTags_AreExplainedUnderTags_ForARuntimeWithoutReasoningEffort` (a NIM model tagged chat and embedding; none on a plain model). No demo model has a conflict. [test only] |
 | 29 | Step Name and tags: Node as read-only text on a one-node fleet; RuntimePicker … | Settings | met | Where and what › Placement (one-node fleet: the page's own `settings-placement` card) | settings: Placement card seen on every runtime; the read-only node by test: `PlacementEditorTests.SingleNode_ShowsTheNodeReadOnly_…` asserts `field-node-readonly` on Settings and Add model (the note names "ModelEditorTests"). [seen] |
 | 30 | Step Name and tags: Model path (hidden for NIM) | both | met | Settings: Where and what › Source; Add model: the folder of step 2 (3 Name and tags › Source) | Settings part: settings: browser check on six runtimes; NIM shows the off line `settings-source-nim` (browser check; no test). Finish: `ModelEditorSettingsTests.ANimModel_HasNoCheckpointFields_AndItsSourceCardSaysWhy` asserts the NIM off line and no model path. Add model: new T, D; `ModelEditorTests.SelectingFolder_…` (the folder becomes the model path); fields.md N22 (browser check). [seen] |
 | 31 | Step Name and tags: tags with "· suggested" marks, descriptions as tooltips, … | both | met | Settings and Add model: Identity and tags | Settings part: settings: switches, two columns, count line "N of 12, up to 24 characters each"; seen; `ModelEditorTests.Tags_ToggleAndCustomTags_AreSaved_…`, maxlength 24 in `ModelEditorSettingsTests.TheSaveBar_…`; parts: the ten descriptions in the help of Tags (`ModelFieldHelpTests.Tags_HelpCarriesTheTenBuiltInTagDescriptions`). Add model: new T, D: `ModelEditorTests.NewModel_PrefillsSuggestedTags_UntilTheyAreTouched`; fields.md N23. [seen] |
@@ -394,7 +395,7 @@ in their cells.
 | MO-13 | Help button on every field of both screens | met | Every label, both screens | Settings: integrate (as row 43). Add model: as row 43. [seen] |
 | MO-14 | Every on/off setting a switch | met | Settings and Add model: `EditorSwitch` and the page's switches (the wizard draws the Settings cards) | Settings: integrate (seen on llama.cpp and fake-vision); `ModelEditorPartsCTests.EditorSwitch_IsACheckboxWithTheSwitchRole_…`. Add model: the same elements, fields.md N4, N30, N32, N40, N48 drawn as switches (browser check). new.md rates MO-14 as the node cards (new 12) instead. [seen] |
 | MO-15 | Before a node, all seven runtimes | met | Add model › 1 Where › runtime table | As row 11. [seen] |
-| MO-16 | Nodes menu and approving a node link to Add model | met | Nodes menu (`<prefix>-add-model-<id>`), the row approve's result (`nodes-status-add-model`); Add model `?node` | new: T `NodesPageFullTests` (both links → `models/new?node=pc-office`, none before approval), `ObjectLinksTests.AddModelOn`, `ModelEditorNewCTests.OpenedFromANode_…`. The Add node dialog's approve has no link (new.md 3). [test only] |
+| MO-16 | Nodes menu and approving a node link to Add model | met | Nodes menu (`<prefix>-add-model-<id>`), the row approve's result (`nodes-status-add-model`); Add model `?node` | new: T `NodesPageFullTests` (both links → `models/new?node=pc-office`, none before approval), `ObjectLinksTests.AddModelOn`, `ModelEditorNewCTests.OpenedFromANode_…`. finish: the Add node dialog's approve now gives the same link (`AddNodeDialog` `OnApproved`; `NodesPageFullTests.AddNode_…` asserts `nodes-status-add-model` → `models/new?node=pc-office`). [test only] |
 | D-10 | Refused delete in the Delete card; then Models with a message | met | Server and lifecycle › Delete card | settings: test only, `ModelEditorTests.Delete_OfAModelHeldByAJob_…`, `Delete_AsksInAnInAppDialog_ThenDeletes`; the demo cannot hold a model. [test only] |
 | D-26 | vLLM offered only on a node that reports it | met | Add model › 1 Where; on Settings the runtime is fixed | As row 13. [seen] |
 
