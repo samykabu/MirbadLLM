@@ -394,7 +394,7 @@ else
                         <Callout Tone="Tone.Idle" Title="@($"You came from {from}, so {from} is chosen")" TestId="placement-opened-from">Any other node can be picked here.</Callout>
                     }
                     <div class="c-option-cards" role="group" aria-labelledby="field-node-label" aria-describedby="node-fit-hint"
-                         aria-invalid="@(NodeMissing ? "true" : null)" style="@($"--n: {Math.Clamp(Nodes.Count, 1, 4)}")" data-testid="field-node">
+                         aria-invalid="@(NodeMissing ? "true" : null)" style="@($"--n: {Math.Clamp(Nodes.Count, 1, 5)}")" data-testid="field-node">
                         @foreach (var node in Nodes)
                         {
                             string? refusal = PlacementEditing.PlacementRefusal(node, needsServing: false);

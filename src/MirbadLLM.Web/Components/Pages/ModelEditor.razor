@@ -4186,7 +4186,8 @@ else
                         @* Add model picks the GGUF in its Checkpoint step. *@
                         <div class="c-field c-wide" data-testid="llamacpp-gguf">
                             <GgufPicker Folder="@_model.ModelPath" Candidates="_ggufCandidates" File="@_llama.File" FileChanged="f => _llama.File = f"
-                                        OnRead="ReadGgufAsync" Summary="_gguf" Error="@_ggufError" Estimate="_estimate" Rooms="GgufRooms" />
+                                        OnRead="ReadGgufAsync" Summary="_gguf" Error="@_ggufError" Estimate="_estimate" Rooms="GgufRooms"
+                                        RoomsBeside="@(_multiNode && SelectedNode is { Discrete: true })" />
                         </div>
                     }
                     <div class="c-field c-wide">
@@ -4316,6 +4317,7 @@ else
                             </div>
                         }
                         @SettingsFitCheck
+                        <span class="c-hint"><FieldDefault Runtime="_runtime" Field="field-memory-budget" /></span>
                     </div>
                 </div>
                 @if (IsTensorFold)
@@ -4323,11 +4325,13 @@ else
                     <div class="c-field">
                         <FieldHelp Label="Context per request" For="field-tensorfold-context" Help="@ModelFieldHelp.TensorFoldContext" />
                         <InputNumber class="c-input c-input--num" id="field-tensorfold-context" data-testid="field-tensorfold-context" @bind-Value="_model.MaxModelLen" aria-describedby="field-tensorfold-context-error" />
+                        <span class="c-hint"><FieldDefault Runtime="_runtime" Field="field-tensorfold-context" /></span>
                         <div class="c-err" id="field-tensorfold-context-error"><ValidationMessage For="() => _model.MaxModelLen" /></div>
                     </div>
                     <div class="c-field">
                         <FieldHelp Label="Concurrent requests" For="field-tensorfold-slots" Help="@ModelFieldHelp.TensorFoldSlots" />
                         <InputNumber class="c-input c-input--num" id="field-tensorfold-slots" data-testid="field-tensorfold-slots" @bind-Value="_model.MaxNumSeqs" aria-describedby="field-tensorfold-slots-error" />
+                        <span class="c-hint"><FieldDefault Runtime="_runtime" Field="field-tensorfold-slots" /></span>
                         <div class="c-err" id="field-tensorfold-slots-error"><ValidationMessage For="() => _model.MaxNumSeqs" /></div>
                     </div>
                     <div class="c-field">
@@ -4337,6 +4341,7 @@ else
                             <option value="fp8">FP8</option>
                             <option value="bf16">BF16</option>
                         </InputSelect>
+                        <span class="c-hint"><FieldDefault Runtime="_runtime" Field="field-tensorfold-kv" /></span>
                     </div>
                 }
                 else if (IsBasalt)
@@ -4344,16 +4349,19 @@ else
                     <div class="c-field">
                         <FieldHelp Label="Context per request" For="field-basalt-context" Help="@ModelFieldHelp.ContextPerRequest" />
                         <InputNumber class="c-input c-input--num" id="field-basalt-context" data-testid="field-basalt-context" @bind-Value="_model.MaxModelLen" aria-describedby="field-basalt-context-error" />
+                        <span class="c-hint"><FieldDefault Runtime="_runtime" Field="field-basalt-context" /></span>
                         <div class="c-err" id="field-basalt-context-error"><ValidationMessage For="() => _model.MaxModelLen" /></div>
                     </div>
                     <div class="c-field">
                         <FieldHelp Label="Concurrent requests" For="field-basalt-slots" Help="@ModelFieldHelp.ConcurrentRequests" />
                         <InputNumber class="c-input c-input--num" id="field-basalt-slots" data-testid="field-basalt-slots" @bind-Value="_model.MaxNumSeqs" aria-describedby="field-basalt-slots-error" />
+                        <span class="c-hint"><FieldDefault Runtime="_runtime" Field="field-basalt-slots" /></span>
                         <div class="c-err" id="field-basalt-slots-error"><ValidationMessage For="() => _model.MaxNumSeqs" /></div>
                     </div>
                     <div class="c-field">
                         <FieldHelp Label="KV cache type" For="field-basalt-kv" Help="@ModelFieldHelp.BasaltKv" />
                         <InputText class="c-input c-mono" id="field-basalt-kv" data-testid="field-basalt-kv" @bind-Value="_model.KvCacheDtype" placeholder="auto" aria-describedby="field-basalt-kv-error" />
+                        <span class="c-hint"><FieldDefault Runtime="_runtime" Field="field-basalt-kv" /></span>
                         <div class="c-err" id="field-basalt-kv-error"><ValidationMessage For="() => _model.KvCacheDtype" /></div>
                     </div>
                     <div class="c-field">
@@ -4362,6 +4370,7 @@ else
                             <InputNumber class="c-input c-input--num" id="field-basalt-short-read" data-testid="field-basalt-short-read" @bind-Value="_basaltShortRead" placeholder="64" />
                             <span>tokens</span>
                         </div>
+                        <span class="c-hint"><FieldDefault Runtime="_runtime" Field="field-basalt-short-read" /></span>
                     </div>
                     <div class="c-field">
                         <FieldHelp Label="Image input" For="field-basalt-vision" Help="@ModelFieldHelp.BasaltVision" />
@@ -4370,6 +4379,7 @@ else
                             <option value="dynamic">In the engine (dynamic)</option>
                             <option value="cpu">On the CPU</option>
                         </InputSelect>
+                        <span class="c-hint"><FieldDefault Runtime="_runtime" Field="field-basalt-vision" /></span>
                     </div>
                 }
                 else if (!IsSharedContainer)
@@ -4389,7 +4399,7 @@ else
                             <InputNumber class="c-input c-input--num" @bind-Value="_model.MaxModelLen" data-testid="field-max-model-len-custom" aria-label="Custom context per request, in tokens"
                                          aria-describedby="field-max-model-len-error" />
                         }
-                        <span class="c-hint" id="field-max-model-len-hint">--max-model-len</span>
+                        <span class="c-hint" id="field-max-model-len-hint">--max-model-len. <FieldDefault Runtime="_runtime" Field="field-max-model-len" /></span>
                         <div class="c-err" id="field-max-model-len-error"><ValidationMessage For="() => _model.MaxModelLen" /></div>
                     </div>
                     <div class="c-field">
@@ -4407,7 +4417,7 @@ else
                             <InputNumber class="c-input c-input--num" @bind-Value="_model.MaxNumSeqs" data-testid="field-max-num-seqs-custom" aria-label="Custom concurrent requests"
                                          aria-describedby="field-max-num-seqs-error" />
                         }
-                        <span class="c-hint" id="field-max-num-seqs-hint">--max-num-seqs</span>
+                        <span class="c-hint" id="field-max-num-seqs-hint">--max-num-seqs. <FieldDefault Runtime="_runtime" Field="field-max-num-seqs" /></span>
                         <div class="c-err" id="field-max-num-seqs-error"><ValidationMessage For="() => _model.MaxNumSeqs" /></div>
                     </div>
                     <div class="c-field">
@@ -4419,6 +4429,7 @@ else
                                 <option value="@preset">@preset.ToString("N0", CultureInfo.InvariantCulture)</option>
                             }
                         </select>
+                        <span class="c-hint"><FieldDefault Runtime="_runtime" Field="field-max-num-batched-tokens" /></span>
                     </div>
                     <div class="c-field">
                         <FieldHelp Label="KV cache type" For="field-kv-cache-dtype" Help="@ModelFieldHelp.KvCacheDtype" />
@@ -4431,6 +4442,7 @@ else
                             }
                         </select>
                         <div class="c-err" id="field-kv-cache-dtype-error"><ValidationMessage For="() => _model.KvCacheDtype" /></div>
+                        <span class="c-hint"><FieldDefault Runtime="_runtime" Field="field-kv-cache-dtype" /></span>
                         @if (KvCacheDtypeHint is not null)
                         {
                             <span class="c-hint" id="field-kv-cache-dtype-hint" data-testid="field-kv-cache-dtype-hint">@KvCacheDtypeHint</span>
@@ -4449,6 +4461,7 @@ else
                         {
                             <span class="c-hint" id="field-quantization-hint" data-testid="field-quantization-hint">@QuantizationHint</span>
                         }
+                        <span class="c-hint"><FieldDefault Runtime="_runtime" Field="field-quantization" /></span>
                     </div>
                 }
             </div>
@@ -4469,6 +4482,7 @@ else
                             <option value="@parser">@parser</option>
                         }
                     </select>
+                    <span class="c-hint"><FieldDefault Runtime="_runtime" Field="field-tool-call-parser" /></span>
                 </div>
                 <div class="c-field">
                     <FieldHelp Label="Reasoning parser" For="field-reasoning-parser" Help="@ModelFieldHelp.ReasoningParser" />
@@ -4479,6 +4493,7 @@ else
                             <option value="@parser">@parser</option>
                         }
                     </select>
+                    <span class="c-hint"><FieldDefault Runtime="_runtime" Field="field-reasoning-parser" /></span>
                 </div>
             </div>
         </Card>
@@ -4502,6 +4517,7 @@ else
                     {
                         <span class="c-hint" id="field-cuda-graph-mode-hint" data-testid="field-cuda-graph-mode-hint">@SettingsCudaGraphModeHint</span>
                     }
+                    <span class="c-hint"><FieldDefault Runtime="_runtime" Field="field-cuda-graph-mode" /></span>
                 </div>
                 <div class="c-field">
                     <FieldHelp Label="Prefix caching" For="field-prefix-caching" Help="@ModelFieldHelp.EnablePrefixCaching" />
@@ -4510,6 +4526,7 @@ else
                         <option value="on">On</option>
                         <option value="off">Off</option>
                     </select>
+                    <span class="c-hint"><FieldDefault Runtime="_runtime" Field="field-prefix-caching" /></span>
                 </div>
                 <div class="c-field">
                     <FieldHelp Label="Async scheduling" For="field-async-scheduling" Help="@ModelFieldHelp.AsyncScheduling" />
@@ -4518,6 +4535,7 @@ else
                         <option value="on">On</option>
                         <option value="off">Off</option>
                     </select>
+                    <span class="c-hint"><FieldDefault Runtime="_runtime" Field="field-async-scheduling" /></span>
                 </div>
                 <div class="c-field">
                     <FieldHelp Label="Mamba cache mode" For="field-mamba-cache-mode" Help="@ModelFieldHelp.MambaCacheMode" />
@@ -4530,6 +4548,7 @@ else
                                 <option value="@mode">@mode</option>
                             }
                         </select>
+                        <span class="c-hint"><FieldDefault Runtime="_runtime" Field="field-mamba-cache-mode" /></span>
                     }
                     else
                     {
@@ -4582,11 +4601,13 @@ else
                         {
                             <span class="c-hint" id="field-speculative-method-hint" data-testid="field-speculative-method-hint">@SpeculativeMethodHint</span>
                         }
+                        <span class="c-hint"><FieldDefault Runtime="_runtime" Field="field-speculative-method" /></span>
                     </div>
                     <div class="c-field">
                         <FieldHelp Label="Speculative tokens" For="field-speculative-num-tokens" Help="@ModelFieldHelp.SpeculativeNumTokens" />
                         <InputNumber class="c-input c-input--num" id="field-speculative-num-tokens" data-testid="field-speculative-num-tokens" @bind-Value="_model.SpeculativeNumTokens"
                                      aria-describedby="field-speculative-num-tokens-error" />
+                        <span class="c-hint"><FieldDefault Runtime="_runtime" Field="field-speculative-num-tokens" /></span>
                         <div class="c-err" id="field-speculative-num-tokens-error"><ValidationMessage For="() => _model.SpeculativeNumTokens" /></div>
                     </div>
                     <div class="c-field c-wide">
@@ -4632,6 +4653,7 @@ else
                             <FieldHelp Label="Draft depth" For="field-speculative-num-tokens" Help="@ModelFieldHelp.SglangSpeculativeDepth" />
                             <InputNumber class="c-input c-input--num" id="field-speculative-num-tokens" data-testid="field-speculative-num-tokens" @bind-Value="_model.SpeculativeNumTokens"
                                          aria-describedby="field-speculative-num-tokens-error" />
+                            <span class="c-hint"><FieldDefault Runtime="_runtime" Field="field-speculative-num-tokens" /></span>
                             <div class="c-err" id="field-speculative-num-tokens-error"><ValidationMessage For="() => _model.SpeculativeNumTokens" /></div>
                         </div>
                     }
@@ -4701,6 +4723,7 @@ else
                                 <option value="@image">@image</option>
                             }
                         </select>
+                        <span class="c-hint"><FieldDefault Runtime="_runtime" Field="field-image" /></span>
                     </div>
                     <div class="c-field">
                         <FieldHelp Label="Image digest" For="field-image-digest" Help="@ModelFieldHelp.ImageDigest" />
@@ -4791,6 +4814,7 @@ else
                         <FieldHelp Label="Registry login: username" For="field-registry-username" Help="@ModelFieldHelp.RegistryUsername" />
                         <InputText class="c-input c-mono" id="field-registry-username" data-testid="field-registry-username" spellcheck="false" autocomplete="off" data-1p-ignore data-lpignore="true" data-bwignore
                                    placeholder="$oauthtoken" aria-describedby="field-registry-hint" @bind-Value="_model.RegistryUsername" />
+                        <span class="c-hint"><FieldDefault Runtime="_runtime" Field="field-registry-username" /></span>
                     </div>
                     <span class="c-hint c-wide" id="field-registry-hint">For a private image only. The token is sent only to this image's registry; save it under <a href="access/tokens">Access &gt; Tokens</a>. nvcr.io uses the username $oauthtoken and your NGC key.</span>
                     @if (!IsBasalt)
@@ -4809,8 +4833,9 @@ else
     /// <summary>Server and lifecycle › Start and stop: with MirbadLLM (llama.cpp and MLX draw it from their part), on request, idle, memory.</summary>
     private RenderFragment SettingsStartStopCard => __builder =>
     {
+        @* Two columns on Add model, where the card is wider than on Settings' Server tab (KIT rule 1 at 1366). *@
         <Card Span="0" Title="Start and stop" Note="apply at once" TestId="on-demand-settings">
-            <div class="c-fields" style="--n:1">
+            <div class="c-fields" style="--n:@(IsNew ? 2 : 1)">
                 @if (IsLlamaCpp)
                 {
                     @LlamaPart(EditorCard.AutoStart)
@@ -4831,7 +4856,7 @@ else
                     @SettingsSwitch("startOnRequest", "field-start-on-request", _model.StartOnRequest, () => _model.StartOnRequest = !_model.StartOnRequest,
                         "Start when a request names it", "on-demand-runtime-hint")
                     <span class="c-hint" id="on-demand-runtime-hint" data-testid="on-demand-runtime-hint">
-                        Suits llama.cpp and MLX. vLLM, SGLang and NIM take 2–5 minutes to start, so a client waiting for one of them may time out first.
+                        @OnRequestHint
                     </span>
                 </div>
                 <div class="c-field">
@@ -4841,6 +4866,7 @@ else
                                      placeholder="Never" aria-describedby="field-idle-stop-minutes-error" />
                         <span>minutes</span>
                     </div>
+                    <span class="c-hint"><FieldDefault Runtime="_runtime" Field="field-idle-stop-minutes" /></span>
                     <div class="c-err" id="field-idle-stop-minutes-error"><ValidationMessage For="() => _model.IdleStopMinutes" /></div>
                 </div>
                 <div class="c-field">
@@ -4850,6 +4876,15 @@ else
                 </div>
             </div>
         </Card>
+    };
+
+    /// <summary>The On request hint for the model's runtime: the sentence that concerns it (KIT rule 1; it was one text for all).</summary>
+    private string OnRequestHint => _runtime switch
+    {
+        RuntimeKind.LlamaCpp or RuntimeKind.Mlx => "Suits llama.cpp and MLX.",
+        RuntimeKind.Vllm or RuntimeKind.Sglang or RuntimeKind.Nim =>
+            $"{LlamaCppEditing.RuntimeName(_runtime)} takes 2–5 minutes to start, so a client waiting for it may time out first.",
+        _ => "Suits llama.cpp and MLX. vLLM, SGLang and NIM take 2–5 minutes to start, so a client waiting for one of them may time out first.",
     };
 
     /// <summary>Server and lifecycle › Delete this model: a refusal is printed here, with who holds it and what to do (D-10).</summary>
