@@ -159,7 +159,7 @@ else
         : UiFormat.GiB(models);
 
     /// <summary>Why the bar does not draw a reading as given; null when the readings agree.</summary>
-    private static string? Disagreement(BarMath bar)
+    internal static string? Disagreement(BarMath bar)
     {
         var parts = new List<string>(2);
         if (bar.FreeExceedsTotal)
@@ -187,7 +187,7 @@ else
     /// How one bar splits: models (capped at what is measured in use), other processes, free (capped at the total), and
     /// the reserve inside free. The drawn segments always sum to at most the total.
     /// </summary>
-    private readonly record struct BarMath(double Total, double Available, double Models, double Reserve)
+    internal readonly record struct BarMath(double Total, double Available, double Models, double Reserve)
     {
         /// <summary>Free as drawn: never below zero, never above the total.</summary>
         public double FreeShown => Math.Clamp(Available, 0, Math.Max(0, Total));
