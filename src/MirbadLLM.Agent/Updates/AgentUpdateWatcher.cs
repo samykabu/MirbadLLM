@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using MirbadLLM.Agent.Abstractions;
@@ -206,7 +207,8 @@ public static class AgentUpdateServiceCollectionExtensions
     public static IServiceCollection AddAgentUpdates(this IServiceCollection services, string stateDirectory)
     {
         ArgumentNullException.ThrowIfNull(services);
-        services.AddSingleton(new AgentUpdateOptions
+        // TryAdd: the development fake runtime registers its own first when it claims a helper (DevFakeRuntime:UpdateHelperMarker).
+        services.TryAddSingleton(new AgentUpdateOptions
         {
             Spool = Path.Combine(stateDirectory, "update"),
             HelperMarker = AgentUpdateOptions.DefaultHelperMarker(),

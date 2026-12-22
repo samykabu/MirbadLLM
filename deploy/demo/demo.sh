@@ -50,6 +50,13 @@
 #              fake-tensorfold on demo-dgx; fake-mlx on a third node demo-mac (MLX as a native process, no Docker). Their
 #              checkpoint folders are small fakes the product's readers accept: config.json, sparse weight files and GGUF
 #              headers without tensor data (gguf.sh). Nothing starts these models. Not with empty.
+#   operate    what the Operate screens (Nodes, a node, Services) are for, on two more nodes. demo-edge (two GPUs) is
+#              Degraded: its disk is nearly full and GPU 1 was replaced under the model fake-speech; its agent is from
+#              another build and claims an update helper (an update it is sent fails: nothing is installed); it has host
+#              services from a fake hostd (hostd.pl: running, failed, protected, stopped, and discovered ones), a model
+#              fake-ocr that loads for twelve hours (an open operation), and commands in its history. demo-rack is healthy,
+#              with an agent from another build and no update helper. Seeing another build needs a master that knows its
+#              commit (tools/ui-check/preview.sh builds it so for this state). Not with empty.
 #
 # Model Almanac is never called. In every state the master's portal origin is the fake portal this script starts on the
 # container's loopback (deploy/demo/portal.pl, http://127.0.0.1:9900), which answers the publisher's calls from files.
@@ -74,12 +81,12 @@ STATES="${STATES//,/ }"
 has() { [[ "$STATES" == *" $1 "* ]]; }
 for state in $STATES; do
   case "$state" in
-    attention | takeover | empty | password | recovery | jobs | running | library | unpaired | noportal | runtimes) ;;
-    *) echo "DEMO_STATES: '$state' is not a state. The states are attention, takeover, empty, password, recovery, jobs, running, library, unpaired, noportal and runtimes." >&2; exit 1 ;;
+    attention | takeover | empty | password | recovery | jobs | running | library | unpaired | noportal | runtimes | operate) ;;
+    *) echo "DEMO_STATES: '$state' is not a state. The states are attention, takeover, empty, password, recovery, jobs, running, library, unpaired, noportal, runtimes and operate." >&2; exit 1 ;;
   esac
 done
 if has empty; then
-  for other in attention jobs running library runtimes; do
+  for other in attention jobs running library runtimes operate; do
     if has "$other"; then echo "DEMO_STATES: 'empty' and '$other' do not go together." >&2; exit 1; fi
   done
   MODELS=""
@@ -90,6 +97,7 @@ JOINERS=()
 if has attention; then JOINERS+=(demo-lab demo-old demo-new); fi
 if has takeover; then JOINERS+=(demo-away); fi
 if has runtimes; then JOINERS+=(demo-mac); fi
+if has operate; then JOINERS+=(demo-edge demo-rack); fi
 password=""
 if has password; then password=yes; fi
 # The publisher's portal (AlmanacPublisher): the fake one below, never Model Almanac. Its origin must be https or http on
@@ -714,7 +722,60 @@ if has takeover; then
     start agent-demo-away "$AGENT" --config "$HERE/agent.demo-lab.json"
 fi
 
+if has operate; then
+  step "Adding what the Operate screens are for (DEMO_STATES=operate)"
+  # demo-edge's GPUs: GPU 1 is replaced below. demo-edge and demo-rack report another build than this master's
+  # (Agent:AgentVersion in their agent.*.json).
+  EDGE0="GPU-00000000-0000-0000-0000-0000000ed000" EDGE1="GPU-00000000-0000-0000-0000-0000000ed001"
+  EDGE2="GPU-00000000-0000-0000-0000-0000000ed002"
+  for node in demo-edge demo-rack; do mkdir -p "$ROOT/$node/models" "$ROOT/$node/cache" "$ROOT/$node/state"; done
+  # demo-edge's host services: a fake hostd on the socket its agent reads (hostd.pl), up before the agent, which would
+  # otherwise report hostd missing.
+  start hostd-demo-edge perl "$HERE/hostd.pl" "$ROOT/demo-edge/hostd.sock"
+  wait_until 10 "the fake hostd of demo-edge" test -S "$ROOT/demo-edge/hostd.sock"
+  # The update helper's part of a pushed update, without installing anything: the agent claims a helper while this file
+  # exists (DevFakeRuntime:UpdateHelperMarker), and this loop answers the order the agent leaves in its spool with a
+  # failure, as a helper reports an installer that failed (docs/multinode/agent-updates.md U7).
+  touch "$ROOT/demo-edge/update-helper"
+  ( set +e
+    spool="$ROOT/demo-edge/state/update"
+    while sleep 2; do
+      [[ -f "$spool/order.sig" ]] && op="$(cat "$spool/operation" 2>/dev/null)" && [[ -n "$op" ]] || continue
+      ! grep -qx "operation=$op" "$spool/result" 2>/dev/null || continue
+      printf 'operation=%s\nexit=1\nlog:\nThe demo has no update helper: nothing was installed.\n' "$op" >"$spool/result.part" &&
+        mv -f "$spool/result.part" "$spool/result"
+    done ) &
+  join demo-edge 9450
+  http POST /api/nodes/demo-edge/approve >/dev/null
+  start agent-demo-edge "$AGENT" --config "$HERE/agent.demo-edge.json"
+  edge=$!
+  join demo-rack 9451
+  http POST /api/nodes/demo-rack/approve >/dev/null
+  start agent-demo-rack "$AGENT" --config "$HERE/agent.demo-rack.json"
+  # Commands in demo-edge's history (the node page's Operations tab): its host RAM reserve set, drained and back.
+  http PATCH /api/nodes/demo-edge '{"memoryReserveGiB":4}' >/dev/null
+  http POST /api/nodes/demo-edge/drain >/dev/null
+  http POST /api/nodes/demo-edge/undrain >/dev/null
+  # GPU missing: fake-speech is placed on GPU 1, then the agent comes back with that card replaced (another UUID), as
+  # after a swap. fake-ocr is placed on GPU 0 and loads for twelve hours (StartDelay), so its launch stays open.
+  add_model fake-speech demo-edge "$EDGE1" 6
+  add_model fake-ocr demo-edge "$EDGE0" 8
+  kill "$edge"
+  wait "$edge" 2>/dev/null || true
+  start agent-demo-edge env "MIRBADLLM_AGENT_DevFakeRuntime__GpuUuids__1=$EDGE2" "$AGENT" --config "$HERE/agent.demo-edge.json"
+  swapped() { [[ "$(http GET /api/nodes/demo-edge)" == *"$EDGE2"* ]]; }
+  wait_until 90 "demo-edge to come back with GPU 1 replaced" swapped
+  start_model fake-ocr
+  wait_until 30 "fake-ocr to be Starting" model_is fake-ocr Starting
+  # An update sent to demo-edge, which the loop above fails: its page then shows how a failed update reads.
+  wait_until 60 "demo-edge to accept an agent update" http POST /api/nodes/demo-edge/agent-update '{}'
+  wait_until 120 "the agent update of demo-edge to fail" grep -q '^exit=1$' "$ROOT/demo-edge/state/update/result"
+fi
+
 version="$(http GET /api/releases | sed -n 's/.*"controller":"\([^"]*\)".*/\1/p' | head -n 1)"
+# operate: a master that does not know its commit (an image built without SOURCE_REVISION) compares no builds.
+[[ "${version:-}" == *+[0-9a-f]* ]] || ! has operate ||
+  echo "    This image does not know its commit (${version:-no version}): no agent shows as from another build. Build it with SOURCE_REVISION, as tools/ui-check/preview.sh does for operate."
 
 if has attention || has password; then
   step "Restarting the master${password:+ with the admin password \"demo\"}"

@@ -34,8 +34,12 @@ if [[ "${1:-}" == "--stop" ]]; then
   exit 0
 fi
 
+# operate shows agents from another build than the master's, and a master compares builds only when it knows its commit:
+# that state's image is built with it. Without operate it stays "unknown", so the agent bundles' build layers are reused.
+revision=unknown states=" ${DEMO_STATES:-} "
+[[ "${states//,/ }" != *" operate "* ]] || revision="$(git -C "$ROOT" rev-parse --short=12 HEAD)"
 echo "==> building $IMAGE from $ROOT"
-docker build -f "$ROOT/deploy/Dockerfile" --target demo -t "$IMAGE" "$ROOT"
+docker build -f "$ROOT/deploy/Dockerfile" --target demo --build-arg "SOURCE_REVISION=$revision" -t "$IMAGE" "$ROOT"
 stop_previews
 echo "==> starting $NAME on http://127.0.0.1:$PORT"
 docker run -d --rm --name "$NAME" -p "127.0.0.1:$PORT:8080" ${DEMO_STATES:+-e "DEMO_STATES=$DEMO_STATES"} "$IMAGE" >/dev/null
