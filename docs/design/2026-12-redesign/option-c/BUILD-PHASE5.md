@@ -161,7 +161,14 @@ from it on ports 8092 and 8093, loopback only. Logs: `work/briefs/p5-checks/fina
 Full test runs: on the finish package's tree before the lead's last two fixes, 6,783 tests, 0 failed, 13 skipped. On
 the merged tree while two demo containers and the browser checks ran: 6,784, 1 failed
 (`ProcessRuntimeDriverTests.LogFiles_OfARunningProcess_AreRotatedByCopyAndTruncate_…`, an agent test this phase did
-not touch; its class then passed 5 of 5 runs alone). The rerun on a quiet machine is recorded in the PR.
+not touch; its class then passed 5 of 5 runs alone). Rerun on a quiet machine: 6,784, 6,771 passed, 13 skipped,
+0 failed.
+
+CI (pull request #86): Linux passed each time. The Windows job failed twice on
+`ModelEditorLlamaCppTests.VllmModel_OnALlamaCppNode_RendersAndSavesExactlyAsBefore`: a GPU tick found a handler id
+that a render had retired, and all five back-to-back retries of the shared `BunitDispatch` helper saw the same retired
+id. That did not happen locally (8 of 8 alone, two full runs). Fixed in the test helper only (4e99eca, 3125f6f): it
+now retries for up to 5 s with a short pause. CI green at 3125f6f (Linux, Windows, Deploy artifacts lint).
 
 Page height at 1366 x 768 with the `attention` banner (check.py): Settings 1.06x (fake-coder) to 1.18x (failed
 fake-vision), llama.cpp 1.31x, Add model 1.27x; without the banner llama.cpp is 1.24x and Add model 1.08x (integrate 3,
