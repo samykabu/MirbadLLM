@@ -36,12 +36,12 @@
 /* Why the node needs you: the action column stays narrow, actions wrap under their reason. */
 .c-nd ::deep .c-nd-why > li { grid-template-columns: 16px minmax(0, 1fr); }
 .c-nd ::deep .c-nd-why .c-btns { flex-wrap: wrap; }
-.c-nd ::deep .c-nd-steps { margin: 0; padding-left: 18px; display: grid; gap: 2px; }
-/* The steps are a plain numbered list inside a reason, not lines of the reason list around them. */
-.c-nd ::deep .c-nd-steps > li { display: list-item; padding: 0; border-bottom: 0; }
 
 /* Headroom: the reserve sits at the right end of its bar, inside free. */
 .c-nd ::deep .c-nd-push { margin-left: auto; }
+
+/* A detail under a history line (a key fingerprint, an error code) wraps instead of widening the table. */
+.c-nd ::deep .c-nd-detail { overflow-wrap: anywhere; }
 
 .c-nd ::deep .c-nd-pad { display: block; padding: 10px var(--c-pad); }
 .c-nd ::deep .c-nd-placed { display: inline-flex; align-items: center; gap: 6px; margin-right: 10px; white-space: nowrap; }

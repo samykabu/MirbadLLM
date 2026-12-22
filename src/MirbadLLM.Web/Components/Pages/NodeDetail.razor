@@ -449,36 +449,36 @@ else
 
     private Task OpenCleanupAsync() => _cleanup?.OpenAsync() ?? Task.CompletedTask;
 
-    /// <summary>What to do about low disk space, per system (missed 29: the steps and the system's guide stay).</summary>
+    /// <summary>
+    /// What to do about low disk space, per system, in one short paragraph (missed 29; the earlier page's three steps and the
+    /// system's guide, said once beside the cleanup action).
+    /// </summary>
     private RenderFragment DiskSteps(Nodes.NodeRow row) => __builder =>
     {
-        <ol class="c-small c-nd-steps" data-testid="node-disk-recovery">
-            <li>
-                @if (IsMac(row))
-                {
-                    <span>On this Mac, open <b>System Settings → General → Storage</b>. Review large files and apps you no longer need.</span>
-                }
-                else if (IsWindows(row))
-                {
-                    <span>On this PC, open <b>Settings → System → Storage → Cleanup recommendations</b>. Review the suggested files on the affected drive.</span>
-                }
-                else
-                {
-                    <span>On this node, run <code>df -h</code> to find the full filesystem. Review large files on the disk holding the agent's configured models and cache folders.</span>
-                }
-            </li>
-            <li>Move unwanted files to another disk or delete files you have reviewed, then empty Trash or Recycle Bin. Keep model files that are still in use; stopping a model does not free disk space.</li>
-            <li>Keep this page open. Health is checked every 5 seconds; each disk warning clears once free space meets its threshold. The node returns to Online when all health warnings are resolved.
-                @if (IsMac(row))
-                {
-                    <a href="https://support.apple.com/102624" target="_blank" rel="noopener noreferrer" data-testid="node-disk-guide">Apple guide to freeing disk space <span class="c-sr">(opens a new tab)</span></a>
-                }
-                else if (IsWindows(row))
-                {
-                    <a href="https://support.microsoft.com/en-us/windows/experience/storage-filemanagement/free-up-drive-space-in-windows" target="_blank" rel="noopener noreferrer" data-testid="node-disk-guide">Microsoft guide to freeing disk space <span class="c-sr">(opens a new tab)</span></a>
-                }
-            </li>
-        </ol>
+        <span class="c-small" data-testid="node-disk-recovery">
+            @if (IsMac(row))
+            {
+                <span>On this Mac, open <b>System Settings → General → Storage</b> and review large files and apps you no longer need.</span>
+            }
+            else if (IsWindows(row))
+            {
+                <span>On this PC, open <b>Settings → System → Storage → Cleanup recommendations</b> and review the suggested files on the affected drive.</span>
+            }
+            else
+            {
+                <span>On this node, run <code>df -h</code> to find the full filesystem and review large files on the disk holding the agent's models and cache folders.</span>
+            }
+            Move or delete what you no longer need, then empty Trash or Recycle Bin; keep model files that are still in use (stopping a model does not free disk space).
+            Health is checked every 5 seconds: each disk warning clears once free space meets its threshold, and the node returns to Online when all health warnings are resolved.
+            @if (IsMac(row))
+            {
+                <a href="https://support.apple.com/102624" target="_blank" rel="noopener noreferrer" data-testid="node-disk-guide">Apple guide to freeing disk space <span class="c-sr">(opens a new tab)</span></a>
+            }
+            else if (IsWindows(row))
+            {
+                <a href="https://support.microsoft.com/en-us/windows/experience/storage-filemanagement/free-up-drive-space-in-windows" target="_blank" rel="noopener noreferrer" data-testid="node-disk-guide">Microsoft guide to freeing disk space <span class="c-sr">(opens a new tab)</span></a>
+            }
+        </span>
     };
 
     private RenderFragment ModelsCard(Nodes.NodeRow row) => __builder =>
@@ -546,7 +546,7 @@ else
             </ChildContent>
             <Footer>
                 <span>A model that runs here without being placed here is listed too; "—" means its runtime has not reported a state.</span>
-                @if (models.Count > 0)
+                @if (models.Count > 25)
                 {
                     <Pager Total="models.Count" @bind-Page="_modelsPage" @bind-Size="_modelsSize" QueryPrefix="models" Noun="models" TestId="node-models-pager" />
                 }
@@ -908,13 +908,12 @@ else
                 else if (job is null)
                 {
                     <EmptyState Title="Nothing is running on this node right now." Icon="state-ready" Inline="true" HeadingLevel="3" TestId="node-ops-empty">
-                        <ChildContent>A model start, a download, a move or an agent update shows here while it runs.</ChildContent>
+                        <ChildContent>A model start, a download, a move or an agent update shows here while it runs, and a benchmark or tuning job with its phase, running time and expected end.</ChildContent>
                         <Actions><ActionButton Small="true" Icon="refresh" OnClick="ReloadAsync">Read again</ActionButton></Actions>
                     </EmptyState>
                 }
             </ChildContent>
             <Footer>
-                <span>A benchmark or tuning job on this node shows here with its phase, running time and expected end.</span>
                 @if (ops.Count > 0)
                 {
                     <Pager Total="ops.Count" @bind-Page="_opsPage" @bind-Size="_opsSize" QueryPrefix="ops" Noun="operations" TestId="node-ops-pager" />
@@ -1034,7 +1033,7 @@ else
                 }
                 else
                 {
-                    <table class="c-tbl c-tbl--nw" data-testid="node-audit-table">
+                    <table class="c-tbl" data-testid="node-audit-table">
                         <caption class="c-sr">History of this node</caption>
                         <thead><tr><th>When</th><th>Action</th><th>Target</th><th class="c-p2">By</th><th>Result</th></tr></thead>
                         <tbody>
@@ -1042,7 +1041,7 @@ else
                             {
                                 var look = ResultLook(line.Result);
                                 <tr class="@(look.Tone == Tone.Failed ? "c-bad" : null)" data-testid="node-audit-row" data-action="@line.Action">
-                                    <td class="c-num" title="@UiFormat.RunTime(line.Time)">@ExactTime(line.Time)</td>
+                                    <td class="c-num c-nowrap" title="@UiFormat.RunTime(line.Time)">@ExactTime(line.Time)</td>
                                     <td>@ActionText(line.Action)</td>
                                     <td>
                                         @if (line.ModelId is { Length: > 0 } modelId)
@@ -1055,7 +1054,7 @@ else
                                         }
                                         @if (DetailText(line) is { } detail)
                                         {
-                                            <span class="c-sub">@detail</span>
+                                            <span class="c-sub c-nd-detail">@detail</span>
                                         }
                                     </td>
                                     <td class="c-p2">@ActorText(line.Actor)</td>
@@ -1240,13 +1239,11 @@ else
                     <StateBadge Text="@(expired ? "Expired" : "Valid")" Tone="@(expired ? Tone.Failed : Tone.Ready)" Icon="@(expired ? "state-failed" : "state-ready")" />
                 }
             </State>
-            <Actions>
+            <ChildContent>
                 @if (_admin is not null && _caller is not null)
                 {
                     <NodeRowMenu Row="row" OnPick="Pick" CanRotate="_rotation is not null" Only="[NodeAction.RotateCertificate, NodeAction.Rekey]" TestIdPrefix="node-cert" Inline="true" />
                 }
-            </Actions>
-            <ChildContent>
                 <KeyValues>
                     <KeyValue Label="Expires"><span class="c-num" data-testid="node-certs-expiry">@Nodes.CertExpiryText(row.CertNotAfter, _now)</span></KeyValue>
                     <KeyValue Label="Renewal due"><span class="c-num" data-testid="node-certs-renewal">@(record is null || CertificateRotationService.RenewalDue(record) is not { } due ? UiFormat.Missing : UiFormat.ShortDate(due, _now))</span> <span class="c-muted">the master rotates it by itself from then</span></KeyValue>
