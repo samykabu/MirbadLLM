@@ -4,7 +4,7 @@ Branch `redesign/c-phase7`, cut from `redesign/option-c` at a292af2, pull reques
 `BUILD-PHASE0.md` to `BUILD-PHASE6.md` first; this phase follows their style decision, uses their parts and sits inside
 phase 1's frame.
 
-Status: spine written (this file); wave 1 starting.
+Status: wave 1 merged (demo, errors); wave 2 (backup, keys) running.
 
 ## 1. Plan and where it stands
 
@@ -54,13 +54,32 @@ and 3. Wave 4 is coverage, the tests rows lack, the phase checks.
 | Package | Wave | Port | State | Owner of | Notes |
 |---|---|---|---|---|---|
 | Spine | 0 | — | done (this commit) | this file, `tools/ui-check/*` (but the demo part of README and `preview.*`), `wwwroot/c.css`, `wwwroot/js/shell.js`, `Layout/*`, the shared parts of `Components/Ui/` (BUILD-PHASE0 section 2), `phase7/coverage.md` | this file |
-| demo | 1 | 8092 | waiting | `deploy/demo/*`, `deploy/Dockerfile` (demo stage only, if needed), `tools/ui-check/preview.sh` and `.ps1`, `tools/ui-check/README.md` (its demo part), `tests/.../Deploy/DeployArtifactsTests*.cs` (demo tests), the agent's fake runtime and fake update (Development or demo only) where a state cannot be shown without it | `phase7/demo.md` |
-| errors | 1 | 8093 | waiting | answer 2: the services that store failure text (certificate rotation, CA steps, a node's last error, the node API's refusals, backup and restore jobs) and the one mapping for stored text; the MCP tool classes under `Mcp/` (error text only); the lines of already rebuilt pages that print a recorded error (one call to the mapping each); their tests. Not `Pages/Backup.razor` (the backup package prints job errors through the mapping) | `phase7/errors.md` |
-| backup | 2 | 8092 | waiting | `Pages/Backup.razor` and `.css`, the new `Pages/Restore.razor` (and partial files `Pages/Backup.*.cs`, `Pages/Restore.*.cs` it creates), the backup and restore services for the changes 7.2 (editable schedule), 7.3 (delete a file), 7.18 (summary by outcome), the `/restore` entry in `Layout/NavMap.cs` (one entry), `ObjectLinks.Restore` / `RestoreFile` (with a test), their tests | `phase7/backup.md` |
-| keys | 2 | 8093 | waiting | `Pages/ApiKeys.razor` and `.css`, `Pages/Tokens.razor` and `.css`, `Ui/TokenPicker.razor` (and `.css`), the API key store (revoked date), what Tokens needs to say where a token is used, their tests | `phase7/keys.md` |
+| demo | 1 | 8092 | merged (32e0041) | `deploy/demo/*`, `deploy/Dockerfile` (demo stage only, if needed), `tools/ui-check/preview.sh` and `.ps1`, `tools/ui-check/README.md` (its demo part), `tests/.../Deploy/DeployArtifactsTests*.cs` (demo tests), the agent's fake runtime and fake update (Development or demo only) where a state cannot be shown without it | `phase7/demo.md` |
+| errors | 1 | 8093 | merged (84ac852) | answer 2: the services that store failure text (certificate rotation, CA steps, a node's last error, the node API's refusals, backup and restore jobs) and the one mapping for stored text; the MCP tool classes under `Mcp/` (error text only); the lines of already rebuilt pages that print a recorded error (one call to the mapping each); their tests. Not `Pages/Backup.razor` (the backup package prints job errors through the mapping) | `phase7/errors.md` |
+| backup | 2 | 8092 | running | `Pages/Backup.razor` and `.css`, the new `Pages/Restore.razor` (and partial files `Pages/Backup.*.cs`, `Pages/Restore.*.cs` it creates), the backup and restore services for the changes 7.2 (editable schedule), 7.3 (delete a file), 7.18 (summary by outcome), the `/restore` entry in `Layout/NavMap.cs` (one entry), `ObjectLinks.Restore` / `RestoreFile` (with a test), their tests | `phase7/backup.md` |
+| keys | 2 | 8093 | running | `Pages/ApiKeys.razor` and `.css`, `Pages/Tokens.razor` and `.css`, `Ui/TokenPicker.razor` (and `.css`), the API key store (revoked date), what Tokens needs to say where a token is used, their tests | `phase7/keys.md` |
 | connect | 3 | 8092 | waiting | `Pages/Connect.razor` and `.css`, `Pages/McpSetup.razor` and `.css`, `Ui/AccessHeader.razor`, `Ui/AccessPage.cs`, `VsCodeSnippet.cs`, `Mcp/McpToolCatalog.cs` (read-only use; a new property only if Risk needs it), the model's kind (chat or embeddings) where Connect needs it, their tests | `phase7/connect.md` |
 | update | 3 | 8093 | waiting | answer 1 (`src/MirbadLLM.Orchestration/Agents/AgentOperationRunner.cs` and what closes an update's record), the words of the node page's update panel only where the new end state needs them (`Ui/AgentUpdatePanel.razor`), answer 3 (`ModelEditor.RecipeImage` and the recipe image line in `Pages/ModelEditor*`), `Pages/Releases.razor` and `.css`, `Ui/ReleaseSummary.razor`, their tests | `phase7/update.md` |
 | finish | 4 | 8092 | waiting | `phase7/coverage.md` (final), tests for rows that had none, the phase checks | this file |
+
+Integration after wave 1 (lead): merged without conflict; build 0 warnings. The demo package added seven states
+(`phase7/demo.md` section 2): `backups` (three earlier files, then a failed run: the folder is read-only), `restoring`
+(a restore that keeps running: `fake-big` on a 3 h fake download, rows Queued, Skipped, Unplaced, Ready, Failed),
+`restored` (the same restore, finished), `releases` (made-up notes where this build is listed and Running, and a newer one
+is Not deployed yet), `unlisted` (the same notes without this build), `access` (five API keys, two revoked; four saved
+tokens; a stopped `fake-gated` that names the `huggingface` token), `updatefail` (`demo-bad`, whose agent update fails
+without a restart, and `demo-dark`, whose agent goes quiet once its update arrives). `restoring`/`restored` and
+`releases`/`unlisted` do not go together. To make them it added `src/MirbadLLM.Web/DevSeed.cs` (saved tokens, one backup
+run and a restore at start; refused outside Development; never logs a token) with one line in `Program.cs`, an agent
+setting `DevFakeRuntime:DownloadTime` (a fake download, so no restore reaches Hugging Face), and a 600 s health start
+period in the demo stage of `deploy/Dockerfile`. The errors package added `MirbadLLM.Orchestration.FailureText`: `Of(ex)`
+for a new write (cause and next step; the caller names the object and logs the exception) and `Show(recorded, subject)`
+for a page that prints a stored failure (raw text from before this phase reads in plain words; plain text passes
+unchanged). The node's last error, a certificate rotation's last error, CA step errors, node API refusals, backup run and
+restore job errors and the MCP tools' text now store plain words (`phase7/errors.md` has every file:line and test); the
+node page, Nodes and Services print recorded errors through `Show`. Lead fix for what `restoring` exposed: on `/models`
+at 1366 a held model's Start reason ("A restore holds it") pushed the table 9 px past its card; up to 1500 px the reason of
+an off button in the Actions cell now sits above the button (`Pages/Models.razor.css`).
 
 Shared files a package may touch, each change small and listed in its notes: `Ui/ObjectLinks.cs` (a new address, with a
 test), `Program.cs` (a service registration, an endpoint the page needs), `tools/ui-check/routes.json` (the lead moves
