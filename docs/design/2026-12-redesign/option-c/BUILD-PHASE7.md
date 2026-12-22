@@ -1,0 +1,119 @@
+# Option C build, phase 7: Backups, Restore, Releases and Access, plus the owner's answers on phase 6
+
+Branch `redesign/c-phase7`, cut from `redesign/option-c` at a292af2, pull request into `redesign/option-c`. Read
+`BUILD-PHASE0.md` to `BUILD-PHASE6.md` first; this phase follows their style decision, uses their parts and sits inside
+phase 1's frame.
+
+Status: spine written (this file); wave 1 starting.
+
+## 1. Plan and where it stands
+
+Scope: `changes.md` section 7 (48 items), every row of `_src/cov/60-ops-access.tsv` (120) and
+`_src/findings/60-ops-access.tsv` (24), the rows of `_src/findings/00-cross.tsv` that name these screens (XC-01, 03, 04,
+06, 08, 09), `missed.md` section 7 (24 items), `_work/progress/60-ops-access.md`, and the owner's answers on phase 6
+(`work/briefs/build-phase7.md`):
+
+1. A failed agent update ends its record as Failed, with its cause: the agent reports failure, the agent goes quiet
+   past the deadline, the controller restarts mid-update. The success path is unchanged.
+2. Recorded failure text in the one pattern (object, cause in plain words, next step), exception text to the log only:
+   a certificate rotation's last error, CA step errors, a node's last error, node API refusals, Backup and restore job
+   errors, the MCP tools' error text (human text only; response shape and fields kept). Records already stored with raw
+   text are shown through one mapping, not rewritten. A test per service.
+3. llama.cpp recipe on a node that runs llama.cpp natively: still refused; only the words change ("This recipe needs
+   llama.cpp in a container; <node> runs llama.cpp as a native process."; the image line is "Digest matches" with "The
+   node checks that the image is approved when the model starts"). A test per wording.
+4. Page height with 7 or 8 nodes: accepted; nothing to do.
+
+Screens and today's code (paths under `src/MirbadLLM.Web/Components/`):
+
+| Design screen | Route | Product today |
+|---|---|---|
+| backup (Backups) | `/backup` | `Pages/Backup.razor` (tab Back up) |
+| restore | `/restore` (new; `/backup?tab=restore` keeps working) | `Pages/Backup.razor` (tab Restore), `Ui/TokenPicker.razor` |
+| releases | `/releases` | `Pages/Releases.razor`, `Ui/ReleaseSummary.razor` |
+| access (Connect) | `/access`, `/connect` | `Pages/Connect.razor`, `Ui/AccessHeader.razor`, `VsCodeSnippet.cs` |
+| keys (API keys) | `/access/keys`, `/keys` | `Pages/ApiKeys.razor` |
+| tokens | `/access/tokens` | `Pages/Tokens.razor`, `Ui/TokenPicker.razor` |
+| mcp | `/access/mcp` | `Pages/McpSetup.razor`, `Mcp/McpToolCatalog.cs` |
+
+**Restore's address is `/restore`.** Backups and Restore become two pages of Operate (changes.md 7.1). `/backup?tab=restore`
+(phase 1's NavMap entry, `ObjectLinks.Restore`, the paused chip) keeps working by sending the reader to `/restore`.
+`ObjectLinks.Restore` is the one way to build the address; a file chosen from Backups is `ObjectLinks.RestoreFile(name)`
+(the backup package adds it with a test).
+
+The work is split into packages, as in phases 1 to 6. Each has its own branch `redesign/c-phase7-<name>` and worktree
+`work/c-p7-<name>`, writes its notes to `phase7/<name>.md` and is merged into `redesign/c-phase7` by the lead. The rules
+every package worker follows are `work/briefs/phase7-package-common.md` (outside the repository, next to the phase
+briefs). Workers run on Opus, at most two at a time (memory), in the foreground; at most two package previews at once.
+
+Four waves. Wave 1 builds what the pages stand on: the demo states this phase needs, and the owner's answer 2 (failure
+text in the services, which Backup, Restore and the node pages print). Wave 2 rebuilds Backups with Restore, and API
+keys with Tokens (each needs a backend change). Wave 3 rebuilds Connect with MCP, and Releases with the owner's answers 1
+and 3. Wave 4 is coverage, the tests rows lack, the phase checks.
+
+| Package | Wave | Port | State | Owner of | Notes |
+|---|---|---|---|---|---|
+| Spine | 0 | — | done (this commit) | this file, `tools/ui-check/*` (but the demo part of README and `preview.*`), `wwwroot/c.css`, `wwwroot/js/shell.js`, `Layout/*`, the shared parts of `Components/Ui/` (BUILD-PHASE0 section 2), `phase7/coverage.md` | this file |
+| demo | 1 | 8092 | waiting | `deploy/demo/*`, `deploy/Dockerfile` (demo stage only, if needed), `tools/ui-check/preview.sh` and `.ps1`, `tools/ui-check/README.md` (its demo part), `tests/.../Deploy/DeployArtifactsTests*.cs` (demo tests), the agent's fake runtime and fake update (Development or demo only) where a state cannot be shown without it | `phase7/demo.md` |
+| errors | 1 | 8093 | waiting | answer 2: the services that store failure text (certificate rotation, CA steps, a node's last error, the node API's refusals, backup and restore jobs) and the one mapping for stored text; the MCP tool classes under `Mcp/` (error text only); the lines of already rebuilt pages that print a recorded error (one call to the mapping each); their tests. Not `Pages/Backup.razor` (the backup package prints job errors through the mapping) | `phase7/errors.md` |
+| backup | 2 | 8092 | waiting | `Pages/Backup.razor` and `.css`, the new `Pages/Restore.razor` (and partial files `Pages/Backup.*.cs`, `Pages/Restore.*.cs` it creates), the backup and restore services for the changes 7.2 (editable schedule), 7.3 (delete a file), 7.18 (summary by outcome), the `/restore` entry in `Layout/NavMap.cs` (one entry), `ObjectLinks.Restore` / `RestoreFile` (with a test), their tests | `phase7/backup.md` |
+| keys | 2 | 8093 | waiting | `Pages/ApiKeys.razor` and `.css`, `Pages/Tokens.razor` and `.css`, `Ui/TokenPicker.razor` (and `.css`), the API key store (revoked date), what Tokens needs to say where a token is used, their tests | `phase7/keys.md` |
+| connect | 3 | 8092 | waiting | `Pages/Connect.razor` and `.css`, `Pages/McpSetup.razor` and `.css`, `Ui/AccessHeader.razor`, `Ui/AccessPage.cs`, `VsCodeSnippet.cs`, `Mcp/McpToolCatalog.cs` (read-only use; a new property only if Risk needs it), the model's kind (chat or embeddings) where Connect needs it, their tests | `phase7/connect.md` |
+| update | 3 | 8093 | waiting | answer 1 (`src/MirbadLLM.Orchestration/Agents/AgentOperationRunner.cs` and what closes an update's record), the words of the node page's update panel only where the new end state needs them (`Ui/AgentUpdatePanel.razor`), answer 3 (`ModelEditor.RecipeImage` and the recipe image line in `Pages/ModelEditor*`), `Pages/Releases.razor` and `.css`, `Ui/ReleaseSummary.razor`, their tests | `phase7/update.md` |
+| finish | 4 | 8092 | waiting | `phase7/coverage.md` (final), tests for rows that had none, the phase checks | this file |
+
+Shared files a package may touch, each change small and listed in its notes: `Ui/ObjectLinks.cs` (a new address, with a
+test), `Program.cs` (a service registration, an endpoint the page needs), `tools/ui-check/routes.json` (the lead moves
+routes).
+
+## 2. Routes
+
+Today's routes stay. Rebuilt in this phase and moved to `rebuilt` in `tools/ui-check/routes.json` by the lead when the
+package is merged: `/backup`, `/restore`, `/releases`, `/access`, `/access/keys`, `/access/tokens`, `/access/mcp` (and
+its Tools part), plus the state addresses each package names in its notes.
+
+## 3. Contracts between the packages
+
+BUILD-PHASE1 to BUILD-PHASE6 section 3 still hold (scope, rebuilt pages, hooks, the model header, `ObjectLinks`,
+`FleetStatus`, `AttentionWords`, demo states, `LeaveGuard`, `UiFormat.ShortDate`, node actions).
+
+1. **Failure text (errors).** One mapping turns a recorded failure (new or stored before this phase) into the one
+   pattern: the object, the cause in plain words, the next step. A page prints a recorded failure only through it, and
+   never prints exception text. The errors notes name the mapping (type, method, what it returns) exactly; the backup
+   package uses it for a backup or restore job's error, the update package for a failed agent update's cause.
+2. **Restore address (backup).** `/restore` is the Restore page; `ObjectLinks.Restore` builds it and
+   `ObjectLinks.RestoreFile(name)` opens it with a backup file on the controller chosen. `/backup?tab=restore` still
+   reaches Restore. NavMap places `/restore` under Operate › Restore.
+3. **Token picker (keys).** `TokenPicker` keeps its parameters (Restore, Add model, Install from recipe use it); its
+   "Add a token" link opens Tokens in the same tab (changes.md 7.19). The keys notes name any parameter added.
+4. **Access sub-menu (connect, keys).** The four Access pages are the sub-menu of phase 1 (changes.md 7.25); each page
+   has its own title in `PageHeader`. The active-key count is in the head of API keys (keys). `Ui/AccessHeader.razor`
+   is removed by the connect package once no page uses it (keys removes its use from ApiKeys and Tokens; connect from
+   Connect and MCP and deletes the file in wave 3).
+5. **Demo states (demo).** The words and what each shows are in `phase7/demo.md` section 2: a failed backup, a restore
+   in progress and a finished one, a build not in the release notes, a node behind on its agent, revoked API keys and a
+   token in use, a failed agent update. A restore in the demo runs only against the demo's own fake store.
+6. **Agent update record (update).** A failed update ends Failed with its cause on the node page and on Nodes ("Update
+   ended: Failed" and the next step); the success path and its tests are unchanged.
+7. **Secrets.** A new API key, a token value, a passphrase, the SMB password and the MCP key are never written to a log,
+   a test snapshot, a notes file or a committed screenshot.
+
+## 4. Decisions
+
+(Filled as packages are merged.)
+
+## 5. Checks of the whole phase
+
+(Filled by the finish package and the lead.)
+
+## 6. Coverage and findings
+
+`phase7/coverage.md` (filled by the packages and the finish package).
+
+## 7. Where the build differs from the design
+
+(Filled as packages are merged.)
+
+## 8. What is left
+
+(Filled at the end.)
