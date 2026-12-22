@@ -1,0 +1,691 @@
+@page "/add-node"
+@rendermode InteractiveServer
+@attribute [RebuiltPage]
+@implements IDisposable
+@using System.Globalization
+@using MirbadLLM.Agent.Contracts
+@using MirbadLLM.Web.Api
+@inject IServiceProvider ServiceProvider
+@inject NavigationManager Nav
+@inject ILogger<AddNode> Log
+@* Operate > Add node (option C's screen "add-node", changes.md 6.26 to 6.29): the three steps side by side, Details,
+   Join command and Approve, with a stepper that says what each step decided. Step 1 asks for the node id (checked as
+   it is typed against the registered nodes; a taken id links to that node to re-pair it), a display name and the token
+   lifetime, and needs admin login. Step 2 shows the join command (JoinCommandView: per OS, a token prompt or one line,
+   Copy, the enroll URL, CA hash and expiry) while this page waits for the agent, looking every 2 s; an expired token
+   offers a new one with the same details. Step 3 shows what the agent sent and its key fingerprint, with Approve and
+   Reject through the shared node dialogs. Withdraw token asks first too. The token exists only in this page while it
+   is open: it is never logged, never in the URL, and it is not shown again once the agent has used it. *@
+
+<PageTitle>Add node · MirbadLLM</PageTitle>
+
+<CPage TestId="add-node">
+<div class="c-an">
+    <PageHeader Title="Add node">
+        <Subtitle>A one-time join token, a command to run on the new machine, then your approval of the key it sent.</Subtitle>
+    </PageHeader>
+
+    @if (_outcome is not null)
+    {
+        <Callout Tone="_outcome.Tone" Icon="@_outcome.Icon" Title="@_outcome.Text" Announce="true" TestId="add-node-status">
+            <Actions>
+                @if (_approvedId is not null)
+                {
+                    <ActionButton Small="true" Href="@ObjectLinks.Node(_approvedId)" TestId="add-node-status-open">Open @_approvedId</ActionButton>
+                    @* Add model opened on the node just approved (changes.md new 14, review MO-16). *@
+                    <ActionButton Small="true" Icon="plus" Href="@ObjectLinks.AddModelOn(_approvedId)" TestId="add-node-status-add-model">Add model on @_approvedId</ActionButton>
+                }
+                <ActionButton Small="true" OnClick="StartAgain" TestId="add-node-another">Add another node</ActionButton>
+            </Actions>
+        </Callout>
+    }
+
+    @if (_admin is null || _caller is null)
+    {
+        <GridRow Fill="true">
+            <Card Span="12" Label="Add node" TestId="add-node-card">
+                <EmptyState Title="Nodes cannot be added on this master" Icon="server" TestId="add-node-unavailable">
+                    <ChildContent>This master runs without its node API, so it cannot create join tokens. The nodes it has are on Nodes.</ChildContent>
+                    <Actions><ActionButton Href="nodes" TestId="add-node-unavailable-nodes">Nodes</ActionButton></Actions>
+                </EmptyState>
+            </Card>
+        </GridRow>
+    }
+    else
+    {
+        @if (!_loginEnabled)
+        {
+            <Callout Tone="Tone.Busy" Icon="lock" Title="Adding a node needs admin login, which is off on this master" TestId="add-node-login-disabled">
+                <ChildContent>Set <code>MirbadLLM__AdminPassword</code> and restart MirbadLLM. A node that already enrolled can still be approved from Nodes.</ChildContent>
+                <Actions>
+                    <ActionButton Small="true" Href="profile" TestId="add-node-profile">Admin profile</ActionButton>
+                    <ActionButton Small="true" Href="nodes" TestId="add-node-login-nodes">Nodes</ActionButton>
+                </Actions>
+            </Callout>
+        }
+        @if (_error is not null)
+        {
+            <Callout Title="@_error" Announce="true" TestId="add-node-error" />
+        }
+
+        <ol class="c-stepper" aria-label="Steps to add a node" data-testid="add-node-steps">
+            @foreach (var step in Steps())
+            {
+                <li class="@step.Css" data-testid="@($"add-node-step-{step.Key}")">
+                    <div aria-current="@(step.Current ? "step" : null)"><b>@step.Name</b><span>@step.Summary</span></div>
+                </li>
+            }
+        </ol>
+
+        <GridRow Fill="true">
+            @* 1 DETAILS *@
+            <Card Span="3" Id="an-details" Title="1 · Details" Label="Details of the new node" TestId="add-node-details"
+                  Footer="@DetailsFooter" FooterActions="@(_stage == Stage.Form ? CreateButton : null)">
+                @if (_stage == Stage.Form)
+                {
+                    <div class="c-fields" style="--n:1">
+                        <div class="c-field">
+                            <label for="add-node-id">Node id</label>
+                            <input id="add-node-id" class="c-input c-mono" autocomplete="off" autocapitalize="off" spellcheck="false"
+                                   aria-describedby="add-node-id-hint" aria-invalid="@(ShowIdProblem ? "true" : null)"
+                                   data-testid="add-node-id" value="@_nodeId" @oninput="e => _nodeId = e.Value?.ToString()?.Trim() ?? string.Empty" />
+                            @if (!_existingLoaded)
+                            {
+                                <span id="add-node-id-hint" class="c-hint" role="status" data-testid="add-node-id-checking">Checking the registered nodes…</span>
+                            }
+                            else if (ShowIdProblem)
+                            {
+                                <span id="add-node-id-hint" class="c-err" data-testid="add-node-id-error">
+                                    <Icon Name="state-failed" />
+                                    <span>
+                                        @IdProblem
+                                        @if (TakenNode is { } taken)
+                                        {
+                                            @* A taken id links to the node, where Re-pair gives it a new key (changes.md 6.29). *@
+                                            <text> </text><a href="@ObjectLinks.Node(taken)" data-testid="add-node-id-open">Open @taken</a>
+                                        }
+                                    </span>
+                                </span>
+                            }
+                            else
+                            {
+                                <span id="add-node-id-hint" class="c-hint">1–40 lower-case letters, digits and hyphens, e.g. <code>pc-office</code>. It cannot be changed later.@(_nodeId.Length > 0 ? " Free." : "")</span>
+                            }
+                        </div>
+                        <div class="c-field">
+                            <label for="add-node-name">Display name <small>optional</small></label>
+                            <input id="add-node-name" class="c-input" autocomplete="off" data-testid="add-node-name" maxlength="100" placeholder="@_nodeId"
+                                   aria-describedby="add-node-name-hint" value="@_displayName" @oninput="e => _displayName = e.Value?.ToString() ?? string.Empty" />
+                            <span id="add-node-name-hint" class="c-hint">Empty: the node id.</span>
+                        </div>
+                        <div class="c-field">
+                            <label for="add-node-ttl">Token lifetime</label>
+                            <select id="add-node-ttl" class="c-input" data-testid="add-node-ttl" aria-describedby="add-node-ttl-hint" value="@_ttl.ToString(CultureInfo.InvariantCulture)"
+                                    @onchange="e => _ttl = int.TryParse(e.Value?.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int v) ? v : 60">
+                                @foreach (int minutes in Lifetimes)
+                                {
+                                    <option value="@minutes.ToString(CultureInfo.InvariantCulture)">@NodeActionDialogs.LifetimeText(minutes)</option>
+                                }
+                            </select>
+                            <span id="add-node-ttl-hint" class="c-hint">The machine must run the command within this time.</span>
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <KeyValues TestId="add-node-details-kv">
+                        <KeyValue Label="Node id"><span class="c-mono" data-testid="add-node-details-id">@_nodeId</span></KeyValue>
+                        <KeyValue Label="Display name">
+                            @if (_displayName.Trim().Length > 0)
+                            {
+                                @_displayName.Trim()
+                            }
+                            else
+                            {
+                                <span class="c-muted">none: shows as @_nodeId</span>
+                            }
+                        </KeyValue>
+                        <KeyValue Label="Token">@NodeActionDialogs.LifetimeText(_ttl) · created @UiFormat.ClockTimeUtc(_issuedAt)</KeyValue>
+                    </KeyValues>
+                    <p class="c-small c-muted">The id is fixed once the token exists. For another id, withdraw this token and start again.</p>
+                }
+            </Card>
+
+            @* 2 JOIN COMMAND *@
+            <Card Span="5" Id="an-join" Title="2 · Join command" Label="@($"Join command for {NodeName}")" TestId="add-node-join"
+                  State="@JoinState" Note="@(_stage == Stage.Form ? "appears when the token is created" : null)"
+                  Footer="@JoinFooter">
+                @switch (_stage)
+                {
+                    case Stage.Form:
+                        @Placeholder("terminal", "No token yet", "Step 1 creates a one-time token. The command for Linux, Windows or macOS then shows here with a Copy button, together with the address and the CA hash the installer checks.")
+                        break;
+                    case Stage.Waiting when _issued is { } issued:
+                        <p class="c-small">Run this on <strong>@NodeName</strong> as an administrator.</p>
+                        <JoinCommandView Response="issued" Now="_now" TestId="add-node-command" />
+                        break;
+                    case Stage.Expired:
+                        <Callout Title="The token expired before the agent connected" Icon="clock" TestId="add-node-expired">
+                            <ChildContent>The command that was shown here no longer works, so it is not shown. A new token keeps the details from step 1 and gives a new command.</ChildContent>
+                            <Actions>
+                                <ActionButton Small="true" Kind="ButtonKind.Primary" Icon="key" DisabledReason="@(_loginEnabled ? null : "Admin login: off")"
+                                              TestId="add-node-new-token" OnClick="CreateAsync">Create a new token</ActionButton>
+                            </Actions>
+                        </Callout>
+                        break;
+                    default:
+                        @Placeholder("state-ready", "The token was used", $"The agent on {NodeName} enrolled with it at {UsedAt}. It no longer works, so the command is not shown again.")
+                        break;
+                }
+            </Card>
+
+            @* 3 APPROVE *@
+            <Card Span="4" Id="an-approve" Title="3 · Approve" Label="@($"Enrollment and approval of {NodeName}")" TestId="add-node-approve-card"
+                  State="@ApproveState" Note="@(_stage == Stage.Form ? "appears when the agent has enrolled" : null)"
+                  Footer="@ApproveFooter" FooterActions="@(_stage is Stage.Enrolled or Stage.Approved ? ApproveButtons : null)">
+                @switch (_stage)
+                {
+                    case Stage.Form:
+                        @Placeholder("shield", "Nothing to approve yet", "When the agent has run the command it sends its key. You compare the key's fingerprint with the one the installer printed on the machine, then approve.")
+                        break;
+                    case Stage.Waiting:
+                        <Callout Tone="Tone.Idle" Icon="refresh" Title="Waiting for the agent to connect…" TestId="add-node-waiting">
+                            <ChildContent>This page looks every 2 s and moves on by itself when the agent enrolls. <LiveStamp At="_checkedAt" IntervalSeconds="2" TestId="add-node-checked" /></ChildContent>
+                            <Actions><ActionButton Small="true" Icon="refresh" OnClick="CheckAsync" TestId="add-node-check">Check now</ActionButton></Actions>
+                        </Callout>
+                        <p class="c-small">
+                            Leaving this page does not cancel the token. It keeps working until it expires, and the node then shows on <a href="nodes">Nodes</a>
+                            as Pending approval with its Approve button.
+                        </p>
+                        <div class="c-danger">
+                            <div class="c-t"><b>Withdraw the token</b>The command stops working at once. Use it when the command went to the wrong machine or was shared by mistake.</div>
+                            <ActionButton Kind="ButtonKind.Danger" Icon="trash" aria-haspopup="dialog" TestId="add-node-withdraw"
+                                          OnClick="() => Pick(NodeActionRequest.WithdrawToken(_nodeId, _displayName))">Withdraw token…</ActionButton>
+                        </div>
+                        break;
+                    case Stage.Expired:
+                        @Placeholder("clock", "No agent enrolled with this token", $"Create a new token in step 2 and run the new command on {NodeName}.")
+                        break;
+                    default:
+                        @if (_stage == Stage.Enrolled)
+                        {
+                            <Callout Tone="Tone.Ready" Title="The agent enrolled" TestId="add-node-enrolled">
+                                <ChildContent>Check that these details match the machine you are adding, then approve it.</ChildContent>
+                            </Callout>
+                        }
+                        @if (_enrolled is { } record)
+                        {
+                            <PendingNodeFacts Record="record" TestId="add-node-facts" />
+                        }
+                        break;
+                }
+            </Card>
+        </GridRow>
+
+        <NodeActionDialogs Request="_action" RequestChanged="OnRequestChangedAsync" Caller="_caller" OnDone="OnDoneAsync" />
+    }
+</div>
+</CPage>
+
+@code {
+    private static readonly int[] Lifetimes = [10, 30, 60, 240, 1440];
+    private static readonly TimeSpan ClockSkew = TimeSpan.FromSeconds(5);
+
+    private enum Stage { Form, Waiting, Expired, Enrolled, Approved }
+
+    private sealed record Step(string Key, string Name, string Summary, bool Current, string? Css);
+
+    private NodeAdminService? _admin;
+    private INodeRegistry? _registry;
+    private NodeApiCaller? _caller;
+    private TimeProvider _time = TimeProvider.System;
+    private bool _loginEnabled;
+    private Stage _stage = Stage.Form;
+    private string _nodeId = "";
+    private string _displayName = "";
+    private int _ttl = 60;
+
+    private string? _error;
+    private DateTimeOffset _now;
+    private DateTimeOffset _issuedAt;
+    private DateTimeOffset? _checkedAt;
+    private DateTimeOffset? _approvedAt;
+    private JoinTokenCreateResponse? _issued;
+    private NodeRecord? _enrolled;
+    private IReadOnlyList<NodeRecord> _existing = [];
+    private bool _existingLoaded;
+    private int _loadVersion;
+    private CancellationTokenSource? _poll;
+    private NodeActionRequest? _action;
+    private Outcome? _outcome;
+    private string? _approvedId;
+
+    /// <summary>How often the page looks for the enrollment while it waits.</summary>
+    [Parameter]
+    public TimeSpan PollInterval { get; set; } = TimeSpan.FromSeconds(2);
+
+    protected override async Task OnInitializedAsync()
+    {
+        _admin = ServiceProvider.GetService<NodeAdminService>();
+        _registry = ServiceProvider.GetService<INodeRegistry>();
+        _time = ServiceProvider.GetService<TimeProvider>() ?? TimeProvider.System;
+        _loginEnabled = ServiceProvider.GetService<IAdminReauthenticator>()?.LoginEnabled ?? false;
+        _now = _time.GetUtcNow();
+        if (_admin is not null)
+        {
+            _caller = await NodeActionDialogs.ResolveCallerAsync(ServiceProvider, Nodes.PageHost(Nav), Nav.BaseUri);
+        }
+
+        await LoadExistingAsync();
+    }
+
+    /// <summary>
+    /// Reads the registered nodes for the live id check (W8 review MN-128: the check used to run against an empty list
+    /// until the read finished, so an enrolled or revoked id looked free and could be submitted). Until it is read the id
+    /// shows "Checking…" and the page cannot create a token; a read that a later start overtook is dropped. A failed
+    /// read leaves the check to the master (it refuses a taken id) and says so.
+    /// </summary>
+    private async Task LoadExistingAsync()
+    {
+        int version = ++_loadVersion;
+        _existing = [];
+        _existingLoaded = _registry is null;
+        if (_registry is null)
+        {
+            return;
+        }
+
+        IReadOnlyList<NodeRecord> existing;
+        try
+        {
+            existing = await _registry.ListAsync();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or TimeoutException or InvalidDataException)
+        {
+            if (version == _loadVersion)
+            {
+                Log.LogWarning(ex, "Add node could not read the node list for its id check.");
+                _existingLoaded = true;
+                _error = "The node list could not be read, so the id is not checked here. The master still refuses an id that is taken.";
+            }
+
+            return;
+        }
+
+        if (version == _loadVersion)
+        {
+            _existing = existing;
+            _existingLoaded = true;
+        }
+    }
+
+    private string NodeName => _displayName.Trim().Length > 0 ? _displayName.Trim() : _nodeId.Length > 0 ? _nodeId : "the new node";
+
+    /// <summary>Why the typed id cannot get a join token, or null (null also while the node list is being read).</summary>
+    private string? IdProblem => _existingLoaded ? IdRefusal(_nodeId, _existing) : null;
+
+    private bool ShowIdProblem => IdProblem is not null && _nodeId.Length > 0;
+
+    /// <summary>The enrolled node the typed id belongs to: the refusal links to it (changes.md 6.29).</summary>
+    private string? TakenNode => _existing.FirstOrDefault(n => string.Equals(n.Id, _nodeId, StringComparison.Ordinal)) is { Revoked: false } n
+        && (n.Approved || n.CertSpkiSha256 is not null) ? n.Id : null;
+
+    /// <summary>The live check of the node id field (the service checks again).</summary>
+    public static string? IdRefusal(string nodeId, IReadOnlyList<NodeRecord> existing)
+    {
+        ArgumentNullException.ThrowIfNull(existing);
+        if (string.IsNullOrEmpty(nodeId))
+        {
+            return "Give the node an id.";
+        }
+
+        if (!Protocol.IsValidNodeId(nodeId))
+        {
+            return "Use 1–40 lower-case letters, digits and hyphens, starting with a letter or digit.";
+        }
+
+        if (nodeId == NodeAdminService.ReservedNodeId)
+        {
+            return $"'{NodeAdminService.ReservedNodeId}' is reserved; pick another id.";
+        }
+
+        return existing.FirstOrDefault(n => string.Equals(n.Id, nodeId, StringComparison.Ordinal)) switch
+        {
+            { Revoked: true } => "This id belonged to a revoked node and cannot be used again.",
+            { Approved: true } or { CertSpkiSha256: not null } => "A node with this id is already enrolled. To give it a new key, open it and use Re-pair.",
+            _ => null,
+        };
+    }
+
+    /// <summary>Why Create join command is off, said beside it (XC-06); null when it can run.</summary>
+    private string? CreateRefusal =>
+        !_loginEnabled ? "Admin login: off"
+        : !_existingLoaded ? "Checking the registered nodes"
+        : _nodeId.Length == 0 ? "Give the node an id"
+        : TakenNode is not null ? "The node id is taken"
+        : IdProblem is not null ? "The node id cannot be used"
+        : null;
+
+    private RenderFragment CreateButton => __builder =>
+    {
+        <ActionButton Kind="ButtonKind.Primary" Icon="key" DisabledReason="@CreateRefusal" TestId="add-node-confirm" OnClick="CreateAsync">Create join command</ActionButton>
+    };
+
+    private RenderFragment DetailsFooter => __builder =>
+    {
+        @if (_stage == Stage.Form)
+        {
+            @if (_loginEnabled)
+            {
+                <span class="c-why-off">Admin login: on</span>
+            }
+        }
+        else
+        {
+            <span>Step done.</span>
+        }
+    };
+
+    private RenderFragment? JoinState => _stage switch
+    {
+        Stage.Waiting when _issued is { } issued => Badge(Tone.Busy, "clock", $"Token expires {UiFormat.ClockTimeUtc(issued.ExpiresAt)} · in {MinutesLeft(issued.ExpiresAt)}", "add-node-expiry"),
+        Stage.Expired => Badge(Tone.Failed, "state-failed", "Token expired", "add-node-expiry"),
+        Stage.Enrolled or Stage.Approved => Badge(Tone.Ready, "state-ready", "Token used", "add-node-expiry"),
+        _ => null,
+    };
+
+    private RenderFragment JoinFooter => __builder =>
+    {
+        <span>The token shows only while this page is open. If the browser refuses to copy, select the text and copy it by hand.</span>
+    };
+
+    private RenderFragment? ApproveState => _stage switch
+    {
+        Stage.Waiting => Badge(Tone.Busy, "refresh", "Waiting for the agent", "add-node-approve-state"),
+        Stage.Expired => Badge(Tone.Idle, "state-stopped", "Nothing enrolled", "add-node-approve-state"),
+        Stage.Enrolled => Badge(Tone.Busy, "clock", "Pending approval", "add-node-approve-state"),
+        Stage.Approved => Badge(Tone.Ready, "state-ready", "Approved", "add-node-approve-state"),
+        _ => null,
+    };
+
+    private RenderFragment ApproveFooter => __builder =>
+    {
+        @switch (_stage)
+        {
+            case Stage.Enrolled:
+                <span>Approving pins this key.</span>
+                break;
+            case Stage.Approved:
+                <span>Approved at @(_approvedAt is { } at ? UiFormat.ClockTimeUtc(at) : UiFormat.Missing).</span>
+                break;
+            default:
+                <span>Approve and Reject appear here with what the agent sent.</span>
+                break;
+        }
+    };
+
+    private RenderFragment ApproveButtons => __builder =>
+    {
+        @if (_stage == Stage.Approved)
+        {
+            <ActionButton Small="true" Href="@ObjectLinks.Node(_nodeId)" TestId="add-node-open">Open @_nodeId</ActionButton>
+        }
+        else if (_enrolled is { } record)
+        {
+            var row = Nodes.Merge(record, null, null);
+            <ActionButton Icon="close" aria-haspopup="dialog" TestId="add-node-reject" OnClick="() => Pick(new NodeActionRequest(NodeAction.Reject, row))">Reject…</ActionButton>
+            <ActionButton Kind="ButtonKind.Primary" Icon="check" aria-haspopup="dialog" DisabledReason="@NodeActionRules.ApproveRefusal(row)" TestId="add-node-approve"
+                          OnClick="() => Pick(new NodeActionRequest(NodeAction.Approve, row))">Approve…</ActionButton>
+        }
+    };
+
+    private static RenderFragment Badge(Tone tone, string icon, string text, string testId) => __builder =>
+    {
+        <StateBadge Badge="true" Tone="tone" Icon="@icon" Text="@text" TestId="@testId" />
+    };
+
+    /// <summary>What a step that is not reached yet, or is over, holds: an icon, a heading and a sentence.</summary>
+    private static RenderFragment Placeholder(string icon, string title, string text) => __builder =>
+    {
+        <div class="c-an-wait">
+            <Icon Name="@icon" Class="icon--lg" />
+            <h3>@title</h3>
+            <p class="c-muted c-small">@text</p>
+        </div>
+    };
+
+    private string MinutesLeft(DateTimeOffset expiresAt)
+    {
+        var left = expiresAt - _now;
+        return left.TotalMinutes < 120
+            ? string.Create(CultureInfo.InvariantCulture, $"{Math.Max(1, (int)Math.Ceiling(left.TotalMinutes))} min")
+            : string.Create(CultureInfo.InvariantCulture, $"{left.TotalHours:0.#} h");
+    }
+
+    private string UsedAt => _enrolled?.EnrolledAt is { } at ? UiFormat.ClockTimeUtc(at) : "its enrollment";
+
+    /// <summary>The stepper: each step says what it decided (changes.md 6.26).</summary>
+    private IEnumerable<Step> Steps()
+    {
+        string lifetime = NodeActionDialogs.LifetimeText(_ttl);
+        yield return _stage == Stage.Form
+            ? new("details", "Details", "node id, name, token lifetime", true, null)
+            : new("details", "Details", $"{_nodeId} · token for {lifetime}", false, "c-done");
+        yield return _stage switch
+        {
+            Stage.Form => new("join", "Join command", "run it on the new machine", false, null),
+            Stage.Waiting => new("join", "Join command", _issued is { } issued ? $"waiting for the agent · {MinutesLeft(issued.ExpiresAt)} left" : "waiting for the agent", true, "c-run"),
+            Stage.Expired => new("join", "Join command", _issued is { } gone ? $"token expired at {UiFormat.ClockTimeUtc(gone.ExpiresAt)}" : "token expired", true, "c-fail"),
+            _ => new("join", "Join command", $"enrolled at {UsedAt}{(_enrolled?.EnrolledFrom is { Length: > 0 } from ? $" from {from}" : "")}", false, "c-done"),
+        };
+        yield return _stage switch
+        {
+            Stage.Enrolled => new("approve", "Approve", "compare the fingerprint, then approve", true, null),
+            Stage.Approved => new("approve", "Approve", $"approved at {(_approvedAt is { } at ? UiFormat.ClockTimeUtc(at) : UiFormat.Missing)} · key pinned", false, "c-done"),
+            _ => new("approve", "Approve", "after checking the fingerprint", false, null),
+        };
+    }
+
+    /// <summary>Creates the join token (step 1, or "Create a new token" after one expired, with the same details).</summary>
+    private async Task CreateAsync()
+    {
+        if (_admin is null || _caller is null)
+        {
+            return;
+        }
+
+        _error = null;
+        _outcome = null;
+        try
+        {
+            _issuedAt = _time.GetUtcNow();
+            _issued = await _admin.CreateJoinTokenAsync(new JoinTokenCreateRequest
+            {
+                NodeId = _nodeId,
+                DisplayName = _displayName.Trim().Length == 0 ? null : _displayName.Trim(),
+                TtlMinutes = _ttl,
+            }, _caller);
+            _now = _time.GetUtcNow();
+            _checkedAt = _now;
+            _stage = Stage.Waiting;
+            StartPolling();
+        }
+        catch (NodeApiException ex)
+        {
+            // The node API's own sentence for the operator ("Sign in to the portal…", "A node with this id…").
+            _error = ex.Message;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or TimeoutException)
+        {
+            Log.LogWarning(ex, "Add node could not create a join token for {NodeId}.", _nodeId);
+            _error = $"The master could not create a join token for {_nodeId}: it could not save it. Try again; the master's log has the cause.";
+        }
+    }
+
+    /// <summary>Reads the node's record: a pending key from an enrollment after the token was made moves on to approval.</summary>
+    private async Task CheckAsync()
+    {
+        if (_registry is null || _stage != Stage.Waiting || _issued is null)
+        {
+            return;
+        }
+
+        _now = _time.GetUtcNow();
+        NodeRecord? record;
+        try
+        {
+            record = await _registry.GetAsync(_issued.NodeId);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
+        {
+            Log.LogWarning(ex, "Add node could not read the record of {NodeId}.", _issued.NodeId);
+            _error = $"The record of {_issued.NodeId} could not be read. This page tries again in {PollInterval.TotalSeconds:0} s.";
+            return;
+        }
+
+        _checkedAt = _now;
+        if (record is { Revoked: false, Approved: false, PendingCertSpkiSha256: not null } && record.EnrolledAt >= _issuedAt - ClockSkew)
+        {
+            _enrolled = record;
+            _stage = Stage.Enrolled;
+            _error = null;
+            StopPolling();
+            return;
+        }
+
+        if (record is { Approved: true })
+        {
+            // Approved meanwhile (another tab, or the API): nothing left to do here.
+            _enrolled ??= record;
+            Approved(record.Id, $"{record.DisplayName ?? record.Id} is approved.");
+            return;
+        }
+
+        if (_now >= _issued.ExpiresAt)
+        {
+            _stage = Stage.Expired;
+            StopPolling();
+        }
+    }
+
+    private void Approved(string id, string message)
+    {
+        StopPolling();
+        _stage = Stage.Approved;
+        _approvedAt = _time.GetUtcNow();
+        _approvedId = id;
+        _outcome = Outcome.Ok(message);
+        _error = null;
+    }
+
+    private void Pick(NodeActionRequest request)
+    {
+        _error = null;
+        _action = request;
+    }
+
+    /// <summary>
+    /// A dialog closed. After a refused approval (the node enrolled again with another key) the page shows the record as
+    /// it is now, so the fingerprint to compare is the new one.
+    /// </summary>
+    private async Task OnRequestChangedAsync(NodeActionRequest? request)
+    {
+        _action = request;
+        if (request is null && _stage == Stage.Enrolled && _registry is not null && _enrolled is { } current)
+        {
+            try
+            {
+                _enrolled = await _registry.GetAsync(current.Id) ?? current;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
+            {
+                Log.LogWarning(ex, "Add node could not read the record of {NodeId} again.", current.Id);
+            }
+        }
+    }
+
+    private async Task OnDoneAsync(NodeActionResult result)
+    {
+        if (result.Action == NodeAction.Approve)
+        {
+            Approved(result.NodeId, result.Message ?? $"{result.NodeId} is approved.");
+            return;
+        }
+
+        // Rejected or token withdrawn: the page is ready for the next node, and says what happened.
+        await StartAgain();
+        _outcome = result.Outcome;
+    }
+
+    /// <summary>"Add another node": an empty form again (the token of this one is dropped from the page).</summary>
+    private async Task StartAgain()
+    {
+        Reset();
+        await LoadExistingAsync();
+    }
+
+    private void StartPolling()
+    {
+        StopPolling();
+        var cts = new CancellationTokenSource();
+        _poll = cts;
+        _ = PollAsync(cts.Token);
+    }
+
+    private async Task PollAsync(CancellationToken ct)
+    {
+        try
+        {
+            using var timer = new PeriodicTimer(PollInterval);
+            while (await timer.WaitForNextTickAsync(ct))
+            {
+                await InvokeAsync(async () =>
+                {
+                    if (!ct.IsCancellationRequested)
+                    {
+                        await CheckAsync();
+                        StateHasChanged();
+                    }
+                });
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Stopped.
+        }
+        catch (ObjectDisposedException)
+        {
+            // The circuit went away.
+        }
+    }
+
+    private void StopPolling()
+    {
+        if (_poll is { } poll)
+        {
+            _poll = null;
+            poll.Cancel();
+            poll.Dispose();
+        }
+    }
+
+    /// <summary>Back to an empty form; the token is dropped.</summary>
+    private void Reset()
+    {
+        StopPolling();
+        _loadVersion++; // a read still running belongs to an earlier start
+        _stage = Stage.Form;
+        _nodeId = "";
+        _displayName = "";
+        _ttl = 60;
+        _error = null;
+        _outcome = null;
+        _approvedId = null;
+        _approvedAt = null;
+        _checkedAt = null;
+        _issued = null;
+        _enrolled = null;
+    }
+
+    public void Dispose() => StopPolling();
+}

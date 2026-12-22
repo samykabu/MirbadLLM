@@ -30,6 +30,8 @@ public sealed class ObjectLinksTests
         var job = Guid.Parse("0f8fad5b-d9cb-469f-a165-70867728950e");
 
         Assert.Equal("nodes/node-b", ObjectLinks.Node("node-b"));
+        // A tab of the node's page: the Nodes list's Operations and Certificate links (changes.md 6.2).
+        Assert.Equal("nodes/node-b?tab=operations", ObjectLinks.NodeTab("node-b", "operations"));
         Assert.Equal("jobs?job=0f8fad5bd9cb469fa16570867728950e", ObjectLinks.Job(job));
         Assert.Equal(ObjectLinks.Job(job), ObjectLinks.Job(job.ToString("N")));
         Assert.Equal("jobs?job=0f8fad5bd9cb469fa16570867728950e#recover", ObjectLinks.JobRecover(job));

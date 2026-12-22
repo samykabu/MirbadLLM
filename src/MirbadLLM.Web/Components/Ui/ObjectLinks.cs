@@ -47,6 +47,9 @@ public static class ObjectLinks
     /// <summary>A node.</summary>
     public static string Node(string id) => $"nodes/{Escape(id)}";
 
+    /// <summary>A tab of a node's page (<c>?tab=</c>: overview, gpus, services, operations, settings).</summary>
+    public static string NodeTab(string id, string tab) => $"{Node(id)}?tab={Escape(tab)}";
+
     /// <summary>Add model with the node already chosen (changes.md new 14, review MO-16): the wizard reads <c>?node=</c>.</summary>
     public static string AddModelOn(string nodeId) => $"models/new?node={Escape(nodeId)}";
 

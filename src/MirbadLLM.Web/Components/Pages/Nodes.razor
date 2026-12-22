@@ -1,192 +1,198 @@
 @page "/nodes"
 @rendermode InteractiveServer
+@attribute [RebuiltPage]
 @implements IAsyncDisposable
 @using System.Globalization
 @using MirbadLLM.Orchestration.Benchmarking
 @using MirbadLLM.Web.Api
 @inject IServiceProvider ServiceProvider
 @inject NavigationManager Nav
+@inject ILogger<Nodes> Log
+@* Operate > Nodes (option C's screen "operate"): every node is a row of one table with the same five columns (node,
+   state and what needs you, memory, models, actions), the nodes that need the operator first. Each reason a node is
+   not healthy is a line with the control that deals with it; a placed model is a link with its state as a word. The
+   agents from another build are listed on arrival on top of the table (AgentUpdatesCallout). Every node action opens
+   its confirmation (NodeActionDialogs) and its result is one message in the tone of the outcome. The stamp is the age
+   of the last good reading: a failed read keeps it. Add node is its own page (ObjectLinks.AddNode). Layout rules:
+   Nodes.razor.css. *@
 
 <PageTitle>Nodes · MirbadLLM</PageTitle>
 
-<PageHeader Title="Nodes">
-    <Subtitle>
-        The machines this master runs models on: their state, the memory a new model can still get, and what needs attention.
-        Open a node for its GPUs, services, operations, agent and certificate.
-        <LiveStamp At="_loadedAt" TestId="nodes-updated" />
-    </Subtitle>
-    <Actions>
-        <AgentUpdatesCallout Admin="_admin" Caller="_caller" />
-        @if (_admin is not null && _caller is not null)
-        {
-            <button type="button" class="btn btn-primary" data-testid="nodes-add" data-tour="nodes-add" @onclick="OpenAdd"><Icon Name="plus" /> Add node</button>
-        }
-    </Actions>
-</PageHeader>
-
-@if (_status is not null)
-{
-    <div class="callout callout--ready page-alert" role="status" data-testid="nodes-status">
-        <Icon Name="state-ready" />
-        <div class="callout-body">
-            @_status
-            @if (_approvedNode is not null)
+<CPage TestId="nodes-page">
+<div class="c-op">
+    <PageHeader Title="Nodes">
+        <Stamp>
+            @if (_rows is null)
             {
-                @* Add model opened on the node just approved (changes.md new 14, review MO-16). *@
-                <a href="@ObjectLinks.AddModelOn(_approvedNode)" data-testid="nodes-status-add-model">Add a model on @_approvedNode</a>
+                <span>@(_error is null ? "reading…" : "not read")</span>
             }
-        </div>
-    </div>
-}
+            else
+            {
+                <span data-testid="nodes-count">@Plural(_rows.Count, "node") · </span>
+                <LiveStamp At="_loadedAt" TestId="nodes-updated" />
+            }
+        </Stamp>
+        <Actions>
+            @if (_admin is not null && _caller is not null)
+            {
+                @* Add node needs admin login (changes.md 6.8): said up front, beside the button. *@
+                @if (_loginEnabled)
+                {
+                    <span class="c-why-off" data-testid="nodes-add-login">Needs admin login: on</span>
+                }
+                <ActionButton Href="@ObjectLinks.AddNode" Icon="plus" Kind="ButtonKind.Primary" DisabledReason="@(_loginEnabled ? null : "Needs admin login: off")"
+                              TestId="nodes-add" data-tour="nodes-add">Add node</ActionButton>
+            }
+        </Actions>
+    </PageHeader>
 
-@if (_cache is null && _registry is null)
-{
-    <EmptyState Title="Node monitoring is not running" TestId="nodes-unavailable">
-        <ChildContent>
-            <p>This master has no node registry or status cache yet, so there are no nodes to show.</p>
-        </ChildContent>
-    </EmptyState>
-}
-else if (_rows is null)
-{
-    <p class="muted loading-line" role="status" data-testid="nodes-loading"><Icon Name="refresh" Class="icon--spin" /> Reading nodes…</p>
-}
-else
-{
-    @if (_error is not null)
+    @if (_outcome is not null)
     {
-        <div class="callout callout--failed page-alert" role="alert" data-testid="nodes-error">
-            <Icon Name="state-failed" />
-            <div class="callout-body">@_error</div>
-        </div>
+        @* One message after an action, in the tone of its outcome (changes.md 6.6, FL-09), with the next step. *@
+        <Callout Tone="_outcome.Tone" Icon="@_outcome.Icon" Title="@_outcome.Text" Announce="true" TestId="nodes-status">
+            <Actions>
+                @if (_approvedNode is not null)
+                {
+                    @* Add model opened on the node just approved (changes.md new 14, review MO-16). *@
+                    <ActionButton Small="true" Icon="plus" Href="@ObjectLinks.AddModelOn(_approvedNode)" TestId="nodes-status-add-model">Add model on @_approvedNode</ActionButton>
+                }
+                <ActionButton Small="true" OnClick="DismissOutcome" TestId="nodes-status-dismiss">Dismiss</ActionButton>
+            </Actions>
+        </Callout>
     }
 
-
-
-    @if (_rows.Count == 0)
+    @if (_error is not null && _rows is not null)
     {
-        <EmptyState Title="No nodes yet" TestId="nodes-empty">
+        @* The last good reading stays, with its age; the stamp does not move until a read succeeds (FL-16, D-18). *@
+        <Callout Title="@($"The nodes were not read: {_error}")" Icon="wifi-off" Announce="true" TestId="nodes-error">
             <ChildContent>
-                <p>
-                    A node appears here once its agent has enrolled with this master. The bootstrap node enrolls on first boot from its
-                    bundle; add any other machine with Add node.
-                </p>
+                The table shows the reading from @(_loadedAt is { } at ? UiFormat.ClockTimeUtc(at) + " UTC" : "earlier"). The stamp above gives its age and moves only when a
+                reading succeeds. Actions stay available; the master checks each one when you confirm it.
             </ChildContent>
-            <Actions>
-                @if (_admin is not null && _caller is not null)
-                {
-                    <button type="button" class="btn btn-outline-secondary" data-testid="nodes-empty-add" @onclick="OpenAdd"><Icon Name="plus" /> Add node</button>
-                }
-            </Actions>
-        </EmptyState>
+            <Actions><ActionButton Small="true" Icon="refresh" OnClick="ReadAgainAsync" TestId="nodes-read-again">Read again</ActionButton></Actions>
+        </Callout>
+    }
+
+    @if (_admin is not null && _caller is not null && !_loginEnabled)
+    {
+        <Callout Tone="Tone.Busy" Icon="lock" Title="Admin login is off on this master" TestId="nodes-login-off">
+            <ChildContent>
+                Add node, Re-pair, Revoke and agent updates need a signed-in admin. Set <code>MirbadLLM__AdminPassword</code> and restart MirbadLLM.
+                Approve, Reject, Drain and Rotate certificate still work.
+            </ChildContent>
+            <Actions><ActionButton Small="true" Href="profile" TestId="nodes-login-off-profile">Admin profile</ActionButton></Actions>
+        </Callout>
+    }
+
+    @if (_cache is null && _registry is null)
+    {
+        <GridRow Fill="true">
+            <Card Span="12" Label="Node monitoring is not running" TestId="nodes-card">
+                <EmptyState Title="Node monitoring is not running" Icon="server" TestId="nodes-unavailable">
+                    <ChildContent>
+                        This master has no node registry or status cache yet, so there are no nodes to show. Models that already run keep serving.
+                        If it stays, the master's own log says why it did not start.
+                    </ChildContent>
+                    <Actions>
+                        <ActionButton Href="./" TestId="nodes-unavailable-overview">Go to Overview</ActionButton>
+                    </Actions>
+                </EmptyState>
+            </Card>
+        </GridRow>
     }
     else
     {
-        var reporting = _rows.Where(r => r.IsServing && r.Memory is not null).ToList();
-        <div class="panel summary-band" data-testid="nodes-summary" data-count-up>
-            <StatTile Label="Nodes" Value="@_rows.Count.ToString(CultureInfo.InvariantCulture)" Detail="@($"{reporting.Count} reporting · {_rows.Count - reporting.Count} without a reading")" ShowTrend="false" TestId="nodes-summary-count" />
-            <StatTile Label="Models placed" Value="@(_models is null ? UiFormat.Missing : _rows.Sum(r => r.PlacedModels ?? 0).ToString(CultureInfo.InvariantCulture))" Detail="@($"{_rows.Sum(r => r.ReadyModels)} Ready now")" ShowTrend="false" TestId="nodes-summary-models" />
-            <StatTile Label="Memory free" Value="@(reporting.Count == 0 ? UiFormat.Missing : UiFormat.Number(reporting.Sum(r => r.Memory!.HostAvailableGiB)))" Unit="GiB" Detail="On reporting nodes" ShowTrend="false" TestId="nodes-summary-memory" />
-            <StatTile Label="GPUs" Value="@(_rows.All(r => r.Capabilities is null) ? UiFormat.Missing : _rows.Sum(r => r.Capabilities?.Gpus.Count ?? 0).ToString(CultureInfo.InvariantCulture))" Detail="@string.Join(", ", _rows.SelectMany(r => r.Capabilities?.Gpus ?? []).Select(g => g.Name).Distinct())" ShowTrend="false" TestId="nodes-summary-gpus" />
-        </div>
-        <div class="nodes-grid" data-testid="nodes-table" role="list" aria-label="Nodes">
-            @foreach (var row in Pager.Slice(_rows, _page, _size))
+        @if (_rows is not null)
+        {
+            var reporting = _rows.Where(r => r.IsServing && r.Memory is not null).ToList();
+            var gpus = _rows.SelectMany(r => r.Capabilities?.Gpus ?? []).ToList();
+            <Kpis Label="Fleet state" TestId="nodes-summary">
+                <StatTile Label="Nodes" Value="@UiFormat.Whole(_rows.Count)" Detail="@($"{reporting.Count} reporting · {_rows.Count - reporting.Count} without a reading")" TestId="nodes-summary-count" />
+                <StatTile Label="Need you" Value="@UiFormat.Whole(_needYou.Count)" Tone="@(_needYou.Count > 0 ? Tone.Busy : Tone.Idle)"
+                          Detail="@(_needYou.Count == 0 ? "nothing needs you" : string.Join(" · ", _needYou.Select(AttentionWords.Sentence)))" TestId="nodes-summary-need" />
+                <StatTile Label="Models placed" Value="@(_models is null ? UiFormat.Missing : UiFormat.Whole(_rows.Sum(r => r.PlacedModels ?? 0)))"
+                          Detail="@PlacedDetail" TestId="nodes-summary-models" />
+                <StatTile Label="Host memory free" Value="@(reporting.Count == 0 ? UiFormat.Missing : UiFormat.Decimal1(reporting.Sum(r => r.Memory!.HostAvailableGiB)))" Unit="GiB"
+                          Detail="@(reporting.Count == 0 ? "no node sent a reading" : $"sum of the {Plural(reporting.Count, "reporting node")}")" TestId="nodes-summary-memory" />
+                <StatTile Label="GPUs" Value="@(_rows.All(r => r.Capabilities is null) ? UiFormat.Missing : UiFormat.Whole(gpus.Count))"
+                          Detail="@GpuDetail(gpus)" TestId="nodes-summary-gpus" />
+            </Kpis>
+        }
+
+        <GridRow Fill="true">
+            @if (_rows is null && _error is null)
             {
-                var alerts = Alerts(row, _now);
-                        <article role="listitem" class="panel node-fleet-card" data-testid="@($"nodes-row-{row.Id}")" data-state="@StateBadge.NodeLook(row.State, row.Draining).Slug">
-                            <div class="col-primary nodes-col-node">
-                                <a class="nodes-name" href="@ObjectLinks.Node(row.Id)" data-testid="@($"nodes-open-{row.Id}")">@row.Id</a>
-                                @if (!string.Equals(row.Name, row.Id, StringComparison.Ordinal))
-                                {
-                                    <div class="model-card-id">@row.Name</div>
-                                }
-                                @if (row.AgentVersion is { } agentVersion)
-                                {
-                                    <div class="muted nodes-agent-version" title="@($"Agent {agentVersion}")">agent <span class="num" data-testid="@($"nodes-agent-version-{row.Id}")">@ProductVersion.Display(agentVersion)</span></div>
-                                }
-                                @if (OsBadgeText(row.Capabilities) is { } os)
-                                {
-                                    <ul class="tag-list" aria-label="Operating system">
-                                        <li class="tag-chip" data-os="@row.Capabilities!.Os.Family.Trim().ToLowerInvariant()" data-testid="@($"nodes-os-badge-{row.Id}")">@os</li>
-                                    </ul>
-                                }
-                                <div class="node-runtime-chips">@foreach (var runtime in row.Capabilities?.Runtimes ?? []) { <span class="tag-chip">@FleetNodes.RuntimeLabel(runtime.Kind)</span> }</div>
-                            </div>
-                            <div data-label="State" class="nodes-col-state">
-                                <div class="nodes-cell">
-                                <div class="state-cell">
-                                    <StateBadge Node="row.State" Draining="BadgeDraining(row)" TestId="@($"nodes-state-{row.Id}")" />
-                                    @if (ShowDrainingChip(row))
-                                    {
-                                        <span class="chip chip--busy chip--inline" data-testid="@($"nodes-draining-{row.Id}")"><Icon Name="state-stopping" /> Draining</span>
-                                    }
-                                    @if (_jobs?.JobOnNode(row.Id) is { } job)
-                                    {
-                                        <a class="chip chip--busy chip--inline" href="@JobHref(job)" data-testid="@($"nodes-job-{row.Id}")"><Icon Name="gauge" /> @JobText(job)</a>
-                                    }
-                                </div>
-                                @if (row.Reasons.Count > 0)
-                                {
-                                    <div class="muted nodes-reasons" data-testid="@($"nodes-reasons-{row.Id}")">@string.Join("; ", row.Reasons)</div>
-                                }
-                                @if (!row.IsServing && row.State != NodeState.PendingApproval)
-                                {
-                                    <div class="muted nodes-seen">last seen <span class="num" data-testid="@($"nodes-seen-{row.Id}")">@LastSeenText(row.LastContact, _now)</span></div>
-                                }
-                                </div>
-                            </div>
-                            <div data-label="Headroom" class="nodes-col-headroom" data-testid="@($"nodes-memory-{row.Id}")">
-                                <div class="nodes-cell">@HeadroomCell(row)</div>
-                            </div>
-                            <div data-label="Models" data-testid="@($"nodes-models-{row.Id}")">
-                                <div class="nodes-cell"><span class="num">@row.ReadyModels</span> Ready<span class="muted"> / <span class="num">@(row.PlacedModels?.ToString(CultureInfo.InvariantCulture) ?? UiFormat.Missing)</span> placed</span></div>
-                            </div>
-                            <div class="node-model-pills" aria-label="Placed models">@foreach (var model in _models?.Where(m => m.Placement?.NodeId == row.Id) ?? []) { <a class="tag-chip" href="@ObjectLinks.Model(model.Id)"><span class="node-model-dot" data-ready="@(row.Runtimes.Any(r => r.ModelId == model.Id && r.State == ModelState.Ready) ? "true" : "false")" aria-hidden="true"></span>@model.ServedName</a> }</div>
-                            <div data-label="Alerts" class="nodes-col-alerts" data-testid="@($"nodes-alerts-{row.Id}")">
-                                @if (alerts.Count == 0)
-                                {
-                                    <span class="muted">None</span>
-                                }
-                                else
-                                {
-                                    <ul class="nodes-alerts">
-                                        @foreach (var alert in alerts)
-                                        {
-                                            <li class="nodes-alert nodes-alert--@alert.Tone" data-testid="@($"nodes-alert-{alert.Key}-{row.Id}")">
-                                                <Icon Name="@alert.Icon" /> <span>@alert.Text</span>
-                                            </li>
-                                        }
-                                    </ul>
-                                }
-                            </div>
-                            <a class="node-open" href="@ObjectLinks.Node(row.Id)">Open <Icon Name="chevron-right" /></a>
-                            <div class="col-actions">
-                                <span class="row-actions">
-                                    @if (_admin is not null && _caller is not null && NodeActionRules.CanApprove(row))
-                                    {
-                                        <button type="button" class="btn btn-sm btn-primary" data-testid="@($"nodes-approve-open-{row.Id}")"
-                                                aria-label="@($"Approve {row.Name}")" @onclick="() => Pick(new NodeActionRequest(NodeAction.Approve, row))">
-                                            <Icon Name="check" /> Approve…
-                                        </button>
-                                    }
-                                    @if (_admin is not null && _caller is not null && NodeRowMenu.HasAny(row))
-                                    {
-                                        <NodeRowMenu Row="row" OnPick="Pick" CanRotate="_canRotate" />
-                                    }
-                                </span>
-                            </div>
-                        </article>
+                <Card Span="12" Title="Nodes" Busy="true" Note="Reading nodes…" TestId="nodes-card">
+                    <Region Status="RegionStatus.Loading" LoadingLabel="Reading nodes…" TestId="nodes-loading" />
+                </Card>
             }
-        </div>
-        <Pager Total="_rows.Count" @bind-Page="_page" @bind-Size="_size" Noun="nodes" TestId="nodes-pager" />
+            else if (_rows is null)
+            {
+                <Card Span="12" Title="Nodes" TestId="nodes-card">
+                    <Region Status="RegionStatus.Error" TestId="nodes-region">
+                        <Error>
+                            <Callout Title="@($"The nodes were not read: {_error}")" Icon="wifi-off" TestId="nodes-error">
+                                <ChildContent>No node is listed until a reading succeeds. Models that run keep serving.</ChildContent>
+                                <Actions><ActionButton Small="true" Icon="refresh" OnClick="ReadAgainAsync" TestId="nodes-read-again">Read again</ActionButton></Actions>
+                            </Callout>
+                        </Error>
+                    </Region>
+                </Card>
+            }
+            else if (_rows.Count == 0)
+            {
+                <Card Span="12" Label="No nodes" TestId="nodes-card">
+                    <EmptyState Title="No nodes yet" Icon="nodes" TestId="nodes-empty">
+                        <ChildContent>
+                            A node appears here once its agent has enrolled with this master. This master's own node enrolls by itself on first start; add any
+                            other machine with Add node. Adding a node needs admin login, which is @(_loginEnabled ? "on" : "off").
+                        </ChildContent>
+                        <Actions>
+                            @if (_admin is not null && _caller is not null && _loginEnabled)
+                            {
+                                <ActionButton Href="@ObjectLinks.AddNode" Icon="plus" Kind="ButtonKind.Primary" TestId="nodes-empty-add">Add node</ActionButton>
+                            }
+                            else
+                            {
+                                <ActionButton Href="./" TestId="nodes-empty-overview">Go to Overview</ActionButton>
+                            }
+                        </Actions>
+                    </EmptyState>
+                </Card>
+            }
+            else
+            {
+                var rows = _rows;
+                <Card Span="12" Label="Nodes" Table="true" Tools="@AgentsBar" Footer="@TableFooter(rows.Count)" TestId="nodes-card">
+                    <table class="c-tbl c-op-t" data-testid="nodes-table">
+                        <caption class="c-sr">Nodes, the ones that need you first: node, state and what needs you, memory, models and actions</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col" class="c-op-node">Node <small>system · agent · runtimes it can launch</small></th>
+                                <th scope="col">State and what needs you</th>
+                                <th scope="col" class="c-op-mem-h c-p2">Memory <small>GiB a new model can get</small></th>
+                                <th scope="col" class="c-op-models-h c-p2">Models <small>state now</small></th>
+                                <th scope="col" class="c-r">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var row in Pager.Slice(rows, _page, _size))
+                            {
+                                @RowOf(row)
+                            }
+                        </tbody>
+                    </table>
+                </Card>
+            }
+        </GridRow>
     }
-}
+</div>
 
 @if (_admin is not null && _caller is not null)
 {
-    <AddNodeDialog @bind-Open="_adding" Caller="_caller" OnChanged="OnAddChangedAsync" OnApproved="n => _approvedNode = n" />
     <NodeActionDialogs @bind-Request="_action" Caller="_caller" Models="_models" OnDone="OnActionDoneAsync" />
 }
+</CPage>
 
 @code {
     private INodeStatusCache? _cache;
@@ -205,20 +211,23 @@ else
     private ModelJobService? _jobs;
     private NodeApiCaller? _caller;
     private bool _canRotate;
-    private bool _adding;
+    private bool _loginEnabled;
     private NodeActionRequest? _action;
     private IReadOnlyList<ModelDefinition>? _models;
-    private string? _status;
+    private IReadOnlyDictionary<string, ModelStatus>? _statuses;
+    private IReadOnlyList<AttentionItem> _needYou = [];
+    private Outcome? _outcome;
     private string? _approvedNode;
 
-    // The page reads the node cache itself; the shared refresh only paces it (and supplies the placed models).
-    private const LiveNeeds Needs = LiveNeeds.Models;
+    // The page reads the node cache itself; the shared refresh paces it and supplies the placed models and their states.
+    private const LiveNeeds Needs = LiveNeeds.Models | LiveNeeds.Statuses;
 
     protected override async Task OnInitializedAsync()
     {
         _cache = ServiceProvider.GetService<INodeStatusCache>();
         _registry = ServiceProvider.GetService<INodeRegistry>();
         _time = ServiceProvider.GetService<TimeProvider>() ?? TimeProvider.System;
+        _now = _time.GetUtcNow();
         if (_cache is null && _registry is null)
         {
             return;
@@ -227,6 +236,7 @@ else
         _admin = ServiceProvider.GetService<NodeAdminService>();
         _jobs = ServiceProvider.GetService<ModelJobService>();
         _canRotate = ServiceProvider.GetService<MirbadLLM.Orchestration.Pki.CertificateRotationService>() is not null;
+        _loginEnabled = ServiceProvider.GetService<IAdminReauthenticator>()?.LoginEnabled ?? false;
         if (_admin is not null)
         {
             _caller = await NodeActionDialogs.ResolveCallerAsync(ServiceProvider, PageHost(Nav), Nav.BaseUri);
@@ -243,53 +253,55 @@ else
 
     private async Task LoadAsync(LiveSnapshot snapshot)
     {
+        _now = _time.GetUtcNow();
+        _models = snapshot.Models;
+        _statuses = snapshot.Statuses;
         try
         {
-            _models = snapshot.Models;
-            _rows = await BuildRowsAsync(_cache, _registry, _models);
+            var rows = await BuildRowsAsync(_cache, _registry, _models);
+            // One definition of "needs you" (FleetStatus): the nodes the top bar and the Overview count.
+            _needYou = [.. FleetStatus.Build(snapshot, rows, [], null).AttentionOf(AttentionKind.Node)];
+            var first = _needYou.Select(a => a.Id).ToHashSet(StringComparer.Ordinal);
+            _rows = [.. rows.Where(r => first.Contains(r.Id)).Concat(rows.Where(r => !first.Contains(r.Id)))];
             _error = null;
+            // Only a good reading moves the stamp (changes.md 6.7): after a failed one it keeps the last good reading's time.
+            _loadedAt = _now;
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
         {
-            _error = $"Could not read the nodes: {ex.Message}";
-            _rows ??= [];
+            Log.LogWarning(ex, "The Nodes page could not read the node list.");
+            _error = "the node registry did not answer";
         }
-
-        _now = _time.GetUtcNow();
-        _loadedAt = _now;
-    }
-
-    private void OpenAdd()
-    {
-        _status = null;
-        _approvedNode = null;
-        _adding = true;
     }
 
     private void Pick(NodeActionRequest request)
     {
-        _status = null;
+        _outcome = null;
         _approvedNode = null;
         _action = request;
     }
 
+    private void DismissOutcome()
+    {
+        _outcome = null;
+        _approvedNode = null;
+    }
+
     private async Task OnActionDoneAsync(NodeActionResult result)
     {
-        _status = result.Message;
+        _outcome = result.Outcome;
         _approvedNode = result.Action == NodeAction.Approve ? result.NodeId : null;
         await ReloadAsync();
     }
 
-    private async Task OnAddChangedAsync(string? message)
+    /// <summary>The fleet-wide agent update and the automatic switch report here, in the tone of their outcome (FL-09).</summary>
+    private void OnAgentOutcome(Outcome outcome)
     {
-        if (message is not null)
-        {
-            _status = message;
-            _approvedNode = null;
-        }
-
-        await ReloadAsync();
+        _outcome = outcome;
+        _approvedNode = null;
     }
+
+    private Task ReadAgainAsync() => ReloadAsync();
 
     /// <summary>Reads the nodes again right after an action, without waiting for the shared refresh.</summary>
     private async Task ReloadAsync()
@@ -307,6 +319,373 @@ else
         {
             await _live.DisposeAsync();
         }
+    }
+
+    private static string Plural(int count, string noun) =>
+        string.Create(CultureInfo.InvariantCulture, $"{count} {noun}{(count == 1 ? "" : "s")}");
+
+    /// <summary>The placed models' states, counted the one way (FleetStatus); "N Ready now" when the states were not read.</summary>
+    private string PlacedDetail
+    {
+        get
+        {
+            if (_models is null || _rows is null)
+            {
+                return "model list not read";
+            }
+
+            if (_statuses is null)
+            {
+                return string.Create(CultureInfo.InvariantCulture, $"{_rows.Sum(r => r.ReadyModels)} Ready now");
+            }
+
+            var ids = _rows.Select(r => r.Id).ToHashSet(StringComparer.Ordinal);
+            var counts = FleetStatus.CountModels(_models.Where(m => m.Placement?.NodeId is { } node && ids.Contains(node)), _statuses);
+            return string.Create(CultureInfo.InvariantCulture, $"{counts.Ready} Ready · {counts.NotReadyText()}");
+        }
+    }
+
+    /// <summary>"NVIDIA GB10 · 2 × RTX 4060 Ti": the GPU products of the fleet with their count.</summary>
+    private static string GpuDetail(IReadOnlyList<GpuCapability> gpus) => gpus.Count == 0
+        ? "none reported"
+        : string.Join(" · ", gpus.GroupBy(g => g.Name).Select(g => g.Count() == 1 ? g.Key : string.Create(CultureInfo.InvariantCulture, $"{g.Count()} × {g.Key}")));
+
+    private RenderFragment AgentsBar => __builder =>
+    {
+        <AgentUpdatesCallout Admin="_admin" Caller="_caller" OnOutcome="OnAgentOutcome" />
+    };
+
+    private RenderFragment TableFooter(int count) => __builder =>
+    {
+        <span>Nodes that need you come first. The figure is the memory free minus the node's reserve.</span>
+        <Pager Total="count" @bind-Page="_page" @bind-Size="_size" Noun="nodes" TestId="nodes-pager" />
+    };
+
+    /// <summary>One node's row: the same five columns for every node.</summary>
+    private RenderFragment RowOf(NodeRow row) => __builder =>
+    {
+        bool acts = _admin is not null && _caller is not null;
+        var lines = Why(row, _now);
+        var failed = Alerts(row, _now).FirstOrDefault(a => a.Key == "models");
+        <tr data-testid="@($"nodes-row-{row.Id}")" data-state="@StateBadge.NodeLook(row.State, row.Draining).Slug">
+            <td class="c-op-node">
+                <a class="c-name" href="@ObjectLinks.Node(row.Id)" data-testid="@($"nodes-open-{row.Id}")">@row.Id</a>
+                @if (!string.Equals(row.Name, row.Id, StringComparison.Ordinal))
+                {
+                    <span class="c-sub" data-testid="@($"nodes-name-{row.Id}")">@row.Name</span>
+                }
+                <span class="c-sub" data-os="@row.Capabilities?.Os.Family.Trim().ToLowerInvariant()" data-testid="@($"nodes-system-{row.Id}")">@(row.Capabilities is null ? "no report yet" : OsText(row.Capabilities))</span>
+                @if (row.AgentVersion is { } agentVersion)
+                {
+                    <span class="c-sub" title="@($"Agent {agentVersion}")">agent <span class="c-mono" data-testid="@($"nodes-agent-version-{row.Id}")">@ProductVersion.Display(agentVersion)</span></span>
+                }
+                @if (row.Capabilities is { Runtimes.Count: > 0 } caps)
+                {
+                    <span class="c-sub" data-testid="@($"nodes-runtimes-{row.Id}")">@string.Join(" · ", caps.Runtimes.Select(r => FleetNodes.RuntimeLabel(r.Kind)).Distinct(StringComparer.Ordinal))</span>
+                }
+                else if (row.State == NodeState.PendingApproval)
+                {
+                    <span class="c-sub">runtimes: reported after approval</span>
+                }
+            </td>
+            <td>
+                <div class="c-op-state">
+                    <StateBadge Node="row.State" Draining="BadgeDraining(row)" TestId="@($"nodes-state-{row.Id}")" />
+                    @if (ShowDrainingChip(row))
+                    {
+                        <StateBadge Text="Draining" Tone="Tone.Busy" Icon="state-stopping" TestId="@($"nodes-draining-{row.Id}")" />
+                    }
+                    @if (_jobs?.JobOnNode(row.Id) is { } job)
+                    {
+                        <a class="c-st c-st--busy" href="@JobHref(job)" data-testid="@($"nodes-job-{row.Id}")"><Icon Name="gauge" />@JobText(job)</a>
+                    }
+                    @if (failed is not null)
+                    {
+                        <span class="c-small c-bad-t" data-testid="@($"nodes-alert-models-{row.Id}")">@failed.Text</span>
+                    }
+                    @if (!row.IsServing && row.State != NodeState.PendingApproval)
+                    {
+                        <span class="c-small c-muted">last seen <span class="c-num" data-testid="@($"nodes-seen-{row.Id}")">@LastSeenText(row.LastContact, _now)</span></span>
+                    }
+                </div>
+                @if (lines.Count > 0)
+                {
+                    <div class="c-op-why" data-testid="@($"nodes-reasons-{row.Id}")">
+                        @foreach (var line in lines)
+                        {
+                            <span class="@ToneText(line.Tone)"><Icon Name="@line.Icon" /></span>
+                            <span data-testid="@($"nodes-{(line.IsAlert ? "alert" : "why")}-{line.Key}-{row.Id}")">@line.Text</span>
+                            <span class="c-op-act">@LineAction(row, line, acts)</span>
+                        }
+                    </div>
+                }
+                else if (row.State == NodeState.Online)
+                {
+                    <div class="c-op-why c-muted" data-testid="@($"nodes-reasons-{row.Id}")">
+                        <span><Icon Name="check" /></span><span>Nothing needs you.</span><span></span>
+                    </div>
+                }
+            </td>
+            <td class="c-p2" data-testid="@($"nodes-memory-{row.Id}")">@MemoryCell(row)</td>
+            <td class="c-p2" data-testid="@($"nodes-models-{row.Id}")">@ModelsCell(row)</td>
+            <td class="c-act">
+                <div class="c-btns">
+                    @if (acts && NodeActionRules.CanReject(row))
+                    {
+                        @* One Approve per pending node (changes.md 6.5); off with "Not enrolled" until it sent its key (missed 11). *@
+                        <ActionButton Small="true" Kind="ButtonKind.Primary" Icon="check" DisabledReason="@NodeActionRules.ApproveRefusal(row)" Label="@($"Approve {row.Name}")"
+                                      aria-haspopup="dialog" TestId="@($"nodes-approve-open-{row.Id}")" OnClick="() => Pick(new NodeActionRequest(NodeAction.Approve, row))">Approve…</ActionButton>
+                    }
+                    else
+                    {
+                        <ActionButton Small="true" Href="@ObjectLinks.Node(row.Id)" Label="@($"Open {row.Name}")" TestId="@($"nodes-row-open-{row.Id}")">Open</ActionButton>
+                    }
+                    @if (acts && NodeRowMenu.HasAny(row))
+                    {
+                        <NodeRowMenu Row="row" OnPick="Pick" CanRotate="_canRotate" Models="_models" />
+                    }
+                </div>
+            </td>
+        </tr>
+    };
+
+    private static string ToneText(Tone tone) => tone switch
+    {
+        Tone.Failed => "c-bad-t",
+        Tone.Busy => "c-warn-t",
+        _ => "c-muted",
+    };
+
+    /// <summary>The control that deals with one line (changes.md 6.2): a dialog of the row's own actions, or a link to where it is dealt with.</summary>
+    private RenderFragment LineAction(NodeRow row, WhyLine line, bool acts) => __builder =>
+    {
+        string test = $"nodes-act-{line.Key}-{row.Id}";
+        switch (line.Act)
+        {
+            case WhyAct.Undrain when acts && NodeActionRules.CanDrain(row):
+                <ActionButton Small="true" aria-haspopup="dialog" TestId="@test" OnClick="() => Pick(new NodeActionRequest(NodeAction.Undrain, row))">Undrain…</ActionButton>
+                break;
+            case WhyAct.Repair when acts && NodeActionRules.CanRekey(row) && _loginEnabled:
+                <ActionButton Small="true" aria-haspopup="dialog" TestId="@test" OnClick="() => Pick(new NodeActionRequest(NodeAction.Rekey, row))">Re-pair…</ActionButton>
+                break;
+            case WhyAct.Repair or WhyAct.Certificate:
+                <a href="@ObjectLinks.NodeTab(row.Id, "settings")" data-testid="@test">Certificate</a>
+                break;
+            case WhyAct.Operations:
+                <a href="@ObjectLinks.NodeTab(row.Id, "operations")" data-testid="@test">Operations</a>
+                break;
+            case WhyAct.Update:
+                <a href="@ObjectLinks.Node(row.Id)" data-testid="@test">Update</a>
+                break;
+            case WhyAct.Review:
+                <a href="@ObjectLinks.Node(row.Id)" data-testid="@test">Review</a>
+                break;
+            case WhyAct.Overview:
+                <a href="@ObjectLinks.Node(row.Id)" data-testid="@test">Overview</a>
+                break;
+        }
+    };
+
+    /// <summary>
+    /// The memory a new model can get (free minus the reserve, the rule of Models' "Free for a new model"): one bar per
+    /// GPU on a discrete node with host RAM under it, one bar for a unified or host-RAM node, or the words for no reading.
+    /// </summary>
+    private static RenderFragment MemoryCell(NodeRow row) => __builder =>
+    {
+        var model = row.Memory?.Model ?? row.Capabilities?.Memory.Model;
+        if (model == MemoryModel.Discrete && row.Memory is { Gpus.Count: > 0 } discrete)
+        {
+            var reserves = new List<double>();
+            var totals = new List<double?>();
+            <div class="c-op-mem c-small">
+                @foreach (var gpu in discrete.Gpus.OrderBy(g => g.Index))
+                {
+                    double? free = gpu.FreeGiB ?? (gpu.TotalGiB is { } total && gpu.UsedGiB is { } used ? total - used : null);
+                    double reserve = row.Record?.GpuReserveGiB.GetValueOrDefault(gpu.Uuid) ?? 0;
+                    reserves.Add(reserve);
+                    totals.Add(gpu.TotalGiB);
+                    double? can = free is { } f ? Math.Max(0, f - reserve) : null;
+                    string index = gpu.Index.ToString(CultureInfo.InvariantCulture);
+                    <span class="c-mono">GPU @index</span>
+                    @Meter(free, gpu.TotalGiB, $"GPU {index}", null)
+                    <b class="c-num" data-testid="@($"nodes-gpu-free-{row.Id}-{index}")">@UiFormat.Decimal1(can)</b>
+                }
+            </div>
+            <span class="c-sub">@DiscreteSub(totals, reserves, discrete.HostAvailableGiB)</span>
+        }
+        else if (row.Memory is { } memory)
+        {
+            bool unified = model != MemoryModel.Discrete && !NodeAccelerators.IsCpu(row.Capabilities);
+            <div class="c-op-mem c-small">
+                <span class="c-mono">@(unified ? "Unified" : "RAM")</span>
+                @Meter(memory.HostAvailableGiB, memory.HostTotalGiB, unified ? "Unified memory" : "Host RAM", $"nodes-ring-{row.Id}")
+                <b class="c-num" data-testid="@($"nodes-free-{row.Id}")">@UiFormat.Decimal1(Math.Max(0, memory.HostAvailableGiB - row.ReserveGiB))</b>
+            </div>
+            <span class="c-sub">
+                @UiFormat.Decimal1(memory.HostAvailableGiB) free of @UiFormat.Decimal1(memory.HostTotalGiB) · @UiFormat.Decimal1(row.ReserveGiB) reserve@(model == MemoryModel.Discrete ? " · Host RAM, no GPU reading" : NodeAccelerators.IsCpu(row.Capabilities) ? " · Host RAM, CPU only" : "")
+            </span>
+        }
+        else
+        {
+            <span class="c-muted">@UiFormat.Missing</span>
+            <span class="c-sub">@(model switch { MemoryModel.Unified when NodeAccelerators.IsCpu(row.Capabilities) => "Host RAM, no reading yet", MemoryModel.Unified => "Unified memory, no reading yet", MemoryModel.Discrete => "No GPU reading yet", _ => "No memory reading yet" })@PendingGpus(row)</span>
+        }
+    };
+
+    /// <summary>"16.0 each · 1.0 reserve · Host RAM 27.6 free" under the GPU bars.</summary>
+    private static string DiscreteSub(List<double?> totals, List<double> reserves, double hostFree)
+    {
+        var parts = new List<string>(3);
+        if (totals.Count > 0 && totals.All(t => t is not null) && totals.Distinct().Count() == 1)
+        {
+            parts.Add(totals.Count == 1 ? $"{UiFormat.Decimal1(totals[0])} total" : $"{UiFormat.Decimal1(totals[0])} each");
+        }
+
+        if (reserves.Any(r => r > 0))
+        {
+            parts.Add(reserves.Distinct().Count() == 1 ? $"{UiFormat.Decimal1(reserves[0])} reserve" : "reserve per GPU");
+        }
+
+        parts.Add($"Host RAM {UiFormat.Decimal1(hostFree)} free");
+        return string.Join(" · ", parts);
+    }
+
+    /// <summary>What a pending node enrolled with, after "No GPU reading yet": " · 1 × RTX 5060 Ti 16.0 GiB enrolled".</summary>
+    private static string PendingGpus(NodeRow row) =>
+        row.State == NodeState.PendingApproval && row.Capabilities is { Gpus.Count: > 0 } caps ? $" · {GpuText(caps)} enrolled" : "";
+
+    /// <summary>A bar of the memory in use (the rest is free), with its figures in words for a screen reader.</summary>
+    private static RenderFragment Meter(double? free, double? total, string what, string? testId) => __builder =>
+    {
+        double used = free is { } f && total is { } t && t > 0 ? Math.Clamp(100 * (1 - f / t), 0, 100) : 0;
+        string label = free is { } fr && total is { } to ? $"{what}: {UiFormat.GiB(fr)} free of {UiFormat.GiB(to)}" : $"{what}: no reading";
+        <span class="c-meter" role="img" aria-label="@label" data-testid="@testId"><i style="@string.Create(CultureInfo.InvariantCulture, $"width:{used:0.#}%")"></i></span>
+    };
+
+    /// <summary>Each placed model as a link with its state as a word (FL-06), then "N Ready of M placed".</summary>
+    private RenderFragment ModelsCell(NodeRow row) => __builder =>
+    {
+        if (row.State == NodeState.PendingApproval)
+        {
+            <span class="c-muted c-small">None placed. A pending node cannot take a model.</span>
+            return;
+        }
+
+        var placed = (_models ?? []).Where(m => string.Equals(m.Placement?.NodeId, row.Id, StringComparison.Ordinal))
+            .OrderBy(m => m.ServedName, StringComparer.OrdinalIgnoreCase).ToList();
+        if (placed.Count > 0)
+        {
+            <div class="c-op-models">
+                @foreach (var model in placed)
+                {
+                    var status = _statuses?.GetValueOrDefault(model.Id);
+                    var runtime = row.Runtimes.FirstOrDefault(r => r.ModelId == model.Id);
+                    <a href="@ObjectLinks.Model(model.Id)" data-testid="@($"nodes-model-{row.Id}-{model.Id}")">@model.ServedName</a>
+                    @if ((status?.State ?? runtime?.State) is { } state)
+                    {
+                        <StateBadge State="state" Since="@(status?.Since ?? runtime?.Since)" Now="_now" TestId="@($"nodes-model-state-{row.Id}-{model.Id}")" />
+                    }
+                    else
+                    {
+                        <span class="c-muted c-small">no state</span>
+                    }
+                }
+            </div>
+        }
+
+        <span class="c-sub" data-testid="@($"nodes-models-count-{row.Id}")"><span class="c-num">@row.ReadyModels</span> Ready of <span class="c-num">@(row.PlacedModels?.ToString(CultureInfo.InvariantCulture) ?? UiFormat.Missing)</span> placed</span>
+    };
+
+    // ---- What needs you ----
+
+    /// <summary>The control a line of "State and what needs you" carries.</summary>
+    public enum WhyAct
+    {
+        /// <summary>None: the state says it all, or the product has no action for it.</summary>
+        None,
+
+        /// <summary>A pending node's page, where what it sent is checked.</summary>
+        Review,
+
+        /// <summary>The Undrain dialog.</summary>
+        Undrain,
+
+        /// <summary>The node's Overview, where the reason is explained with its steps.</summary>
+        Overview,
+
+        /// <summary>The node's agent update (its Overview).</summary>
+        Update,
+
+        /// <summary>The Re-pair dialog (an expired certificate).</summary>
+        Repair,
+
+        /// <summary>The node's certificate (Settings).</summary>
+        Certificate,
+
+        /// <summary>The node's Operations tab.</summary>
+        Operations,
+    }
+
+    /// <summary>One line of "State and what needs you": an icon, the words, and the control that deals with it.</summary>
+    /// <param name="Key">"enrolled", "waiting", "draining", "reason0"…, or the key of an <see cref="Alerts"/> alert.</param>
+    /// <param name="IsAlert">True for a line from <see cref="Alerts"/>.</param>
+    public sealed record WhyLine(string Key, string Text, string Icon, Tone Tone, WhyAct Act, bool IsAlert = false);
+
+    /// <summary>The words Merge gives an Offline node the master has no live status for.</summary>
+    public const string NoLiveStatus = "The master has no live status for this node yet.";
+
+    /// <summary>
+    /// Every reason a node is not healthy, one line each with its action (changes.md 6.2): what a pending node sent or
+    /// that it has not enrolled, draining, the node's own reasons, then <see cref="Alerts"/> (failed models are said
+    /// beside the state instead).
+    /// </summary>
+    public static List<WhyLine> Why(NodeRow row, DateTimeOffset now, string? controllerVersion = null)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        var lines = new List<WhyLine>();
+        if (row.State == NodeState.PendingApproval)
+        {
+            lines.Add(row.Record is { PendingCertSpkiSha256: not null } record
+                ? new("enrolled", EnrolledText(record, now), "info", Tone.Idle, WhyAct.Review)
+                : new("waiting", "Waiting for the agent to enroll with its join token", "info", Tone.Idle, WhyAct.None));
+        }
+
+        if (row.Draining)
+        {
+            lines.Add(new("draining", "Draining: no new starts or placements", "pause", Tone.Busy, WhyAct.Undrain));
+        }
+
+        Tone reasonTone = row.State is NodeState.Incompatible or NodeState.Offline ? Tone.Failed : Tone.Busy;
+        for (int i = 0; i < row.Reasons.Count; i++)
+        {
+            string reason = row.Reasons[i];
+            bool none = reason == NoLiveStatus;
+            lines.Add(new(string.Create(CultureInfo.InvariantCulture, $"reason{i}"), reason, none ? "info" : "warning", none ? Tone.Idle : reasonTone,
+                none ? WhyAct.None : WhyAct.Overview));
+        }
+
+        foreach (var alert in Alerts(row, now, controllerVersion).Where(a => a.Key != "models"))
+        {
+            var act = alert.Key switch
+            {
+                "cert" when alert.Tone == "failed" => WhyAct.Repair,
+                "cert" or "rotation" => WhyAct.Certificate,
+                "agent" or "build" => WhyAct.Update,
+                "ops" => WhyAct.Operations,
+                _ => WhyAct.None,
+            };
+            lines.Add(new(alert.Key, alert.Text, alert.Icon, StateBadge.ToneOf(alert.Tone), act, IsAlert: true));
+        }
+
+        return lines;
+    }
+
+    /// <summary>"Enrolled 6m 00s ago from 192.0.2.41".</summary>
+    private static string EnrolledText(NodeRecord record, DateTimeOffset now)
+    {
+        string when = record.EnrolledAt is { } at ? $" {UiFormat.Elapsed(at, now)} ago" : "";
+        string from = string.IsNullOrWhiteSpace(record.EnrolledFrom) ? "" : $" from {record.EnrolledFrom}";
+        return $"Enrolled{when}{from}";
     }
 
     // ---- Shared with NodeDetail ----
@@ -481,36 +860,6 @@ else
             || (row.AgentProtocol is { } range && range.Current < MirbadLLM.Agent.Contracts.Protocol.CurrentVersion);
     }
 
-    /// <summary>The memory a node can still give: unified, free of total; discrete, free per GPU (host RAM beside).</summary>
-    private static RenderFragment HeadroomCell(NodeRow row) => __builder =>
-    {
-        var model = row.Memory?.Model ?? row.Capabilities?.Memory.Model;
-        if (model == MemoryModel.Discrete && row.Memory is { Gpus.Count: > 0 } discrete)
-        {
-            <ul class="nodes-gpu-free">
-                @foreach (var gpu in discrete.Gpus.OrderBy(g => g.Index))
-                {
-                    <li data-testid="@($"nodes-gpu-free-{row.Id}-{gpu.Index}")">
-                        <span class="muted">GPU <span class="num">@gpu.Index</span></span><progress class="node-gpu-bar" value="@gpu.FreeGiB" max="@gpu.TotalGiB" aria-label="@($"GPU {gpu.Index} memory free")"></progress>
-                        <span><span class="num">@UiFormat.GiB(gpu.FreeGiB)</span> <span class="muted">free of</span> <span class="num">@UiFormat.GiB(gpu.TotalGiB)</span></span>
-                    </li>
-                }
-            </ul>
-            <div class="muted">Host RAM <span class="num">@UiFormat.GiB(discrete.HostAvailableGiB)</span> free</div>
-        }
-        else if (row.Memory is { } memory)
-        {
-            <RingGauge Percent="@(memory.HostTotalGiB > 0 ? 100 * (1 - memory.HostAvailableGiB / memory.HostTotalGiB) : null)" Size="56" ShowValue="true" Label="Memory used" TestId="@($"nodes-ring-{row.Id}")" />
-            <div><span class="num">@UiFormat.GiB(memory.HostAvailableGiB)</span> <span class="muted">free of</span> <span class="num">@UiFormat.GiB(memory.HostTotalGiB)</span></div>
-            <div class="muted">@(model == MemoryModel.Discrete ? "Host RAM, no GPU reading" : NodeAccelerators.IsCpu(row.Capabilities) ? "Host RAM, CPU only" : "Unified memory")</div>
-        }
-        else
-        {
-            <div><span class="num">@UiFormat.Missing</span></div>
-            <div class="muted">@(model switch { MemoryModel.Unified when NodeAccelerators.IsCpu(row.Capabilities) => "Host RAM, no reading yet", MemoryModel.Unified => "Unified memory, no reading yet", MemoryModel.Discrete => "No GPU reading yet", _ => "No memory reading yet" })</div>
-        }
-    };
-
     /// <summary>Every non-revoked node, merged from the registry and the cache, ordered by name then id.</summary>
     public static async Task<List<NodeRow>> BuildRowsAsync(
         INodeStatusCache? cache, INodeRegistry? registry, IReadOnlyList<ModelDefinition>? models, CancellationToken ct = default)
@@ -536,7 +885,7 @@ else
         var capabilities = live?.Capabilities ?? record?.LastCapabilities;
         NodeState state = live?.State ?? (record!.Revoked ? NodeState.Revoked : !record.Approved ? NodeState.PendingApproval : NodeState.Offline);
         IReadOnlyList<string> reasons = live?.Reasons
-            ?? (state == NodeState.Offline ? ["The master has no live status for this node yet."] : []);
+            ?? (state == NodeState.Offline ? [NoLiveStatus] : []);
         DateTimeOffset? lastContact = (live?.LastContact, record?.LastContact) switch
         {
             ({ } a, { } b) => a > b ? a : b,

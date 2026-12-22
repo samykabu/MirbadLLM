@@ -81,7 +81,7 @@ public sealed partial class NavMapTests
         Assert.Equal(["Fleet now"], NavMap.Overview.Items.Select(i => i.Label));
         Assert.Equal(["Models", "Add model", "Install from recipe", "Playground"], NavMap.Serve.Items.Select(i => i.Label));
         Assert.Equal(["Summary", "Run a suite", "Evidence Board", "Results library", "Scenarios", "Reviews", "Saved runs", "Publishing"], NavMap.Evaluate.Items.Select(i => i.Label));
-        Assert.Equal(["Nodes", "Services", "Backups", "Restore", "Releases"], NavMap.Operate.Items.Select(i => i.Label));
+        Assert.Equal(["Nodes", "Add node", "Services", "Backups", "Restore", "Releases"], NavMap.Operate.Items.Select(i => i.Label));
         Assert.Equal(["Connect", "API keys", "Tokens", "MCP"], NavMap.Access.Items.Select(i => i.Label));
         Assert.Equal(["Admin profile"], NavMap.Account.Items.Select(i => i.Label));
     }
@@ -112,6 +112,7 @@ public sealed partial class NavMapTests
     [InlineData("/almanac-publisher", "evaluate", "publish")]
     [InlineData("/nodes", "operate", "nodes")]
     [InlineData("/nodes/demo-dgx", "operate", "nodes")]
+    [InlineData("/add-node", "operate", "add")]
     [InlineData("/services", "operate", "services")]
     [InlineData("/backup", "operate", "backup")]
     [InlineData("/backup?tab=settings", "operate", "backup")]
