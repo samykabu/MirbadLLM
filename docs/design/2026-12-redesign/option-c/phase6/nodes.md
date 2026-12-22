@@ -203,4 +203,20 @@ text), **8** and **9** met through the actions' confirms, **11** met, **12** met
 
 ## 7. Checks run
 
-See the report (section "Checks") at the end of this package; figures repeated here when final.
+- `dotnet build tests/MirbadLLM.UnitTests`: 0 warnings, 0 errors. `dotnet test tests/MirbadLLM.UnitTests` (whole project):
+  6,820 tests, 6,806 passed, 14 skipped, 0 failed.
+- Demo on port 8092, `check.py --only nodes,add-node --no-others`: 0 problems in the calm fleet (Nodes 768, Add node 768)
+  and in `attention,operate` (Nodes 1,332 at 1366, 1,233 at 1920; Add node 768 / 1,080); 400, 1366 and 1920, dark and light;
+  it opened 4 dialogs on Nodes (Approve, Update 1 node, automatic updates, the row menu's) and 1 on Add node and closed
+  them with Esc. `contrast.py` the same routes: 0 under the floor (636 text nodes in `attention,operate`, 328 calm).
+  `keys.py` (`attention,operate`): 186 of 186.
+- With `attention,operate,password` (signed in with the demo's documented password): Add node created a token for
+  `demo-shelf`, the waiting stage was seen and shot (command and token blurred), Withdraw token… opened its confirmation,
+  and confirming it said "The join token for demo-shelf was withdrawn; it no longer works." check.py cannot run there (it
+  is sent to Sign in).
+- Keyboard (Playwright, 1366): Approve… on demo-new opens with Enter, Esc closes it and gives the focus back; the row menu
+  opens with Enter, the arrows move, Esc closes it and gives the focus back; Tab runs through a row's line controls, model
+  links, Open and the menu; on Add node a taken id's "Open demo-dgx" link is the next Tab stop.
+- Not seen in the browser (bUnit only): an agent enrolling from the page (no fake agent can be made to run the command),
+  so Enrolled, Approve and Reject from Add node; an expired token; a failed read of the node list; a certificate that
+  expires soon; no node monitoring; an empty fleet.
