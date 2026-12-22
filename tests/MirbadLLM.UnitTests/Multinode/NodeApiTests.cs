@@ -625,7 +625,12 @@ public sealed class NodeApiTests : IAsyncDisposable
         using HttpResponseMessage response = await client.PatchAsync(new Uri($"/api/nodes/{NodeId}", UriKind.Relative), content);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal(ErrorCodes.InvalidRequest, (await response.Content.ReadFromJsonAsync<JsonElement>(Json)).GetProperty("code").GetString());
+        JsonElement problem = await response.Content.ReadFromJsonAsync<JsonElement>(Json);
+        Assert.Equal(ErrorCodes.InvalidRequest, problem.GetProperty("code").GetString());
+        // XC-05: the refusal is the product's sentence, without the parameter name or exception text an ArgumentException carries.
+        string detail = problem.GetProperty("detail").GetString()!;
+        Assert.DoesNotContain("(Parameter '", detail, StringComparison.Ordinal);
+        Assert.DoesNotContain("Exception", detail, StringComparison.Ordinal);
         NodeRecord after = (await Nodes.GetAsync(NodeId))!;
         Assert.Equal(before.Address, after.Address);
         Assert.Equal(before.MemoryReserveGiB, after.MemoryReserveGiB);

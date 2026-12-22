@@ -973,6 +973,46 @@ public sealed partial class NodesPageFullTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task Detail_SettingsTab_ShowsRawErrorsStoredBeforeXc05_InPlainWords()
+    {
+        // Owner answer 2 on phase 6: records saved with an exception's message are not rewritten; the page reads them through FailureText.
+        Setup();
+        await Nodes.UpsertAsync(Approved("pc-office", Pin()) with
+        {
+            CertNotAfter = _time.GetUtcNow().AddDays(60),
+            Rotation = new CertificateRotationRecord
+            {
+                RotationId = "rot-1", NodeUid = "pc-office-uid", Stage = CertificateRotationStage.CertIssued, UpdatedAt = _time.GetUtcNow(),
+                Error = "The agent of node pc-office is unreachable: Connection refused (127.0.0.1:9447)",
+            },
+        });
+        string pkiDir = Path.Combine(_root, "pki");
+        Directory.CreateDirectory(pkiDir);
+        var trust = MasterTrustStore.Load(pkiDir, _ca.Certificate, _time);
+        await trust.UpdateAsync(d => d with
+        {
+            Rotation = new CaRotationRecord
+            {
+                RotationId = "ca-1", OldCaSpkiSha256 = _ca.SpkiSha256, NewCaSpkiSha256 = _ca.SpkiSha256, Stage = CaRotationStage.AgentsRotating, StartedAt = _time.GetUtcNow(),
+                Nodes = [new CaRotationNodeProgress { NodeId = "pc-office", NodeUid = "pc-office-uid", Error = "adding the new CA: The request was canceled due to the configured HttpClient.Timeout of 100 seconds elapsing." }],
+            },
+        });
+        _ctx.Services.AddSingleton(trust);
+        Navigate("nodes/pc-office?tab=settings");
+
+        var cut = RenderDetail("pc-office");
+
+        Assert.Equal(
+            "The certificate rotation stopped. The agent at 127.0.0.1:9447 refused the connection. Check that the agent runs on the node, then try again.",
+            Text(cut, "node-certs-error"));
+        Assert.Equal(
+            "The CA rotation stopped on this node. No answer came in time. Check that the node is on and its network works, then try again.",
+            Text(cut, "node-ca-error"));
+        Assert.DoesNotContain("Connection refused", cut.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("HttpClient.Timeout", cut.Markup, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Detail_SettingsTab_ShowsTheAgentCertificateAndThisNodesCaRotationProgress_FromAnOldCertificatesLink()
     {
         Setup();

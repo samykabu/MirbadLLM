@@ -921,7 +921,7 @@
             SelectedProtocol = live?.SelectedProtocol,
             CertNotAfter = live?.CertNotAfter ?? record?.CertNotAfter,
             RotationStage = live?.RotationStage ?? record?.Rotation?.Stage,
-            RotationError = record?.Rotation?.Error,
+            RotationError = MirbadLLM.Orchestration.FailureText.Show(record?.Rotation?.Error, "The last certificate rotation failed"), // a record saved before XC-05 reads in plain words
             OpenOperations = live?.OpenOperations ?? [],
             Runtimes = runtimes,
             LastContact = lastContact,

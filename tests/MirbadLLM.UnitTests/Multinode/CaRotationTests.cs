@@ -156,12 +156,17 @@ public sealed class CaRotationTests
         Assert.True(a.TrustAdded && a.CertificateRotated && !a.OldTrustRemoved);
         Assert.False(b.TrustAdded || b.CertificateRotated);
         Assert.NotNull(b.Error);
+        // XC-05 (owner answer 2 on phase 6): the step's error is stored in plain words (it was "{step}: {exception message}").
+        Assert.StartsWith($"The CA rotation stopped on {NodeB} while ", b.Error, StringComparison.Ordinal);
+        Assert.EndsWith("refused the connection. Check that the agent runs on the node, then try again.", b.Error, StringComparison.Ordinal);
+        Assert.DoesNotContain("unreachable:", b.Error, StringComparison.Ordinal);
         Assert.False(env.Trust.IsPending(NodeA));
         Assert.True(env.Trust.IsPending(NodeB));
         Assert.NotNull(env.Trust.PendingReason(NodeB));
         Assert.Equal([NodeB], env.Factory.PreviousClientNodeIds);
         Assert.True(File.Exists(Path.Combine(env.PkiDir, MasterCertificates.PreviousClientCertificateFileName)));
-        Assert.Single(await env.Audit.ReadAsync(new AuditQuery { NodeId = NodeB }, Ct), l => l.Result == AuditResults.Failed);
+        AuditRecord failedLine = Assert.Single(await env.Audit.ReadAsync(new AuditQuery { NodeId = NodeB }, Ct), l => l.Result == AuditResults.Failed);
+        Assert.EndsWith(b.Error, failedLine.Detail, StringComparison.Ordinal); // "stage AgentsTrusting: {the plain record}"
 
         // Another pass and a master restart while it waits: still open, still both roots; no second failure line.
         AssertStage(CaRotationStage.AgentsRotating, (await env.Service.ResumeAsync(Ct))!);

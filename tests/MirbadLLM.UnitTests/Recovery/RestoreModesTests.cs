@@ -367,6 +367,21 @@ public sealed partial class RestoreModesTests : IDisposable
     }
 
     [Fact]
+    public async Task ConfigurationImport_AStartThatFails_IsReportedInPlainWords()
+    {
+        // XC-05 (owner answer 2 on phase 6): the row said "Start failed: Connection refused (10.0.0.7:9447)".
+        var backup = new BackupDocument { SchemaVersion = BackupDocument.MultiNodeSchemaVersion, Models = [Model("one", "dgx", autoStart: true)], Nodes = [] };
+        var h = Import(Node("dgx", DgxUid));
+        h.Runtime.StartFailure = new HttpRequestException("Connection refused (10.0.0.7:9447)", new System.Net.Sockets.SocketException(111));
+
+        var job = await RunAsync(h.Service, new RestoreRequest(backup, null, ["one"], true, false, false, Targets: [new RestoreTarget("one", "dgx")]));
+
+        Assert.Equal(RestoreJobState.Completed, job.State);
+        Assert.Equal(RestoreModelState.Failed, Row(job, "one").State);
+        Assert.Equal("Start failed. The agent at 10.0.0.7:9447 refused the connection. Check that the agent runs on the node, then try again.", Row(job, "one").Detail);
+    }
+
+    [Fact]
     public async Task ConfigurationImport_DownloadsRunInParallelAcrossNodes_OneAtATimeWithinANode()
     {
         var models = new[] { Model("a1", "n-a"), Model("a2", "n-a"), Model("b1", "n-b"), Model("b2", "n-b") };
@@ -1057,6 +1072,9 @@ public sealed partial class RestoreModesTests : IDisposable
 
         public List<string> Started { get; } = [];
 
+        /// <summary>When set, every start fails with it (a transport error the restore must put in words).</summary>
+        public Exception? StartFailure { get; set; }
+
         public Task<IReadOnlyList<ModelStatus>> ListStatusAsync(CancellationToken ct = default) => Task.FromResult<IReadOnlyList<ModelStatus>>([]);
 
         public Task<ModelStatus> GetStatusAsync(string id, CancellationToken ct = default) => Task.FromResult(new ModelStatus(id, ModelState.Stopped));
@@ -1068,6 +1086,11 @@ public sealed partial class RestoreModesTests : IDisposable
                 foreach (string node in Unavailable)
                 {
                     throw new NodeUnavailableException($"node '{node}' is offline") { Reason = NodeUnavailableReason.NotServing, NodeId = node };
+                }
+
+                if (StartFailure is { } failure)
+                {
+                    throw failure;
                 }
 
                 Started.Add(id);

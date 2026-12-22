@@ -1263,7 +1263,7 @@ else
                         }
                         @if (rotation.Error is { } rotationError)
                         {
-                            <KeyValue Label="Last error" TestId="node-certs-error">@rotationError</KeyValue>
+                            <KeyValue Label="Last error" TestId="node-certs-error">@FailureText.Show(rotationError, "The certificate rotation stopped")</KeyValue>
                         }
                     }
                 </KeyValues>
@@ -1301,7 +1301,7 @@ else
                         <KeyValue Label="This node" TestId="node-ca-progress">@CaProgressText(ca, progress, row.Id)</KeyValue>
                         @if (progress?.Error is { } caError)
                         {
-                            <KeyValue Label="Last error" TestId="node-ca-error">@caError</KeyValue>
+                            <KeyValue Label="Last error" TestId="node-ca-error">@FailureText.Show(caError, "The CA rotation stopped on this node")</KeyValue>
                         }
                     </KeyValues>
                     <span class="c-small c-muted" data-testid="node-ca-backups">

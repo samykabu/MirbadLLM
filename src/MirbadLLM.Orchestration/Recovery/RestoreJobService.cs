@@ -350,7 +350,7 @@ public sealed partial class RestoreJobService(
         {
             await starts.WhenAllSettledAsync().ConfigureAwait(false);
             Log.Failed(logger, ex, job.Id);
-            Finish(job, RestoreJobState.Failed, ex.Message);
+            Finish(job, RestoreJobState.Failed, $"The restore stopped. {FailureText.Of(ex)}"); // the exception is in the log above (XC-05)
             await AuditAsync(request, AuditResults.Failed, "configuration import failed").ConfigureAwait(false);
         }
         finally
@@ -533,7 +533,7 @@ public sealed partial class RestoreJobService(
                 }
                 catch (ArgumentException ex)
                 {
-                    SetModel(job, backupModel.Id, RestoreModelState.Failed, $"Definition not restored: {ex.Message}");
+                    SetModel(job, backupModel.Id, RestoreModelState.Failed, $"Definition not restored: {FailureText.Of(ex)}");
                     continue;
                 }
 
@@ -586,7 +586,7 @@ public sealed partial class RestoreJobService(
             }
             catch (Exception ex) when (ex is ArgumentException or PlacementConflictException or ModelBusyException)
             {
-                SetModel(job, model.Id, RestoreModelState.Failed, $"Definition not restored: {ex.Message}");
+                SetModel(job, model.Id, RestoreModelState.Failed, $"Definition not restored: {FailureText.Of(ex)}");
                 await ReleaseHoldAsync(job, model.Id).ConfigureAwait(false);
             }
         }
@@ -658,7 +658,7 @@ public sealed partial class RestoreJobService(
             }
             catch (Exception ex) when (ex is AdminReauthenticationException or BackupDestinationException)
             {
-                AddNote(job, $"Backup destination not applied: {ex.Message} Set it on the Back up tab.");
+                AddNote(job, $"Backup destination not applied: {FailureText.Of(ex)} Set it on the Back up tab.");
             }
         }
 
@@ -726,7 +726,7 @@ public sealed partial class RestoreJobService(
             }
             catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
             {
-                AddNote(job, $"Stable name '{name.Name}' was not restored: {ex.Message}");
+                AddNote(job, $"Stable name '{name.Name}' was not restored: {FailureText.Of(ex)}");
             }
         }
 
@@ -776,13 +776,15 @@ public sealed partial class RestoreJobService(
                     }
                     catch (Exception ex) when (ex is HostServiceException or AdminReauthenticationException)
                     {
-                        failed.Add($"{unit.Name} ({ex.Message})");
+                        Log.StepFailed(logger, ex, job.Id, unit.Name);
+                        failed.Add($"{unit.Name} ({FailureText.Of(ex).TrimEnd('.')})");
                     }
                 }
             }
             catch (Exception ex) when (!ct.IsCancellationRequested)
             {
-                AddNote(job, $"Managed services of '{nodeId}' were not restored: {ex.Message}");
+                Log.StepFailed(logger, ex, job.Id, nodeId);
+                AddNote(job, $"Managed services of '{nodeId}' were not restored. {FailureText.Of(ex)}");
                 continue;
             }
 
@@ -890,7 +892,7 @@ public sealed partial class RestoreJobService(
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             Log.StartFailed(logger, ex, job.Id, model.Id);
-            SetModel(job, model.Id, RestoreModelState.Failed, $"Start failed: {ex.Message}");
+            SetModel(job, model.Id, RestoreModelState.Failed, $"Start failed. {FailureText.Of(ex)}");
         }
         finally
         {
@@ -917,7 +919,8 @@ public sealed partial class RestoreJobService(
         }
         catch (Exception ex) when (ex is ArgumentException or HuggingFaceApiException or HttpRequestException or DockerApiException)
         {
-            return ex.Message;
+            Log.StepFailed(logger, ex, job.Id, model.Id);
+            return FailureText.Of(ex);
         }
 
         try
@@ -998,7 +1001,7 @@ public sealed partial class RestoreJobService(
             }
             catch (ModelMemoryAdmissionException ex)
             {
-                SetModel(job, model.Id, RestoreModelState.NotStarted, $"Left stopped: {ex.Message}");
+                SetModel(job, model.Id, RestoreModelState.NotStarted, $"Left stopped: {FailureText.Of(ex)}");
                 return;
             }
             catch (NodeUnavailableException ex)
@@ -1008,7 +1011,8 @@ public sealed partial class RestoreJobService(
             }
             catch (Exception ex) when (ex is HttpRequestException or DockerApiException or InvalidOperationException or KeyNotFoundException)
             {
-                SetModel(job, model.Id, RestoreModelState.Failed, $"Start failed: {ex.Message}");
+                Log.StartFailed(logger, ex, job.Id, model.Id);
+                SetModel(job, model.Id, RestoreModelState.Failed, $"Start failed. {FailureText.Of(ex)}");
                 return;
             }
         }
@@ -1021,8 +1025,9 @@ public sealed partial class RestoreJobService(
     private void LeftStoppedNodeUnavailable(Job job, ModelDefinition model, NodeUnavailableException ex)
     {
         string nodeId = ex.NodeId ?? PerNodeStartLanes.NodeOf(model, _bootstrapNodeId);
+        Log.StepFailed(logger, ex, job.Id, model.Id);
         SetModel(job, model.Id, RestoreModelState.NotStarted,
-            $"Left stopped: node '{nodeId}' cannot start it now ({ex.Message}). Start it from the Dashboard once the node is back.");
+            $"Left stopped: node '{nodeId}' cannot start it now. {FailureText.Of(ex)} Start it from the Dashboard once the node is back.");
         bool first;
         lock (_gate)
         {
@@ -1140,6 +1145,9 @@ public sealed partial class RestoreJobService(
 
         [LoggerMessage(Level = LogLevel.Warning, Message = "Restore {JobId}: auto-start of {ModelId} failed.")]
         public static partial void StartFailed(ILogger logger, Exception exception, string jobId, string modelId);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Restore {JobId}: a step for {Subject} failed.")]
+        public static partial void StepFailed(ILogger logger, Exception exception, string jobId, string subject);
 
         [LoggerMessage(Level = LogLevel.Warning, Message = "Restore: could not cancel the download into {Folder}.")]
         public static partial void CancelDownloadFailed(ILogger logger, Exception exception, string folder);

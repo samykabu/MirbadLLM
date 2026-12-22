@@ -222,7 +222,7 @@ public sealed partial class BackupDestinationManager(
         }
         catch (HostAgentUnavailableException ex)
         {
-            return Unavailable(ex.Message.Contains("not installed", StringComparison.Ordinal) ? AgentMissingMessage : $"The host agent did not answer: {ex.Message}", containerMount);
+            return Unavailable(ex.Message.Contains("not installed", StringComparison.Ordinal) ? AgentMissingMessage : $"The host agent did not answer. {FailureText.Of(ex)}", containerMount);
         }
         catch (HostServiceNotFoundException)
         {
@@ -230,7 +230,7 @@ public sealed partial class BackupDestinationManager(
         }
         catch (HostServiceException ex)
         {
-            return Unavailable($"The host agent could not report the backup mount: {ex.Message}", containerMount);
+            return Unavailable($"The host agent could not report the backup mount. {FailureText.Of(ex)}", containerMount);
         }
     }
 
@@ -435,9 +435,9 @@ public sealed partial class BackupDestinationManager(
 
     private static string Explain(Exception ex) => ex switch
     {
-        HostAgentUnavailableException u => u.Message.Contains("not installed", StringComparison.Ordinal) ? AgentMissingMessage : $"The host agent did not answer: {u.Message}",
+        HostAgentUnavailableException u => u.Message.Contains("not installed", StringComparison.Ordinal) ? AgentMissingMessage : $"The host agent did not answer. {FailureText.Of(u)}",
         HostServiceNotFoundException => AgentOutdatedMessage,
-        _ => ex.Message,
+        _ => FailureText.Of(ex),
     };
 
     private BackupDestinationStatus ToStatus(HostAgentBackupMount mount, BackupDirectoryMount? containerMount)

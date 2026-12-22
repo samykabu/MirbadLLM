@@ -453,7 +453,7 @@ public sealed partial class FleetRecovery : IDisposable
             {
                 DiscardIncompleteStaging();
                 Log.InstallFailed(_logger, ex);
-                SetStatus(new FleetRecoveryStatus(FleetRecoveryStage.AwaitingBackup, null, $"The install failed: {ex.Message}"));
+                SetStatus(new FleetRecoveryStatus(FleetRecoveryStage.AwaitingBackup, null, $"The fleet recovery was not installed. {FailureText.Of(ex)}"));
                 await WriteAuditAsync(actor, AuditResults.Failed, null, "fleet recovery failed").ConfigureAwait(false);
                 throw;
             }
