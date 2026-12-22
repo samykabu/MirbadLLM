@@ -37,6 +37,8 @@
 .c-nd ::deep .c-nd-why > li { grid-template-columns: 16px minmax(0, 1fr); }
 .c-nd ::deep .c-nd-why .c-btns { flex-wrap: wrap; }
 .c-nd ::deep .c-nd-steps { margin: 0; padding-left: 18px; display: grid; gap: 2px; }
+/* The steps are a plain numbered list inside a reason, not lines of the reason list around them. */
+.c-nd ::deep .c-nd-steps > li { display: list-item; padding: 0; border-bottom: 0; }
 
 /* Headroom: the reserve sits at the right end of its bar, inside free. */
 .c-nd ::deep .c-nd-push { margin-left: auto; }

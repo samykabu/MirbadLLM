@@ -74,7 +74,7 @@
                         <tr class="@(ticked ? "c-sel" : null)">
                             <td><input type="checkbox" class="c-check" checked="@ticked" aria-label="@($"Tick {entry.Folder}")" data-testid="@($"node-unused-tick-{entry.Folder}")" @onchange="e => Select(entry.Folder, e.Value is true)" /></td>
                             <td class="c-mono">@entry.Folder</td>
-                            <td class="c-r c-num">@UiFormat.Number(entry.SizeBytes / GiB)</td>
+                            <td class="c-r c-num">@UiFormat.Decimal1(entry.SizeBytes / GiB)</td>
                         </tr>
                     }
                 </tbody>

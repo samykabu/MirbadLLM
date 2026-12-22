@@ -578,7 +578,8 @@ public sealed class NodeSelectorTests
         Assert.Empty(cut.FindAll("[data-testid=service-row-comfyui]"));
         Assert.Empty(cut.FindAll("[data-testid=services-node-selector]")); // the node is the page's
         Assert.Empty(cut.FindAll("[data-testid=memory-bar]")); // headroom is on Overview
-        Assert.Contains("tabs--segmented", cut.Find("[data-testid=services-tabs]").ClassName, StringComparison.Ordinal);
+        // Inside the rebuilt node page the services table's own tabs draw option C's segmented look.
+        Assert.Contains("c-seg", cut.Find("[data-testid=services-tabs-list]").ClassName, StringComparison.Ordinal);
 
         cut.ClickAt("[data-testid=restart-ollama]");
         cut.ClickAt("[data-testid=service-dialog-confirm]");

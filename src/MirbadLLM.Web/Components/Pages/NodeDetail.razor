@@ -147,7 +147,7 @@ else
         </div>
         @if (!string.Equals(row.Name, row.Id, StringComparison.Ordinal))
         {
-            <span class="c-sub c-nd-display" data-testid="node-id">@row.Name</span>
+            <span class="c-sub c-nd-display" data-testid="node-display-name">@row.Name</span>
         }
     };
 
@@ -186,6 +186,10 @@ else
                         <span class="c-small c-muted" data-testid="node-state-reason">Nothing needs you</span>
                     }
                     @Stamp
+                    @if (row.State != NodeState.Online && row.LastContact is not null)
+                    {
+                        <span class="c-stamp">last seen <span class="c-num" data-testid="node-last-seen">@Nodes.LastSeenText(row.LastContact, _now)</span></span>
+                    }
                 </span>
                 @if (_admin is not null && _caller is not null)
                 {
@@ -358,7 +362,7 @@ else
                 {
                     <li class="c-run" data-testid="node-reason-agent"><Icon Name="warning" /><div class="c-stack">
                         <b>@(agentAlert?.Text ?? "Agent update")</b>
-                        @if (agentAlert is not null)
+                        @if (agentAlert?.Key == "agent")
                         {
                             <span class="c-small">@AlertDetail(row, agentAlert)</span>
                         }
@@ -368,17 +372,22 @@ else
                 @foreach (var line in lines)
                 {
                     bool disk = line.Code == HealthReasonCodes.ModelRootLow;
+                    // Two reasons of one kind (models and cache on one disk) share one explanation and one set of steps.
+                    bool first = line.Code is null || lines.First(l => l.Code == line.Code) == line;
                     <li class="@(disk || row.State is NodeState.Offline or NodeState.Incompatible ? "c-bad" : "c-run")" data-code="@line.Code" data-testid="node-reason"><Icon Name="@(disk || row.State is NodeState.Offline or NodeState.Incompatible ? "state-failed" : "warning")" /><div class="c-stack">
                         <b>@line.Text</b>
-                        @if (line.Code is { } code && ReasonHelpText(code, IsWindows(row)) is { } why)
+                        @if (first && line.Code is { } code && ReasonHelpText(code, IsWindows(row)) is { } why)
                         {
                             <span class="c-small" data-testid="@($"node-reason-help-{code}")">@why</span>
                         }
-                        @if (disk)
+                        @if (first && disk)
                         {
                             @DiskSteps(row)
                         }
-                        @ReasonActions(row, line)
+                        @if (first)
+                        {
+                            @ReasonActions(row, line)
+                        }
                     </div></li>
                 }
                 @foreach (var unmatched in help)
@@ -459,7 +468,7 @@ else
                 }
             </li>
             <li>Move unwanted files to another disk or delete files you have reviewed, then empty Trash or Recycle Bin. Keep model files that are still in use; stopping a model does not free disk space.</li>
-            <li>Health is checked every 5 seconds; each disk warning clears once free space meets its threshold.
+            <li>Keep this page open. Health is checked every 5 seconds; each disk warning clears once free space meets its threshold. The node returns to Online when all health warnings are resolved.
                 @if (IsMac(row))
                 {
                     <a href="https://support.apple.com/102624" target="_blank" rel="noopener noreferrer" data-testid="node-disk-guide">Apple guide to freeing disk space <span class="c-sr">(opens a new tab)</span></a>
@@ -504,10 +513,10 @@ else
                                     </td>
                                     <td class="c-p2" data-label="Runtime" data-testid="@($"node-model-runtime-{model.Id}")">@RuntimeName(model.Runtime)</td>
                                     <td data-label="GPUs">@ModelGpusText(row, model)</td>
-                                    <td class="c-r" data-label="Budget">@UiFormat.Number(model.MemoryBudgetGiB)
+                                    <td class="c-r" data-label="Budget">@UiFormat.Decimal1(model.MemoryBudgetGiB)
                                         @if (MeasuredAtStart(row, model, runtime) is { } measured)
                                         {
-                                            <span class="c-sub" data-testid="@($"node-model-measured-{model.Id}")">measured at start @UiFormat.Number(measured)</span>
+                                            <span class="c-sub" data-testid="@($"node-model-measured-{model.Id}")">measured at start @UiFormat.Decimal1(measured)</span>
                                         }
                                     </td>
                                     <td data-label="State">
@@ -537,7 +546,7 @@ else
             </ChildContent>
             <Footer>
                 <span>A model that runs here without being placed here is listed too; "—" means its runtime has not reported a state.</span>
-                @if (models.Count > 25)
+                @if (models.Count > 0)
                 {
                     <Pager Total="models.Count" @bind-Page="_modelsPage" @bind-Size="_modelsSize" QueryPrefix="models" Noun="models" TestId="node-models-pager" />
                 }
@@ -602,7 +611,7 @@ else
 
     private RenderFragment MemoryBar(string name, string? detail, MemoryHeadroom.BarMath bar, bool known, string testId) => __builder =>
     {
-        <span><b>@name</b>@(detail is null ? "" : $" {detail}")</span>
+        <span data-testid="@testId"><b>@name</b>@(detail is null ? "" : $" {detail}")</span>
         <span class="c-meter c-meter--lg" role="img" data-testid="@($"{testId}-track")"
               aria-label="@(known ? $"{name}: {UiFormat.GiB(bar.Total)} total, models {UiFormat.GiB(bar.ModelsShown)}, other programs {UiFormat.GiB(bar.Other)}, free {UiFormat.GiB(bar.FreeShown)}, reserve {UiFormat.GiB(bar.Reserve)}" : $"{name}: not reported")">
             @if (known)
@@ -610,10 +619,10 @@ else
                 <i style="width:@bar.Pct(bar.ModelsShown)"></i><i class="c-other" style="width:@bar.Pct(bar.Other)"></i><i class="c-reserve c-nd-push" style="width:@bar.Pct(bar.ReserveShown)"></i>
             }
         </span>
-        <b class="@(known && bar.Admittable < 2 ? "c-warn-t" : null)" data-testid="@($"{testId}-admittable")">@(known ? UiFormat.Number(bar.Admittable) : UiFormat.Missing)</b>
+        <b class="@(known && bar.Admittable < 2 ? "c-warn-t" : null)" data-testid="@($"{testId}-admittable")">@(known ? UiFormat.Decimal1(bar.Admittable) : UiFormat.Missing)</b>
         <span></span>
-        <span class="c-small c-muted" data-testid="@testId">@(known
-            ? $"{UiFormat.Number(bar.Total)} total · {UiFormat.Number(bar.ModelsShown)} models · {UiFormat.Number(bar.Other)} other · {UiFormat.Number(bar.FreeShown)} free · {UiFormat.Number(bar.Reserve)} reserve"
+        <span class="c-small c-muted" data-testid="@($"{testId}-detail")">@(known
+            ? $"{UiFormat.Decimal1(bar.Total)} total · {UiFormat.Decimal1(bar.ModelsShown)} models · {UiFormat.Decimal1(bar.Other)} other · {UiFormat.Decimal1(bar.FreeShown)} free · {UiFormat.Decimal1(bar.Reserve)} reserve"
             : "not reported")</span>
         <span></span>
     };
@@ -692,11 +701,11 @@ else
                                         }
                                         else
                                         {
-                                            <td class="c-r" data-label="VRAM total">@UiFormat.Number(gpu.TotalGiB)</td>
-                                            <td class="c-r" data-label="Used">@UiFormat.Number(gpu.UsedGiB)</td>
-                                            <td class="c-r" data-label="Free">@UiFormat.Number(gpu.FreeGiB)</td>
-                                            <td class="c-r c-p2" data-label="Reserve">@UiFormat.Number(gpu.ReserveGiB)</td>
-                                            <td class="c-r" data-label="For a new model" data-testid="@($"node-gpu-{gpu.Index}-new")"><b>@UiFormat.Number(ForNewModel(gpu.FreeGiB, gpu.ReserveGiB))</b></td>
+                                            <td class="c-r" data-label="VRAM total">@UiFormat.Decimal1(gpu.TotalGiB)</td>
+                                            <td class="c-r" data-label="Used">@UiFormat.Decimal1(gpu.UsedGiB)</td>
+                                            <td class="c-r" data-label="Free">@UiFormat.Decimal1(gpu.FreeGiB)</td>
+                                            <td class="c-r c-p2" data-label="Reserve">@UiFormat.Decimal1(gpu.ReserveGiB)</td>
+                                            <td class="c-r" data-label="For a new model" data-testid="@($"node-gpu-{gpu.Index}-new")"><b>@UiFormat.Decimal1(ForNewModel(gpu.FreeGiB, gpu.ReserveGiB))</b></td>
                                         }
                                         <td class="c-p2 c-num" data-label="Utilization" data-testid="@($"node-gpu-{gpu.Index}-util")">@UiFormat.Percent(gpu.UtilizationPercent)</td>
                                         <td data-label="Models here" data-testid="@($"node-gpu-{gpu.Index}-models")">
@@ -906,7 +915,7 @@ else
             </ChildContent>
             <Footer>
                 <span>A benchmark or tuning job on this node shows here with its phase, running time and expected end.</span>
-                @if (ops.Count > 25)
+                @if (ops.Count > 0)
                 {
                     <Pager Total="ops.Count" @bind-Page="_opsPage" @bind-Size="_opsSize" QueryPrefix="ops" Noun="operations" TestId="node-ops-pager" />
                 }
@@ -957,7 +966,7 @@ else
                                             <span class="c-sub">@UiFormat.FailureSummary(download.Error)</span>
                                         }
                                     </td>
-                                    <td><span data-state="@download.State.ToString().ToLowerInvariant()"><StateBadge Text="@look.Label" Tone="look.Tone" Icon="@look.Icon" /></span></td>
+                                    <td><span data-state="@download.State.ToString().ToLowerInvariant()" data-testid="@($"node-download-state-{download.Folder}")"><StateBadge Text="@look.Label" Tone="look.Tone" Icon="@look.Icon" /></span></td>
                                     <td class="c-r c-act">
                                         @if (model is not null && download.State is not (DownloadState.Completed or DownloadState.Cancelled))
                                         {

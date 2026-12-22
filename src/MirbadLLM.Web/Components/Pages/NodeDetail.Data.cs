@@ -453,7 +453,8 @@ public partial class NodeDetail
     {
         ArgumentNullException.ThrowIfNull(reason);
         string text = CodePrefix().Replace(reason, "").Trim();
-        return text.Length > 0 && char.IsLower(text[0]) ? char.ToUpperInvariant(text[0]) + text[1..] : text;
+        // Only a reason that lost its code starts in lower case mid-sentence; "hostd unavailable." keeps its program name.
+        return text.Length > 0 && text.Length < reason.Trim().Length && char.IsLower(text[0]) ? char.ToUpperInvariant(text[0]) + text[1..] : text;
     }
 
     /// <summary>
@@ -484,7 +485,7 @@ public partial class NodeDetail
     /// <summary>The model a "placed_gpu_missing" reason names.</summary>
     private static string? PlacedModel(string reason) => PlacedGpuModel().Match(reason) is { Success: true } m ? m.Groups[1].Value : null;
 
-    [GeneratedRegex(@"^([a-z][a-z0-9_]+):\s+", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^([a-z]+_[a-z0-9_]+):\s+", RegexOptions.CultureInvariant)]
     private static partial Regex CodePrefix();
 
     [GeneratedRegex(@"model '([^']+)' is placed on GPU", RegexOptions.CultureInvariant)]

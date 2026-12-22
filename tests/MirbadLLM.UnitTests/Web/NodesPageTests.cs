@@ -434,31 +434,31 @@ public sealed class NodesPageTests
 
         var cut = ctx.Render<NodeDetail>(p => p.Add(x => x.Id, "dgx"));
 
-        // Header: the name, the id (it differs), the state with its first reason, OS and runtime chips, last contact.
+        // Object bar (changes.md 6.10): the id is the switcher, the display name beside it, the state with every reason
+        // and the failed rotation in short form, last contact. The system and runtimes are on GPUs (Hardware and agent).
         Assert.Equal("dgx", cut.Find("[data-testid=page-title]").TextContent);
-        Assert.Equal("dgx", cut.Find("[data-testid=node-id]").TextContent);
+        Assert.Equal("DGX Spark", cut.Find("[data-testid=node-display-name]").TextContent);
         Assert.Equal("degraded", cut.Find("[data-testid=node-state-badge]").GetAttribute("data-state"));
-        Assert.Equal("Docker is not answering. (+1 more on Overview)", cut.Find("[data-testid=node-state-reason]").TextContent);
-        Assert.Equal("Linux", cut.Find("[data-testid=node-os-badge]").TextContent);
-        Assert.Equal("vLLM", cut.Find("[data-testid=node-runtime-chip-vllm]").TextContent);
+        Assert.Equal("Docker is not answering · hostd unavailable · Certificate rotation failed · Agent from another build: update it", cut.Find("[data-testid=node-state-reason]").TextContent);
         Assert.Equal("12s ago", cut.Find("[data-testid=node-last-seen]").TextContent);
+        Assert.Empty(cut.FindAll("[data-testid=node-os-badge]"));
 
-        // Five Line tabs, Overview selected, under the tour's anchor.
-        Assert.Contains("tabs--line", cut.Find("[data-testid=node-tabs]").ClassName, StringComparison.Ordinal);
+        // Five tabs in the bar, Overview selected, under the tour's anchor.
+        Assert.NotNull(cut.Find("[data-testid=node-bar] .c-tabs[data-testid=node-tabs-list]"));
         Assert.Equal(
             ["overview", "gpus", "services", "operations", "settings"],
             cut.FindAll("[data-testid=node-tabs-list] [role=tab]").Select(t => t.GetAttribute("data-testid")!["node-tabs-tab-".Length..]).ToArray());
         Assert.Equal("true", cut.Find("[data-testid=node-tabs-tab-overview]").GetAttribute("aria-selected"));
         Assert.NotNull(cut.Find("[data-tour=node-tabs] [data-testid=node-tabs-list]"));
 
-        // Attention: every reason, and the failed certificate rotation with its cause.
-        Assert.Equal(["Docker is not answering.", "hostd unavailable."], cut.FindAll("[data-testid=node-reasons] li").Select(li => li.TextContent).ToArray());
+        // Why it is Degraded, first (FL-11): every reason, and the failed certificate rotation with its cause.
+        Assert.Equal("Why dgx is Degraded", cut.Find("[data-testid=node-attention] h2").TextContent);
+        Assert.Equal(["Docker is not answering.", "hostd unavailable."], cut.FindAll("[data-testid=node-reason] b").Select(b => b.TextContent).ToArray());
         Assert.Contains("agent busy", cut.Find("[data-testid=node-alert-rotation]").TextContent, StringComparison.Ordinal);
 
         // Headroom: unified bar, only the Ready model's budget counts, the node's own reserve.
-        Assert.Contains("119.7 GiB total", cut.Find("[data-testid=memory-bar]").TextContent, StringComparison.Ordinal);
-        Assert.Contains("30.0 GiB", cut.Find("[data-testid=memory-legend]").TextContent, StringComparison.Ordinal);
-        Assert.Equal("70.5 GiB", cut.Find("[data-testid=memory-admittable]").TextContent);
+        Assert.Contains("119.7 total · 30.0 models", cut.Find("[data-testid=node-memory-host-detail]").TextContent, StringComparison.Ordinal);
+        Assert.Equal("70.5", cut.Find("[data-testid=node-memory-host-admittable]").TextContent);
 
         // Models placed here: served name (a link), state with a failure's cause in place, runtime, budget.
         Assert.Equal(["node-model-gemma", "node-model-qwen"], cut.FindAll("[data-testid=node-models-table] tbody tr").Select(r => r.GetAttribute("data-testid")).ToArray());
@@ -471,27 +471,35 @@ public sealed class NodesPageTests
         Assert.Equal("llama.cpp", cut.Find("[data-testid=node-model-runtime-gemma]").TextContent);
         Assert.Equal("vLLM", cut.Find("[data-testid=node-model-runtime-qwen]").TextContent);
 
-        // Overview now includes At a glance; certificate controls stay in Settings and operations in Operations.
-        Assert.NotNull(cut.Find("[data-testid=node-capabilities]"));
+        // Hardware and agent facts are on GPUs only (changes.md 6.15); operations are in Operations.
+        Assert.Empty(cut.FindAll("[data-testid=node-capabilities]"));
         Assert.Empty(cut.FindAll("[data-testid=node-ops-table]"));
     }
 
     [Fact]
-    public async Task Detail_SettingsSubtabs_SeparateTheGeneralHardwareAndCertificateFacts()
+    public async Task Detail_SettingsIsOneWindow_AndTheHardwareFactsAreOnGpus()
     {
         await using var ctx = new BunitContext();
         Register(
             ctx,
             [Dgx()],
             [Record("dgx") with { Rotation = new CertificateRotationRecord { RotationId = "r1", NodeUid = "uid-dgx", Stage = CertificateRotationStage.CsrReceived, Error = "agent busy" } }]);
-        ctx.Services.GetRequiredService<NavigationManager>().NavigateTo("nodes/dgx?tab=settings");
+        var nav = ctx.Services.GetRequiredService<NavigationManager>();
+        nav.NavigateTo("nodes/dgx?tab=settings");
 
         var cut = ctx.Render<NodeDetail>(p => p.Add(x => x.Id, "dgx"));
 
-        Assert.Equal("true", cut.Find("[data-testid=node-settings-tabs-tab-general]").GetAttribute("aria-selected"));
-        Assert.Empty(cut.FindAll("[data-testid=node-certs]"));
+        // Settings has no sub-tabs (changes.md 6.14): the form, the certificate and CA rotation in one window.
+        Assert.Empty(cut.FindAll("[data-testid=node-settings-tabs-list]"));
+        Assert.NotNull(cut.Find("[data-testid=node-settings]"));
+        Assert.NotNull(cut.Find("[data-testid=node-ca]"));
+        Assert.Equal("2027-01-04 (in 92 days)", cut.Find("[data-testid=node-certs-expiry]").TextContent);
+        Assert.Equal("Rotating: CSR received", cut.Find("[data-testid=node-certs-rotation]").TextContent);
+        Assert.Equal("agent busy", cut.Find("[data-testid=node-certs-error]").TextContent);
         Assert.Empty(cut.FindAll("[data-testid=node-capabilities]"));
-        cut.Find("[data-testid=node-settings-tabs-tab-hardware]").Click();
+
+        // Hardware and agent, once, on GPUs (changes.md 6.15).
+        cut.Find("[data-testid=node-tabs-tab-gpus]").Click();
         Assert.Equal("https://127.0.0.1:9443", cut.Find("[data-testid=node-address]").TextContent);
         Assert.Contains("Ubuntu 24.04 LTS · arm64 · 6.11.0-nvidia", cut.Find("[data-testid=node-os]").TextContent, StringComparison.Ordinal);
         Assert.Contains("Cortex-X925 · 20 logical cores", cut.Find("[data-testid=node-cpu]").TextContent, StringComparison.Ordinal);
@@ -500,20 +508,15 @@ public sealed class NodesPageTests
         Assert.Contains("vLLM (container)", cut.Find("[data-testid=node-runtimes]").TextContent, StringComparison.Ordinal);
         Assert.Equal("1.0.0+78b39d2", cut.Find("[data-testid=node-agent-version]").TextContent);
         Assert.Equal("protocol 1 (agent 1)", cut.Find("[data-testid=node-protocol]").TextContent);
-
-        cut.Find("[data-testid=node-settings-tabs-tab-certificate]").Click();
-        Assert.Empty(cut.FindAll("[data-testid=node-capabilities]"));
-        Assert.Equal("2027-01-04 (in 92 days)", cut.Find("[data-testid=node-certs-expiry]").TextContent);
-        Assert.Equal("Rotating: CSR received", cut.Find("[data-testid=node-certs-rotation]").TextContent);
-        Assert.Equal("agent busy", cut.Find("[data-testid=node-certs-error]").TextContent);
+        Assert.Empty(cut.FindAll("[data-testid=node-certs]"));
     }
 
     [Theory]
-    [InlineData("general", "node-settings")]
-    [InlineData("certificate", "node-certs")]
-    [InlineData("ca-rotation", "node-ca")]
-    [InlineData("hardware", "node-capabilities")]
-    public async Task Detail_SettingsSectionLinks_SelectOnlyTheirPanel_AndKeepTheMainTab(string section, string panel)
+    [InlineData("general")]
+    [InlineData("certificate")]
+    [InlineData("ca-rotation")]
+    [InlineData("hardware")]
+    public async Task Detail_AnOldSettingsSectionLink_OpensSettings_WithEveryCardOfIt(string section)
     {
         await using var ctx = new BunitContext();
         Register(ctx, [Dgx()], [Record("dgx")]);
@@ -522,18 +525,13 @@ public sealed class NodesPageTests
         var cut = ctx.Render<NodeDetail>(p => p.Add(x => x.Id, "dgx"));
 
         Assert.Equal("true", cut.Find("[data-testid=node-tabs-tab-settings]").GetAttribute("aria-selected"));
-        Assert.Equal("true", cut.Find($"[data-testid=node-settings-tabs-tab-{section}]").GetAttribute("aria-selected"));
-        Assert.NotNull(cut.Find($"[data-testid={panel}]"));
-        foreach (string other in new[] { "node-settings", "node-certs", "node-ca", "node-capabilities" })
+        foreach (string panel in new[] { "node-settings", "node-certs", "node-ca" })
         {
-            if (other != panel) Assert.Empty(cut.FindAll($"[data-testid={other}]"));
+            Assert.NotNull(cut.Find($"[data-testid={panel}]"));
         }
 
         var ids = cut.FindAll("[id]").Select(e => e.Id).ToList();
         Assert.Equal(ids.Count, ids.Distinct(StringComparer.Ordinal).Count());
-        cut.Find("[data-testid=node-settings-tabs-tab-hardware]").Click();
-        Assert.Contains("tab=settings", new Uri(nav.Uri).Query, StringComparison.Ordinal);
-        Assert.Contains("section=hardware", new Uri(nav.Uri).Query, StringComparison.Ordinal);
         Assert.Contains("keep=1", new Uri(nav.Uri).Query, StringComparison.Ordinal);
     }
 
@@ -570,9 +568,9 @@ public sealed class NodesPageTests
 
         var cut = ctx.Render<NodeDetail>(p => p.Add(x => x.Id, "pc-office"));
 
-        Assert.Contains("64.0 GiB", cut.Find("[data-testid=node-memory-host]").TextContent, StringComparison.Ordinal);
+        Assert.Contains("64.0 total", cut.Find("[data-testid=node-memory-host-detail]").TextContent, StringComparison.Ordinal);
         Assert.Contains("NVIDIA GeForce RTX 4060 Ti", cut.Find("[data-testid=node-memory-gpu-0]").TextContent, StringComparison.Ordinal);
-        Assert.Equal("12.0 GiB", cut.Find("[data-testid=node-memory-gpu-0-admittable]").TextContent);
+        Assert.Equal("12.0", cut.Find("[data-testid=node-memory-gpu-0-admittable]").TextContent);
         Assert.Equal("—", cut.Find("[data-testid=node-memory-gpu-1-admittable]").TextContent);
     }
 
@@ -613,8 +611,10 @@ public sealed class NodesPageTests
 
         var cut = ctx.Render<NodeDetail>(p => p.Add(x => x.Id, "mac-mini"));
 
+        // A pending node's page shows what it sent and the decisions; the tabs open after approval (changes.md 6.25).
         Assert.Equal("pending-approval", cut.Find("[data-testid=node-state-badge]").GetAttribute("data-state"));
-        Assert.NotNull(cut.Find("[data-testid=node-memory-missing]"));
+        Assert.Empty(cut.FindAll("[data-testid=node-tabs-list]"));
+        Assert.NotNull(cut.Find("[data-testid=node-pending-tabs]"));
         Assert.Contains("Nothing is sent to this node until it is approved", cut.Find("[data-testid=node-pending-note]").TextContent, StringComparison.Ordinal);
     }
 
