@@ -1764,8 +1764,9 @@ else
 
             string? amount = _target.TotalMemoryBytes is long total ? Encode(FormatBytes(total)) : null;
             string parts = MemoryParts(_target);
+            bool saysMore = !string.IsNullOrEmpty(_target.StateDetail) && !string.Equals(_target.StateDetail, "failed", StringComparison.OrdinalIgnoreCase);
             string failedNote = _target.State == HostServiceState.Failed
-                ? $" It failed{(string.IsNullOrEmpty(_target.StateDetail) ? "" : $" ({Encode(_target.StateDetail)})")}; if it fails again, the row says so."
+                ? $" It failed{(saysMore ? $" ({Encode(_target.StateDetail!)})" : "")}; if it fails again, the row says so."
                 : "";
             return _pendingAction switch
             {

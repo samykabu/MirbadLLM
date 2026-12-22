@@ -973,6 +973,22 @@ public sealed class ServicesPageTests
     }
 
     [Fact]
+    public void StartDialog_OfAFailedService_SaysItFailed_AndAsksWithoutTheTypedName()
+    {
+        var (ctx, manager) = Setup();
+        using var _ = ctx;
+        var cut = ctx.Render<Services>();
+
+        cut.Find("[data-testid=start-dgx-dashboard]").Click();
+
+        Assert.Equal("Start DGX Dashboard?", cut.Find("[data-testid=service-dialog] h2").TextContent);
+        Assert.Contains("It failed (dead); if it fails again, the row says so.", cut.Find("[data-testid=service-dialog-effect]").TextContent, StringComparison.Ordinal);
+        Assert.Empty(cut.FindAll("[data-testid=service-dialog-input]")); // Start of a protected service needs no name (today's rule)
+        cut.Find("[data-testid=service-dialog-confirm]").Click();
+        Assert.Equal([("dgx-dashboard", HostServiceAction.Start, (string?)null)], manager.Runs);
+    }
+
+    [Fact]
     public void OpeningAndCancellingEveryDialog_ChangesNothing()
     {
         var (ctx, manager) = Setup();

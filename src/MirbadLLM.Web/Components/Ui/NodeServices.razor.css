@@ -26,6 +26,9 @@
 /* The bulk buttons keep their reasons on one line with them; the tools bar wraps as a whole. */
 .c-svc ::deep .c-tools .c-right { flex-wrap: wrap; justify-content: flex-end; }
 
+/* The footer's note wraps; the pager beside it keeps its one line. */
+.c-svc ::deep .c-cf > .c-pager { flex: none; }
+
 /* A table cell that holds a name with its tag keeps them together. */
 .c-svc ::deep td .c-tag { margin-left: var(--ss-sp-1); }
 
