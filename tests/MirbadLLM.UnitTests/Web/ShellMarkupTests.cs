@@ -154,7 +154,6 @@ public sealed partial class ShellMarkupTests
     }
 
     [Theory]
-    [InlineData("/access/mcp", "Access", "MCP", "Access / MCP")]
     [InlineData("/releases", "Operate", "Releases", "Operate / Releases")]
     public async Task APage_MarksItsGoalAndItsPage_AndKeepsItsOldFrameUntilItIsRebuilt(string path, string goal, string page, string trail)
     {
@@ -200,11 +199,15 @@ public sealed partial class ShellMarkupTests
     [InlineData("/access/keys", "API keys", "Access / API keys")]
     [InlineData("/keys", "API keys", "Access / API keys")]
     [InlineData("/access/tokens", "Tokens", "Access / Tokens")]
-    public async Task ApiKeysAndTokens_AreRebuilt_KeepTheirPlaceUnderAccess_AndLeaveTheOldFrame(string path, string page, string trail)
+    [InlineData("/access", "Connect", "Access / Connect")]
+    [InlineData("/connect", "Connect", "Access / Connect")]
+    [InlineData("/access/mcp", "MCP", "Access / MCP")]
+    [InlineData("/access/mcp?tab=tools", "MCP", "Access / MCP")]
+    public async Task AccessPages_AreRebuilt_KeepTheirPlaceUnderAccess_AndLeaveTheOldFrame(string path, string page, string trail)
     {
         using var doc = await GetAsync(path, TestContext.Current.CancellationToken);
 
-        // Phase 7 rebuilt API keys and Tokens (changes.md 7.25, 7.31-7.42): each keeps its place in Access's second bar.
+        // Phase 7 rebuilt the four Access pages (changes.md 7.25-7.48): each keeps its place in Access's second bar.
         AssertPlace(doc, "Access", page, trail);
         var main = doc.QuerySelector("main#main")!;
         Assert.Null(main.QuerySelector(".c-oldframe"));
