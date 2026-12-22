@@ -4,7 +4,7 @@ Branch `redesign/c-phase7`, cut from `redesign/option-c` at a292af2, pull reques
 `BUILD-PHASE0.md` to `BUILD-PHASE6.md` first; this phase follows their style decision, uses their parts and sits inside
 phase 1's frame.
 
-Status: wave 1 merged (demo, errors); wave 2 (backup, keys) running.
+Status: waves 1 and 2 merged (demo, errors, backup, keys); wave 3 (connect, update) running.
 
 ## 1. Plan and where it stands
 
@@ -56,10 +56,10 @@ and 3. Wave 4 is coverage, the tests rows lack, the phase checks.
 | Spine | 0 | — | done (this commit) | this file, `tools/ui-check/*` (but the demo part of README and `preview.*`), `wwwroot/c.css`, `wwwroot/js/shell.js`, `Layout/*`, the shared parts of `Components/Ui/` (BUILD-PHASE0 section 2), `phase7/coverage.md` | this file |
 | demo | 1 | 8092 | merged (32e0041) | `deploy/demo/*`, `deploy/Dockerfile` (demo stage only, if needed), `tools/ui-check/preview.sh` and `.ps1`, `tools/ui-check/README.md` (its demo part), `tests/.../Deploy/DeployArtifactsTests*.cs` (demo tests), the agent's fake runtime and fake update (Development or demo only) where a state cannot be shown without it | `phase7/demo.md` |
 | errors | 1 | 8093 | merged (84ac852) | answer 2: the services that store failure text (certificate rotation, CA steps, a node's last error, the node API's refusals, backup and restore jobs) and the one mapping for stored text; the MCP tool classes under `Mcp/` (error text only); the lines of already rebuilt pages that print a recorded error (one call to the mapping each); their tests. Not `Pages/Backup.razor` (the backup package prints job errors through the mapping) | `phase7/errors.md` |
-| backup | 2 | 8092 | running | `Pages/Backup.razor` and `.css`, the new `Pages/Restore.razor` (and partial files `Pages/Backup.*.cs`, `Pages/Restore.*.cs` it creates), the backup and restore services for the changes 7.2 (editable schedule), 7.3 (delete a file), 7.18 (summary by outcome), the `/restore` entry in `Layout/NavMap.cs` (one entry), `ObjectLinks.Restore` / `RestoreFile` (with a test), their tests | `phase7/backup.md` |
-| keys | 2 | 8093 | running | `Pages/ApiKeys.razor` and `.css`, `Pages/Tokens.razor` and `.css`, `Ui/TokenPicker.razor` (and `.css`), the API key store (revoked date), what Tokens needs to say where a token is used, their tests | `phase7/keys.md` |
-| connect | 3 | 8092 | waiting | `Pages/Connect.razor` and `.css`, `Pages/McpSetup.razor` and `.css`, `Ui/AccessHeader.razor`, `Ui/AccessPage.cs`, `VsCodeSnippet.cs`, `Mcp/McpToolCatalog.cs` (read-only use; a new property only if Risk needs it), the model's kind (chat or embeddings) where Connect needs it, their tests | `phase7/connect.md` |
-| update | 3 | 8093 | waiting | answer 1 (`src/MirbadLLM.Orchestration/Agents/AgentOperationRunner.cs` and what closes an update's record), the words of the node page's update panel only where the new end state needs them (`Ui/AgentUpdatePanel.razor`), answer 3 (`ModelEditor.RecipeImage` and the recipe image line in `Pages/ModelEditor*`), `Pages/Releases.razor` and `.css`, `Ui/ReleaseSummary.razor`, their tests | `phase7/update.md` |
+| backup | 2 | 8092 | merged (253b6c5) | `Pages/Backup.razor` and `.css`, the new `Pages/Restore.razor` (and partial files `Pages/Backup.*.cs`, `Pages/Restore.*.cs` it creates), the backup and restore services for the changes 7.2 (editable schedule), 7.3 (delete a file), 7.18 (summary by outcome), the `/restore` entry in `Layout/NavMap.cs` (one entry), `ObjectLinks.Restore` / `RestoreFile` (with a test), their tests | `phase7/backup.md` |
+| keys | 2 | 8093 | merged | `Pages/ApiKeys.razor` and `.css`, `Pages/Tokens.razor` and `.css`, `Ui/TokenPicker.razor` (and `.css`), the API key store (revoked date), what Tokens needs to say where a token is used, their tests | `phase7/keys.md` |
+| connect | 3 | 8092 | running | `Pages/Connect.razor` and `.css`, `Pages/McpSetup.razor` and `.css`, `Ui/AccessHeader.razor`, `Ui/AccessPage.cs`, `VsCodeSnippet.cs`, `Mcp/McpToolCatalog.cs` (read-only use; a new property only if Risk needs it), the model's kind (chat or embeddings) where Connect needs it, their tests | `phase7/connect.md` |
+| update | 3 | 8093 | running | answer 1 (`src/MirbadLLM.Orchestration/Agents/AgentOperationRunner.cs` and what closes an update's record), the words of the node page's update panel only where the new end state needs them (`Ui/AgentUpdatePanel.razor`), answer 3 (`ModelEditor.RecipeImage` and the recipe image line in `Pages/ModelEditor*`), `Pages/Releases.razor` and `.css`, `Ui/ReleaseSummary.razor`, their tests | `phase7/update.md` |
 | finish | 4 | 8092 | waiting | `phase7/coverage.md` (final), tests for rows that had none, the phase checks | this file |
 
 Integration after wave 1 (lead): merged without conflict; build 0 warnings. The demo package added seven states
@@ -80,6 +80,25 @@ restore job errors and the MCP tools' text now store plain words (`phase7/errors
 node page, Nodes and Services print recorded errors through `Show`. Lead fix for what `restoring` exposed: on `/models`
 at 1366 a held model's Start reason ("A restore holds it") pushed the table 9 px past its card; up to 1500 px the reason of
 an off button in the Actions cell now sits above the button (`Pages/Models.razor.css`).
+
+Integration after wave 2 (lead): one conflict in `ShellMarkupTests` (both packages moved their pages out of the
+old-frame theory; it now names `/access/mcp` and `/releases`, which wave 3 moves); the Tokens card's Restore link goes
+through `ObjectLinks.Restore`. Full suite on the merged tree: 7,003 tests, 6,989 passed, 14 skipped, 0 failed. Backups
+(`/backup`) and Restore (`/restore`) are two option C pages; `Pages/Backup.razor` is split into `Backup.razor(.cs)`,
+`Backup.Destination.cs`, `Restore.razor(.cs)`, `Restore.Plan.cs`, `BackupPages.cs`; `/backup?tab=restore` and recovery
+mode lead to `/restore`; `ObjectLinks.Restore` is `restore`, `ObjectLinks.RestoreFile(name)` added. Backend: the schedule
+is edited on the page (`Recovery/BackupScheduleSettings.cs`, `{DataPath}/backup-schedule.json`, the passphrase encrypted
+with Data Protection; configuration stays the default), Delete a backup file (validated name, never while a backup is
+written, audited `backup.delete`), a listed file restored through the upload's checks, the SMB password kept when the
+server, share and user stay, a restore job records the models it wrote (summary by outcome). The demo's
+`deploy/demo/backups/fleet.json` had never been committed (`.gitignore`'s `Backup*/` matched on Windows): added with an
+exception. `keys.py`'s tab check opens `/nodes/demo-dgx` (Backup has no tabs now). API keys and Tokens are option C pages
+without `AccessHeader`; the revoked date was already stored (`ApiKeyRecord.RevokedAt`); "Used by" is new
+(`ContainerCredentials.UsesOf`: models name a token by its name; the pairing credential is listed; a running download keeps
+only the value, so it cannot be listed); `UiFormat.ShortDateUtc` added; `TokenPicker` links Tokens in the same tab and
+draws option C inside a rebuilt page. `routes.json`: `/backup`, `/restore`, `/restore?step=1..3`, `/access/keys`,
+`/access/tokens`, `/keys` moved or added to `rebuilt`. Heights at 1366 over 1.25x: Backups 1.26x calm, 1.37x with the
+failed run; Restore's Choose step 1.34x with the demo's file (finish package looks at them).
 
 Shared files a package may touch, each change small and listed in its notes: `Ui/ObjectLinks.cs` (a new address, with a
 test), `Program.cs` (a service registration, an endpoint the page needs), `tools/ui-check/routes.json` (the lead moves
