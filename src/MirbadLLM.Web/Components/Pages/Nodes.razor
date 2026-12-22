@@ -386,15 +386,15 @@
                 <span class="c-sub" data-os="@row.Capabilities?.Os.Family.Trim().ToLowerInvariant()" data-testid="@($"nodes-system-{row.Id}")">@(row.Capabilities is null ? "no report yet" : OsText(row.Capabilities))</span>
                 @if (row.AgentVersion is { } agentVersion)
                 {
-                    <span class="c-sub" title="@($"Agent {agentVersion}")">agent <span class="c-mono" data-testid="@($"nodes-agent-version-{row.Id}")">@ProductVersion.Display(agentVersion)</span></span>
+                    <span class="c-sub c-p2" title="@($"Agent {agentVersion}")">agent <span class="c-mono" data-testid="@($"nodes-agent-version-{row.Id}")">@ProductVersion.Display(agentVersion)</span></span>
                 }
                 @if (row.Capabilities is { Runtimes.Count: > 0 } caps)
                 {
-                    <span class="c-sub" data-testid="@($"nodes-runtimes-{row.Id}")">@string.Join(" · ", caps.Runtimes.Select(r => FleetNodes.RuntimeLabel(r.Kind)).Distinct(StringComparer.Ordinal))</span>
+                    <span class="c-sub c-p2" data-testid="@($"nodes-runtimes-{row.Id}")">@string.Join(" · ", caps.Runtimes.Select(r => FleetNodes.RuntimeLabel(r.Kind)).Distinct(StringComparer.Ordinal))</span>
                 }
                 else if (row.State == NodeState.PendingApproval)
                 {
-                    <span class="c-sub">runtimes: reported after approval</span>
+                    <span class="c-sub c-p2">runtimes: reported after approval</span>
                 }
             </td>
             <td>
