@@ -20,7 +20,7 @@ namespace MirbadLLM.UnitTests.Web;
 /// </summary>
 internal static class BunitDispatch
 {
-    private const int Attempts = 5;
+    private static readonly TimeSpan RetryBudget = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan HandlerTimeout = TimeSpan.FromSeconds(10);
 
     /// <summary>Raises <c>onchange</c> with <paramref name="value"/> on <paramref name="selector"/> and waits for the handler.</summary>
@@ -49,13 +49,15 @@ internal static class BunitDispatch
     private static Task Trigger<TComponent>(IRenderedComponent<TComponent> cut, string selector, Func<IElement, Task> raise)
         where TComponent : IComponent
     {
+        var started = System.Diagnostics.Stopwatch.StartNew();
         for (int attempt = 1; ; attempt++)
         {
+            bool more = started.Elapsed < RetryBudget;
             try
             {
                 Task handler = Task.CompletedTask;
                 cut.InvokeAsync(() => { handler = raise(cut.Find(selector)); }).GetAwaiter().GetResult();
-                if (attempt < Attempts && handler.IsFaulted && handler.Exception?.InnerException is UnknownEventHandlerIdException)
+                if (more && handler.IsFaulted && handler.Exception?.InnerException is UnknownEventHandlerIdException)
                 {
                     Pause(attempt);
                     continue;
@@ -63,7 +65,7 @@ internal static class BunitDispatch
 
                 return handler;
             }
-            catch (UnknownEventHandlerIdException) when (attempt < Attempts)
+            catch (UnknownEventHandlerIdException) when (more)
             {
                 // A render retired the id between the DOM snapshot and the dispatch; nothing was delivered.
                 Pause(attempt);
@@ -71,9 +73,9 @@ internal static class BunitDispatch
         }
     }
 
-    // Back-to-back retries can all lose to a page that a live cluster re-renders often on a slow runner (CI, phase 5):
-    // a short, growing pause lets the renders settle before the next try.
-    private static void Pause(int attempt) => Thread.Sleep(25 * attempt);
+    // Five back-to-back retries all lost on the Windows CI runner (phase 5, a page fed by a live cluster): retry for up to
+    // RetryBudget, with a short, growing pause so the late render lands in the DOM before the next try.
+    private static void Pause(int attempt) => Thread.Sleep(25 * Math.Min(attempt, 8));
 
     private static void Wait(Task handler)
     {
