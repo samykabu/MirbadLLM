@@ -542,7 +542,7 @@
     private RenderFragment GroupTargets(RestorePreview preview) => @<text>
                     @foreach (string backupNode in UnmatchedBackupNodes)
                     {
-                        <label class="c-row c-small" for="@($"group-target-{backupNode}")" data-testid="@($"group-target-field-{backupNode}")">Models from the backup's node <span class="c-mono">@backupNode</span>
+                        <label class="c-row c-small" for="@($"group-target-{backupNode}")" data-testid="@($"group-target-field-{backupNode}")" title="@($"Models from the backup's node {backupNode}, which no node here matches")">From <span class="c-mono">@backupNode</span>
                             <select class="c-input c-rs-group" id="@($"group-target-{backupNode}")" data-testid="@($"group-target-{backupNode}")" @onchange="e => SetGroupTarget(backupNode, e.Value?.ToString())">
                                 <option value="">Choose per model above</option>
                                 <option value="@UnplacedValue">Leave all unplaced</option>

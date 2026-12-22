@@ -1,6 +1,11 @@
 /* Operate > Restore (option C's "restore"): layout only. Colours, type, radius and shadow come from c.css. */
 
 /* The per-row target node select fills its cell. */
+/* The node column is wide enough that its placement sentence wraps over few lines. */
+th.c-rs-node {
+    min-width: 260px;
+}
+
 .c-rs-node select {
     width: 100%;
     min-width: 120px;
