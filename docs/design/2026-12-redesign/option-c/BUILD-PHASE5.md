@@ -107,7 +107,40 @@ Apply dialogs, `ObjectLinks`, job and run addresses, demo states).
 
 ## 4. Decisions
 
-(filled in as the packages report)
+From the package notes (each note's section 3 has the detail and the reason):
+
+1. **The history hook uses the Navigation API** (answers 3.1). Blazor's enhanced navigation pushes history entries with
+   no index and registers its `popstate` listener first, so a hook on `popstate` never fires in time; the `navigate`
+   event comes first. Back and Forward on Scenarios and Settings ask the page's own question. Not covered: a browser
+   without the Navigation API (Back then leaves without a question, as before) and a Back into a page loaded in full
+   (the browser's own question). A shortcut ("g m" …) loads the page in full while a guard is dirty, so the browser asks.
+   Add model has no guard: the brief names Scenarios and the editor's Settings, and the wizard did not have one.
+2. **One date format** (answers 3.3): `UiFormat.ShortDate` ("9 Dec 21:40", the year only when not this year), the full
+   time in a `title` where a page showed it. Times of today alone, durations and clocks stay as they are. The
+   Overview's Served tile keeps "since 3 Nov" (fixes: the short date clips at 1366 in the tile; the full date is now in
+   the tile's tooltip).
+3. **Demo**: state `runtimes` adds a stopped model of each of the seven runtimes and a third node `demo-mac` for MLX.
+   MLX and native llama.cpp need one Development-only setting of the agent's fake runtime
+   (`DevFakeRuntime:ProcessRuntimes`); NIM is offered by configuration only (demo 3). demo2 lets `attention` join its
+   nodes after `runtimes` (enroll limit raised inside the demo only).
+4. **Save parity is proven by fixtures recorded on the old editor** (parity): 17 fixtures (Settings with every field
+   changed and with none, per runtime; Add model per runtime, from a download, a GGUF repo and a recipe). The drivers
+   `SettingsDriver` and `WizardDriver` were changed in waves 2 and 3; the fixtures were not (unchanged since f40b8cb).
+5. **Switches are check boxes with `role="switch"`** (parts), so forms, keys and the parity drivers keep working. Node
+   and runtime choices are buttons with `aria-pressed`. D-26 (only the runtimes the node reports) applies in option C
+   only; the classic picker is unchanged.
+6. **Settings layout** (integrate): three tabs, Where and what / How it runs / Server and lifecycle. The shared memory
+   settings of llama.cpp and MLX sit in Memory and context as the design draws; the rest in the runtime's tuning card.
+   Delete uses the page's own dialog and the same product calls, so a refusal is printed in the Delete card (D-10).
+7. **Add model** (new): one sticky step bar instead of Back / Next in each step card (Memory and Tuning are several
+   cards); Add model is the only submit button and is drawn on Review alone; Tuning is a step for every runtime; NIM has
+   no Checkpoint step.
+8. **Finish**: four small product fixes found while closing coverage rows, each with a test: a registry write that
+   fails for a reason no field holds is said in plain words on Settings and Add model (XC-05, it escaped the handler);
+   one row per setting in the save bar and the Apply dialog for an MLX model path and a compilation-config edit
+   (cov 269); the task-conflict line shows for every runtime again, under Tags (cov 28; it had been put inside the
+   Reasoning effort field, which three runtimes do not have); approving a node in the Add node dialog links to Add model
+   on it, as a row approve does (MO-16).
 
 ## 5. Checks of the whole phase
 
@@ -119,7 +152,20 @@ The list is `phase5/coverage.md`; the field list is `phase5/fields.md`.
 
 ## 7. Where the build differs from the design
 
-(filled in by the lead)
+- **Height.** Every Settings tab of every runtime is within 1.25x at 1366x768 (llama.cpp Where and what 1.24x the
+  highest); Add model's steps up to 1.24x. With the `attention` banner Add model's first step is 1.27x and
+  llama.cpp Settings 1.31x: the frame's banner adds 54 px (integrate 3, new 3).
+- **Tuning is a step of Add model for every runtime** (design: vLLM only), so the runtimes' environment, image and
+  server fields have a place; NIM has no Checkpoint step.
+- **Back / Next sit in one sticky step bar**, not in each step card's footer.
+- **Switches are check boxes** drawn as switches (`role="switch"`), not buttons.
+- **The Download source's Access token** keeps the saved-token picker without option C style (`TokenPicker`).
+- **Defaults are not written into hints** (missed 4): the old editor did not either; limits are stated on their field.
+- **The recipe image check** still reads the llama.cpp image for every recipe that is not vLLM (missed 3), as today;
+  for the owner.
+- **The fit line repeats the node** ("Fits on demo-pc now. Fits on demo-pc: needs …"): `FitCheck` prints its verdict
+  and the service's message, which is shown elsewhere too (integrate 3).
+- Where the design draws a figure the product does not compute, it is left out; the package notes list each one.
 
 ## 8. What is left
 
