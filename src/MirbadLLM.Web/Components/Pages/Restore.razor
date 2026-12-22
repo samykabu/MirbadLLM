@@ -172,7 +172,7 @@
                 }
             </ChildContent>
             <Footer>
-                <span>The files in the backup folder, newest first. An uploaded file is read for this restore only and is not kept.</span>
+                <span>Newest first. An uploaded file is read for this restore only.</span>
                 <Pager Total="ListedFiles.Count" @bind-Page="_filesPage" @bind-Size="_filesSize" DefaultSize="FilesPageSize" Sizes="FilesPageSizes" QueryPrefix="files" Noun="files" TestId="restore-files-pager" />
             </Footer>
         </Card>
@@ -219,7 +219,7 @@
                     </div>
                 </div>
             </ChildContent>
-            <Footer><span>The file is read and compared with this master. You choose what to restore after that.</span></Footer>
+            <Footer><span>You choose what to restore after the preview.</span></Footer>
             <FooterActions>
                 <ActionButton Kind="ButtonKind.Primary" Icon="upload" DisabledReason="@PreviewOff" OnClick="() => PreviewAsync(keepChoices: false)" TestId="preview-restore">@(_previewing ? "Reading…" : "Preview restore")</ActionButton>
             </FooterActions>
@@ -394,7 +394,7 @@
         }
         else
         {
-            <Card Span="8" Title="Models" Table="true" TestId="preview-models">
+            <Card Span="8" Title="Models" Table="true" TestId="preview-models" Tools="@(UnmatchedBackupNodes.Any() ? GroupTargets(preview) : null)">
                 <NoteContent><span data-testid="preview-selected"><span class="c-num">@_selected.Count</span> of <span class="c-num">@preview.Models.Count</span> selected</span></NoteContent>
                 <ChildContent>
                     @if (preview.Models.Count == 0)
@@ -426,7 +426,7 @@
                                 {
                                     var model = m.Model;
                                     bool selectable = m.Problem is null;
-                                    <tr @key="model.Id" class="@(_selected.Contains(model.Id) ? "c-sel" : null)" data-testid="@($"preview-row-{model.Id}")">
+                                    <tr @key="model.Id" data-testid="@($"preview-row-{model.Id}")">
                                         <td><input type="checkbox" aria-label="@($"Restore {model.ServedName}")" data-testid="@($"select-{model.Id}")" disabled="@(!selectable)"
                                                    aria-describedby="@(selectable ? null : $"problem-{model.Id}")" checked="@_selected.Contains(model.Id)" @onchange="e => Toggle(model.Id, e.Value is true)" /></td>
                                         <td>
@@ -500,24 +500,11 @@
                     }
                 </ChildContent>
                 <Footer>
-                    @foreach (string backupNode in UnmatchedBackupNodes)
-                    {
-                        <label class="c-row c-small" for="@($"group-target-{backupNode}")" data-testid="@($"group-target-field-{backupNode}")">Models from the backup's node <span class="c-mono">@backupNode</span>
-                            <select class="c-input c-rs-group" id="@($"group-target-{backupNode}")" data-testid="@($"group-target-{backupNode}")" @onchange="e => SetGroupTarget(backupNode, e.Value?.ToString())">
-                                <option value="">Choose per model above</option>
-                                <option value="@UnplacedValue">Leave all unplaced</option>
-                                @foreach (var node in preview.TargetNodes)
-                                {
-                                    <option value="@node.Id">Place all on @node.Label</option>
-                                }
-                            </select>
-                        </label>
-                    }
                     <Pager Total="preview.Models.Count" @bind-Page="_previewPage" @bind-Size="_previewSize" DefaultSize="ModelsPageSize" Sizes="ModelsPageSizes" QueryPrefix="preview" Noun="models" TestId="preview-pager"><span>new and changed first</span></Pager>
                 </Footer>
             </Card>
 
-            <Card Span="4" Title="Other parts" Note="@($"{PartsTicked} of {Parts.Count} ticked")" TestId="restore-options">
+            <Card Span="4" Title="Other parts" Note="@(Parts.Count == 0 ? "none in this file" : $"{PartsTicked} of {Parts.Count} ticked")" TestId="restore-options">
                 <ChildContent>
                     <div class="c-rs-opt">
                         @if (SelectedExisting > 0)
@@ -550,6 +537,23 @@
             </Card>
         }
     </GridRow>;
+
+    // The group target of each backup node no node here matches (cov 41), in the models card's tool row.
+    private RenderFragment GroupTargets(RestorePreview preview) => @<text>
+                    @foreach (string backupNode in UnmatchedBackupNodes)
+                    {
+                        <label class="c-row c-small" for="@($"group-target-{backupNode}")" data-testid="@($"group-target-field-{backupNode}")">Models from the backup's node <span class="c-mono">@backupNode</span>
+                            <select class="c-input c-rs-group" id="@($"group-target-{backupNode}")" data-testid="@($"group-target-{backupNode}")" @onchange="e => SetGroupTarget(backupNode, e.Value?.ToString())">
+                                <option value="">Choose per model above</option>
+                                <option value="@UnplacedValue">Leave all unplaced</option>
+                                @foreach (var node in preview.TargetNodes)
+                                {
+                                    <option value="@node.Id">Place all on @node.Label</option>
+                                }
+                            </select>
+                        </label>
+                    }
+    </text>;
 
     // ---- Step 4: progress and result in one pane ----
 
@@ -607,8 +611,8 @@
                                             @if (row.State == RestoreModelState.Downloading)
                                             {
                                                 <span class="c-num">@(row.Percent is { } p ? $"{p.ToString("F0", CultureInfo.InvariantCulture)} % · " : "")@UiFormat.Bytes(row.BytesDone) of @(row.BytesTotal > 0 ? UiFormat.Bytes(row.BytesTotal) : "unknown size")</span>
-                                                <span class="c-progress" role="progressbar" aria-label="@($"Download progress for {row.Name}")" aria-valuemin="0" aria-valuemax="100"
-                                                      aria-valuenow="@((row.Percent ?? 0).ToString("F0", CultureInfo.InvariantCulture))"><i style="width:@((row.Percent ?? 0).ToString("F1", CultureInfo.InvariantCulture))%"></i></span>
+                                                <div class="c-progress" role="progressbar" aria-label="@($"Download progress for {row.Name}")" aria-valuemin="0" aria-valuemax="100"
+                                                     aria-valuenow="@((row.Percent ?? 0).ToString("F0", CultureInfo.InvariantCulture))"><i style="width:@((row.Percent ?? 0).ToString("F1", CultureInfo.InvariantCulture))%"></i></div>
                                             }
                                             @if (row.Detail is not null)
                                             {
@@ -649,7 +653,7 @@
                             </ul>
                         }
                     </ChildContent>
-                    <Footer><span>@(job.IsRunning ? "The models follow, one node lane at a time." : "Models are on Models; a restored node setting is on its node.")</span></Footer>
+                    <Footer><span>@(job.IsRunning ? "The models follow, one at a time on each node." : "Models are on Models; a restored node setting is on its node.")</span></Footer>
                 </Card>
             </GridRow>
         }

@@ -114,12 +114,15 @@ public partial class Restore
     /// <summary>D-20, OP-04: a restore runs with any ticked part and no model; it is off only when nothing would be restored.</summary>
     private bool NothingTicked => _selected.Count == 0 && !Parts.Any(p => p.Ticked && p.CountsAlone);
 
-    private string? RestoreOff => NothingTicked ? "Restore is off: nothing is ticked. Tick a model or a part." : null;
+    private string? RestoreOff =>
+        NothingTicked ? "Restore is off: nothing is ticked. Tick a model or a part."
+        : Job is { IsRunning: true } ? "A restore is running: wait for it, or cancel it in step 4."
+        : null;
 
     private string ChoiceText =>
         NothingTicked ? "Nothing to restore yet."
         : _selected.Count == 0 ? $"No model: {Plural(Parts.Count(p => p.Ticked && p.CountsAlone), "part")} restored alone."
-        : $"{Plural(_selected.Count, "model")} and {Plural(Parts.Count(p => p.Ticked && p.CountsAlone), "part")}.";
+        : Parts.Count(p => p.Ticked && p.CountsAlone) is int n and > 0 ? $"{Plural(_selected.Count, "model")} and {Plural(n, "part")}." : $"{Plural(_selected.Count, "model")}.";
 
     private string RestoreTitle
     {

@@ -74,7 +74,7 @@ public sealed class RestorePageTests : IDisposable
         var cut = Render(ctx);
         Assert.Equal(["File", "Preview", "Choose", "Run"], cut.FindAll("[data-testid=restore-steps] b").Select(b => b.TextContent));
         Assert.Equal("File", Current(cut));
-        Assert.Contains("Choose a file from the list, or upload one.", cut.Find("[data-testid=preview-restore-why]").TextContent, StringComparison.Ordinal);
+        Assert.Contains("Choose a file first.", cut.Find("[data-testid=preview-restore-why]").TextContent, StringComparison.Ordinal);
 
         // A wrong passphrase is refused before anything is shown or changed.
         Upload(cut, file.Bytes, file.Name);

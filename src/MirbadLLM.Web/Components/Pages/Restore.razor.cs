@@ -116,6 +116,11 @@ public partial class Restore
         _step = Restores.Current is not null && !FleetFlow ? 4 : 1;
         ReadList();
         var query = QueryHelpers.ParseQuery(Nav.ToAbsoluteUri(Nav.Uri).Query);
+        if (query.TryGetValue("step", out var stepText) && int.TryParse(stepText.ToString(), out int step))
+        {
+            GoTo(step); // a step named in the address (the checks open each step by it)
+        }
+
         if (query.TryGetValue("file", out var file) && file.ToString() is { Length: > 0 } name)
         {
             // A file's Restore… on Backups (ObjectLinks.RestoreFile): chosen only when it is one of the listed files.
@@ -216,8 +221,7 @@ public partial class Restore
 
     private string? PreviewOff =>
         _previewing ? "Reading…"
-        : _source == FileSource.None ? "Choose a file from the list, or upload one."
-        : Job is { IsRunning: true } ? "A restore is running: wait for it, or cancel it in step 4."
+        : _source == FileSource.None ? "Choose a file first."
         : null;
 
     private async Task<byte[]?> FileBytesAsync()

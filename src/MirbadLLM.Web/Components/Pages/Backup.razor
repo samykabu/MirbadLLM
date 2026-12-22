@@ -57,7 +57,10 @@
                 @(" ")@(_schedule.NextRunAt is { } nextRun ? $"The next scheduled run is {UiFormat.ShortDate(nextRun)}; Back up now tries again at once." : "No run is scheduled.")
             </ChildContent>
             <Actions>
-                <ActionButton Small="true" Icon="refresh" DisabledReason="@BackUpNowOff" OnClick="RunNowAsync" TestId="backup-try-again">Try again</ActionButton>
+                @if (BackUpNowOff is null)
+                {
+                    <ActionButton Small="true" Icon="refresh" OnClick="RunNowAsync" TestId="backup-try-again">Try again</ActionButton>
+                }
             </Actions>
         </Callout>
     }
@@ -98,14 +101,14 @@
                         <label for="schedule-host">Name in files</label>
                         <input id="schedule-host" class="c-input c-mono" autocomplete="off" spellcheck="false" data-testid="schedule-host" aria-describedby="schedule-host-hint"
                                placeholder="@Backups.HostName" value="@_sHost" @oninput="e => _sHost = e.Value?.ToString() ?? string.Empty" />
-                        <span class="c-hint" id="schedule-host-hint">Empty: the machine name.</span>
+                        <span class="c-hint" id="schedule-host-hint">Empty: machine name</span>
                     </div>
                     <div class="c-field c-bk-pass">
-                        <label for="schedule-passphrase">Scheduled passphrase</label>
+                        <label for="schedule-passphrase">Scheduled passphrase <small>8 characters or more</small></label>
                         <input id="schedule-passphrase" type="password" class="c-input" autocomplete="new-password" data-testid="schedule-passphrase" aria-describedby="schedule-passphrase-hint"
                                placeholder="@(_schedule.PassphraseConfigured ? "Set: leave empty to keep it" : "Not set")" disabled="@_sRemove"
                                value="@_sPass" @oninput="e => _sPass = e.Value?.ToString() ?? string.Empty" />
-                        <span class="c-hint" id="schedule-passphrase-hint">@(_schedule.PassphraseConfigured ? "Files carry the keys, tokens and share password, encrypted. 8 characters or more." : "Not set: files carry no keys, tokens or CA. 8 characters or more.")</span>
+                        <span class="c-hint" id="schedule-passphrase-hint">@(_schedule.PassphraseConfigured ? "Set: files carry the keys and tokens, encrypted." : "Not set: files carry no keys, tokens or CA.")</span>
                         @if (_schedule.PassphraseConfigured)
                         {
                             <label class="c-check c-small"><input type="checkbox" data-testid="schedule-remove-passphrase" checked="@_sRemove" @onchange="e => { _sRemove = e.Value is true; _sPass = string.Empty; }" /> <span>Remove it: files carry no secrets</span></label>
@@ -122,7 +125,7 @@
                 <ResultLine Outcome="_scheduleOutcome" TestId="schedule-result" />
                 @if (_scheduleOutcome is null)
                 {
-                    <span>@(_schedule.ScheduleSaved ? "Controller time. Saved here; applies from the next run." : "Controller time. Applies from the next run.")</span>
+                    <span>@(_schedule.ScheduleSaved ? "Saved here. Controller time." : "Controller time.")</span>
                 }
             </Footer>
             <FooterActions>
@@ -388,9 +391,9 @@
                             <li class="c-stack" data-testid="@item.TestId" data-level="@item.Level.ToString().ToLowerInvariant()">
                                 <div class="c-row"><span class="@SetupTag(item.Level)">@item.Level</span><b class="c-bk-setup-title">@item.Title</b></div>
                                 <span class="c-small c-muted c-bk-setup-fix">@item.Fix</span>
-                                @if (item.Details is not null)
+                                @if (item.Details is not null && item.Details != _schedule.LastRun?.Error)
                                 {
-                                    <span class="c-small c-bk-setup-details">System message: <span class="c-mono">@FailureText.Show(item.Details)</span></span>
+                                    <span class="c-small c-muted c-bk-setup-details">System message: @FailureText.Show(item.Details)</span>
                                 }
                                 <span class="c-small c-bk-setup-links">
                                     @if (item.SettingHref is not null)
@@ -553,7 +556,7 @@
             if (!destination.AgentAvailable)
             {
                 items.Add(new SetupItem("destination-agent-missing", SetupLevel.Optional, $"A NAS share can't be set up on {HostNode} yet",
-                    Fix(@<span>Backups stay on @(HostNode)'s own disk, which is lost if the node is reinstalled. To write them to a NAS, install or update the host agent on @HostNode: <code>sudo bash deploy/hostd/install-hostd.sh</code></span>),
+                    Fix(@<span>Install or update the host agent on @HostNode: <code>sudo bash deploy/hostd/install-hostd.sh</code></span>),
                     destination.AgentProblem, null, null, BackupPages.HostServicesDoc));
             }
         }
@@ -561,7 +564,7 @@
         if (_schedule.Enabled && !_schedule.PassphraseConfigured)
         {
             items.Add(new SetupItem("scheduled-no-passphrase", SetupLevel.Recommended, "Scheduled backups carry no secrets",
-                Fix(@<span>Without a scheduled passphrase (Schedule, or <code>MirbadLLM:Backup:Passphrase</code> in configuration) they have no encrypted part, so they leave out the API keys, the saved tokens, the backup share's password and the CA: a restore from them needs new keys and tokens, the share password typed again, and fleet recovery is not possible.</span>),
+                Fix(@<span>No scheduled passphrase (or <code>MirbadLLM:Backup:Passphrase</code>): files leave out the API keys, saved tokens, share password and CA. A restore needs new keys; fleet recovery is not possible.</span>),
                 null, _schedule.ScheduleEditable ? "#schedule" : null, "Set it in Schedule", BackupPages.BackupDoc));
         }
 

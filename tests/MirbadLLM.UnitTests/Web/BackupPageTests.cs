@@ -353,7 +353,7 @@ public sealed class BackupPageTests : IDisposable
 
         var item = cut.Find("[data-testid=scheduled-no-passphrase]");
         Assert.Contains("Scheduled backups carry no secrets", item.TextContent, StringComparison.Ordinal);
-        Assert.Contains("the API keys, the saved tokens, the backup share's password and the CA", item.TextContent, StringComparison.Ordinal);
+        Assert.Contains("the API keys, saved tokens, share password and CA", item.TextContent, StringComparison.Ordinal);
         Assert.Contains("MirbadLLM:Backup:Passphrase", item.TextContent, StringComparison.Ordinal);
         // OP-07: the setting on this page and its documentation page.
         Assert.Equal("#schedule", cut.Find("[data-testid=scheduled-no-passphrase-setting]").GetAttribute("href"));
