@@ -28,6 +28,13 @@ public sealed class NodesPageTests
         public override DateTimeOffset GetUtcNow() => now;
     }
 
+    private sealed class MovingTime(DateTimeOffset start) : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = start;
+
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
     private sealed class FakeNodeStatusCache : INodeStatusCache
     {
         private readonly Lock _gate = new();
@@ -70,7 +77,11 @@ public sealed class NodesPageTests
 
     private sealed class FakeNodeRegistry(params NodeRecord[] nodes) : INodeRegistry
     {
-        public Task<IReadOnlyList<NodeRecord>> ListAsync(CancellationToken ct = default) => Task.FromResult<IReadOnlyList<NodeRecord>>(nodes);
+        /// <summary>When set, the list read fails as a registry file that cannot be read does.</summary>
+        public bool Fail { get; set; }
+
+        public Task<IReadOnlyList<NodeRecord>> ListAsync(CancellationToken ct = default) =>
+            Fail ? throw new IOException("disk gone") : Task.FromResult<IReadOnlyList<NodeRecord>>(nodes);
 
         public Task<NodeRecord?> GetAsync(string id, CancellationToken ct = default) => Task.FromResult(nodes.FirstOrDefault(n => n.Id == id));
 
@@ -211,29 +222,41 @@ public sealed class NodesPageTests
         var cut = ctx.Render<Nodes>();
 
         var row = cut.Find("[data-testid=nodes-row-dgx]");
-        Assert.Contains("DGX Spark", row.QuerySelector(".col-primary")!.TextContent, StringComparison.Ordinal);
-        Assert.Contains("dgx", row.QuerySelector(".col-primary")!.TextContent, StringComparison.Ordinal);
+        Assert.Contains("DGX Spark", row.QuerySelector(".c-op-node")!.TextContent, StringComparison.Ordinal);
+        Assert.Contains("dgx", row.QuerySelector(".c-op-node")!.TextContent, StringComparison.Ordinal);
+        // The node cell: system, agent and the runtimes it can launch, one line each (coverage row 13).
+        Assert.Equal("Ubuntu 24.04 LTS · arm64", Text(cut, "nodes-system-dgx"));
+        Assert.Equal("vLLM", Text(cut, "nodes-runtimes-dgx"));
         Assert.Equal("nodes/dgx", cut.Find("[data-testid=nodes-open-dgx]").GetAttribute("href"));
         Assert.Equal("dgx", Text(cut, "nodes-open-dgx"));
         Assert.Equal("online", cut.Find("[data-testid=nodes-state-dgx]").GetAttribute("data-state"));
 
-        // Headroom, unified: free of total, in the tabular numeral face.
-        Assert.Contains("80.5 GiB free of 119.7 GiB Unified memory", Squash(Text(cut, "nodes-memory-dgx")), StringComparison.Ordinal);
-        Assert.NotNull(cut.Find("[data-testid=nodes-ring-dgx]"));
-        Assert.NotNull(cut.Find("[data-testid=nodes-memory-dgx] .num"));
-        Assert.Equal("1 Ready / 2 placed", Squash(Text(cut, "nodes-models-dgx")));
-        // Each placed model's name opens that model's Overview (review XC-02: one destination per kind of link).
+        // Memory, unified: the GiB a new model can get (free minus the 8 GiB reserve), then free of total and the reserve.
+        Assert.Equal("72.5", Text(cut, "nodes-free-dgx"));
+        Assert.Contains("80.5 free of 119.7 · 8.0 reserve", Squash(Text(cut, "nodes-memory-dgx")), StringComparison.Ordinal);
+        Assert.Equal("img", cut.Find("[data-testid=nodes-ring-dgx]").GetAttribute("role"));
+        Assert.Equal("Unified memory: 80.5 GiB free of 119.7 GiB", cut.Find("[data-testid=nodes-ring-dgx]").GetAttribute("aria-label"));
+        Assert.NotNull(cut.Find("[data-testid=nodes-memory-dgx] .c-num"));
+        Assert.Equal("1 Ready of 2 placed", Squash(Text(cut, "nodes-models-count-dgx")));
+        // Each placed model's name opens that model's Overview (review XC-02: one destination per kind of link), and its
+        // state is a word beside it, never a colour alone (FL-06).
         Assert.Equal(["models/gemma/overview", "models/qwen/overview"],
-            row.QuerySelectorAll(".node-model-pills a").Select(a => a.GetAttribute("href")).Order().ToArray());
+            cut.FindAll("[data-testid=nodes-models-dgx] a").Select(a => a.GetAttribute("href")).Order().ToArray());
+        Assert.Equal("Ready", Text(cut, "nodes-model-state-dgx-qwen"));
+        Assert.Equal("stopped", cut.Find("[data-testid=nodes-model-state-dgx-gemma]").GetAttribute("data-state"));
 
-        // The only alert: the open operation (the certificate is 92 days out, the agent current).
+        // The only line of what needs you: the open operation (the certificate is 92 days out, the agent current), with
+        // the link to the node's Operations (changes.md 6.2).
         Assert.Equal("1 operation running", Text(cut, "nodes-alert-ops-dgx"));
+        Assert.Equal("nodes/dgx?tab=operations", cut.Find("[data-testid=nodes-act-ops-dgx]").GetAttribute("href"));
         Assert.Empty(cut.FindAll("[data-testid=nodes-alert-cert-dgx]"));
         Assert.Empty(cut.FindAll("[data-testid=nodes-alert-agent-dgx]"));
 
-        // Folded into Node detail: address, OS · arch, GPUs, agent, certificate; a serving node has no "last seen".
-        Assert.Equal("list", cut.Find("[data-testid=nodes-table]").GetAttribute("role"));
-        Assert.Equal("ARTICLE", row.TagName);
+        // One table, one row per node, five columns (changes.md 6.1); a serving node has no "last seen".
+        Assert.Equal("TABLE", cut.Find("[data-testid=nodes-table]").TagName);
+        Assert.Equal("TR", row.TagName);
+        Assert.Equal(5, cut.FindAll("[data-testid=nodes-table] thead th").Count);
+        Assert.Equal(5, row.Children.Length);
         Assert.NotNull(cut.Find("[data-testid=nodes-summary]"));
         foreach (string gone in new[] { "nodes-address-dgx", "nodes-os-dgx", "nodes-gpus-dgx", "nodes-agent-dgx", "nodes-cert-dgx", "nodes-seen-dgx" })
         {
@@ -249,9 +272,10 @@ public sealed class NodesPageTests
 
         var cut = ctx.Render<Nodes>();
 
-        Assert.Equal("GPU 0 12.0 GiB free of 16.0 GiB", Squash(Text(cut, "nodes-gpu-free-pc-office-0")));
-        Assert.Equal("GPU 1 — free of 16.0 GiB", Squash(Text(cut, "nodes-gpu-free-pc-office-1")));
-        Assert.Contains("Host RAM", Text(cut, "nodes-memory-pc-office"), StringComparison.Ordinal);
+        // Per GPU: the GiB a new model can get (no reserve set here, so the free memory); a GPU without a reading reads "—".
+        Assert.Equal("12.0", Text(cut, "nodes-gpu-free-pc-office-0"));
+        Assert.Equal("—", Text(cut, "nodes-gpu-free-pc-office-1"));
+        Assert.Contains("16.0 each · Host RAM 40.0 free", Squash(Text(cut, "nodes-memory-pc-office")), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -310,7 +334,7 @@ public sealed class NodesPageTests
         Assert.Equal("incompatible", cut.Find("[data-testid=nodes-state-pc-office]").GetAttribute("data-state"));
         Assert.Contains("No protocol version in common", Text(cut, "nodes-reasons-pc-office"), StringComparison.Ordinal);
         Assert.Equal("Agent incompatible: update it", Text(cut, "nodes-alert-agent-pc-office"));
-        Assert.Contains("12.0 GiB free of 16.0 GiB", Squash(Text(cut, "nodes-memory-pc-office")), StringComparison.Ordinal);
+        Assert.Equal("12.0", Text(cut, "nodes-gpu-free-pc-office-0"));
         Assert.Equal("4m 05s ago", Text(cut, "nodes-seen-pc-office"));
 
         // A record without live status: pending when not approved, else Offline with a reason.
@@ -320,10 +344,11 @@ public sealed class NodesPageTests
         Assert.Contains("no live status", Text(cut, "nodes-reasons-lost"), StringComparison.Ordinal);
 
         Assert.Empty(cut.FindAll("[data-testid=nodes-row-old]"));
-        // Ordered by display name: DGX Spark, lost, Mac mini, Office PC.
+        // Every one of them needs you (draining, offline, pending, incompatible): ordered by display name, DGX Spark, lost, Mac
+        // mini, Office PC.
         Assert.Equal(
             ["nodes-row-dgx", "nodes-row-lost", "nodes-row-mac-mini", "nodes-row-pc-office"],
-            cut.FindAll("[data-testid=nodes-table] > article").Select(r => r.GetAttribute("data-testid")).ToArray());
+            cut.FindAll("[data-testid=nodes-table] tbody > tr").Select(r => r.GetAttribute("data-testid")).ToArray());
     }
 
     [Fact]
@@ -336,7 +361,8 @@ public sealed class NodesPageTests
 
         Assert.Contains("—", Text(cut, "nodes-memory-bare"), StringComparison.Ordinal);
         Assert.Contains("No memory reading yet", Text(cut, "nodes-memory-bare"), StringComparison.Ordinal);
-        Assert.Equal("None", Text(cut, "nodes-alerts-bare"));
+        // Offline with no reason: the state and "last seen" say it; no line is invented, and it is not "Nothing needs you".
+        Assert.Empty(cut.FindAll("[data-testid=nodes-reasons-bare]"));
         Assert.Equal("—", Text(cut, "nodes-seen-bare"));
         Assert.DoesNotContain("NaN", cut.Markup, StringComparison.Ordinal);
         Assert.DoesNotContain(">0 GiB", cut.Markup, StringComparison.Ordinal);
@@ -353,12 +379,12 @@ public sealed class NodesPageTests
 
         var cut = ctx.Render<Nodes>();
 
-        Assert.Equal(25, cut.FindAll("[data-testid=nodes-table] > article").Count);
+        Assert.Equal(25, cut.FindAll("[data-testid=nodes-table] tbody > tr").Count);
         Assert.Contains("1–25 of 30 nodes", cut.Find("[data-testid=nodes-pager-range]").TextContent, StringComparison.Ordinal);
 
         cut.ClickAt("[data-testid=nodes-pager-next]");
 
-        cut.WaitForAssertion(() => Assert.Equal(5, cut.FindAll("[data-testid=nodes-table] > article").Count));
+        cut.WaitForAssertion(() => Assert.Equal(5, cut.FindAll("[data-testid=nodes-table] tbody > tr").Count));
     }
 
     [Fact]
@@ -396,6 +422,112 @@ public sealed class NodesPageTests
             var cut = ctx.Render<Nodes>();
             Assert.NotNull(cut.Find("[data-testid=nodes-unavailable]"));
         }
+    }
+
+    [Fact]
+    public async Task List_TheNodesThatNeedYouComeFirst_AndTheFiguresSayWhatTheyCount()
+    {
+        await using var ctx = new BunitContext();
+        Register(ctx, [Dgx(), Pc(NodeState.Degraded)], [Record("dgx"), Record("pc-office"), Record("aaa", approved: false)]);
+
+        var cut = ctx.Render<Nodes>();
+
+        // changes.md 6.1: the Degraded and the pending node first (by name), then the healthy one.
+        Assert.Equal(
+            ["nodes-row-aaa", "nodes-row-pc-office", "nodes-row-dgx"],
+            cut.FindAll("[data-testid=nodes-table] tbody > tr").Select(r => r.GetAttribute("data-testid")).ToArray());
+        // "Need you" is the count the top bar uses (FleetStatus), said by why.
+        Assert.Equal("2", cut.Find("[data-testid=nodes-summary-need] .c-v").TextContent.Trim());
+        Assert.Equal("1 pending · 1 Degraded", cut.Find("[data-testid=nodes-summary-need] .c-d").TextContent.Trim());
+        // "Host memory free" is the sum of host memory on the nodes that report (80.5 + 40 GiB), labelled so.
+        Assert.Contains("120.5", Text(cut, "nodes-summary-memory"), StringComparison.Ordinal);
+        Assert.Contains("sum of the 2 reporting nodes", Text(cut, "nodes-summary-memory"), StringComparison.Ordinal);
+        Assert.Contains("Host memory free", Text(cut, "nodes-summary-memory"), StringComparison.Ordinal);
+        Assert.Contains("2 reporting · 1 without a reading", Text(cut, "nodes-summary-count"), StringComparison.Ordinal);
+        // A Degraded node's reasons link once to its Overview, where they are explained with their steps.
+        Assert.Equal("nodes/pc-office", cut.Find("[data-testid=nodes-act-reason0-pc-office]").GetAttribute("href"));
+        Assert.Contains("c-st--busy", cut.Find("[data-testid=nodes-state-pc-office]").ClassName, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Why_ListsEveryReasonANodeIsNotHealthy_EachWithItsAction()
+    {
+        var healthy = Nodes.Merge(Record("dgx"), Dgx() with { OpenOperations = [] }, []);
+        Assert.Empty(Nodes.Why(healthy, Now, Build));
+
+        // A pending node that sent its key: where from and when, with Review (its page shows what it sent).
+        var pending = Nodes.Merge(Record("pc", approved: false) with { PendingCertSpkiSha256 = "pin", EnrolledAt = Now.AddMinutes(-6), EnrolledFrom = "192.0.2.41" }, null, []);
+        var enrolled = Assert.Single(Nodes.Why(pending, Now, Build));
+        Assert.Equal(("Enrolled 6m 00s ago from 192.0.2.41", Nodes.WhyAct.Review), (enrolled.Text, enrolled.Act));
+        // One that has not enrolled yet: nothing to act on but waiting.
+        var waiting = Assert.Single(Nodes.Why(Nodes.Merge(Record("pc", approved: false), null, []), Now, Build));
+        Assert.Equal(("waiting", Nodes.WhyAct.None), (waiting.Key, waiting.Act));
+
+        // Draining, with Undrain; the node's own reasons, the first carrying the link to its Overview.
+        var degraded = healthy with { State = NodeState.Degraded, Draining = true, Reasons = ["Disk low.", "Clock off by 40 s."] };
+        Assert.Equal(
+            [("draining", Nodes.WhyAct.Undrain), ("reason0", Nodes.WhyAct.Overview), ("reason1", Nodes.WhyAct.None)],
+            Nodes.Why(degraded, Now, Build).Select(l => (l.Key, l.Act)).ToArray());
+
+        // The alerts: an expired certificate offers Re-pair, one that expires soon and a failed rotation the certificate,
+        // another build the update, open operations the Operations tab. Failed models are said beside the state instead.
+        Assert.Equal(Nodes.WhyAct.Repair, Assert.Single(Nodes.Why(healthy with { CertNotAfter = Now.AddMinutes(-1) }, Now, Build)).Act);
+        Assert.Equal(Nodes.WhyAct.Certificate, Assert.Single(Nodes.Why(healthy with { CertNotAfter = Now.AddDays(12) }, Now, Build)).Act);
+        Assert.Equal(Nodes.WhyAct.Certificate, Assert.Single(Nodes.Why(healthy with { RotationError = "busy" }, Now, Build)).Act);
+        var build = Assert.Single(Nodes.Why(healthy, Now, "1.0.0+826bc75fc222"));
+        Assert.Equal(("Agent from another build: update it", Nodes.WhyAct.Update, true), (build.Text, build.Act, build.IsAlert));
+        Assert.Equal(Nodes.WhyAct.Operations, Assert.Single(Nodes.Why(Nodes.Merge(Record("dgx"), Dgx(), []), Now, Build)).Act);
+        Assert.Empty(Nodes.Why(healthy with { Runtimes = [new NodeModelRuntime { ModelId = "a", NodeId = "dgx", State = ModelState.Failed }] }, Now, Build));
+
+        // An offline node the master never heard from: said, with no action to offer.
+        var lost = Assert.Single(Nodes.Why(Nodes.Merge(Record("lost"), null, []), Now, Build));
+        Assert.Equal((Nodes.NoLiveStatus, Nodes.WhyAct.None, Tone.Idle), (lost.Text, lost.Act, lost.Tone));
+    }
+
+    [Fact]
+    public async Task List_AFailedRead_KeepsTheLastReadingAndItsTime_AndSaysSoInPlainWords()
+    {
+        // changes.md 6.7, FL-16, D-18: the stamp is the age of the reading; a failed read does not move it.
+        await using var ctx = new BunitContext();
+        var (cache, registry) = Register(ctx, [Dgx()], [Record("dgx")]);
+        var time = new MovingTime(Now);
+        ctx.Services.AddSingleton<TimeProvider>(time);
+        ctx.Services.AddSingleton(sp => new LiveDataService(sp));
+
+        var cut = ctx.Render<Nodes>();
+        string? first = cut.Find("[data-testid=nodes-updated]").GetAttribute("data-live-at");
+        Assert.NotNull(first);
+
+        time.Now = Now.AddMinutes(2);
+        registry.Fail = true;
+        await ctx.Services.GetRequiredService<LiveDataService>().RefreshAsync(Xunit.TestContext.Current.CancellationToken);
+
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=nodes-error]")));
+        Assert.Equal(first, cut.Find("[data-testid=nodes-updated]").GetAttribute("data-live-at"));
+        Assert.Contains("the reading from 12:00 UTC", Text(cut, "nodes-error"), StringComparison.Ordinal);
+        Assert.DoesNotContain("disk gone", cut.Markup, StringComparison.Ordinal); // no exception text (XC-05)
+        Assert.NotNull(cut.Find("[data-testid=nodes-row-dgx]")); // the last reading stays
+
+        registry.Fail = false;
+        cut.ClickAt("[data-testid=nodes-read-again]");
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[data-testid=nodes-error]")));
+        Assert.NotEqual(first, cut.Find("[data-testid=nodes-updated]").GetAttribute("data-live-at"));
+        _ = cache;
+    }
+
+    [Fact]
+    public async Task List_AFirstReadThatFails_IsNotANodeLessFleet()
+    {
+        await using var ctx = new BunitContext();
+        var (_, registry) = Register(ctx, [], [Record("dgx")]);
+        registry.Fail = true;
+
+        var cut = ctx.Render<Nodes>();
+
+        Assert.NotNull(cut.Find("[data-region=error] [data-testid=nodes-error]"));
+        Assert.Empty(cut.FindAll("[data-testid=nodes-empty]"));
+        Assert.Empty(cut.FindAll("[data-testid=nodes-loading]"));
+        Assert.Equal("not read", cut.Find("[data-testid=page-stamp]").TextContent.Trim());
     }
 
     [Fact]

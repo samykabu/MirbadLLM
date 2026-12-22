@@ -70,32 +70,32 @@ public sealed class NodesWindowsTests : IAsyncDisposable
     // ================================================================ Nodes list: OS badge
 
     [Fact]
-    public void List_LinuxOnlyFleet_HasOsBadgesOnTheCards()
+    public void List_LinuxOnlyFleet_SaysEachNodesSystemOnItsRow()
     {
         var cache = FakeCache.With(Dgx(), Live("pc-linux", LinuxPcCaps()));
         Register(cache, new NoRecords());
 
         var cut = _ctx.Render<Nodes>();
 
-        Assert.Equal(2, cut.FindAll("[data-testid^=nodes-os-badge-]").Count);
-        // OS · arch is a node fact: it lives on the node's page (Settings), not in a list column.
+        // Option C: the system is a line of the node cell ("system · agent · runtimes"), not a column of its own.
+        Assert.Equal(2, cut.FindAll("[data-testid^=nodes-system-]").Count);
         Assert.Empty(cut.FindAll("[data-testid=nodes-os-dgx]"));
     }
 
     [Fact]
-    public void List_MixedFleet_BadgesEveryNodeWithItsOs_PairedWithText()
+    public void List_MixedFleet_NamesEveryNodesSystem_InWords()
     {
         var cache = FakeCache.With(Dgx(), Live(Win, WindowsCaps()));
         Register(cache, new NoRecords());
 
         var cut = _ctx.Render<Nodes>();
 
-        Assert.Equal("Linux", Text(cut, "nodes-os-badge-dgx"));
-        Assert.Equal("Windows", Text(cut, $"nodes-os-badge-{Win}"));
-        Assert.Equal("windows", cut.Find($"[data-testid=nodes-os-badge-{Win}]").GetAttribute("data-os"));
-        // A label, not a state: the neutral tag chip, inside the node's identity cell.
-        Assert.Contains("tag-chip", cut.Find($"[data-testid=nodes-os-badge-{Win}]").ClassList);
-        Assert.NotNull(cut.Find($"[data-testid=nodes-row-{Win}] .col-primary [data-testid=nodes-os-badge-{Win}]"));
+        Assert.Equal("linux", cut.Find("[data-testid=nodes-system-dgx]").GetAttribute("data-os"));
+        Assert.Equal("windows", cut.Find($"[data-testid=nodes-system-{Win}]").GetAttribute("data-os"));
+        // Words, not a colour or an icon alone: the OS description and the architecture, inside the node's identity cell.
+        Assert.StartsWith("Windows", Text(cut, $"nodes-system-{Win}"), StringComparison.Ordinal);
+        Assert.Contains(" · ", Text(cut, $"nodes-system-{Win}"), StringComparison.Ordinal);
+        Assert.NotNull(cut.Find($"[data-testid=nodes-row-{Win}] .c-op-node [data-testid=nodes-system-{Win}]"));
     }
 
     [Fact]
@@ -228,7 +228,7 @@ public sealed class NodesWindowsTests : IAsyncDisposable
         Assert.EndsWith("-PromptToken; if ($LASTEXITCODE -ne 0) { throw \"install-agent.ps1 rekey failed (exit $LASTEXITCODE)\" } } finally { Remove-Item -Recurse -Force $d -ErrorAction SilentlyContinue; Remove-Item Env:MIRBADLLM_JOIN_TOKEN -ErrorAction SilentlyContinue } }", prompt, StringComparison.Ordinal);
         Assert.DoesNotContain(token, prompt, StringComparison.Ordinal);
         Assert.Contains("take", Text(cut, "node-rekey-windows-note"), StringComparison.Ordinal);
-        cut.ChangeAt("[data-testid=node-rekey-command-windows-mode-inline]", true);
+        cut.ClickAt("[data-testid=node-rekey-command-windows-mode-inline]");
         Assert.StartsWith($"$env:MIRBADLLM_JOIN_TOKEN='{token}'; ", Text(cut, "node-rekey-command-windows"), StringComparison.Ordinal);
         cut.ClickAt("[data-testid=node-rekey-cancel]");
 
@@ -246,9 +246,7 @@ public sealed class NodesWindowsTests : IAsyncDisposable
     {
         SetupAdmin();
         WindowsBundleFixtures.Write(BundleDir);
-        var cut = RenderList();
-
-        cut.ClickAt("[data-testid=nodes-add]");
+        var cut = _ctx.Render<AddNode>();
         cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[data-testid=add-node-id-checking]")), Wait);
         InputAt(cut, "[data-testid=add-node-id]", Win);
         cut.ClickAt("[data-testid=add-node-confirm]");

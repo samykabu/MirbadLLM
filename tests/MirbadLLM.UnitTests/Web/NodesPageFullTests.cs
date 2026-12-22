@@ -393,7 +393,7 @@ public sealed partial class NodesPageFullTests : IAsyncDisposable
         cut.ClickAt("[data-testid=agent-updates-automatic]");
         cut.ClickAt("[data-testid=agent-updates-confirm-automatic-confirm]");
         // The result is the page's message, in the tone of the outcome (FL-09).
-        cut.WaitForAssertion(() => Assert.Equal("Automatic agent updates are on.", Text(cut, "nodes-status")), Wait);
+        cut.WaitForAssertion(() => Assert.Equal("Automatic agent updates are on.", cut.Find("[data-testid=nodes-status] .c-ct").TextContent.Trim()), Wait);
         Assert.True(Admin.UpdateSettings!.Automatic);
         Assert.Equal("Automatic agent updates: On", Text(cut, "agent-updates-automatic-state"));
         Assert.Equal("Turn off…", Text(cut, "agent-updates-automatic"));
@@ -401,7 +401,7 @@ public sealed partial class NodesPageFullTests : IAsyncDisposable
         cut.ClickAt("[data-testid=agent-updates-automatic]");
         Assert.Contains("Turn automatic agent updates off?", Text(cut, "agent-updates-confirm-automatic"), StringComparison.Ordinal);
         cut.ClickAt("[data-testid=agent-updates-confirm-automatic-confirm]");
-        cut.WaitForAssertion(() => Assert.Equal("Automatic agent updates are off.", Text(cut, "nodes-status")), Wait);
+        cut.WaitForAssertion(() => Assert.Equal("Automatic agent updates are off.", cut.Find("[data-testid=nodes-status] .c-ct").TextContent.Trim()), Wait);
         Assert.False(Admin.UpdateSettings!.Automatic);
         Assert.Equal("Turn on…", Text(cut, "agent-updates-automatic"));
     }
@@ -535,7 +535,7 @@ public sealed partial class NodesPageFullTests : IAsyncDisposable
 
         cut.ClickAt("[data-testid=nodes-revoke-pc-office]");
         string consequence = Text(cut, "node-revoke-consequence");
-        Assert.Contains("Revoke node pc-office?", consequence, StringComparison.Ordinal);
+        Assert.Contains("pc-office", cut.Find("[data-testid=node-revoke] h2").TextContent, StringComparison.Ordinal);
         Assert.Contains("2 models placed there become unplaced and stop serving.", consequence, StringComparison.Ordinal);
         Assert.Contains("The agent keeps running but the master will no longer talk to it.", consequence, StringComparison.Ordinal);
         Assert.Contains("gemma, qwen", cut.Find("[data-testid=node-revoke]").TextContent, StringComparison.Ordinal);
