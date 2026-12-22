@@ -1,0 +1,10 @@
+{
+  "id": "fake-reranker", "servedName": "demo/qwen3-reranker-0.6b", "almanacFamily": "Qwen3 Reranker 0.6B",
+  "advertisedContext": 8192, "modelPath": "demo-qwen3-reranker-0.6b", "maxModelLen": 8192, "maxNumSeqs": 16, "memoryBudgetGiB": 4,
+  "image": "vllm/vllm-openai:v0.11.2", "imageDigest": "sha256:eda5eb1d4fe439371b95c7bc03f32fc5cc1bd7df809155fa42e8b7e69a40b463",
+  "extraArgs": [ "--convert", "classify" ],
+  "autoStart": false, "tags": [ "reranker", "demo-runtime" ],
+  "sources": [ { "repoId": "Qwen/Qwen3-Reranker-0.6B", "folder": "demo-qwen3-reranker-0.6b", "revision": "main" } ],
+  "placement": { "nodeId": "demo-pc", "gpuUuids": [ "GPU-00000000-0000-0000-0000-00000000de00" ] },
+  "keepServingDuringJobs": true, "startOnRequest": true, "idleStopMinutes": 30, "stopToMakeRoom": true
+}
