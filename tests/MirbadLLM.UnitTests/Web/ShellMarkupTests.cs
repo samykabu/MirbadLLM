@@ -154,7 +154,7 @@ public sealed partial class ShellMarkupTests
     }
 
     [Theory]
-    [InlineData("/services", "Operate", "Services", "Operate / Services")]
+    [InlineData("/backup", "Operate", "Backups", "Operate / Backups")]
     [InlineData("/backup?tab=restore", "Operate", "Restore", "Operate / Restore")]
     [InlineData("/access/keys", "Access", "API keys", "Access / API keys")]
     [InlineData("/keys", "Access", "API keys", "Access / API keys")]
@@ -182,6 +182,18 @@ public sealed partial class ShellMarkupTests
         Assert.Single(current);
         Assert.StartsWith(page, current[0].TextContent.Trim(), StringComparison.Ordinal);
         Assert.Equal(trail, Words(doc.QuerySelector("nav.c-subnav .c-here")!.TextContent));
+    }
+
+    [Fact]
+    public async Task Services_IsRebuilt_KeepsItsPlaceUnderOperate_AndLeavesTheOldFrame()
+    {
+        using var doc = await GetAsync("/services", TestContext.Current.CancellationToken);
+
+        // Phase 6 rebuilt Services (changes.md 6.30): it keeps its place in Operate's second bar and sits in option C's page.
+        AssertPlace(doc, "Operate", "Services", "Operate / Services");
+        var main = doc.QuerySelector("main#main")!;
+        Assert.Null(main.QuerySelector(".c-oldframe"));
+        Assert.Contains("c-ui", main.QuerySelector(":scope > .c-page")!.ClassList);
     }
 
     [Fact]
