@@ -56,7 +56,8 @@
                             @foreach (var token in _tokens)
                             {
                                 var uses = UsesOf(token);
-                                <tr data-testid="token-row-@token.Id">
+                                @* @key: the Edit buttons' references must follow their token when a rename or an add reorders the rows. *@
+                                <tr @key="token.Id" data-testid="token-row-@token.Id">
                                     <td><span class="c-name">@token.Name</span></td>
                                     <td class="c-p2 c-num">@(token.Hint.Length > 0 ? $"…{token.Hint}" : "••••")</td>
                                     <td class="c-small" data-testid="used-by-@token.Id">
@@ -379,9 +380,9 @@
 
             bool replaced = !NeedsValue && !string.IsNullOrWhiteSpace(_value);
             bool added = NeedsValue;
+            await LoadAsync(); // before closing, so the render that closes the dialog has the row to focus
             _focusId = saved.Id;
             CloseForm();
-            await LoadAsync();
             Services.GetService<Toasts>()?.Ok(added
                 ? $"Token {saved.Name} saved (…{saved.Hint}). It is in the list and in every token picker."
                 : $"{saved.Name} saved{(oldName is not null && oldName != saved.Name ? $" (was {oldName})" : "")}; its value was {(replaced ? "replaced" : "kept")}.");

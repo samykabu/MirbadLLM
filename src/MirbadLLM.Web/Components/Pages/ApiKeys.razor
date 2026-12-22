@@ -74,7 +74,7 @@
                                         <td colspan="7">@(key.IsActive ? "Active" : "Revoked") · @(key.IsActive ? ActiveCount : RevokedCount)</td>
                                     </tr>
                                 }
-                                <tr data-testid="key-row-@key.Id">
+                                <tr @key="key.Id" data-testid="key-row-@key.Id">
                                     <td><span class="c-name">@key.Name</span></td>
                                     <td>
                                         <span class="c-tags" data-testid="scopes-@key.Id">
@@ -91,7 +91,7 @@
                                         @if (key.RevokedAt is { } revokedAt)
                                         {
                                             <StateBadge Text="Revoked" Tone="Tone.Idle" Icon="state-stopped" TestId="@($"status-{key.Id}")" />
-                                            <span class="c-sub c-num" data-testid="revoked-at-@key.Id">@UiFormat.ShortDateUtc(revokedAt)</span>
+                                            <span class="c-sub" data-testid="revoked-at-@key.Id">@UiFormat.ShortDateUtc(revokedAt)</span>
                                         }
                                         else
                                         {
