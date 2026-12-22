@@ -224,6 +224,11 @@ Screenshots at 1366 dark: `phase6/services-managed-1366.png`, `services-discover
 its card, the second-priority columns are hidden), 1920 light (Discovered), the calm fleet (Services and demo-dgx's tab:
 "demo-dgx can't manage services").
 
-Tests: see the report of the last full run below.
+Tests: `dotnet build tests/MirbadLLM.UnitTests` 0 warnings, 0 errors; `dotnet test tests/MirbadLLM.UnitTests` (whole project,
+at 01eff43) 6,854 tests, 6,840 passed, 14 skipped, 0 failed. New in `ServicesPageTests`: 12 facts (figures, one action area
+per row, login off, Protect, a refusal in its dialog, a fault in plain words, group action partly and wholly refused, a
+failed reading, the empty state's next step, a failed service's Start dialog, opening and cancelling every dialog);
+`ShellMarkupTests.Services_IsRebuilt_…`. Changed to the new markup, none deleted: 21 in `ServicesPageTests`, 5 in
+`NodeSelectorTests`, 4 in `NodesWindowsTests`, 1 theory row in `ShellMarkupTests`, 2 in `ObjectLinksTests`.
 
 Container `mirbadllm-p6-services` stopped at the end; port 8090 was not touched.
