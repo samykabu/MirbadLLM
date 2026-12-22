@@ -51,10 +51,12 @@ blurred), `keys-created-1366.png` (the new key blurred; the key was made in my c
 Not checked: a browser close of the created view by a second Esc (Chromium did not close it in three presses here; the
 reopen path is covered by a bUnit test only); a refused copy in a real browser (headless Chromium copied; the refusal is
 a bUnit test); a store write failure (`IOException`) on any action (code read only); the "already revoked" and "active
-again" refusals of Revoke and Delete (need two admins at once; code read, the scope refusal has a bUnit test); the
-container's logs for key or token values after my flows (my grep was mistyped before I stopped the container; the
-pages log nothing, the key store logs names and ids only, `JsonApiKeyStore.ApiKeyLog`, and the demo package checked the
-token values).
+again" refusals of Revoke and Delete (need two admins at once; code read, the scope refusal has a bUnit test).
+
+Secrets: after a run of the flows above in `DEMO_STATES=access` (a key created, copied, revoked and deleted; a token
+saved with a made-up value and deleted), the demo's logs (`/tmp/mirbadllm-demo/logs/*.log`, 246 lines) hold no full
+key (`ssk_` and 20 or more characters: 0) and no token value (`not-a-secret`: 0), and the master's data folder holds
+neither in plain text; the master logged "API keys: deleted revoked key 'ci-staging' (<id>, Inference scope)".
 
 ## 2. What another package may rely on
 
@@ -217,4 +219,11 @@ Every item below needed only page work unless it says "backend".
   no "date not kept" wording; no backdrop close on the forms.
 - **Demo wish:** none required. A model that names a token that is not saved (`fake-sglang` → `docker-hub` with
   `runtimes`) is not shown on Tokens (it lists saved tokens only); the model page reports it at start.
-- Full test run: see the report (`dotnet test tests/MirbadLLM.UnitTests`).
+- **Full test run** (`dotnet build tests/MirbadLLM.UnitTests --no-incremental`: 0 warnings, 0 errors; `dotnet test
+  tests/MirbadLLM.UnitTests`, whole project): 6,956 tests, 6,941 passed, 14 skipped, **1 failed**:
+  `DeployArtifactsTests.DemoBackups_TheBackupFile_IsAProductBackup_WhoseRestoreShowsEveryOutcome`, because
+  `deploy/demo/backups/fleet.json` is not in `redesign/c-phase7` (the repo's `.gitignore` rule `Backup*/` kept the demo
+  package from committing it). Not mine: the backup package's commit 3c054be on `redesign/c-phase7-backup` adds the
+  file; the test passes once that branch is merged.
+- `ShellMarkupTests`: `/access/keys` and `/keys` left the "old frame" theory and are, with `/access/tokens`, in
+  `ApiKeysAndTokens_AreRebuilt_…`.
