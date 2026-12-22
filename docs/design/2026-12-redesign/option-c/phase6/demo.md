@@ -30,7 +30,9 @@ the four agent bundles once per commit (the agent-bundles stage reads the argume
 `operate` anyway and the script prints that no agent shows as from another build. The released demo image
 (`deploy/release.sh`) is built with its commit.
 
-Start times measured here (container start to the health file): see section 5.
+Start times measured here (container start to the health file): `operate` 22 s (the calm fleet is about 17 s),
+`attention,operate` 29 s, `attention,jobs,library,runtimes,operate` 139 s (phase 5 measured 138 s without `operate`). The
+build of an `operate` image after a commit took about 4 min here (agent bundles included).
 
 ## 2. What another package can rely on: the nodes, what each screen shows, what the demo cannot show
 
@@ -49,7 +51,7 @@ call). Their ids, agent ports and model ports are fixed: `demo-edge` 9450 (model
 | Node, GPUs | GPU 0 and GPU 1 (the replaced card, `…ed002`) with VRAM, used, free, reserve. |
 | Node, Services | The managed table (below), Managed 4 / Discovered. |
 | Node, Operations | **Running now**: `launch` of `fake-ocr`, Running, stage `started`, "running for …" (it stays open for twelve hours). **Unused model files** (Scan storage). **Recent commands**: Enroll, Approve, Settings change ("changed memoryReserveGiB"), Drain, Undrain, all Succeeded, and an agent update **Refused** (`reauthentication_failed`: no signed-in session). |
-| Node, Settings | Its record: host RAM reserve 4 GiB (set by the script), the agent certificate (90 days, the product's lifetime), no CA rotation, hardware. |
+| Node, Settings | General: agent address, host RAM reserve 4 (set by the script), GPU 0 and GPU 1 reserves empty, the images; Revoke this node. The Agent certificate, CA rotation and Hardware sub-tabs hold the product's own data (90-day certificate, no rotation). |
 | Services (`/services`, `/services?node=demo-edge`) | Opens on `demo-edge` (the one node whose agent manages services). Memory bar of its host RAM (reserve 4 GiB). **Managed** (4; "2 running · 10.3 GiB in use"): ComfyUI Running (3.1 GiB RAM, 6.4 GiB GPU, up 3 d 02 h, autostart On), Ollama **Failed** (autostart On), Open WebUI Running, **Protected**, with its risk text, JupyterLab Stopped (autostart Off). **Discovered** (7 found · 4 managed · 2 system): the four managed ones, nginx running and **not managed** ("Add to managed"), ssh and docker "System — not manageable · matches ssh* / docker*". |
 
 Acting on the services works and changes only the fake hostd's state (in its process; a container restart resets it):
@@ -68,13 +70,21 @@ the helper answers the order with exit code 1, so the update ends Failed with "T
 demo has no update helper: nothing was installed." Nothing is installed or run, in or outside the container. The
 Auto-update switch needs no sign-in today: turned on, it sends demo-edge an update every hour, which fails the same way.
 
+**Finding for the actions package and the lead (product, not demo):** after that failure the node page keeps "Waiting
+for agent progress". Seen with `operate,password`: Update now said "Update to · 425e320 sent…"; the agent completed its
+operation Failed with the helper's message within seconds (its log); the master's reference in `operations.json` stayed
+`"status": "open"` and the panel stayed on "Waiting for agent progress" after a reload a minute later. Read in the code: the
+reference is closed by an operation event or by `AgentOperationRunner.ResumeOpenAsync` at the master's start; on a real
+node a successful update restarts the agent, but a helper that fails without restarting it leaves the master waiting. So
+"Update ended: Failed" (contract 3, "a failed update is said in words") shows only after a master restart. Not fixed here.
+
 ### `demo-rack`: healthy, another build, no update helper
 
 | Screen | What it shows |
 |---|---|
 | Nodes | Card: `agent 1.0.0 · 4f0c2a9`, Online, 64 GiB unified ring (0 %), "0 Ready / 0 placed", alert "Agent from another build: update it". In the callout: `demo-rack · This node has no update helper yet: update its agent once by hand (the steps below install the helper).` |
 | Node, Overview | **Agent update**: the blocker line instead of Update now, "What changes in this update", "Update by hand". **Attention**: the build alert in words ("Update now isn't available for this node (Agent update says why), so expand Update by hand there for its commands."). Headroom, "No model is placed on this node", At a glance. |
-| Node, other tabs | GPUs 0 (unified), Services ("does not manage services"), Operations 0 with Enroll and Approve in Recent commands. |
+| Node, other tabs | GPUs 0 (unified); Services: "demo-rack can't manage services … Services can be managed on demo-edge."; Operations 0 with Enroll and Approve in Recent commands. |
 
 ### What the demo cannot show, and why
 
@@ -95,8 +105,9 @@ Auto-update switch needs no sign-in today: turned on, it sends demo-edge an upda
   That is today's wording for such a node; the services package may want it quieter.
 - **GPU processes.** The fake hostd has no `/gpu-processes` (404), so Monitoring uses budgets for demo-edge, as on a node
   whose hostd predates the route.
-- **An update in progress.** The stages Download, Install and Reconnect show only while an update runs (seconds here,
-  with `password`); the failed end stays.
+- **An update in progress, or its failed end.** With `password` an update can be sent; the panel then shows
+  "Waiting for agent progress" and stays there (the finding above), so neither the stages nor "Update ended" can be shown
+  reliably. Nothing in the script sends one: it would need a signed-in session.
 
 ## 3. Decisions
 
@@ -132,8 +143,8 @@ file) whose data the demo now produces, my part being the data; the screens are 
 - 2 "Auto-update agents switch": shown on Nodes (it was shown before for any admin). Seen at 1366 dark.
 - 3 "N awaiting update list: node, agent version, blocker or 'can be updated from here'": met, both kinds. Seen (the
   callout opened in the browser; `/api/agent-updates` lists demo-edge with no blocker and demo-rack with the helper one).
-- 4 "Update N nodes and its result message": the button is offered (one node can be pushed); its result without sign-in is
-  the refusal. Read in the code and seen through the API; the button press not driven in the browser.
+- 4 "Update N nodes and its result message": "Update 1 node" is offered (seen in the opened callout); its result without
+  sign-in is the refusal (seen through the API and with Update now on the node page; the callout's button not pressed).
 - 13–18 node card: agent version, Degraded, reasons, per-GPU headroom, placed models, alerts "another build" and
   "operations running": met. Seen at 1366 dark.
 - 42–49 Services Managed: tabs, summary, filter, bulk bar, table with running / failed / protected / stopped, Protect /
@@ -143,7 +154,8 @@ file) whose data the demo now produces, my part being the data; the screens are 
 - 53 service dialog: seen for Start (Ollama). 55 whitelist dialog: needs `password` to act; not driven.
 - 57–60, 63–64 node bar and tabs with counts: met. Seen.
 - 65–67 Agent update panel: "Update from MirbadLLM" (demo-edge), blocker (demo-rack), What changes (no notes), Update by
-  hand: met. Seen. The ended state ("Update ended: Failed") needs `password` and a press; read in the code, not seen.
+  hand: met. Seen. Update now pressed: without `password` the refusal text shows (seen); with `password` the "sent"
+  message and "Waiting for agent progress" show (seen), and the ended state does not (the finding in section 2).
 - 68–71 Overview: headroom per GPU, models (Starting and the stopped one on a missing GPU), Attention with three reasons and
   disk help, At a glance: met. Seen.
 - 73 GPUs table with the replaced card: met. Seen.
@@ -172,6 +184,44 @@ is this package's.
 - The `DemoOperate_TheFakeHostd_…` test runs `hostd.pl` on a Unix socket with perl, so it runs on Linux and macOS only (CI)
   and is skipped on Windows; the same calls were made end to end through the page in the demo.
 
+- **Two layout problems in pages of earlier phases that the `operate` data exposes** (not fixed here; neither file is
+  this package's). The brief's bar, "check.py over the existing rebuilt routes prints no problems" with
+  `attention,jobs,library,runtimes,operate`, is therefore **not met**: 8 problems there, 4 with `attention,operate`.
+  1. `/models` and `/models?view=names` (both states, 4 problems): the table scrolls sideways at 1366 (1,342 to 1,388 px in
+     1,332). The cause is `fake-speech`'s node cell, "demo-edge · GPU GPU-00000000…" (258 px, the table is `c-tbl--nw`):
+     `FleetNodes.GpuText` names a placed GPU the node no longer reports by the first 12 characters of its UUID. Measured by
+     hiding rows: without that row the table is 1,332 px. Any model placed on a missing GPU does this on a real fleet.
+     Fix wanted: let that cell wrap, or say "GPU missing" (the node page already explains it).
+  2. `/` and `/monitoring` (only with eight nodes, the five-state list; 4 problems): the Overview's node scope switch
+     (`Dashboard.razor` `ScopeRow`, a `.c-seg` of one button per node, `white-space: nowrap`) is 1,398 px wide at 1366 with
+     "All nodes · 8" and eight nodes; `c.css` wraps `.c-seg` only on small screens. Fix wanted: wrap it at every width, or
+     a select above a number of nodes. With seven nodes (`attention,operate`) it fits.
+  I kept the data (a replaced GPU is the product's own Degraded reason, and eight nodes is a real fleet) rather than hide
+  the problems; dropping the GPU swap would leave demo-edge with the two disk reasons only.
+
 ### Checks run
 
-(Filled in below as they run.)
+- `dotnet build tests/MirbadLLM.UnitTests`: 0 warnings, 0 errors. `dotnet test tests/MirbadLLM.UnitTests` (whole project, at
+  8bc9f0e): 6,795 tests, 6,781 passed, 14 skipped, 0 failed. New: 4 in `DevFakeDiskAndUpdateHelperTests` (9 cases), 2 in
+  `DeployArtifactsTests.Operate`; `DemoOperate_TheFakeHostd_AnswersTheAgentsHostdClient_AsTheRealOneDoes` is skipped on
+  Windows (perl with Unix sockets; it runs on Linux CI). The Deploy and DevFake tests were run again after the last README
+  change: 87, 85 passed, 2 skipped.
+- The fake hostd was exercised inside the demo container with raw requests (list, discovery, protected stop with and
+  without the name, deny list, chunked whitelist add, autostart, remove, 404 for GPU processes), and end to end through
+  the page (Start of Ollama, JupyterLab's autostart on): the agent's `HostAgentClient` read every answer.
+- `DEMO_STATES=attention,operate`, image built from this branch (425e320), port 8092: healthy in 29 s; nodes demo-dgx,
+  demo-pc Online, demo-lab Online with its open launch, demo-new pending, demo-old Offline, demo-edge Degraded (3 reasons,
+  open launch of fake-ocr), demo-rack Online; `/api/agent-updates` lists demo-edge (no blocker) and demo-rack (no helper).
+  Screenshots at 1366 dark: `demo-nodes-1366.png`, `demo-node-edge-1366.png`, `demo-node-edge-services-1366.png`,
+  `demo-node-edge-operations-1366.png`, `demo-node-rack-1366.png`, `demo-services-1366.png` (full page; no token or join
+  command is on them). `check.py --no-others`: 4 problems on 52 rebuilt routes, all `/models` (above). `keys.py`: 186 of
+  186 checks passed.
+- `DEMO_STATES=attention,jobs,library,runtimes,operate`: healthy in 139 s, 8 nodes, 17 models. `check.py --no-others`: 8
+  problems on 52 rebuilt routes (`/models` 4, `/` 2, `/monitoring` 2, above); every other rebuilt route ok.
+- `DEMO_STATES=operate`: healthy in 22 s; demo-edge's history Enroll, Approve, Settings change, Drain, Undrain, agent update
+  Refused. Update now pressed in the browser: the refusal text. `DEMO_STATES=operate,password`: signed in, Update now sent
+  an update, the stand-in helper failed it (the finding in section 2).
+- Not run: `contrast.py` (no page changed and no Operate route is rebuilt yet), the calm demo in a container (nothing runs
+  without `operate`; `DemoStates_AddFakeNodesAndModelsOnly_AndRefuseAnUnknownState` and the preview scripts' default
+  `SOURCE_REVISION=unknown` cover it), `shellwidth.py`.
+- Container `mirbadllm-p6-demo` stopped at the end; port 8090 was not touched.
