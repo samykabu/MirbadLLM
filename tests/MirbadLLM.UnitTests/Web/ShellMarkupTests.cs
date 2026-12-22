@@ -154,8 +154,6 @@ public sealed partial class ShellMarkupTests
     }
 
     [Theory]
-    [InlineData("/backup", "Operate", "Backups", "Operate / Backups")]
-    [InlineData("/backup?tab=restore", "Operate", "Restore", "Operate / Restore")]
     [InlineData("/access/keys", "Access", "API keys", "Access / API keys")]
     [InlineData("/keys", "Access", "API keys", "Access / API keys")]
     public async Task APage_MarksItsGoalAndItsPage_AndKeepsItsOldFrameUntilItIsRebuilt(string path, string goal, string page, string trail)
@@ -182,6 +180,20 @@ public sealed partial class ShellMarkupTests
         Assert.Single(current);
         Assert.StartsWith(page, current[0].TextContent.Trim(), StringComparison.Ordinal);
         Assert.Equal(trail, Words(doc.QuerySelector("nav.c-subnav .c-here")!.TextContent));
+    }
+
+    [Theory]
+    [InlineData("/backup", "Backups", "Operate / Backups")]
+    [InlineData("/restore", "Restore", "Operate / Restore")]
+    public async Task BackupsAndRestore_AreRebuilt_AsTwoPagesOfOperate(string path, string page, string trail)
+    {
+        using var doc = await GetAsync(path, TestContext.Current.CancellationToken);
+
+        // Phase 7 (changes.md 7.1): two pages of Operate in place of two tabs, each in option C's page.
+        AssertPlace(doc, "Operate", page, trail);
+        var main = doc.QuerySelector("main#main")!;
+        Assert.Null(main.QuerySelector(".c-oldframe"));
+        Assert.Contains("c-ui", main.QuerySelector(":scope > .c-page")!.ClassList);
     }
 
     [Fact]

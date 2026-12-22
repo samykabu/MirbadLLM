@@ -1,0 +1,31 @@
+/* Operate > Restore (option C's "restore"): layout only. Colours, type, radius and shadow come from c.css. */
+
+/* The per-row target node select fills its cell. */
+/* The node column is wide enough that its placement sentence wraps over few lines. */
+th.c-rs-node {
+    min-width: 260px;
+}
+
+.c-rs-node select {
+    width: 100%;
+    min-width: 120px;
+}
+
+/* The passphrase box of a locked file, with Unlock beside it. */
+.c-rs-pp {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    align-items: start;
+}
+
+/* The other parts, one under the other. */
+.c-rs-opt {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+}
+
+.c-rs-group {
+    width: auto;
+}

@@ -758,7 +758,7 @@ public sealed partial class RestoreModesTests : IDisposable
             ctx.Services.AddSingleton(fleet);
         }
 
-        ctx.Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>().NavigateTo("backup?tab=restore");
+        ctx.Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>().NavigateTo("restore");
         return ctx;
     }
 
@@ -769,16 +769,18 @@ public sealed partial class RestoreModesTests : IDisposable
         byte[] bytes = BackupService.Serialize(await fleet.Service.CreateAsync(passphrase: null));
         var h = Import(Node("spark", DgxUid), Node("pc-office", "99999999999999999999999999999999"));
         using var ctx = Page(h);
-        var cut = ctx.Render<MirbadLLM.Web.Components.Pages.Backup>();
+        var cut = ctx.Render<MirbadLLM.Web.Components.Pages.Restore>();
 
-        // Without recovery mode the fleet option is offered but disabled.
+        // Without recovery mode the fleet option is offered but off, with its reason.
         Assert.True(cut.Find("[data-testid=restore-mode-fleet]").HasAttribute("disabled"));
-        Assert.True(cut.Find("[data-testid=restore-mode-import]").HasAttribute("checked"));
+        Assert.Equal("true", cut.Find("[data-testid=restore-mode-import]").GetAttribute("aria-pressed"));
 
         cut.FindComponent<Microsoft.AspNetCore.Components.Forms.InputFile>().UploadFiles(Bunit.InputFileContent.CreateFromBinary(bytes, "backup.json"));
         // Triggers that wait for their handler (BunitDispatch): the bare Click()/Change() return before the handler ran, and
         // the preview's late render can retire a handler id, so under full-suite load the plan was read before the picks.
         cut.ClickAt("[data-testid=preview-restore]");
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=restore-go-choose]")), TimeSpan.FromSeconds(10));
+        cut.ClickAt("[data-testid=restore-go-choose]");
         cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=placement-beta]")), TimeSpan.FromSeconds(10));
 
         Assert.Contains("Same node", cut.Find("[data-testid=placement-alpha]").TextContent, StringComparison.Ordinal);
@@ -806,9 +808,11 @@ public sealed partial class RestoreModesTests : IDisposable
         byte[] bytes = BackupService.Serialize(await fleet.Service.CreateAsync(passphrase: null));
         var h = Import(Node("spark", DgxUid), DiscreteNode("pc-office", "99999999999999999999999999999999", Card(0, 16)));
         using var ctx = Page(h);
-        var cut = ctx.Render<MirbadLLM.Web.Components.Pages.Backup>();
+        var cut = ctx.Render<MirbadLLM.Web.Components.Pages.Restore>();
         cut.FindComponent<Microsoft.AspNetCore.Components.Forms.InputFile>().UploadFiles(Bunit.InputFileContent.CreateFromBinary(bytes, "backup.json"));
         cut.ClickAt("[data-testid=preview-restore]");
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=restore-go-choose]")), TimeSpan.FromSeconds(10));
+        cut.ClickAt("[data-testid=restore-go-choose]");
         cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=placement-beta]")), TimeSpan.FromSeconds(10));
         Assert.Empty(cut.FindAll("[data-testid=target-gpus-beta]"));
 
@@ -835,27 +839,31 @@ public sealed partial class RestoreModesTests : IDisposable
         var h = Import();
         var recovery = Recovery();
         using var ctx = Page(h, recovery.Recovery);
-        var cut = ctx.Render<MirbadLLM.Web.Components.Pages.Backup>();
+        var cut = ctx.Render<MirbadLLM.Web.Components.Pages.Restore>();
 
-        Assert.True(cut.Find("[data-testid=restore-mode-fleet]").HasAttribute("checked"));
+        Assert.Equal("true", cut.Find("[data-testid=restore-mode-fleet]").GetAttribute("aria-pressed"));
         Assert.False(cut.Find("[data-testid=restore-mode-fleet]").HasAttribute("disabled"));
+        Assert.Equal(["File", "Preview", "Install and restart"], cut.FindAll("[data-testid=restore-steps] b").Select(b => b.TextContent));
 
         cut.FindComponent<Microsoft.AspNetCore.Components.Forms.InputFile>().UploadFiles(Bunit.InputFileContent.CreateFromBinary(bytes, "backup.json"));
         cut.Find("[data-testid=restore-passphrase]").Change(Passphrase);
         cut.Find("[data-testid=preview-restore]").Click();
         cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=fleet-preview]")), TimeSpan.FromSeconds(10));
 
-        Assert.Contains("re-pair", cut.Find("[data-testid=fleet-node-pc-office]").TextContent, StringComparison.Ordinal);
+        Assert.Contains("Re-pair it with join --rekey", cut.Find("[data-testid=fleet-node-pc-office]").TextContent, StringComparison.Ordinal);
         Assert.Contains("Revoked", cut.Find("[data-testid=fleet-node-laptop]").TextContent, StringComparison.Ordinal);
+        cut.ClickAt("[data-testid=fleet-go-install]");
         Assert.Empty(cut.FindAll("[data-testid=fleet-not-empty]"));
+        Assert.Empty(cut.FindAll("[data-testid=fleet-install-why]"));
 
         cut.ClickAt("[data-testid=fleet-install]");
         Assert.Empty(cut.FindAll("[data-testid=fleet-admin-password]"));
         // The takeover after the restart is the operator's confirmed action (D105): not without "the previous master is stopped".
         Assert.Contains("takeover runs by itself", cut.Find("[data-testid=fleet-plan]").TextContent, StringComparison.Ordinal);
         Assert.True(cut.Find("[data-testid=confirm-fleet]").HasAttribute("disabled"));
-        cut.Find("[data-testid=fleet-old-master-stopped]").Change(true);
-        cut.Find("[data-testid=confirm-fleet]").Click();
+        Assert.Equal("Install is off until the box is ticked.", cut.Find("[data-testid=fleet-dialog-why]").TextContent);
+        cut.ChangeAt("[data-testid=fleet-old-master-stopped]", true);
+        cut.ClickAt("[data-testid=confirm-fleet]");
         cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=fleet-installed]")), TimeSpan.FromSeconds(30));
 
         Assert.Equal(FleetRecoveryStage.Installed, recovery.Recovery.Status.Stage);

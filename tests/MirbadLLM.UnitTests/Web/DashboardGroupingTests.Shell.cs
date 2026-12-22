@@ -96,7 +96,7 @@ public sealed partial class DashboardGroupingTests
         (MaintenanceState Window, string Href, string Words, bool Timed)[] cases =
         [
             // A restore window has no model: the chip built "models//benchmark" (review D-14, SH-11).
-            (new MaintenanceState("recovery", MaintenanceJobKinds.Restore, "", Now, Now.AddMinutes(5)), "backup?tab=restore", "API paused", false),
+            (new MaintenanceState("recovery", MaintenanceJobKinds.Restore, "", Now, Now.AddMinutes(5)), "restore", "API paused", false),
             (new MaintenanceState("job-1", MaintenanceJobKinds.Benchmark, "qwen", Now, Now.AddMinutes(5)), "models/qwen/benchmark", "API paused", true),
             (new MaintenanceState("job-2", MaintenanceJobKinds.Tuning, "qwen", Now, Now.AddMinutes(5)), "models/qwen/tune", "API paused", true),
             (new MaintenanceState($"{ModelJobService.ScenarioRecoveryWindowPrefix}{job:N}", MaintenanceJobKinds.Benchmark, "serving restoration", Now,

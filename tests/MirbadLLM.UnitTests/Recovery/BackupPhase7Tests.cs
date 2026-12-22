@@ -1,0 +1,363 @@
+using System.Collections.Concurrent;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using MirbadLLM.Core;
+using MirbadLLM.Orchestration.Recovery;
+using MirbadLLM.UnitTests.HostServices;
+using MirbadLLM.UnitTests.Router.Fakes;
+using FakeModelRegistry = MirbadLLM.UnitTests.Web.Fakes.FakeModelRegistry;
+
+#pragma warning disable CA1707, xUnit1051 // underscore test names; TestContext.Current.CancellationToken forwarding not required for these hand-written fakes.
+
+namespace MirbadLLM.UnitTests.Recovery;
+
+/// <summary>
+/// The backend of redesign phase 7's Backups and Restore (changes.md 7.2, 7.3, 7.8, 7.12, 7.18): the schedule saved on the
+/// page, deleting a backup file, reading a listed file for a restore, the kept SMB password, and a restore's summary.
+/// </summary>
+public sealed class BackupPhase7Tests : IDisposable
+{
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "mirbadllm-tests-" + Guid.NewGuid().ToString("N"));
+    private readonly EphemeralDataProtectionProvider _protection = new();
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_root))
+        {
+            Directory.Delete(_root, recursive: true);
+        }
+    }
+
+    private string Data => Path.Combine(_root, "data");
+
+    private string BackupDir => Path.Combine(_root, "backups");
+
+    private static IOptions<BackupOptions> Configured(string directory, string? passphrase = null) =>
+        Options.Create(new BackupOptions { Directory = directory, DailyAt = "03:00", Keep = 14, Passphrase = passphrase, HostName = "dgx" });
+
+    // ---------------------------------------------------------------- the schedule (7.2)
+
+    [Fact]
+    public void Schedule_WithoutASavedFile_IsConfiguration_SoAMasterFromBeforeThisPhaseRunsAsBefore()
+    {
+        var configured = Configured(BackupDir, "from configuration");
+        var settings = new BackupScheduleSettings(configured, Data, _protection);
+
+        Assert.True(settings.CanSave);
+        Assert.False(settings.Saved);
+        Assert.Same(configured.Value, settings.Value);
+
+        // A master with no data folder (or no Data Protection) keeps configuration and cannot save.
+        var none = new BackupScheduleSettings(configured, null, _protection);
+        Assert.False(none.CanSave);
+        Assert.Throws<InvalidOperationException>(() => none.Save(new BackupScheduleChange("04:00", 7, null, true)));
+        Assert.Equal("03:00", none.Value.DailyAt);
+    }
+
+    [Fact]
+    public void Schedule_Saved_OverridesConfiguration_AndKeepsThePassphraseEncrypted()
+    {
+        var settings = new BackupScheduleSettings(Configured(BackupDir), Data, _protection);
+        int changed = 0;
+        settings.Changed += () => changed++;
+
+        settings.Save(new BackupScheduleChange("04:30", 7, "rack", IncludeCa: false, NewPassphrase: "a new passphrase 42"));
+
+        Assert.Equal(1, changed);
+        Assert.True(settings.Saved);
+        var effective = settings.Value;
+        Assert.Equal(("04:30", 7, "rack", false, "a new passphrase 42"), (effective.DailyAt, effective.Keep, effective.HostName, effective.IncludeCa, effective.Passphrase));
+        Assert.Equal(BackupDir, effective.Directory); // the folder stays configuration's
+        string file = File.ReadAllText(Path.Combine(Data, BackupScheduleSettings.FileName));
+        Assert.DoesNotContain("a new passphrase 42", file, StringComparison.Ordinal);
+
+        // A save with the passphrase box empty keeps it; a fresh reader (a restart) reads the same file.
+        settings.Save(new BackupScheduleChange("05:00", 9, "", IncludeCa: true));
+        var reread = new BackupScheduleSettings(Configured(BackupDir), Data, _protection).Value;
+        Assert.Equal(("05:00", 9, null, true, "a new passphrase 42"), (reread.DailyAt, reread.Keep, reread.HostName, reread.IncludeCa, reread.Passphrase));
+        Assert.DoesNotContain("secret value", new BackupScheduleChange("05:00", 9, null, true, "secret value").ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Schedule_RemovePassphrase_WinsOverConfiguration_UntilANewOneIsSet()
+    {
+        var settings = new BackupScheduleSettings(Configured(BackupDir, "from configuration"), Data, _protection);
+
+        settings.Save(new BackupScheduleChange("03:00", 14, null, true, RemovePassphrase: true));
+        Assert.Null(settings.Value.Passphrase);
+        settings.Save(new BackupScheduleChange("03:00", 14, null, true)); // an empty box keeps "removed"
+        Assert.Null(settings.Value.Passphrase);
+
+        settings.Save(new BackupScheduleChange("03:00", 14, null, true, NewPassphrase: "another passphrase"));
+        Assert.Equal("another passphrase", settings.Value.Passphrase);
+    }
+
+    [Theory]
+    [InlineData("3 am", 14, null, null, "Daily at")]
+    [InlineData("25:00", 14, null, null, "Daily at")]
+    [InlineData("03:00", 0, null, null, "Keep newest")]
+    [InlineData("03:00", 366, null, null, "Keep newest")]
+    [InlineData("03:00", 14, "../etc", null, "Name in files")]
+    [InlineData("03:00", 14, null, "short", "at least 8 characters")]
+    public void Schedule_InvalidValues_AreRefusedWithTheirSentence_AndNothingIsWritten(string at, int keep, string? host, string? passphrase, string expected)
+    {
+        var settings = new BackupScheduleSettings(Configured(BackupDir), Data, _protection);
+        var change = new BackupScheduleChange(at, keep, host, true, passphrase);
+
+        Assert.Contains(expected, BackupScheduleSettings.Problem(change), StringComparison.Ordinal);
+        var ex = Assert.Throws<ArgumentException>(() => settings.Save(change));
+        Assert.Contains(expected, ex.Message, StringComparison.Ordinal);
+        Assert.False(File.Exists(Path.Combine(Data, BackupScheduleSettings.FileName)));
+    }
+
+    [Fact]
+    public void Schedule_ADamagedFile_FallsBackToConfiguration()
+    {
+        Directory.CreateDirectory(Data);
+        File.WriteAllText(Path.Combine(Data, BackupScheduleSettings.FileName), "{ not json");
+        var settings = new BackupScheduleSettings(Configured(BackupDir), Data, _protection);
+
+        Assert.Equal(("03:00", 14), (settings.Value.DailyAt, settings.Value.Keep));
+    }
+
+    [Fact]
+    public async Task Scheduler_UsesTheSavedSchedule_ForTheStatusThePassphraseAndPruning()
+    {
+        Directory.CreateDirectory(BackupDir);
+        var (scheduler, _) = CreateScheduler();
+        Assert.False(scheduler.GetStatus().PassphraseConfigured);
+        Assert.True(scheduler.GetStatus().ScheduleEditable);
+
+        scheduler.SaveSchedule(new BackupScheduleChange("04:15", 1, "rack", true, "scheduled passphrase"));
+        var status = scheduler.GetStatus();
+        Assert.Equal(("04:15", 1, "rack", true, true, true), (status.DailyAt, status.Keep, status.HostName, status.PassphraseConfigured, status.ScheduleEditable, status.ScheduleSaved));
+        Assert.Equal(new TimeOnly(4, 15), TimeOnly.FromDateTime(TimeZoneInfo.ConvertTime(status.NextRunAt!.Value, TimeZoneInfo.Local).DateTime));
+
+        var first = await scheduler.RunNowAsync();
+        await Task.Delay(1100); // a file name carries the second
+        var second = await scheduler.RunNowAsync();
+        Assert.True(first.HasSecrets && second.HasSecrets);
+        Assert.StartsWith("mirbadllm-backup-rack-", second.FileName, StringComparison.Ordinal);
+        Assert.Equal([second.FileName], scheduler.GetStatus().Files.Select(f => f.Name)); // keep 1
+    }
+
+    [Fact]
+    public async Task Scheduler_ASavedTime_WakesTheDailyLoop_WithoutARun()
+    {
+        Directory.CreateDirectory(BackupDir);
+        var (scheduler, _) = CreateScheduler(TimeProvider.System);
+        using var cts = new CancellationTokenSource();
+        await scheduler.StartAsync(cts.Token);
+        try
+        {
+            await WaitUntilAsync(() => scheduler.GetStatus().NextRunAt is not null);
+            var now = DateTimeOffset.Now;
+            var later = TimeOnly.FromDateTime(now.AddHours(2).DateTime);
+            string at = later.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+
+            scheduler.SaveSchedule(new BackupScheduleChange(at, 14, null, true));
+
+            var expected = BackupScheduler.NextRun(DateTimeOffset.Now, new TimeOnly(later.Hour, later.Minute), TimeProvider.System.LocalTimeZone);
+            await WaitUntilAsync(() => scheduler.GetStatus().NextRunAt == expected);
+            Assert.Null(scheduler.LastRun);
+        }
+        finally
+        {
+            await cts.CancelAsync();
+            await scheduler.StopAsync(CancellationToken.None);
+        }
+    }
+
+    // ---------------------------------------------------------------- deleting a file (7.3)
+
+    [Fact]
+    public async Task DeleteFile_RemovesOneBackupFile_AndWritesItsAuditLine()
+    {
+        Directory.CreateDirectory(BackupDir);
+        var (scheduler, audit) = CreateScheduler();
+        var written = await scheduler.RunNowAsync();
+        File.WriteAllText(Path.Combine(BackupDir, "notes.txt"), "not a backup");
+
+        var result = await scheduler.DeleteFileAsync(written.FileName!, "admin:abc123");
+
+        Assert.Equal(BackupDeleteResult.Deleted, result);
+        Assert.Empty(scheduler.GetStatus().Files);
+        Assert.True(File.Exists(Path.Combine(BackupDir, "notes.txt")));
+        var line = Assert.Single(audit.Lines);
+        Assert.Equal((AuditActions.BackupDelete, "admin:abc123", written.FileName, AuditResults.Succeeded), (line.Action, line.Actor, line.Target, line.Result));
+    }
+
+    [Theory]
+    [InlineData("notes.txt")]
+    [InlineData("../data/backup-schedule.json")]
+    [InlineData("..\\mirbadllm-backup-dgx-20261001-030000.json")]
+    [InlineData("mirbadllm-backup-dgx-20261001-030000.json")] // a valid name with no such file
+    public async Task DeleteFile_AnythingButABackupFileOfTheFolder_IsRefused_AndNothingIsDeleted(string name)
+    {
+        Directory.CreateDirectory(BackupDir);
+        File.WriteAllText(Path.Combine(BackupDir, "notes.txt"), "not a backup");
+        File.WriteAllText(Path.Combine(_root, "mirbadllm-backup-dgx-20261001-030000.json"), "{}"); // outside the folder
+        var (scheduler, audit) = CreateScheduler();
+
+        Assert.Equal(BackupDeleteResult.NotFound, await scheduler.DeleteFileAsync(name, "admin:abc123"));
+
+        Assert.True(File.Exists(Path.Combine(BackupDir, "notes.txt")));
+        Assert.True(File.Exists(Path.Combine(_root, "mirbadllm-backup-dgx-20261001-030000.json")));
+        Assert.Equal(AuditResults.Refused, Assert.Single(audit.Lines).Result);
+    }
+
+    // ---------------------------------------------------------------- a listed file for a restore (7.12)
+
+    [Fact]
+    public async Task ReadAsync_ReadsAListedFile_ThroughTheSameNameCheckAndLimit()
+    {
+        Directory.CreateDirectory(BackupDir);
+        var (scheduler, _) = CreateScheduler();
+        var written = await scheduler.RunNowAsync();
+        var directory = new BackupDirectory(Configured(BackupDir));
+
+        var bytes = await directory.ReadAsync(written.FileName);
+        Assert.Single(BackupService.Parse(bytes).Models);
+
+        await Assert.ThrowsAsync<BackupFormatException>(() => directory.ReadAsync("../data/backup-schedule.json"));
+        await Assert.ThrowsAsync<BackupFormatException>(() => directory.ReadAsync("mirbadllm-backup-dgx-20990101-000000.json"));
+
+        string big = Path.Combine(BackupDir, "mirbadllm-backup-dgx-20261001-030000.json");
+        await using (var stream = File.Create(big))
+        {
+            stream.SetLength(BackupService.MaxFileBytes + 1);
+        }
+
+        var tooLarge = await Assert.ThrowsAsync<BackupFormatException>(() => directory.ReadAsync("mirbadllm-backup-dgx-20261001-030000.json"));
+        Assert.Contains("larger than 16 MiB", tooLarge.Message, StringComparison.Ordinal);
+    }
+
+    // ---------------------------------------------------------------- the SMB password asked only when it changes (7.8)
+
+    [Fact]
+    public async Task Destination_AnEmptyPassword_UsesTheKeptOne_OnlyForTheSameShareAndUser()
+    {
+        var client = new FakeBackupMountClient();
+        var reauth = new FakeReauth();
+        var saved = new BackupDestinationSecretStore(Data, _protection);
+        var manager = new BackupDestinationManager(client, new BackupDirectory(Configured(BackupDir), () => ""),
+            NullLogger<BackupDestinationManager>.Instance, reauth, saved);
+        await manager.ApplyAsync(Smb("nas-secret"), TestAdmin.User, "sid:test");
+
+        await manager.TestAsync(Smb(null));
+        await manager.ApplyAsync(Smb(""), TestAdmin.User, "sid:test");
+        Assert.Equal("nas-secret", client.Tested[^1].Password);
+        Assert.Equal("nas-secret", client.Sent[^1].Password);
+        Assert.Equal("nas-secret", saved.Load()!.Password); // the kept copy stays
+
+        var other = Smb(null);
+        other.Server = "192.0.2.201";
+        await manager.TestAsync(other);
+        Assert.Null(client.Tested[^1].Password); // another server: the host agent asks for it
+
+        var otherUser = Smb(null);
+        otherUser.Username = "someone-else";
+        await manager.TestAsync(otherUser);
+        Assert.Null(client.Tested[^1].Password);
+
+        static BackupDestinationRequest Smb(string? password) => new()
+        {
+            Kind = BackupDestinationKind.Smb, Server = "192.0.2.200", Share = "backups", Subfolder = "mirbadllm", Username = "dgx-backup", Password = password,
+        };
+    }
+
+    // ---------------------------------------------------------------- a restore's summary (7.18)
+
+    [Fact]
+    public async Task ACancelledRestore_RecordsTheDefinitionsItWrote_AndSaysWhatStays()
+    {
+        var registry = new FakeModelRegistry([]);
+        var folders = new FakeCheckpointFolders();
+        var downloader = new SequencedDownloader(folders) { PollsToComplete = int.MaxValue };
+        var service = new RestoreJobService(registry, new FakeApiKeyStore(), new Web.Fakes.FakeModelRuntime(), downloader, folders,
+            new RestoreJobOptions { PollInterval = TimeSpan.FromMilliseconds(20) }, TimeProvider.System, NullLogger<RestoreJobService>.Instance);
+        var backup = new BackupDocument
+        {
+            Models =
+            [
+                new ModelDefinition { Id = "a", ServedName = "Alpha", ModelPath = "A", Sources = [new ModelSource("o/A", "A")] },
+                new ModelDefinition { Id = "b", ServedName = "Beta", ModelPath = "B", Sources = [new ModelSource("o/B", "B")] },
+                new ModelDefinition { Id = "c", ServedName = "Gamma", ModelPath = "C" },
+            ],
+        };
+
+        service.Start(new RestoreRequest(backup, null, ["a", "b"], true, false, false));
+        await WaitUntilAsync(() => service.Current!.Models[0].State == RestoreModelState.Downloading);
+        await service.CancelAsync();
+        var job = service.Current!;
+
+        Assert.Equal(["a", "b"], job.Written);
+        Assert.Equal("3 models: 1 skipped, 2 cancelled.", RestoreSummary.ByOutcome(job));
+        var left = RestoreSummary.LeftInPlace(job);
+        Assert.Equal(
+        [
+            "2 model definitions written before the cancel stay: Alpha and Beta.",
+            "Alpha and Beta have their definition, without the download or start the restore had not finished.",
+        ], left);
+    }
+
+    [Fact]
+    public void Summary_CountsByTheProductsWords_AndSaysNothingForARestoreThatFinished()
+    {
+        var started = DateTimeOffset.UnixEpoch;
+        RestoreModelProgress Row(string id, RestoreModelState state) => new(id, id.ToUpperInvariant(), state, null, 0, 0, null);
+        var finished = new RestoreJobSnapshot("j", RestoreJobState.Completed, started, started, [
+            Row("a", RestoreModelState.Started), Row("b", RestoreModelState.Ready), Row("c", RestoreModelState.Ready),
+            Row("d", RestoreModelState.Manual), Row("e", RestoreModelState.Failed), Row("f", RestoreModelState.NotStarted),
+        ], [], null) { Written = ["a", "b", "c", "d", "f"] };
+
+        Assert.Equal("6 models: 2 ready, 1 started, 1 not started, 1 manual copy needed, 1 failed.", RestoreSummary.ByOutcome(finished));
+        Assert.Empty(RestoreSummary.LeftInPlace(finished));
+
+        // A snapshot made without Written (as one built before this phase) still reads: nothing is claimed as written.
+        var failed = new RestoreJobSnapshot("j", RestoreJobState.Failed, started, started, [Row("a", RestoreModelState.Queued)], [], "The restore stopped.");
+        Assert.Equal(["No model definition was written before the failure.", "A was not restored."], RestoreSummary.LeftInPlace(failed));
+        Assert.Equal("Manual copy needed", RestoreSummary.Word(RestoreModelState.Manual));
+        Assert.Equal("Finished", RestoreSummary.Word(RestoreJobState.Completed));
+    }
+
+    // ---------------------------------------------------------------- helpers
+
+    private (BackupScheduler Scheduler, RecordingAudit Audit) CreateScheduler(TimeProvider? time = null)
+    {
+        var configured = Configured(BackupDir);
+        var settings = new BackupScheduleSettings(configured, Data, _protection);
+        var service = new BackupService(new FakeModelRegistry([new ModelDefinition { Id = "a", ServedName = "A", ModelPath = "A" }]), new FakeApiKeyStore(), settings, time ?? TimeProvider.System);
+        var audit = new RecordingAudit();
+        var scheduler = new BackupScheduler(service, new BackupDirectory(configured), settings, time ?? TimeProvider.System,
+            NullLogger<BackupScheduler>.Instance, schedule: settings, audit: audit);
+        return (scheduler, audit);
+    }
+
+    private static async Task WaitUntilAsync(Func<bool> condition)
+    {
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);
+        while (!condition())
+        {
+            Assert.True(DateTime.UtcNow < deadline, "Condition not met within 10 s.");
+            await Task.Delay(10);
+        }
+    }
+
+    private sealed class RecordingAudit : IAuditLog
+    {
+        private readonly ConcurrentQueue<AuditRecord> _lines = new();
+
+        public IReadOnlyList<AuditRecord> Lines => [.. _lines];
+
+        public Task WriteAsync(AuditRecord record, CancellationToken ct = default)
+        {
+            _lines.Enqueue(record);
+            return Task.CompletedTask;
+        }
+
+        public Task<IReadOnlyList<AuditRecord>> ReadAsync(AuditQuery query, CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<AuditRecord>>([.. _lines.Reverse()]);
+    }
+}

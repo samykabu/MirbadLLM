@@ -73,6 +73,12 @@ public sealed record RestoreJobSnapshot(
     string? Error)
 {
     public bool IsRunning => State == RestoreJobState.Running;
+
+    /// <summary>
+    /// The models whose definition this restore wrote into the registry, in order (changes.md 7.18): what a cancel or a
+    /// failure leaves in place, since a definition is never taken back. Empty before the definitions are written.
+    /// </summary>
+    public IReadOnlyList<string> Written { get; init; } = [];
 }
 
 /// <summary>What the owner chose on the restore page.</summary>
@@ -579,6 +585,10 @@ public sealed partial class RestoreJobService(
 
                 // What the registry stored (validated placement, stamped generation) is what downloads and starts.
                 restored.Add(await registry.GetAsync(model.Id, ct).ConfigureAwait(false) ?? model);
+                lock (_gate)
+                {
+                    job.Written.Add(model.Id);
+                }
                 if (resolved.Notable)
                 {
                     AddNote(job, $"'{model.Id}': {resolved.Detail}");
@@ -1113,6 +1123,9 @@ public sealed partial class RestoreJobService(
 
         public List<string> Notes { get; } = [];
 
+        /// <summary>Models whose definition was written (guarded by the service's gate).</summary>
+        public List<string> Written { get; } = [];
+
         public RestoreJobState State { get; set; } = RestoreJobState.Running;
 
         public DateTimeOffset? FinishedAt { get; set; }
@@ -1129,7 +1142,7 @@ public sealed partial class RestoreJobService(
         /// <summary>Nodes already reported as unavailable (guarded by the service's gate).</summary>
         public HashSet<string> UnavailableNodes { get; } = new(StringComparer.Ordinal);
 
-        public RestoreJobSnapshot Snapshot() => new(Id, State, StartedAt, FinishedAt, [.. Rows], [.. Notes], Error);
+        public RestoreJobSnapshot Snapshot() => new(Id, State, StartedAt, FinishedAt, [.. Rows], [.. Notes], Error) { Written = [.. Written] };
     }
 
     private static partial class Log

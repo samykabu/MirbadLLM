@@ -95,9 +95,18 @@ public sealed class ObjectLinksTests
         Assert.Equal("models/qwen/benchmark", ObjectLinks.Paused(Window("job-1", MaintenanceJobKinds.Benchmark, "qwen")));
         Assert.Equal("models/qwen/tune", ObjectLinks.Paused(Window("job-2", MaintenanceJobKinds.Tuning, "qwen")));
         // A restore window has no model (review D-14, SH-11: the chip built "models//benchmark").
-        Assert.Equal("backup?tab=restore", ObjectLinks.Paused(Window("recovery", MaintenanceJobKinds.Restore, "")));
+        Assert.Equal("restore", ObjectLinks.Paused(Window("recovery", MaintenanceJobKinds.Restore, "")));
         // A scenario job waiting on its serving restoration holds a window whose model is not a model id.
         Assert.Equal("jobs?job=0f8fad5bd9cb469fa16570867728950e",
             ObjectLinks.Paused(Window("recover-0f8fad5bd9cb469fa16570867728950e", MaintenanceJobKinds.Benchmark, "serving restoration")));
+    }
+
+    [Fact]
+    public void ABackupFile_OpensRestore_WithThatFileChosen()
+    {
+        Assert.Equal("restore", ObjectLinks.Restore);
+        Assert.Equal("restore?file=mirbadllm-backup-node-a-20261210-030000.json", ObjectLinks.RestoreFile("mirbadllm-backup-node-a-20261210-030000.json"));
+        // A name is escaped, so it can never add a query key or a path.
+        Assert.Equal("restore?file=..%2Fx%26tab%3Dbackup", ObjectLinks.RestoreFile("../x&tab=backup"));
     }
 }
