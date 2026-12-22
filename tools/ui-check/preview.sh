@@ -34,17 +34,20 @@ if [[ "${1:-}" == "--stop" ]]; then
   exit 0
 fi
 
-# operate shows agents from another build than the master's, and a master compares builds only when it knows its commit:
-# that state's image is built with it. Without operate it stays "unknown", so the agent bundles' build layers are reused.
+# operate and updatefail show agents from another build than the master's, and a master compares builds only when it knows
+# its commit; releases marks the release this build is. Those states' image is built with the commit. Without them it stays
+# "unknown", so the agent bundles' build layers are reused.
 revision=unknown states=" ${DEMO_STATES:-} "
-[[ "${states//,/ }" != *" operate "* ]] || revision="$(git -C "$ROOT" rev-parse --short=12 HEAD)"
+for state in operate releases updatefail; do
+  [[ "${states//,/ }" != *" $state "* ]] || revision="$(git -C "$ROOT" rev-parse --short=12 HEAD)"
+done
 echo "==> building $IMAGE from $ROOT"
 docker build -f "$ROOT/deploy/Dockerfile" --target demo --build-arg "SOURCE_REVISION=$revision" -t "$IMAGE" "$ROOT"
 stop_previews
 echo "==> starting $NAME on http://127.0.0.1:$PORT"
 docker run -d --rm --name "$NAME" -p "127.0.0.1:$PORT:8080" ${DEMO_STATES:+-e "DEMO_STATES=$DEMO_STATES"} "$IMAGE" >/dev/null
 
-deadline=$(( $(date +%s) + 330 ))
+deadline=$(( $(date +%s) + 630 ))
 while :; do
   state="$(docker inspect -f '{{.State.Health.Status}}' "$NAME" 2>/dev/null || echo gone)"
   case "$state" in
