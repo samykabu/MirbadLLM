@@ -75,6 +75,13 @@ public sealed class DevFakeRuntimeOptions
     /// </summary>
     public string? UpdateHelperMarker { get; set; }
 
+    /// <summary>
+    /// How long a download on this node takes; null = the real downloader. When set, every download is a fake
+    /// (<see cref="DevFakeDownloader"/>): nothing reaches Hugging Face, the repo is two weight files of about 8 GB, and the
+    /// finished folder holds a <c>config.json</c>. The demo's <c>restoring</c> state sets hours, so a restore stays running.
+    /// </summary>
+    public TimeSpan? DownloadTime { get; set; }
+
     /// <summary>The runtimes parsed from <see cref="ProcessRuntimes"/> by <see cref="Validate"/> (empty when none).</summary>
     public IReadOnlyList<RuntimeCapability> ProcessRuntimeCapabilities { get; private set; } = [];
 
@@ -106,6 +113,11 @@ public sealed class DevFakeRuntimeOptions
         if (StartDelay < TimeSpan.Zero || TokenDelay < TimeSpan.Zero)
         {
             throw new ArgumentException($"{SectionName}:StartDelay and TokenDelay must not be negative.", nameof(StartDelay));
+        }
+
+        if (DownloadTime is { } download && download <= TimeSpan.Zero)
+        {
+            throw new ArgumentException($"{SectionName}:DownloadTime must be above zero.", nameof(DownloadTime));
         }
 
         ProcessRuntimeCapabilities = ParseProcessRuntimes();

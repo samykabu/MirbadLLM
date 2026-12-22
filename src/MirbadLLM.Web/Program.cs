@@ -63,6 +63,8 @@ builder.Services.AddSingleton(boot);
 builder.Services.AddMirbadLLMEnrollment(builder.Configuration);
 // Development only (MN-042): join tokens for the two-agent dev setup's second node; refused in any other environment.
 builder.Services.AddMirbadLLMDevJoinTokens(builder.Configuration);
+// Development only: the demo image's saved tokens, backup run and restore (DevSeed.cs); refused in any other environment.
+builder.Services.AddMirbadLLMDevSeed(builder.Configuration);
 // The one MasterCertificates (agent client certificate + enroll-listener certificate), with the listener's names, persisted
 // under {DataPath}/pki; registered before AddMirbadLLMOrchestration, which only adds one when absent (W3 review MN-094).
 // In recovery mode they stay in memory (nothing is issued to disk before the backup's CA is installed, D76).
