@@ -381,10 +381,6 @@ else
                         {
                             <span class="c-small" data-testid="@($"node-reason-help-{code}")">@why</span>
                         }
-                        @if (first && disk)
-                        {
-                            @DiskSteps(row)
-                        }
                         @if (first)
                         {
                             @ReasonActions(row, line)
@@ -393,12 +389,7 @@ else
                 }
                 @foreach (var unmatched in help)
                 {
-                    <li class="c-run" data-code="@unmatched.Code" data-testid="@($"node-reason-help-{unmatched.Code}")"><Icon Name="info" /><div class="c-stack"><span class="c-small">@unmatched.Text</span>
-                        @if (unmatched.Code == HealthReasonCodes.ModelRootLow)
-                        {
-                            @DiskSteps(row)
-                        }
-                    </div></li>
+                    <li class="c-run" data-code="@unmatched.Code" data-testid="@($"node-reason-help-{unmatched.Code}")"><Icon Name="info" /><div class="c-stack"><span class="c-small">@unmatched.Text</span></div></li>
                 }
                 @foreach (var alert in otherAlerts)
                 {
@@ -452,7 +443,7 @@ else
 
     /// <summary>
     /// What to do about low disk space, per system, in one short paragraph (missed 29; the earlier page's three steps and the
-    /// system's guide, said once beside the cleanup action).
+    /// system's guide), said once in the Disk for models card while the disk is low.
     /// </summary>
     private RenderFragment DiskSteps(Nodes.NodeRow row) => __builder =>
     {
@@ -651,6 +642,12 @@ else
                     }
                     <KeyValue Label="Unused files">A scan lists the model folders no model on @row.Id refers to; you choose what to delete.</KeyValue>
                 </KeyValues>
+                @if (low)
+                {
+                    @* The steps of the disk-low reason sit with the disk's figures, beside "Why … is Degraded", which keeps the reason,
+                       its explanation and Unused model files… (the page stays near one window at 1366). *@
+                    @DiskSteps(row)
+                }
                 @if (CleanupAvailable)
                 {
                     <div class="c-btns"><ActionButton Small="true" Icon="search" aria-haspopup="dialog" OnClick="OpenCleanupAsync" TestId="node-unused-open">Scan for unused model files…</ActionButton></div>
@@ -829,7 +826,8 @@ else
 
     private RenderFragment ServicesTab(Nodes.NodeRow row) => __builder =>
     {
-        <section aria-label="@($"Services on {row.Id}")" data-testid="node-services-tab">
+        @* A growing column, so the Managed card reaches the window's bottom like the other tabs' cards. *@
+        <section class="c-stack c-grow" aria-label="@($"Services on {row.Id}")" data-testid="node-services-tab">
             <NodeServices NodeId="@row.Id" />
         </section>
     };

@@ -95,9 +95,24 @@
         {
             <dt>Agent</dt>
             <dd data-testid="@($"{TestId}-agent")">
-                @foreach (AgentBundleLink bundle in Response.AgentDownload!.Bundles)
+                @if (C)
                 {
-                    <div><code>@bundle.Rid</code> <span class="num">@bundle.Version</span> · sha256 <code class="join-hash">@bundle.Sha256</code></div>
+                    @* One line for the bundles; their SHA-256 (the command checks them itself) open on demand, so the card stays in one window. *@
+                    <span data-testid="@($"{TestId}-agent-summary")">@BundleSummary(Response.AgentDownload!.Bundles)</span>
+                    <details class="join-bundles" data-testid="@($"{TestId}-agent-hashes")">
+                        <summary class="c-small">SHA-256 of the @Response.AgentDownload!.Bundles.Count @(Response.AgentDownload!.Bundles.Count == 1 ? "bundle" : "bundles")</summary>
+                        @foreach (AgentBundleLink bundle in Response.AgentDownload!.Bundles)
+                        {
+                            <div class="c-small"><code>@bundle.Rid</code> <code class="join-hash">@bundle.Sha256</code></div>
+                        }
+                    </details>
+                }
+                else
+                {
+                    @foreach (AgentBundleLink bundle in Response.AgentDownload!.Bundles)
+                    {
+                        <div><code>@bundle.Rid</code> <span class="num">@bundle.Version</span> · sha256 <code class="join-hash">@bundle.Sha256</code></div>
+                    }
                 }
             </dd>
         }
@@ -219,6 +234,10 @@
     /// </summary>
     public static string? PromptVariant(JoinTokenCreateResponse response, string? nodeUid) =>
         MirbadLLM.Web.Api.LinuxInstallerLine.Of(response, nodeUid)?.Prompt();
+
+    /// <summary>"d7b005a631a3 for linux-x64 · linux-arm64 · win-x64" (one entry per version when the bundles differ).</summary>
+    public static string BundleSummary(IReadOnlyList<AgentBundleLink> bundles) =>
+        string.Join("; ", bundles.GroupBy(b => b.Version, StringComparer.Ordinal).Select(g => $"{g.Key} for {string.Join(" · ", g.Select(b => b.Rid))}"));
 
     /// <summary>"2026-10-07 13:05 UTC (in 60 min)", "… (expired)".</summary>
     public static string ExpiryText(DateTimeOffset expiresAt, DateTimeOffset now)

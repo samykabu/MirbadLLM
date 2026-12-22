@@ -309,6 +309,10 @@ public sealed class NodesWindowsTests : IAsyncDisposable
         Assert.Equal("Why node is Degraded", cut.Find("[data-testid=node-attention] h2").TextContent);
         Assert.Equal(2, cut.FindAll("[data-testid=node-reason]").Count);
         Assert.Single(cut.FindAll("[data-testid=node-disk-recovery]")); // the two disk reasons share one set of steps
+        // The steps sit with the disk's figures (the Disk for models card, marked Low), beside the reason's explanation.
+        Assert.NotNull(cut.Find("[data-testid=node-disk] [data-testid=node-disk-recovery]"));
+        Assert.Equal("Low", Text(cut, "node-disk-state"));
+        Assert.Empty(cut.FindAll("[data-testid=node-attention] [data-testid=node-disk-recovery]"));
         Assert.Single(cut.FindAll("[data-testid=node-reason-help-model_root_low]"));
         Assert.Contains("threshold in the warning", Text(cut, "node-reason-help-model_root_low"), StringComparison.Ordinal);
         Assert.Contains("share a disk", Text(cut, "node-reason-help-model_root_low"), StringComparison.Ordinal);

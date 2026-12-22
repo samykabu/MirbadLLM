@@ -584,6 +584,8 @@ public sealed class NodeSelectorTests
         Assert.Empty(cut.FindAll("[data-testid=services-tabs]"));
         Assert.Empty(cut.FindAll("[data-testid=services-figures]"));
         Assert.Empty(cut.FindAll("[data-testid=discovered-section]"));
+        // The tab is a growing column, so its card reaches the window's bottom (seen in the browser; the class is the hook).
+        Assert.Contains("c-grow", cut.Find("[data-testid=node-services-tab]").ClassName, StringComparison.Ordinal);
         Assert.Equal("services?node=pc", cut.Find("[data-testid=services-page-link]").GetAttribute("href"));
         Assert.Equal("services?node=pc&tab=discovered", cut.Find("[data-testid=services-find-more]").GetAttribute("href"));
 
@@ -593,6 +595,33 @@ public sealed class NodeSelectorTests
         Assert.Empty(dgx.Runs);
         Assert.Equal(0, pc.Discovers); // nothing is listed for a tab that shows no Discovered list
         Assert.Contains("tab=services", new Uri(nav.Uri).Query, StringComparison.Ordinal); // the node's tab stays
+    }
+
+    [Fact]
+    public void NodeDetail_TheServicesTab_CountsTheNodesFailedServices_FromEveryTab()
+    {
+        var pc = new ListManager("ollama", "comfyui", "webui");
+        pc.Failed.Add("ollama");
+        var perNode = new FakeNodeHostServices { ["pc"] = pc };
+        using var ctx = ServicesContext(new ListManager(), perNode, Node("dgx", "DGX Spark", hostServices: true), Node("pc", "Office PC", hostServices: true));
+        var registry = new MirbadLLM.UnitTests.Multinode.FakeNodeRegistry();
+        registry.Records["pc"] = Node("pc", "Office PC", hostServices: true);
+        registry.Records["dgx"] = Node("dgx", "DGX Spark", hostServices: false);
+        ctx.Services.AddSingleton<INodeRegistry>(registry);
+        ctx.Services.GetRequiredService<NavigationManager>().NavigateTo("http://localhost/nodes/pc");
+
+        // On Overview (the design's "Services · 1 failed"), read through the node's own manager, with no service action.
+        var cut = ctx.Render<NodeDetail>(p => p.Add(x => x.Id, "pc"));
+        cut.WaitForAssertion(() => Assert.Equal("1 failed", cut.Find("[data-testid=node-tabs-tab-services-badge]").TextContent.Trim()), TimeSpan.FromSeconds(10));
+        Assert.Contains("c-st--failed", cut.Find("[data-testid=node-tabs-tab-services-badge]").ClassName, StringComparison.Ordinal);
+        Assert.Equal("true", cut.Find("[data-testid=node-tabs-tab-overview]").GetAttribute("aria-selected"));
+        Assert.Empty(pc.Runs);
+
+        // Nothing failed: no badge. A node whose agent cannot manage services is not asked.
+        pc.Failed.Clear();
+        cut.Render(p => p.Add(x => x.Id, "dgx"));
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[data-testid=node-tabs-tab-services-badge]")), TimeSpan.FromSeconds(10));
+        Assert.DoesNotContain("dgx", perNode.Requests);
     }
 
     [Fact]
@@ -871,8 +900,12 @@ public sealed class NodeSelectorTests
 
         public Task<HostServiceStatus> SetAutostartAsync(string name, bool enabled, string? confirm = null, CancellationToken ct = default) => throw new NotSupportedException();
 
-        private static HostServiceStatus Status(string name) =>
-            new(name, name, "", HostServiceKind.System, name + ".service", false, null, HostServiceState.Running, "running", true, "enabled", T0, GiB, null);
+        /// <summary>The names whose state reads Failed.</summary>
+        public HashSet<string> Failed { get; } = new(StringComparer.Ordinal);
+
+        private HostServiceStatus Status(string name) =>
+            new(name, name, "", HostServiceKind.System, name + ".service", false, null, Failed.Contains(name) ? HostServiceState.Failed : HostServiceState.Running,
+                Failed.Contains(name) ? "failed" : "running", true, "enabled", T0, GiB, null);
     }
 
     /// <summary>Per-node managers by id; records which nodes were asked for.</summary>
