@@ -4,7 +4,7 @@ Branch `redesign/c-phase6`, cut from `redesign/option-c` at ad10f26, pull reques
 `BUILD-PHASE0.md` to `BUILD-PHASE5.md` first; this phase follows their style decision, uses their parts and sits inside
 phase 1's frame.
 
-Status: plan written; wave 1 starting.
+Status: wave 1 merged (demo, actions); wave 2 (nodes, node) running.
 
 ## 1. Plan and where it stands
 
@@ -48,13 +48,30 @@ model editor, which no other package touches. Wave 4 is the lead's: coverage, th
 | Package | Wave | Port | State | Owner of | Notes |
 |---|---|---|---|---|---|
 | Spine | 0 | — | done (this commit) | this file, `tools/ui-check/*`, `wwwroot/c.css`, `wwwroot/js/shell.js`, `Layout/*`, the shared parts of `Components/Ui/` (BUILD-PHASE0 section 2), `phase6/coverage.md` | this file |
-| demo | 1 | 8092 | starting | `deploy/demo/*`, `deploy/Dockerfile` (demo stage only, if needed), `tools/ui-check/preview.sh` and `.ps1`, `tools/ui-check/README.md` (its demo part), `tests/.../Deploy/DeployArtifactsTests*.cs` (demo tests), the agent's fake runtime (Development only) if a state cannot be shown without it | `phase6/demo.md` |
-| actions | 1 | 8093 | starting | `Ui/NodeActionDialogs.razor` and `.css`, `Ui/NodeActions.cs`, `Ui/NodeRowMenu.razor` and `.css`, `Ui/JoinCommandView.razor` and `.css`, `Ui/PendingNodeFacts.razor` and `.css`, `Ui/AgentUpdatesCallout.razor` and `.css`, `Ui/AgentUpdatePanel.razor` and `.css`, their tests | `phase6/actions.md` |
-| nodes | 2 | 8092 | waiting | `Pages/Nodes.razor` and `.css`, the new Add node page (`Pages/AddNode.razor` and `.css`) and `Ui/AddNodeDialog.razor` (it becomes the page, or is removed when nothing uses it), `Ui/NodeCard`, `NodeGroup`, `NodeGroupView.cs`, `FleetNodes.cs`, `NodeFilter` only as Nodes needs them, the `/add-node` entry in `Layout/NavMap.cs` (one entry and one menu item), their tests | `phase6/nodes.md` |
-| node | 2 | 8093 | waiting | `Pages/NodeDetail.razor` and `.css` (every tab but the body of Services), `Ui/NodeStorageCleanup.razor`, partial files `Pages/NodeDetail.*.cs` it creates, their tests | `phase6/node.md` |
+| demo | 1 | 8092 | merged (0918956) | `deploy/demo/*`, `deploy/Dockerfile` (demo stage only, if needed), `tools/ui-check/preview.sh` and `.ps1`, `tools/ui-check/README.md` (its demo part), `tests/.../Deploy/DeployArtifactsTests*.cs` (demo tests), the agent's fake runtime (Development only) if a state cannot be shown without it | `phase6/demo.md` |
+| actions | 1 | 8093 | merged (6b9ad37) | `Ui/NodeActionDialogs.razor` and `.css`, `Ui/NodeActions.cs`, `Ui/NodeRowMenu.razor` and `.css`, `Ui/JoinCommandView.razor` and `.css`, `Ui/PendingNodeFacts.razor` and `.css`, `Ui/AgentUpdatesCallout.razor` and `.css`, `Ui/AgentUpdatePanel.razor` and `.css`, their tests | `phase6/actions.md` |
+| nodes | 2 | 8092 | running | `Pages/Nodes.razor` and `.css`, the new Add node page (`Pages/AddNode.razor` and `.css`) and `Ui/AddNodeDialog.razor` (it becomes the page, or is removed when nothing uses it), `Ui/NodeCard`, `NodeGroup`, `NodeGroupView.cs`, `FleetNodes.cs`, `NodeFilter` only as Nodes needs them, the `/add-node` entry in `Layout/NavMap.cs` (one entry and one menu item), their tests | `phase6/nodes.md` |
+| node | 2 | 8093 | running | `Pages/NodeDetail.razor` and `.css` (every tab but the body of Services), `Ui/NodeStorageCleanup.razor`, partial files `Pages/NodeDetail.*.cs` it creates, their tests | `phase6/node.md` |
 | services | 3 | 8092 | waiting | `Pages/Services.razor` and `.css`, `Ui/NodeServices.razor` and `.css`, the Services tab's body in `Pages/NodeDetail.razor` (the managed table and the link), their tests | `phase6/services.md` |
 | answers | 3 | 8093 | waiting | `Pages/ModelEditor.razor` and `Pages/ModelEditor.*.cs` (RecipeFits, layout of Add model and the llama.cpp tabs, hints), `Components/ModelEditor/*`, `ModelFieldHelp.cs`, the runtimes' settings models only to read a default (no behaviour change), their tests | `phase6/answers.md` |
 | finish | 4 | — | waiting | `phase6/coverage.md` (final), tests for rows that had none, the phase checks | this file |
+
+Integration after wave 1 (lead): merged without conflict. The demo state `operate` adds `demo-edge` (Degraded: models
+and cache volumes 3.3 % free, `fake-speech` placed on a GPU the node no longer reports; an agent from another build that
+can be updated; host services from a fake hostd: ComfyUI running, Ollama failed, Open WebUI running and protected,
+JupyterLab stopped, nginx discovered, ssh and docker refused; an open operation and audit lines) and `demo-rack`
+(healthy, an agent from another build with no update helper: by hand only). Start an `operate` preview through
+`tools/ui-check/preview.sh` (the image needs its commit to tell an agent is from another build). The product cannot
+show here: the "Agent outdated" words (one protocol version), a failed service making a node Degraded (it does not),
+a certificate close to expiry, and "Update ended: Failed" (the master closes a failed update's operation record only
+on an operation event or a restart; demo 3). The actions package: every node action asks first (Update now, Update N
+nodes and the Auto-update switch now too, on the old pages as well), a Withdraw token dialog, "Re-pair…" as the one
+name, Approve once per pending node, the row menu offers Services and "Add model on this node", results carry their
+tone (`NodeActionResult.Outcome`); entry points for wave 2: `phase6/actions.md` section 2 (`NodeRowMenu Inline` with
+`Only`, `Models`; `NodeActionRequest.WithdrawToken`; `AgentUpdatesCallout.OnOutcome`; `NodeActionRules.ApproveRefusal`).
+Lead fixes for what `operate` exposed on earlier pages (check.py): a placed GPU the node no longer reports reads
+"GPU missing" in `FleetNodes.GpuText` (its UUID head pushed the Models table sideways at 1366; test
+`FleetNodesGpuTextTests`), and the Overview's node scope wraps at every width (eight nodes did not fit at 1366).
 
 Shared files a package may touch, each change small and listed in its notes: `Ui/ObjectLinks.cs` (a new address,
 with a test), `Program.cs` (a service registration), `tools/ui-check/routes.json` (the lead moves routes).

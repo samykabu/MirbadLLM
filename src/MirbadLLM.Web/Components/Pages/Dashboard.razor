@@ -1916,7 +1916,7 @@
             @if (MultiNode)
             {
                 <span class="c-h3">Scope</span>
-                <div class="c-seg" role="group" aria-label="Scope the page to a node" data-testid="scope-track">
+                <div class="c-seg c-ov-nodes" role="group" aria-label="Scope the page to a node" data-testid="scope-track">
                     <button type="button" aria-pressed="@(Scoped ? "false" : "true")" data-testid="@($"node-option-{AllScope}")" @onclick="() => OnScopeSelected(AllScope)">All nodes · @_scopeNodes.Count</button>
                     @foreach (var node in _scopeNodes)
                     {

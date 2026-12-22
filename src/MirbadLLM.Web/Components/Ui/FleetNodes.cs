@@ -150,7 +150,8 @@ public static class FleetNodes
 
     /// <summary>
     /// The GPUs a model's placement names, by their index on its node ("GPU 0", "GPUs 0, 1"); null when the placement
-    /// names none (a unified node, or any GPU of a discrete one). A GPU the node no longer reports keeps its UUID's head.
+    /// names none (a unified node, or any GPU of a discrete one). A GPU the node no longer reports reads "missing": its
+    /// UUID did not fit a table cell at 1366 px, and the node page names the replaced GPU in its reason.
     /// </summary>
     public static string? GpuText(ModelDefinition model, Nodes.NodeRow? node)
     {
@@ -164,7 +165,7 @@ public static class FleetNodes
             .ToDictionary(g => g.Key, g => g.First().Index, StringComparer.Ordinal);
         var parts = uuids.Select(u => indexes.TryGetValue(u, out int i)
             ? i.ToString(System.Globalization.CultureInfo.InvariantCulture)
-            : (u.Length > 12 ? u[..12] + "…" : u)).ToList();
+            : "missing").ToList();
         return $"{(parts.Count == 1 ? "GPU" : "GPUs")} {string.Join(", ", parts)}";
     }
 }
