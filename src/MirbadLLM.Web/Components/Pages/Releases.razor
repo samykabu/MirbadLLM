@@ -54,7 +54,7 @@
             {
                 @* A build that is not in the notes (changes.md 7.24): a state of its own; no row is Running or Not deployed yet. *@
                 <StatTile Label="Running build" Value="@Number(ProductVersion.Controller)"
-                          Detail="@(ProductVersion.RevisionOf(ProductVersion.Controller) is { } rev ? $"commit {Commit(rev)} is not in these notes" : "this build does not know its commit, so it is in no release")"
+                          Detail="@(ProductVersion.RevisionOf(ProductVersion.Controller) is { } rev ? $"commit {Commit(rev)} is not in these notes" : "this build names no commit")"
                           TestId="releases-running" />
                 <StatTile Label="Not deployed yet" Value="@UiFormat.Missing" Detail="unknown: the build is not in the notes" TestId="releases-newer" />
             }
@@ -164,7 +164,8 @@
                     <ChildContent>
                         @if (agents.Total == 0)
                         {
-                            <span class="c-small c-muted" data-testid="releases-agents-none">No node reports an agent build yet. Nodes lists every node and its agent.</span>
+                            <span class="c-small c-muted" data-testid="releases-agents-none">@(ProductVersion.RevisionOf(ProductVersion.Controller) is null
+                                ? "This build names no commit, so no agent is compared with it." : "No node reports an agent build yet.") Nodes lists every node and its agent.</span>
                         }
                         else if (agents.Behind.Count == 0)
                         {
@@ -296,6 +297,7 @@
 
     private static string AgentsDetail(AgentCount agents) => agents switch
     {
+        { Total: 0 } when ProductVersion.RevisionOf(ProductVersion.Controller) is null => "not compared: this build names no commit",
         { Total: 0 } => "no node reports an agent build yet",
         { Behind.Count: 0 } => "every agent runs this build",
         { Behind.Count: 1 } => $"{agents.Behind[0].Node.DisplayName ?? agents.Behind[0].Node.NodeId} runs {ProductVersion.Display(agents.Behind[0].Node.AgentVersion)}",

@@ -134,7 +134,7 @@ public sealed class ReleasesPageTests : IAsyncDisposable
         var cut = _ctx.Render<Releases>();
 
         string? rev = ProductVersion.RevisionOf(ProductVersion.Controller);
-        Assert.Equal(rev is null ? "this build does not know its commit, so it is in no release" : $"commit {Releases.Commit(rev)} is not in these notes",
+        Assert.Equal(rev is null ? "this build names no commit" : $"commit {Releases.Commit(rev)} is not in these notes",
             cut.Find("[data-testid=releases-running-detail]").TextContent);
         Assert.Equal("unknown: the build is not in the notes", cut.Find("[data-testid=releases-newer-detail]").TextContent);
         Assert.Empty(cut.FindAll("[data-testid=releases-current]"));
