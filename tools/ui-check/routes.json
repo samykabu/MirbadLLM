@@ -64,10 +64,13 @@
     "/nodes/demo-edge?tab=gpus",
     "/nodes/demo-edge?tab=services",
     "/nodes/demo-edge?tab=operations",
-    "/nodes/demo-edge?tab=settings"
+    "/nodes/demo-edge?tab=settings",
+    "/services",
+    "/services?node=demo-edge",
+    "/nodes/demo-rack?tab=services",
+    "/nodes/demo-old?tab=services"
   ],
   "others": [
-    "/services",
     "/backup",
     "/access",
     "/access/keys",

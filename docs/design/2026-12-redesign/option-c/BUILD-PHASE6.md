@@ -4,7 +4,7 @@ Branch `redesign/c-phase6`, cut from `redesign/option-c` at ad10f26, pull reques
 `BUILD-PHASE0.md` to `BUILD-PHASE5.md` first; this phase follows their style decision, uses their parts and sits inside
 phase 1's frame.
 
-Status: waves 1 and 2 merged (demo, actions; nodes, node); wave 3 (services, answers) next.
+Status: waves 1 to 3 merged (demo, actions; nodes, node; services, answers); wave 4 (finish) running.
 
 ## 1. Plan and where it stands
 
@@ -52,9 +52,9 @@ model editor, which no other package touches. Wave 4 is the lead's: coverage, th
 | actions | 1 | 8093 | merged (6b9ad37) | `Ui/NodeActionDialogs.razor` and `.css`, `Ui/NodeActions.cs`, `Ui/NodeRowMenu.razor` and `.css`, `Ui/JoinCommandView.razor` and `.css`, `Ui/PendingNodeFacts.razor` and `.css`, `Ui/AgentUpdatesCallout.razor` and `.css`, `Ui/AgentUpdatePanel.razor` and `.css`, their tests | `phase6/actions.md` |
 | nodes | 2 | 8092 | merged | `Pages/Nodes.razor` and `.css`, the new Add node page (`Pages/AddNode.razor` and `.css`) and `Ui/AddNodeDialog.razor` (it becomes the page, or is removed when nothing uses it), `Ui/NodeCard`, `NodeGroup`, `NodeGroupView.cs`, `FleetNodes.cs`, `NodeFilter` only as Nodes needs them, the `/add-node` entry in `Layout/NavMap.cs` (one entry and one menu item), their tests | `phase6/nodes.md` |
 | node | 2 | 8093 | merged | `Pages/NodeDetail.razor` and `.css` (every tab but the body of Services), `Ui/NodeStorageCleanup.razor`, partial files `Pages/NodeDetail.*.cs` it creates, their tests | `phase6/node.md` |
-| services | 3 | 8092 | running | `Pages/Services.razor` and `.css`, `Ui/NodeServices.razor` and `.css`, the Services tab's body in `Pages/NodeDetail.razor` (the managed table and the link), their tests | `phase6/services.md` |
-| answers | 3 | 8093 | running | `Pages/ModelEditor.razor` and `Pages/ModelEditor.*.cs` (RecipeFits, layout of Add model and the llama.cpp tabs, hints), `Components/ModelEditor/*`, `ModelFieldHelp.cs`, the runtimes' settings models only to read a default (no behaviour change), their tests | `phase6/answers.md` |
-| finish | 4 | — | waiting | `phase6/coverage.md` (final), tests for rows that had none, the phase checks | this file |
+| services | 3 | 8092 | merged | `Pages/Services.razor` and `.css`, `Ui/NodeServices.razor` and `.css`, the Services tab's body in `Pages/NodeDetail.razor` (the managed table and the link), their tests | `phase6/services.md` |
+| answers | 3 | 8093 | merged | `Pages/ModelEditor.razor` and `Pages/ModelEditor.*.cs` (RecipeFits, layout of Add model and the llama.cpp tabs, hints), `Components/ModelEditor/*`, `ModelFieldHelp.cs`, the runtimes' settings models only to read a default (no behaviour change), their tests | `phase6/answers.md` |
+| finish | 4 | 8092 | running | `phase6/coverage.md` (final), tests for rows that had none, the phase checks | this file |
 
 Integration after wave 1 (lead): merged without conflict. The demo state `operate` adds `demo-edge` (Degraded: models
 and cache volumes 3.3 % free, `fake-speech` placed on a GPU the node no longer reports; an agent from another build that
@@ -89,6 +89,17 @@ moved to `rebuilt`. Left for wave 3 and 4: `check.py` problems on the Services t
 package); heights over 1.25x at 1366 in `attention,operate`: Nodes 1.73x (seven nodes, demo-edge's five reason lines),
 Add node waiting 1.45x (`JoinCommandView` lists every agent bundle with its SHA-256), the node Overview of demo-edge
 1.45x (three reasons, the agent update, the disk steps).
+
+Integration after wave 3 (lead): merged without conflict; the save-parity fixtures are unchanged since phase 5
+(`git diff ad10f26 -- tests/MirbadLLM.UnitTests/Web/Fixtures` is empty). Services is an option C page whose body is
+`NodeServices` (node choice, five figures, Managed / Discovered); the node's Services tab shows the Managed table and
+links to the page; one action area per row; discovery now runs when the page opens and every 30 s while it is open (to
+fill "Found, not managed"; before, only when Discovered was opened); `ObjectLinks.NodeDiscovered` added; `NodeSelector`
+is no longer drawn. The answers package: `ModelEditor.RecipeImage` decides the image a recipe is checked against by the
+recipe's runtime (a llama.cpp recipe on a node that runs llama.cpp natively is now refused: no image to check the
+digest against); Add model and every Settings tab within 1.25x with the banner (highest 1.24x); 58 hints gained a
+default (`ModelFieldDefaults`, `FieldDefault.razor`, `ModelFieldDefaultsTests`). `routes.json`: `/services`,
+`/services?node=demo-edge`, the Services tab of demo-rack and demo-old moved to `rebuilt`.
 
 Shared files a package may touch, each change small and listed in its notes: `Ui/ObjectLinks.cs` (a new address,
 with a test), `Program.cs` (a service registration), `tools/ui-check/routes.json` (the lead moves routes).
