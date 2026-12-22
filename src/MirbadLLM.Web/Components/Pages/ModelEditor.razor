@@ -3029,6 +3029,14 @@ else
             _saveErrorDetails = [.. message.Details];
             return;
         }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or HttpRequestException or System.Text.Json.JsonException)
+        {
+            // XC-05: a write that fails for a reason no field holds is said in plain words, never with the exception's text.
+            // No id in Add model's text: StepOf would read "recipe-…" as a recipe problem.
+            _saveError = (IsNew ? "The new model" : $"Not saved: the settings of {definition.Id}") +
+                " could not be written just now. Try again; if it keeps failing, the controller's log says why.";
+            return;
+        }
 
         // The registry stamps the placement generation (a GPU change increments it): the next save from this page carries it.
         var stored = IsNew ? definition : await Registry.GetAsync(definition.Id) ?? definition;
@@ -4055,10 +4063,6 @@ else
                                 <option value="@level">@level</option>
                             }
                         </InputSelect>
-                        @if (_original is not null && ModelCapabilities.Task(_original) is { State: QualificationState.Conflicting } qualification)
-                        {
-                            <span class="c-hint">@qualification.Reason</span>
-                        }
                     </div>
                 }
                 <div class="c-field">
@@ -4123,6 +4127,11 @@ else
                         <span class="c-hint" id="tags-hint" data-testid="tags-hint">
                             <span class="c-mono">@EffectiveTags.Count</span> of <span class="c-mono">@ModelTags.MaxTags</span>, up to @ModelTags.MaxLength characters each. @(IsNew && !_tagsTouched ? "Prefilled with the suggested tags until you change them." : "Changing tags never needs a restart.")
                         </span>
+                        @* As the old editor: for every runtime, not only those with a reasoning effort (cov 28). *@
+                        @if (_original is not null && ModelCapabilities.Task(_original) is { State: QualificationState.Conflicting } qualification)
+                        {
+                            <span class="c-hint" data-testid="tags-task-conflict">@qualification.Reason</span>
+                        }
                     </div>
                 </div>
             </div>

@@ -2,6 +2,7 @@ using Bunit;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using MirbadLLM.Agent.Contracts;
 using MirbadLLM.Core;
 using MirbadLLM.Orchestration;
 using MirbadLLM.Orchestration.Benchmarking;
@@ -238,6 +239,138 @@ public sealed class ModelEditorNewCTests : IDisposable
         cut.ClickAt("[data-testid=save-error-go]");
 
         Assert.Equal("identity", Current(cut));
+    }
+
+    [Theory]
+    [InlineData(DownloadState.Queued, "Waiting for the download container to start.")]
+    [InlineData(DownloadState.Downloading, "Progress counts files as they finish, so it moves in steps.")]
+    public void ARunningDownload_SaysWhatItsProgressMeans(DownloadState state, string words)
+    {
+        // cov 24, 268: one status box with the figures, the bar, what the progress means, and Cancel download.
+        var downloader = new FakeHuggingFaceDownloader
+        {
+            OnStart = r => new DownloadStatus(r.Folder ?? "m1", r.RepoId, r.Revision, state, 1L << 30, 4L << 30, null, null),
+        };
+        using var ctx = Context(new FakeModelRegistry(), downloader: downloader);
+        var cut = ctx.Render<ModelEditor>();
+        cut.ClickAt("[data-testid=source-download-tab]");
+        cut.Find("[data-testid=field-repo-id]").Change("org/m1");
+
+        cut.ClickAt("[data-testid=start-download-button]");
+
+        cut.WaitForAssertion(() => Assert.Equal(state.ToString(), Text(cut, "download-state")), Wait);
+        Assert.Contains(words, cut.Find("[data-testid=download-percent]").ParentElement!.TextContent, StringComparison.Ordinal);
+        Assert.Equal("25%", Text(cut, "download-percent"));
+        Assert.NotNull(cut.Find("[data-testid=cancel-download-button]"));
+    }
+
+    [Theory]
+    [InlineData("not-a-receipt", "Invalid publication identifier.")]
+    [InlineData("0b3a3d3c-1c43-4f0e-9d62-2f6d0c1f6b11", "The portal recipe could not be loaded.")] // no portal here
+    public void RecipeQuery_ThatCannotBeRead_OpensTheRecipeSource_WithTheReason(string receipt, string notice)
+    {
+        // cov 265, missed 1: ?recipe=<id> reads a published recipe; when it cannot, the Recipe source says why.
+        using var ctx = Context(new FakeModelRegistry());
+        ctx.Services.GetRequiredService<NavigationManager>().NavigateTo("models/new?recipe=" + receipt);
+        var cut = ctx.Render<ModelEditor>();
+
+        cut.WaitForAssertion(() => Assert.Contains(notice, Text(cut, "recipe-notice"), StringComparison.Ordinal), Wait);
+        Assert.Equal("true", cut.Find("[data-testid=source-recipe-tab]").GetAttribute("aria-pressed"));
+    }
+
+    [Fact]
+    public void Nim_HasNoCheckpointStep()
+    {
+        // cov 5: the steps follow the runtime; a NIM image fetches its own model, so Checkpoint goes.
+        var node = ListOnlyNodeRegistry.Node("dgx") with
+        {
+            Approved = true,
+            LastCapabilities = new NodeCapabilities
+            {
+                Protocol = Protocol.Range,
+                AgentVersion = "1.3.0",
+                Os = new NodeOsInfo("linux", "Linux", "6.8"),
+                Arch = "arm64",
+                Memory = new NodeMemoryInfo(MemoryModel.Unified, 128),
+                Runtimes =
+                [
+                    new RuntimeCapability { Kind = RuntimeKind.Vllm, Delivery = LaunchDelivery.Container, Available = true },
+                    new RuntimeCapability { Kind = RuntimeKind.Nim, Delivery = LaunchDelivery.Container, Available = true },
+                ],
+            },
+        };
+        using var ctx = Context(new FakeModelRegistry(), nodes: new ListOnlyNodeRegistry(node));
+        var cut = ctx.Render<ModelEditor>();
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=placement-runtime-nim]")), Wait);
+        Assert.Equal(["where", "checkpoint", "identity", "memory", "tuning", "review"], Steps(cut));
+
+        cut.ClickAt("[data-testid=placement-runtime-nim]");
+
+        Assert.Equal(["where", "identity", "memory", "tuning", "review"], Steps(cut));
+        Assert.Equal("Step 1 of 5", Text(cut, "wizard-count"));
+    }
+
+    [Fact]
+    public async Task AnAddTheRegistryCannotWrite_IsSaidInReviewInPlainWords_WithoutTheExceptionText()
+    {
+        // XC-05: a failure no step holds names no step and carries no exception text.
+        var registry = new FakeModelRegistry { WriteFailure = new IOException(@"Access to the path 'C:\data\models.json' is denied.") };
+        using var ctx = Context(registry);
+        var cut = ctx.Render<ModelEditor>();
+        FillTheDraft(cut);
+        NextUntil(cut, "review");
+
+        await cut.InvokeAsync(() => cut.Find("form").SubmitAsync());
+
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=wizard-refused]")), Wait);
+        Assert.Equal("The new model could not be written just now. Try again; if it keeps failing, the controller's log says why.", Text(cut, "save-error"));
+        Assert.Empty(cut.FindAll("[data-testid=save-error-go]"));
+        Assert.DoesNotContain("models.json", cut.Markup, StringComparison.Ordinal);
+        Assert.Equal("review", Current(cut));
+    }
+
+    [Fact]
+    public void AnEmptyId_HoldsNameAndTags_AndAClearedIdShowsTheOldEditorsMessage()
+    {
+        // cov 60: as in the old editor, an empty id holds the step with the step's own words, and a cleared id shows the
+        // framework's text of its [Required] (it has no message of its own, before and after the rebuild).
+        using var ctx = Context(new FakeModelRegistry());
+        var cut = ctx.Render<ModelEditor>();
+        cut.Find("[data-testid=field-model-path]").Change("checkpoints/m1");
+        cut.ClickAt("[data-testid=wizard-next]");
+        cut.Find("[data-testid=field-served-name]").Change("M1");
+
+        Assert.Equal("Fill in the id and the served name.", Text(cut, "wizard-next-hint"));
+        Assert.True(cut.Find("[data-testid=wizard-next]").HasAttribute("disabled"));
+
+        cut.Find("[data-testid=field-id]").Change("m1");
+        cut.Find("[data-testid=field-id]").Change("");
+
+        Assert.Equal("identity", Current(cut));
+        Assert.Equal("The Id field is required.", cut.Find("#field-id-error").TextContent.Trim());
+    }
+
+    [Fact]
+    public void AFolderReadFromTheNode_PutsTheSuggestedBudgetAndItsFormulaUnderMemoryBudget()
+    {
+        // cov 33: the suggestion exists only once a folder was read, so only Add model has it (Settings never had it).
+        string folder = Path.Combine(_root, "qwen-small");
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, "config.json"), """
+            { "architectures": ["Qwen3ForCausalLM"], "dtype": "bfloat16", "max_position_embeddings": 32768, "num_hidden_layers": 4,
+              "num_attention_heads": 8, "num_key_value_heads": 8, "head_dim": 64 }
+            """);
+        File.WriteAllBytes(Path.Combine(folder, "model.safetensors"), new byte[1024]);
+        using var ctx = Context(new FakeModelRegistry());
+        var cut = ctx.Render<ModelEditor>();
+
+        cut.Find("[data-testid=field-source-folder]").Change("qwen-small");
+
+        string hint = Text(cut, "memory-budget-hint");
+        Assert.Contains("Suggested: ", hint, StringComparison.Ordinal);
+        Assert.Contains("GiB weights + ", hint, StringComparison.Ordinal);
+        Assert.Contains("GiB runtime overhead + ", hint, StringComparison.Ordinal);
+        Assert.Contains("GiB KV cache (32,768 tokens @ fp8", hint, StringComparison.Ordinal);
     }
 
     [Fact]

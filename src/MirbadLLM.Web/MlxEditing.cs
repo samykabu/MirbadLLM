@@ -191,7 +191,13 @@ public static class MlxEditing
 
         var a = before.Mlx ?? new MlxSettings { ModelFolder = "" };
         var b = after.Mlx ?? new MlxSettings { ModelFolder = "" };
-        Add("Checkpoint folder", Or(a.ModelFolder, "none"), Or(b.ModelFolder, "none"));
+        // The form has one field for the folder, Model path, and SettingChanges names its change: the folder gets a row of
+        // its own only when it is not the model path (one name per setting, changes.md B 20).
+        if (!SameFolder(a.ModelFolder, before.ModelPath) || !SameFolder(b.ModelFolder, after.ModelPath))
+        {
+            Add("Checkpoint folder", Or(a.ModelFolder, "none"), Or(b.ModelFolder, "none"));
+        }
+
         Add(SettingNames.ConcurrentRequests, a.Parallel.ToString(Culture), b.Parallel.ToString(Culture));
         Add("Prompt cache", UiFormat.GiB(a.PromptCacheGiB), UiFormat.GiB(b.PromptCacheGiB));
         Add("Default answer length", Tokens(a.MaxTokens), Tokens(b.MaxTokens));
@@ -207,6 +213,9 @@ public static class MlxEditing
     }
 
     private static string Decimal(double value) => value.ToString("0.0", Culture);
+
+    private static bool SameFolder(string? folder, string? modelPath) =>
+        string.Equals((folder ?? "").Trim().Trim('/'), (modelPath ?? "").Trim().Trim('/'), StringComparison.Ordinal);
 
     private static string Or(string? value, string fallback) => string.IsNullOrEmpty(value) ? fallback : value;
 

@@ -4,7 +4,7 @@ Branch `redesign/c-phase5`, cut from `redesign/option-c` at d0a4c74, pull reques
 `BUILD-PHASE0.md` to `BUILD-PHASE4.md` first; this phase follows their style decision, uses their parts, sits inside
 phase 1's frame and keeps phase 2's model header on Settings.
 
-Status: waves 1 and 2 merged (integrate e7851dc carries settings; demo2 ccc630e). Wave 3 (new) running; coverage.md assembled beside it. The lead was restarted on 15 Dec after a stop for low memory: at most two workers and two package previews at once.
+Status: waves 1, 2 and 3 merged (8fc4775). The finish package (the lead's own: the open items of coverage.md, tests for the unchecked rows, fields.md and coverage.md final, the phase checks) is on `redesign/c-phase5-finish`. The lead was restarted on 15 Dec after a stop for low memory, paused by the owner, and moved between accounts on 22 Dec: at most two workers and two package previews at once.
 
 ## 1. Plan and where it stands
 
@@ -48,8 +48,9 @@ the editor will use, and the date format). Wave 2 rebuilds Model settings and, b
 | fixes | 2 | 8094 | merged (cb08442) | what the wave 1 checks found on pages of phases 1 to 4 with `DEMO_STATES=runtimes`: the Overview's models table at 1366, the Evaluate Summary's "not measured yet" note, the Served tile's date (XC-09); `Ui/StatTile.razor` (a tooltip on the detail line), `Pages/EvaluateSummary.razor`, `Pages/Dashboard.razor` and `Widgets/*` as needed; the lead's checks of the wave 1 tree | `phase5/fixes.md` |
 | integrate | 2b | 8092 | merged (e7851dc) | merges `redesign/c-phase5-settings` and wires Model settings to the parts package's option C cards (`LlamaCppSection`, `MlxSection` `Part`, `GpuPicker`, `PlacementSection`, `FieldHelp`); owns `Pages/ModelEditor.razor` (edit form), `Pages/ModelEditor.*.cs`, `LlamaCppSection`, `MlxSection`, `GpuPicker`, `FieldHelp`, `ModelFieldHelp.cs`, `SettingChanges.cs` for this; the Settings heights; their tests | `phase5/integrate.md` |
 | demo2 | 2b | 8093 | merged (ccc630e) | `deploy/demo/*`: `DEMO_STATES=attention,runtimes` must start (the `attention` node join is refused with "Too many enroll attempts" after `runtimes` joined its nodes) | `phase5/demo.md` (a section added) |
-| new | 3 | 8092 | running | `Pages/ModelEditor.razor` (the Add model wizard: everything `IsNew` draws), `Pages/ModelEditor.*.cs` partials it creates, the links that open Add model from a node (MO-16: the Nodes menu and the result of approving a node, one link each), their tests | `phase5/new.md` |
-| coverage | 3 | — | running | `phase5/coverage.md` (first form, from the package notes; the lead finishes it) | this file |
+| new | 3 | 8092 | merged (341c97a) | `Pages/ModelEditor.razor` (the Add model wizard: everything `IsNew` draws), `Pages/ModelEditor.*.cs` partials it creates, the links that open Add model from a node (MO-16: the Nodes menu and the result of approving a node, one link each), their tests | `phase5/new.md` |
+| coverage | 3 | — | merged (8fc4775) | `phase5/coverage.md` (first form, from the package notes; the lead finishes it) | this file |
+| finish | 4 | — | lead, in progress | `phase5/coverage.md` and `phase5/fields.md` (final form), tests for rows that had none, the small product fixes they found (XC-05 registry write, one row per setting, the task-conflict line for every runtime, Add model link after approving in the Add node dialog), the phase checks | `phase5/coverage.md` For the lead |
 
 Shared files a package may touch, each change small and listed in its notes: `Ui/ObjectLinks.cs` (a new address,
 with a test), `Program.cs` (a service registration), `tools/ui-check/routes.json` (the lead moves routes).

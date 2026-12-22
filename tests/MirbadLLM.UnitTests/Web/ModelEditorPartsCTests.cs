@@ -40,7 +40,8 @@ public sealed class ModelEditorPartsCTests
     private static RuntimeCapability Rt(RuntimeKind kind, LaunchDelivery delivery = LaunchDelivery.Container) =>
         new() { Kind = kind, Delivery = delivery, Available = true, Versions = [] };
 
-    private static PlacementNode Node(string id, IReadOnlyList<RuntimeCapability> runtimes, IReadOnlyList<GpuCapability>? gpus = null, bool draining = false) =>
+    private static PlacementNode Node(string id, IReadOnlyList<RuntimeCapability> runtimes, IReadOnlyList<GpuCapability>? gpus = null, bool draining = false,
+        string? accelerator = null) =>
         new(ListOnlyNodeRegistry.Node(id) with
         {
             Approved = true,
@@ -55,6 +56,7 @@ public sealed class ModelEditorPartsCTests
                 Features = [],
                 Gpus = gpus ?? [],
                 Runtimes = runtimes,
+                Accelerator = accelerator,
             },
         }, null);
 
@@ -282,6 +284,55 @@ public sealed class ModelEditorPartsCTests
         Assert.Equal("switch", keep.GetAttribute("role"));
         Assert.True(keep.HasAttribute("checked"));
         Assert.NotNull(cut.Find("[data-testid=placement-fit]"));
+    }
+
+    [Fact]
+    public void PlacementSection_C_OnAVulkanNode_SaysLlamaCppRunsThroughVulkan_AndTheEstimateIsCalibratedOnCuda()
+    {
+        // cov 9: the Vulkan note under the GPUs and in the llama.cpp estimate's footer; a CUDA node has neither.
+        using var ctx = NewContext();
+        var amd = Node("amd-box", [Rt(RuntimeKind.LlamaCpp, LaunchDelivery.Process)], [Gpu(0, GpuA)], accelerator: NodeAccelerators.Vulkan);
+        var cut = RenderC<PlacementSection>(ctx, p => p
+            .Add(x => x.Nodes, new[] { amd, Node("cuda-box", [Rt(RuntimeKind.LlamaCpp)], [Gpu(0, GpuB)]) })
+            .Add(x => x.NodeId, "amd-box").Add(x => x.Runtime, RuntimeKind.LlamaCpp).Add(x => x.GpuUuids, new[] { GpuA }));
+
+        Assert.StartsWith("amd-box runs llama.cpp through Vulkan (experimental, not yet verified on AMD or Intel hardware).",
+            cut.Find("[data-testid=placement-gpus-vulkan]").TextContent.Trim(), StringComparison.Ordinal);
+
+        cut.Render(p => p.Add(x => x.NodeId, "cuda-box").Add(x => x.GpuUuids, new[] { GpuB }));
+        Assert.Empty(cut.FindAll("[data-testid=placement-gpus-vulkan]"));
+
+        var estimate = new GgufMemoryEstimate { WeightsGiB = 4, KvGiB = 2, ComputeGiB = 1, CudaContextGiB = 0.5, BudgetGiB = 8.3 };
+        var section = RenderC<LlamaCppSection>(ctx, p => p
+            .Add(x => x.Form, new LlamaCppForm { ContextSize = 8192, Parallel = 1 }).Add(x => x.Part, EditorCard.Estimate)
+            .Add(x => x.Estimate, estimate).Add(x => x.Vulkan, true));
+
+        Assert.StartsWith("Calibrated on CUDA. This node runs llama.cpp through Vulkan (experimental)",
+            section.Find("[data-testid=llama-estimate-vulkan]").TextContent.Trim(), StringComparison.Ordinal);
+        Assert.Contains("Backend context", section.Find("[data-testid=llama-estimate]").TextContent, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void GpuPicker_C_AGpuNoLongerOnTheNode_StaysTicked_WithAWarningAndWhatToDo()
+    {
+        // cov 16 on the option C form: the missing GPU keeps its row; unticking it drops it from the selection.
+        using var ctx = NewContext();
+        IReadOnlyList<string> selected = [GpuA, "GPU-gone"];
+        var cut = RenderC<GpuPicker>(ctx, p => p
+            .Add(x => x.Gpus, new[] { Gpu(0, GpuA), Gpu(1, GpuB) }).Add(x => x.Selected, selected)
+            .Add(x => x.SelectedChanged, s => selected = s)
+            .Add(x => x.Node, "pc-office").Add(x => x.TestId, "placement-gpus"));
+
+        var row = cut.Find("[data-testid=placement-gpus-missing-GPU-gone]");
+        Assert.Contains("c-me-gpu", row.ClassList);
+        string text = System.Text.RegularExpressions.Regex.Replace(row.TextContent, @"\s+", " ").Trim();
+        Assert.Contains("no longer on pc-office", text, StringComparison.Ordinal);
+        Assert.Contains("GPU-gone was removed or replaced. Untick it and pick another GPU.", text, StringComparison.Ordinal);
+        Assert.True(cut.Find("[data-testid=placement-gpus-check-GPU-gone]").HasAttribute("checked"));
+
+        cut.Find("[data-testid=placement-gpus-check-GPU-gone]").Change(false);
+
+        Assert.Equal([GpuA], selected);
     }
 
     [Fact]

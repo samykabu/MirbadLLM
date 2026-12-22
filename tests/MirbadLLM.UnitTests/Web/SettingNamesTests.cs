@@ -90,6 +90,20 @@ public sealed class SettingNamesTests
     }
 
     [Fact]
+    public void Mlx_AModelPathChange_IsOneRowUnderTheFormsName()
+    {
+        // The MLX folder is saved from the Model path field: one field, one row (cov 269), not also "Checkpoint folder".
+        var before = Vllm with { Runtime = RuntimeKind.Mlx, ModelPath = "qwen-a", Mlx = new MlxSettings { ModelFolder = "qwen-a" } };
+        var after = before with { ModelPath = "qwen-b/", Mlx = before.Mlx! with { ModelFolder = "qwen-b" } };
+
+        Assert.Equal(["Model path: qwen-a → qwen-b/"], SettingChanges.AllRestartNeeded(before, after).Select(c => c.ToString()));
+
+        // A folder that is not the model path (written outside this form) still shows as its own change.
+        var apart = before with { Mlx = before.Mlx! with { ModelFolder = "elsewhere" } };
+        Assert.Equal(["Checkpoint folder: qwen-a → elsewhere"], SettingChanges.AllRestartNeeded(before, apart).Select(c => c.ToString()));
+    }
+
+    [Fact]
     public void ContainerFields_AreNamedAsTheForm()
     {
         var before = Vllm with { Runtime = RuntimeKind.Sglang, Container = new ContainerRuntimeSettings { Image = "a:1" } };
