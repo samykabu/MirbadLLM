@@ -4,7 +4,7 @@ Branch `redesign/c-phase6`, cut from `redesign/option-c` at ad10f26, pull reques
 `BUILD-PHASE0.md` to `BUILD-PHASE5.md` first; this phase follows their style decision, uses their parts and sits inside
 phase 1's frame.
 
-Status: waves 1 to 3 merged (demo, actions; nodes, node; services, answers); wave 4 (finish) running.
+Status: all four waves merged (4378dfd); the lead's checks of the whole phase passed (section 5); pull request into `redesign/option-c` open.
 
 ## 1. Plan and where it stands
 
@@ -54,7 +54,7 @@ model editor, which no other package touches. Wave 4 is the lead's: coverage, th
 | node | 2 | 8093 | merged | `Pages/NodeDetail.razor` and `.css` (every tab but the body of Services), `Ui/NodeStorageCleanup.razor`, partial files `Pages/NodeDetail.*.cs` it creates, their tests | `phase6/node.md` |
 | services | 3 | 8092 | merged | `Pages/Services.razor` and `.css`, `Ui/NodeServices.razor` and `.css`, the Services tab's body in `Pages/NodeDetail.razor` (the managed table and the link), their tests | `phase6/services.md` |
 | answers | 3 | 8093 | merged | `Pages/ModelEditor.razor` and `Pages/ModelEditor.*.cs` (RecipeFits, layout of Add model and the llama.cpp tabs, hints), `Components/ModelEditor/*`, `ModelFieldHelp.cs`, the runtimes' settings models only to read a default (no behaviour change), their tests | `phase6/answers.md` |
-| finish | 4 | 8092 | running | `phase6/coverage.md` (final), tests for rows that had none, the phase checks | this file |
+| finish | 4 | 8092 | merged (4378dfd) | `phase6/coverage.md` (final), tests for rows that had none, the phase checks | this file |
 
 Integration after wave 1 (lead): merged without conflict. The demo state `operate` adds `demo-edge` (Degraded: models
 and cache volumes 3.3 % free, `fake-speech` placed on a GPU the node no longer reports; an agent from another build that
@@ -148,20 +148,104 @@ BUILD-PHASE1 to BUILD-PHASE5 section 3 still hold (scope, rebuilt pages, hooks, 
 
 ## 4. Decisions
 
-None yet beyond section 2.
+From the package notes (each note's section 3 has the detail and the reason):
+
+1. **Add node's address is `/add-node`** (section 2). `Ui/AddNodeDialog.razor` is gone; the page keeps everything the
+   dialog did (admin login check, live id check, every field, the join command, the 2 s poll, approval, the Add model
+   link after approving).
+2. **Every node action asks first, on the old pages too** (actions): Update now, Update N nodes and the Auto-update
+   switch (on and off) now ask; the fleet confirmation lists the nodes from the same `OutdatedAgents()` the master acts
+   on, each "Yes" or why it is skipped. Approve is no longer in the "⋯" menu (once per pending node). "Remove" is Reject
+   (pending) or Revoke (approved): the product has no other removal.
+3. **Re-pair and Revoke without admin login** stay in option C's menu and bar, off with "needs admin login"; Rotate on a
+   node that cannot rotate stays with its reason (actions 4, 5).
+4. **"Need you" is `FleetStatus`'s count** (nodes): not Online, draining or pending. An Online node with only an
+   "another build" or certificate alert is not counted or sorted first; its line still shows.
+5. **Reasons**: the product's own sentences, the master's code word removed (`NodeDetail.ReasonText`, both pages); the
+   bar cuts each to its first clause. Nothing invented. "Agent outdated" reads "Agent from another build: update it"
+   (one protocol version; demo).
+6. **Errors recorded by the master's services** (a rotation's last error, a CA step error, an offline node's "Last
+   error: …", the node API's refusals, a `HostServiceException`) are shown as recorded, under their label. The pages' own
+   failures are plain words with the exception in the log (XC-05). Strict XC-05 for the recorded ones would mean
+   changing those services: for the owner.
+7. **Clear history is a filter of your own view** (node): lines the earlier "Clear history" wrote are ignored, because
+   they hid lines from every admin (FL-12).
+8. **Settings save** (node): a save-parity test was written on the old page first (e129c09) and passes on the new one;
+   Concurrent starts is read-only and never sent; an unsaved edit survives a node action (missed 22).
+9. **Unused model files** (node): opening the dialog scans (a read); deleting needs admin login, a signed-in session, the
+   typed node id and the red confirm; each folder ends Deleted with the space freed or Not deleted with the cause.
+10. **Services** (services): discovery is listed when the Services page opens and every 30 s while it is open (before:
+    only when Discovered was opened); the node tab never lists it. "Need you" counts failed managed services. Stop
+    managing keeps today's confirmation (no typed name). "Open {node}" opens the node's Overview (changes.md 0.2).
+    `NodeSelector`'s markup is no longer drawn (phase 8 can delete it). The node page reads the node's managed services
+    on each refresh (5 s limit, never holding the page) for its "1 failed" tab count (finish).
+11. **Recipe image** (answers 1): `ModelEditor.RecipeImage` checks a recipe against the image of its own runtime. vLLM
+    and llama.cpp in a container compare the node's default image; SGLang, NIM, TensorFold and Basalt in a container are
+    refused with "has no default image for X: each X model names its own"; a native process (MLX, native llama.cpp or
+    Basalt) is refused because there is no image to check the digest against. A llama.cpp recipe on a node that runs
+    llama.cpp natively is now refused (before it passed on the unused image's digest). The recipe reader accepts only vLLM
+    and llama.cpp recipes, so the other five rest on tests.
+12. **Defaults in hints** (answers 3): "Default X." where MirbadLLM applies the value, "Empty: <runtime> decides." where
+    nothing is sent. 60 hints state a default, 58 gained it (vLLM 16, llama.cpp 13, MLX 8, SGLang 4, NIM 3, TensorFold 6,
+    Basalt 8; two llama.cpp hints reworded). `ModelFieldDefaultsTests` rebuilds each sentence from the settings records
+    and the argument builders. Placeholders such as "Default (2048)" were left; they do not contradict the hints.
+13. **Lead, from the `operate` data on earlier pages**: a placed GPU the node no longer reports reads "GPU missing"
+    (`FleetNodes.GpuText`); the Overview's node scope wraps at every width.
 
 ## 5. Checks of the whole phase
 
-Not run yet.
+Run by the lead on the merged tree 4378dfd, with the demo image built from it (`DEMO_STATES=attention,jobs,library,runtimes,operate`,
+port 8092, loopback). Logs: `work/briefs/p6-checks/final/` (outside the repository). The finish package ran the same
+checks on its tree and also in the calm fleet (`phase6/finish.md` section 4).
+
+| Check | Result |
+|---|---|
+| `check.py --no-others`, the 68 rebuilt routes of phases 1 to 6, 400/1366/1920, dark and light | 0 problems |
+| `contrast.py --no-others`, same routes | 20,658 text nodes, 0 under the floor |
+| `keys.py` | 186 of 186 |
+| `shellwidth.py --routes all --widths 400,1366,1920 --no-stress` | 74 routes; the top bar fits at every width |
+| `check.py` / `contrast.py`, calm fleet (finish package, 16100ee) | 0 problems; 7,730 text nodes, 0 under the floor |
+| `dotnet build tests/MirbadLLM.UnitTests` | 0 warnings, 0 errors |
+| `dotnet test tests/MirbadLLM.UnitTests`, the whole project | 6,896 tests: 6,882 passed, 14 skipped, 0 failed (6,784 at the start of the phase) |
+
+Page height at 1366 x 768 with the attention banner: Nodes 768 in the calm fleet, 1.64x with seven nodes
+(`attention,operate`), 2.10x with eight (full state); a node's tabs 1.00x to 1.23x (demo-edge Overview 1.23x, from 1.45x);
+Add node 1.00x, waiting for the agent 1.19x (from 1.45x); Services 1.00x, Discovered 1.13x. Model editor (answers 2,
+`attention,runtimes`): Add model's first step 1.17x (from 1.27x), llama.cpp Settings 1.23x (from 1.31x), every step and
+tab of the seven runtimes at most 1.24x (`phase6/answers.md`). With the eight nodes of the full state Add model is 1.46x
+(its node cards take two rows).
 
 ## 6. Coverage and findings
 
-`phase6/coverage.md` (written from the package notes; the lead finishes it).
+`phase6/coverage.md`: 199 rows. `cov/50-operate.tsv` 112 of 112 met; `findings/50-operate.tsv` 17 of 17 met; the nine
+cross findings partly (met on this phase's screens, by the rule of phases 4 and 5); `changes.md` section 6 32 of 32;
+`missed.md` section 6 29 of 29. 140 rows seen in the browser, 7 by the check scripts, 52 by tests only (states the demo
+cannot produce; listed in the file).
 
 ## 7. Where the build differs from the design
 
-Not yet known.
+- **Height**: Nodes grows with the fleet (a row per node, a line per reason): 1.64x with seven nodes. Add model with
+  eight nodes 1.46x.
+- **Nodes' memory bar** is one segment without a legend: the list has no per-GPU model memory. A placed model's runtime
+  names after the count are left out.
+- **Not drawn, the product has no data**: "Started by" on an open operation, "Last changed" in the cleanup dialog,
+  "Created by" on Add node, the per-node "GiB for a new model" in the switcher, "GPU 1 has 1.4 for a model" on Services,
+  "Open its enrolment" for a pending node (the token lives only in the page that made it).
+- **The join command is not shown again** once the agent used the token, as today; a long command scrolls in its box.
+- **History's "From"** offers the start, the last 7 days or today, not a date picker.
+- **Certificate card**: Rotate and Re-pair at the top of the body, not in the header.
+- **Re-pair dialog** keeps "Done" and "Close" once the token exists (`ConfirmDialog` always draws its confirm).
+- **"What changes in this update"** is a link to Releases in option C.
+- **Services**: Stop managing has no typed name (today's confirmation); the Windows install line has no Copy button.
+- **"Agent outdated"** reads "Agent from another build" in the demo (the product's words for another commit).
 
 ## 8. What is left
 
-Everything above.
+- For the owner: "Update ended: Failed" never shows after an agent update that fails without restarting the agent: the
+  master closes the operation's record only on an operation event or at its own start (`AgentOperationRunner`), so the
+  panel keeps "Waiting for agent progress" (demo, finish). Not a page fix; not done.
+- For the owner: errors recorded by the master's services are shown as recorded (decision 6).
+- For the owner: a llama.cpp recipe on a native llama.cpp node is now refused (decision 11).
+- The Nodes list and Add model grow with the fleet past 1.25x (section 5).
+- Rows resting on code reading only: the job chip on a node row and in the bar, the "N merged changes" link.
+- `wwwroot/app.css` `.add-node` rules are unused now (phase 8). `NodeSelector`'s markup is unused (phase 8).
