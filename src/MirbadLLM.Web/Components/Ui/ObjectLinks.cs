@@ -15,6 +15,11 @@ public static class ObjectLinks
     /// <summary>The Restore tab of Backup &amp; restore, where a running restore shows.</summary>
     public const string Restore = "backup?tab=restore";
 
+    /// <summary>
+    /// The Add node page. Not under <c>nodes/</c>: any id matching the node id pattern ("add", "new") is a node's page.
+    /// </summary>
+    public const string AddNode = "add-node";
+
     /// <summary>A model: its Overview. This is where a model's name leads from every page.</summary>
     public static string Model(string id) => $"models/{Escape(id)}/overview";
 

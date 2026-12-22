@@ -1,0 +1,122 @@
+# Option C build, phase 6: Operate (Nodes, a node, Add node, Services), plus the owner's answers on phase 5
+
+Branch `redesign/c-phase6`, cut from `redesign/option-c` at ad10f26, pull request into `redesign/option-c`. Read
+`BUILD-PHASE0.md` to `BUILD-PHASE5.md` first; this phase follows their style decision, uses their parts and sits inside
+phase 1's frame.
+
+Status: plan written; wave 1 starting.
+
+## 1. Plan and where it stands
+
+Scope: `changes.md` section 6 (32 items), every row of `_src/cov/50-operate.tsv` (112) and
+`_src/findings/50-operate.tsv` (17), the rows of `_src/findings/00-cross.tsv` that name these screens (XC-01, 03, 05,
+06, 07, 09, 10, 11, 12), `missed.md` section 6, `_work/progress/50-operate.md`, and the owner's answers on phase 5
+(`work/briefs/build-phase6.md`):
+
+1. `RecipeFits` compares the image of the recipe's own runtime (SGLang, TensorFold, Basalt, MLX, NIM, llama.cpp, vLLM),
+   a test per runtime, refusal wording as phase 5 set it (missed 3).
+2. Add model and llama.cpp Settings within 1.25x of the window at 1366 x 768 with the attention banner (today 1.27x
+   and 1.31x); no field lost: `phase5/fields.md` and `ModelEditorSaveParityTests` (fixtures unchanged) still pass.
+3. Each field's default in its hint, in Model settings and Add model, for every runtime, taken from the code that
+   applies it, with a test that hint and applied default agree per runtime; "the runtime decides" in plain words where
+   there is none (missed 4).
+4. Back and Forward in older browsers: accepted as it is; nothing to do.
+
+XC-05 is still open on the node page from phase 4: failure text in the one pattern, no exception text.
+
+Screens and today's code (paths under `src/MirbadLLM.Web/Components/`):
+
+| Design screen | Route | Product today |
+|---|---|---|
+| operate (Nodes) | `/nodes` | `Pages/Nodes.razor`, `Ui/NodeRowMenu.razor`, `Ui/AgentUpdatesCallout.razor`, `Ui/NodeActionDialogs.razor` |
+| node (a node, five tabs) | `/nodes/{Id}` | `Pages/NodeDetail.razor`, `Ui/AgentUpdatePanel.razor`, `Ui/NodeStorageCleanup.razor`, `Ui/NodeServices.razor` (its tab), `Ui/NodeActionDialogs.razor` |
+| add-node | `/add-node` (new) | `Ui/AddNodeDialog.razor`, `Ui/JoinCommandView.razor`, `Ui/PendingNodeFacts.razor` |
+| services | `/services` | `Pages/Services.razor`, `Ui/NodeServices.razor` |
+
+The work is split into packages, as in phases 1 to 5. Each has its own branch `redesign/c-phase6-<name>` and
+worktree `work/c-p6-<name>`, writes its notes to `phase6/<name>.md` and is merged into `redesign/c-phase6` by the
+lead. The rules every package worker follows are `work/briefs/phase6-package-common.md` (outside the repository, next
+to the phase briefs). Workers run on Opus, at most two at a time (memory), in the foreground; at most two package
+previews at once.
+
+Four waves. Wave 1 builds what both node screens stand on: the demo state that shows what the operate screens are for
+(the `operate` state, section 3.5), and the node actions both screens open (the dialogs, the row menu, the join
+command, the agent update parts). Wave 2 rebuilds Nodes with Add node, and the node page, on those. Wave 3 rebuilds
+Services (and the node's Services tab, which shows the same table), and makes the owner's answers on phase 5 in the
+model editor, which no other package touches. Wave 4 is the lead's: coverage, the tests rows lack, the phase checks.
+
+| Package | Wave | Port | State | Owner of | Notes |
+|---|---|---|---|---|---|
+| Spine | 0 | — | done (this commit) | this file, `tools/ui-check/*`, `wwwroot/c.css`, `wwwroot/js/shell.js`, `Layout/*`, the shared parts of `Components/Ui/` (BUILD-PHASE0 section 2), `phase6/coverage.md` | this file |
+| demo | 1 | 8092 | starting | `deploy/demo/*`, `deploy/Dockerfile` (demo stage only, if needed), `tools/ui-check/preview.sh` and `.ps1`, `tools/ui-check/README.md` (its demo part), `tests/.../Deploy/DeployArtifactsTests*.cs` (demo tests), the agent's fake runtime (Development only) if a state cannot be shown without it | `phase6/demo.md` |
+| actions | 1 | 8093 | starting | `Ui/NodeActionDialogs.razor` and `.css`, `Ui/NodeActions.cs`, `Ui/NodeRowMenu.razor` and `.css`, `Ui/JoinCommandView.razor` and `.css`, `Ui/PendingNodeFacts.razor` and `.css`, `Ui/AgentUpdatesCallout.razor` and `.css`, `Ui/AgentUpdatePanel.razor` and `.css`, their tests | `phase6/actions.md` |
+| nodes | 2 | 8092 | waiting | `Pages/Nodes.razor` and `.css`, the new Add node page (`Pages/AddNode.razor` and `.css`) and `Ui/AddNodeDialog.razor` (it becomes the page, or is removed when nothing uses it), `Ui/NodeCard`, `NodeGroup`, `NodeGroupView.cs`, `FleetNodes.cs`, `NodeFilter` only as Nodes needs them, the `/add-node` entry in `Layout/NavMap.cs` (one entry and one menu item), their tests | `phase6/nodes.md` |
+| node | 2 | 8093 | waiting | `Pages/NodeDetail.razor` and `.css` (every tab but the body of Services), `Ui/NodeStorageCleanup.razor`, partial files `Pages/NodeDetail.*.cs` it creates, their tests | `phase6/node.md` |
+| services | 3 | 8092 | waiting | `Pages/Services.razor` and `.css`, `Ui/NodeServices.razor` and `.css`, the Services tab's body in `Pages/NodeDetail.razor` (the managed table and the link), their tests | `phase6/services.md` |
+| answers | 3 | 8093 | waiting | `Pages/ModelEditor.razor` and `Pages/ModelEditor.*.cs` (RecipeFits, layout of Add model and the llama.cpp tabs, hints), `Components/ModelEditor/*`, `ModelFieldHelp.cs`, the runtimes' settings models only to read a default (no behaviour change), their tests | `phase6/answers.md` |
+| finish | 4 | — | waiting | `phase6/coverage.md` (final), tests for rows that had none, the phase checks | this file |
+
+Shared files a package may touch, each change small and listed in its notes: `Ui/ObjectLinks.cs` (a new address,
+with a test), `Program.cs` (a service registration), `tools/ui-check/routes.json` (the lead moves routes).
+
+## 2. Routes
+
+Today's routes stay. Rebuilt in this phase and moved to `rebuilt` in `tools/ui-check/routes.json` by the lead when the
+package is merged: `/nodes`, `/nodes/demo-dgx` (and its tabs), `/nodes/demo-new` (pending, `attention`),
+`/nodes/demo-old` (offline, `attention`), the nodes of the `operate` state, `/add-node`, `/services`.
+
+**Add node's address is `/add-node`**, not `/nodes/add`: a node id matches `^[a-z0-9][a-z0-9-]{0,39}$`, so `add`
+(or `new`) is a valid node id and `/nodes/add` would hide that node's page. The API reserves `join-tokens` for the
+same reason (`Api/NodeApiEndpoints.cs:219`); reserving another id would refuse a name the product accepts today.
+`ObjectLinks.AddNode` is the one way to build it. The Nodes page keeps working with `/nodes` alone.
+
+## 3. Contracts between the packages
+
+BUILD-PHASE1 to BUILD-PHASE5 section 3 still hold (scope, rebuilt pages, hooks, the model header, `ObjectLinks`,
+`FleetStatus`, `AttentionWords`, demo states, `LeaveGuard`, `UiFormat.ShortDate`).
+
+1. **Node actions (actions).** `NodeActionDialogs` keeps its parameters and the product calls behind each action;
+   inside `CPage` or `CScope` it draws option C (`ConfirmDialog`, `Outcome` for a refusal, no exception text). One
+   name per action: "Re-pair…" everywhere (changes.md 6.5). Every action that changes a node asks first; the
+   fleet-wide Update and the Auto-update switch name the nodes they touch and say each agent restarts (6.4, 6.13).
+   The pages call the dialogs the way they do today; the actions notes name every entry point (method or parameter)
+   exactly, and a new one the pages need (the certificate's Rotate and Re-pair from a card, Revoke from the bar,
+   Approve and Reject from a pending node's bar) is added there, not in the page.
+2. **Row menu (actions).** `NodeRowMenu` offers, per node, what changes.md 6.9 lists (Services, "Add model on this
+   node", Rotate certificate with its reason when it cannot run) and is used by Nodes and by the node page's bar.
+3. **Agent update (actions).** `AgentUpdatesCallout` (Nodes) shows the outdated agents on arrival and asks before
+   "Update N nodes" and before turning Auto-update on or off. `AgentUpdatePanel` (the node page's "Agent outdated"
+   reason body) asks before Update now and opens "Update by hand" when the agent cannot update itself; a failed
+   update is said in words.
+4. **Join command (actions).** `JoinCommandView` draws the command and token for Add node and for Re-pair; it never
+   logs them. Add node (nodes package) mounts it; the page owns the steps.
+5. **Demo state `operate` (demo).** `DEMO_STATES=operate`, alone or with `attention`, adds what the operate screens are
+   for and no other state shows: a node whose agent is outdated, a Degraded node with more than one reason (if the fake
+   agent can produce one), a managed service that failed and one that runs, a discovered service that is not managed,
+   open operations and audit lines on a node. The demo notes give the node ids and what each shows. `attention`
+   already has the pending node `demo-new` and the Offline node `demo-old`.
+6. **Services table (services).** `NodeServices` keeps its parameters; the services package adds what the node tab
+   needs (the managed table only, plus the link to `/services` for that node). The node package leaves the Services
+   tab's body as it is and does not edit `NodeServices`.
+7. **Counts and links.** Node counts come from `FleetStatus`; a link to a model, node or job from `ObjectLinks`; a
+   node's reasons in words from `AttentionWords` where it already says them.
+
+## 4. Decisions
+
+None yet beyond section 2.
+
+## 5. Checks of the whole phase
+
+Not run yet.
+
+## 6. Coverage and findings
+
+`phase6/coverage.md` (written from the package notes; the lead finishes it).
+
+## 7. Where the build differs from the design
+
+Not yet known.
+
+## 8. What is left
+
+Everything above.
