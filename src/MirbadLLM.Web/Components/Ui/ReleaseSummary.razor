@@ -17,7 +17,7 @@
             @foreach (var (key, title, lines) in groups)
             {
                 <div role="group" aria-label="@title" data-testid="@($"{TestId}-{key}")">
-                    <span class="@CClass.Join("c-tag", key == "added" ? "c-tag--on" : key == "fixed" ? "c-tag--warn" : null)">@($"{title} ")<span class="c-num">@lines.Count</span></span>
+                    <span class="@CClass.Join("c-tag", key == "added" ? "c-tag--on" : key == "fixed" ? "c-tag--warn" : null)">@* c-tag is a flex box, which drops a space between its children: one inline child keeps it. *@<span>@($"{title} ")<span class="c-num">@lines.Count</span></span></span>
                     <ul>
                         @foreach (var (text, entry) in lines.Take(Limit ?? int.MaxValue))
                         {
