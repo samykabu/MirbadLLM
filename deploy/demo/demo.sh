@@ -52,7 +52,7 @@
 #              headers without tensor data (gguf.sh). Nothing starts these models. Not with empty.
 #   operate    what the Operate screens (Nodes, a node, Services) are for, on two more nodes. demo-edge (two GPUs) is
 #              Degraded: its disk is nearly full and GPU 1 was replaced under the model fake-speech; its agent is from
-#              another build and claims an update helper (an update it is sent fails: nothing is installed); it has host
+#              another build and claims an update helper (an update sent to it fails: nothing is installed); it has host
 #              services from a fake hostd (hostd.pl: running, failed, protected, stopped, and discovered ones), a model
 #              fake-ocr that loads for twelve hours (an open operation), and commands in its history. demo-rack is healthy,
 #              with an agent from another build and no update helper. Seeing another build needs a master that knows its
@@ -735,7 +735,8 @@ if has operate; then
   wait_until 10 "the fake hostd of demo-edge" test -S "$ROOT/demo-edge/hostd.sock"
   # The update helper's part of a pushed update, without installing anything: the agent claims a helper while this file
   # exists (DevFakeRuntime:UpdateHelperMarker), and this loop answers the order the agent leaves in its spool with a
-  # failure, as a helper reports an installer that failed (docs/multinode/agent-updates.md U7).
+  # failure, as a helper reports an installer that failed (docs/multinode/agent-updates.md U7). Sending an update needs a
+  # signed-in session, so with "password" (an automatic update, once turned on, needs none).
   touch "$ROOT/demo-edge/update-helper"
   ( set +e
     spool="$ROOT/demo-edge/state/update"
@@ -752,10 +753,12 @@ if has operate; then
   join demo-rack 9451
   http POST /api/nodes/demo-rack/approve >/dev/null
   start agent-demo-rack "$AGENT" --config "$HERE/agent.demo-rack.json"
-  # Commands in demo-edge's history (the node page's Operations tab): its host RAM reserve set, drained and back.
+  # Commands in demo-edge's history (the node page's Operations tab): its host RAM reserve set, drained and back, and an
+  # agent update the master refuses, because sending one needs a signed-in session (this master has no password yet).
   http PATCH /api/nodes/demo-edge '{"memoryReserveGiB":4}' >/dev/null
   http POST /api/nodes/demo-edge/drain >/dev/null
   http POST /api/nodes/demo-edge/undrain >/dev/null
+  ! http POST /api/nodes/demo-edge/agent-update '{}' >/dev/null || fail "the master sent an agent update without a signed-in session"
   # GPU missing: fake-speech is placed on GPU 1, then the agent comes back with that card replaced (another UUID), as
   # after a swap. fake-ocr is placed on GPU 0 and loads for twelve hours (StartDelay), so its launch stays open.
   add_model fake-speech demo-edge "$EDGE1" 6
@@ -767,9 +770,6 @@ if has operate; then
   wait_until 90 "demo-edge to come back with GPU 1 replaced" swapped
   start_model fake-ocr
   wait_until 30 "fake-ocr to be Starting" model_is fake-ocr Starting
-  # An update sent to demo-edge, which the loop above fails: its page then shows how a failed update reads.
-  wait_until 60 "demo-edge to accept an agent update" http POST /api/nodes/demo-edge/agent-update '{}'
-  wait_until 120 "the agent update of demo-edge to fail" grep -q '^exit=1$' "$ROOT/demo-edge/state/update/result"
 fi
 
 version="$(http GET /api/releases | sed -n 's/.*"controller":"\([^"]*\)".*/\1/p' | head -n 1)"

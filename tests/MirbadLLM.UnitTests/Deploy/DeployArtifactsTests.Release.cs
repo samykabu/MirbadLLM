@@ -240,7 +240,7 @@ public sealed partial class DeployArtifactsTests
         string script = File.ReadAllText(RepoFile("deploy", "demo", "demo.sh")).ReplaceLineEndings("\n");
         string root = Regex.Match(script, @"^ROOT=(\S+)$", RegexOptions.Multiline).Groups[1].Value;
         string[] states = [.. Regex.Match(script, @"^ +(\w+(?: \| \w+)+)\) ;;$", RegexOptions.Multiline).Groups[1].Value.Split(" | ")];
-        Assert.Equal(["attention", "takeover", "empty", "password", "recovery", "jobs", "running", "library", "unpaired", "noportal", "runtimes"], states);
+        Assert.Equal(["attention", "takeover", "empty", "password", "recovery", "jobs", "running", "library", "unpaired", "noportal", "runtimes", "operate"], states);
         // Each state is documented where the script is described and where the preview is.
         string readme = File.ReadAllText(RepoFile("tools", "ui-check", "README.md"));
         Assert.All(states, state =>
@@ -264,7 +264,7 @@ public sealed partial class DeployArtifactsTests
         // Every node a state adds listens on its own loopback port, and every model it adds is named as a fake and placed
         // on a demo node. The calm fleet's names stay: the UI checks read them.
         var joins = Regex.Matches(script, @"^ *join (demo-[a-z]+) (\d+)$", RegexOptions.Multiline).Select(m => (Node: m.Groups[1].Value, Port: int.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture))).ToList();
-        Assert.Equal(["demo-pc", "demo-mac", "demo-lab", "demo-new", "demo-old", "demo-away"], joins.Select(j => j.Node));
+        Assert.Equal(["demo-pc", "demo-mac", "demo-lab", "demo-new", "demo-old", "demo-away", "demo-edge", "demo-rack"], joins.Select(j => j.Node));
         Assert.Equal(joins.Count + 1, joins.Select(j => j.Port).Append(dgx.Port).Distinct().Count());
         Assert.Equal((pc.Port, DemoAgent("demo-mac", root).Port, lab.Port), (joins[0].Port, joins[1].Port, joins[2].Port));
         // Every node enrolls once from 127.0.0.1, demo-dgx from its bootstrap bundle and the others with join, within a
@@ -281,8 +281,8 @@ public sealed partial class DeployArtifactsTests
         Assert.True(joins.Count + 1 > new EnrollmentOptions().RateLimitPermits, "all states together enroll more nodes than the product's limit");
         Assert.Equal(2, Regex.Count(script, @"^ *start_master ""\$\{settings\[@\]\}"" ", RegexOptions.Multiline));
         var added = Regex.Matches(script, @"^ +add_model (\S+) (\S+) ", RegexOptions.Multiline).Where(m => !m.Groups[1].Value.StartsWith('"')).ToList();
-        Assert.Equal(["fake-reasoner", "fake-vision", "fake-embed", "fake-archive"], added.Select(m => m.Groups[1].Value));
-        Assert.All(added, m => Assert.Contains(m.Groups[2].Value, new[] { dgx.NodeId, lab.NodeId, "demo-old" }));
+        Assert.Equal(["fake-reasoner", "fake-vision", "fake-embed", "fake-archive", "fake-speech", "fake-ocr"], added.Select(m => m.Groups[1].Value));
+        Assert.All(added, m => Assert.Contains(m.Groups[2].Value, new[] { dgx.NodeId, lab.NodeId, "demo-old", "demo-edge" }));
         Assert.DoesNotContain(added, m => calm.Any(c => c[0] == m.Groups[1].Value));
 
         // jobs writes its records with fixed ids, so the UI check and the pages' notes can name /jobs?job=<id>: each id is in
@@ -315,7 +315,7 @@ public sealed partial class DeployArtifactsTests
         }
 
         // A refusal comes before the script touches anything (it would clear its state folder and start a master next).
-        foreach (string bad in new[] { "calm", "attention,bogus", "empty attention", "jobs,empty", "empty running", "library empty", "runtimes,empty" })
+        foreach (string bad in new[] { "calm", "attention,bogus", "empty attention", "jobs,empty", "empty running", "library empty", "runtimes,empty", "operate,empty" })
         {
             var refused = await RunAsync(bash, ["deploy/demo/demo.sh"], new() { ["DEMO_STATES"] = bad });
             Assert.Equal(1, refused.Exit);

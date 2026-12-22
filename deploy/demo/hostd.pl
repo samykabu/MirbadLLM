@@ -179,7 +179,7 @@ while (my $client = $server->accept) {
         read($client, $body, $length);
     }
     my ($status, $content) = answer($method // '', $path // '', $query // '', $body);
-    print "$method $target $status\n";
+    print "$method $target $status\n" unless $path eq '/gpu-processes'; # asked every few seconds
     print $client "HTTP/1.1 $status Demo\r\nContent-Type: application/json\r\nContent-Length: " . length($content) .
         "\r\nConnection: close\r\n\r\n$content";
     close $client;
