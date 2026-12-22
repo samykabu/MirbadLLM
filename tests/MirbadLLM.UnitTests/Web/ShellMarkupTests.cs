@@ -155,7 +155,6 @@ public sealed partial class ShellMarkupTests
 
     [Theory]
     [InlineData("/access/mcp", "Access", "MCP", "Access / MCP")]
-    [InlineData("/releases", "Operate", "Releases", "Operate / Releases")]
     public async Task APage_MarksItsGoalAndItsPage_AndKeepsItsOldFrameUntilItIsRebuilt(string path, string goal, string page, string trail)
     {
         using var doc = await GetAsync(path, TestContext.Current.CancellationToken);
@@ -185,6 +184,7 @@ public sealed partial class ShellMarkupTests
     [Theory]
     [InlineData("/backup", "Backups", "Operate / Backups")]
     [InlineData("/restore", "Restore", "Operate / Restore")]
+    [InlineData("/releases", "Releases", "Operate / Releases")]
     public async Task BackupsAndRestore_AreRebuilt_AsTwoPagesOfOperate(string path, string page, string trail)
     {
         using var doc = await GetAsync(path, TestContext.Current.CancellationToken);

@@ -1,78 +1,323 @@
 @page "/releases"
 @rendermode InteractiveServer
+@attribute [RebuiltPage]
 @using System.Globalization
+@using MirbadLLM.Web.Api
 @inject ReleaseNotes Notes
+@inject IServiceProvider Services
+@inject NavigationManager Nav
 
 <PageTitle>Releases · MirbadLLM</PageTitle>
 
-<PageHeader Title="Releases">
-    <Subtitle>This is MirbadLLM <span class="num" data-testid="releases-version">@ProductVersion.Display(ProductVersion.Controller)</span>. Every change, newest first, from the merged pull requests.</Subtitle>
-</PageHeader>
+@* Operate › Releases (option C, screen "releases"; changes.md 7.20-7.24, review OP-08, OP-09, D-21). The running build and
+   what is not deployed yet are figures; the releases are a paged list with the notes of one release beside it, each row
+   with its merge date and time (UTC). Search reads titles and note lines; the kind filter, the search and the chosen
+   release stay in the address (?kind=, ?q=, ?release=, the pager's ?page=). A commit id of any length is printed as it
+   is, "no commit id" when missing. Which agents run this build comes from the agent versions Nodes reads
+   (NodeAdminService.OutdatedAgents, the node status cache). Nothing acts on load: every control only reads. *@
+<CPage TestId="releases-page">
+    <PageHeader Title="Releases">
+        <Stamp><span data-testid="releases-stamp">from the merged pull requests · times in UTC</span></Stamp>
+    </PageHeader>
 
-@if (!Notes.Available || Notes.Entries.Count == 0)
-{
-    <EmptyState Title="No release notes in this build" TestId="releases-unavailable">
-        <ChildContent>
-            <p>The deploy job writes them from the merged pull requests. A build made locally, or one whose deploy could not reach GitHub, carries none.</p>
-        </ChildContent>
-    </EmptyState>
-}
-else
-{
-    var current = ProductVersion.RevisionOf(ProductVersion.Controller);
-    var running = Notes.Find(current);
-    <div class="release-filter segmented" role="radiogroup" aria-label="Kind of change" data-testid="releases-kind">
-        @foreach (var (id, label) in Kinds)
-        {
-            <label class="segmented-option"><input type="radio" name="release-kind" checked="@(_kind == id)" data-testid="@($"releases-kind-{id}")" @onchange="() => _kind = id" /><span>@label <span class="num">@Count(id)</span></span></label>
-        }
-    </div>
-    var visible = Notes.Entries.Where(e => _kind == "all" || Lines(e, _kind).Count > 0).OrderByDescending(e => e.MergedAt).ToList();
-    @if (visible.Count == 0) { <EmptyState Title="No changes in this category" TestId="releases-filter-empty" /> }
-    <div class="release-timeline" data-testid="releases-list">
-        @foreach (var day in visible.GroupBy(e => e.MergedAt.UtcDateTime.Date))
-        {
-            <section class="release-day" aria-label="@($"Merged {day.Key:yyyy-MM-dd} UTC")">
-                <time class="release-date" datetime="@day.Key.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)"><b>@day.Key.ToString("MMM d", CultureInfo.InvariantCulture)</b><span>@day.Key.Year</span></time>
-                <ol class="release-list">
-                @foreach (var entry in day)
-                {
-            bool isRunning = running is not null && entry.Number == running.Number;
-            bool future = running is not null && entry.MergedAt > running.MergedAt;
-            <li class="release-card panel @(isRunning ? "release-card--current" : null)" data-testid="@($"release-{entry.Number}")">
-                <div class="release-card-head">
-                    <h2 class="release-card-title">
-                        @if (entry.Url is { } url)
+    @if (!Notes.Available || Notes.Entries.Count == 0)
+    {
+        <GridRow Fill="true">
+            <Card Span="12" Label="No release notes" TestId="releases-unavailable-card">
+                <EmptyState Title="No release notes in this build" Icon="tag" TestId="releases-unavailable">
+                    <ChildContent>This is MirbadLLM <span class="c-num" data-testid="releases-version">@ProductVersion.Display(ProductVersion.Controller)</span>. The deploy job writes
+                        the notes from the merged pull requests. A build made locally, or one whose deploy could not reach GitHub, carries none.</ChildContent>
+                    <Actions><ActionButton Small="true" Href="nodes" TestId="releases-agents-on-nodes">Agent versions on Nodes</ActionButton></Actions>
+                </EmptyState>
+            </Card>
+        </GridRow>
+    }
+    else
+    {
+        var running = Running;
+        var newer = running is null ? [] : Notes.Entries.Where(e => e.MergedAt > running.MergedAt).ToList();
+        var visible = Visible;
+        var shown = Pager.Slice(visible, _page, _size, DefaultRows);
+        var selected = Selected(visible, running);
+        var agents = Agents();
+        <Kpis Label="This build" TestId="releases-facts">
+            @if (running is not null)
+            {
+                <StatTile Label="Running build" Value="@Number(ProductVersion.Controller)" Tone="Tone.Ready"
+                          Detail="@($"#{running.Number} · {Commit(running.Commit)} · merged {UiFormat.ShortDateUtc(running.MergedAt)}")" TestId="releases-running" />
+                <StatTile Label="Not deployed yet" Value="@UiFormat.Whole(newer.Count)" Unit="@(newer.Count == 1 ? "release" : "releases")"
+                          Tone="@(newer.Count > 0 ? Tone.Busy : Tone.Idle)"
+                          Detail="@(newer.Count == 0 ? "none: this is the newest release" : newer.Count == 1 ? $"#{newer[0].Number} merged {UiFormat.ShortDateUtc(newer[0].MergedAt)}" : $"newest #{newer[^1].Number} merged {UiFormat.ShortDateUtc(newer[^1].MergedAt)}")"
+                          TestId="releases-newer" />
+            }
+            else
+            {
+                @* A build that is not in the notes (changes.md 7.24): a state of its own; no row is Running or Not deployed yet. *@
+                <StatTile Label="Running build" Value="@Number(ProductVersion.Controller)"
+                          Detail="@(ProductVersion.RevisionOf(ProductVersion.Controller) is { } rev ? $"commit {Commit(rev)} is not in these notes" : "this build does not know its commit, so it is in no release")"
+                          TestId="releases-running" />
+                <StatTile Label="Not deployed yet" Value="@UiFormat.Missing" Detail="unknown: the build is not in the notes" TestId="releases-newer" />
+            }
+            <StatTile Label="In these notes" Value="@UiFormat.Whole(Notes.Entries.Count)" Unit="@(Notes.Entries.Count == 1 ? "release" : "releases")"
+                      Detail="@($"{Count("added")} added · {Count("fixed")} fixed · {Count("changed")} changed")" TestId="releases-count" />
+            <StatTile Label="Agents on this version" Value="@(agents.Total == 0 ? UiFormat.Missing : UiFormat.Whole(agents.Current))"
+                      Unit="@(agents.Total == 0 ? null : $"of {agents.Total}")" Tone="@(agents.Behind.Count > 0 ? Tone.Busy : agents.Total > 0 ? Tone.Ready : Tone.Idle)"
+                      Detail="@AgentsDetail(agents)" TestId="releases-agents-figure" />
+        </Kpis>
+
+        <GridRow Fill="true">
+            <Card Span="5" Title="Releases" Note="@(visible.Count == Notes.Entries.Count ? $"{Notes.Entries.Count} · newest first" : $"{visible.Count} of {Notes.Entries.Count} match")" Flush="true" TestId="releases-list-card">
+                <Tools>
+                    <div class="c-seg" role="group" aria-label="Kind of change" data-testid="releases-kind">
+                        @foreach (var (id, label) in Kinds)
                         {
-                            <a href="@url" target="_blank" rel="noopener">@entry.Title</a>
+                            <button type="button" aria-pressed="@(_kind == id ? "true" : "false")" data-testid="@($"releases-kind-{id}")" @onclick="() => SetKind(id)">@label <span class="c-num">@Count(id)</span></button>
+                        }
+                    </div>
+                    <input class="c-input c-rl-find" type="search" placeholder="Search titles and notes" aria-label="Search releases" data-testid="releases-find"
+                           @bind="_q" @bind:event="oninput" @bind:after="SetQuery" />
+                </Tools>
+                <ChildContent>
+                    @if (visible.Count == 0)
+                    {
+                        @if (Searching)
+                        {
+                            <EmptyState Title="@($"No release matches \"{_q.Trim()}\"")" Icon="search" NoMatch="true" Inline="true" TestId="releases-no-match">
+                                <ChildContent>The search reads titles and note lines of all @Plural(Notes.Entries.Count, "release")@(_kind == "all" ? ", in every kind of change" : $" with {_kind} changes").</ChildContent>
+                                <Actions><ActionButton Small="true" OnClick="ClearSearch" TestId="releases-clear-search">Clear the search</ActionButton></Actions>
+                            </EmptyState>
                         }
                         else
                         {
-                            @entry.Title
+                            <EmptyState Title="No changes in this category" Icon="tag" NoMatch="true" Inline="true" TestId="releases-filter-empty">
+                                <ChildContent>No release in these notes records a change of this kind.</ChildContent>
+                                <Actions><ActionButton Small="true" OnClick="@(() => SetKind("all"))" TestId="releases-show-all">Show every kind</ActionButton></Actions>
+                            </EmptyState>
                         }
-                    </h2>
-                    <span class="muted num">#@entry.Number · @entry.Commit[..7] · @UiFormat.RunTime(entry.MergedAt)</span>
-                    @if (isRunning)
-                    {
-                        <span class="chip chip--ready chip--inline" data-testid="releases-current">Running</span>
                     }
-                    else if (future)
+                    else
                     {
-                        <span class="chip chip--busy chip--inline">Not deployed yet</span>
+                        <nav class="c-secnav" aria-label="Releases, newest first" data-testid="releases-list">
+                            @foreach (var entry in shown)
+                            {
+                                <button type="button" aria-current="@(entry == selected ? "true" : null)" data-testid="@($"release-{entry.Number}")" @onclick="() => Select(entry)">
+                                    <span>@entry.Title<small>#@entry.Number · @Commit(entry.Commit) · @UiFormat.ShortDateUtc(entry.MergedAt)</small></span>
+                                    @Mark(entry, running)
+                                </button>
+                            }
+                        </nav>
                     }
-                </div>
-                <ReleaseSummary Entries="[entry]" Kind="@_kind" TestId="@($"release-{entry.Number}-notes")" />
-            </li>
+                </ChildContent>
+                <Footer>
+                    <Pager Total="visible.Count" @bind-Page="_page" @bind-Size="_size" DefaultSize="DefaultRows" Sizes="RowChoices"
+                           ResetKey="@($"{_kind}/{_q}")" Noun="releases" TestId="releases-pager" />
+                </Footer>
+            </Card>
+
+            <div class="c-col c-s7 c-rl-side">
+                @if (selected is not null)
+                {
+                    bool isRunning = selected == running;
+                    bool future = running is not null && selected.MergedAt > running.MergedAt;
+                    <Card Span="0" Title="@($"Release #{selected.Number}")" Label="@($"Notes of release #{selected.Number}")" Class="c-rl-notes"
+                          Note="@($"{Commit(selected.Commit)} · merged {UiFormat.ShortDateUtc(selected.MergedAt)}")" TestId="releases-notes">
+                        <State>@Mark(selected, running, badge: true)</State>
+                        <Actions>
+                            @if (selected.Url is { } url)
+                            {
+                                <ActionButton Small="true" Href="@url" target="_blank" rel="noopener" TestId="releases-pr">Pull request</ActionButton>
+                            }
+                            else
+                            {
+                                <ActionButton Small="true" DisabledReason="the notes carry no link for it" TestId="releases-pr">Pull request</ActionButton>
+                            }
+                        </Actions>
+                        <ChildContent>
+                            <div class="c-stack">
+                                <div><b data-testid="releases-notes-title">@selected.Title</b>
+                                    @if (future)
+                                    {
+                                        <span class="c-small c-muted" data-testid="releases-notes-future"> Newer than the running build @ProductVersion.Display(ProductVersion.Controller). It arrives with the next deploy of the controller.</span>
+                                    }
+                                    else if (isRunning)
+                                    {
+                                        <span class="c-small c-muted"> This is the build MirbadLLM runs now.</span>
+                                    }
+                                </div>
+                                <ReleaseSummary Entries="[selected]" Kind="@_kind" TestId="@($"release-{selected.Number}-notes")" />
+                            </div>
+                        </ChildContent>
+                    </Card>
                 }
-                </ol>
-            </section>
-        }
-    </div>
-}
+                <Card Span="0" Title="Agents" Label="Agent versions" Class="c-rl-agents" Note="@($"the controller runs {ProductVersion.Display(ProductVersion.Controller)}")" TestId="releases-agents">
+                    <State>
+                        @if (agents.Behind.Count > 0)
+                        {
+                            <StateBadge Text="@($"{agents.Behind.Count} outdated")" Tone="Tone.Busy" Icon="warning" TestId="releases-agents-state" />
+                        }
+                        else if (agents.Total > 0)
+                        {
+                            <StateBadge Text="All current" Tone="Tone.Ready" Icon="state-ready" TestId="releases-agents-state" />
+                        }
+                    </State>
+                    <Actions><ActionButton Small="true" Href="nodes" TestId="releases-agents-nodes">Update agents on Nodes</ActionButton></Actions>
+                    <ChildContent>
+                        @if (agents.Total == 0)
+                        {
+                            <span class="c-small c-muted" data-testid="releases-agents-none">No node reports an agent build yet. Nodes lists every node and its agent.</span>
+                        }
+                        else if (agents.Behind.Count == 0)
+                        {
+                            <span class="c-small" data-testid="releases-agents-current">@(agents.Total == 1 ? "The one agent runs" : $"All {agents.Total} agents run") this build.</span>
+                        }
+                        else
+                        {
+                            <ul class="c-rl-behind c-small" data-testid="releases-agents-behind">
+                                @foreach (var (node, blocker) in agents.Behind)
+                                {
+                                    var release = Notes.Find(ProductVersion.RevisionOf(node.AgentVersion));
+                                    <li data-testid="@($"releases-agent-{node.NodeId}")">
+                                        <a href="@ObjectLinks.Node(node.NodeId)">@(node.DisplayName ?? node.NodeId)</a> runs
+                                        <span class="c-num">@ProductVersion.Display(node.AgentVersion)</span>@(release is null ? ", a build not in these notes" : $" (#{release.Number}, merged {UiFormat.ShortDateUtc(release.MergedAt)})").
+                                        @(blocker ?? "It can be updated from Nodes.")
+                                        <a href="nodes" data-testid="@($"releases-agent-{node.NodeId}-update")">Update on Nodes</a>
+                                    </li>
+                                }
+                            </ul>
+                        }
+                    </ChildContent>
+                </Card>
+            </div>
+        </GridRow>
+    }
+</CPage>
 
 @code {
+    /// <summary>Rows of the list by default: seven fit a 768 px window with the figures (OP-08).</summary>
+    private const int DefaultRows = 7;
+
+    private static readonly IReadOnlyList<int> RowChoices = [7, 10, 25, 50];
+
     private static readonly (string Id, string Label)[] Kinds = [("all", "All"), ("added", "Added"), ("fixed", "Fixed"), ("changed", "Changed")];
+
     private string _kind = "all";
+    private string _q = "";
+    private int? _release;
+    private int _page = 1;
+    private int? _size;
+
+    [SupplyParameterFromQuery(Name = "kind")] public string? KindQuery { get; set; }
+
+    [SupplyParameterFromQuery(Name = "q")] public string? SearchQuery { get; set; }
+
+    [SupplyParameterFromQuery(Name = "release")] public int? ReleaseQuery { get; set; }
+
+    /// <summary>The address is read once; afterwards the page writes it (the pager does the same with ?page=).</summary>
+    protected override void OnInitialized()
+    {
+        _kind = Kinds.Any(k => k.Id == KindQuery) ? KindQuery! : "all";
+        _q = SearchQuery ?? "";
+        _release = ReleaseQuery;
+    }
+
+    private ReleaseEntry? Running => Notes.Find(ProductVersion.RevisionOf(ProductVersion.Controller));
+
+    private bool Searching => !string.IsNullOrWhiteSpace(_q);
+
+    /// <summary>Newest first, by kind and by the search over the title and every note line.</summary>
+    private List<ReleaseEntry> Visible
+    {
+        get
+        {
+            string q = _q.Trim();
+            return [.. Notes.Entries.Reverse().Where(e => (_kind == "all" || Lines(e, _kind).Count > 0) && (q.Length == 0 || Matches(e, q)))];
+        }
+    }
+
+    /// <summary>The release in the address, if listed; else the running one, else the newest listed.</summary>
+    private ReleaseEntry? Selected(List<ReleaseEntry> visible, ReleaseEntry? running)
+    {
+        var chosen = _release is int n ? Notes.Entries.FirstOrDefault(e => e.Number == n) : null;
+        if (chosen is not null && (visible.Count == 0 || visible.Contains(chosen)))
+        {
+            return chosen;
+        }
+
+        return running is not null && visible.Contains(running) ? running : visible.FirstOrDefault() ?? chosen ?? running;
+    }
+
+    /// <summary>True when the title or a note line holds the search, in any case.</summary>
+    public static bool Matches(ReleaseEntry entry, string search)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        bool In(string? text) => text?.Contains(search, StringComparison.OrdinalIgnoreCase) == true;
+        return In(entry.Title) || entry.Added.Any(In) || entry.Fixed.Any(In) || entry.Changed.Any(In);
+    }
+
+    /// <summary>A commit id of any length, printed safely: the first 7 characters, a shorter id as it is, "no commit id" when missing (OP-09, D-21).</summary>
+    public static string Commit(string? commit) =>
+        string.IsNullOrWhiteSpace(commit) ? "no commit id" : commit.Trim().Length > 7 ? commit.Trim()[..7] : commit.Trim();
+
+    private static string Number(string version) => ProductVersion.Display(version).Split(" · ")[0];
+
     private int Count(string kind) => kind == "all" ? Notes.Entries.Count : Notes.Entries.Count(e => Lines(e, kind).Count > 0);
+
     private static IReadOnlyList<string> Lines(ReleaseEntry entry, string kind) => kind switch { "added" => entry.Added, "fixed" => entry.Fixed, "changed" => entry.Changed, _ => [] };
+
+    private static string Plural(int n, string noun) => n == 1 ? $"1 {noun}" : $"{n.ToString(CultureInfo.InvariantCulture)} {noun}s";
+
+    private RenderFragment Mark(ReleaseEntry entry, ReleaseEntry? running, bool badge = false) => __builder =>
+    {
+        if (running is not null && entry == running)
+        {
+            <StateBadge Text="Running" Tone="Tone.Ready" Icon="state-ready" Badge="badge" TestId="@(badge ? "releases-notes-current" : "releases-current")" />
+        }
+        else if (running is not null && entry.MergedAt > running.MergedAt)
+        {
+            <StateBadge Text="Not deployed yet" Tone="Tone.Busy" Icon="clock" Badge="badge" />
+        }
+        else if (!badge)
+        {
+            <span></span>
+        }
+    };
+
+    /// <summary>The agents Nodes compares with this build (pending nodes and agents without a commit are not compared).</summary>
+    private sealed record AgentCount(int Current, int Total, IReadOnlyList<(NodeLiveStatus Node, string? Blocker)> Behind);
+
+    private AgentCount Agents()
+    {
+        var behind = Services.GetService<NodeAdminService>()?.OutdatedAgents() ?? [];
+        int current = Services.GetService<INodeStatusCache>()?.ListNodes()
+            .Count(n => n.State != NodeState.PendingApproval && ProductVersion.SameBuild(n.AgentVersion) == true) ?? 0;
+        return new AgentCount(current, current + behind.Count, behind);
+    }
+
+    private static string AgentsDetail(AgentCount agents) => agents switch
+    {
+        { Total: 0 } => "no node reports an agent build yet",
+        { Behind.Count: 0 } => "every agent runs this build",
+        { Behind.Count: 1 } => $"{agents.Behind[0].Node.DisplayName ?? agents.Behind[0].Node.NodeId} runs {ProductVersion.Display(agents.Behind[0].Node.AgentVersion)}",
+        _ => $"{agents.Behind.Count} run another build; each is listed under Agents",
+    };
+
+    private void SetKind(string id)
+    {
+        _kind = id;
+        UrlQuery.For(Nav).Replace("kind", id == "all" ? null : id);
+    }
+
+    private void SetQuery() => UrlQuery.For(Nav).Replace("q", Searching ? _q : null);
+
+    private void ClearSearch()
+    {
+        _q = "";
+        SetQuery();
+    }
+
+    private void Select(ReleaseEntry entry)
+    {
+        _release = entry.Number;
+        UrlQuery.For(Nav).Replace("release", entry.Number);
+    }
 }
