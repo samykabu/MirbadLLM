@@ -261,5 +261,19 @@ XC-04, XC-08 met on access.html and mcp.html; changes 7.25-7.30 and 7.43-7.48 me
   A shared `.c-scroll { position: relative; }` in c.css would make the second rule unnecessary on every page.
 - **Demo wish:** an embedding model (and a reranker) in a demo state, so D-04 is seen without adding models by hand (the
   demo's `fake-embed` is a chat model by its definition). Two lines in `demo.sh` with `"tags":["embedding"]`.
-- **Full test run** (`dotnet build tests/MirbadLLM.UnitTests`: 0 warnings, 0 errors; `dotnet test tests/MirbadLLM.UnitTests`,
-  whole project): see the report; filled in below at the end of the run.
+- **Full test run** (`dotnet build tests/MirbadLLM.UnitTests`: 0 warnings, 0 errors). `dotnet test tests/MirbadLLM.UnitTests`,
+  whole project, of b75717c:
+  - in this worktree (`work/c-p7-connect`): 7,026 tests, 7,010 passed, 14 skipped, **2 failed**:
+    `PublishingPageTests.Withdraw_AsksFirst_SayingPublishingAgainCanBeRefused_ThenTheRecordReadsWithdrawn` (the withdraw dialog
+    read `data-open="false"` right after the click; the test does not wait for it) and `LogsTests.LeavingThePage_ClosesItsStream`
+    (10 s wait, "closed 0 of 1 stream"). Neither touches a file of this package. Both pass alone; run together the two
+    classes fail here 3 times of 3, **and the Publishing one fails the same way at the base commit 220c663 checked out in this
+    worktree** (1 of 2 runs), so it is not this package's change.
+  - the same source and tests in a second worktree at `C:/tmp/p7c-base`: 7,026 tests, 7,012 passed, 14 skipped, **0 failed**.
+  So the two are timing-sensitive tests that fail in this directory under load. Not fixed (other packages' tests); the
+  Publishing test would want a `WaitForAssertion` around its first `data-open` check.
+- **Keys and secrets.** No key value is printed by either page (only a key's name, its prefix and scope); the committed MCP
+  screenshot blurs the prefix. After the checks in `access`, the container's logs held no full key (`ssk_` and 20 or more
+  characters: 0 lines).
+- **Not done: "Your keys" first.** With the maintenance banner of `attention` at 1366, "Your keys" is under the fold of the
+  Key and scope card (it scrolls). Moving it above MCP Read would keep it in view; the design's order was kept.
