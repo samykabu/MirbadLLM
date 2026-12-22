@@ -74,9 +74,9 @@ public sealed record NavPlace(NavGoal? Goal, NavItem? Item, NavFrame Frame, stri
 /// The one menu of option C (redesign changes.md 0.1 and shell item 1; review XC-01, SH-02): five goals in the top
 /// bar and each goal's pages in the second bar. Every routable page of the product has exactly one place here;
 /// <c>NavMapTests</c> fails the build when a page has none or when the map names a route that does not exist.
-/// <para>The sub-menus follow the design (<c>option-c/_src/build.py</c>, SUBNAV). Two of the design's entries have no
-/// route today and are added by the phase that builds them: Operate › Add node (a dialog of the Nodes page) and
-/// Overview › System messages (a page of the design documents, not of the product).</para>
+/// <para>The sub-menus follow the design (<c>option-c/_src/build.py</c>, SUBNAV). One of the design's entries has no
+/// route: Overview › System messages (a page of the design documents, not of the product). Operate › Add node is a page
+/// since phase 6.</para>
 /// </summary>
 public static class NavMap
 {
@@ -109,6 +109,7 @@ public static class NavMap
     public static readonly NavGoal Operate = new("operate", "Operate", "nodes", "nodes",
     [
         new("nodes", "Nodes", "nodes"),
+        new("add", "Add node", ObjectLinks.AddNode),
         new("services", "Services", "services"),
         new("backup", "Backups", "backup"),
         new("restore", "Restore", ObjectLinks.Restore),
@@ -180,6 +181,7 @@ public static class NavMap
 
         new("/nodes", Operate, "nodes"),
         new("/nodes/{Id}", Operate, "nodes", Subject: NavSubject.Node),
+        new("/add-node", Operate, "add"),
         new("/services", Operate, "services"),
         new("/backup", Operate, "backup"),
         new("/releases", Operate, "releases"),
