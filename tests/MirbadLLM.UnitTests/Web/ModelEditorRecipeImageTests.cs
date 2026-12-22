@@ -45,7 +45,8 @@ public sealed class ModelEditorRecipeImageTests
     [Fact]
     public void Vllm_IsCheckedAgainstTheNodesVllmImage_NotItsLlamaCppImage()
     {
-        Assert.Equal((true, "The default image of box has the recipe's digest."),
+        // Owner's answer 3 on phase 6: the controller can't see the node's approved images, so the line says who checks them.
+        Assert.Equal((true, "The default image of box has the recipe's digest. The node checks that the image is approved when the model starts."),
             ModelEditor.RecipeImage(Node(RuntimeKind.Vllm, LaunchDelivery.Container, vllmDigest: Digest, llamaDigest: Other), Recipe(RuntimeKind.Vllm)));
         Assert.False(ModelEditor.RecipeImage(Node(RuntimeKind.Vllm, LaunchDelivery.Container, vllmDigest: Other, llamaDigest: Digest), Recipe(RuntimeKind.Vllm)).Met);
         Assert.Equal((false, "box has no default image for vLLM."),

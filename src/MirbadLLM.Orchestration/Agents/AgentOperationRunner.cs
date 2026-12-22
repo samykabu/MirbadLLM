@@ -221,7 +221,7 @@ public sealed class AgentOperationRunner
             return false;
         }
 
-        await CloseAsync(reference, ToOutcome(status.State), status.Error?.Code).ConfigureAwait(false);
+        await CloseAsync(reference, ToOutcome(status.State), ErrorOf(reference, status)).ConfigureAwait(false);
         return true;
     }
 
@@ -278,7 +278,7 @@ public sealed class AgentOperationRunner
         if (status.State.IsTerminal())
         {
             return new AgentOperationObservation(
-                await CloseAsync(reference, ToOutcome(status.State), status.Error?.Code).ConfigureAwait(false), status, null);
+                await CloseAsync(reference, ToOutcome(status.State), ErrorOf(reference, status)).ConfigureAwait(false), status, null);
         }
 
         return new AgentOperationObservation(reference, status, null);
@@ -299,6 +299,53 @@ public sealed class AgentOperationRunner
 
         return results;
     }
+
+    /// <summary>
+    /// How long a node may stay silent during an agent update before the master ends the update as Failed. The installer's
+    /// two health waits (the new agent, then the rolled-back one: 180 s each by default) fit well inside it.
+    /// </summary>
+    public static readonly TimeSpan AgentUpdateQuietDeadline = TimeSpan.FromMinutes(10);
+
+    /// <summary>
+    /// Settles the open agent updates (owner's answer 1 on phase 6). An agent that fails an update without restarting sends
+    /// no event for it, so each open update is asked for (<see cref="ObserveAsync"/>) and closed when the agent says how it
+    /// ended, with the agent's sentence. One whose node has not answered for <see cref="AgentUpdateQuietDeadline"/> since the
+    /// update was sent (or since its last contact, if later) ends as Failed with the cause. An update the agent still runs is
+    /// left to the agent, which ends it itself (docs/multinode/agent-updates.md U7). A success closes as before.
+    /// </summary>
+    /// <param name="lastContact">When the master last heard from a node; null when unknown.</param>
+    public async Task SettleAgentUpdatesAsync(Func<string, DateTimeOffset?> lastContact, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(lastContact);
+        foreach (AgentOperationReference reference in await _store.ListOpenAsync(ct).ConfigureAwait(false))
+        {
+            if (reference.Action != OperationKinds.AgentUpdate)
+            {
+                continue;
+            }
+
+            AgentOperationObservation observed = await ObserveAsync(reference, ct).ConfigureAwait(false);
+            if (observed.Reference.Status != AgentOperationReferenceStatus.Open || observed.Failure is not { } failure)
+            {
+                continue;
+            }
+
+            DateTimeOffset since = lastContact(reference.NodeId) is { } seen && seen > reference.CreatedAt ? seen : reference.CreatedAt;
+            if (_time.GetUtcNow() - since < AgentUpdateQuietDeadline)
+            {
+                continue;
+            }
+
+            string minutes = AgentUpdateQuietDeadline.TotalMinutes.ToString("0", System.Globalization.CultureInfo.InvariantCulture);
+            await CloseAsync(reference, AgentOperationOutcome.Failed,
+                $"The agent of {reference.NodeId} has not answered for more than {minutes} minutes since the update was sent, so the master ended it. {FailureText.Of(failure)}")
+                .ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>An agent update keeps the agent's sentence (the node page prints it); other kinds keep the error code.</summary>
+    private static string? ErrorOf(AgentOperationReference reference, OperationStatus status) =>
+        reference.Action == OperationKinds.AgentUpdate ? status.Error?.Message ?? status.Error?.Code : status.Error?.Code;
 
     /// <summary>The reference outcome of a terminal agent state.</summary>
     public static AgentOperationOutcome ToOutcome(OperationState state) => state switch

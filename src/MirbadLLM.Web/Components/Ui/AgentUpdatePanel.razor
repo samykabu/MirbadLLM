@@ -2,6 +2,7 @@
 @using MirbadLLM.Web.Api
 @using MirbadLLM.Web.Components.Pages
 @using MirbadLLM.Agent.Contracts
+@using MirbadLLM.Orchestration
 @using MirbadLLM.Orchestration.Agents
 @inject IServiceProvider Services
 @inject NavigationManager Nav
@@ -321,8 +322,7 @@
         {
             var references = await store.ListAsync();
             if (nodeId != Row.Id) return;
-            _latest = references.Where(r => r.NodeId == nodeId && r.Action == OperationKinds.AgentUpdate && (uid is null || r.NodeUid == uid))
-                .OrderByDescending(r => r.IssuedAt).FirstOrDefault();
+            _latest = Latest(references, nodeId, uid);
             _progressError = null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or System.Text.Json.JsonException or InvalidDataException)
@@ -340,22 +340,44 @@
         _ => "Waiting for agent progress",
     };
 
-    /// <summary>How an update that did not succeed ended, in words (changes.md 6.13; it printed the raw outcome).</summary>
+    /// <summary>The node's latest agent update (of its current identity when <paramref name="uid"/> is known), or null.</summary>
+    public static AgentOperationReference? Latest(IEnumerable<AgentOperationReference> references, string nodeId, string? uid) =>
+        references.Where(r => r.NodeId == nodeId && r.Action == OperationKinds.AgentUpdate && (uid is null || r.NodeUid == uid))
+            .OrderByDescending(r => r.IssuedAt).FirstOrDefault();
+
+    /// <summary>How an update that did not succeed ended, in words (changes.md 6.13; owner's answer 1 on phase 6).</summary>
     public static string EndedTitle(AgentOperationReference latest)
     {
         ArgumentNullException.ThrowIfNull(latest);
         return latest.Outcome switch
         {
-            AgentOperationOutcome.Failed => "The agent update failed",
+            AgentOperationOutcome.Failed => "Update ended: Failed",
             AgentOperationOutcome.Cancelled => "The agent update was cancelled",
             _ => "The agent update ended without a result",
         };
     }
 
+    /// <summary>
+    /// Why an update ended, as one sentence ending with a full stop: the agent's own words, or the master's when the agent went
+    /// quiet; a record from before phase 7 reads in words through <see cref="FailureText.Show"/>. Null when nothing was said
+    /// (a bare error code, as records before phase 7 stored, says nothing to a reader).
+    /// </summary>
+    public static string? Cause(AgentOperationReference latest)
+    {
+        ArgumentNullException.ThrowIfNull(latest);
+        string? cause = latest.Error?.Trim();
+        if (string.IsNullOrEmpty(cause) || !cause.Contains(' ', StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        cause = FailureText.Show(cause, "The agent update failed")!.Trim();
+        return cause.EndsWith('.') || cause.EndsWith('!') || cause.EndsWith('?') ? cause : cause + ".";
+    }
+
     private string EndedText(AgentOperationReference latest) =>
-        $"{Row.Name} still runs agent {ProductVersion.Display(Row.AgentVersion)}. " + (string.IsNullOrWhiteSpace(latest.Error)
-            ? "The agent has not reported the target build. Check the node's operations before retrying."
-            : $"The agent reported: {latest.Error.Trim().TrimEnd('.')}. Check the node's operations before retrying.");
+        $"{Row.Name} still runs agent {ProductVersion.Display(Row.AgentVersion)}. "
+        + (Cause(latest) ?? "The agent has not reported the target build.") + " Check the node's operations before retrying.";
 
     /// <summary>"A shell on the node" reads "a shell on the node" inside a sentence; "Windows PowerShell …" stays.</summary>
     private static string InShell(string shell) => shell.StartsWith("A ", StringComparison.Ordinal) ? "a " + shell[2..] : shell;

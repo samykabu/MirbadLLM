@@ -4,7 +4,43 @@
 @{
     var groups = Groups();
 }
-@if (groups.Count == 0)
+@if (Kit == UiKit.C)
+{
+    @* Option C (releases.html, the notes card): each group is a tag with its count, then its lines with the pull request. *@
+    @if (groups.Count == 0)
+    {
+        <span class="c-small c-muted" data-testid="@($"{TestId}-empty")">@EmptyText</span>
+    }
+    else
+    {
+        <div class="c-rl-groups" data-testid="@TestId">
+            @foreach (var (key, title, lines) in groups)
+            {
+                <div role="group" aria-label="@title" data-testid="@($"{TestId}-{key}")">
+                    <span class="@CClass.Join("c-tag", key == "added" ? "c-tag--on" : key == "fixed" ? "c-tag--warn" : null)">@* c-tag is a flex box, which drops a space between its children: one inline child keeps it. *@<span>@($"{title} ")<span class="c-num">@lines.Count</span></span></span>
+                    <ul>
+                        @foreach (var (text, entry) in lines.Take(Limit ?? int.MaxValue))
+                        {
+                            <li>@(text + " ")@if (entry.Url is { } url)
+                                {
+                                    <a class="c-num" href="@url" target="_blank" rel="noopener">#@entry.Number</a>
+                                }
+                                else
+                                {
+                                    <span class="c-num c-muted">#@entry.Number</span>
+                                }</li>
+                        }
+                        @if (Limit is { } limit && lines.Count > limit)
+                        {
+                            <li class="c-muted">and <span class="c-num">@(lines.Count - limit)</span> more</li>
+                        }
+                    </ul>
+                </div>
+            }
+        </div>
+    }
+}
+else if (groups.Count == 0)
 {
     <p class="muted" data-testid="@($"{TestId}-empty")">@EmptyText</p>
 }
@@ -41,6 +77,9 @@ else
 }
 
 @code {
+    [CascadingParameter]
+    public UiKit Kit { get; set; }
+
     /// <summary>Newest first.</summary>
     [Parameter, EditorRequired]
     public IReadOnlyList<ReleaseEntry> Entries { get; set; } = [];

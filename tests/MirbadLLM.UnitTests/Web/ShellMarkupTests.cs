@@ -153,25 +153,6 @@ public sealed partial class ShellMarkupTests
         Assert.NotNull(doc.QuerySelector("#account-menu [data-testid=account-no-session]"));
     }
 
-    [Theory]
-    [InlineData("/releases", "Operate", "Releases", "Operate / Releases")]
-    public async Task APage_MarksItsGoalAndItsPage_AndKeepsItsOldFrameUntilItIsRebuilt(string path, string goal, string page, string trail)
-    {
-        using var doc = await GetAsync(path, TestContext.Current.CancellationToken);
-
-        AssertPlace(doc, goal, page, trail);
-
-        // None of these pages is rebuilt yet: each sits in the frame it was written for, the padding of app.css's
-        // ".main" and its ".page", and nothing around it puts it inside option C's scope.
-        var old = doc.QuerySelector("main#main > div.main.c-oldframe > div.page");
-        Assert.NotNull(old);
-        Assert.Single(doc.QuerySelector("main#main")!.Children);
-        for (IElement? e = old; e is not null; e = e.ParentElement)
-        {
-            Assert.DoesNotContain("c-ui", e.ClassList);
-        }
-    }
-
     private static void AssertPlace(IHtmlDocument doc, string? goal, string page, string trail)
     {
         Assert.Equal(goal is null ? [] : [goal], doc.QuerySelectorAll("nav.c-goals a[aria-current=page] .c-lbl").Select(l => l.TextContent));
@@ -184,6 +165,7 @@ public sealed partial class ShellMarkupTests
     [Theory]
     [InlineData("/backup", "Backups", "Operate / Backups")]
     [InlineData("/restore", "Restore", "Operate / Restore")]
+    [InlineData("/releases", "Releases", "Operate / Releases")]
     public async Task BackupsAndRestore_AreRebuilt_AsTwoPagesOfOperate(string path, string page, string trail)
     {
         using var doc = await GetAsync(path, TestContext.Current.CancellationToken);
