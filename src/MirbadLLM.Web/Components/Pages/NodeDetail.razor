@@ -105,7 +105,7 @@ else
 {
     <NodeActionDialogs @bind-Request="_action" Caller="_caller" Models="_models" OnDone="OnActionDoneAsync" />
 }
-@if (_row is not null && _caller is not null)
+@if (_row is not null && CleanupAvailable)
 {
     <NodeStorageCleanup @key="Id" @ref="_cleanup" NodeId="@Id" Caller="_caller" OnDeleted="ReloadAsync" />
 }
@@ -432,7 +432,7 @@ else
     {
         @switch (line.Code)
         {
-            case HealthReasonCodes.ModelRootLow when _cleanup?.Available == true:
+            case HealthReasonCodes.ModelRootLow when CleanupAvailable:
                 <div class="c-btns"><ActionButton Small="true" Icon="trash" aria-haspopup="dialog" OnClick="OpenCleanupAsync" TestId="node-reason-unused">Unused model files…</ActionButton></div>
                 break;
             case HealthReasonCodes.GpuExternalUseHigh:
@@ -650,7 +650,7 @@ else
                     }
                     <KeyValue Label="Unused files">A scan lists the model folders no model on @row.Id refers to; you choose what to delete.</KeyValue>
                 </KeyValues>
-                @if (_cleanup?.Available == true)
+                @if (CleanupAvailable)
                 {
                     <div class="c-btns"><ActionButton Small="true" Icon="search" aria-haspopup="dialog" OnClick="OpenCleanupAsync" TestId="node-unused-open">Scan for unused model files…</ActionButton></div>
                 }

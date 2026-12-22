@@ -131,9 +131,6 @@
     /// <summary>One folder's end: deleted with its size, or not deleted and why, in plain words.</summary>
     private sealed record FolderResult(string Folder, bool Deleted, long Bytes, string? Why);
 
-    /// <summary>True when the node has a folder service (the page offers the action only then).</summary>
-    public bool Available => Folders is not null;
-
     private long SelectedBytes => _entries?.Where(e => _selected.Contains(e.Folder)).Sum(e => e.SizeBytes) ?? 0;
 
     private string ConfirmLabel => _results is not null ? "Done" : $"Delete {Plural(_selected.Count, "folder")}";
@@ -200,7 +197,7 @@
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             Log.LogWarning(ex, "Scanning the model folders of {NodeId} failed", NodeId);
-            _scanError = $"The model folders on {NodeId} were not read: {Cause(ex)}.";
+            _scanError = $"The model folders on {NodeId} were not read: {ReadCause(ex)}.";
         }
         finally
         {
@@ -260,6 +257,13 @@
         InvalidOperationException => "a model, a runtime or a download on the node uses it",
         ArgumentException => $"{NodeId} refused the request",
         _ => "the master could not complete it; its log has the details",
+    };
+
+    private string ReadCause(Exception exception) => exception switch
+    {
+        NodeUnavailableException or AgentUnreachableException or HttpRequestException => $"{NodeId} could not be reached",
+        TimeoutException or OperationCanceledException => $"{NodeId} did not answer in time",
+        _ => "the node's answer could not be read; the master's log has the details",
     };
 
     private static string Plural(int count, string noun) => count == 1 ? $"1 {noun}" : $"{count} {noun}s";

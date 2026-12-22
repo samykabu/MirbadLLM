@@ -98,6 +98,9 @@ public partial class NodeDetail
 
     private bool Pending => _row?.Record is { Approved: false, Revoked: false };
 
+    /// <summary>Unused model files can be offered: the master reaches node folders and an admin session acts.</summary>
+    private bool CleanupAvailable => _caller is not null && ServiceProvider.GetService<Orchestration.Multinode.RemoteModelFolders>() is not null;
+
     private IReadOnlyList<TabItem> TabItems
     {
         get
