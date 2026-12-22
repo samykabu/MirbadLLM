@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using MirbadLLM.Core;
 using MirbadLLM.UnitTests.Web.Fakes;
 using MirbadLLM.Web.Components.Pages;
+using MirbadLLM.Web.Components.Ui;
 
 namespace MirbadLLM.UnitTests.Web;
 
@@ -335,6 +336,30 @@ public sealed class ServicesPageTests
         Assert.Contains("Host agent not installed", callout.TextContent, StringComparison.Ordinal);
         Assert.Contains("sudo bash deploy/hostd/install-hostd.sh", cut.Find("[data-testid=host-agent-install]").TextContent, StringComparison.Ordinal);
         Assert.NotNull(cut.Find("[data-testid=service-row-sharp_wing]"));
+    }
+
+    [Fact]
+    public void TheProductsOwnText_NamesNoThirdPartyProgramAsAnExample()
+    {
+        // missed 2: the host agent's callout and the unsupported reasons say "system services", not Ollama or ComfyUI.
+        var (ctx, manager) = Setup();
+        using var _ = ctx;
+        manager.AgentAvailable = false;
+        manager.Services.Clear();
+
+        var cut = ctx.Render<Services>();
+
+        string text = cut.Find("[data-testid=host-agent-missing]").TextContent;
+        var linux = new NodeCapabilities { Protocol = new ProtocolRange(1, 1), AgentVersion = "1", Os = new NodeOsInfo("linux", "Ubuntu"), Arch = "amd64", Memory = new NodeMemoryInfo(MemoryModel.Unified, 32) };
+        foreach (var caps in new NodeCapabilities?[] { null, linux, linux with { Os = new NodeOsInfo("macos", "macOS") }, linux with { Os = new NodeOsInfo("windows", "Windows 11") } })
+        {
+            text += NodeServices.UnsupportedReason(caps, "node-b");
+        }
+
+        foreach (string program in new[] { "Ollama", "LM Studio", "ComfyUI" })
+        {
+            Assert.DoesNotContain(program, text, StringComparison.Ordinal);
+        }
     }
 
     [Fact]

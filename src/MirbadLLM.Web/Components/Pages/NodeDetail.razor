@@ -177,6 +177,12 @@ else
                     {
                         <a class="c-badge c-badge--busy" href="@Nodes.JobHref(job)" data-testid="node-job"><Icon Name="gauge" />@Nodes.JobText(job) on @job.ModelId</a>
                     }
+                    @* The stamp sits on the state's line and the reasons wrap under it, so a long list costs no extra line. *@
+                    @Stamp
+                    @if (row.State != NodeState.Online && row.LastContact is not null)
+                    {
+                        <span class="c-stamp">last seen <span class="c-num" data-testid="node-last-seen">@Nodes.LastSeenText(row.LastContact, _now)</span></span>
+                    }
                     @if (reasons.Count > 0)
                     {
                         <span class="c-small c-nd-reasons" data-testid="node-state-reason">@string.Join(" · ", reasons)</span>
@@ -184,11 +190,6 @@ else
                     else if (row.State == NodeState.Online)
                     {
                         <span class="c-small c-muted" data-testid="node-state-reason">Nothing needs you</span>
-                    }
-                    @Stamp
-                    @if (row.State != NodeState.Online && row.LastContact is not null)
-                    {
-                        <span class="c-stamp">last seen <span class="c-num" data-testid="node-last-seen">@Nodes.LastSeenText(row.LastContact, _now)</span></span>
                     }
                 </span>
                 @if (_admin is not null && _caller is not null)
