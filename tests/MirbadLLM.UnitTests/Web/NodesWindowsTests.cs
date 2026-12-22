@@ -173,7 +173,7 @@ public sealed class NodesWindowsTests : IAsyncDisposable
         Assert.Equal(prompt, Text(cut, "rk-windows-prompt"));
         Assert.Contains("rekey -NodeId 'win-1' -NodeUid 'win-1-uid'", prompt, StringComparison.Ordinal);
         Assert.Contains("re-pairs it", Text(cut, "rk-windows-prompt-note"), StringComparison.Ordinal);
-        Assert.Equal("Rekey token", cut.Find("[data-testid=rk-windows-token]").ParentElement!.ParentElement!.QuerySelector(".field-label")!.TextContent);
+        Assert.Equal("Re-pair token", cut.Find("[data-testid=rk-windows-token]").ParentElement!.ParentElement!.QuerySelector(".field-label")!.TextContent);
         cut.ChangeAt("[data-testid=rk-windows-mode-inline]", true);
         Assert.Equal(response.Commands.Windows, Text(cut, "rk-windows"));
     }

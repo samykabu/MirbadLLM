@@ -8,16 +8,19 @@
 @using MirbadLLM.Web.Api
 @using MirbadLLM.Web.Components.Pages
 @inject IServiceProvider ServiceProvider
-@* The confirm dialogs behind a node's actions (design §12.1), shared by the Nodes list ("⋯" row menu) and the node
-   detail page: approve (shows the pending key's fingerprint and pins it), reject, drain / undrain, rotate the agent
-   certificate, re-pair (rekey: shows the uid and the full command), and revoke (typed node id + signed-in session, and the
-   models it unplaces). Every write goes through NodeAdminService (MN-102), the same code as /api/nodes, so the audit
-   lines, refusals and session checks are the API's. Dialogs stay open until the server confirms, so a
-   refusal renders in place; tokens are cleared when the dialog closes. *@
+@inject ILogger<NodeActionDialogs> Log
+@* The confirm dialogs behind a node's actions (design §12.1), shared by the Nodes list ("⋯" row menu), the node
+   detail page and Add node: approve (shows the pending key's fingerprint and pins it), reject, drain / undrain, rotate
+   the agent certificate, re-pair (shows the uid and the full command), revoke (typed node id + signed-in session, and
+   the models it unplaces) and withdraw a join token. Every write goes through NodeAdminService (MN-102), the same code
+   as /api/nodes, so the audit lines, refusals and session checks are the API's. Dialogs stay open until the server
+   confirms, so a refusal renders in place, in plain words; tokens are cleared when the dialog closes.
+   Inside CPage or CScope it draws option C (part node-dialogs of the design); elsewhere the look of before. *@
 <div class="node-actions">
 <ConfirmDialog Open="@(Request is not null)" OpenChanged="OnOpenChangedAsync" Title="@Title" ConfirmLabel="@ConfirmLabel"
                CancelLabel="@CancelLabel" Destructive="@Destructive" DangerFill="@(Request?.Action == NodeAction.Revoke)" ConfirmDisabled="@(!CanConfirm)" CloseOnConfirm="false"
-               OnConfirm="ConfirmAsync" TestId="@DialogTestId">
+               OnConfirm="ConfirmAsync" TestId="@DialogTestId" Refusal="@(C ? _error : null)" ConfirmDisabledReason="@(C ? OffReason : null)"
+               Wide="@(C && Request?.Action == NodeAction.Rekey)" FooterNote="@FooterNote">
     @if (Request is { } request)
     {
         var row = request.Row;
@@ -28,7 +31,7 @@
                 {
                     <p>Approve <strong>@row.Name</strong> so this master starts sending it commands? Check that these details match the machine you are adding.</p>
                     <PendingNodeFacts Record="pending" LiveCapabilities="row.Capabilities" TestId="node-approve-facts" />
-                    <p class="muted">The approval pins this key. If the node enrolled again with another key since this dialog opened, the approval is refused.</p>
+                    <p class="@K("muted", "c-muted c-small")">@(C ? "Compare the fingerprint with the one the installer printed on the machine. " : "")The approval pins this key. If the node enrolled again with another key since this dialog opened, the approval is refused.</p>
                 }
                 else
                 {
@@ -38,31 +41,83 @@
 
             case NodeAction.Reject:
                 <p>
-                    Reject <strong>@row.Name</strong>? Its enrollment request@(row.Record?.PendingCertSpkiSha256 is null ? "" : " and pending key") are deleted and its
+                    @if (!C)
+                    {
+                        <text>Reject <strong>@row.Name</strong>? </text>
+                    }Its enrollment request@(row.Record?.PendingCertSpkiSha256 is null ? "" : " and pending key") are deleted and its
                     unused join tokens stop working. The agent stays installed but cannot connect until you give it a new join token.
                 </p>
                 break;
 
             case NodeAction.Drain:
                 <p>
-                    Drain <strong>@row.Name</strong>? No new model starts or placements go to this node.
+                    @if (!C)
+                    {
+                        <text>Drain <strong>@row.Name</strong>? </text>
+                    }No new model starts or placements go to this node.
                     @RunningText(row) keep serving until you stop or move them.
                 </p>
+                @if (C)
+                {
+                    var serving = ServingIds(row);
+                    <dl class="c-kv" data-testid="node-drain-facts">
+                        @if (serving.Count > 0)
+                        {
+                            <dt>Keeps serving</dt>
+                            <dd>@foreach (var id in serving)
+                                {
+                                    <a href="@ObjectLinks.Model(id)">@id</a>@(id == serving[^1] ? "" : ", ")
+                                }</dd>
+                        }
+                        <dt>Undo</dt>
+                        <dd>Undrain, from the same place. Models can then be started and placed here again.</dd>
+                    </dl>
+                }
                 break;
 
             case NodeAction.Undrain:
-                <p>Undrain <strong>@row.Name</strong>? Models can be started on and placed on this node again.</p>
+                @if (C)
+                {
+                    <p>Models can be started on and placed on @row.Name again. Nothing starts by itself.</p>
+                }
+                else
+                {
+                    <p>Undrain <strong>@row.Name</strong>? Models can be started on and placed on this node again.</p>
+                }
                 break;
 
             case NodeAction.RotateCertificate:
                 <p>
-                    Rotate the agent certificate of <strong>@row.Name</strong>? The agent makes a new key, this master signs a new certificate for it,
+                    @if (!C)
+                    {
+                        <text>Rotate the agent certificate of <strong>@row.Name</strong>? </text>
+                    }The agent makes a new key, this master signs a new certificate for it,
                     and both switch to it. Models keep serving; it takes a few seconds.
                 </p>
-                <p class="muted">Current certificate: expires <span class="num">@Nodes.CertExpiryText(row.CertNotAfter, _now)</span>.</p>
+                @if (C)
+                {
+                    <dl class="c-kv" data-testid="node-rotate-facts">
+                        <dt>Current certificate</dt>
+                        <dd>expires <span class="c-num">@Nodes.CertExpiryText(row.CertNotAfter, _now)</span></dd>
+                        @if (row.Record is { } certRecord && CertificateRotationService.RenewalDue(certRecord) is { } due)
+                        {
+                            <dt>Renewal</dt>
+                            <dd>the master renews it on its own from <span class="c-num">@UiFormat.ShortDate(due, _now)</span></dd>
+                        }
+                        <dt>Key fingerprint</dt>
+                        <dd class="c-mono c-small" data-testid="node-rotate-fingerprint">@PendingNodeFacts.Fingerprint(row.Record?.CertSpkiSha256)</dd>
+                        <dt>Rotate by hand</dt>
+                        <dd>after a suspected key leak. When the key is lost or the certificate has expired, use Re-pair.</dd>
+                    </dl>
+                    <p class="c-muted c-small">A rotation that stops part-way resumes from where it stopped. If the agent abandons it, the node keeps its current certificate and the result says so.</p>
+                }
+                else
+                {
+                    <p class="muted">Current certificate: expires <span class="num">@Nodes.CertExpiryText(row.CertNotAfter, _now)</span>.</p>
+                }
                 @if (_rotating)
                 {
-                    <p class="muted loading-line" role="status" data-testid="node-rotate-running"><Icon Name="refresh" Class="icon--spin" /> Rotating…</p>
+                    <p class="@K("muted loading-line", "c-muted")" role="status" data-testid="node-rotate-running"><Icon Name="refresh" Class="icon--spin" /> Rotating…</p>
                 }
                 break;
 
@@ -74,12 +129,12 @@
                         deploy checkout: they stop the agent container, re-pair it inside the agent image against its state volume (same node uid, new key),
                         and start it again. The last-but-two line asks for the token. Do not use <code>install-agent.sh</code> there.
                     </p>
-                    <pre class="code-block join-code" data-testid="node-rekey-container"><code>@ContainerAgentRekey.Script(dgxRecord.Id, dgxRecord.Uid, dgxToken.CaHash)</code></pre>
-                    <div class="join-token-row">
-                        <span class="field-label">Rekey token</span>
-                        <pre class="code-block join-code" data-testid="node-rekey-container-token"><code>@dgxToken.Token</code></pre>
+                    <pre class="@K("code-block join-code", "c-log c-log--wrap")" data-testid="node-rekey-container"><code>@ContainerAgentRekey.Script(dgxRecord.Id, dgxRecord.Uid, dgxToken.CaHash)</code></pre>
+                    <div class="@K("join-token-row", "c-field")">
+                        <span class="@K("field-label", "c-lbl")">Re-pair token</span>
+                        <pre class="@K("code-block join-code", "c-secret")" data-testid="node-rekey-container-token"><code>@dgxToken.Token</code></pre>
                     </div>
-                    <p class="muted">Node uid <code class="num">@dgxRecord.Uid</code> · expires <span class="num">@JoinCommandView.ExpiryText(dgxToken.ExpiresAt, _now)</span>.
+                    <p class="@K("muted", "c-muted c-small")">Node uid <code class="num">@dgxRecord.Uid</code> · expires <span class="num">@JoinCommandView.ExpiryText(dgxToken.ExpiresAt, _now)</span>.
                         The node keeps its approval and its models; only its key and certificate change.</p>
                 }
                 else if (_rekey is { } issued)
@@ -95,28 +150,42 @@
                     <JoinCommandView Response="issued" NodeUid="@row.Record?.Uid" Now="_now" InitialOs="@NodeOs(row)" TestId="node-rekey-command" />
                     @if (row.Record is { Approved: false })
                     {
-                        <p class="muted" data-testid="node-rekey-pending-note">This node is still waiting for approval. After it re-pairs it still needs approval here.</p>
+                        <p class="@K("muted", "c-muted c-small")" data-testid="node-rekey-pending-note">This node is still waiting for approval. After it re-pairs it still needs approval here.</p>
                     }
                     else
                     {
-                        <p class="muted">The node keeps its approval and its models; only its key and certificate change.</p>
+                        <p class="@K("muted", "c-muted c-small")">The node keeps its approval and its models; only its key and certificate change.</p>
                     }
                 }
                 else
                 {
                     <p>
                         Re-pair <strong>@row.Name</strong> with a new key, keeping its node uid (<code class="num">@(row.Record?.Uid ?? UiFormat.Missing)</code>), state and models.
-                        Use it when the agent lost its key or its certificate expired. This creates a one-time rekey token.
+                        Use it when the agent lost its key or its certificate expired. This creates a one-time re-pair token.
                     </p>
-                    @LifetimeField("node-rekey-ttl")
+                    @if (C)
+                    {
+                        <div class="c-fields" style="--n:2">
+                            @LifetimeField("node-rekey-ttl")
+                            <div class="c-field"><span class="c-lbl">Current certificate</span><span>expires <span class="c-num">@Nodes.CertExpiryText(row.CertNotAfter, _now)</span></span></div>
+                        </div>
+                        <p class="c-muted c-small">The command and the token appear once the token exists@(NodeOs(row) is { } os ? $"; it opens on the node's own system, {OsName(os)}" : "").</p>
+                    }
+                    else
+                    {
+                        @LifetimeField("node-rekey-ttl")
+                    }
                     @LoginRequirement("node-rekey-password")
                 }
                 break;
 
             case NodeAction.Revoke:
-                var placed = PlacedIds(row.Id);
+                var placed = NodeActionRules.PlacedIds(row.Id, Models);
                 <p data-testid="node-revoke-consequence">
-                    Revoke node <strong>@row.Id</strong>?
+                    @if (!C)
+                    {
+                        <text>Revoke node <strong>@row.Id</strong>?</text>
+                    }
                     @if (placed.Count == 0)
                     {
                         <span>No models are placed there.</span>
@@ -129,23 +198,47 @@
                 </p>
                 @if (placed.Count > 0)
                 {
-                    <div class="form-check">
-                        <input id="node-revoke-unplace" type="checkbox" class="form-check-input" data-testid="node-revoke-unplace"
-                               checked="@_unplace" @onchange="e => _unplace = e.Value is true" />
-                        <label class="form-check-label" for="node-revoke-unplace">Stop and unplace @string.Join(", ", placed)</label>
-                    </div>
+                    @if (C)
+                    {
+                        <label class="c-check">
+                            <input type="checkbox" data-testid="node-revoke-unplace" checked="@_unplace" @onchange="e => _unplace = e.Value is true" />
+                            <span><b>Stop and unplace</b> @string.Join(", ", placed)</span>
+                        </label>
+                    }
+                    else
+                    {
+                        <div class="form-check">
+                            <input id="node-revoke-unplace" type="checkbox" class="form-check-input" data-testid="node-revoke-unplace"
+                                   checked="@_unplace" @onchange="e => _unplace = e.Value is true" />
+                            <label class="form-check-label" for="node-revoke-unplace">Stop and unplace @string.Join(", ", placed)</label>
+                        </div>
+                    }
                 }
-                <p class="muted">While the revoke runs the node is drained; if it is refused, the drain is lifted again.</p>
-                <div class="field confirm-field">
-                    <label class="field-label" for="node-revoke-typed">Type <code>@row.Id</code> to confirm</label>
-                    <input id="node-revoke-typed" class="form-control" autocomplete="off" autocapitalize="off" spellcheck="false"
+                @if (!C)
+                {
+                    <p class="muted">While the revoke runs the node is drained; if it is refused, the drain is lifted again.</p>
+                }
+                <div class="@K("field confirm-field", "c-field")">
+                    <label class="@K("field-label", "")" for="node-revoke-typed">Type <code>@row.Id</code> to confirm</label>
+                    <input id="node-revoke-typed" class="@K("form-control", "c-input c-mono")" autocomplete="off" autocapitalize="off" spellcheck="false"
                            data-testid="node-revoke-typed" value="@_typed" @oninput="e => _typed = e.Value?.ToString() ?? string.Empty" />
                 </div>
+                @if (C)
+                {
+                    <p class="c-muted c-small">While the revoke runs the node is drained; if it is refused, the drain is lifted again.</p>
+                }
                 @LoginRequirement("node-revoke-password")
+                break;
+
+            case NodeAction.WithdrawToken:
+                <p data-testid="node-withdraw-consequence">
+                    The join token for <strong>@row.Name</strong> stops working at once. A machine that has not run the command yet can no longer enroll with it.
+                </p>
+                <p class="@K("muted", "c-muted c-small")">If the agent has already enrolled, withdrawing does not remove its request: reject the request instead. To add @row.Id later, create a new token.</p>
                 break;
         }
 
-        @if (_error is not null)
+        @if (_error is not null && !C)
         {
             <div class="callout callout--failed" role="alert" data-testid="node-action-error">
                 <Icon Name="state-failed" />
@@ -172,6 +265,15 @@
     private JoinTokenCreateResponse? _rekey;
     private NodeActionRequest? _shown;
 
+    [CascadingParameter]
+    public UiKit Kit { get; set; }
+
+    /// <summary>Option C's look (inside CPage or CScope).</summary>
+    private bool C => Kit == UiKit.C;
+
+    /// <summary>The class of the look in use.</summary>
+    private string K(string classic, string c) => C ? c : classic;
+
     /// <summary>The action to confirm; null = no dialog.</summary>
     [Parameter]
     public NodeActionRequest? Request { get; set; }
@@ -183,11 +285,11 @@
     [Parameter, EditorRequired]
     public NodeApiCaller Caller { get; set; } = null!;
 
-    /// <summary>The model list, for the models a revoke unplaces.</summary>
+    /// <summary>The model list, for the models a revoke unplaces and a drain keeps serving.</summary>
     [Parameter]
     public IReadOnlyList<ModelDefinition>? Models { get; set; }
 
-    /// <summary>Raised after an action succeeded, with a sentence for the page's status line.</summary>
+    /// <summary>Raised after an action succeeded, with a sentence for the page's message and its tone (<see cref="NodeActionResult.Outcome"/>).</summary>
     [Parameter]
     public EventCallback<NodeActionResult> OnDone { get; set; }
 
@@ -209,6 +311,13 @@
             _ => null,
         };
     }
+
+    private static string OsName(string os) => os switch
+    {
+        "windows" => "Windows",
+        "macos" => "macOS",
+        _ => "Linux",
+    };
 
     private static bool IsWindowsNode(Nodes.NodeRow row) => NodeOs(row) == "windows";
 
@@ -254,6 +363,7 @@
         NodeAction.RotateCertificate => "node-rotate",
         NodeAction.Rekey => "node-rekey",
         NodeAction.Revoke => "node-revoke",
+        NodeAction.WithdrawToken => "node-withdraw",
         _ => "node-action",
     };
 
@@ -266,51 +376,91 @@
         NodeAction.RotateCertificate => $"Rotate the certificate of {r.Row.Name}?",
         NodeAction.Rekey => _rekey is null ? $"Re-pair {r.Row.Name}?" : $"Re-pair command for {r.Row.Name}",
         NodeAction.Revoke => $"Revoke node {r.Row.Id}?",
+        NodeAction.WithdrawToken => $"Withdraw the join token for {r.Row.Name}?",
         _ => "",
     };
 
-    private string ConfirmLabel => Request?.Action switch
+    private string ConfirmLabel => Request is not { } r ? "OK" : r.Action switch
     {
-        NodeAction.Approve => "Approve",
-        NodeAction.Reject => "Reject",
-        NodeAction.Drain => "Drain",
-        NodeAction.Undrain => "Undrain",
+        // Option C repeats the object in the button ("Drain node-b"), as the design's dialogs do.
+        NodeAction.Approve => C ? $"Approve {r.Row.Name}" : "Approve",
+        NodeAction.Reject => C ? $"Reject {r.Row.Name}" : "Reject",
+        NodeAction.Drain => C ? $"Drain {r.Row.Name}" : "Drain",
+        NodeAction.Undrain => C ? $"Undrain {r.Row.Name}" : "Undrain",
         NodeAction.RotateCertificate => "Rotate certificate",
-        NodeAction.Rekey => _rekey is null ? "Create rekey command" : "Done",
-        NodeAction.Revoke => "Revoke node",
+        NodeAction.Rekey => _rekey is null ? "Create re-pair command" : "Done",
+        NodeAction.Revoke => C ? $"Revoke {r.Row.Id}" : "Revoke node",
+        NodeAction.WithdrawToken => "Withdraw token",
         _ => "OK",
     };
 
-    private string CancelLabel => Request?.Action is NodeAction.Rekey && _rekey is not null ? "Close" : "Cancel";
+    private string CancelLabel => Request?.Action switch
+    {
+        NodeAction.Rekey when _rekey is not null => "Close",
+        NodeAction.Reject when C => "Keep the request",
+        NodeAction.WithdrawToken => "Keep the token",
+        _ => "Cancel",
+    };
 
-    private bool Destructive => Request?.Action is NodeAction.Reject or NodeAction.Revoke;
+    private bool Destructive => Request?.Action is NodeAction.Reject or NodeAction.Revoke or NodeAction.WithdrawToken;
 
-    private bool CanConfirm
+    /// <summary>Option C: the footer note of the re-pair dialog once the token exists.</summary>
+    private RenderFragment? FooterNote => C && Request?.Action == NodeAction.Rekey && _rekey is not null
+        ? @<text>Closing does not cancel the token; it works until it expires.</text>
+        : null;
+
+    private bool CanConfirm => OffReason is null;
+
+    /// <summary>Why the confirm button is off (null: it is on); option C prints it beside the button (XC-06).</summary>
+    private string? OffReason
     {
         get
         {
-            if (Request is not { } r || _admin is null || _rotating)
+            if (Request is not { } r)
             {
-                return false;
+                return "No action";
+            }
+
+            if (_admin is null)
+            {
+                return "Node actions do not run on this master";
+            }
+
+            if (_rotating)
+            {
+                return "Rotating…";
             }
 
             if (RequiresSession && !_loginEnabled)
             {
-                return false;
+                return "Needs admin login: off";
             }
 
-            return r.Action switch
+            switch (r.Action)
             {
-                NodeAction.Approve => r.Row.Record?.PendingCertSpkiSha256 is not null,
-                NodeAction.RotateCertificate => _rotation is not null,
-                NodeAction.Revoke => string.Equals(_typed.Trim(), r.Row.Id, StringComparison.Ordinal) && (_unplace || PlacedIds(r.Row.Id).Count == 0),
-                _ => true,
-            };
+                case NodeAction.Approve when r.Row.Record?.PendingCertSpkiSha256 is null:
+                    return "Not enrolled";
+                case NodeAction.RotateCertificate when _rotation is null:
+                    return "Certificate rotation does not run on this master";
+                case NodeAction.Revoke:
+                    bool typed = string.Equals(_typed.Trim(), r.Row.Id, StringComparison.Ordinal);
+                    bool ticked = _unplace || NodeActionRules.PlacedIds(r.Row.Id, Models).Count == 0;
+                    return (typed, ticked) switch
+                    {
+                        (true, true) => null,
+                        (false, false) => $"Off until the box is ticked and {r.Row.Id} is typed",
+                        (false, true) => $"Off until {r.Row.Id} is typed",
+                        _ => "Off until the box is ticked",
+                    };
+                default:
+                    return null;
+            }
         }
     }
 
-    private List<string> PlacedIds(string nodeId) =>
-        [.. (Models ?? []).Where(m => string.Equals(m.Placement?.NodeId, nodeId, StringComparison.Ordinal)).Select(m => m.Id).Order(StringComparer.Ordinal)];
+    /// <summary>The models of the node that are Starting or Ready (what a drain keeps serving), in order.</summary>
+    private static List<string> ServingIds(Nodes.NodeRow row) =>
+        [.. row.Runtimes.Where(r => r.State is ModelState.Starting or ModelState.Ready).Select(r => r.ModelId).Distinct().Order(StringComparer.Ordinal)];
 
     private static string Plural(int count, string one, string many) =>
         string.Create(CultureInfo.InvariantCulture, $"{count} {(count == 1 ? one : many)}");
@@ -330,19 +480,28 @@
     {
         @if (!_loginEnabled)
         {
-            <div class="callout callout--busy" data-testid="@($"{id}-disabled")">
-                <Icon Name="lock" />
-                <div class="callout-body"><span>This action needs admin login. Set <code>MirbadLLM__AdminPassword</code> and restart MirbadLLM first.</span></div>
-            </div>
+            @if (C)
+            {
+                <Callout Tone="Tone.Busy" Icon="lock" Title="This action needs admin login" TestId="@($"{id}-disabled")">
+                    Set <code>MirbadLLM__AdminPassword</code> and restart MirbadLLM first.
+                </Callout>
+            }
+            else
+            {
+                <div class="callout callout--busy" data-testid="@($"{id}-disabled")">
+                    <Icon Name="lock" />
+                    <div class="callout-body"><span>This action needs admin login. Set <code>MirbadLLM__AdminPassword</code> and restart MirbadLLM first.</span></div>
+                </div>
+            }
         }
 
     };
 
     private RenderFragment LifetimeField(string id) => __builder =>
     {
-        <div class="field">
-            <label class="field-label" for="@id">Token lifetime</label>
-            <select id="@id" class="form-select" data-testid="@id" value="@_ttl.ToString(CultureInfo.InvariantCulture)"
+        <div class="@K("field", "c-field")">
+            <label class="@K("field-label", "")" for="@id">Token lifetime</label>
+            <select id="@id" class="@K("form-select", "c-input")" data-testid="@id" value="@_ttl.ToString(CultureInfo.InvariantCulture)"
                     @onchange="e => _ttl = int.TryParse(e.Value?.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int v) ? v : 60">
                 @foreach (int minutes in Lifetimes)
                 {
@@ -373,6 +532,7 @@
         try
         {
             string? message = null;
+            Tone tone = Tone.Ready;
             switch (request.Action)
             {
                 case NodeAction.Approve:
@@ -382,22 +542,24 @@
                 case NodeAction.Reject:
                     await _admin.RejectAsync(row.Id, Caller);
                     message = $"{row.Name} was rejected and removed.";
+                    tone = Tone.Busy;
                     break;
                 case NodeAction.Drain:
                     await _admin.SetDrainingAsync(row.Id, true, Caller);
                     message = $"{row.Name} is draining: no new starts or placements go there.";
+                    tone = Tone.Busy;
                     break;
                 case NodeAction.Undrain:
                     await _admin.SetDrainingAsync(row.Id, false, Caller);
                     message = $"{row.Name} is no longer draining.";
                     break;
                 case NodeAction.RotateCertificate:
-                    message = await RotateAsync(row);
-                    if (message is null)
+                    if (await RotateAsync(row) is not { } rotated)
                     {
                         return;
                     }
 
+                    (message, tone) = rotated;
                     break;
                 case NodeAction.Rekey:
                     if (_rekey is null)
@@ -415,9 +577,15 @@
                         ? $"Node {row.Id} is revoked."
                         : $"Node {row.Id} is revoked; unplaced {string.Join(", ", result.UnplacedModelIds)}.";
                     break;
+                case NodeAction.WithdrawToken:
+                    int expired = await _admin.ExpireJoinTokensAsync(row.Id, Caller);
+                    (message, tone) = expired == 0
+                        ? ($"No unused join token was left for {row.Id}.", Tone.Busy)
+                        : ($"The join token for {row.Id} was withdrawn; it no longer works.", Tone.Ready);
+                    break;
             }
 
-            var done = new NodeActionResult(request.Action, row.Id, message, Removed: request.Action is NodeAction.Reject or NodeAction.Revoke);
+            var done = new NodeActionResult(request.Action, row.Id, message, Removed: request.Action is NodeAction.Reject or NodeAction.Revoke, tone);
             await CloseAsync();
             if (message is not null)
             {
@@ -426,20 +594,25 @@
         }
         catch (NodeApiException ex)
         {
+            // The API's own refusal, written for the operator (the same sentence /api/nodes answers with).
             _error = ex.Message;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or TimeoutException)
         {
-            _error = $"The master could not complete this: {ex.Message}";
+            // XC-05: the cause in plain words; the exception goes to the log.
+            Log.LogWarning(ex, "Node action {Action} on {NodeId} failed", request.Action, row.Id);
+            _error = ex is TimeoutException
+                ? "The master did not finish this in time. Nothing may have changed; read the node again before you retry. The master's log has the details."
+                : "The master could not save this: its node records could not be read or written. Nothing changed; try again, and if it keeps failing the master's log says why.";
         }
     }
 
-    /// <summary>Rotates the agent certificate under the caller's audit scope; null (and an error shown) when it failed.</summary>
-    private async Task<string?> RotateAsync(Nodes.NodeRow row)
+    /// <summary>Rotates the agent certificate under the caller's audit scope; the message and its tone, or null (and an error shown) when it failed.</summary>
+    private async Task<(string Message, Tone Tone)?> RotateAsync(Nodes.NodeRow row)
     {
         if (_rotation is null)
         {
-            _error = "Certificate rotation is not running on this master.";
+            _error = "Certificate rotation does not run on this master.";
             return null;
         }
 
@@ -451,17 +624,25 @@
             CertificateRotationRecord rotated = await _rotation.RotateAsync(row.Id);
             return rotated.Stage switch
             {
-                CertificateRotationStage.Committed => rotated.NewCertNotAfter is { } until
+                CertificateRotationStage.Committed => (rotated.NewCertNotAfter is { } until
                     ? $"The certificate of {row.Name} was rotated; it now expires {until.UtcDateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}."
-                    : $"The certificate of {row.Name} was rotated.",
-                CertificateRotationStage.Aborted => $"The agent on {row.Name} abandoned the rotation; it keeps its current certificate.",
-                _ => $"The rotation of {row.Name} is at {Nodes.RotationText(rotated.Stage).ToLowerInvariant()}; it resumes on its own.",
+                    : $"The certificate of {row.Name} was rotated.", Tone.Ready),
+                CertificateRotationStage.Aborted => ($"The agent on {row.Name} abandoned the rotation; it keeps its current certificate.", Tone.Busy),
+                _ => ($"The rotation of {row.Name} is at {Nodes.RotationText(rotated.Stage).ToLowerInvariant()}; it resumes on its own.", Tone.Busy),
             };
         }
         catch (Exception ex) when (ex is CertificateRotationException or InvalidOperationException or KeyNotFoundException
             or MirbadLLM.Agent.Contracts.AgentException or MirbadLLM.Agent.Contracts.AgentUnreachableException or HttpRequestException or IOException)
         {
-            _error = $"The rotation did not finish: {ex.Message} It resumes from where it stopped; try again later.";
+            Log.LogWarning(ex, "Certificate rotation of {NodeId} did not finish", row.Id);
+            string cause = ex switch
+            {
+                MirbadLLM.Agent.Contracts.AgentUnreachableException or HttpRequestException => "the agent did not answer",
+                KeyNotFoundException => "the master has no record of this node",
+                CertificateRotationException or MirbadLLM.Agent.Contracts.AgentException => "the agent did not complete its part",
+                _ => "the master could not record a step",
+            };
+            _error = $"The rotation of {row.Name} did not finish: {cause}. It resumes from where it stopped; try again later. The master's log has the details.";
             return null;
         }
         finally
