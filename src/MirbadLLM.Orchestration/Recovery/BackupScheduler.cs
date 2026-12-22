@@ -96,7 +96,7 @@ public sealed partial class BackupScheduler(
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
-                    result = new BackupRunResult(timeProvider.GetUtcNow(), false, null, 0, false, 0, ex.Message);
+                    result = new BackupRunResult(timeProvider.GetUtcNow(), false, null, 0, false, 0, $"The backup was not written. {FailureText.Of(ex)}");
                     Log.BackupFailed(logger, ex, ex.Message);
                 }
             }

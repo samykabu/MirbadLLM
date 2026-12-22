@@ -185,7 +185,7 @@ public sealed partial class MirbadMcpTools(
         }
         catch (NodeUnavailableException ex)
         {
-            return new { nodeId = selected.NodeId, available = false, reason = ex.Message, page = Page<DownloadStatus>([], offset, limit, 0) };
+            return new { nodeId = selected.NodeId, available = false, reason = Plain(ex), page = Page<DownloadStatus>([], offset, limit, 0) };
         }
     }
 
@@ -203,7 +203,7 @@ public sealed partial class MirbadMcpTools(
         }
         catch (NodeUnavailableException ex)
         {
-            throw new McpException(ex.Message, ex);
+            throw Refusal(ex);
         }
     }
 
@@ -393,7 +393,7 @@ public sealed partial class MirbadMcpTools(
         }
         catch (ArgumentException ex)
         {
-            throw new McpException(ex.Message, ex);
+            throw Refusal(ex);
         }
 
         if (nim)
@@ -421,7 +421,7 @@ public sealed partial class MirbadMcpTools(
         catch (Exception ex)
         {
             await models.DeleteAsync(modelId, CancellationToken.None).ConfigureAwait(false);
-            if (ex is InvalidOperationException or ArgumentException or MirbadLLM.NodeRuntime.HuggingFaceApiException) throw new McpException(ex.Message, ex);
+            if (ex is InvalidOperationException or ArgumentException or MirbadLLM.NodeRuntime.HuggingFaceApiException) throw Refusal(ex);
             throw;
         }
     }
@@ -555,7 +555,7 @@ public sealed partial class MirbadMcpTools(
         }
         catch (Exception ex) when (ex is ArgumentException or ModelBusyException or PlacementConflictException)
         {
-            throw new McpException(ex.Message + " No state was changed.", ex);
+            throw Refusal(ex, " No state was changed.");
         }
 
         ModelDefinition stored = await models.GetAsync(modelId, ct).ConfigureAwait(false) ?? after;
@@ -646,7 +646,7 @@ public sealed partial class MirbadMcpTools(
         }
         catch (Exception ex) when (ex is not OutOfMemoryException && !ct.IsCancellationRequested)
         {
-            throw new McpException($"The logs of model '{modelId}' could not be read: {ex.Message}", ex);
+            throw Refusal(ex, prefix: $"The logs of model '{modelId}' could not be read. ");
         }
 
         return new { modelId, lines, truncated };
@@ -789,7 +789,7 @@ public sealed partial class MirbadMcpTools(
         }
         catch (InvalidOperationException ex)
         {
-            throw new McpException(ex.Message, ex);
+            throw Refusal(ex);
         }
 
         await Audit(AuditActions.Job, modelId, job.NodeId, AuditResults.Accepted, "MCP tuning started").ConfigureAwait(false);
@@ -821,12 +821,32 @@ public sealed partial class MirbadMcpTools(
         }
         catch (InvalidOperationException ex)
         {
-            throw new McpException(ex.Message, ex);
+            throw Refusal(ex);
         }
 
         await Audit(AuditActions.ModelUpdate, modelId, model.Placement?.NodeId, AuditResults.Succeeded, $"MCP applied tuning candidate {runId}#{candidateIndex}").ConfigureAwait(false);
         return new { model, runId, candidateIndex, nextAction = "Restart the model to use the saved settings." };
     }
+
+    /// <summary>
+    /// The text an MCP client reads for a failed call: the cause in plain words with the next step (XC-05, FailureText).
+    /// Only the human text changes; when it hides something (a socket error, an exception type), the exception goes to the log.
+    /// </summary>
+    private string Plain(Exception ex)
+    {
+        string plain = FailureText.Of(ex);
+        if (!string.Equals(plain, ex.Message, StringComparison.Ordinal) && services.GetService<ILogger<MirbadMcpTools>>() is { } logger)
+        {
+            LogRefused(logger, ex);
+        }
+
+        return plain;
+    }
+
+    private McpException Refusal(Exception ex, string? suffix = null, string? prefix = null) => new($"{prefix}{Plain(ex)}{suffix}", ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "An MCP tool call failed; the client was told the cause in plain words.")]
+    private static partial void LogRefused(ILogger logger, Exception exception);
 
     private void RequireOperator()
     {

@@ -1,6 +1,7 @@
 @namespace MirbadLLM.Web.Components.Ui
 @implements IAsyncDisposable
 @using MirbadLLM.Web.Components.Pages
+@using MirbadLLM.Orchestration
 @inject IHostServiceManager DefaultServiceManager
 @inject INodeHostServices NodeHostServices
 @inject IServiceProvider ServiceProvider
@@ -632,7 +633,7 @@ else
                 }
                 @if (s.Error is not null)
                 {
-                    <span class="c-sub" data-testid="@($"service-error-{s.Name}")"><Icon Name="warning" /> @s.Error</span>
+                    <span class="c-sub" data-testid="@($"service-error-{s.Name}")"><Icon Name="warning" /> @FailureText.Show(s.Error)</span>
                 }
             </td>
             <td class="c-p2">
@@ -798,7 +799,7 @@ else
             <Callout Tone="Tone.Busy" Title="Windows services cannot be read right now" TestId="scm-unavailable">
                 <ChildContent>
                     The agent on @SelectedNodeName could not read the Windows Service Control Manager, so its services cannot be listed or controlled
-                    until it answers again.@(_snapshot.HostAgentError is null ? null : $" Detail from the agent: {_snapshot.HostAgentError}")
+                    until it answers again.@(_snapshot.HostAgentError is null ? null : $" Detail from the agent: {FailureText.Show(_snapshot.HostAgentError)}")
                 </ChildContent>
                 <Actions><ActionButton Small="true" Icon="refresh" OnClick="ReadAgainAsync" TestId="scm-read-again">Read again</ActionButton></Actions>
             </Callout>
@@ -813,7 +814,7 @@ else
                     <pre class="c-log" data-testid="host-agent-install-mac">sudo bash install-agent.sh install-hostd</pre>
                     @if (_snapshot.HostAgentError is not null)
                     {
-                        <span>Detail from the agent: @_snapshot.HostAgentError</span>
+                        <span>Detail from the agent: @FailureText.Show(_snapshot.HostAgentError)</span>
                     }
                 </ChildContent>
                 <Actions><ActionButton Small="true" Icon="refresh" OnClick="ReadAgainAsync" TestId="host-agent-read-again">Read again</ActionButton></Actions>
@@ -827,7 +828,7 @@ else
                     on <code>/run/mirbadllm-hostd/hostd.sock</code> and touches only the services you add to Managed. Install it on
                     @SelectedNodeName from the repo checkout:
                     <pre class="c-log" data-testid="host-agent-install">sudo bash deploy/hostd/install-hostd.sh</pre>
-                    Containers work without it.@(_snapshot.HostAgentError is null ? null : $" Detail from the agent: {_snapshot.HostAgentError}")
+                    Containers work without it.@(_snapshot.HostAgentError is null ? null : $" Detail from the agent: {FailureText.Show(_snapshot.HostAgentError)}")
                 </ChildContent>
                 <Actions><ActionButton Small="true" Icon="refresh" OnClick="ReadAgainAsync" TestId="host-agent-read-again">Read again</ActionButton></Actions>
             </Callout>
@@ -995,7 +996,7 @@ else
             }
             @foreach (string problem in _discovery.Errors)
             {
-                <span data-testid="discovered-problem"><Icon Name="warning" /> @($"{problem} ")</span>
+                <span data-testid="discovered-problem"><Icon Name="warning" /> @($"{FailureText.Show(problem)} ")</span>
             }
             @(ScmNode
                 ? "Core Windows services (Defender, Event Log, RPC, Windows Update, NVIDIA's, MirbadLLM's agent) are listed for their memory; the agent never lets anyone manage them."
@@ -1122,7 +1123,7 @@ else
     {
         if (ex is HostServiceException)
         {
-            return ex.Message;
+            return FailureText.Show(ex.Message)!; // a socket or HTTP line inside the refusal reads in words (XC-05)
         }
 
         Log.LogWarning(ex, "Services on {Node}: could not {What}", _nodeId, what);

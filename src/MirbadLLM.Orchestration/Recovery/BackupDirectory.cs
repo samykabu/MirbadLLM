@@ -124,7 +124,7 @@ public sealed partial class BackupDirectory
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return new BackupDirectoryCheck(Path, false,
-                $"{Path} is not writable by mirbadllm (uid 1654): {ex.Message}");
+                $"{Path} is not writable by mirbadllm (uid 1654). {FailureText.Of(ex)}");
         }
     }
 

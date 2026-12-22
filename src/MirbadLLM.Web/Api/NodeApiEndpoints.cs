@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using MirbadLLM.Agent.Contracts;
 using MirbadLLM.Core;
+using MirbadLLM.Orchestration;
 using MirbadLLM.Orchestration.Agents;
 using MirbadLLM.Orchestration.Audit;
 using MirbadLLM.Orchestration.Multinode;
@@ -374,7 +375,7 @@ public sealed partial class NodeAdminService
                 // Revoked (or, for a rekey token, rejected) between the read and the locked write.
                 NodeRecord? now = await _nodes.GetAsync(nodeId, ct);
                 bool revoked = !request.Rekey || now is { Revoked: true };
-                throw new NodeApiException(revoked ? ErrorCodes.NodeRevoked : ErrorCodes.InvalidState, ex.Message);
+                throw new NodeApiException(revoked ? ErrorCodes.NodeRevoked : ErrorCodes.InvalidState, FailureText.Of(ex));
             }
 
             if (displayName is not null)
@@ -693,7 +694,7 @@ public sealed partial class NodeAdminService
                     string code = ex is ModelBusyException ? ErrorCodes.ModelBusy : ErrorCodes.PlacementChanged;
                     await WriteAuditAsync(AuditActions.ModelUnplace, nodeId, caller, AuditResults.Refused, code, null, model.Id);
                     throw new NodeApiException(code,
-                        $"Model '{model.Id}' could not be unplaced ({ex.Message}); the node was not revoked." + UnplacedSoFar(unplaced),
+                        $"Model '{model.Id}' could not be unplaced ({FailureText.Of(ex).TrimEnd('.')}); the node was not revoked." + UnplacedSoFar(unplaced),
                         extensions: new Dictionary<string, object?> { ["unplacedModelIds"] = unplaced.ToArray() });
                 }
             }
@@ -736,7 +737,7 @@ public sealed partial class NodeAdminService
         {
             // The registry's own validation (Validate): a 400 with its message.
             await WriteAuditAsync(action, auditNode, caller, AuditResults.Refused, ErrorCodes.InvalidRequest, null, null);
-            throw new NodeApiException(ErrorCodes.InvalidRequest, ex.Message, StatusCodes.Status400BadRequest);
+            throw new NodeApiException(ErrorCodes.InvalidRequest, FailureText.Of(ex), StatusCodes.Status400BadRequest);
         }
     }
 
@@ -802,7 +803,7 @@ public sealed partial class NodeAdminService
         catch (InvalidOperationException ex)
         {
             // The registry refuses to un-revoke a record (MN-090).
-            throw new NodeApiException(ErrorCodes.NodeRevoked, ex.Message);
+            throw new NodeApiException(ErrorCodes.NodeRevoked, FailureText.Of(ex));
         }
 
         return updated ?? throw NotFound(nodeId);
