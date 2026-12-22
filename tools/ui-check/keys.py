@@ -353,7 +353,7 @@ def check_keys(run, model_id):
         checked.add("/")  # checked with Find: the filter where there is one, else Find
 
     if "arrows" in by_id:
-        run.open("backup")
+        run.open("nodes/demo-dgx")  # a page with a tab row in every demo state (Backups lost its tabs in phase 7)
         tabs = page.locator("[data-roving-tabs] [role=tab]:not([disabled])")
         if tabs.count() > 1:
             tabs.first.focus()
@@ -365,7 +365,7 @@ def check_keys(run, model_id):
             run.ok("keys", "the left arrow moves back",
                    page.evaluate("document.activeElement === document.querySelector('[data-roving-tabs] [role=tab]:not([disabled])')"))
         else:
-            run.ok("keys", "a page with tabs to check the arrows on", False, "/backup has no tab row")
+            run.ok("keys", "a page with tabs to check the arrows on", False, "/nodes/demo-dgx has no tab row")
         checked.add("arrows")
 
     # b and t: on a model's pages only. From another page of the model they open its Benchmark or Tune page (the
