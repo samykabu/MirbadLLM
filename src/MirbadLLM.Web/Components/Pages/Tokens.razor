@@ -1,157 +1,325 @@
 @page "/access/tokens"
 @rendermode InteractiveServer
+@attribute [RebuiltPage]
+@using MirbadLLM.Orchestration.Benchmarking
+@using MirbadLLM.Orchestration.Multinode
 @inject ITokenStore TokenStore
 @inject IJSRuntime JS
+@inject IServiceProvider Services
 
 <PageTitle>Tokens · Access · MirbadLLM</PageTitle>
 
-<AccessHeader Current="AccessPage.Tokens" />
+@* Access › Tokens (option C, screen "tokens"; changes.md 7.37-7.42, AC-03, AC-04, AC-05, D-22): the saved tokens with
+   what uses each one, and the places a token is picked. "Used by" is what the master can tell from its own data: the
+   models whose start reads the token by name (ContainerCredentials.UsesOf) and the Model Almanac pairing. A running
+   download holds the token's value, not its name, so it is not listed. Add and Edit are one dialog that keeps what was
+   typed when a save is refused; nothing is saved or deleted on load. A token value is never rendered back. *@
+<CPage TestId="tokens-page">
+    <PageHeader Title="Tokens">
+        <Stamp><span data-testid="tokens-stamp">@(_tokens.Count == 0 ? "none saved" : $"{_tokens.Count} saved · times in UTC")</span></Stamp>
+        <Actions>
+            <button type="button" class="c-btn c-btn--primary" aria-haspopup="dialog" data-testid="add-token" @ref="_addButton" @onclick="OpenAdd"><Icon Name="lock" />Add token…</button>
+        </Actions>
+    </PageHeader>
 
-<p class="tokens-intro" data-testid="tokens-intro">
-    Credentials for outside services, such as a Hugging Face access token for gated repos. Save one here once, then pick it
-    by name when you download, move or restore a model. Values are encrypted on the master and never shown again.
-</p>
-
-<section class="section" aria-labelledby="tokens-title">
-    <div class="section-head">
-        <h2 id="tokens-title">Tokens</h2>
-        @if (_tokens.Count > 0)
+    <GridRow Fill="true">
+        @if (_tokens.Count == 0)
         {
-            <span class="section-note num">@_tokens.Count saved</span>
-            <button type="button" class="btn btn-sm btn-primary tokens-add" data-testid="add-token" @ref="_addButton" @onclick="OpenAdd"><Icon Name="lock" /> Add token</button>
+            <Card Span="8" Label="No tokens" TestId="tokens-empty-card">
+                <EmptyState Icon="lock" Title="No tokens yet" HeadingLevel="3" TestId="tokens-empty">
+                    <ChildContent>
+                        <p>Public repos download without one. Add a Hugging Face token here to download gated or private repos.</p>
+                    </ChildContent>
+                    <Actions>
+                        <button type="button" class="c-btn" aria-haspopup="dialog" data-testid="add-token-empty" @onclick="OpenAdd"><Icon Name="lock" />Add token…</button>
+                        <ActionButton Href="models/new" TestId="tokens-add-model">Add model</ActionButton>
+                    </Actions>
+                </EmptyState>
+            </Card>
         }
-    </div>
-    @if (_tokens.Count == 0)
-    {
-        <EmptyState Title="No tokens yet" HeadingLevel="3" Inline="true" TestId="tokens-empty">
+        else
+        {
+            <Card Span="8" Title="Saved tokens" Note="credentials for outside services, picked by name" Table="true" TestId="tokens-card">
+                <ChildContent>
+                    <table class="c-tbl c-tk-tbl" data-testid="tokens-table">
+                        <caption class="visually-hidden">Saved tokens</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col">Name</th>
+                                <th scope="col" class="c-p2">Token</th>
+                                <th scope="col">Used by</th>
+                                <th scope="col" class="c-p2">Updated <small>UTC</small></th>
+                                <th scope="col" class="c-r">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var token in _tokens)
+                            {
+                                var uses = UsesOf(token);
+                                <tr data-testid="token-row-@token.Id">
+                                    <td><span class="c-name">@token.Name</span></td>
+                                    <td class="c-p2 c-num">@(token.Hint.Length > 0 ? $"…{token.Hint}" : "••••")</td>
+                                    <td class="c-small" data-testid="used-by-@token.Id">
+                                        @if (uses.Count == 0)
+                                        {
+                                            <StateBadge Text="Not in use" Tone="Tone.Idle" Icon="state-stopped" />
+                                            <span class="c-sub">no model names it</span>
+                                        }
+                                        else
+                                        {
+                                            <StateBadge Text="In use" Tone="Tone.Ready" Icon="state-ready" />
+                                            @foreach (var use in uses)
+                                            {
+                                                <span class="c-sub">@UseName(use), @use.What</span>
+                                            }
+                                        }
+                                    </td>
+                                    <td class="c-p2 c-num">@UiFormat.ShortDateUtc(token.UpdatedAt)</td>
+                                    <td class="c-act">
+                                        <div class="c-btns">
+                                            <button type="button" class="c-btn c-btn--sm" aria-haspopup="dialog" data-testid="edit-token-@token.Id" @ref="_editButtons[token.Id]"
+                                                    aria-label="@($"Edit {token.Name}…")" @onclick="() => StartEdit(token)"><Icon Name="edit" />Edit…</button>
+                                            <button type="button" class="c-btn c-btn--sm c-btn--danger" aria-haspopup="dialog" data-testid="delete-token-@token.Id"
+                                                    aria-label="@($"Delete {token.Name}…")" @onclick="() => AskDelete(token)"><Icon Name="trash" />Delete…</button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </ChildContent>
+                <Footer>
+                    <span data-testid="tokens-intro">Values are encrypted on the master and never shown again. The list keeps the last four characters.</span>
+                </Footer>
+            </Card>
+        }
+
+        <Card Span="4" Title="Where a token is picked" TestId="tokens-where">
             <ChildContent>
-                <p>Public repos download without one. Add a Hugging Face token here to download gated or private repos.</p>
+                <KeyValues>
+                    <KeyValue Label="Download">Model files from a gated or private repo: <a href="models/new">Add model</a>, <a href="models/install">Install from recipe</a>.</KeyValue>
+                    <KeyValue Label="Move">Moving a model to another node downloads its files there.</KeyValue>
+                    <KeyValue Label="Restore">Checkpoints downloaded by a restore: <a href="backup?tab=restore">Restore</a>.</KeyValue>
+                    <KeyValue Label="Secrets">A model's secret variables and registry login take their value from a saved token, by name: its settings, Server and lifecycle.</KeyValue>
+                    <KeyValue Label="Publishing">Pairing with Model Almanac saves its credential here: <a href="almanac-publisher">Publishing</a>.</KeyValue>
+                </KeyValues>
             </ChildContent>
-            <Actions>
-                <button type="button" class="btn btn-sm btn-primary" data-testid="add-token" @ref="_addButton" @onclick="OpenAdd"><Icon Name="lock" /> Add token</button>
-            </Actions>
-        </EmptyState>
-    }
-    else
-    {
-        <div class="panel panel--scroll-x">
-            <table class="data-table data-table--stack" data-testid="tokens-table">
-                <caption class="visually-hidden">Saved tokens</caption>
-                <thead>
-                    <tr>
-                        <th scope="col">Name</th>
-                        <th scope="col">Token</th>
-                        <th scope="col">Updated</th>
-                        <th scope="col"><span class="visually-hidden">Actions</span></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var token in _tokens)
-                    {
-                        <tr data-testid="token-row-@token.Id">
-                            <td class="col-primary">@token.Name</td>
-                            <td data-label="Token"><code class="num">@(token.Hint.Length > 0 ? $"…{token.Hint}" : "••••")</code></td>
-                            <td data-label="Updated" class="num">@token.UpdatedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
-                            <td class="col-actions">
-                                <button class="btn btn-sm btn-outline-secondary" type="button" data-testid="edit-token-@token.Id"
-                                        aria-label="@($"Edit {token.Name}")" @onclick="() => StartEdit(token)">
-                                    <Icon Name="edit" /> Edit
-                                </button>
-                                <button class="btn btn-sm btn-outline-danger" type="button" data-testid="delete-token-@token.Id"
-                                        aria-label="@($"Delete {token.Name}")" @onclick="() => AskDelete(token)">
-                                    <Icon Name="trash" /> Delete
-                                </button>
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        </div>
-    }
-</section>
+            <Footer>
+                <span>A form keeps which token was picked, never its value. The value is read on the master when the request is sent, so Used by lists models, not running downloads.</span>
+            </Footer>
+        </Card>
+    </GridRow>
 
-<dialog @ref="_dialog" class="ss-dialog token-dialog" aria-labelledby="token-form-title" data-testid="token-dialog"
-        data-open="@(_formOpen ? "true" : "false")" @oncancel="OnDialogCancel" @onclick="CloseForm">
-    @* A click inside never reaches the dialog element; one on the backdrop does, and closes it. *@
-    <div class="ss-dialog-inner" @onclick:stopPropagation="true">
-        <h2 id="token-form-title">@(_editing is null ? "Add a token" : $"Edit {_editing.Name}")</h2>
-        @if (_error is not null)
+    @* Add and Edit. A refused save keeps the name and the pasted value (AC-03, D-22); the value is cleared only when the
+       save went through or the dialog closes. *@
+    <dialog @ref="_dialog" class="c-ui c-dlg" aria-labelledby="token-form-title" data-testid="token-dialog" data-open="@(_formOpen ? "true" : "false")"
+            @oncancel="OnDialogCancel">
+        @if (_formOpen)
         {
-            <div class="callout callout--failed" role="alert" data-testid="token-form-error">
-                <Icon Name="state-failed" />
-                <div class="callout-body">@_error</div>
-            </div>
+            <form data-testid="token-form" @onsubmit="SaveAsync">
+                <header>
+                    <h2 id="token-form-title">@(_editing is null ? "Add a token" : $"Edit {_editing.Name}")</h2>
+                    <button type="button" class="c-btn c-btn--ghost c-btn--icon" aria-label="Close" data-testid="token-close" @onclick="CloseForm"><Icon Name="close" /></button>
+                </header>
+                <div class="c-db">
+                    @if (_gone)
+                    {
+                        <Callout Tone="Tone.Failed" Title="@($"{_editing?.Name} was deleted meanwhile")" Announce="true" TestId="token-gone">
+                            Another admin deleted it while this form was open, so there is nothing to change. What you typed is still in the boxes: Save as a new token keeps it.
+                        </Callout>
+                    }
+                    <div class="c-field">
+                        <label for="token-name">Name</label>
+                        <input id="token-name" class="@(NameTaken ? "c-input c-is-invalid" : "c-input")" data-testid="field-token-name" autofocus autocomplete="off"
+                               placeholder="e.g. hf-personal" aria-describedby="token-name-hint token-name-error" aria-invalid="@(NameTaken ? "true" : null)"
+                               @bind="_name" @bind:event="oninput" />
+                        <span class="c-hint" id="token-name-hint">What you pick it by elsewhere, so name the account or the purpose.</span>
+                        <span class="c-err" id="token-name-error" data-testid="token-name-error">
+                            @if (NameTaken)
+                            {
+                                <Icon Name="state-failed" />@($"A token named {_name.Trim()} exists. Pick another name, or edit that token.")
+                            }
+                        </span>
+                        @if (RenameBreaks is { } breaks)
+                        {
+                            <span class="c-hint" data-testid="token-rename-warning">@breaks</span>
+                        }
+                    </div>
+                    <div class="c-field">
+                        <label for="token-value">Token</label>
+                        <input id="token-value" type="password" class="@(ValueMissing ? "c-input c-is-invalid" : "c-input")" data-testid="field-token-value"
+                               placeholder="@(_editing is { } e && !_gone ? $"Saved · …{e.Hint}" : "hf_…")" autocomplete="off" spellcheck="false"
+                               aria-describedby="token-value-hint token-value-error" aria-invalid="@(ValueMissing ? "true" : null)"
+                               @bind="_value" @bind:event="oninput" />
+                        <span class="c-hint" id="token-value-hint">@ValueHint</span>
+                        <span class="c-err" id="token-value-error" data-testid="token-value-error">
+                            @if (ValueMissing)
+                            {
+                                <Icon Name="state-failed" />@("Paste the token: a new token needs a value.")
+                            }
+                        </span>
+                    </div>
+                    @if (_error is not null)
+                    {
+                        <Callout Tone="Tone.Failed" Title="@_error" Announce="true" TestId="token-form-error" />
+                    }
+                </div>
+                <footer>
+                    @if (SaveOff is { } off)
+                    {
+                        <span class="c-why-off c-left" id="token-save-why" data-testid="token-save-why">@off</span>
+                    }
+                    else
+                    {
+                        <span class="c-left">Encrypted on the master.</span>
+                    }
+                    <button type="button" class="c-btn" data-testid="token-cancel" @onclick="CloseForm">Cancel</button>
+                    <button type="submit" class="c-btn c-btn--primary" data-testid="token-save" disabled="@(SaveOff is not null || _saving)"
+                            aria-describedby="@(SaveOff is not null ? "token-save-why" : null)" aria-busy="@(_saving ? "true" : null)">
+                        <Icon Name="lock" />@(_editing is null ? "Save token" : _gone ? "Save as a new token" : "Save changes")
+                    </button>
+                </footer>
+            </form>
         }
-        <EditForm Model="_form" OnValidSubmit="SaveAsync" data-testid="token-form" class="token-form">
-            <DataAnnotationsValidator />
-            <div class="field">
-                <label class="field-label" for="token-name">Name</label>
-                <InputText id="token-name" class="form-control" @bind-Value="_form.Name" data-testid="field-token-name" autofocus
-                           placeholder="e.g. hf-personal" autocomplete="off" aria-describedby="token-name-hint token-name-error" />
-                <span class="field-hint" id="token-name-hint">What you pick it by elsewhere, so name the account or the purpose.</span>
-                <div id="token-name-error"><ValidationMessage For="() => _form.Name" /></div>
-            </div>
-            <div class="field">
-                <label class="field-label" for="token-value">Token</label>
-                <input id="token-value" type="password" class="form-control" @bind="_form.Value" data-testid="field-token-value"
-                       placeholder="hf_…" autocomplete="off" spellcheck="false" aria-describedby="token-value-hint" />
-                <span class="field-hint" id="token-value-hint">
-                    @(_editing is null ? "Pasted once; only its last four characters are shown after this." : "Leave empty to keep the current value.")
-                </span>
-            </div>
-            <div class="ss-dialog-actions">
-                <button type="button" class="btn btn-outline-secondary" data-testid="token-cancel" @onclick="CloseForm">Cancel</button>
-                <button type="submit" class="btn btn-primary" data-testid="token-save"><Icon Name="lock" /> @(_editing is null ? "Save token" : "Save changes")</button>
-            </div>
-        </EditForm>
-    </div>
-</dialog>
+    </dialog>
 
-<ConfirmDialog @bind-Open="_deleteOpen" Title="@($"Delete {_deleteTarget?.Name}?")" ConfirmLabel="Delete token" Destructive="true"
-               OnConfirm="ConfirmDeleteAsync" TestId="delete-token-dialog" ConfirmTestId="@($"confirm-delete-token-{_deleteTarget?.Id}")">
-    <p>The value is removed from this master. Downloads already running keep going; new ones have to pick another token.</p>
-</ConfirmDialog>
+    <ConfirmDialog @bind-Open="_deleteOpen" Title="@($"Delete {_deleteTarget?.Name}?")" ConfirmLabel="Delete token" CancelLabel="Keep the token" Destructive="true"
+                   Action="ConfirmDeleteAsync" TestId="delete-token-dialog" ConfirmTestId="@($"confirm-delete-token-{_deleteTarget?.Id}")">
+        <p>The value is taken off this master. It cannot be read back; to use it again, paste it into a new token.</p>
+        @if (_deleteTarget is { } target)
+        {
+            var uses = UsesOf(target);
+            @if (uses.Count > 0)
+            {
+                <Callout Tone="Tone.Busy" Icon="warning" Title="@($"{(uses.Count == 1 ? "1 thing uses" : $"{uses.Count} things use")} {target.Name}")" TestId="delete-token-uses">
+                    <ul>
+                        @foreach (var use in uses)
+                        {
+                            <li>@UseName(use) @use.Consequence</li>
+                        }
+                        <li>Downloads already running keep going: they hold the value. New downloads, moves and restores have to pick another token.</li>
+                    </ul>
+                </Callout>
+            }
+            else
+            {
+                <p class="c-muted c-small" data-testid="delete-token-unused">No model names @target.Name. Downloads already running keep going; new ones have to pick another token.</p>
+            }
+        }
+    </ConfirmDialog>
+</CPage>
 
 @code {
+    /// <summary>One thing that reads a token: what to call it, where it lives, what for, and what deleting the token does to it.</summary>
+    private sealed record TokenUse(string Name, string? Href, string What, string Consequence);
+
     private List<SavedToken> _tokens = [];
-    private readonly TokenForm _form = new();
+    private IReadOnlyList<ModelDefinition> _models = [];
+    private string? _almanacCredential;
+    private readonly Dictionary<string, ElementReference> _editButtons = new(StringComparer.Ordinal);
+    private string _name = "";
+    private string _value = "";
     private SavedToken? _editing;
+    private bool _gone;
     private string? _error;
+    private bool _saving;
     private bool _formOpen;
     private bool _formShown;
+    private string? _focusId; // the row whose Edit button gets the focus after the dialog closes; "" is Add token
     private ElementReference _dialog;
     private ElementReference _addButton;
     private bool _deleteOpen;
     private SavedToken? _deleteTarget;
     private IJSObjectReference? _module;
 
+    private bool NameTaken => _name.Trim().Length > 0 && _tokens.Any(t =>
+        (_editing is null || _gone || t.Id != _editing.Id) && string.Equals(t.Name, _name.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    // A new token (Add, or Save as a new token) needs a value; an edit may keep the current one.
+    private bool NeedsValue => _editing is null || _gone;
+
+    private bool ValueMissing => NeedsValue && _name.Trim().Length > 0 && string.IsNullOrWhiteSpace(_value);
+
+    private string? SaveOff =>
+        _name.Trim().Length == 0 ? "Save is off: the token needs a name."
+        : NameTaken ? "Save is off: the name is in use."
+        : NeedsValue && string.IsNullOrWhiteSpace(_value) ? "Save is off: the token box is empty."
+        : null;
+
+    private string ValueHint =>
+        _error is not null || _gone ? "Still here: a refused save keeps what you pasted until you close the dialog."
+        : _editing is null ? "Pasted once; only its last four characters are shown after this."
+        : "Leave empty to keep the current value.";
+
+    // Models name a token by its name, so a rename breaks their next start (ContainerCredentials.ResolveAsync).
+    private string? RenameBreaks => _editing is { } editing && !_gone && _name.Trim().Length > 0 &&
+        !string.Equals(_name.Trim(), editing.Name, StringComparison.OrdinalIgnoreCase) &&
+        ContainerCredentials.UsesOf(_models, editing.Name) is { Count: > 0 } uses
+            ? $"{UiFormat.JoinNames([.. uses.Select(u => u.ModelId).Distinct()], "and")} {(uses.Select(u => u.ModelId).Distinct().Count() == 1 ? "names" : "name")} {editing.Name}: after a rename, a start fails until the token is chosen again in the model's settings."
+            : null;
+
     protected override async Task OnInitializedAsync() => await LoadAsync();
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (_formOpen == _formShown)
+        if (_formOpen == _formShown && _focusId is null)
         {
             return;
         }
 
-        bool closing = _formShown;
-        _formShown = _formOpen;
         try
         {
-            _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./interop.js");
-            await _module.InvokeVoidAsync(_formOpen ? "showDialog" : "closeDialog", _dialog);
-            if (closing)
+            if (_formOpen != _formShown)
             {
-                await _addButton.FocusAsync(); // back to Add token; the Edit button may have moved after a rename
+                _formShown = _formOpen;
+                _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./interop.js");
+                await _module.InvokeVoidAsync(_formOpen ? "showDialog" : "closeDialog", _dialog);
+            }
+
+            if (!_formOpen && _focusId is { } id)
+            {
+                _focusId = null;
+                // Back to the Edit button of the row that was edited or added (AC-05), else to Add token.
+                await (_editButtons.TryGetValue(id, out var button) ? button : _addButton).FocusAsync();
             }
         }
-        catch (JSDisconnectedException)
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException or InvalidOperationException or TaskCanceledException)
         {
-            // Circuit gone; nothing to show.
+            // Circuit gone or the element re-rendered: showing and focus are conveniences here.
         }
     }
 
-    private async Task LoadAsync() => _tokens = (await TokenStore.ListAsync()).ToList();
+    private async Task LoadAsync()
+    {
+        _tokens = [.. await TokenStore.ListAsync()];
+        _models = Services.GetService<IModelRegistry>() is { } registry ? await registry.ListAsync() : [];
+        _almanacCredential = Services.GetService<AlmanacPublisher>()?.SavedCredentialName;
+        foreach (string stale in _editButtons.Keys.Where(id => !_tokens.Any(t => t.Id == id)).ToList())
+        {
+            _editButtons.Remove(stale);
+        }
+    }
+
+    private static RenderFragment UseName(TokenUse use) => use.Href is null ? @<text>@use.Name</text> : @<a href="@use.Href">@use.Name</a>;
+
+    private List<TokenUse> UsesOf(SavedToken token)
+    {
+        List<TokenUse> uses = [];
+        foreach (var group in ContainerCredentials.UsesOf(_models, token.Name).GroupBy(u => u.ModelId, StringComparer.Ordinal))
+        {
+            string what = string.Join(" and ", group.Select(u => u.UsedFor));
+            uses.Add(new TokenUse(group.Key, ObjectLinks.ModelSettings(group.Key) + "#g-server", what,
+                $"names it for its {what}. It keeps running; its next start fails until another token is chosen there."));
+        }
+
+        if (_almanacCredential is not null && (token.Name == _almanacCredential || token.Name == _almanacCredential + " pending"))
+        {
+            uses.Add(new TokenUse("Publishing", "almanac-publisher", "pairing with Model Almanac",
+                "uses it as the pairing with Model Almanac. Publishing stops until this installation is paired again."));
+        }
+
+        return uses;
+    }
 
     private void OpenAdd() => OpenForm(null);
 
@@ -160,54 +328,76 @@
     private void OpenForm(SavedToken? token)
     {
         _editing = token;
-        _form.Name = token?.Name ?? "";
-        _form.Value = "";
+        _name = token?.Name ?? "";
+        _value = "";
+        _gone = false;
         _error = null;
         _formOpen = true;
     }
 
     private void CloseForm()
     {
+        _focusId ??= _editing?.Id ?? "";
         _formOpen = false;
         _editing = null;
-        _form.Name = "";
-        _form.Value = "";
+        _gone = false;
+        _name = "";
+        _value = ""; // never kept once the dialog is closed
         _error = null;
     }
 
     // Esc: the browser closes the dialog itself; keep the state in step.
     private void OnDialogCancel()
     {
-        _formShown = true; // so the next render still returns focus to the button
+        _formShown = false;
         CloseForm();
     }
 
     private async Task SaveAsync()
     {
+        if (SaveOff is not null || _saving)
+        {
+            return;
+        }
+
         _error = null;
+        _saving = true;
         try
         {
-            if (_editing is null)
+            SavedToken? saved;
+            string? oldName = _editing?.Name;
+            if (NeedsValue)
             {
-                await TokenStore.AddAsync(_form.Name, _form.Value);
+                saved = await TokenStore.AddAsync(_name, _value);
             }
-            else if (await TokenStore.UpdateAsync(_editing.Id, _form.Name, _form.Value) is null)
+            else if ((saved = await TokenStore.UpdateAsync(_editing!.Id, _name, _value)) is null)
             {
-                _error = $"{_editing.Name} was deleted meanwhile.";
+                _gone = true; // keeps the form; Save becomes "Save as a new token"
                 await LoadAsync();
                 return;
             }
 
+            bool replaced = !NeedsValue && !string.IsNullOrWhiteSpace(_value);
+            bool added = NeedsValue;
+            _focusId = saved.Id;
             CloseForm();
             await LoadAsync();
+            Services.GetService<Toasts>()?.Ok(added
+                ? $"Token {saved.Name} saved (…{saved.Hint}). It is in the list and in every token picker."
+                : $"{saved.Name} saved{(oldName is not null && oldName != saved.Name ? $" (was {oldName})" : "")}; its value was {(replaced ? "replaced" : "kept")}.");
         }
         catch (ArgumentException ex)
         {
-            _error = ex.Message;
+            // The store's own words ("A token named 'x' already exists.", "Paste the token."); name and value stay.
+            _error = $"The token was not saved: {ex.Message}";
+        }
+        catch (Exception ex) when (ex is IOException or System.Security.Cryptography.CryptographicException)
+        {
+            _error = "The token was not saved: the master could not write its token file. Try again; what you typed is kept.";
         }
         finally
         {
-            _form.Value = ""; // never kept in the form or rendered back into it
+            _saving = false;
         }
     }
 
@@ -217,22 +407,39 @@
         _deleteOpen = true;
     }
 
-    private async Task ConfirmDeleteAsync()
+    private async Task<Outcome?> ConfirmDeleteAsync()
     {
-        if (_deleteTarget is null)
+        if (_deleteTarget is not { } target)
         {
-            return;
+            return null;
         }
 
-        await TokenStore.DeleteAsync(_deleteTarget.Id);
+        var uses = UsesOf(target);
+        bool deleted;
+        try
+        {
+            deleted = await TokenStore.DeleteAsync(target.Id);
+        }
+        catch (IOException)
+        {
+            return Outcome.Fail($"{target.Name} was not deleted: the master could not write its token file. Try again.");
+        }
+
         await LoadAsync();
-    }
+        var toasts = Services.GetService<Toasts>();
+        if (!deleted)
+        {
+            toasts?.Warn($"{target.Name} was already deleted, by another admin or tab.");
+        }
+        else if (uses.Count > 0)
+        {
+            toasts?.Warn($"{target.Name} deleted. {UiFormat.JoinNames([.. uses.Select(u => u.Name)], "and")} {(uses.Count == 1 ? "needs" : "need")} another token before {(uses.Count == 1 ? "its" : "their")} next start.");
+        }
+        else
+        {
+            toasts?.Ok($"{target.Name} deleted.");
+        }
 
-    private sealed class TokenForm
-    {
-        [Required]
-        public string Name { get; set; } = "";
-
-        public string Value { get; set; } = "";
+        return null;
     }
 }

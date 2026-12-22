@@ -353,9 +353,11 @@ public sealed class PagerTests
 
         var cut = ctx.Render<ApiKeys>();
 
-        Assert.Equal(25, cut.FindAll("[data-testid=keys-table] tbody tr").Count);
+        // A page holds 25 keys; the group row ("Active · 30") is drawn on every page the group reaches.
+        Assert.Equal(25, cut.FindAll("[data-testid=keys-table] tbody tr[data-testid^=key-row]").Count);
         Assert.Equal("1–25 of 30 keys", cut.Find("[data-testid=keys-pager-range]").TextContent);
         cut.Find("[data-testid=keys-pager-next]").Click();
-        Assert.Equal(5, cut.FindAll("[data-testid=keys-table] tbody tr").Count);
+        Assert.Equal(5, cut.FindAll("[data-testid=keys-table] tbody tr[data-testid^=key-row]").Count);
+        Assert.Equal("Active · 30", cut.Find("[data-testid=keys-group-active]").TextContent.Trim());
     }
 }

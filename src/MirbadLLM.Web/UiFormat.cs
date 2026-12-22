@@ -135,6 +135,15 @@ public static class UiFormat
     }
 
     /// <summary>
+    /// <see cref="ShortDate"/> in UTC, for a column whose head says "UTC" (API keys, Tokens; changes.md 7.33, 7.42).
+    /// </summary>
+    public static string ShortDateUtc(DateTimeOffset at, DateTimeOffset? now = null)
+    {
+        var utc = at.ToUniversalTime();
+        return utc.ToString(utc.Year == (now ?? DateTimeOffset.UtcNow).ToUniversalTime().Year ? "d MMM HH:mm" : "d MMM yyyy HH:mm", Culture);
+    }
+
+    /// <summary>
     /// The full time, in the controller's local time: "2026-09-29 14:05" (" UTC" when that is UTC). The tooltip of a
     /// <see cref="ShortDate"/>, and the date of the pages later phases rebuild (Backup, Releases).
     /// </summary>
