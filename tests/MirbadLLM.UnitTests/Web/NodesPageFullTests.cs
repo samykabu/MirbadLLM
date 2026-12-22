@@ -754,8 +754,10 @@ public sealed partial class NodesPageFullTests : IAsyncDisposable
         var gpu0 = cut.Find("[data-testid=node-gpu-0]");
         Assert.Contains("NVIDIA GeForce RTX 4060 Ti", gpu0.TextContent, StringComparison.Ordinal);
         Assert.Contains("GPU-a", gpu0.TextContent, StringComparison.Ordinal);
-        Assert.Contains("12.0 GiB", gpu0.TextContent, StringComparison.Ordinal);
-        Assert.Contains("2.0 GiB", gpu0.TextContent, StringComparison.Ordinal);
+        // Units in the column header (KIT rule 4): free 12.0, reserve 2.0, and the two computed columns (changes.md 6.16).
+        Assert.Equal("12.0", gpu0.QuerySelector("[data-label=Free]")!.TextContent.Trim());
+        Assert.Equal("2.0", gpu0.QuerySelector("[data-label=Reserve]")!.TextContent.Trim());
+        Assert.Equal("10.0", Text(cut, "node-gpu-0-new"));
         Assert.Equal("37%", Text(cut, "node-gpu-0-util"));
         Assert.Equal("—", Text(cut, "node-gpu-1-util"));
         Assert.Contains("—", cut.Find("[data-testid=node-gpu-1]").TextContent, StringComparison.Ordinal);
@@ -856,13 +858,13 @@ public sealed partial class NodesPageFullTests : IAsyncDisposable
         Assert.Contains("A start is refused while a GPU's free VRAM cannot be read.", note, StringComparison.Ordinal);
 
         var known = detail.Find("[data-testid=node-gpu-0]");
-        Assert.Equal("16.0 GiB", known.QuerySelector("[data-label='VRAM total']")!.TextContent.Trim());
-        Assert.Equal("4.0 GiB", known.QuerySelector("[data-label=Used]")!.TextContent.Trim());
-        Assert.Equal("12.0 GiB", known.QuerySelector("[data-label=Free]")!.TextContent.Trim());
+        Assert.Equal("16.0", known.QuerySelector("[data-label='VRAM total']")!.TextContent.Trim());
+        Assert.Equal("4.0", known.QuerySelector("[data-label=Used]")!.TextContent.Trim());
+        Assert.Equal("12.0", known.QuerySelector("[data-label=Free]")!.TextContent.Trim());
         Assert.Equal("—", Text(detail, "node-gpu-0-util"));
 
         var unread = detail.Find("[data-testid=node-gpu-1]");
-        Assert.Equal("16.0 GiB", unread.QuerySelector("[data-label='VRAM total']")!.TextContent.Trim());
+        Assert.Equal("16.0", unread.QuerySelector("[data-label='VRAM total']")!.TextContent.Trim());
         Assert.Equal("—", unread.QuerySelector("[data-label=Used]")!.TextContent.Trim());
         Assert.Equal("—", unread.QuerySelector("[data-label=Free]")!.TextContent.Trim());
         Assert.Equal("—", Text(detail, "node-gpu-1-util"));
@@ -912,8 +914,8 @@ public sealed partial class NodesPageFullTests : IAsyncDisposable
         Assert.Equal("ready", cut.Find("[data-testid=node-model-state-qwen]").GetAttribute("data-state"));
         Assert.Equal("—", Text(cut, "node-model-state-gemma"));
         var qwen = cut.Find("[data-testid=node-model-qwen]");
-        Assert.Contains("20.0 GiB", qwen.TextContent, StringComparison.Ordinal);
-        Assert.Contains("1", qwen.QuerySelector("[data-label=GPUs]")!.TextContent, StringComparison.Ordinal);
+        Assert.Equal("20.0", qwen.QuerySelector("[data-label=Budget]")!.TextContent.Trim());
+        Assert.Equal("GPU 1", qwen.QuerySelector("[data-label=GPUs]")!.TextContent.Trim());
         Assert.Equal("models/qwen/overview", cut.Find("[data-testid=node-model-open-qwen]").GetAttribute("href"));
         Assert.Equal("true", cut.Find("[data-testid=node-tabs-tab-overview]").GetAttribute("aria-selected"));
     }
@@ -941,7 +943,8 @@ public sealed partial class NodesPageFullTests : IAsyncDisposable
         Assert.Contains("Undrain", rows[0].TextContent, StringComparison.Ordinal);
         Assert.Contains("Succeeded", rows[0].TextContent, StringComparison.Ordinal);
         Assert.Contains("Admin (session 012345)", rows[0].TextContent, StringComparison.Ordinal);
-        Assert.Contains("1m 00s ago", rows[0].TextContent, StringComparison.Ordinal);
+        // The exact time and the actor are visible, not in tooltips (changes.md 6.18): "9 Dec 21:40:05".
+        Assert.Matches(@"^\d{1,2} [A-Z][a-z]{2}( \d{4})? \d{2}:\d{2}:\d{2}$", rows[0].QuerySelector("td")!.TextContent.Trim());
         Assert.Contains("not draining", rows[0].TextContent, StringComparison.Ordinal);
         Assert.Contains("Drain", rows[1].TextContent, StringComparison.Ordinal);
     }
@@ -980,16 +983,20 @@ public sealed partial class NodesPageFullTests : IAsyncDisposable
         Assert.Equal(Spki.ToDisplayFingerprint(pin), Text(cut, "node-certs-pin"));
         Assert.Equal("Rotating: certificate issued", Text(cut, "node-certs-rotation"));
         Assert.Equal("agent busy", Text(cut, "node-certs-error"));
-        cut.ClickAt("[data-testid=node-settings-tabs-tab-ca-rotation]");
+        // Settings is one window: the CA rotation card sits beside the certificate (changes.md 6.14).
         Assert.Equal("Rotating the agent certificates", Text(cut, "node-ca-stage"));
         Assert.Equal("Trusts the new CA; certificate not rotated yet", Text(cut, "node-ca-progress"));
         Assert.Equal("timed out", Text(cut, "node-ca-error"));
         Assert.Contains("delete them once it closes", Text(cut, "node-ca-backups"), StringComparison.Ordinal);
         Assert.Equal("CA rotation", cut.Find("[data-testid=node-tabs-tab-settings-badge]").TextContent.Trim());
         Assert.Equal("true", cut.Find("[data-testid=node-tabs-tab-settings]").GetAttribute("aria-selected"));
-        // Re-pair and rotate are the header's actions now; no rotation service registered, so no rotate button.
+        // Re-pair and Rotate are in the bar and on the certificate card (changes.md 6.14, FL-14). No rotation service is
+        // registered, so Rotate stays with its reason.
         Assert.NotNull(cut.Find("[data-testid=node-rekey-pc-office]"));
-        Assert.Empty(cut.FindAll("[data-testid=node-rotate-pc-office]"));
+        Assert.NotNull(cut.Find("[data-testid=node-cert-rekey-pc-office]"));
+        Assert.Contains("rotation does not run", Text(cut, "node-cert-rotate-pc-office-why"), StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(PendingNodeFacts.Fingerprint(pin), cut.Find("[data-testid=node-fact-key]").GetAttribute("title"));
+        Assert.EndsWith("· 60 d", Text(cut, "node-fact-cert"), StringComparison.Ordinal);
         trust.Dispose();
     }
 
@@ -1006,26 +1013,38 @@ public sealed partial class NodesPageFullTests : IAsyncDisposable
         Assert.Empty(cut.FindAll("[data-testid=node-settings-save]"));
         Assert.Equal("4", cut.Find("[data-testid=node-settings-reserve]").GetAttribute("value"));
 
-        // An invalid digest: the service refuses, the message shows under the form, nothing is written.
+        // An invalid digest is said under its field as it is typed (changes.md 6.22); Save stays off and nothing is written.
         InputAt(cut, "[data-testid=node-settings-vllm-digest]", "sha256:nope");
-        Assert.NotNull(cut.Find("[data-testid=node-settings-save]"));
+        Assert.Contains("Not a digest", Text(cut, "node-settings-vllm-digest-error"), StringComparison.Ordinal);
+        Assert.NotNull(cut.Find("[data-testid=node-settings-save]").GetAttribute("disabled"));
+        Assert.Equal("1 field needs fixing", Text(cut, "node-settings-save-why"));
         Submit(cut);
-        Assert.Contains("repository digest", Text(cut, "node-settings-error"), StringComparison.Ordinal);
+        Assert.Contains("needs fixing", Text(cut, "node-settings-result"), StringComparison.Ordinal);
         Assert.Null((await Nodes.GetAsync("pc-office"))!.DefaultVllmImageDigest);
+
+        // What the page does not check, the master refuses; its sentence shows beside the form, nothing is written.
+        InputAt(cut, "[data-testid=node-settings-vllm-digest]", "");
+        InputAt(cut, "[data-testid=node-settings-address]", "not an address");
+        Submit(cut);
+        cut.WaitForAssertion(() => Assert.Contains("is not an agent address", Text(cut, "node-settings-result"), StringComparison.Ordinal), Wait);
+        Assert.Equal("https://pc-office.lan:9443", (await Nodes.GetAsync("pc-office"))!.Address);
+        InputAt(cut, "[data-testid=node-settings-address]", "https://pc-office.lan:9443");
 
         InputAt(cut, "[data-testid=node-settings-vllm-digest]", "");
         InputAt(cut, "[data-testid=node-settings-name]", "Office workstation");
         InputAt(cut, "[data-testid=node-settings-reserve]", "6.5");
         InputAt(cut, "[data-testid=node-settings-gpu-0]", "1.5");
         InputAt(cut, "[data-testid=node-settings-labels]", "x64 office");
-        cut.ClickAt("[data-testid=node-settings-tabs-tab-certificate]");
-        Assert.Empty(cut.FindAll("[data-testid=node-settings-form]"));
-        cut.ClickAt("[data-testid=node-settings-tabs-tab-general]");
-        Assert.Equal("Office workstation", cut.Find("[data-testid=node-settings-name]").GetAttribute("value"));
-        Assert.Equal("6.5", cut.Find("[data-testid=node-settings-reserve]").GetAttribute("value"));
+        // The card footer says what changed before it is saved (changes.md 6.23).
+        Assert.Contains("Display name Office PC → Office workstation", Text(cut, "node-settings-changes"), StringComparison.Ordinal);
+        Assert.Contains("Memory reserve 4 → 6.5 GiB", Text(cut, "node-settings-changes"), StringComparison.Ordinal);
+        Assert.Contains("GPU 0 reserve none → 1.5 GiB", Text(cut, "node-settings-changes"), StringComparison.Ordinal);
+        Assert.Equal("Save 4 changes", Text(cut, "node-settings-save"));
         Submit(cut);
 
-        cut.WaitForAssertion(() => Assert.Contains("Saved the settings", Text(cut, "node-status"), StringComparison.Ordinal), Wait);
+        // The saved message appears beside the form, not at the top of the page.
+        cut.WaitForAssertion(() => Assert.Contains("Saved the settings", Text(cut, "node-settings-result"), StringComparison.Ordinal), Wait);
+        Assert.Empty(cut.FindAll("[data-testid=node-status]"));
         NodeRecord record = (await Nodes.GetAsync("pc-office"))!;
         Assert.Equal("Office workstation", record.DisplayName);
         Assert.Empty(cut.FindAll("[data-testid=node-settings-save]"));
@@ -1039,7 +1058,7 @@ public sealed partial class NodesPageFullTests : IAsyncDisposable
         // Saving again without a change writes nothing.
         int lines = (await Audit.ReadAsync(new AuditQuery { NodeId = "pc-office" })).Count;
         Submit(cut);
-        Assert.Contains("Nothing to save", Text(cut, "node-status"), StringComparison.Ordinal);
+        Assert.Contains("Nothing to save", Text(cut, "node-settings-result"), StringComparison.Ordinal);
         Assert.Equal(lines, (await Audit.ReadAsync(new AuditQuery { NodeId = "pc-office" })).Count);
     }
 
