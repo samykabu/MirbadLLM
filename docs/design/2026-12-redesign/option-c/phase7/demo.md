@@ -33,7 +33,8 @@ with `empty`. With `recovery` they do nothing, as every other state. Without the
 `has <state>`, and the backup directory, the release notes and the master's settings stay as before.
 
 Start times measured here: `attention,operate,backups,restoring,releases,access,updatefail` 148 s from the container's
-start to healthy; `attention,operate,backups,restored,unlisted,access,updatefail` 157 s from the preview script's start
+start to healthy; the lead's list (`attention,jobs,library,runtimes,operate,backups,restoring,releases,access,updatefail`)
+258 s; `attention,operate,backups,restored,unlisted,access,updatefail` 157 s from the preview script's start
 (image cached) to healthy; `backups,restoring,releases,access,updatefail` about 2 min. `updatefail` adds up to two minutes (the
 master's automatic updates run once a minute, one node at a time); the restore states add one master restart (about 15 s).
 
@@ -230,7 +231,9 @@ the refusals, run with bash), `DevSeedTests` (inert, refused outside Development
 - `DEMO_STATES=attention,operate,backups,restoring,releases,access,updatefail`: healthy in 148 s. `check.py --no-others`:
   **2 problems on 68 rebuilt routes, both `/models`** (section 5, the restore's hold); every other route ok.
   `contrast.py --no-others`: 14,876 text nodes, **0 under the floor**. Then Cancel restore pressed (section 2).
-- Not run: `keys.py` and `shellwidth.py` (no page changed), the states with the five earlier ones together
-  (`attention,jobs,library,runtimes,operate` plus mine; each part was run, `jobs`/`library`/`runtimes` not with mine),
-  the states with `password` (refused for `updatefail`; the restore waits are skipped with it).
+- `DEMO_STATES=attention,jobs,library,runtimes,operate,backups,restoring,releases,access,updatefail` (the lead's list):
+  healthy in 258 s from the container's start (under the new 600 s); Last run Failed, restore Running with fake-big
+  Downloading, both updates sent and the switch off. No page check was run on this list.
+- Not run: `keys.py` and `shellwidth.py` (no page changed), check.py on the list above, the states with `password`
+  (refused for `updatefail`; the restore waits are skipped with it).
 - Container `mirbadllm-p7-demo` stopped at the end; port 8090 was not touched.
