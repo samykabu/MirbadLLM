@@ -41,9 +41,9 @@ Done: the three answers are built, tested, and checked in the browser. The notes
    "Empty: never.", "Empty: the node's default image.", "Empty: the node's default.", "Empty: $oauthtoken.", "Empty: the
    GGUF's own."
 
-Last full test run, on 3a19af7 (the later commits change the opened-from callout's shape, a GPU's UUID wrap, and add one
-test): `dotnet build tests/MirbadLLM.UnitTests` gave 0 warnings and 0 errors. `dotnet test tests/MirbadLLM.UnitTests`
-ran 6,875 tests: 6,861 passed, 14 skipped, 0 failed. The run on the final tree is in the report.
+Last full test run, on 71ec80f (the final tree; later commits change only this file):
+`dotnet build tests/MirbadLLM.UnitTests` gave 0 warnings and 0 errors. `dotnet test tests/MirbadLLM.UnitTests` ran 6,876
+tests: 6,862 passed, 14 skipped, 0 failed.
 
 ## 2. What another package may rely on
 
