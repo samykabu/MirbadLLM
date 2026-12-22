@@ -4063,10 +4063,6 @@ else
                                 <option value="@level">@level</option>
                             }
                         </InputSelect>
-                        @if (_original is not null && ModelCapabilities.Task(_original) is { State: QualificationState.Conflicting } qualification)
-                        {
-                            <span class="c-hint">@qualification.Reason</span>
-                        }
                     </div>
                 }
                 <div class="c-field">
@@ -4131,6 +4127,11 @@ else
                         <span class="c-hint" id="tags-hint" data-testid="tags-hint">
                             <span class="c-mono">@EffectiveTags.Count</span> of <span class="c-mono">@ModelTags.MaxTags</span>, up to @ModelTags.MaxLength characters each. @(IsNew && !_tagsTouched ? "Prefilled with the suggested tags until you change them." : "Changing tags never needs a restart.")
                         </span>
+                        @* As the old editor: for every runtime, not only those with a reasoning effort (cov 28). *@
+                        @if (_original is not null && ModelCapabilities.Task(_original) is { State: QualificationState.Conflicting } qualification)
+                        {
+                            <span class="c-hint" data-testid="tags-task-conflict">@qualification.Reason</span>
+                        }
                     </div>
                 </div>
             </div>

@@ -288,6 +288,20 @@ public sealed class ModelEditorSettingsTests : IDisposable
     }
 
     [Fact]
+    public void ConflictingTaskTags_AreExplainedUnderTags_ForARuntimeWithoutReasoningEffort()
+    {
+        // cov 28: the old editor printed the conflict for every runtime; a NIM model has no reasoning-effort field.
+        using var ctx = Context(new FakeModelRegistry([ContainerModel(RuntimeKind.Nim, "nvcr.io/nim/x:1") with { Tags = ["chat", "embedding"] }]));
+        var cut = ctx.Render<ModelEditor>(p => p.Add(x => x.Id, "m1"));
+
+        Assert.Empty(cut.FindAll("[data-testid=field-reasoning-effort]"));
+        Assert.Equal("Model tags select conflicting tasks. Configure the runtime task or correct the tags.", Words(cut, "tags-task-conflict"));
+
+        using var plain = Context(new FakeModelRegistry([Model]));
+        Assert.Empty(plain.Render<ModelEditor>(p => p.Add(x => x.Id, "m1")).FindAll("[data-testid=tags-task-conflict]"));
+    }
+
+    [Fact]
     public void ANimModel_HasNoCheckpointFields_AndItsSourceCardSaysWhy()
     {
         using var ctx = Context(new FakeModelRegistry([ContainerModel(RuntimeKind.Nim, "nvcr.io/nim/meta/llama-3.1-8b-instruct:1.0")]));

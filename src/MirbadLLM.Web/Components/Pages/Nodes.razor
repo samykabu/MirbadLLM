@@ -184,7 +184,7 @@ else
 
 @if (_admin is not null && _caller is not null)
 {
-    <AddNodeDialog @bind-Open="_adding" Caller="_caller" OnChanged="OnAddChangedAsync" />
+    <AddNodeDialog @bind-Open="_adding" Caller="_caller" OnChanged="OnAddChangedAsync" OnApproved="n => _approvedNode = n" />
     <NodeActionDialogs @bind-Request="_action" Caller="_caller" Models="_models" OnDone="OnActionDoneAsync" />
 }
 
