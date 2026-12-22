@@ -228,7 +228,7 @@ Tests: `dotnet build tests/MirbadLLM.UnitTests` 0 warnings, 0 errors; `dotnet te
 at 01eff43) 6,854 tests, 6,840 passed, 14 skipped, 0 failed. New in `ServicesPageTests`: 12 facts (figures, one action area
 per row, login off, Protect, a refusal in its dialog, a fault in plain words, group action partly and wholly refused, a
 failed reading, the empty state's next step, a failed service's Start dialog, opening and cancelling every dialog);
-`ShellMarkupTests.Services_IsRebuilt_…`. Changed to the new markup, none deleted: 21 in `ServicesPageTests`, 5 in
-`NodeSelectorTests`, 4 in `NodesWindowsTests`, 1 theory row in `ShellMarkupTests`, 2 in `ObjectLinksTests`.
+`ShellMarkupTests.Services_IsRebuilt_…`. Changed to the new markup, none deleted: 15 in `ServicesPageTests`, 5 in
+`NodeSelectorTests`, 4 in `NodesWindowsTests`, 1 theory row in `ShellMarkupTests`, 2 in `ObjectLinksTests` (one assertion each).
 
 Container `mirbadllm-p6-services` stopped at the end; port 8090 was not touched.
