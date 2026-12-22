@@ -13,3 +13,6 @@
 .agent-update-details summary { cursor: pointer; font-weight: 500; min-height: 2.75rem; padding-block: var(--ss-sp-3); }
 .agent-update-details > p { margin-bottom: var(--ss-sp-3); }
 .agent-update .agent-update-commands { white-space: pre; overflow-x: auto; margin-bottom: var(--ss-sp-3); }
+/* Option C: the four steps on one line that wraps; the command box keeps its corner Copy button clear. */
+.agent-update-steps { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; }
+.agent-update-cmd { max-height: 120px; padding-right: 76px; }

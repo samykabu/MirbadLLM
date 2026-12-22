@@ -40,3 +40,14 @@
 .join-hash {
     overflow-wrap: anywhere;
 }
+
+/* Option C: the Copy button sits in the command box's corner, so the text keeps clear of it; the token wraps. */
+.join-cmd {
+    padding-right: 76px;
+}
+
+.join-secret {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}

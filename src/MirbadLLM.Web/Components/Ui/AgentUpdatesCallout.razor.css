@@ -2,3 +2,5 @@
 .switch-track { display:inline-flex; width:2rem; height:1.1rem; align-items:center; background:var(--ss-muted,#606974); border-radius:1rem; padding:2px; }
 .switch-track::after { content:""; width:.8rem; height:.8rem; border-radius:50%; background:white; }
 [aria-checked=true] .switch-track { justify-content:flex-end; background:#987000; }
+/* Option C: the parts sit straight in the card's tools line (c-tools), so the wrapper takes no box of its own. */
+.agent-updates-c { display: contents; }
