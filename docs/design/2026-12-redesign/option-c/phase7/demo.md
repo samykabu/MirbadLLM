@@ -32,8 +32,9 @@ master's last start, which needs a session once a password is set), and `restori
 with `empty`. With `recovery` they do nothing, as every other state. Without them nothing changes: every step sits behind
 `has <state>`, and the backup directory, the release notes and the master's settings stay as before.
 
-Start times measured here (preview script to healthy, image already built): `backups,restoring,releases,access,updatefail`
-about 2 min; `attention,operate,backups,restored,unlisted,access,updatefail` 157 s. `updatefail` adds up to two minutes (the
+Start times measured here: `attention,operate,backups,restoring,releases,access,updatefail` 148 s from the container's
+start to healthy; `attention,operate,backups,restored,unlisted,access,updatefail` 157 s from the preview script's start
+(image cached) to healthy; `backups,restoring,releases,access,updatefail` about 2 min. `updatefail` adds up to two minutes (the
 master's automatic updates run once a minute, one node at a time); the restore states add one master restart (about 15 s).
 
 ## 2. What each state shows, the ids and addresses, and what the demo cannot show
@@ -71,16 +72,17 @@ master's automatic updates run once a minute, one node at a time); the restore s
   **Skipped** "Kept the definition already here.", `fake-legacy` **Unplaced** (its node `old-pc` is not here),
   `fake-summarizer` **Ready** "Checkpoint already on disk.", `fake-translator` **Queued** (it starts after fake-big on
   demo-pc's lane), `fake-vision-old` **Failed** "Definition not restored: GPU GPU-…de07 is not on node 'demo-pc' …";
-  Cancel restore. Seen at 1366 dark (`demo-restoring-1366.png`). Not pressed: Cancel restore (it calls the fake
-  downloader's cancel; the restore package's test covers the page).
+  Cancel restore. Seen at 1366 dark (`demo-restoring-1366.png`). Cancel restore, pressed once at the end of a run (it acts
+  on the first click today): the job ends **Cancelled**, `fake-big` and `fake-translator` Cancelled "Restore cancelled.", the
+  others unchanged, and demo-pc's agent logs the fake download "ended Cancelled". So `restoring` plus one press shows the
+  cancelled end too.
 - **`restored`** (download time 20 s): Finished; `fake-big` **Ready** "Downloaded 1 checkpoint folder.", `fake-translator`
   **Started** "Started; loading takes 2–5 minutes.", the other four as above; Go to the Dashboard, Restore another file.
   Seen at 1366 dark (`demo-restored-1366.png`).
 - What the restore leaves in the fleet: four more models (`fake-big` and `fake-translator` on demo-pc, `fake-summarizer` on
   demo-dgx, `fake-legacy` unplaced); with `restored` `fake-translator` runs (8 GiB on demo-pc's GPU 0). Models, Overview and
   Nodes count them.
-- **Cannot show:** a restore that ends Failed or Cancelled as a whole (the job fails only on an unexpected exception; a cancel
-  needs the button), a download that fails (the fake never fails), keys or tokens restored (no passphrase: the file has no
+- **Cannot show:** a restore that ends Failed as a whole (the job fails only on an unexpected exception), a download that fails (the fake never fails), keys or tokens restored (no passphrase: the file has no
   secrets), the Restore page's steps 1 and 2 with this file chosen (the page keeps the chosen file in its own state; open it
   and choose the file by hand).
 
@@ -209,13 +211,26 @@ the refusals, run with bash), `DevSeedTests` (inert, refused outside Development
 - With `access`, `/v1` needs a key in the demo; anything else that calls `/v1` from inside the container must send one.
 - The image's health check now waits 600 s before it counts failures, and the preview scripts 630 s: the five earlier states
   plus `updatefail` take about 2 min longer than before.
+- **A problem on an earlier page, not in my files:** `/models` (Pages/Models.razor) scrolls sideways at 1366 when a restore
+  holds a model: the Actions cell "A restore holds it" + Start + ⋯ makes the table 1,341 px in 1,332 (check.py, 2 problems,
+  `attention,operate,backups,restoring,releases,access,updatefail`; `fake-big` and `fake-translator` are held while the
+  restore runs). "A job holds it" (fake-archive, `attention`) fits. Any real restore does this. Fix wanted: let the Actions
+  cell wrap its reason, or a shorter word. Not seen with `restored` (nothing held then).
 - Checks of the earlier pages with these states: see "Checks run" below.
 
 ### Checks run
 
 - `dotnet build tests/MirbadLLM.UnitTests`: 0 warnings, 0 errors. Deploy, DevSeed and DevFake tests: 237, 235 passed, 2
-  skipped (perl on a Unix socket; the agent bundle build), 0 failed. The whole project: see the report.
+  skipped (perl on a Unix socket; the agent bundle build), 0 failed. The whole project (`dotnet test tests/MirbadLLM.UnitTests`): 6,908 tests, 6,894 passed, 14 skipped, 0 failed.
 - `DEMO_STATES=backups,restoring,releases,access,updatefail` (image of 2487801+, commit 4b07460…): every state as in section 2;
   no token or key value in any log of the container (`grep not-a-secret` on every log: 0).
 - `DEMO_STATES=attention,operate,backups,restored,unlisted,access,updatefail`: healthy in 157 s; restore Completed; demo-edge
-  not updated (automatic off, demo-edge still offered).
+  not updated (automatic off, demo-edge still offered). `check.py --no-others`: **0 problems on 68 rebuilt routes**.
+  `contrast.py --no-others`: 14,918 text nodes on 68 routes in two themes, **0 under the floor**.
+- `DEMO_STATES=attention,operate,backups,restoring,releases,access,updatefail`: healthy in 148 s. `check.py --no-others`:
+  **2 problems on 68 rebuilt routes, both `/models`** (section 5, the restore's hold); every other route ok.
+  `contrast.py --no-others`: 14,876 text nodes, **0 under the floor**. Then Cancel restore pressed (section 2).
+- Not run: `keys.py` and `shellwidth.py` (no page changed), the states with the five earlier ones together
+  (`attention,jobs,library,runtimes,operate` plus mine; each part was run, `jobs`/`library`/`runtimes` not with mine),
+  the states with `password` (refused for `updatefail`; the restore waits are skipped with it).
+- Container `mirbadllm-p7-demo` stopped at the end; port 8090 was not touched.
