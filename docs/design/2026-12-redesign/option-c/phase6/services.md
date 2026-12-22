@@ -185,6 +185,11 @@ autostart off asks only for protected, typed unit name, On/Off/Fixed) met; 28 (u
   `/services?node=demo-edge` (operate), `/nodes/demo-rack?tab=services`, `/nodes/demo-old?tab=services`. The node tab
   routes already listed need no change.
 - No rule wanted in `c.css`. Layout rules are in `Ui/NodeServices.razor.css`.
+- **Tests outside this package's files, changed to the new markup (none deleted)**: `ShellMarkupTests` (Services left the
+  list of pages still in the old frame, `/backup` took its row; new `Services_IsRebuilt_KeepsItsPlaceUnderOperate_…`),
+  `NodeSelectorTests` (the Services tests: the node choice is a `select`, the node link opens the node, the node tab is
+  Managed only), `NodesWindowsTests` (the Windows and macOS Services tests: the line beside the switch, the kind filter's
+  buttons), `ObjectLinksTests` (`NodeDiscovered`).
 - **The Services tab count** ("1 failed", cov row 64) is left out (decision 14). If wanted, the node page would read
   the node's services itself (`INodeHostServices.ForNodeAsync(id).ListAsync()`) for the tab's badge.
 - `NodeSelector` (the component) is drawn nowhere now; its statics (`From`, `FromQuery`, `Resolve`, `StateSuffix`,
@@ -198,10 +203,11 @@ Preview on port 8092 (`mirbadllm-p6-services`), built from this branch.
 
 | Check | State | Routes | Result |
 |---|---|---|---|
-| `check.py --no-others` (400, 1366, 1920, dark and light; the switch and kind filter pressed; every dialog opened and closed with Esc) | `attention,operate` | `services`, `services?node=demo-edge`, `services?node=demo-rack`, `nodes/demo-edge?tab=services`, `nodes/demo-dgx?tab=services`, `nodes/demo-old?tab=services`, `nodes/demo-rack?tab=services` | 0 problems (the one problem of the first run, a clipped figure detail, was fixed before) |
-| the same | calm fleet | `services`, `services?node=demo-dgx`, `services?node=demo-pc`, `nodes/demo-dgx?tab=services`, `nodes/demo-pc?tab=services` | 0 problems |
+| `check.py --no-others` (400, 1366, 1920, dark and light; the switch and kind filter pressed; every dialog opened and closed with Esc) | `attention,operate` | `services`, `services?node=demo-edge`, `services?node=demo-rack`, `nodes/demo-edge?tab=services`, `nodes/demo-dgx?tab=services`, `nodes/demo-old?tab=services`, `nodes/demo-rack?tab=services` | 0 problems at c9f7de6; at the final build (after the footer and Start-dialog changes) 0 on six routes, and once 7 "opened nothing" on `nodes/demo-edge?tab=services` right after the container started, the node page's own Drain… and Rotate certificate… among them (the circuit, not this part); that route then passed twice in a row |
+| the same | calm fleet (at c9f7de6) | `services`, `services?node=demo-dgx`, `services?node=demo-pc`, `nodes/demo-dgx?tab=services`, `nodes/demo-pc?tab=services` | 0 problems |
 | `contrast.py --no-others` | `attention,operate`; calm | the same routes | 1,276; 352 text nodes, 0 under the floor |
 | `keys.py` | `attention,operate` | the shell | 186 of 186 |
+| Service states after every check.py run (the screenshots: Ollama Failed, JupyterLab Stopped with autostart off, Open WebUI protected) | `attention,operate` | demo-edge | unchanged by opening and closing the dialogs |
 | Start of Ollama through the page; the row menu by keyboard; a protected Stop opened and cancelled | `attention,operate` | `services?node=demo-edge` | the dialog, the green message, Ollama Running; Enter opens "⋯", Enter on Stop managing… opens its dialog, Esc closes it and the focus returns |
 
 Heights at 1366 x 768 (KIT rule 1), demo-edge in `attention,operate`, with the attention banner (about 55 px):
@@ -209,9 +215,15 @@ Heights at 1366 x 768 (KIT rule 1), demo-edge in `attention,operate`, with the a
 | View | Height |
 |---|---|
 | Services, Managed | 768 (1.00x) |
-| Services, Discovered (with the login-off callout) | 876 (1.14x) |
+| Services, Discovered (with the login-off callout) | 867 (1.13x) |
 | demo-edge's Services tab | 768 (1.00x) |
 | Calm fleet: Services (demo-dgx cannot manage services), demo-dgx's tab | 768 (1.00x) |
 
 Screenshots at 1366 dark: `phase6/services-managed-1366.png`, `services-discovered-1366.png`,
-`services-node-tab-1366.png`. Also looked at: 400 dark (Services, Managed), 1920 light (Discovered), the calm fleet.
+`services-node-tab-1366.png` (taken at the final build). Also looked at: 400 dark (Services, Managed: the table scrolls inside
+its card, the second-priority columns are hidden), 1920 light (Discovered), the calm fleet (Services and demo-dgx's tab:
+"demo-dgx can't manage services").
+
+Tests: see the report of the last full run below.
+
+Container `mirbadllm-p6-services` stopped at the end; port 8090 was not touched.
