@@ -1,8 +1,9 @@
 /* API keys (option C, keys.html): the scope picker is one column of ticks with their meaning under the name. Layout only. */
 .c-ky-scopes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 
-/* On a phone the row actions wrap, so Revoke stays in view. */
+/* On a phone the row actions wrap and the cells sit closer, so Revoke stays in view with a long scope name. */
 @media (max-width: 700px) {
+    .c-ky-tbl td, .c-ky-tbl th { padding-left: 4px; padding-right: 4px; }
     .c-ky-tbl td.c-act { white-space: normal; }
     .c-ky-tbl td.c-act .c-btns { flex-wrap: wrap; }
 }

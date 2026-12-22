@@ -248,8 +248,8 @@
         : null;
 
     private string ValueHint =>
-        _error is not null || _gone ? "Still here: a refused save keeps what you pasted until you close the dialog."
-        : _editing is null ? "Pasted once; only its last four characters are shown after this."
+        (_error is not null || _gone) && !string.IsNullOrWhiteSpace(_value) ? "Still here: a refused save keeps what you pasted until you close the dialog."
+        : NeedsValue ? "Pasted once; only its last four characters are shown after this."
         : "Leave empty to keep the current value.";
 
     // Models name a token by its name, so a rename breaks their next start (ContainerCredentials.ResolveAsync).
