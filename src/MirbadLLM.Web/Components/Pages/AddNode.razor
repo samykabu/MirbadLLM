@@ -34,8 +34,12 @@
                     <ActionButton Small="true" Href="@ObjectLinks.Node(_approvedId)" TestId="add-node-status-open">Open @_approvedId</ActionButton>
                     @* Add model opened on the node just approved (changes.md new 14, review MO-16). *@
                     <ActionButton Small="true" Icon="plus" Href="@ObjectLinks.AddModelOn(_approvedId)" TestId="add-node-status-add-model">Add model on @_approvedId</ActionButton>
+                    <ActionButton Small="true" OnClick="StartAgain" TestId="add-node-another">Add another node</ActionButton>
                 }
-                <ActionButton Small="true" OnClick="StartAgain" TestId="add-node-another">Add another node</ActionButton>
+                else
+                {
+                    <ActionButton Small="true" Href="nodes" TestId="add-node-status-nodes">Nodes</ActionButton>
+                }
             </Actions>
         </Callout>
     }
@@ -361,7 +365,7 @@
     private string? CreateRefusal =>
         !_loginEnabled ? "Admin login: off"
         : !_existingLoaded ? "Checking the registered nodes"
-        : _nodeId.Length == 0 ? "Give the node an id"
+        : _nodeId.Length == 0 ? "Type a node id"
         : TakenNode is not null ? "The node id is taken"
         : IdProblem is not null ? "The node id cannot be used"
         : null;
@@ -373,14 +377,8 @@
 
     private RenderFragment DetailsFooter => __builder =>
     {
-        @if (_stage == Stage.Form)
-        {
-            @if (_loginEnabled)
-            {
-                <span class="c-why-off">Admin login: on</span>
-            }
-        }
-        else
+        @* Whether admin login is on is said up front on Nodes, and by the callout above when it is off (changes.md 6.8). *@
+        @if (_stage != Stage.Form)
         {
             <span>Step done.</span>
         }

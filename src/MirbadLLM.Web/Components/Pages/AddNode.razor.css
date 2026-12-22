@@ -21,3 +21,10 @@
     max-width: 48ch;
     margin: 0;
 }
+
+/* A long join command (one with the agent download) scrolls inside its box, so the three steps stay one window; Copy
+   copies all of it. */
+.c-an ::deep pre.join-cmd {
+    max-height: 10.5em;
+    overflow-y: auto;
+}

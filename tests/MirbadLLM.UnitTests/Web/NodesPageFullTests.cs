@@ -100,7 +100,7 @@ public sealed partial class NodesPageFullTests : IAsyncDisposable
 
         // Nothing can be created before an id is typed, and the button says why (XC-06).
         Assert.True(cut.Find("[data-testid=add-node-confirm]").HasAttribute("disabled"));
-        Assert.Equal("Give the node an id", Text(cut, "add-node-confirm-why"));
+        Assert.Equal("Type a node id", Text(cut, "add-node-confirm-why"));
 
         // The id is checked as it is typed.
         InputAt(cut, "[data-testid=add-node-id]", "PC Office");
