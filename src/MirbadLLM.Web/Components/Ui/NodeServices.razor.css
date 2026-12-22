@@ -1,93 +1,41 @@
-/* The services of one node (Node detail's Services tab, and the /services page). */
-.node-services {
-    min-width: 0;
-}
+/* The services of one node (option C, design "services"): the Services page and a node's Services tab. Layout only:
+   colour, type, radius and shadow come from wwwroot/c.css. ".c-svc" wraps the part without a box of its own, so its
+   rows sit in the page's column like the page's own rows. */
+.c-svc { display: contents; }
 
-/* /services: which node the list is for, a link to that node's own page, and how fresh it is. */
-.svc-scope {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--ss-sp-2) var(--ss-sp-3);
-    margin-bottom: var(--ss-sp-4);
-}
+/* Page head: the node choice and its link beside the title. */
+.c-svc-node { gap: var(--ss-sp-2); }
+.c-svc-node > select { width: auto; max-width: 100%; }
 
-.svc-scope-label {
-    font-family: var(--ss-font-mono);
-    font-size: var(--ss-fs-100);
-    font-weight: 500;
-    letter-spacing: 0.09em;
-    text-transform: uppercase;
-    color: var(--ss-text-muted);
-}
-
-.svc-scope-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-height: 32px;
-    font-family: var(--ss-font-mono);
-    font-size: 0.8125rem;
-}
-
-/* A node switch inside the "can't manage services" explanation reads as a link but is a button (it changes the node). */
-.btn-link-inline {
-    display: inline;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--ss-accent-text);
-    font: inherit;
-    font-weight: 600;
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
-    text-decoration-thickness: 1px;
-    cursor: pointer;
-}
-
-.svc-unsupported p {
-    max-width: 75ch;
-}
-
-/* Kind filter of Discovered: a segmented radio group beside the text filter (one level, not nested tabs). */
-.discovered-kind {
+/* One switch, Managed or Discovered, with its line beside it; the chosen view under both and taking the height left.
+   The line comes first in the document (it says what the switch chooses between) and is placed after the switch. */
+.c-svc-views {
+    flex: 1 1 auto;
     display: grid;
-    gap: var(--ss-sp-1);
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    gap: var(--ss-sp-2) var(--ss-sp-3);
+    align-items: center;
     min-width: 0;
-    max-width: 100%;
 }
 
-.discovered-kind .segmented {
-    flex-wrap: wrap;
-    max-width: 100%;
-}
+.c-svc-views > .c-svc-intro { grid-area: 1 / 2; min-width: 0; }
+.c-svc-views ::deep .c-seg[role=tablist] { grid-area: 1 / 1; }
+.c-svc-views ::deep .c-tabpane { grid-area: 2 / 1 / 3 / 3; align-self: stretch; min-width: 0; }
 
-.svc-kind-count {
-    padding: 0 6px;
-    border-radius: var(--ss-radius-sm);
-    background: var(--ss-panel);
-    color: var(--ss-text-muted);
-    font-size: var(--ss-fs-100);
-    font-weight: 500;
-}
+/* The bulk buttons keep their reasons on one line with them; the tools bar wraps as a whole. */
+.c-svc ::deep .c-tools .c-right { flex-wrap: wrap; justify-content: flex-end; }
 
-.segmented-option:has(input:checked) .svc-kind-count {
-    background: var(--ss-idle-subtle);
-    color: var(--ss-text);
-}
+/* A table cell that holds a name with its tag keeps them together. */
+.c-svc ::deep td .c-tag { margin-left: var(--ss-sp-1); }
 
-@media (pointer: coarse) {
-    .discovered-kind .segmented-option {
-        min-height: 44px;
-    }
+/* The install line of the host agent: a single command, never wider than the callout. */
+.c-svc ::deep .c-callout pre { margin: var(--ss-sp-2) 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 
-    .svc-scope-link {
-        min-height: 44px;
-    }
-}
-
-@media (max-width: 639.98px) {
-    .discovered-kind {
-        flex: 1 1 100%;
-    }
+@media (max-width: 640px) {
+    .c-svc-views { grid-template-columns: minmax(0, 1fr); }
+    .c-svc-views > .c-svc-intro { grid-area: 2 / 1; }
+    .c-svc-views ::deep .c-seg[role=tablist] { grid-area: 1 / 1; }
+    .c-svc-views ::deep .c-tabpane { grid-area: 3 / 1; }
+    .c-svc-views { grid-template-rows: auto auto 1fr; }
 }
