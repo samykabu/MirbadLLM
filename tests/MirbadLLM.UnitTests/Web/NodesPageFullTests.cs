@@ -36,7 +36,7 @@ namespace MirbadLLM.UnitTests.Web;
 /// menu actions (approve, reject, drain / undrain, rekey, revoke with typed confirmation and admin re-auth), the detail
 /// tabs (GPUs, Models, Operations, Recent commands, Certificates with CA rotation, Settings) and the single-DGX view.
 /// </summary>
-public sealed class NodesPageFullTests : IAsyncDisposable
+public sealed partial class NodesPageFullTests : IAsyncDisposable
 {
     private const string Password = "correct horse battery staple";
     private const string AgentIp = "192.0.2.50";
