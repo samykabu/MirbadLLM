@@ -443,6 +443,18 @@ public sealed class RestorePageTests : IDisposable
         Assert.Contains("Nothing has changed on this master", cut.Find("[data-testid=restore-not-started]").TextContent, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void TheAddress_CanNameAStep()
+    {
+        var page = Create();
+        using var ctx = page.Context;
+
+        var cut = Render(ctx, "restore?step=3");
+
+        Assert.Equal("Choose", Current(cut));
+        Assert.NotNull(cut.Find("[data-testid=restore-choose-go-file]"));
+    }
+
     private static async Task WaitUntilAsync(Func<bool> condition)
     {
         var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);
