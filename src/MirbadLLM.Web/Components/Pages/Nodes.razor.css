@@ -70,7 +70,7 @@
     align-items: center;
 }
 
-/* Phone: memory and models are left to the node's page (c-p2), so the node cell takes its natural width. */
+/* Phone: the node's facts, memory and models are left to its page (c-p2); the name keeps its natural width. */
 @media (max-width: 760px) {
     .c-op-t .c-op-node {
         width: auto;

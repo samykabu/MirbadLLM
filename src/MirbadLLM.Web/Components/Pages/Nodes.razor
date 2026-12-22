@@ -383,7 +383,7 @@
                 {
                     <span class="c-sub" data-testid="@($"nodes-name-{row.Id}")">@row.Name</span>
                 }
-                <span class="c-sub" data-os="@row.Capabilities?.Os.Family.Trim().ToLowerInvariant()" data-testid="@($"nodes-system-{row.Id}")">@(row.Capabilities is null ? "no report yet" : OsText(row.Capabilities))</span>
+                <span class="c-sub c-p2" data-os="@row.Capabilities?.Os.Family.Trim().ToLowerInvariant()" data-testid="@($"nodes-system-{row.Id}")">@(row.Capabilities is null ? "no report yet" : OsText(row.Capabilities))</span>
                 @if (row.AgentVersion is { } agentVersion)
                 {
                     <span class="c-sub c-p2" title="@($"Agent {agentVersion}")">agent <span class="c-mono" data-testid="@($"nodes-agent-version-{row.Id}")">@ProductVersion.Display(agentVersion)</span></span>
