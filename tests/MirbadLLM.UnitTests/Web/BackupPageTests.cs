@@ -139,6 +139,7 @@ public sealed class BackupPageTests : IDisposable
 
         Assert.Equal("Off", cut.Find("[data-testid=schedule-state]").TextContent.Trim());
         Assert.NotNull(cut.Find("[data-testid=destination-off]"));
+        Assert.Equal(["schedule-card:c-s4", "setup-checklist:c-s8"], CardsBeside(cut, "schedule-card"));
         Assert.Contains("no backup folder is configured", cut.Find("[data-testid=backup-now-why]").TextContent, StringComparison.Ordinal);
         Assert.Contains("Nowhere", cut.Find("[data-testid=stored-on]").TextContent, StringComparison.Ordinal);
         Assert.Equal("No backup files", cut.Find("[data-testid=backup-files-empty] h2, [data-testid=backup-files-empty] h3").TextContent.Trim());
@@ -396,7 +397,16 @@ public sealed class BackupPageTests : IDisposable
         Assert.Contains("host-services.md", item.TextContent, StringComparison.Ordinal);
         Assert.Empty(cut.FindAll("[data-testid=destination-kind]"));
         Assert.Empty(cut.FindAll("[data-testid=destination-save]"));
+        // With no form, Destination trades places with Setup, whose items read at full width (KIT rule 1).
+        Assert.Equal(["schedule-card:c-s4", "setup-checklist:c-s8"], CardsBeside(cut, "schedule-card"));
+        Assert.Equal(["backup-files-card:c-s8", "destination-panel:c-s4"], CardsBeside(cut, "backup-files-card"));
+        Assert.Equal("Docs: host-services.md", cut.Find("[data-testid=destination-panel] .c-cf [data-testid=destination-no-agent-docs]").TextContent.Trim());
     }
+
+    /// <summary>The cards of the grid row that holds the card, in order, each with its span class.</summary>
+    private static string[] CardsBeside(IRenderedComponent<Backup> cut, string testId) =>
+        [.. cut.Find($"[data-testid={testId}]").ParentElement!.Children.Where(c => c.ClassList.Contains("c-card"))
+            .Select(c => $"{c.GetAttribute("data-testid")}:{c.ClassList.Single(k => k.StartsWith("c-s", StringComparison.Ordinal))}")];
 
     [Fact]
     public void Destination_ShowsTheFieldsOfEachKind_AndWhyTestAndSaveAreOff()
@@ -410,6 +420,8 @@ public sealed class BackupPageTests : IDisposable
         Assert.Contains("on dgx's disk", cut.Find("[data-testid=destination-local-note]").TextContent, StringComparison.Ordinal);
         Assert.Empty(cut.FindAll("[data-testid=destination-fields]"));
         Assert.Empty(cut.FindAll("[data-testid=destination-disconnect]")); // nothing to disconnect
+        Assert.Equal(["schedule-card:c-s4", "destination-panel:c-s8"], CardsBeside(cut, "schedule-card")); // the drawn layout, with a form
+        Assert.Equal(["backup-files-card:c-s8", "setup-checklist:c-s4"], CardsBeside(cut, "backup-files-card"));
 
         cut.ClickAt("[data-testid=destination-kind-smb]");
         var server = cut.Find("[data-testid=destination-server]");

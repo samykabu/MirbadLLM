@@ -133,49 +133,210 @@
             </FooterActions>
         </Card>
 
+        @* With a form to show, Destination sits beside Schedule as drawn; without one (no backup folder, no host agent) it
+           trades places with Setup, whose items then read at full width (KIT rule 1: the page stays within 1.25x). *@
+        @(DestinationFirst ? DestinationCard(8) : SetupCard(8))
+    </GridRow>
+
+    <GridRow Fill="true">
+        @* FILES: Download, Restore… and Delete… per file (changes.md 7.3, OP-05). *@
+        @if (_schedule.Files.Count == 0)
+        {
+            <Card Span="8" Id="files" Label="No backup files" TestId="backup-files-card">
+                <EmptyState Title="@(_schedule.Enabled ? "No backup files yet" : "No backup files")" Icon="archive" TestId="backup-files-empty">
+                    <ChildContent>
+                        @if (!_schedule.Enabled)
+                        {
+                            <span>Scheduled backups are off, so nothing is written here. A copy downloaded to this computer is not listed.</span>
+                        }
+                        else
+                        {
+                            <span>@(_schedule.NextRunAt is { } first ? $"The first scheduled run writes one {UiFormat.ShortDate(first)}, and it appears here." : "A scheduled run writes one, and it appears here.") With a NAS share as the destination, the files survive a reinstall of @HostNode.</span>
+                        }
+                    </ChildContent>
+                    <Actions>
+                        <ActionButton Icon="download" aria-haspopup="dialog" OnClick="OpenDownload" TestId="backup-files-empty-download">Download a copy…</ActionButton>
+                        <ActionButton Href="@BackupPages.DocsLink(BackupPages.BackupDoc)" target="_blank" rel="noopener" TestId="backup-files-empty-docs">Docs: backup-and-restore.md</ActionButton>
+                    </Actions>
+                </EmptyState>
+            </Card>
+        }
+        else
+        {
+            <Card Span="8" Id="files" Title="Backup files" Note="@($"{_schedule.Files.Count} · newest first · in {_schedule.Directory}")" Table="true" TestId="backup-files-card">
+                <ChildContent>
+                <table class="c-tbl c-tbl--nw" data-testid="backup-files">
+                    <caption class="c-sr">Backup files in the backup folder</caption>
+                    <thead><tr><th>File</th><th class="c-p2">Created <small>UTC</small></th><th class="c-r c-p2">Size</th><th class="c-r">Actions</th></tr></thead>
+                    <tbody>
+                        @foreach (var file in Pager.Slice(_schedule.Files, _filesPage, _filesSize ?? FilesPageSize))
+                        {
+                            <tr @key="file.Name" data-testid="@($"backup-file-{file.Name}")">
+                                <td class="c-mono c-small">@file.Name</td>
+                                <td class="c-p2" title="@UiFormat.RunTime(file.CreatedAt)">@UiFormat.ShortDate(file.CreatedAt)</td>
+                                <td class="c-r c-p2 c-num">@BackupPages.FileSize(file.Bytes)</td>
+                                <td class="c-act">
+                                    <div class="c-btns">
+                                        <ActionButton Small="true" Icon="download" Href="@($"api/backup/files/{Uri.EscapeDataString(file.Name)}")" download="@file.Name"
+                                                      Label="@($"Download {file.Name}")" TestId="@($"download-{file.Name}")">Download</ActionButton>
+                                        <ActionButton Small="true" Href="@ObjectLinks.RestoreFile(file.Name)" Label="@($"Restore {file.Name}…")" TestId="@($"restore-{file.Name}")">Restore…</ActionButton>
+                                        <ActionButton Small="true" Kind="ButtonKind.Danger" aria-haspopup="dialog" Label="@($"Delete {file.Name}…")" OnClick="() => AskDelete(file)" TestId="@($"delete-{file.Name}")">Delete…</ActionButton>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+                </ChildContent>
+                <Footer>
+                    <span data-testid="backup-files-note">@FilesFooterText</span>
+                    <Pager Total="_schedule.Files.Count" @bind-Page="_filesPage" @bind-Size="_filesSize" DefaultSize="FilesPageSize" Sizes="FilesPageSizes"
+                           QueryPrefix="files" Noun="files" TestId="backup-files-pager" />
+                </Footer>
+            </Card>
+        }
+
+        @(DestinationFirst ? SetupCard(4) : DestinationCard(4))
+    </GridRow>
+
+    @* DOWNLOAD A COPY (changes.md 7.7): the form of the old panel, as a dialog; its fields, meter and messages unchanged. *@
+    <ConfirmDialog @bind-Open="_downloadOpen" Title="Download a copy to this computer" ConfirmLabel="@(_downloading ? "Preparing…" : "Download backup")"
+                   CancelLabel="Close" CloseOnConfirm="false" OnConfirm="DownloadAsync" ConfirmDisabled="@(!CanDownload)" ConfirmDisabledReason="@DownloadOff"
+                   TestId="download-dialog" ConfirmTestId="download-backup">
+        <p class="c-muted c-small">A one-off file with the same contents as a scheduled one, separate from them. Its name carries @Backups.HostName and the time in UTC.</p>
+        <div class="c-fields" style="--n:2">
+            <div class="c-field">
+                <label for="backup-passphrase">Passphrase <small>optional, 8 characters or more</small></label>
+                <input type="password" class="c-input" id="backup-passphrase" data-testid="backup-passphrase" autocomplete="new-password"
+                       aria-describedby="backup-passphrase-hint" value="@_passphrase" @oninput="e => _passphrase = e.Value?.ToString() ?? string.Empty" />
+                <span class="c-meter" role="meter" aria-label="Passphrase strength" aria-valuemin="0" aria-valuemax="4" aria-valuenow="@StrengthLevel" aria-valuetext="@StrengthText" data-testid="passphrase-meter">
+                    <i class="@(StrengthLevel <= 1 ? "c-bad" : StrengthLevel == 2 ? "c-warn" : "c-ok")" style="@($"width:{StrengthLevel * 25}%")"></i>
+                </span>
+                <span class="@(StrengthLevel == 1 ? "c-err" : "c-hint")" id="backup-passphrase-hint" data-testid="passphrase-strength" aria-live="polite">@StrengthText</span>
+            </div>
+            <div class="c-field">
+                <label for="backup-passphrase-confirm">Confirm passphrase</label>
+                <input type="password" class="c-input" id="backup-passphrase-confirm" data-testid="backup-passphrase-confirm" autocomplete="new-password"
+                       aria-describedby="@(PassphraseMismatch ? "backup-passphrase-mismatch" : "backup-passphrase-keep")" aria-invalid="@(PassphraseMismatch ? "true" : null)"
+                       value="@_passphraseConfirm" @oninput="e => _passphraseConfirm = e.Value?.ToString() ?? string.Empty" />
+                @if (PassphraseMismatch)
+                {
+                    <span class="c-err" id="backup-passphrase-mismatch" data-testid="passphrase-mismatch"><Icon Name="state-failed" />The passphrases don't match.</span>
+                }
+                else
+                {
+                    <span class="c-hint" id="backup-passphrase-keep">Keep it somewhere other than @HostNode: without it, the API keys in this file can't be restored.</span>
+                }
+            </div>
+        </div>
+        @if (string.IsNullOrEmpty(_passphrase))
+        {
+            <Callout Tone="Tone.Busy" Icon="warning" Title="Without a passphrase the file has no secrets section" TestId="no-passphrase-warning">
+                API keys won't be restored, so every client needs a new key afterwards. Saved tokens, the backup share's password and the CA are left out too.
+            </Callout>
+        }
+        @if (_downloadError is not null)
+        {
+            <Callout Title="The backup could not be created" Announce="true" TestId="download-error">@_downloadError</Callout>
+        }
+        @if (_downloaded is { } done)
+        {
+            @if (done.Url is null)
+            {
+                <Callout Tone="Tone.Ready" Icon="state-ready" Title="@($"Downloaded {done.FileName}")" Announce="true" TestId="download-ready">
+                    @BackupPages.FileSize(done.Bytes), @(done.HasSecrets ? "encrypted section included" : "no API keys or private scenario history"). Both passphrase boxes were cleared.@(done.ScenarioHistoryNotice is { } notice ? " " + notice : "")
+                </Callout>
+            }
+            else
+            {
+                <Callout Tone="Tone.Ready" Icon="state-ready" Title="@($"Ready: {done.FileName}")" Announce="true" TestId="download-ready">
+                    <a href="@done.Url" download="@done.FileName" data-testid="download-link">Download @done.FileName</a> (@BackupPages.FileSize(done.Bytes)). The browser did not start the download by itself. The link works once, for two minutes; Download backup makes a new one.
+                </Callout>
+            }
+        }
+    </ConfirmDialog>
+
+    <ConfirmDialog @bind-Open="_destSaveOpen" Title="Save the backup destination?" ConfirmLabel="Save destination" Action="SaveDestinationAsync"
+                   TestId="destination-save-dialog" ConfirmTestId="destination-save-confirm" FooterNote="@NeedsLogin">
+        <ul data-testid="destination-save-plan">
+            <li>Tests the share again, then mounts <code>@SourcePreview</code> at <code>@BackupDestinationManager.HostPath</code> on @HostNode (started at every boot).</li>
+            <li>Future backups go there. Existing local backups stay on the local disk underneath, hidden while the share is mounted.</li>
+            @if (_destKind == BackupDestinationKind.Smb)
+            {
+                <li>@(string.IsNullOrEmpty(_dest.Password) ? "The password box is empty, so the saved NAS password is used again." : $"The NAS password goes to the host agent, which keeps it root-only on {HostNode}. MirbadLLM keeps an encrypted copy only so backups with a passphrase can carry it; it never shows it.")</li>
+            }
+            @if (_destination?.Kind is BackupDestinationKind.Smb or BackupDestinationKind.Nfs && _destination.Configured is { } current)
+            {
+                <li>Replaces the current destination <code>@current.Source</code>. If the new share can't be mounted, the current one stays.</li>
+            }
+        </ul>
+    </ConfirmDialog>
+
+    <ConfirmDialog @bind-Open="_destDisconnectOpen" Title="Disconnect the backup share?" ConfirmLabel="Disconnect" CancelLabel="Keep the share" Destructive="true"
+                   Action="DisconnectDestinationAsync" TestId="destination-disconnect-dialog" ConfirmTestId="destination-disconnect-confirm" FooterNote="@NeedsLogin">
+        <ul>
+            <li>Unmounts <code>@(_destination?.Configured?.Source ?? "the share")</code> from <code>@BackupDestinationManager.HostPath</code> on @HostNode and deletes the saved NAS password.</li>
+            <li>Future backups go to @(HostNode)'s disk again. The files on the share stay there and leave this list.</li>
+        </ul>
+    </ConfirmDialog>
+
+    <ConfirmDialog @bind-Open="_deleteOpen" Title="@($"Delete {_deleting?.Name}?")" ConfirmLabel="Delete file" CancelLabel="Keep the file" Destructive="true"
+                   Action="DeleteFileAsync" TestId="delete-file-dialog" ConfirmTestId="delete-file-confirm">
+        @if (_deleting is { } file)
+        {
+            <p data-testid="delete-file-plan"><code>@file.Name</code> (@BackupPages.FileSize(file.Bytes), @UiFormat.ShortDate(file.CreatedAt)) is removed from @_schedule.Directory@(_destination is { ContainerSeesShare: true, Configured: { } share } ? $", the share {share.Source}" : ""). It cannot be undone. A copy you downloaded is not touched; @(_schedule.Files.Count - 1) file@(_schedule.Files.Count == 2 ? "" : "s") stay@(_schedule.Files.Count == 2 ? "s" : "").</p>
+        }
+    </ConfirmDialog>
+</CPage>
+
+@code {
+
+    /// <summary>Destination beside Schedule (the drawn layout) whenever the card has a form; while it is read, too, so a
+    /// master with a host agent does not move its cards once the answer comes.</summary>
+    private bool DestinationFirst => _schedule.Enabled && _destination is not { AgentAvailable: false };
+
+    private RenderFragment DestinationCard(int span) => @<text>
         @* DESTINATION: stated once in the figure Stored on (OP-02); this card edits it. *@
         @if (!_schedule.Enabled)
         {
-            <Card Span="8" Id="dest" Title="Destination" Note="MirbadLLM has no backup folder" TestId="destination-panel"
-                  >
+            <Card Span="span" Id="dest" Title="Destination" Note="MirbadLLM has no backup folder" TestId="destination-panel">
                 <State><StateBadge Badge="true" Text="Off" Tone="Tone.Idle" Icon="state-stopped" /></State>
                 <ChildContent>
                     <Callout Tone="Tone.Busy" Icon="warning" Title="Scheduled backups are off: no backup folder is configured" TestId="destination-off">
                         <ChildContent>Set <code>MirbadLLM:Backup:Directory</code> (the <code>MIRBADLLM_BACKUPS</code> mount in <code>deploy/.env</code>) and restart MirbadLLM. A NAS share can be set after that. Download a copy works now.</ChildContent>
-                        <Actions>
-                            <ActionButton Small="true" Href="@BackupPages.DocsLink(BackupPages.ConfigurationDoc)" target="_blank" rel="noopener" TestId="destination-off-docs">Docs: configuration</ActionButton>
-                        </Actions>
                     </Callout>
                 </ChildContent>
-                <Footer><span>The schedule on the left is kept and starts with the first run after the restart.</span></Footer>
+                <Footer><span>The schedule is kept and starts with the first run after the restart.</span></Footer>
+                <FooterActions>
+                    <ActionButton Small="true" Href="@BackupPages.DocsLink(BackupPages.ConfigurationDoc)" target="_blank" rel="noopener" TestId="destination-off-docs">Docs: configuration</ActionButton>
+                </FooterActions>
             </Card>
         }
         else if (_destination is null)
         {
-            <Card Span="8" Id="dest" Title="Destination" Note="Checking where backups go…" Busy="true" TestId="destination-panel">
+            <Card Span="span" Id="dest" Title="Destination" Note="Checking where backups go…" Busy="true" TestId="destination-panel">
                 <span class="c-skel" style="width:40%"></span><span class="c-skel"></span><span class="c-skel" style="width:70%"></span>
             </Card>
         }
         else if (!_destination.AgentAvailable)
         {
-            <Card Span="8" Id="dest" Title="Destination" Note="@($"a NAS share cannot be set up on {HostNode} yet")" TestId="destination-panel"
-                  >
+            <Card Span="span" Id="dest" Title="Destination" Note="a NAS share cannot be set up yet" TestId="destination-panel">
                 <State><StateBadge Badge="true" Text="Local disk" Tone="Tone.Idle" Icon="server" TestId="destination-status" /></State>
                 <ChildContent>
                     <Callout Tone="Tone.Idle" Icon="info" Title="@($"Backups stay on {HostNode}'s own disk, at {BackupDestinationManager.HostPath}")" TestId="destination-no-agent">
                         <ChildContent>They are lost if @HostNode is reinstalled. To write them to a NAS, install or update the host agent on @HostNode, then come back here: <code>sudo bash deploy/hostd/install-hostd.sh</code></ChildContent>
-                        <Actions>
-                            <ActionButton Small="true" Href="@BackupPages.DocsLink(BackupPages.HostServicesDoc)" target="_blank" rel="noopener" TestId="destination-no-agent-docs">Docs: host-services.md</ActionButton>
-                        </Actions>
                     </Callout>
                 </ChildContent>
                 <Footer><span>Until then, use Download a copy to keep a file somewhere else.</span></Footer>
+                <FooterActions>
+                    <ActionButton Small="true" Href="@BackupPages.DocsLink(BackupPages.HostServicesDoc)" target="_blank" rel="noopener" TestId="destination-no-agent-docs">Docs: host-services.md</ActionButton>
+                </FooterActions>
             </Card>
         }
         else
         {
             var (destTone, destIcon, destLabel) = DestinationLook(_destination);
-            <Card Span="8" Id="dest" Title="Destination" Note="@DestinationNote" TestId="destination-panel">
+            <Card Span="span" Id="dest" Title="Destination" Note="@DestinationNote" TestId="destination-panel">
                 <State><StateBadge Badge="true" Text="@destLabel" Tone="destTone" Icon="@destIcon" TestId="destination-status" /></State>
                 <Actions>
                     @if (!_destination.ForeignUnit)
@@ -303,68 +464,11 @@
                 </FooterActions>
             </Card>
         }
-    </GridRow>
+    </text>;
 
-    <GridRow Fill="true">
-        @* FILES: Download, Restore… and Delete… per file (changes.md 7.3, OP-05). *@
-        @if (_schedule.Files.Count == 0)
-        {
-            <Card Span="8" Id="files" Label="No backup files" TestId="backup-files-card">
-                <EmptyState Title="@(_schedule.Enabled ? "No backup files yet" : "No backup files")" Icon="archive" TestId="backup-files-empty">
-                    <ChildContent>
-                        @if (!_schedule.Enabled)
-                        {
-                            <span>Scheduled backups are off, so nothing is written here. A copy downloaded to this computer is not listed.</span>
-                        }
-                        else
-                        {
-                            <span>@(_schedule.NextRunAt is { } first ? $"The first scheduled run writes one {UiFormat.ShortDate(first)}, and it appears here." : "A scheduled run writes one, and it appears here.") With a NAS share as the destination, the files survive a reinstall of @HostNode.</span>
-                        }
-                    </ChildContent>
-                    <Actions>
-                        <ActionButton Icon="download" aria-haspopup="dialog" OnClick="OpenDownload" TestId="backup-files-empty-download">Download a copy…</ActionButton>
-                        <ActionButton Href="@BackupPages.DocsLink(BackupPages.BackupDoc)" target="_blank" rel="noopener" TestId="backup-files-empty-docs">Docs: backup-and-restore.md</ActionButton>
-                    </Actions>
-                </EmptyState>
-            </Card>
-        }
-        else
-        {
-            <Card Span="8" Id="files" Title="Backup files" Note="@($"{_schedule.Files.Count} · newest first · in {_schedule.Directory}")" Table="true" TestId="backup-files-card">
-                <ChildContent>
-                <table class="c-tbl c-tbl--nw" data-testid="backup-files">
-                    <caption class="c-sr">Backup files in the backup folder</caption>
-                    <thead><tr><th>File</th><th class="c-p2">Created <small>UTC</small></th><th class="c-r c-p2">Size</th><th class="c-r">Actions</th></tr></thead>
-                    <tbody>
-                        @foreach (var file in Pager.Slice(_schedule.Files, _filesPage, _filesSize ?? FilesPageSize))
-                        {
-                            <tr @key="file.Name" data-testid="@($"backup-file-{file.Name}")">
-                                <td class="c-mono c-small">@file.Name</td>
-                                <td class="c-p2" title="@UiFormat.RunTime(file.CreatedAt)">@UiFormat.ShortDate(file.CreatedAt)</td>
-                                <td class="c-r c-p2 c-num">@BackupPages.FileSize(file.Bytes)</td>
-                                <td class="c-act">
-                                    <div class="c-btns">
-                                        <ActionButton Small="true" Icon="download" Href="@($"api/backup/files/{Uri.EscapeDataString(file.Name)}")" download="@file.Name"
-                                                      Label="@($"Download {file.Name}")" TestId="@($"download-{file.Name}")">Download</ActionButton>
-                                        <ActionButton Small="true" Href="@ObjectLinks.RestoreFile(file.Name)" Label="@($"Restore {file.Name}…")" TestId="@($"restore-{file.Name}")">Restore…</ActionButton>
-                                        <ActionButton Small="true" Kind="ButtonKind.Danger" aria-haspopup="dialog" Label="@($"Delete {file.Name}…")" OnClick="() => AskDelete(file)" TestId="@($"delete-{file.Name}")">Delete…</ActionButton>
-                                    </div>
-                                </td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-                </ChildContent>
-                <Footer>
-                    <span data-testid="backup-files-note">@FilesFooterText</span>
-                    <Pager Total="_schedule.Files.Count" @bind-Page="_filesPage" @bind-Size="_filesSize" DefaultSize="FilesPageSize" Sizes="FilesPageSizes"
-                           QueryPrefix="files" Noun="files" TestId="backup-files-pager" />
-                </Footer>
-            </Card>
-        }
-
+    private RenderFragment SetupCard(int span) => @<text>
         @* SETUP: every item links the setting on this page and its documentation (OP-07). *@
-        <Card Span="4" Id="setup" Title="Setup" Note="@SetupNote" TestId="setup-checklist">
+        <Card Span="span" Id="setup" Title="Setup" Note="@SetupNote" TestId="setup-checklist">
             <State>
                 @if (SetupItems() is { Count: > 0 } items)
                 {
@@ -412,99 +516,7 @@
                 }
             </ChildContent>
         </Card>
-    </GridRow>
-
-    @* DOWNLOAD A COPY (changes.md 7.7): the form of the old panel, as a dialog; its fields, meter and messages unchanged. *@
-    <ConfirmDialog @bind-Open="_downloadOpen" Title="Download a copy to this computer" ConfirmLabel="@(_downloading ? "Preparing…" : "Download backup")"
-                   CancelLabel="Close" CloseOnConfirm="false" OnConfirm="DownloadAsync" ConfirmDisabled="@(!CanDownload)" ConfirmDisabledReason="@DownloadOff"
-                   TestId="download-dialog" ConfirmTestId="download-backup">
-        <p class="c-muted c-small">A one-off file with the same contents as a scheduled one, separate from them. Its name carries @Backups.HostName and the time in UTC.</p>
-        <div class="c-fields" style="--n:2">
-            <div class="c-field">
-                <label for="backup-passphrase">Passphrase <small>optional, 8 characters or more</small></label>
-                <input type="password" class="c-input" id="backup-passphrase" data-testid="backup-passphrase" autocomplete="new-password"
-                       aria-describedby="backup-passphrase-hint" value="@_passphrase" @oninput="e => _passphrase = e.Value?.ToString() ?? string.Empty" />
-                <span class="c-meter" role="meter" aria-label="Passphrase strength" aria-valuemin="0" aria-valuemax="4" aria-valuenow="@StrengthLevel" aria-valuetext="@StrengthText" data-testid="passphrase-meter">
-                    <i class="@(StrengthLevel <= 1 ? "c-bad" : StrengthLevel == 2 ? "c-warn" : "c-ok")" style="@($"width:{StrengthLevel * 25}%")"></i>
-                </span>
-                <span class="@(StrengthLevel == 1 ? "c-err" : "c-hint")" id="backup-passphrase-hint" data-testid="passphrase-strength" aria-live="polite">@StrengthText</span>
-            </div>
-            <div class="c-field">
-                <label for="backup-passphrase-confirm">Confirm passphrase</label>
-                <input type="password" class="c-input" id="backup-passphrase-confirm" data-testid="backup-passphrase-confirm" autocomplete="new-password"
-                       aria-describedby="@(PassphraseMismatch ? "backup-passphrase-mismatch" : "backup-passphrase-keep")" aria-invalid="@(PassphraseMismatch ? "true" : null)"
-                       value="@_passphraseConfirm" @oninput="e => _passphraseConfirm = e.Value?.ToString() ?? string.Empty" />
-                @if (PassphraseMismatch)
-                {
-                    <span class="c-err" id="backup-passphrase-mismatch" data-testid="passphrase-mismatch"><Icon Name="state-failed" />The passphrases don't match.</span>
-                }
-                else
-                {
-                    <span class="c-hint" id="backup-passphrase-keep">Keep it somewhere other than @HostNode: without it, the API keys in this file can't be restored.</span>
-                }
-            </div>
-        </div>
-        @if (string.IsNullOrEmpty(_passphrase))
-        {
-            <Callout Tone="Tone.Busy" Icon="warning" Title="Without a passphrase the file has no secrets section" TestId="no-passphrase-warning">
-                API keys won't be restored, so every client needs a new key afterwards. Saved tokens, the backup share's password and the CA are left out too.
-            </Callout>
-        }
-        @if (_downloadError is not null)
-        {
-            <Callout Title="The backup could not be created" Announce="true" TestId="download-error">@_downloadError</Callout>
-        }
-        @if (_downloaded is { } done)
-        {
-            @if (done.Url is null)
-            {
-                <Callout Tone="Tone.Ready" Icon="state-ready" Title="@($"Downloaded {done.FileName}")" Announce="true" TestId="download-ready">
-                    @BackupPages.FileSize(done.Bytes), @(done.HasSecrets ? "encrypted section included" : "no API keys or private scenario history"). Both passphrase boxes were cleared.@(done.ScenarioHistoryNotice is { } notice ? " " + notice : "")
-                </Callout>
-            }
-            else
-            {
-                <Callout Tone="Tone.Ready" Icon="state-ready" Title="@($"Ready: {done.FileName}")" Announce="true" TestId="download-ready">
-                    <a href="@done.Url" download="@done.FileName" data-testid="download-link">Download @done.FileName</a> (@BackupPages.FileSize(done.Bytes)). The browser did not start the download by itself. The link works once, for two minutes; Download backup makes a new one.
-                </Callout>
-            }
-        }
-    </ConfirmDialog>
-
-    <ConfirmDialog @bind-Open="_destSaveOpen" Title="Save the backup destination?" ConfirmLabel="Save destination" Action="SaveDestinationAsync"
-                   TestId="destination-save-dialog" ConfirmTestId="destination-save-confirm" FooterNote="@NeedsLogin">
-        <ul data-testid="destination-save-plan">
-            <li>Tests the share again, then mounts <code>@SourcePreview</code> at <code>@BackupDestinationManager.HostPath</code> on @HostNode (started at every boot).</li>
-            <li>Future backups go there. Existing local backups stay on the local disk underneath, hidden while the share is mounted.</li>
-            @if (_destKind == BackupDestinationKind.Smb)
-            {
-                <li>@(string.IsNullOrEmpty(_dest.Password) ? "The password box is empty, so the saved NAS password is used again." : $"The NAS password goes to the host agent, which keeps it root-only on {HostNode}. MirbadLLM keeps an encrypted copy only so backups with a passphrase can carry it; it never shows it.")</li>
-            }
-            @if (_destination?.Kind is BackupDestinationKind.Smb or BackupDestinationKind.Nfs && _destination.Configured is { } current)
-            {
-                <li>Replaces the current destination <code>@current.Source</code>. If the new share can't be mounted, the current one stays.</li>
-            }
-        </ul>
-    </ConfirmDialog>
-
-    <ConfirmDialog @bind-Open="_destDisconnectOpen" Title="Disconnect the backup share?" ConfirmLabel="Disconnect" CancelLabel="Keep the share" Destructive="true"
-                   Action="DisconnectDestinationAsync" TestId="destination-disconnect-dialog" ConfirmTestId="destination-disconnect-confirm" FooterNote="@NeedsLogin">
-        <ul>
-            <li>Unmounts <code>@(_destination?.Configured?.Source ?? "the share")</code> from <code>@BackupDestinationManager.HostPath</code> on @HostNode and deletes the saved NAS password.</li>
-            <li>Future backups go to @(HostNode)'s disk again. The files on the share stay there and leave this list.</li>
-        </ul>
-    </ConfirmDialog>
-
-    <ConfirmDialog @bind-Open="_deleteOpen" Title="@($"Delete {_deleting?.Name}?")" ConfirmLabel="Delete file" CancelLabel="Keep the file" Destructive="true"
-                   Action="DeleteFileAsync" TestId="delete-file-dialog" ConfirmTestId="delete-file-confirm">
-        @if (_deleting is { } file)
-        {
-            <p data-testid="delete-file-plan"><code>@file.Name</code> (@BackupPages.FileSize(file.Bytes), @UiFormat.ShortDate(file.CreatedAt)) is removed from @_schedule.Directory@(_destination is { ContainerSeesShare: true, Configured: { } share } ? $", the share {share.Source}" : ""). It cannot be undone. A copy you downloaded is not touched; @(_schedule.Files.Count - 1) file@(_schedule.Files.Count == 2 ? "" : "s") stay@(_schedule.Files.Count == 2 ? "s" : "").</p>
-        }
-    </ConfirmDialog>
-</CPage>
-
-@code {
+    </text>;
     // The Setup items hold markup (Razor templates), so they live here; the rest of the code is in Backup.razor.cs and Backup.Destination.cs.
     /// <summary>Every setup problem, most serious first. Empty when backups are fully set up.</summary>
     private List<SetupItem> SetupItems()
