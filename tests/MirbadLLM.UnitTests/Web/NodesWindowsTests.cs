@@ -547,7 +547,8 @@ public sealed class NodesWindowsTests : IAsyncDisposable
 
         cut.ClickAt("[data-testid=services-tabs-tab-discovered]");
         cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=discovered-group-all]")), Wait);
-        Assert.Contains("Every Windows service on Windows PC", Text(cut, "discovered-intro-scm"), StringComparison.Ordinal);
+        Assert.Contains("Every Windows service the agent on Windows PC can see", Text(cut, "services-intro"), StringComparison.Ordinal);
+        Assert.Contains("Core Windows services", Text(cut, "discovered-note"), StringComparison.Ordinal);
         // Windows has services only: no kind filter, and no Kind column.
         Assert.Empty(cut.FindAll("[data-testid=discovered-kind]"));
         Assert.DoesNotContain("Kind", cut.Find("[data-testid=discovered-group-all] thead").TextContent, StringComparison.Ordinal);
@@ -568,7 +569,7 @@ public sealed class NodesWindowsTests : IAsyncDisposable
 
         var cut = _ctx.Render<Services>();
 
-        Assert.Contains("Windows services can't be read", Text(cut, "scm-unavailable"), StringComparison.Ordinal);
+        Assert.Contains("Windows services cannot be read", Text(cut, "scm-unavailable"), StringComparison.Ordinal);
         Assert.Contains("Access is denied", Text(cut, "scm-unavailable"), StringComparison.Ordinal);
         Assert.Empty(cut.FindAll("[data-testid=host-agent-missing]"));
         Assert.DoesNotContain("install-hostd.sh", cut.Markup, StringComparison.Ordinal);
@@ -614,8 +615,9 @@ public sealed class NodesWindowsTests : IAsyncDisposable
         Assert.Empty(cut.FindAll("[data-testid=scm-unavailable]"));
         cut.ClickAt("[data-testid=services-tabs-tab-discovered]");
         cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=discovered-kind]")), Wait);
-        Assert.Equal(["all", "system", "containers", "user"], cut.FindAll("[data-testid=discovered-kind] input[type=radio]").Select(r => r.GetAttribute("value")).ToArray());
-        Assert.Empty(cut.FindAll("[data-testid=discovered-intro-scm]"));
+        Assert.Equal(["discovered-kind-all", "discovered-kind-system", "discovered-kind-containers", "discovered-kind-user"],
+            cut.FindAll("[data-testid=discovered-kind] button").Select(r => r.GetAttribute("data-testid")).ToArray());
+        Assert.DoesNotContain("Windows", Text(cut, "services-intro"), StringComparison.Ordinal);
     }
 
     // ================================================================ Services on a Mac (Phase 4, M10)
@@ -650,11 +652,11 @@ public sealed class NodesWindowsTests : IAsyncDisposable
         Assert.NotNull(cut.Find("[data-testid=service-row-ollama]"));
         cut.ClickAt("[data-testid=services-tabs-tab-discovered]");
         cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=discovered-kind]")), Wait);
-        string intro = Text(cut, "discovered-intro-launchd");
-        Assert.Contains("LaunchDaemon", intro, StringComparison.Ordinal);
-        Assert.Contains("GitHub Actions runners", intro, StringComparison.Ordinal);
-        Assert.Equal(["all", "system", "user"], cut.FindAll("[data-testid=discovered-kind] input[type=radio]").Select(r => r.GetAttribute("value")).ToArray());
-        Assert.Empty(cut.FindAll("[data-testid=discovered-intro-scm]"));
+        Assert.Contains("LaunchDaemon", Text(cut, "services-intro"), StringComparison.Ordinal);
+        Assert.Contains("GitHub Actions runners", Text(cut, "discovered-note"), StringComparison.Ordinal);
+        Assert.Equal(["discovered-kind-all", "discovered-kind-system", "discovered-kind-user"],
+            cut.FindAll("[data-testid=discovered-kind] button").Select(r => r.GetAttribute("data-testid")).ToArray());
+        Assert.DoesNotContain("Windows", Text(cut, "services-intro"), StringComparison.Ordinal);
     }
 
     [Fact]

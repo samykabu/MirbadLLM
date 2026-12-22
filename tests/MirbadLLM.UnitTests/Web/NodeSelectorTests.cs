@@ -476,7 +476,7 @@ public sealed class NodeSelectorTests
 
         var cut = ctx.Render<Services>();
 
-        Assert.True(cut.Find("[data-testid=node-option-pc]").HasAttribute("checked"));
+        Assert.True(cut.Find("[data-testid=node-option-pc]").HasAttribute("selected"));
         Assert.NotNull(cut.Find("[data-testid=service-row-ollama]"));
         Assert.Empty(cut.FindAll("[data-testid=service-row-comfyui]"));
 
@@ -486,7 +486,7 @@ public sealed class NodeSelectorTests
         Assert.Equal(["ollama:Restart"], pc.Runs);
         Assert.Empty(dgx.Runs);
 
-        cut.ChangeAt("[data-testid=node-option-dgx]", true);
+        cut.ChangeAt("[data-testid=services-node-selector]", "dgx");
 
         Assert.Contains("node=dgx", new Uri(nav.Uri).Query, StringComparison.Ordinal);
         cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=service-row-comfyui]")));
@@ -512,7 +512,7 @@ public sealed class NodeSelectorTests
         Assert.Contains("Services can be managed on dgx", Regex.Replace(cut.Find("[data-testid=services-unsupported-others]").TextContent, @"\s+", " "), StringComparison.Ordinal);
         cut.ClickAt("[data-testid=services-switch-dgx]");
         cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=service-row-comfyui]")));
-        Assert.True(cut.Find("[data-testid=node-option-dgx]").HasAttribute("checked"));
+        Assert.True(cut.Find("[data-testid=node-option-dgx]").HasAttribute("selected"));
         Assert.Contains("node=dgx", new Uri(ctx.Services.GetRequiredService<NavigationManager>().Uri).Query, StringComparison.Ordinal);
     }
 
@@ -526,11 +526,12 @@ public sealed class NodeSelectorTests
 
         var cut = ctx.Render<Services>();
 
-        Assert.True(cut.Find("[data-testid=node-option-pc]").HasAttribute("checked"));
+        Assert.True(cut.Find("[data-testid=node-option-pc]").HasAttribute("selected"));
         Assert.NotNull(cut.Find("[data-testid=service-row-ollama]"));
         Assert.Empty(cut.FindAll("[data-testid=services-unsupported]"));
         Assert.Equal(0, dgx.Lists);
-        Assert.Equal("nodes/pc?tab=services", cut.Find("[data-testid=services-node-link]").GetAttribute("href"));
+        // A node's name opens the node (changes.md 0.2).
+        Assert.Equal("nodes/pc", cut.Find("[data-testid=services-node-link]").GetAttribute("href"));
     }
 
     [Fact]
@@ -557,7 +558,7 @@ public sealed class NodeSelectorTests
     }
 
     [Fact]
-    public void NodeDetail_ServicesTab_ManagesThatNodesServices_WithSegmentedTabsUnderTheirOwnQueryKey()
+    public void NodeDetail_ServicesTab_ManagesThatNodesServices_ManagedOnly_AndLinksToTheServicesPage()
     {
         var dgx = new ListManager("comfyui");
         var pc = new ListManager("ollama");
@@ -578,18 +579,20 @@ public sealed class NodeSelectorTests
         Assert.Empty(cut.FindAll("[data-testid=service-row-comfyui]"));
         Assert.Empty(cut.FindAll("[data-testid=services-node-selector]")); // the node is the page's
         Assert.Empty(cut.FindAll("[data-testid=memory-bar]")); // headroom is on Overview
-        // Inside the rebuilt node page the services table's own tabs draw option C's segmented look.
-        Assert.Contains("c-seg", cut.Find("[data-testid=services-tabs-list]").ClassName, StringComparison.Ordinal);
+        // One home (changes.md 6.30, FL-19): the tab is the Managed table only, no second switch, no Discovered list, no
+        // figures; it links to the Services page for that node.
+        Assert.Empty(cut.FindAll("[data-testid=services-tabs]"));
+        Assert.Empty(cut.FindAll("[data-testid=services-figures]"));
+        Assert.Empty(cut.FindAll("[data-testid=discovered-section]"));
+        Assert.Equal("services?node=pc", cut.Find("[data-testid=services-page-link]").GetAttribute("href"));
+        Assert.Equal("services?node=pc&tab=discovered", cut.Find("[data-testid=services-find-more]").GetAttribute("href"));
 
         cut.ClickAt("[data-testid=restart-ollama]");
         cut.ClickAt("[data-testid=service-dialog-confirm]");
         Assert.Equal(["ollama:Restart"], pc.Runs);
         Assert.Empty(dgx.Runs);
-
-        cut.ClickAt("[data-testid=services-tabs-tab-discovered]");
-        var query = new Uri(nav.Uri).Query;
-        Assert.Contains("tab=services", query, StringComparison.Ordinal); // the node's tab stays
-        Assert.Contains("services=discovered", query, StringComparison.Ordinal);
+        Assert.Equal(0, pc.Discovers); // nothing is listed for a tab that shows no Discovered list
+        Assert.Contains("tab=services", new Uri(nav.Uri).Query, StringComparison.Ordinal); // the node's tab stays
     }
 
     [Fact]
@@ -622,8 +625,9 @@ public sealed class NodeSelectorTests
 
         var cut = ctx.Render<Services>();
 
-        Assert.Contains("32", cut.Find("[data-testid=memory-bar]").TextContent, StringComparison.Ordinal);
-        Assert.DoesNotContain("121", cut.Find("[data-testid=memory-bar]").TextContent, StringComparison.Ordinal);
+        // "RAM they hold" names the selected node's host memory, not the master's.
+        Assert.Contains("of 32.0 · 20.0 free", cut.Find("[data-testid=services-figure-ram]").TextContent, StringComparison.Ordinal);
+        Assert.DoesNotContain("121", cut.Find("[data-testid=services-figure-ram]").TextContent, StringComparison.Ordinal);
     }
 
     // ---------------------------------------------------------------- default per-node managers (real code)
@@ -845,8 +849,13 @@ public sealed class NodeSelectorTests
             return Task.FromResult(new HostServicesSnapshot([.. names.Select(Status)], true, null));
         }
 
-        public Task<HostServicesDiscovery> DiscoverAsync(CancellationToken ct = default) =>
-            Task.FromResult(new HostServicesDiscovery([], true, null, []));
+        public int Discovers { get; private set; }
+
+        public Task<HostServicesDiscovery> DiscoverAsync(CancellationToken ct = default)
+        {
+            Discovers++;
+            return Task.FromResult(new HostServicesDiscovery([], true, null, []));
+        }
 
         public Task<HostServiceStatus> AddToWhitelistAsync(HostServiceWhitelistAdd request, CancellationToken ct = default) => throw new NotSupportedException();
 

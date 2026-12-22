@@ -5,610 +5,164 @@
 @inject INodeHostServices NodeHostServices
 @inject IServiceProvider ServiceProvider
 @inject NavigationManager Nav
+@inject ILogger<NodeServices> Log
 @*
-    The daemons, containers and Windows services of one node that share its memory with the models (design §9.1):
-    Managed (the whitelist: start, stop, restart, autostart, protect, bulk actions) and Discovered (everything found,
-    filtered by kind, with "Add to managed" behind admin re-authentication). Node detail renders it for its own node
-    (NodeId set); the /services page renders it with the node selector, opening on a node that can manage services.
+    The daemons, containers and Windows services of one node that share its memory with the models (design §9.1,
+    option C's "services"). Two places, one part (changes.md 6.30, FL-19):
+    - the Services page (ShowNodeSelector): the page head with the node choice and the age of the reading, five figures
+      (managed, need you, RAM and GPU memory they hold, found and not managed: changes.md 6.32), and one switch Managed /
+      Discovered (Discovered: everything found, filtered by kind, "Add to managed…" behind admin login);
+    - a node's Services tab (NodeId set): the Managed table of that node and a link to the Services page.
+    Every row has one action area at its end: Start… or Restart… and Stop… as buttons, Protect, Unprotect… and Stop
+    managing… in its menu (changes.md 6.31, FL-18). Each action asks first where today's code asks, goes through the
+    product's own calls, and reports its outcome in its tone (changes.md 6.6); a refusal stays in its dialog. The
+    stamp is the age of the last good reading (changes.md 6.7). Layout rules: NodeServices.razor.css.
 *@
-<div class="node-services" data-testid="@TestId">
-@if (ShowNodeSelector && (_nodes.Count > 1 || _loadedAt is not null))
+<div class="c-svc" data-testid="@TestId">
+@if (ShowNodeSelector)
 {
-    <div class="svc-scope" data-testid="services-scope">
-        @if (_nodes.Count > 1)
-        {
-            <span class="svc-scope-label" id="services-node-label">Node</span>
-            <NodeSelector Nodes="_nodes" SelectedId="@_nodeId" SelectedIdChanged="OnNodeSelectedAsync" Label="Node whose services are shown"
-                          TestId="services-node-selector" />
-            <a class="svc-scope-link" href="@NodeServicesHref(_nodeId)" data-testid="services-node-link">Open @SelectedNodeName <Icon Name="arrow-right" /></a>
-        }
-        <LiveStamp At="_loadedAt" TestId="services-updated" />
-    </div>
+    <PageHeader Title="Services">
+        <Extra>
+            @if (_nodes.Count > 1)
+            {
+                <label class="c-row c-svc-node">Node
+                    <select class="c-input" aria-label="Node whose services are shown" data-testid="services-node-selector"
+                            @onchange="e => SwitchNodeAsync(e.Value?.ToString())">
+                        @foreach (var node in _nodes)
+                        {
+                            <option value="@node.Id" selected="@(node.Id == _nodeId)" data-testid="@($"node-option-{node.Id}")">@OptionText(node)</option>
+                        }
+                    </select>
+                </label>
+            }
+            @if (SelectedNode is not null)
+            {
+                <a href="@ObjectLinks.Node(_nodeId)" data-testid="services-node-link">Open @SelectedNodeName</a>
+            }
+            @if (_loadedAt is not null)
+            {
+                <span class="c-stamp" data-testid="services-stamp">
+                    @if (_error is not null)
+                    {
+                        <span>reading from @UiFormat.ClockTimeUtc(_loadedAt.Value) · </span>
+                    }
+                    <LiveStamp At="_loadedAt" TestId="services-updated" />
+                </span>
+            }
+        </Extra>
+    </PageHeader>
+}
+
+@if (_outcome is not null)
+{
+    @* One message after an action, in the tone of its outcome (changes.md 6.6, FL-09); the row's state follows. *@
+    <Callout Tone="_outcome.Tone" Icon="@_outcome.Icon" Title="@_outcome.Text" Announce="true" TestId="services-notice">
+        <Actions><ActionButton Small="true" OnClick="() => _outcome = null" TestId="services-notice-dismiss">Dismiss</ActionButton></Actions>
+    </Callout>
 }
 
 @if (_error is not null)
 {
-    <div class="callout callout--failed page-alert" role="alert" data-testid="services-error">
-        <Icon Name="state-failed" />
-        <div class="callout-body">@_error</div>
-    </div>
-}
-
-@if (_notice is not null)
-{
-    <div class="callout callout--ready page-alert" role="status" data-testid="services-notice">
-        <Icon Name="state-ready" />
-        <div class="callout-body">@_notice</div>
-    </div>
-}
-
-@if (ShowHeadroom)
-{
-    <MemoryHeadroom TotalGiB="_memory.TotalGiB" AvailableGiB="_memory.AvailableGiB" ModelsGiB="_modelsGiB" ReserveGiB="_reserveGiB" />
+    @* The last good reading stays, with its age; the stamp moves only when a read succeeds (FL-16). *@
+    <Callout Title="@($"The services of {SelectedNodeName} were not read: {_error}")" Icon="wifi-off" Announce="true" TestId="services-error">
+        <ChildContent>
+            @if (_loadedAt is { } at)
+            {
+                <text>The table shows the reading from @UiFormat.ClockTimeUtc(at); the stamp gives its age. </text>
+            }
+            Start, Stop and Restart still go to the agent when you confirm them and report what it answered.
+        </ChildContent>
+        <Actions><ActionButton Small="true" Icon="refresh" OnClick="ReadAgainAsync" TestId="services-read-again">Read again</ActionButton></Actions>
+    </Callout>
 }
 
 @if (NodeUnsupported)
 {
     var others = SupportingNodes().Where(r => r.Id != _nodeId).ToList();
-    <div class="callout callout--busy page-alert svc-unsupported" role="status" data-testid="services-unsupported">
-        <Icon Name="info" />
-        <div class="callout-body">
-            <span class="callout-title">@SelectedNodeName can't manage services</span>
-            <p data-testid="services-unsupported-why">@UnsupportedReason(SelectedNode?.Capabilities, SelectedNodeName)</p>
-            @if (others.Count > 0)
-            {
-                <p data-testid="services-unsupported-others">
-                    Services can be managed on
-                    @for (int i = 0; i < others.Count; i++)
+    <GridRow Fill="true">
+        <Card Span="12" Label="@($"{SelectedNodeName} cannot manage services")" TestId="services-unsupported">
+            <EmptyState Title="@($"{SelectedNodeName} can't manage services")" Icon="info">
+                <ChildContent><span data-testid="services-unsupported-why">@UnsupportedReason(SelectedNode?.Capabilities, SelectedNodeName)</span></ChildContent>
+                <Actions>
+                    <ActionButton Href="@ObjectLinks.Node(_nodeId)" Kind="ButtonKind.Primary" TestId="services-unsupported-node">@(ShowNodeSelector ? $"Open {SelectedNodeName}" : $"Overview of {SelectedNodeName}")</ActionButton>
+                    @if (others.Count > 0)
                     {
-                        var other = others[i];
-                        @(i == 0 ? "" : i == others.Count - 1 ? " and " : ", ")
-                        @if (ShowNodeSelector)
-                        {
-                            <button type="button" class="btn-link-inline" data-testid="@($"services-switch-{other.Id}")" @onclick="() => SwitchNodeAsync(other.Id)">@other.Name</button>
-                        }
-                        else
-                        {
-                            <a href="@NodeServicesHref(other.Id)" data-testid="@($"services-switch-{other.Id}")">@other.Name</a>
-                        }
-                    }.
-                </p>
-            }
-        </div>
-    </div>
+                        <span class="c-row c-row--wrap" data-testid="services-unsupported-others">
+                            Services can be managed on
+                            @foreach (var other in others)
+                            {
+                                @if (ShowNodeSelector)
+                                {
+                                    <ActionButton Small="true" OnClick="() => SwitchNodeAsync(other.Id)" TestId="@($"services-switch-{other.Id}")">@other.Name</ActionButton>
+                                }
+                                else
+                                {
+                                    <ActionButton Small="true" Href="@ObjectLinks.NodeTab(other.Id, "services")" TestId="@($"services-switch-{other.Id}")">@other.Name</ActionButton>
+                                }
+                            }
+                        </span>
+                    }
+                </Actions>
+            </EmptyState>
+        </Card>
+    </GridRow>
 }
 else
 {
-@if (_loaded && !_snapshot.HostAgentAvailable && ScmNode)
-{
-    <div class="callout callout--busy page-alert services-agent" role="status" data-testid="scm-unavailable">
-        <Icon Name="warning" />
-        <div class="callout-body">
-            <span class="callout-title">Windows services can't be read right now</span>
-            <p>
-                @SelectedNodeName's agent could not read the Windows Service Control Manager, so its services can't be listed or controlled
-                until it answers again.@(_snapshot.HostAgentError is null ? null : $" Detail: {_snapshot.HostAgentError}")
-            </p>
-        </div>
-    </div>
-}
-else if (_loaded && !_snapshot.HostAgentAvailable && LaunchdNode)
-{
-    <div class="callout callout--busy page-alert services-agent" role="status" data-testid="host-agent-missing-mac">
-        <Icon Name="warning" />
-        <div class="callout-body">
-            <span class="callout-title">Host agent not installed</span>
-            <p>
-                Ollama, LM Studio, ComfyUI and the other launchd jobs on @SelectedNodeName are controlled through
-                <code>mirbadllm-hostd</code>, a small root LaunchDaemon that listens only on
-                <code>/var/run/mirbadllm-hostd/hostd.sock</code> and only touches the jobs in its whitelist. Install it on
-                @SelectedNodeName from the agent's bundle folder:
-            </p>
-            <pre class="code-block" data-testid="host-agent-install-mac"><code>sudo bash install-agent.sh install-hostd</code></pre>
-            @if (_snapshot.HostAgentError is not null)
-            {
-                <p class="muted">Detail: @_snapshot.HostAgentError</p>
-            }
-        </div>
-    </div>
-}
-else if (_loaded && !_snapshot.HostAgentAvailable)
-{
-    <div class="callout callout--busy page-alert services-agent" role="status" data-testid="host-agent-missing">
-        <Icon Name="warning" />
-        <div class="callout-body">
-            <span class="callout-title">Host agent not installed</span>
-            <p>
-                ComfyUI, Ollama, LM Studio and the other systemd services are controlled through <code>mirbadllm-hostd</code>,
-                a small root service that listens only on <code>/run/mirbadllm-hostd/hostd.sock</code> and only touches the
-                units in its whitelist. Install it on @SelectedNodeName from the repo checkout:
-            </p>
-            <pre class="code-block" data-testid="host-agent-install"><code>sudo bash deploy/hostd/install-hostd.sh</code></pre>
-            <p class="muted">Containers below work without it.@(_snapshot.HostAgentError is null ? null : $" Detail: {_snapshot.HostAgentError}")</p>
-        </div>
-    </div>
-}
+    @AgentCallout()
 
-<Tabs Items="TopTabItems()" SelectedId="@_topTab" SelectedIdChanged="OnTopTabSelectedAsync"
-      QueryKey="@TabQueryKey" AriaLabel="Services" TestId="services-tabs" Variant="TabsVariant">
-    <ChildContent Context="topTab">
-        @if (topTab == "managed")
+    @if (ShowNodeSelector)
+    {
+        @if (_loaded)
         {
-            <section class="section" aria-labelledby="services-title">
-                <div class="section-head">
-                    <h2 id="services-title" class="visually-hidden">Managed</h2>
-                    @if (_snapshot.Services.Count > 0)
+            @Figures()
+        }
+        <div class="c-svc-views">
+            <span class="c-svc-intro c-small" data-testid="services-intro">@ViewIntro</span>
+            <Tabs Items="TopTabItems()" SelectedId="@_topTab" SelectedIdChanged="OnTopTabSelectedAsync" QueryKey="@TabQueryKey"
+                  AriaLabel="Which services" TestId="services-tabs" Variant="TabsVariant.Segmented">
+                <ChildContent Context="topTab">
+                    @if (topTab == "managed")
                     {
-                        <span class="section-note num" data-testid="services-summary">
-                            @_snapshot.Services.Count(s => s.State == HostServiceState.Running) running · @FormatBytes(_snapshot.Services.Sum(s => s.TotalMemoryBytes ?? 0)) in use
-                        </span>
-                    }
-                </div>
-
-                @if (!_loaded)
-                {
-                    <p class="muted loading-line" role="status" data-testid="services-loading">
-                        <Icon Name="refresh" Class="icon--spin" /> Reading services…
-                    </p>
-                }
-                else if (_snapshot.Services.Count == 0)
-                {
-                    <EmptyState Title="No services to manage" HeadingLevel="3" Inline="true" TestId="services-empty">
-                        <ChildContent>
-                            @if (LaunchdNode)
-                            {
-                                <p data-testid="services-empty-launchd">
-                                    Nothing is managed yet. Open <strong>Discovered</strong> above and add the LaunchDaemons and LaunchAgents you
-                                    want to control from here. The first whitelist is seeded from the host agent's
-                                    <code>/Library/Application Support/mirbadllm-hostd/hostd.json</code>; models are managed on the Models page.
-                                </p>
-                            }
-                            else if (ScmNode)
-                            {
-                                <p data-testid="services-empty-scm">
-                                    Nothing is managed yet: on Windows the list starts empty. Open <strong>Discovered</strong> above and add the
-                                    Windows services you want to control from here. Models are managed on the Models page; MirbadLLM's own
-                                    agent can never be managed here.
-                                </p>
-                            }
-                            else
-                            {
-                                <p>
-                                    Nothing is managed yet. Open <strong>Discovered</strong> above and add the daemons and containers you want to
-                                    control from here. The first whitelist is seeded from the host agent's <code>/etc/mirbadllm/hostd.json</code>;
-                                    MirbadLLM itself and model containers are managed on the Models page.
-                                </p>
-                            }
-                        </ChildContent>
-                    </EmptyState>
-                }
-                else
-                {
-                    var managedRows = ManagedFiltered().ToList();
-                    var managedPage = Pager.Slice(managedRows, _managedPage, _managedSize);
-                    var eligible = managedPage.Where(x => !x.Protected).ToList();
-                    <div class="table-toolbar">
-                        <div class="field table-filter">
-                            <label class="field-label" for="managed-filter">Filter</label>
-                            <input id="managed-filter" type="search" class="form-control" placeholder="Name, unit or description"
-                                   autocomplete="off" spellcheck="false" data-testid="managed-filter" data-shortcut-filter
-                                   aria-describedby="managed-filter-count"
-                                   value="@_managedFilter" @oninput="e => _managedFilter = e.Value?.ToString() ?? string.Empty" />
-                        </div>
-                        <span class="filter-count num" id="managed-filter-count" role="status" data-testid="managed-filter-count">@ManagedCountText(managedRows.Count)</span>
-                    </div>
-
-                    <div class="bulk-bar" role="group" aria-label="Bulk actions on the selected services" data-testid="bulk-bar">
-                        <span class="bulk-count" data-testid="bulk-count">
-                            @if (_selected.Count == 0)
-                            {
-                                <span class="muted">Tick services to restart, stop or start them together.</span>
-                            }
-                            else
-                            {
-                                <strong class="num">@_selected.Count</strong><span> selected</span>
-                            }
-                        </span>
-                        <div class="bulk-actions">
-                            <button type="button" class="btn btn-sm btn-outline-secondary" data-testid="bulk-restart"
-                                    disabled="@(BulkTargets(HostServiceAction.Restart).Count == 0 || _bulkRunning)" @onclick="() => AskBulk(HostServiceAction.Restart)">
-                                <Icon Name="restart" /> Restart
-                            </button>
-                            <button type="button" class="btn btn-sm btn-outline-secondary" data-testid="bulk-stop"
-                                    disabled="@(BulkTargets(HostServiceAction.Stop).Count == 0 || _bulkRunning)" @onclick="() => AskBulk(HostServiceAction.Stop)">
-                                <Icon Name="stop" /> Stop
-                            </button>
-                            <button type="button" class="btn btn-sm btn-outline-secondary" data-testid="bulk-start"
-                                    disabled="@(BulkTargets(HostServiceAction.Start).Count == 0 || _bulkRunning)" @onclick="() => AskBulk(HostServiceAction.Start)">
-                                <Icon Name="play" /> Start
-                            </button>
-                            @if (_selected.Count > 0)
-                            {
-                                <button type="button" class="btn btn-sm btn-ghost" data-testid="bulk-clear" @onclick="() => _selected.Clear()">Clear selection</button>
-                            }
-                        </div>
-                        @if (_snapshot.Services.Any(x => x.Protected))
-                        {
-                            <p class="bulk-note" id="bulk-protected-note" data-testid="bulk-protected-note">
-                                <Icon Name="lock" /> Protected services are left out of bulk actions. Stop or restart them from their own row, which asks for the name first.
-                            </p>
-                        }
-                    </div>
-
-                    @if (managedRows.Count == 0)
-                    {
-                        <p class="muted" data-testid="managed-no-match">Nothing matches the filter.</p>
+                        @ManagedCard()
                     }
                     else
                     {
-                    <div class="panel panel--scroll-x">
-                        <table class="data-table data-table--stack data-table--stack-wide services-table" data-testid="services-table">
-                            <caption class="visually-hidden">Managed services</caption>
-                            <thead>
-                                <tr>
-                                    <th scope="col" class="col-check">
-                                        <input type="checkbox" class="form-check-input" data-testid="select-all"
-                                               aria-label="Select every service on this page that bulk actions can control"
-                                               checked="@(eligible.Count > 0 && eligible.All(x => _selected.Contains(x.Name)))"
-                                               disabled="@(eligible.Count == 0)" @onchange="e => SelectAll(eligible, e.Value is true)" />
-                                    </th>
-                                    <th scope="col">Service</th>
-                                    <th scope="col">Kind</th>
-                                    <th scope="col">State</th>
-                                    <th scope="col">Memory</th>
-                                    <th scope="col">Uptime</th>
-                                    <th scope="col">Autostart</th>
-                                    <th scope="col"><span class="visually-hidden">Actions</span></th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach (var s in managedPage)
-                                {
-                                    bool busy = _busy.Contains(s.Name);
-                                    bool up = s.State is HostServiceState.Running or HostServiceState.Starting;
-                                    bool picked = _selected.Contains(s.Name);
-                                    <tr class="@(picked ? "is-selected" : null)" data-testid="service-row-@s.Name" data-kind="@KindSlug(s.Kind)" data-state="@StateSlug(s.State)">
-                                        <td class="col-check" data-label="Select">
-                                            <input type="checkbox" class="form-check-input" data-testid="select-@s.Name"
-                                                   aria-label="@($"Select {s.DisplayName}")" checked="@picked" disabled="@s.Protected"
-                                                   aria-describedby="@(s.Protected ? "bulk-protected-note" : null)"
-                                                   @onchange="e => ToggleSelected(s, e.Value is true)" />
-                                        </td>
-                                        <td class="col-primary">
-                                            <div class="svc-name">
-                                                <span>@s.DisplayName</span>
-                                                @if (s.Protected)
-                                                {
-                                                    <span class="tag-protected" data-testid="protected-@s.Name"><Icon Name="lock" /> Protected</span>
-                                                }
-                                            </div>
-                                            @if (!string.IsNullOrEmpty(s.Description))
-                                            {
-                                                <div class="svc-desc">@s.Description</div>
-                                            }
-                                            @if (s.Error is not null)
-                                            {
-                                                <div class="svc-error" data-testid="service-error-@s.Name"><Icon Name="warning" /> @s.Error</div>
-                                            }
-                                            <div class="svc-manage">
-                                                @if (s.Protected)
-                                                {
-                                                    <button type="button" class="btn btn-sm btn-ghost" disabled="@busy" data-testid="unprotect-@s.Name"
-                                                            aria-label="@($"Unprotect {s.DisplayName}")" @onclick="() => AskUnprotect(s)">
-                                                        <Icon Name="lock" /> Unprotect
-                                                    </button>
-                                                }
-                                                else
-                                                {
-                                                    <button type="button" class="btn btn-sm btn-ghost" disabled="@busy" data-testid="protect-@s.Name"
-                                                            aria-label="@($"Protect {s.DisplayName}")" @onclick="() => ProtectAsync(s)">
-                                                        <Icon Name="lock" /> Protect
-                                                    </button>
-                                                }
-                                                <button type="button" class="btn btn-sm btn-ghost" disabled="@busy" data-testid="remove-@s.Name"
-                                                        aria-label="@($"Stop managing {s.DisplayName}")" @onclick="() => AskRemove(s)">
-                                                    <Icon Name="trash" /> Remove
-                                                </button>
-                                            </div>
-                                        </td>
-                                        <td data-label="Kind">
-                                            <div class="svc-kind">
-                                                <span data-testid="kind-@s.Name">@KindName(s.Kind)</span>
-                                                <code class="svc-unit">@s.Unit</code>
-                                            </div>
-                                        </td>
-                                        <td data-label="State">
-                                            <div class="svc-state">
-                                                <span class="state state--@StateCss(s.State)" data-testid="state-@s.Name">
-                                                    <Icon Name="@StateIcon(s.State)" Class="@(s.State == HostServiceState.Starting ? "icon--spin" : null)" />
-                                                    <span>@StateName(s.State)</span>
-                                                </span>
-                                                @if (!string.IsNullOrEmpty(s.StateDetail))
-                                                {
-                                                    <span class="svc-state-detail">@s.StateDetail</span>
-                                                }
-                                            </div>
-                                        </td>
-                                        <td data-label="Memory">
-                                            <dl class="svc-mem" data-testid="memory-@s.Name">
-                                                <div><dt>RAM</dt><dd class="num">@FormatBytes(s.MemoryBytes)</dd></div>
-                                                <div><dt>GPU</dt><dd class="num">@FormatBytes(s.GpuMemoryBytes)</dd></div>
-                                            </dl>
-                                        </td>
-                                        <td data-label="Uptime"><span class="num svc-uptime" data-testid="uptime-@s.Name">@(s.Since is null ? UiFormat.Missing : Uptime(s.Since.Value, _now))</span></td>
-                                        <td data-label="Autostart">
-                                            <button type="button" class="svc-switch" role="switch" aria-checked="@(s.Autostart == true ? "true" : "false")"
-                                                    aria-label="@($"Start {s.DisplayName} at boot")" data-testid="autostart-@s.Name"
-                                                    disabled="@(busy || s.Autostart is null)" @onclick="() => ToggleAutostartAsync(s)">
-                                                <span class="svc-switch-track" aria-hidden="true"></span>
-                                                <span class="svc-switch-text">@AutostartText(s)</span>
-                                            </button>
-                                        </td>
-                                        <td class="col-actions">
-                                            @if (up)
-                                            {
-                                                <button type="button" class="btn btn-sm btn-outline-secondary" disabled="@busy" data-testid="restart-@s.Name"
-                                                        aria-label="@($"Restart {s.DisplayName}")" @onclick="() => Ask(s, HostServiceAction.Restart)">
-                                                    <Icon Name="restart" /> Restart
-                                                </button>
-                                                <button type="button" class="btn btn-sm btn-outline-secondary" disabled="@busy" data-testid="stop-@s.Name"
-                                                        aria-label="@($"Stop {s.DisplayName}")" @onclick="() => Ask(s, HostServiceAction.Stop)">
-                                                    <Icon Name="stop" /> Stop
-                                                </button>
-                                            }
-                                            else
-                                            {
-                                                <button type="button" class="btn btn-sm btn-outline-secondary" disabled="@busy" data-testid="start-@s.Name"
-                                                        aria-label="@($"Start {s.DisplayName}")" @onclick="() => Ask(s, HostServiceAction.Start)">
-                                                    <Icon Name="play" /> Start
-                                                </button>
-                                            }
-                                        </td>
-                                    </tr>
-                                }
-                            </tbody>
-                        </table>
-                    </div>
+                        @DiscoveredCard()
                     }
-                    <Pager Total="managedRows.Count" @bind-Page="_managedPage" @bind-Size="_managedSize" ResetKey="@_managedFilter.Trim()"
-                           QueryPrefix="managed" Noun="services" TestId="managed-pager" />
-                }
-            </section>
-        }
-        else
-        {
-            <section class="section discovered" aria-labelledby="discovered-title" data-testid="discovered-section">
-                <div class="section-head">
-                    <h2 id="discovered-title" class="visually-hidden">Discovered</h2>
-                    @if (_discovery is not null)
-                    {
-                        <span class="section-note num" data-testid="discovered-summary">
-                            @_discovery.Services.Count found · @_discovery.Services.Count(d => d.Managed) managed · @_discovery.Services.Count(d => d.Denied) system
-                        </span>
-                    }
-                </div>
-
-                <div class="discovered-body">
-                @if (ScmNode)
-                {
-                    <p class="muted discovered-intro" data-testid="discovered-intro-scm">
-                        Every Windows service on @SelectedNodeName, biggest memory users first. Add one to <strong>Managed</strong> to start,
-                        stop and restart it here. Core Windows services (Defender, the Event Log, RPC, the DNS client, Remote Desktop, Windows
-                        Update, the NVIDIA display driver services and MirbadLLM's own agent) are listed so you can see what uses memory,
-                        but the agent never lets anyone manage them.
-                    </p>
-                }
-                else if (LaunchdNode)
-                {
-                    <p class="muted discovered-intro" data-testid="discovered-intro-launchd">
-                        Every LaunchDaemon (system) and LaunchAgent (user) on @SelectedNodeName with a plist in the standard folders. Add one
-                        to <strong>Managed</strong> to start, stop and restart it here; stop unloads the job, so launchd does not bring it
-                        straight back. Apple's own jobs, the GitHub Actions runners, Docker, SSH and MirbadLLM's agent and host agent are
-                        listed, but the host agent never lets anyone manage them.
-                    </p>
-                }
-                else
-                {
-                    <p class="muted discovered-intro">
-                        Every systemd service and container on @SelectedNodeName, biggest memory users first. Add one to <strong>Managed</strong> to start,
-                        stop and restart it here. Core system services (sshd, systemd, D-Bus, Docker, networking, the NVIDIA driver daemons…)
-                        are listed so you can see what uses memory, but the host agent never lets anyone manage them.
-                    </p>
-                }
-
-                @if (!_loginEnabled)
-                {
-                    <div class="callout callout--busy" role="status" data-testid="whitelist-login-disabled">
-                        <Icon Name="lock" />
-                        <div class="callout-body">
-                            <span class="callout-title">Admin login is off</span>
-                            <span>Changing what is managed needs admin login. Set <code>MirbadLLM__AdminPassword</code> and restart MirbadLLM first.</span>
-                        </div>
-                    </div>
-                }
-
-                <div class="discovered-toolbar">
-                    <div class="field discovered-filter">
-                        <label class="field-label" for="discovered-filter">Filter</label>
-                        <input id="discovered-filter" type="search" class="form-control" placeholder="Name, unit or description"
-                               autocomplete="off" spellcheck="false" data-testid="discovered-filter" data-shortcut-filter
-                               aria-describedby="discovered-filter-count"
-                               value="@_filter" @oninput="e => _filter = e.Value?.ToString() ?? string.Empty" />
-                    </div>
-                    @if (!ScmNode)
-                    {
-                        <div class="field discovered-kind">
-                            <span class="field-label" id="@($"{_kindGroup}-label")">Kind</span>
-                            <div class="segmented" role="radiogroup" aria-labelledby="@($"{_kindGroup}-label")" data-testid="discovered-kind">
-                                @foreach (var option in KindOptions())
-                                {
-                                    <label class="segmented-option">
-                                        <input type="radio" name="@_kindGroup" value="@option.Id" checked="@(option.Id == _kindTab)"
-                                               data-testid="@($"discovered-kind-{option.Id}")" @onchange="() => OnKindSelected(option.Id)" />
-                                        <span>@option.Label</span>
-                                        <span class="num svc-kind-count" data-testid="@($"discovered-kind-{option.Id}-count")">@option.Count</span>
-                                    </label>
-                                }
-                            </div>
-                        </div>
-                    }
-                    <span class="filter-count num" id="discovered-filter-count" role="status" data-testid="discovered-filter-count">@DiscoveredCountText</span>
-                    <button type="button" class="btn btn-outline-secondary" data-testid="discovered-refresh" disabled="@_discovering"
-                            @onclick="() => LoadDiscoveryAsync(_cts?.Token ?? CancellationToken.None)">
-                        <Icon Name="refresh" Class="@(_discovering ? "icon--spin" : null)" /> Refresh
-                    </button>
-                </div>
-
-                @if (_discovery is null)
-                {
-                    <p class="muted loading-line" role="status" data-testid="discovered-loading">
-                        <Icon Name="refresh" Class="icon--spin" /> Listing every service and container…
-                    </p>
-                }
-                else
-                {
-                    @if (!_discovery.HostAgentAvailable && ScmNode)
-                    {
-                        <p class="muted" data-testid="discovered-scm-missing">
-                            The Windows Service Control Manager did not answer (see above), so no services are listed.
-                        </p>
-                    }
-                    else if (!_discovery.HostAgentAvailable)
-                    {
-                        <p class="muted" data-testid="discovered-agent-missing">
-                            @(LaunchdNode
-                                ? "launchd jobs need the host agent (see above), so none are listed."
-                                : "Systemd services need the host agent (see above); only containers are listed.")
-                        </p>
-                    }
-                    @foreach (string problem in _discovery.Errors)
-                    {
-                        <div class="svc-error" data-testid="discovered-problem"><Icon Name="warning" /> @problem</div>
-                    }
-
-                    string kindId = ScmNode ? "all" : _kindTab;
-                    var rows = Filtered(KindFromTabId(kindId)).ToList();
-                    var shown = Pager.Slice(rows, _discoveredPage, _discoveredSize);
-                    bool showKind = kindId == "all" && !ScmNode;
-                    <div class="discovered-group" data-testid="discovered-group-@kindId">
-                        @if (rows.Count == 0)
-                        {
-                            <p class="muted" data-testid="discovered-empty-@kindId">@(string.IsNullOrWhiteSpace(_filter) ? "None found." : "Nothing matches the filter.")</p>
-                        }
-                        else
-                        {
-                            <div class="panel panel--scroll-x">
-                                <table class="data-table data-table--stack data-table--stack-wide services-table discovered-table">
-                                    <caption class="visually-hidden">@KindOptionLabel(kindId) found on @SelectedNodeName</caption>
-                                    <thead>
-                                        <tr>
-                                            <th scope="col">Service</th>
-                                            @if (showKind)
-                                            {
-                                                <th scope="col">Kind</th>
-                                            }
-                                            <th scope="col">State</th>
-                                            <th scope="col">Memory</th>
-                                            <th scope="col">Autostart</th>
-                                            <th scope="col"><span class="visually-hidden">Actions</span></th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        @foreach (var d in shown)
-                                        {
-                                            string slug = KindSlug(d.Kind);
-                                            <tr class="@(d.Denied ? "is-denied" : null)" data-testid="discovered-row-@slug-@d.Name" data-kind="@slug"
-                                                data-denied="@(d.Denied ? "true" : "false")" data-managed="@(d.Managed ? "true" : "false")">
-                                                <td class="col-primary">
-                                                    <div class="svc-name">
-                                                        <span>@DiscoveredTitle(d)</span>
-                                                    </div>
-                                                    <code class="svc-unit">@d.Unit</code>
-                                                    @if (d.Denied)
-                                                    {
-                                                        <div class="svc-denied" data-testid="denied-@slug-@d.Name">
-                                                            <Icon Name="lock" />
-                                                            <span>System — not manageable<span class="svc-denied-why"> · matches <code>@d.DeniedBy</code></span></span>
-                                                        </div>
-                                                    }
-                                                </td>
-                                                @if (showKind)
-                                                {
-                                                    <td data-label="Kind"><span data-testid="discovered-kind-of-@slug-@d.Name">@KindName(d.Kind)</span></td>
-                                                }
-                                                <td data-label="State">
-                                                    <div class="svc-state">
-                                                        <span class="state state--@StateCss(d.State)">
-                                                            <Icon Name="@StateIcon(d.State)" />
-                                                            <span>@StateName(d.State)</span>
-                                                        </span>
-                                                        @if (!string.IsNullOrEmpty(d.StateDetail))
-                                                        {
-                                                            <span class="svc-state-detail">@d.StateDetail</span>
-                                                        }
-                                                    </div>
-                                                </td>
-                                                <td data-label="Memory">
-                                                    <dl class="svc-mem" data-testid="discovered-memory-@slug-@d.Name">
-                                                        <div><dt>RAM</dt><dd class="num">@FormatBytes(d.MemoryBytes)</dd></div>
-                                                        @if (d.Kind != HostServiceKind.Container)
-                                                        {
-                                                            <div><dt>GPU</dt><dd class="num">@FormatBytes(d.GpuMemoryBytes)</dd></div>
-                                                        }
-                                                    </dl>
-                                                </td>
-                                                <td data-label="Autostart"><span class="svc-state-detail">@(string.IsNullOrEmpty(d.AutostartDetail) ? UiFormat.Missing : d.AutostartDetail)</span></td>
-                                                <td class="col-actions">
-                                                    @if (d.Managed)
-                                                    {
-                                                        <span class="tag-managed" data-testid="managed-@slug-@d.Name"><Icon Name="check" /> Managed</span>
-                                                    }
-                                                    else if (!d.Denied)
-                                                    {
-                                                        <button type="button" class="btn btn-sm btn-outline-secondary" data-testid="add-@slug-@d.Name"
-                                                                aria-label="@($"Add {DiscoveredTitle(d)} to managed")" @onclick="() => AskAdd(d)">
-                                                            <Icon Name="plus" /> Add to managed
-                                                        </button>
-                                                    }
-                                                </td>
-                                            </tr>
-                                        }
-                                    </tbody>
-                                </table>
-                            </div>
-                        }
-                        <Pager Total="rows.Count" @bind-Page="_discoveredPage" @bind-Size="_discoveredSize" ResetKey="@($"{kindId}|{_filter.Trim()}")"
-                               QueryPrefix="discovered" Noun="services" TestId="discovered-pager" />
-                    </div>
-                }
-                </div>
-            </section>
-        }
-    </ChildContent>
-</Tabs>
+                </ChildContent>
+            </Tabs>
+        </div>
+    }
+    else
+    {
+        <div class="c-row c-row--wrap" data-testid="services-intro">
+            <span class="c-small">
+                Services on @_nodeId that MirbadLLM may start and stop. This is the node's part of
+                <a href="@ObjectLinks.NodeServices(_nodeId)" data-testid="services-page-link">Operate › Services</a>, which also finds new services to manage.
+            </span>
+            <ActionButton Small="true" Icon="plus" Href="@ObjectLinks.NodeDiscovered(_nodeId)" Class="c-push" TestId="services-find-more">Manage another service</ActionButton>
+        </div>
+        @ManagedCard()
+    }
 }
 
 <ConfirmDialog @bind-Open="_dialogOpen" Title="@DialogTitle" ConfirmLabel="@DialogConfirmLabel" Destructive="@DialogDestructive"
-               ConfirmDisabled="@(!TypedConfirmationOk)" OnConfirm="ConfirmAsync" OnCancel="ResetDialog" TestId="service-dialog">
+               ConfirmDisabled="@(!TypedConfirmationOk)" ConfirmDisabledReason="Off until the name is typed" Action="ConfirmAsync"
+               OnCancel="ResetDialog" TestId="service-dialog">
     @if (_target is not null)
     {
         <p data-testid="service-dialog-effect">@((MarkupString)EffectHtml)</p>
         @if (_pendingAutostart is null && _pendingAction == HostServiceAction.Stop && _target.Autostart == true)
         {
-            <p class="muted">Autostart is on, so it comes back after the next reboot unless you turn autostart off too.</p>
+            <Callout Tone="Tone.Busy" Title="Start at boot is on" TestId="service-dialog-autostart">It comes back after the next reboot unless you turn that off too.</Callout>
         }
         @if (NeedsTypedConfirmation)
         {
-            <div class="callout callout--failed" data-testid="service-dialog-risk">
-                <Icon Name="lock" />
-                <div class="callout-body">
-                    <span class="callout-title">@_target.DisplayName is protected</span>
-                    <span>@RiskText(_target)</span>
-                </div>
-            </div>
-            <div class="field confirm-field">
-                <label class="field-label" for="service-confirm-input">Type <code>@_target.Name</code> to confirm</label>
-                <input id="service-confirm-input" class="form-control" autocomplete="off" autocapitalize="off" spellcheck="false"
+            <Callout Icon="lock" Title="@($"{_target.DisplayName} is protected")" TestId="service-dialog-risk">@RiskText(_target)</Callout>
+            <div class="c-field">
+                <label for="service-confirm-input">Type <code>@_target.Name</code> to confirm</label>
+                <input id="service-confirm-input" class="c-input c-mono" autocomplete="off" autocapitalize="off" spellcheck="false"
                        data-testid="service-dialog-input" value="@_typed" @oninput="e => _typed = e.Value?.ToString() ?? string.Empty" />
             </div>
         }
@@ -616,98 +170,83 @@ else if (_loaded && !_snapshot.HostAgentAvailable)
 </ConfirmDialog>
 
 <ConfirmDialog @bind-Open="_bulkOpen" Title="@BulkTitle" ConfirmLabel="@BulkConfirmLabel" Destructive="@(_bulkAction != HostServiceAction.Start)"
-               ConfirmDisabled="@(_bulkTargets.Count == 0)" OnConfirm="ConfirmBulkAsync" TestId="bulk-dialog">
+               ConfirmDisabled="@(_bulkTargets.Count == 0)" ConfirmDisabledReason="Nothing to act on" Action="ConfirmBulkAsync" TestId="bulk-dialog">
     <p data-testid="bulk-dialog-effect">@((MarkupString)BulkEffectHtml)</p>
-    <ul class="bulk-list" data-testid="bulk-dialog-list">
-        @foreach (var target in _bulkTargets)
-        {
-            <li>
-                <span>@target.DisplayName</span>
-                <span class="num muted">@(_bulkAction == HostServiceAction.Start ? StateName(target.State) : FormatBytes(target.TotalMemoryBytes))</span>
-            </li>
-        }
-    </ul>
+    <table class="c-tbl" data-testid="bulk-dialog-list">
+        <thead><tr><th scope="col">Service</th><th scope="col" class="c-r">@(_bulkAction == HostServiceAction.Start ? "State" : "Holds now")</th></tr></thead>
+        <tbody>
+            @foreach (var target in _bulkTargets)
+            {
+                <tr><td>@target.DisplayName</td><td class="c-r">@(_bulkAction == HostServiceAction.Start ? StateName(target.State) : FormatBytes(target.TotalMemoryBytes))</td></tr>
+            }
+        </tbody>
+    </table>
     @if (_bulkSkipped.Count > 0)
     {
-        <p class="muted" data-testid="bulk-dialog-skipped">
+        <p class="c-small" data-testid="bulk-dialog-skipped">
             Left out, already @(_bulkAction == HostServiceAction.Start ? "running" : "stopped"): @string.Join(", ", _bulkSkipped.Select(x => x.DisplayName)).
         </p>
     }
     @if (_bulkAction == HostServiceAction.Stop && _bulkTargets.Count(x => x.Autostart == true) is > 0 and var autostarting)
     {
-        <p class="muted">Autostart is on for <span class="num">@autostarting</span> of them, so they come back after the next reboot unless you turn it off.</p>
+        <p class="c-small">Start at boot is on for <span class="c-num">@autostarting</span> of them, so they come back after the next reboot unless you turn it off.</p>
     }
 </ConfirmDialog>
 
 <ConfirmDialog @bind-Open="_wlOpen" Title="@WhitelistTitle" ConfirmLabel="@WhitelistConfirmLabel" Destructive="@(_wlMode == WhitelistMode.Unprotect)"
-               ConfirmDisabled="@(!WhitelistReady)" CloseOnConfirm="false" OnConfirm="ConfirmWhitelistAsync" OnCancel="ResetWhitelist"
+               ConfirmDisabled="@(!WhitelistReady)" ConfirmDisabledReason="@WhitelistOffReason" Action="ConfirmWhitelistAsync" OnCancel="ResetWhitelist"
                TestId="whitelist-dialog">
     @if (_wlMode == WhitelistMode.Add && _wlAdd is not null)
     {
         <p data-testid="whitelist-dialog-effect">
-            Anyone signed in here can then start, stop and restart <strong>@DiscoveredTitle(_wlAdd)</strong>
-            @(_wlAdd.Kind == HostServiceKind.Container ? "and change its restart policy" : "and turn its autostart on or off").
-            <span class="wl-unit">@KindName(_wlAdd.Kind): <code>@_wlAdd.Unit</code></span>
+            Anyone signed in here can then start, stop and restart <strong>@DiscoveredTitle(_wlAdd)</strong> on @SelectedNodeName
+            @(_wlAdd.Kind == HostServiceKind.Container ? "and change its restart policy" : "and turn its start at boot on or off").
+            <span class="c-small">@KindName(_wlAdd.Kind): <code>@_wlAdd.Unit</code></span>
         </p>
         @if (ScmNode)
         {
-            <p class="muted" data-testid="whitelist-scm-rights">
+            <Callout Tone="Tone.Idle" Icon="terminal" Title="On Windows the agent must allow it too" TestId="whitelist-scm-rights">
                 The agent runs without administrator rights, so Windows lets it control a service only once the installer has granted
                 it that one service. Run this on @SelectedNodeName in Windows PowerShell as administrator, from the agent's folder:
                 <code>.\install-agent.ps1 -AllowService @AllowServiceArgument(_wlAdd.Unit)</code>
-            </p>
+            </Callout>
         }
-        <div class="field">
-            <label class="field-label" for="wl-display-name">Display name</label>
-            <input id="wl-display-name" class="form-control" autocomplete="off" data-testid="whitelist-display-name"
+        <div class="c-field">
+            <label for="wl-display-name">Display name</label>
+            <input id="wl-display-name" class="c-input" autocomplete="off" data-testid="whitelist-display-name"
                    value="@_wlDisplayName" @oninput="e => _wlDisplayName = e.Value?.ToString() ?? string.Empty" />
         </div>
-        <div class="form-check form-switch switch-row wl-protected">
-            <input id="wl-protected" class="form-check-input" aria-describedby="wl-protected-hint" type="checkbox" role="switch" data-testid="whitelist-protected"
-                   checked="@_wlProtected" @onchange="e => _wlProtected = e.Value is true" />
-            <label class="form-check-label" for="wl-protected">Protected</label>
-            <div id="wl-protected-hint" class="field-hint">Stop, restart and turning autostart off then need its name typed first.</div>
-        </div>
+        <label class="c-switch">
+            <input type="checkbox" role="switch" data-testid="whitelist-protected" checked="@_wlProtected" @onchange="e => _wlProtected = e.Value is true" />
+            <i></i><span>Protected <span class="c-small">· Stop, Restart and turning start at boot off then need its name typed first.</span></span>
+        </label>
     }
     else if (_wlMode == WhitelistMode.Unprotect && _wlTarget is not null)
     {
         <p data-testid="whitelist-dialog-effect">
-            <strong>@_wlTarget.DisplayName</strong> can then be stopped, restarted and lose its autostart without typing its name.
+            <strong>@_wlTarget.DisplayName</strong> can then be stopped, restarted and lose its start at boot without typing its name, and group
+            actions include it.
         </p>
-        <div class="callout callout--failed">
-            <Icon Name="lock" />
-            <div class="callout-body"><span>@RiskText(_wlTarget)</span></div>
-        </div>
+        <Callout Icon="lock" Title="@($"{_wlTarget.DisplayName} is protected")">@RiskText(_wlTarget)</Callout>
     }
     else if (_wlMode == WhitelistMode.Remove && _wlTarget is not null)
     {
         <p data-testid="whitelist-dialog-effect">
-            <strong>@_wlTarget.DisplayName</strong> keeps running as it is. It just can't be started, stopped or restarted from this page
-            until you add it again from Discovered.
+            <strong>@_wlTarget.DisplayName</strong> keeps running as it is. It can no longer be started, stopped or restarted from MirbadLLM
+            until you add it again from Discovered on the Services page.
         </p>
     }
 
     @if (!_loginEnabled)
     {
-        <div class="callout callout--busy" role="status" data-testid="whitelist-dialog-login-disabled">
-            <Icon Name="lock" />
-            <div class="callout-body"><span>@HostServiceManagerLoginMessage</span></div>
-        </div>
+        <Callout Tone="Tone.Busy" Icon="lock" Title="Admin login is off on this master" TestId="whitelist-dialog-login-disabled">@HostServiceManagerLoginMessage</Callout>
     }
     else if (NeedsReauth)
     {
-        <div class="field confirm-field">
-            <label class="field-label" for="wl-confirm">Type <code>@WhitelistName</code> to confirm</label>
-            <input id="wl-confirm" class="form-control" autocomplete="off" autocapitalize="off" spellcheck="false"
+        <div class="c-field">
+            <label for="wl-confirm">Type <code>@WhitelistName</code> to confirm</label>
+            <input id="wl-confirm" class="c-input c-mono" autocomplete="off" autocapitalize="off" spellcheck="false"
                    data-testid="whitelist-confirm" value="@_wlTyped" @oninput="e => _wlTyped = e.Value?.ToString() ?? string.Empty" />
-        </div>
-    }
-
-    @if (_wlError is not null)
-    {
-        <div class="callout callout--failed" role="alert" data-testid="whitelist-dialog-error">
-            <Icon Name="state-failed" />
-            <div class="callout-body">@_wlError</div>
         </div>
     }
 </ConfirmDialog>
@@ -726,11 +265,10 @@ else if (_loaded && !_snapshot.HostAgentAvailable)
     private HostServicesSnapshot _snapshot = new([], true, null);
     private bool _loaded;
     private MemorySnapshot _memory = new(0, 0);
-    private double _modelsGiB;
     private double _reserveGiB = 8;
     private DateTimeOffset _now = DateTimeOffset.UtcNow;
     private string? _error;
-    private string? _notice;
+    private Outcome? _outcome;
     private readonly HashSet<string> _busy = new(StringComparer.Ordinal);
 
     private bool _dialogOpen;
@@ -741,12 +279,11 @@ else if (_loaded && !_snapshot.HostAgentAvailable)
 
     private string _topTab = "managed";
     private string _kindTab = "all";
-    private static int _nextKindGroup;
-    private readonly string _kindGroup = $"discovered-kind-{Interlocked.Increment(ref _nextKindGroup)}";
     private string? _shownNodeId;
     private bool _nodeChosen;
     private bool _discovering;
     private HostServicesDiscovery? _discovery;
+    private DateTimeOffset? _discoveredAt;
     private string _filter = "";
     private int _discoveredPage = 1;
     private int? _discoveredSize;
@@ -761,7 +298,6 @@ else if (_loaded && !_snapshot.HostAgentAvailable)
     private string _wlDisplayName = "";
     private bool _wlProtected;
     private string _wlTyped = "";
-    private string? _wlError;
 
     private string _managedFilter = "";
     private int _managedPage = 1;
@@ -847,21 +383,16 @@ else if (_loaded && !_snapshot.HostAgentAvailable)
     [Parameter]
     public string? NodeId { get; set; }
 
-    /// <summary>Shows the node selector (several nodes) and the freshness stamp above the services.</summary>
+    /// <summary>
+    /// The Services page: its head (node choice, stamp), the five figures and the Managed / Discovered switch. Without it
+    /// (a node's Services tab) only the Managed table of <see cref="NodeId"/> and a link to the Services page are drawn.
+    /// </summary>
     [Parameter]
     public bool ShowNodeSelector { get; set; }
 
-    /// <summary>Draws the node's headroom bar above the services (the /services page); Node detail has it on Overview.</summary>
-    [Parameter]
-    public bool ShowHeadroom { get; set; } = true;
-
-    /// <summary>The query key that keeps Managed / Discovered (Node detail already uses <c>tab</c> for its own tabs).</summary>
+    /// <summary>The query key that keeps Managed / Discovered on the Services page.</summary>
     [Parameter]
     public string TabQueryKey { get; set; } = "tab";
-
-    /// <summary>Line on the /services page; Segmented inside a Node detail tab, so the two levels read apart.</summary>
-    [Parameter]
-    public TabsVariant TabsVariant { get; set; } = TabsVariant.Line;
 
     [Parameter]
     public string TestId { get; set; } = "node-services";
@@ -907,7 +438,7 @@ else if (_loaded && !_snapshot.HostAgentAvailable)
 
         if (caps is not null && string.Equals(caps.Os.Family?.Trim(), "macos", StringComparison.OrdinalIgnoreCase))
         {
-            return $"{nodeName} has no host agent yet, so its launchd jobs (Ollama, LM Studio, ComfyUI) can't be listed or controlled here. " +
+            return $"{nodeName} has no host agent yet, so its launchd jobs can't be listed or controlled here. " +
                 "Install it on that Mac from the agent's bundle folder with: sudo bash install-agent.sh install-hostd. Its models are still " +
                 "managed from the Models page.";
         }
@@ -919,10 +450,17 @@ else if (_loaded && !_snapshot.HostAgentAvailable)
     private IEnumerable<Nodes.NodeRow> SupportingNodes() =>
         _nodeRows.Where(r => _nodes.Any(o => o.Id == r.Id) && SupportsServices(r.Capabilities));
 
-    private static string NodeServicesHref(string nodeId) => $"{ObjectLinks.Node(nodeId)}?tab=services";
+    /// <summary>"demo-edge · Degraded": the node's name, and its state when it is not Online.</summary>
+    private static string OptionText(NodeSelector.Option node) =>
+        NodeSelector.StateSuffix(node) is { } state ? $"{node.Name} · {state}" : node.Name;
 
-    private async Task SwitchNodeAsync(string nodeId)
+    private async Task SwitchNodeAsync(string? nodeId)
     {
+        if (string.IsNullOrEmpty(nodeId) || nodeId == _nodeId || _nodes.All(n => n.Id != nodeId))
+        {
+            return;
+        }
+
         await OnNodeSelectedAsync(nodeId);
         UrlQuery.For(Nav).Replace(NodeSelector.DefaultQueryKey, nodeId);
     }
@@ -937,73 +475,546 @@ else if (_loaded && !_snapshot.HostAgentAvailable)
     }
 
     private static string HostServiceManagerLoginMessage =>
-        "Changing what is managed needs admin login. Set MirbadLLM__AdminPassword and restart MirbadLLM first.";
+        "Adding a service to Managed, Protect, Unprotect and Stop managing need a signed-in admin. Set MirbadLLM__AdminPassword and restart MirbadLLM first.";
 
-    private bool NeedsTypedConfirmation =>
-        _target is { Protected: true } && (_pendingAutostart == false || (_pendingAutostart is null && _pendingAction != HostServiceAction.Start));
+    private string ViewIntro => _topTab == "managed"
+        ? $"Services MirbadLLM may start and stop on {SelectedNodeName}, to free memory for models."
+        : ScmNode
+            ? $"Every Windows service the agent on {SelectedNodeName} can see, biggest memory users first. Add one to Managed to control it from here."
+            : LaunchdNode
+                ? $"Every LaunchDaemon (system) and LaunchAgent (user) on {SelectedNodeName} with a plist in the standard folders. Add one to Managed to control it from here; Stop unloads the job, so launchd does not bring it straight back."
+                : $"Every service and container found on {SelectedNodeName}, biggest memory users first. Add one to Managed to control it from here.";
 
-    private bool TypedConfirmationOk => !NeedsTypedConfirmation || string.Equals(_typed.Trim(), _target?.Name, StringComparison.Ordinal);
+    // ---- The page's figures (changes.md 6.32): what the managed services hold, and what was found besides them ----
 
-    private string DialogTitle => _target is null ? "" : _pendingAutostart is not null
-        ? $"Turn off autostart for {_target.DisplayName}?"
-        : $"{VerbTitle(_pendingAction)} {_target.DisplayName}?";
-
-    private string DialogConfirmLabel => _target is null ? "Confirm" : _pendingAutostart is not null
-        ? "Turn off autostart"
-        : $"{VerbTitle(_pendingAction)} {_target.DisplayName}";
-
-    private bool DialogDestructive => _pendingAutostart is not null || _pendingAction != HostServiceAction.Start;
-
-    private bool NeedsReauth => _wlMode is WhitelistMode.Add or WhitelistMode.Unprotect;
-
-    private string WhitelistName => _wlMode == WhitelistMode.Add ? _wlAdd?.Name ?? "" : _wlTarget?.Name ?? "";
-
-    private bool WhitelistReady => _loginEnabled
-        && (!NeedsReauth || (string.Equals(_wlTyped.Trim(), WhitelistName, StringComparison.Ordinal)));
-
-    private string WhitelistTitle => _wlMode switch
+    private RenderFragment Figures() => __builder =>
     {
-        WhitelistMode.Add => $"Manage {(_wlAdd is null ? "" : DiscoveredTitle(_wlAdd))}?",
-        WhitelistMode.Unprotect => $"Unprotect {_wlTarget?.DisplayName}?",
-        _ => $"Stop managing {_wlTarget?.DisplayName}?",
+        var services = _snapshot.Services;
+        int running = services.Count(IsUp);
+        var failed = services.Where(s => s.State == HostServiceState.Failed).ToList();
+        int protectedCount = services.Count(s => s.Protected);
+        var ram = services.Where(s => s.MemoryBytes is not null).ToList();
+        var gpu = services.Where(s => s.GpuMemoryBytes is > 0).ToList();
+        var top = gpu.MaxBy(s => s.GpuMemoryBytes);
+        <Kpis Label="@($"Services and memory on {SelectedNodeName}")" TestId="services-figures">
+            <StatTile Label="Managed" Value="@UiFormat.Whole(services.Count)" TestId="services-figure-managed"
+                      Detail="@JoinParts($"{running} running", failed.Count > 0 ? $"{failed.Count} failed" : null, protectedCount > 0 ? $"{protectedCount} protected" : null)" />
+            <StatTile Label="Need you" Value="@UiFormat.Whole(failed.Count)" Tone="@(failed.Count > 0 ? Tone.Failed : Tone.Idle)" TestId="services-figure-need"
+                      Detail="@(failed.Count == 0 ? "no managed service has failed" : failed.Count == 1 ? $"{failed[0].DisplayName} failed" : $"{failed[0].DisplayName} and {failed.Count - 1} more failed")" />
+            <StatTile Label="RAM they hold" Value="@(ram.Count == 0 ? null : UiFormat.Decimal1(ram.Sum(s => s.MemoryBytes!.Value) / GiB))" Unit="GiB" TestId="services-figure-ram"
+                      Detail="@(_memory.TotalGiB > 0 ? $"of {UiFormat.Decimal1(_memory.TotalGiB)} · {UiFormat.Decimal1(_memory.AvailableGiB)} free · {UiFormat.Decimal1(_reserveGiB)} reserve" : "host memory not reported")" />
+            <StatTile Label="GPU memory they hold" Value="@(services.Any(s => s.GpuMemoryBytes is not null) ? UiFormat.Decimal1(gpu.Sum(s => s.GpuMemoryBytes!.Value) / GiB) : null)" Unit="GiB"
+                      TestId="services-figure-gpu" Detail="@(top is null ? "none measured" : $"most in {top.DisplayName}")" />
+            <StatTile Label="Found, not managed" Value="@(_discovery is null ? null : UiFormat.Whole(Addable().Count()))" TestId="services-figure-found"
+                      Detail="@FoundDetail" />
+        </Kpis>
     };
 
-    private string WhitelistConfirmLabel => _wlMode switch
-    {
-        WhitelistMode.Add => "Add to managed",
-        WhitelistMode.Unprotect => "Unprotect",
-        _ => "Stop managing",
-    };
+    private const double GiB = 1024d * 1024 * 1024;
 
-    private string EffectHtml
+    private static string JoinParts(params string?[] parts) => string.Join(" · ", parts.Where(p => p is not null));
+
+    /// <summary>Found services that could be added to Managed: not managed yet, and not a system service.</summary>
+    private IEnumerable<DiscoveredService> Addable() => (_discovery?.Services ?? []).Where(d => !d.Managed && !d.Denied);
+
+    private string FoundDetail
     {
         get
         {
-            if (_target is null)
+            if (_discovery is null)
             {
-                return "";
+                return _discovering ? "listing…" : "not listed yet";
             }
 
-            string name = Encode(_target.DisplayName);
-            if (_pendingAutostart is not null)
-            {
-                return $"{name} keeps running now, but it will not start after the next reboot until autostart is turned back on.";
-            }
-
-            string? amount = _target.TotalMemoryBytes is long total ? Encode(FormatBytes(total)) : null;
-            string parts = MemoryParts(_target);
-            return _pendingAction switch
-            {
-                HostServiceAction.Stop => amount is null
-                    ? $"Stopping {name} frees memory, but MirbadLLM has no reading of how much it uses, so the amount is unknown."
-                    : $"Stopping {name} frees about <strong class=\"num\">{amount}</strong>{parts}.",
-                HostServiceAction.Restart => amount is null
-                    ? $"Restarting {name} stops it and starts it again. It is unavailable for a moment while it starts."
-                    : $"Restarting {name} briefly frees about <strong class=\"num\">{amount}</strong>{parts}; it takes memory back as it starts and loads again.",
-                _ => $"Starting {name} takes memory from the <strong class=\"num\">{Encode(FormatGiB(_memory.AvailableGiB))}</strong> free now. How much depends on what it loads.",
-            };
+            var biggest = Addable().Where(d => d.TotalMemoryBytes is > 0).MaxBy(d => d.TotalMemoryBytes);
+            return biggest is null
+                ? $"{_discovery.Services.Count} found in all"
+                : $"{biggest.Name} holds {FormatBytes(biggest.TotalMemoryBytes)}";
         }
     }
+
+    // ---- The Managed table, the same on the page and on the node's tab -------------------------------------------
+
+    private RenderFragment ManagedCard() => __builder =>
+    {
+        <GridRow Fill="true">
+            @if (!_loaded)
+            {
+                <Card Span="12" Label="@($"Managed services on {SelectedNodeName}")" Busy="true" TestId="services-managed">
+                    <Region Status="RegionStatus.Loading" LoadingLabel="Reading services…" LoadingLines="4" TestId="services-loading" />
+                </Card>
+            }
+            else if (_snapshot.Services.Count == 0)
+            {
+                <Card Span="12" Label="@($"No managed services on {SelectedNodeName}")" TestId="services-managed">
+                    <EmptyState Title="@($"No services to manage on {SelectedNodeName} yet")" Icon="server" TestId="services-empty">
+                        <ChildContent>@EmptyText()</ChildContent>
+                        <Actions>
+                            @if (ShowNodeSelector)
+                            {
+                                <ActionButton Kind="ButtonKind.Primary" Icon="search" OnClick="() => ShowViewAsync(DiscoveredTab, writeQuery: true)" TestId="services-empty-discovered">Open Discovered</ActionButton>
+                            }
+                            else
+                            {
+                                <ActionButton Kind="ButtonKind.Primary" Icon="search" Href="@ObjectLinks.NodeDiscovered(_nodeId)" TestId="services-empty-discovered">Find services on @_nodeId</ActionButton>
+                            }
+                        </Actions>
+                    </EmptyState>
+                </Card>
+            }
+            else
+            {
+                var managedRows = ManagedFiltered().ToList();
+                var managedPage = Pager.Slice(managedRows, _managedPage, _managedSize);
+                var eligible = managedPage.Where(x => !x.Protected).ToList();
+                <Card Span="12" Label="@($"Managed services on {SelectedNodeName}")" Table="true" TestId="services-managed"
+                      Tools="@ManagedTools(managedRows.Count)" Footer="@ManagedFooter(managedRows.Count)">
+                    @if (managedRows.Count == 0)
+                    {
+                        <EmptyState NoMatch="true" Title="Nothing matches the filter" TestId="managed-no-match">
+                            <Actions><ActionButton Small="true" OnClick="() => _managedFilter = string.Empty" TestId="managed-no-match-clear">Clear the filter</ActionButton></Actions>
+                        </EmptyState>
+                    }
+                    else
+                    {
+                        <table class="c-tbl" data-testid="services-table">
+                            <caption class="c-sr">Managed services on @SelectedNodeName</caption>
+                            <thead>
+                                <tr>
+                                    <th scope="col" class="c-min">
+                                        <input type="checkbox" data-testid="select-all"
+                                               aria-label="Tick every service on this page that group actions can control"
+                                               checked="@(eligible.Count > 0 && eligible.All(x => _selected.Contains(x.Name)))"
+                                               disabled="@(eligible.Count == 0)" @onchange="e => SelectAll(eligible, e.Value is true)" />
+                                    </th>
+                                    <th scope="col">Service</th>
+                                    <th scope="col" class="c-p2">Kind · unit</th>
+                                    <th scope="col">State</th>
+                                    <th scope="col" class="c-r c-p2">RAM <small>GiB</small></th>
+                                    <th scope="col" class="c-r c-p2">GPU <small>GiB</small></th>
+                                    <th scope="col" class="c-r c-p2">Uptime</th>
+                                    <th scope="col" class="c-p2">Start at boot</th>
+                                    <th scope="col" class="c-r">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var s in managedPage)
+                                {
+                                    @ManagedRow(s)
+                                }
+                            </tbody>
+                        </table>
+                    }
+                </Card>
+            }
+        </GridRow>
+    };
+
+    private RenderFragment ManagedRow(HostServiceStatus s) => __builder =>
+    {
+        bool picked = _selected.Contains(s.Name);
+        <tr @key="s.Name" class="@(s.State == HostServiceState.Failed ? "c-bad" : picked ? "c-sel" : null)" data-testid="@($"service-row-{s.Name}")"
+            data-kind="@KindSlug(s.Kind)" data-state="@StateSlug(s.State)">
+            <td class="c-min">
+                <input type="checkbox" data-testid="@($"select-{s.Name}")"
+                       aria-label="@(s.Protected ? $"{s.DisplayName} is protected and cannot be ticked" : $"Tick {s.DisplayName}")" checked="@picked" disabled="@s.Protected"
+                       aria-describedby="@(s.Protected ? ProtectedNoteId : null)" @onchange="e => ToggleSelected(s, e.Value is true)" />
+            </td>
+            <td class="c-wrap">
+                <span class="c-name">@s.DisplayName</span>
+                @if (s.Protected)
+                {
+                    <span class="c-tag" data-testid="@($"protected-{s.Name}")"><Icon Name="lock" /> Protected</span>
+                }
+                @if (!string.IsNullOrEmpty(s.Description))
+                {
+                    <span class="c-sub">@s.Description</span>
+                }
+                @if (s.Error is not null)
+                {
+                    <span class="c-sub" data-testid="@($"service-error-{s.Name}")"><Icon Name="warning" /> @s.Error</span>
+                }
+            </td>
+            <td class="c-p2">
+                <span data-testid="@($"kind-{s.Name}")">@KindName(s.Kind)</span>
+                <span class="c-sub c-mono">@s.Unit</span>
+            </td>
+            <td>
+                <StateBadge Text="@StateName(s.State)" Tone="@StateTone(s.State)" Icon="@StateIcon(s.State)" TestId="@($"state-{s.Name}")" />
+                @if (!string.IsNullOrEmpty(s.StateDetail))
+                {
+                    <span class="c-sub">@s.StateDetail</span>
+                }
+            </td>
+            <td class="c-r c-p2" data-testid="@($"ram-{s.Name}")">@GiBCell(s.MemoryBytes)</td>
+            <td class="c-r c-p2" data-testid="@($"gpu-{s.Name}")">@GiBCell(s.GpuMemoryBytes)</td>
+            <td class="c-r c-p2" data-testid="@($"uptime-{s.Name}")">@(s.Since is null ? UiFormat.Missing : Uptime(s.Since.Value, _now))</td>
+            <td class="c-p2">
+                @if (s.Autostart is null)
+                {
+                    <span class="c-small" data-testid="@($"autostart-{s.Name}")">@AutostartText(s)</span>
+                }
+                else
+                {
+                    <button type="button" class="c-switch" role="switch" aria-checked="@(s.Autostart == true ? "true" : "false")"
+                            aria-label="@($"Start {s.DisplayName} at boot")" data-testid="@($"autostart-{s.Name}")" @onclick="() => ToggleAutostartAsync(s)">
+                        <i></i><span class="c-small">@AutostartText(s)</span>
+                    </button>
+                }
+            </td>
+            <td class="c-act">
+                <div class="c-btns">
+                    @if (IsUp(s))
+                    {
+                        <ActionButton Small="true" Icon="restart" Label="@($"Restart {s.DisplayName}…")" aria-haspopup="dialog" TestId="@($"restart-{s.Name}")"
+                                      OnClick="() => Ask(s, HostServiceAction.Restart)">Restart…</ActionButton>
+                        <ActionButton Small="true" Icon="stop" Label="@($"Stop {s.DisplayName}…")" aria-haspopup="dialog" TestId="@($"stop-{s.Name}")"
+                                      OnClick="() => Ask(s, HostServiceAction.Stop)">Stop…</ActionButton>
+                    }
+                    else
+                    {
+                        <ActionButton Small="true" Icon="play" Label="@($"Start {s.DisplayName}…")" aria-haspopup="dialog" TestId="@($"start-{s.Name}")"
+                                      OnClick="() => Ask(s, HostServiceAction.Start)">Start…</ActionButton>
+                    }
+                    <RowMenu Id="@($"svc-{s.Name}")" Label="@($"More actions for {s.DisplayName}")" TestId="@($"more-{s.Name}")">
+                        @if (s.Protected)
+                        {
+                            <button type="button" role="menuitem" tabindex="-1" aria-haspopup="dialog" data-testid="@($"unprotect-{s.Name}")" @onclick="() => AskUnprotect(s)">
+                                <Icon Name="lock" /> Unprotect…
+                            </button>
+                        }
+                        else if (_loginEnabled)
+                        {
+                            <button type="button" role="menuitem" tabindex="-1" data-testid="@($"protect-{s.Name}")" @onclick="() => ProtectAsync(s)">
+                                <Icon Name="lock" /> Protect
+                            </button>
+                        }
+                        else
+                        {
+                            <span class="c-off" data-testid="@($"protect-{s.Name}")" data-off="true"><Icon Name="lock" />Protect: needs admin login</span>
+                        }
+                        <button type="button" role="menuitem" tabindex="-1" aria-haspopup="dialog" data-testid="@($"remove-{s.Name}")" @onclick="() => AskRemove(s)">
+                            <Icon Name="close" /> Stop managing…
+                        </button>
+                    </RowMenu>
+                </div>
+            </td>
+        </tr>
+    };
+
+    private string ProtectedNoteId => $"{TestId}-protected-note";
+
+    private RenderFragment ManagedTools(int shown) => __builder =>
+    {
+        var services = _snapshot.Services;
+        <input type="search" class="c-input" placeholder="Find: name, unit or description" aria-label="Find managed services"
+               autocomplete="off" spellcheck="false" data-testid="managed-filter" data-shortcut-filter aria-describedby="@($"{TestId}-managed-count")"
+               value="@_managedFilter" @oninput="e => _managedFilter = e.Value?.ToString() ?? string.Empty" />
+        <span class="c-small" id="@($"{TestId}-managed-count")" role="status" data-testid="managed-filter-count">@ManagedCountText(shown)</span>
+        <span class="c-small" data-testid="services-summary">
+            <b>@services.Count(IsUp) running</b> · @MemoryInUse(services)
+        </span>
+        <div class="c-right" role="group" aria-label="Actions on the ticked services" data-testid="bulk-bar">
+            @if (_selected.Count == 0)
+            {
+                <span data-testid="bulk-count">Tick services to restart, stop or start them together</span>
+            }
+            else
+            {
+                <span data-testid="bulk-count"><b><span class="c-num">@_selected.Count</span> ticked</b></span>
+                @BulkButton(HostServiceAction.Restart, "restart")
+                @BulkButton(HostServiceAction.Stop, "stop")
+                @BulkButton(HostServiceAction.Start, "play")
+                <ActionButton Small="true" Kind="ButtonKind.Ghost" OnClick="() => _selected.Clear()" TestId="bulk-clear">Untick all</ActionButton>
+            }
+        </div>
+    };
+
+    private RenderFragment BulkButton(HostServiceAction action, string icon) => __builder =>
+    {
+        int count = BulkTargets(action).Count;
+        string verb = VerbTitle(action);
+        string? off = _bulkRunning ? "Working…" : count > 0 ? null : action == HostServiceAction.Start
+            ? $"{verb}: every ticked one runs"
+            : $"{verb}: none of the ticked runs";
+        <ActionButton Small="true" Icon="@icon" DisabledReason="@off" aria-haspopup="@(off is null ? "dialog" : null)" TestId="@($"bulk-{verb.ToLowerInvariant()}")"
+                      OnClick="() => AskBulk(action)">@(count > 0 ? $"{verb} {count}…" : $"{verb}…")</ActionButton>
+    };
+
+    private RenderFragment ManagedFooter(int shown) => __builder =>
+    {
+        <span id="@ProtectedNoteId" data-testid="bulk-protected-note">
+            @if (_snapshot.Services.Any(x => x.Protected))
+            {
+                <text>Protected services are left out of group actions: stop or restart them on their own row, which asks for the name. </text>
+            }
+            A dash: not measured.
+        </span>
+        <Pager Total="shown" @bind-Page="_managedPage" @bind-Size="_managedSize" ResetKey="@_managedFilter.Trim()"
+               QueryPrefix="managed" Noun="services" AriaLabel="Managed services pages" TestId="managed-pager" />
+    };
+
+    private static string MemoryInUse(IReadOnlyList<HostServiceStatus> services)
+    {
+        long ram = services.Sum(s => s.MemoryBytes ?? 0);
+        long gpu = services.Sum(s => s.GpuMemoryBytes ?? 0);
+        return gpu > 0
+            ? $"{FormatBytes(ram)} RAM and {FormatBytes(gpu)} GPU memory in use"
+            : $"{FormatBytes(ram)} RAM in use";
+    }
+
+    private RenderFragment EmptyText() => __builder =>
+    {
+        @if (LaunchdNode)
+        {
+            <span data-testid="services-empty-launchd">
+                MirbadLLM starts and stops only the jobs you add. Add the LaunchDaemons and LaunchAgents you want to control from Discovered.
+                The first list comes from the host agent's <code>/Library/Application Support/mirbadllm-hostd/hostd.json</code>; models are managed on
+                the Models page.
+            </span>
+        }
+        else if (ScmNode)
+        {
+            <span data-testid="services-empty-scm">
+                On Windows the list starts empty: add the Windows services you want to control from Discovered. Models are managed on the
+                Models page; MirbadLLM's own agent can never be managed here.
+            </span>
+        }
+        else
+        {
+            <span>
+                MirbadLLM starts and stops only the services and containers you add from Discovered. The first list comes from the host
+                agent's <code>/etc/mirbadllm/hostd.json</code>; MirbadLLM itself and model containers are managed on the Models page.
+            </span>
+        }
+    };
+
+    // ---- Why services can't be listed on this node right now ------------------------------------------------------
+
+    private RenderFragment AgentCallout() => __builder =>
+    {
+        @if (_loaded && !_snapshot.HostAgentAvailable && ScmNode)
+        {
+            <Callout Tone="Tone.Busy" Title="Windows services cannot be read right now" TestId="scm-unavailable">
+                <ChildContent>
+                    The agent on @SelectedNodeName could not read the Windows Service Control Manager, so its services cannot be listed or controlled
+                    until it answers again.@(_snapshot.HostAgentError is null ? null : $" Detail from the agent: {_snapshot.HostAgentError}")
+                </ChildContent>
+                <Actions><ActionButton Small="true" Icon="refresh" OnClick="ReadAgainAsync" TestId="scm-read-again">Read again</ActionButton></Actions>
+            </Callout>
+        }
+        else if (_loaded && !_snapshot.HostAgentAvailable && LaunchdNode)
+        {
+            <Callout Tone="Tone.Busy" Title="@($"Host agent not installed on {SelectedNodeName}")" TestId="host-agent-missing-mac">
+                <ChildContent>
+                    The launchd jobs on @SelectedNodeName are controlled through <code>mirbadllm-hostd</code>, a small root LaunchDaemon that listens
+                    only on <code>/var/run/mirbadllm-hostd/hostd.sock</code> and touches only the jobs you add to Managed. Install it on
+                    @SelectedNodeName from the agent's bundle folder:
+                    <pre class="c-log" data-testid="host-agent-install-mac">sudo bash install-agent.sh install-hostd</pre>
+                    @if (_snapshot.HostAgentError is not null)
+                    {
+                        <span>Detail from the agent: @_snapshot.HostAgentError</span>
+                    }
+                </ChildContent>
+                <Actions><ActionButton Small="true" Icon="refresh" OnClick="ReadAgainAsync" TestId="host-agent-read-again">Read again</ActionButton></Actions>
+            </Callout>
+        }
+        else if (_loaded && !_snapshot.HostAgentAvailable)
+        {
+            <Callout Tone="Tone.Busy" Title="@($"Host agent not installed on {SelectedNodeName}")" TestId="host-agent-missing">
+                <ChildContent>
+                    System services on @SelectedNodeName are controlled through <code>mirbadllm-hostd</code>, a small root service that listens only
+                    on <code>/run/mirbadllm-hostd/hostd.sock</code> and touches only the services you add to Managed. Install it on
+                    @SelectedNodeName from the repo checkout:
+                    <pre class="c-log" data-testid="host-agent-install">sudo bash deploy/hostd/install-hostd.sh</pre>
+                    Containers work without it.@(_snapshot.HostAgentError is null ? null : $" Detail from the agent: {_snapshot.HostAgentError}")
+                </ChildContent>
+                <Actions><ActionButton Small="true" Icon="refresh" OnClick="ReadAgainAsync" TestId="host-agent-read-again">Read again</ActionButton></Actions>
+            </Callout>
+        }
+    };
+
+    // ---- Discovered (the Services page only) ----------------------------------------------------------------------
+
+    private RenderFragment DiscoveredCard() => __builder =>
+    {
+        @if (!_loginEnabled)
+        {
+            <Callout Tone="Tone.Busy" Icon="lock" Title="Admin login is off on this master" TestId="whitelist-login-disabled">
+                <ChildContent>
+                    Start, Stop, Restart and Start at boot work as usual. Adding a service to Managed, Protect, Unprotect and Stop managing need a
+                    signed-in admin: set <code>MirbadLLM__AdminPassword</code> and restart MirbadLLM.
+                </ChildContent>
+                <Actions><ActionButton Small="true" Href="profile" TestId="whitelist-login-profile">Admin profile</ActionButton></Actions>
+            </Callout>
+        }
+        <GridRow Fill="true">
+            @if (_discovery is null)
+            {
+                <Card Span="12" Label="@($"Discovered services on {SelectedNodeName}")" Busy="true" TestId="discovered-section">
+                    <Region Status="RegionStatus.Loading" LoadingLabel="Listing every service and container…" LoadingLines="4" TestId="discovered-loading" />
+                </Card>
+            }
+            else
+            {
+                string kindId = ScmNode ? "all" : _kindTab;
+                var rows = Ordered(Filtered(KindFromTabId(kindId))).ToList();
+                var shown = Pager.Slice(rows, _discoveredPage, _discoveredSize);
+                bool showKind = kindId == "all" && !ScmNode;
+                <Card Span="12" Label="@($"Discovered services on {SelectedNodeName}")" Table="true" TestId="discovered-section"
+                      Tools="@DiscoveredTools()" Footer="@DiscoveredFooter(rows.Count)">
+                    <div data-testid="@($"discovered-group-{kindId}")">
+                        @if (rows.Count == 0)
+                        {
+                            <EmptyState NoMatch="@(_filter.Trim().Length > 0)" Title="@(_filter.Trim().Length > 0 ? "Nothing matches the filter" : "None found")"
+                                        TestId="@($"discovered-empty-{kindId}")">
+                                <Actions>
+                                    @if (_filter.Trim().Length > 0)
+                                    {
+                                        <ActionButton Small="true" OnClick="() => _filter = string.Empty" TestId="discovered-clear">Clear the filter</ActionButton>
+                                    }
+                                    else
+                                    {
+                                        <ActionButton Small="true" Icon="refresh" OnClick="ListAgainAsync" TestId="discovered-empty-refresh">List again</ActionButton>
+                                    }
+                                </Actions>
+                            </EmptyState>
+                        }
+                        else
+                        {
+                            <table class="c-tbl">
+                                <caption class="c-sr">@KindOptionLabel(kindId) found on @SelectedNodeName</caption>
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Service</th>
+                                        @if (showKind)
+                                        {
+                                            <th scope="col" class="c-p2">Kind</th>
+                                        }
+                                        <th scope="col">State</th>
+                                        <th scope="col" class="c-r c-p2">RAM <small>GiB</small></th>
+                                        <th scope="col" class="c-r c-p2">GPU <small>GiB</small></th>
+                                        <th scope="col" class="c-p2">Start at boot</th>
+                                        <th scope="col" class="c-r">Manage</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var d in shown)
+                                    {
+                                        @DiscoveredRow(d, showKind)
+                                    }
+                                </tbody>
+                            </table>
+                        }
+                    </div>
+                </Card>
+            }
+        </GridRow>
+    };
+
+    private RenderFragment DiscoveredRow(DiscoveredService d, bool showKind) => __builder =>
+    {
+        string slug = KindSlug(d.Kind);
+        <tr @key="@($"{slug}-{d.Name}")" data-testid="@($"discovered-row-{slug}-{d.Name}")" data-kind="@slug"
+            data-denied="@(d.Denied ? "true" : "false")" data-managed="@(d.Managed ? "true" : "false")">
+            <td class="c-wrap">
+                <span class="c-name">@DiscoveredTitle(d)</span>
+                <span class="c-sub c-mono">@d.Unit</span>
+            </td>
+            @if (showKind)
+            {
+                <td class="c-p2"><span data-testid="@($"discovered-kind-of-{slug}-{d.Name}")">@KindName(d.Kind)</span></td>
+            }
+            <td>
+                <StateBadge Text="@StateName(d.State)" Tone="@StateTone(d.State)" Icon="@StateIcon(d.State)" />
+                @if (!string.IsNullOrEmpty(d.StateDetail))
+                {
+                    <span class="c-sub">@d.StateDetail</span>
+                }
+            </td>
+            <td class="c-r c-p2" data-testid="@($"discovered-ram-{slug}-{d.Name}")">@GiBCell(d.MemoryBytes)</td>
+            <td class="c-r c-p2" data-testid="@($"discovered-gpu-{slug}-{d.Name}")">@(d.Kind == HostServiceKind.Container ? UiFormat.Missing : GiBCell(d.GpuMemoryBytes))</td>
+            <td class="c-p2 c-small">@(string.IsNullOrEmpty(d.AutostartDetail) ? UiFormat.Missing : d.AutostartDetail)</td>
+            <td class="c-act">
+                @if (d.Managed)
+                {
+                    <span class="c-tag c-tag--on" data-testid="@($"managed-{slug}-{d.Name}")"><Icon Name="check" /> Managed</span>
+                }
+                else if (d.Denied)
+                {
+                    <span class="c-small" data-testid="@($"denied-{slug}-{d.Name}")"><Icon Name="lock" /> System: cannot be managed · matches <code>@d.DeniedBy</code></span>
+                }
+                else
+                {
+                    <ActionButton Small="true" Icon="plus" Label="@($"Add {DiscoveredTitle(d)} to managed…")" aria-haspopup="dialog"
+                                  TestId="@($"add-{slug}-{d.Name}")" OnClick="() => AskAdd(d)">Add to managed…</ActionButton>
+                }
+            </td>
+        </tr>
+    };
+
+    private RenderFragment DiscoveredTools() => __builder =>
+    {
+        <input type="search" class="c-input" placeholder="Find: name, unit or description" aria-label="Find discovered services"
+               autocomplete="off" spellcheck="false" data-testid="discovered-filter" data-shortcut-filter aria-describedby="@($"{TestId}-discovered-count")"
+               value="@_filter" @oninput="OnFilterInput" />
+        <span class="c-small" id="@($"{TestId}-discovered-count")" role="status" data-testid="discovered-filter-count">@DiscoveredCountText</span>
+        @if (!ScmNode)
+        {
+            <div class="c-seg" role="group" aria-label="Kind" data-testid="discovered-kind">
+                @foreach (var option in KindOptions())
+                {
+                    <button type="button" aria-pressed="@(option.Id == _kindTab ? "true" : "false")" data-testid="@($"discovered-kind-{option.Id}")"
+                            @onclick="() => OnKindSelected(option.Id)">
+                        @option.Label <span class="c-num" data-testid="@($"discovered-kind-{option.Id}-count")">@option.Count</span>
+                    </button>
+                }
+            </div>
+        }
+        <span class="c-small" data-testid="discovered-summary">
+            <b>@_discovery!.Services.Count found</b> · @_discovery.Services.Count(d => d.Managed) managed · @_discovery.Services.Count(d => d.Denied) system
+        </span>
+        <div class="c-right">
+            <LiveStamp At="_discoveredAt" TestId="discovered-stamp" />
+            <ActionButton Small="true" Icon="refresh" DisabledReason="@(_discovering ? "Listing…" : null)" OnClick="ListAgainAsync" TestId="discovered-refresh">List again</ActionButton>
+        </div>
+    };
+
+    private RenderFragment DiscoveredFooter(int total) => __builder =>
+    {
+        <span data-testid="discovered-note">
+            @if (!_discovery!.HostAgentAvailable && ScmNode)
+            {
+                <span data-testid="discovered-scm-missing">The Windows Service Control Manager did not answer, so no services are listed. </span>
+            }
+            else if (!_discovery.HostAgentAvailable)
+            {
+                <span data-testid="discovered-agent-missing">@(LaunchdNode
+                    ? "launchd jobs need the host agent, so none are listed. "
+                    : "System services need the host agent; only containers are listed. ")</span>
+            }
+            @foreach (string problem in _discovery.Errors)
+            {
+                <span data-testid="discovered-problem"><Icon Name="warning" /> @($"{problem} ")</span>
+            }
+            @(ScmNode
+                ? "Core Windows services (Defender, Event Log, RPC, Windows Update, NVIDIA's, MirbadLLM's agent) are listed for their memory; the agent never lets anyone manage them."
+                : LaunchdNode
+                    ? "Apple's jobs, the GitHub Actions runners, Docker, SSH and MirbadLLM's agents are listed for their memory; the host agent never lets anyone manage them."
+                    : "System services (sshd, systemd, D-Bus, Docker, the NVIDIA daemons…) are listed for their memory; the host agent never lets anyone manage them.")
+            Listed again every 30 s while this is open.
+        </span>
+        <Pager Total="total" @bind-Page="_discoveredPage" @bind-Size="_discoveredSize" ResetKey="@($"{_kindTab}|{_filter.Trim()}")"
+               QueryPrefix="discovered" Noun="services" AriaLabel="Discovered services pages" TestId="discovered-pager" />
+    };
+
+    private void OnFilterInput(ChangeEventArgs e) => _filter = e.Value?.ToString() ?? string.Empty;
+
+    /// <summary>Not managed yet first (what can be added), then the managed ones, then system services; each in the manager's order.</summary>
+    private static IEnumerable<DiscoveredService> Ordered(IEnumerable<DiscoveredService> rows) =>
+        rows.OrderBy(d => d.Managed ? 1 : d.Denied ? 2 : 0);
+
+    // ---- Loading -------------------------------------------------------------------------------------------------
 
     protected override async Task OnInitializedAsync()
     {
@@ -1021,6 +1032,11 @@ else if (_loaded && !_snapshot.HostAgentAvailable)
         _cts = new CancellationTokenSource();
         _live = LiveDataService.Resolve(ServiceProvider, out _ownsLive);
         await LoadAsync(_cts.Token, await _live.GetAsync(Needs, _cts.Token));
+        if (ShowNodeSelector && !NodeUnsupported)
+        {
+            // The page's "Found, not managed" figure needs the list once on arrival (a read; nothing is changed).
+            await LoadDiscoveryAsync(_cts.Token, render: false);
+        }
 
         // Follows the circuit's shared 5 s refresh (model memory and free memory come from the same snapshot
         // the status bar shows); the host services list itself is read here on each refresh.
@@ -1028,8 +1044,8 @@ else if (_loaded && !_snapshot.HostAgentAvailable)
         _subscription = _live.Subscribe(Needs, snapshot => InvokeAsync(async () =>
         {
             await LoadAsync(ct, snapshot);
-            // Discovery lists hundreds of units: refresh it less often, and only while its tab is active.
-            if (_topTab == "discovered" && ++_ticks % DiscoveryRefreshTicks == 0)
+            // Discovery lists hundreds of units: refresh it less often, and only on the Services page.
+            if (ShowNodeSelector && !NodeUnsupported && ++_ticks % DiscoveryRefreshTicks == 0)
             {
                 await LoadDiscoveryAsync(ct, render: false);
             }
@@ -1037,6 +1053,8 @@ else if (_loaded && !_snapshot.HostAgentAvailable)
             StateHasChanged();
         }));
     }
+
+    private async Task ReadAgainAsync() => await LoadAsync(_cts?.Token ?? CancellationToken.None);
 
     private async Task LoadAsync(CancellationToken ct, LiveSnapshot? live = null)
     {
@@ -1090,9 +1108,25 @@ else if (_loaded && !_snapshot.HostAgentAvailable)
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            // The last good reading and its stamp stay (FL-16).
             _loaded = true;
-            _error = $"Could not read services: {ex.Message}";
+            _error = Cause(ex, "list services");
         }
+    }
+
+    /// <summary>
+    /// The cause of a failed call in plain words (XC-05). A host-service refusal is the product's own sentence (the
+    /// agent's or the master's, as the node API words it); anything else goes to the log and reads as a fault of the master.
+    /// </summary>
+    private string Cause(Exception ex, string what)
+    {
+        if (ex is HostServiceException)
+        {
+            return ex.Message;
+        }
+
+        Log.LogWarning(ex, "Services on {Node}: could not {What}", _nodeId, what);
+        return "the master hit an unexpected fault; its log has the details";
     }
 
     /// <summary>
@@ -1114,6 +1148,7 @@ else if (_loaded && !_snapshot.HostAgentAvailable)
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             // Keep the last list; the next refresh retries.
+            Log.LogDebug(ex, "Services: the node list was not read");
         }
 
         _nodeId = NodeId ?? ChooseNode(_nodeRows, _nodes, _requestedNodeId ?? (_nodeChosen ? _nodeId : null), _defaultNodeId);
@@ -1133,31 +1168,19 @@ else if (_loaded && !_snapshot.HostAgentAvailable)
         }
     }
 
-    /// <summary>The headroom bar for the selected node: its memory, its reserve and the budgets of its running models.</summary>
+    /// <summary>The selected node's host memory and reserve (the figures; the Start dialog's "free now").</summary>
     private void ApplyMemory(LiveSnapshot live)
     {
-        if (!MultiNode)
-        {
-            _memory = live.Memory ?? _memory;
-            _modelsGiB = ModelsGiB(live, null);
-            return;
-        }
-
-        var onNode = MonitoringSeries.ModelsOn(live.Models ?? [], _nodeId, _defaultNodeId);
         if (OnDefaultNode)
         {
             _memory = live.Memory ?? _memory;
             _reserveGiB = _defaultReserveGiB;
-            _modelsGiB = ModelsGiB(live, onNode);
             return;
         }
 
         var row = SelectedNode;
         _memory = row?.Memory?.ToHostSnapshot() ?? new MemorySnapshot(0, 0);
         _reserveGiB = row?.ReserveGiB ?? _defaultReserveGiB;
-        // On a discrete node the models live in VRAM: the bar is host RAM, so no model budget is drawn in it.
-        bool discrete = (row?.Memory?.Model ?? row?.Capabilities?.Memory.Model) == MemoryModel.Discrete;
-        _modelsGiB = discrete ? 0 : ModelsGiB(live, onNode);
     }
 
     private async Task OnNodeSelectedAsync(string nodeId)
@@ -1167,17 +1190,19 @@ else if (_loaded && !_snapshot.HostAgentAvailable)
         _shownNodeId = NodeId is null ? null : nodeId;
         _snapshot = new HostServicesSnapshot([], true, null);
         _loaded = false;
+        _loadedAt = null;
         _discovery = null;
+        _discoveredAt = null;
         _selected.Clear();
         _busy.Clear();
         _managedPage = 1;
         _discoveredPage = 1;
         _error = null;
-        _notice = null;
+        _outcome = null;
         var ct = _cts?.Token ?? CancellationToken.None;
         var live = _lastLive ?? (_live is null ? null : await _live.GetAsync(Needs, ct));
         await LoadAsync(ct, live);
-        if (_topTab == "discovered")
+        if (ShowNodeSelector && !NodeUnsupported)
         {
             await LoadDiscoveryAsync(ct, render: false);
         }
@@ -1203,16 +1228,25 @@ else if (_loaded && !_snapshot.HostAgentAvailable)
         public Task<HostServiceStatus> SetAutostartAsync(string name, bool enabled, string? confirm = null, CancellationToken ct = default) => Task.FromException<HostServiceStatus>(Error());
     }
 
+    private const string DiscoveredTab = "discovered";
+
     private List<TabItem> TopTabItems() =>
     [
         new("managed", "Managed", Count: _snapshot.Services.Count, CountNoun: _snapshot.Services.Count == 1 ? "service" : "services"),
-        new("discovered", "Discovered", Count: _discovery?.Services.Count, CountNoun: "found"),
+        new(DiscoveredTab, "Discovered", Count: _discovery?.Services.Count, CountNoun: "found"),
     ];
 
-    private async Task OnTopTabSelectedAsync(string tab)
+    private Task OnTopTabSelectedAsync(string tab) => ShowViewAsync(tab, writeQuery: false);
+
+    private async Task ShowViewAsync(string tab, bool writeQuery)
     {
         _topTab = tab;
-        if (tab == "discovered" && _discovery is null)
+        if (writeQuery)
+        {
+            UrlQuery.For(Nav).Replace(TabQueryKey, tab);
+        }
+
+        if (tab == DiscoveredTab && _discovery is null)
         {
             await LoadDiscoveryAsync(_cts?.Token ?? CancellationToken.None);
         }
@@ -1222,8 +1256,7 @@ else if (_loaded && !_snapshot.HostAgentAvailable)
 
     private sealed record KindOption(string Id, string Label, int Count);
 
-    /// <summary>The Discovered kind filter (one level under Managed | Discovered): All first, each with its count;
-    /// while filtering, each count is its matches, so the kind to pick is obvious.</summary>
+    /// <summary>The Discovered kind filter: All first, each with its count; while filtering, each count is its matches.</summary>
     private List<KindOption> KindOptions() =>
     [
         new("all", "All", Filtered(null).Count()),
@@ -1256,6 +1289,8 @@ else if (_loaded && !_snapshot.HostAgentAvailable)
         ? KindTitle(kind)
         : ScmNode ? "Windows services" : LaunchdNode ? "launchd jobs" : "Services and containers";
 
+    private Task ListAgainAsync() => LoadDiscoveryAsync(_cts?.Token ?? CancellationToken.None);
+
     private async Task LoadDiscoveryAsync(CancellationToken ct, bool render = true)
     {
         if (_discovering)
@@ -1276,11 +1311,14 @@ else if (_loaded && !_snapshot.HostAgentAvailable)
             if (string.Equals(forNode, _nodeId, StringComparison.Ordinal))
             {
                 _discovery = discovery;
+                _discoveredAt = DateTimeOffset.UtcNow;
             }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _discovery = new HostServicesDiscovery([], false, ex.Message, [$"Could not discover services: {ex.Message}"]);
+            string cause = Cause(ex, "list every service");
+            _discovery = new HostServicesDiscovery([], false, cause, [$"The services of {SelectedNodeName} were not listed: {cause}."]);
+            _discoveredAt = DateTimeOffset.UtcNow;
         }
         finally
         {
@@ -1304,17 +1342,7 @@ else if (_loaded && !_snapshot.HostAgentAvailable)
             ? d.Name
             : d.Description;
 
-    /// <summary>Budgets of the running models; with <paramref name="onNode"/>, only those placed on the selected node.</summary>
-    private static double ModelsGiB(LiveSnapshot live, IReadOnlySet<string>? onNode)
-    {
-        var running = (live.Statuses?.Values ?? [])
-            .Where(s => s.State is ModelState.Starting or ModelState.Ready or ModelState.Stopping)
-            .Select(s => s.Id)
-            .ToHashSet(StringComparer.Ordinal);
-        return (live.Models ?? []).Where(d => running.Contains(d.Id) && (onNode is null || onNode.Contains(d.Id))).Sum(d => d.MemoryBudgetGiB);
-    }
-
-    // ---- Managed filter and bulk selection ----
+    // ---- Managed filter and group selection ----
 
     private IEnumerable<HostServiceStatus> ManagedFiltered()
     {
@@ -1327,20 +1355,18 @@ else if (_loaded && !_snapshot.HostAgentAvailable)
                 || x.Description.Contains(f, StringComparison.OrdinalIgnoreCase));
     }
 
-    private string ManagedCountText(int shown) =>
-        _managedFilter.Trim().Length == 0 ? "" : $"{shown} of {_snapshot.Services.Count} match";
+    private string ManagedCountText(int shown) => $"{shown} of {_snapshot.Services.Count}";
 
     private string DiscoveredCountText
     {
         get
         {
-            if (_discovery is null || _filter.Trim().Length == 0)
+            if (_discovery is null)
             {
                 return "";
             }
 
-            int matches = Filtered(null).Count();
-            return $"{matches} of {_discovery.Services.Count} match";
+            return $"{Filtered(null).Count()} of {_discovery.Services.Count}";
         }
     }
 
@@ -1371,8 +1397,8 @@ else if (_loaded && !_snapshot.HostAgentAvailable)
 
     private static bool IsUp(HostServiceStatus s) => s.State is HostServiceState.Running or HostServiceState.Starting;
 
-    /// <summary>The selected, unprotected services an action applies to: Restart and Stop take the running
-    /// ones, Start the stopped ones.</summary>
+    /// <summary>The ticked, unprotected services an action applies to: Restart and Stop take the running ones, Start the
+    /// stopped ones.</summary>
     private List<HostServiceStatus> BulkTargets(HostServiceAction action) =>
         _snapshot.Services
             .Where(x => _selected.Contains(x.Name) && !x.Protected)
@@ -1386,13 +1412,13 @@ else if (_loaded && !_snapshot.HostAgentAvailable)
         _bulkSkipped = _snapshot.Services
             .Where(x => _selected.Contains(x.Name) && !x.Protected && !_bulkTargets.Contains(x))
             .ToList();
-        _notice = null;
+        _outcome = null;
         _bulkOpen = _bulkTargets.Count > 0;
     }
 
     private string BulkNoun => _bulkTargets.Count == 1 ? "service" : "services";
 
-    private string BulkTitle => $"{VerbTitle(_bulkAction)} {_bulkTargets.Count} {BulkNoun}?";
+    private string BulkTitle => $"{VerbTitle(_bulkAction)} {_bulkTargets.Count} {BulkNoun} on {SelectedNodeName}?";
 
     private string BulkConfirmLabel => $"{VerbTitle(_bulkAction)} {_bulkTargets.Count} {BulkNoun}";
 
@@ -1401,7 +1427,7 @@ else if (_loaded && !_snapshot.HostAgentAvailable)
     {
         if (action == HostServiceAction.Start)
         {
-            return $"Starting them takes memory from the <strong class=\"num\">{Encode(FormatGiB(availableGiB))}</strong> free now. How much depends on what each one loads.";
+            return $"Starting them takes memory from the <strong class=\"c-num\">{Encode(FormatGiB(availableGiB))}</strong> free now. How much depends on what each one loads.";
         }
 
         var measured = targets.Where(x => x.TotalMemoryBytes is not null).ToList();
@@ -1410,7 +1436,7 @@ else if (_loaded && !_snapshot.HostAgentAvailable)
         long gpu = measured.Sum(x => x.GpuMemoryBytes ?? 0);
         long total = measured.Sum(x => x.TotalMemoryBytes ?? 0);
         string parts = gpu > 0 ? $" ({Encode(FormatBytes(ram))} RAM + {Encode(FormatBytes(gpu))} GPU)" : " of RAM";
-        string amount = $"<strong class=\"num\">{Encode(FormatBytes(total))}</strong>{parts}";
+        string amount = $"<strong class=\"c-num\">{Encode(FormatBytes(total))}</strong>{parts}";
         string unknownNote = unknown.Count == 0 ? "" : $" No reading for {string.Join(", ", unknown)}, so the real total is higher.";
         if (measured.Count == 0)
         {
@@ -1426,14 +1452,17 @@ else if (_loaded && !_snapshot.HostAgentAvailable)
 
     private string BulkEffectHtml => BulkEffect(_bulkAction, _bulkTargets, _memory.AvailableGiB);
 
-    private async Task ConfirmBulkAsync()
+    /// <summary>
+    /// Runs the group action on each target in turn. All refused: the refusal stays in the dialog. Some refused: the dialog
+    /// closes and the message says which went through and which did not, in the warning tone.
+    /// </summary>
+    private async Task<Outcome?> ConfirmBulkAsync()
     {
         var targets = _bulkTargets.ToList();
         var action = _bulkAction;
         var ct = _cts?.Token ?? CancellationToken.None;
         var failures = new List<string>();
         _bulkRunning = true;
-        _error = null;
         foreach (var target in targets)
         {
             _busy.Add(target.Name);
@@ -1447,9 +1476,9 @@ else if (_loaded && !_snapshot.HostAgentAvailable)
                 {
                     await ServiceManager.RunAsync(target.Name, action, null, ct);
                 }
-                catch (HostServiceException ex)
+                catch (Exception ex) when (ex is not OperationCanceledException)
                 {
-                    failures.Add($"{target.DisplayName}: {ex.Message}");
+                    failures.Add($"{target.DisplayName}: {Cause(ex, VerbTitle(action).ToLowerInvariant())}");
                 }
                 finally
                 {
@@ -1463,13 +1492,29 @@ else if (_loaded && !_snapshot.HostAgentAvailable)
         }
 
         int ok = targets.Count - failures.Count;
-        _notice = ok == 0 ? null : $"{VerbTitle(action)} requested for {ok} {(ok == 1 ? "service" : "services")}. Their states update below as it happens.";
-        _error = failures.Count == 0 ? null : $"Couldn't {VerbTitle(action).ToLowerInvariant()} {string.Join("; ", failures)}";
+        string verb = VerbTitle(action);
+        if (ok == 0)
+        {
+            await LoadAsync(ct);
+            return Outcome.Fail($"Nothing was {Past(action)}. {string.Join("; ", failures)}.");
+        }
+
+        _outcome = failures.Count == 0
+            ? Outcome.Ok($"{verb} requested for {ok} {(ok == 1 ? "service" : "services")}. Their states update in the table as it happens.")
+            : Outcome.Warn($"{verb} requested for {ok} of {targets.Count} services. Not for {string.Join("; ", failures)}.");
         _selected.Clear();
         _bulkTargets = [];
         _bulkSkipped = [];
         await LoadAsync(ct);
+        return null;
     }
+
+    private static string Past(HostServiceAction action) => action switch
+    {
+        HostServiceAction.Start => "started",
+        HostServiceAction.Stop => "stopped",
+        _ => "restarted",
+    };
 
     private void Ask(HostServiceStatus service, HostServiceAction action)
     {
@@ -1477,7 +1522,7 @@ else if (_loaded && !_snapshot.HostAgentAvailable)
         _pendingAction = action;
         _pendingAutostart = null;
         _typed = "";
-        _notice = null;
+        _outcome = null;
         _dialogOpen = true;
     }
 
@@ -1487,7 +1532,7 @@ else if (_loaded && !_snapshot.HostAgentAvailable)
         _wlMode = WhitelistMode.Add;
         _wlAdd = service;
         _wlDisplayName = DiscoveredTitle(service);
-        _notice = null;
+        _outcome = null;
         _wlOpen = true;
     }
 
@@ -1496,7 +1541,7 @@ else if (_loaded && !_snapshot.HostAgentAvailable)
         ResetWhitelist();
         _wlMode = WhitelistMode.Unprotect;
         _wlTarget = service;
-        _notice = null;
+        _outcome = null;
         _wlOpen = true;
     }
 
@@ -1505,28 +1550,34 @@ else if (_loaded && !_snapshot.HostAgentAvailable)
         ResetWhitelist();
         _wlMode = WhitelistMode.Remove;
         _wlTarget = service;
-        _notice = null;
+        _outcome = null;
         _wlOpen = true;
     }
 
+    /// <summary>Protect acts at once (today's rule; only Unprotect asks), and says how it went.</summary>
     private async Task ProtectAsync(HostServiceStatus service)
     {
-        _notice = null;
-        await RunGuardedAsync(service,
-            () => ServiceManager.UpdateWhitelistAsync(service.Name, new HostServiceWhitelistUpdate(null, true, null, null, _clientKey), _cts?.Token ?? CancellationToken.None),
-            $"{service.DisplayName} is now protected.");
+        if (!_busy.Contains(service.Name))
+        {
+            var refusal = await RunGuardedAsync(service,
+                () => ServiceManager.UpdateWhitelistAsync(service.Name, new HostServiceWhitelistUpdate(null, true, null, null, _clientKey), _cts?.Token ?? CancellationToken.None),
+                $"{service.DisplayName} is now protected.", "protect");
+            if (refusal is not null)
+            {
+                _outcome = Outcome.Fail($"{service.DisplayName} was not protected: {refusal.Text}");
+            }
+        }
     }
 
-    private async Task ConfirmWhitelistAsync()
+    private async Task<Outcome?> ConfirmWhitelistAsync()
     {
         if (!WhitelistReady)
         {
-            return;
+            return null;
         }
 
         var ct = _cts?.Token ?? CancellationToken.None;
         var caller = await AdminCallers.ResolveAsync(ServiceProvider);
-        _wlError = null;
         try
         {
             switch (_wlMode)
@@ -1534,50 +1585,53 @@ else if (_loaded && !_snapshot.HostAgentAvailable)
                 case WhitelistMode.Add when _wlAdd is not null:
                     var added = await ServiceManager.AddToWhitelistAsync(
                         new HostServiceWhitelistAdd(_wlAdd.Kind, _wlAdd.Unit, _wlDisplayName, _wlProtected, _wlTyped.Trim(), null, _clientKey) { User = caller.User }, ct);
-                    _notice = $"{added.DisplayName} is now managed.";
+                    _outcome = Outcome.Ok($"{added.DisplayName} is now managed. It is in the Managed list.");
                     break;
                 case WhitelistMode.Unprotect when _wlTarget is not null:
                     await ServiceManager.UpdateWhitelistAsync(_wlTarget.Name,
                         new HostServiceWhitelistUpdate(null, false, _wlTyped.Trim(), null, _clientKey) { User = caller.User }, ct);
-                    _notice = $"{_wlTarget.DisplayName} is no longer protected.";
+                    _outcome = Outcome.Ok($"{_wlTarget.DisplayName} is no longer protected.");
                     break;
                 case WhitelistMode.Remove when _wlTarget is not null:
                     await ServiceManager.RemoveFromWhitelistAsync(_wlTarget.Name, ct);
-                    _notice = $"{_wlTarget.DisplayName} is no longer managed here.";
+                    _outcome = Outcome.Ok($"{_wlTarget.DisplayName} is no longer managed here. It keeps running as it is.");
                     break;
                 default:
-                    return;
+                    return null;
             }
         }
-        catch (HostServiceException ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            // Keep the refusal visible so the operator can correct the name or sign in again.
-            _wlError = ex.Message;
-
-            return;
+            // The refusal stays in the dialog so the operator can correct the name or sign in again.
+            return Outcome.Fail(Cause(ex, "change what is managed"));
         }
 
-        _wlOpen = false;
         ResetWhitelist();
         await LoadAsync(ct);
-        if (_topTab == "discovered")
+        if (_discovery is not null)
         {
             await LoadDiscoveryAsync(ct, render: false);
         }
+
+        return null;
     }
 
     private void ResetWhitelist()
     {
         _wlTyped = "";
-
-        _wlError = null;
         _wlProtected = false;
     }
 
+    /// <summary>Turning start at boot on acts at once; turning it off asks only for a protected service (today's rule).</summary>
     private async Task ToggleAutostartAsync(HostServiceStatus service)
     {
+        if (_busy.Contains(service.Name))
+        {
+            return;
+        }
+
         bool enable = service.Autostart != true;
-        _notice = null;
+        _outcome = null;
         if (!enable && service.Protected)
         {
             _target = service;
@@ -1587,47 +1641,58 @@ else if (_loaded && !_snapshot.HostAgentAvailable)
             return;
         }
 
-        await RunGuardedAsync(service, () => ServiceManager.SetAutostartAsync(service.Name, enable, null, _cts?.Token ?? CancellationToken.None),
-            $"Autostart for {service.DisplayName} is now {(enable ? "on" : "off")}.");
+        var refusal = await RunGuardedAsync(service, () => ServiceManager.SetAutostartAsync(service.Name, enable, null, _cts?.Token ?? CancellationToken.None),
+            $"Autostart for {service.DisplayName} is now {(enable ? "on" : "off")}.", "change start at boot");
+        if (refusal is not null)
+        {
+            _outcome = Outcome.Fail($"Start at boot of {service.DisplayName} was not changed: {refusal.Text}");
+        }
     }
 
-    private async Task ConfirmAsync()
+    private async Task<Outcome?> ConfirmAsync()
     {
         var target = _target;
         if (target is null || !TypedConfirmationOk)
         {
-            return;
+            return null;
         }
 
         string? confirm = NeedsTypedConfirmation ? _typed.Trim() : null;
         var ct = _cts?.Token ?? CancellationToken.None;
+        Outcome? refusal;
         if (_pendingAutostart is bool enabled)
         {
-            await RunGuardedAsync(target, () => ServiceManager.SetAutostartAsync(target.Name, enabled, confirm, ct),
-                $"Autostart for {target.DisplayName} is now off.");
+            refusal = await RunGuardedAsync(target, () => ServiceManager.SetAutostartAsync(target.Name, enabled, confirm, ct),
+                $"Autostart for {target.DisplayName} is now off.", "change start at boot");
         }
         else
         {
             var action = _pendingAction;
-            await RunGuardedAsync(target, () => ServiceManager.RunAsync(target.Name, action, confirm, ct),
-                $"{VerbTitle(action)} of {target.DisplayName} requested. Its state updates below as it happens.");
+            refusal = await RunGuardedAsync(target, () => ServiceManager.RunAsync(target.Name, action, confirm, ct),
+                $"{VerbTitle(action)} of {target.DisplayName} requested. Its state updates in the table as it happens.", VerbTitle(action).ToLowerInvariant());
         }
 
-        ResetDialog();
+        if (refusal is null)
+        {
+            ResetDialog();
+        }
+
+        return refusal;
     }
 
-    private async Task RunGuardedAsync(HostServiceStatus service, Func<Task<HostServiceStatus>> run, string success)
+    /// <summary>Runs one call for a row: null when it went through (the success is the page's message), else the refusal.</summary>
+    private async Task<Outcome?> RunGuardedAsync(HostServiceStatus service, Func<Task<HostServiceStatus>> run, string success, string what)
     {
         _busy.Add(service.Name);
-        _error = null;
+        Outcome? refusal = null;
         try
         {
             await run();
-            _notice = success;
+            _outcome = Outcome.Ok(success);
         }
-        catch (HostServiceException ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _error = ex.Message;
+            refusal = Outcome.Fail(Cause(ex, what));
         }
         finally
         {
@@ -1635,12 +1700,85 @@ else if (_loaded && !_snapshot.HostAgentAvailable)
         }
 
         await LoadAsync(_cts?.Token ?? CancellationToken.None);
+        return refusal;
     }
 
     private void ResetDialog()
     {
         _typed = "";
         _pendingAutostart = null;
+    }
+
+    private bool NeedsTypedConfirmation =>
+        _target is { Protected: true } && (_pendingAutostart == false || (_pendingAutostart is null && _pendingAction != HostServiceAction.Start));
+
+    private bool TypedConfirmationOk => !NeedsTypedConfirmation || string.Equals(_typed.Trim(), _target?.Name, StringComparison.Ordinal);
+
+    private string DialogTitle => _target is null ? "" : _pendingAutostart is not null
+        ? $"Turn off autostart for {_target.DisplayName}?"
+        : $"{VerbTitle(_pendingAction)} {_target.DisplayName}?";
+
+    private string DialogConfirmLabel => _target is null ? "Confirm" : _pendingAutostart is not null
+        ? "Turn off autostart"
+        : $"{VerbTitle(_pendingAction)} {_target.DisplayName}";
+
+    private bool DialogDestructive => _pendingAutostart is not null || _pendingAction != HostServiceAction.Start;
+
+    private bool NeedsReauth => _wlMode is WhitelistMode.Add or WhitelistMode.Unprotect;
+
+    private string WhitelistName => _wlMode == WhitelistMode.Add ? _wlAdd?.Name ?? "" : _wlTarget?.Name ?? "";
+
+    private bool WhitelistReady => _loginEnabled
+        && (!NeedsReauth || (string.Equals(_wlTyped.Trim(), WhitelistName, StringComparison.Ordinal)));
+
+    private string WhitelistOffReason => _loginEnabled ? "Off until the name is typed" : "Needs admin login: off";
+
+    private string WhitelistTitle => _wlMode switch
+    {
+        WhitelistMode.Add => $"Manage {(_wlAdd is null ? "" : DiscoveredTitle(_wlAdd))} from MirbadLLM?",
+        WhitelistMode.Unprotect => $"Unprotect {_wlTarget?.DisplayName}?",
+        _ => $"Stop managing {_wlTarget?.DisplayName}?",
+    };
+
+    private string WhitelistConfirmLabel => _wlMode switch
+    {
+        WhitelistMode.Add => "Add to managed",
+        WhitelistMode.Unprotect => "Unprotect",
+        _ => "Stop managing",
+    };
+
+    private string EffectHtml
+    {
+        get
+        {
+            if (_target is null)
+            {
+                return "";
+            }
+
+            string name = Encode(_target.DisplayName);
+            if (_pendingAutostart is not null)
+            {
+                return $"{name} keeps running now, but it will not start after the next reboot until autostart is turned back on.";
+            }
+
+            string? amount = _target.TotalMemoryBytes is long total ? Encode(FormatBytes(total)) : null;
+            string parts = MemoryParts(_target);
+            bool saysMore = !string.IsNullOrEmpty(_target.StateDetail) && !string.Equals(_target.StateDetail, "failed", StringComparison.OrdinalIgnoreCase);
+            string failedNote = _target.State == HostServiceState.Failed
+                ? $" It failed{(saysMore ? $" ({Encode(_target.StateDetail!)})" : "")}; if it fails again, the row says so."
+                : "";
+            return _pendingAction switch
+            {
+                HostServiceAction.Stop => amount is null
+                    ? $"Stopping {name} frees memory, but MirbadLLM has no reading of how much it uses, so the amount is unknown."
+                    : $"Stopping {name} frees about <strong class=\"c-num\">{amount}</strong>{parts}.",
+                HostServiceAction.Restart => amount is null
+                    ? $"Restarting {name} stops it and starts it again. It is unavailable for a moment while it starts."
+                    : $"Restarting {name} briefly frees about <strong class=\"c-num\">{amount}</strong>{parts}; it takes memory back as it starts and loads again.",
+                _ => $"Starting {name} takes memory from the <strong class=\"c-num\">{Encode(FormatGiB(_memory.AvailableGiB))}</strong> free now. How much depends on what it loads.{failedNote}",
+            };
+        }
     }
 
     private static string VerbTitle(HostServiceAction action) => action switch
@@ -1656,7 +1794,7 @@ else if (_loaded && !_snapshot.HostAgentAvailable)
             : s.GpuMemoryBytes is null or 0 && s.MemoryBytes is not null ? " of RAM" : "";
 
     private static string RiskText(HostServiceStatus s) =>
-        s.Risk ?? $"{s.DisplayName} is marked protected because other things on this box depend on it.";
+        s.Risk ?? $"{s.DisplayName} is marked protected because other things on this machine depend on it.";
 
     private static string Encode(string text) => System.Net.WebUtility.HtmlEncode(text);
 
@@ -1691,9 +1829,7 @@ else if (_loaded && !_snapshot.HostAgentAvailable)
         _ => "user",
     };
 
-    /// <summary>Plural group title, matching the Discovered sub-tab labels ("System services", "Containers",
-    /// "User services") — distinct from <see cref="KindName"/>, which is singular for the Managed table's
-    /// "Kind" column.</summary>
+    /// <summary>Plural group title for the Kind filter ("System services", "Containers", "User services").</summary>
     private static string KindTitle(HostServiceKind kind) => kind switch
     {
         HostServiceKind.System => "System services",
@@ -1713,14 +1849,13 @@ else if (_loaded && !_snapshot.HostAgentAvailable)
         _ => "Unknown",
     };
 
-    // Reuses the model state palette: Running = ready, Starting/Stopping = busy, Stopped/Unknown = idle.
-    private static string StateCss(HostServiceState state) => state switch
+    // The model state palette: Running = ready, Starting/Stopping = busy, Failed = failed, Stopped/Unknown = idle.
+    private static Tone StateTone(HostServiceState state) => state switch
     {
-        HostServiceState.Running => "ready",
-        HostServiceState.Starting => "starting",
-        HostServiceState.Stopping => "stopping",
-        HostServiceState.Failed => "failed",
-        _ => "stopped",
+        HostServiceState.Running => Tone.Ready,
+        HostServiceState.Starting or HostServiceState.Stopping => Tone.Busy,
+        HostServiceState.Failed => Tone.Failed,
+        _ => Tone.Idle,
     };
 
     private static string StateIcon(HostServiceState state) => state switch
@@ -1740,6 +1875,14 @@ else if (_loaded && !_snapshot.HostAgentAvailable)
         null => $"Fixed · {s.AutostartDetail}",
     };
 
+    /// <summary>A memory cell of a GiB column: "1.6", "&lt; 0.1" for a few MiB, "—" when not measured.</summary>
+    internal static string GiBCell(long? bytes) => bytes switch
+    {
+        null => UiFormat.Missing,
+        > 0 and < (long)(0.05 * GiB) => "< 0.1",
+        long b => UiFormat.Decimal1(b / GiB),
+    };
+
     /// <summary>"1.6 GiB" at or above 1 GiB, "170 MiB" below it, "—" when not measured.</summary>
     internal static string FormatBytes(long? bytes)
     {
@@ -1748,7 +1891,6 @@ else if (_loaded && !_snapshot.HostAgentAvailable)
             return UiFormat.Missing;
         }
 
-        const double GiB = 1024d * 1024 * 1024;
         const double MiB = 1024d * 1024;
         return b >= GiB
             ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{b / GiB:0.0} GiB")

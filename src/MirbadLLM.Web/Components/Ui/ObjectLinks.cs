@@ -56,6 +56,9 @@ public static class ObjectLinks
     /// <summary>The Services page opened on a node (it reads <c>?node=</c>): where other GPU work on that node is stopped.</summary>
     public static string NodeServices(string nodeId) => $"services?node={Escape(nodeId)}";
 
+    /// <summary>The Services page on a node's Discovered list, where a service is added to Managed (a node's tab links here).</summary>
+    public static string NodeDiscovered(string nodeId) => $"{NodeServices(nodeId)}&tab=discovered";
+
     /// <summary>A job: its Evidence Board. <paramref name="key"/> is the job's key there (the job id in "N" format).</summary>
     public static string Job(string key) => $"jobs?job={Escape(key)}";
 

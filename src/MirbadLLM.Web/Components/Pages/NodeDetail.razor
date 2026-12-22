@@ -825,12 +825,12 @@ else
         </Card>
     };
 
-    // ---- Services: the node's services table (its body is the services package's) ----------------------------------
+    // ---- Services: the node's Managed table, linked to the Services page (changes.md 6.30; the services package's) ---
 
     private RenderFragment ServicesTab(Nodes.NodeRow row) => __builder =>
     {
         <section aria-label="@($"Services on {row.Id}")" data-testid="node-services-tab">
-            <NodeServices NodeId="@row.Id" ShowHeadroom="false" TabQueryKey="services" TabsVariant="TabsVariant.Segmented" />
+            <NodeServices NodeId="@row.Id" />
         </section>
     };
 
