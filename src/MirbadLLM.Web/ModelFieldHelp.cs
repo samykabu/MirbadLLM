@@ -1,3 +1,5 @@
+using MirbadLLM.Core;
+
 namespace MirbadLLM.Web;
 
 /// <summary>What a field's info panel shows: what it is, why it matters, and a concrete example.</summary>
@@ -580,4 +582,109 @@ public static class ModelFieldHelp
         ["mlx-version"] = MlxFieldHelp.Version,
         ["mlx-extra-args"] = MlxFieldHelp.ExtraArgs,
     };
+}
+
+/// <summary>
+/// Each field's default, as its hint says it (owner's answer on phase 5, missed 4), by runtime and by the field's
+/// <c>data-testid</c>. "Default …" is the value a new model gets and the launch applies; "Empty: … decides" says that
+/// nothing is sent and the runtime uses its own. Every sentence comes from the code that applies the value
+/// (<see cref="ModelDefinition"/>, <see cref="LlamaCppSettings"/>, <see cref="MlxSettings"/>, the launch-argument builders and
+/// the editor's values for a new model of each runtime); <c>ModelFieldDefaultsTests</c> reads that code and fails when a
+/// default changes without its sentence. A field missing here has no default to state: a name, a path, a list that is empty
+/// until filled in, or a value the runtime requires.
+/// </summary>
+public static class ModelFieldDefaults
+{
+    private const string Never = "Empty: never.";
+    private const string Budget = "Default 36 GiB.";
+    private const string RegistryUser = "Empty: $oauthtoken.";
+
+    public static readonly IReadOnlyDictionary<RuntimeKind, IReadOnlyDictionary<string, string>> ByRuntime = new Dictionary<RuntimeKind, IReadOnlyDictionary<string, string>>
+    {
+        [RuntimeKind.Vllm] = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["field-memory-budget"] = Budget,
+            ["field-max-model-len"] = "Default 262,144.",
+            ["field-max-num-seqs"] = "Default 16.",
+            ["field-max-num-batched-tokens"] = "Empty: vLLM decides.",
+            ["field-kv-cache-dtype"] = "Default fp8.",
+            ["field-quantization"] = "Default none.",
+            ["field-tool-call-parser"] = "Default qwen3_coder.",
+            ["field-reasoning-parser"] = "Default qwen3.",
+            ["field-cuda-graph-mode"] = "Empty: vLLM decides.",
+            ["field-prefix-caching"] = "Default on.",
+            ["field-async-scheduling"] = "Empty: vLLM decides.",
+            ["field-mamba-cache-mode"] = "Empty: vLLM decides.",
+            ["field-speculative-method"] = "Empty: vLLM decides.",
+            ["field-speculative-num-tokens"] = "Default 1.",
+            ["field-image"] = "Empty: the node's default image.",
+            ["field-idle-stop-minutes"] = Never,
+        },
+        [RuntimeKind.LlamaCpp] = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["field-llama-context"] = "Default 32,768.",
+            ["field-llama-parallel"] = "Default 4.",
+            ["field-llama-gpu-layers"] = "Default 999.",
+            ["field-llama-ctk"] = "Empty: llama.cpp decides.",
+            ["field-llama-ctv"] = "Empty: llama.cpp decides.",
+            ["field-llama-flash"] = "Default auto.",
+            ["field-llama-threads"] = "Empty: llama.cpp decides.",
+            ["field-llama-batch"] = "Empty: llama.cpp decides.",
+            ["field-llama-ubatch"] = "Empty: llama.cpp decides.",
+            ["field-llama-pooling"] = "Empty: the GGUF's own.",
+            ["field-llama-dimensions"] = "On by default for an embedding model.",
+            ["field-llama-template"] = "Default: the GGUF's own.",
+            ["field-llama-reasoning"] = "Default auto: llama.cpp decides.",
+            ["field-llama-version"] = "Empty: the node's default.",
+            ["field-idle-stop-minutes"] = Never,
+        },
+        [RuntimeKind.Mlx] = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["mlx-context"] = "Default 8,192.",
+            ["mlx-parallel"] = "Default 4.",
+            ["mlx-kv-bits"] = "Default full precision.",
+            ["mlx-prompt-cache"] = "Default 0.5 GiB.",
+            ["mlx-max-tokens"] = "Empty: mlx-lm decides.",
+            ["mlx-draft-tokens"] = "Empty: mlx-lm decides.",
+            ["mlx-version"] = "Empty: the node's default.",
+            ["field-idle-stop-minutes"] = Never,
+        },
+        [RuntimeKind.Sglang] = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["field-memory-budget"] = Budget,
+            ["field-speculative-num-tokens"] = "Default 1.",
+            ["field-registry-username"] = RegistryUser,
+            ["field-idle-stop-minutes"] = Never,
+        },
+        [RuntimeKind.Nim] = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["field-memory-budget"] = Budget,
+            ["field-registry-username"] = RegistryUser,
+            ["field-idle-stop-minutes"] = Never,
+        },
+        [RuntimeKind.TensorFold] = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["field-memory-budget"] = Budget,
+            ["field-tensorfold-context"] = "Default 262,144.",
+            ["field-tensorfold-slots"] = "Default 4.",
+            ["field-tensorfold-kv"] = "Default fp8.",
+            ["field-registry-username"] = RegistryUser,
+            ["field-idle-stop-minutes"] = Never,
+        },
+        [RuntimeKind.Basalt] = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["field-memory-budget"] = Budget,
+            ["field-basalt-context"] = "Default 8,192.",
+            ["field-basalt-slots"] = "Default 1.",
+            ["field-basalt-kv"] = "Default auto: Basalt decides.",
+            ["field-basalt-short-read"] = "Empty: Basalt decides.",
+            ["field-basalt-vision"] = "Default off.",
+            ["field-registry-username"] = RegistryUser,
+            ["field-idle-stop-minutes"] = Never,
+        },
+    };
+
+    /// <summary>The default sentence of <paramref name="field"/> on <paramref name="runtime"/>; null when the field states none.</summary>
+    public static string? For(RuntimeKind runtime, string field) =>
+        ByRuntime.TryGetValue(runtime, out var fields) && fields.TryGetValue(field, out var text) ? text : null;
 }

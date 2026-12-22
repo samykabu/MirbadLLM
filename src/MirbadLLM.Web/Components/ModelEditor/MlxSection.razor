@@ -334,7 +334,7 @@ else
                     <input type="number" class="c-input c-input--num" id="mlx-context" data-testid="mlx-context" min="1" inputmode="numeric"
                            aria-describedby="mlx-context-hint" value="@Form.ContextSize.ToString(CultureInfo.InvariantCulture)"
                            @onchange="e => SetIntAsync(e, v => Form.ContextSize = v)" />
-                    <span class="c-hint" id="mlx-context-hint">What the budget covers; mlx_lm.server has no flag for it and does not enforce it.@(Inspection?.MaxPositionEmbeddings is { } trained ? $" Checkpoint maximum {trained.ToString("N0", CultureInfo.InvariantCulture)}." : "")</span>
+                    <span class="c-hint" id="mlx-context-hint">What the budget covers; mlx_lm.server has no flag for it and does not enforce it.@(Inspection?.MaxPositionEmbeddings is { } trained ? $" Checkpoint maximum {trained.ToString("N0", CultureInfo.InvariantCulture)}." : "") <FieldDefault Runtime="RuntimeKind.Mlx" Field="mlx-context" /></span>
                 </div>
                 <div class="c-field">
                     <FieldHelp Label="@SettingNames.ConcurrentRequests" For="mlx-parallel" Help="@MlxFieldHelp.Parallel" />
@@ -346,7 +346,7 @@ else
                     }
                     else
                     {
-                        <span class="c-hint" id="mlx-parallel-hint"><code>@Flag(SettingNames.ConcurrentRequests)</code>, 1 to @MlxArgsBuilder.MaxParallel.</span>
+                        <span class="c-hint" id="mlx-parallel-hint"><code>@Flag(SettingNames.ConcurrentRequests)</code>, 1 to @MlxArgsBuilder.MaxParallel. <FieldDefault Runtime="RuntimeKind.Mlx" Field="mlx-parallel" /></span>
                     }
                 </div>
                 <div class="c-field">
@@ -357,20 +357,20 @@ else
                         <option value="4">4-bit</option>
                     </select>
                     <span class="c-hint" id="mlx-kv-bits-hint" data-testid="mlx-kv-bits-hint">
-                        <code>@Flag(SettingNames.KvCacheType)</code>. @(Form.KvBits.Length > 0 ? "A quantized cache serves one request at a time." : "4 or 8 bits shrink the cache, but serve one request at a time.")
+                        <code>@Flag(SettingNames.KvCacheType)</code>. @(Form.KvBits.Length > 0 ? "A quantized cache serves one request at a time." : "4 or 8 bits shrink the cache, but serve one request at a time.") <FieldDefault Runtime="RuntimeKind.Mlx" Field="mlx-kv-bits" />
                     </span>
                 </div>
                 <div class="c-field">
                     <FieldHelp Label="Prompt cache" Unit="GiB" For="mlx-prompt-cache" Help="@MlxFieldHelp.PromptCache" />
                     <input type="number" class="c-input c-input--num" id="mlx-prompt-cache" data-testid="mlx-prompt-cache" min="0" step="0.1" inputmode="decimal"
                            value="@Form.PromptCacheGiB.ToString("0.##", CultureInfo.InvariantCulture)" @onchange="SetPromptCacheAsync" />
-                    <span class="c-hint">Memory kept for repeated prompt starts.</span>
+                    <span class="c-hint">Memory kept for repeated prompt starts. <FieldDefault Runtime="RuntimeKind.Mlx" Field="mlx-prompt-cache" /></span>
                 </div>
                 <div class="c-field">
                     <FieldHelp Label="Default answer length" Unit="tokens" For="mlx-max-tokens" Help="@MlxFieldHelp.MaxTokens" />
                     <input type="number" class="c-input c-input--num" id="mlx-max-tokens" data-testid="mlx-max-tokens" min="1" inputmode="numeric" placeholder="Default (512)"
                            value="@(Form.MaxTokens?.ToString(CultureInfo.InvariantCulture) ?? "")" @onchange="e => SetOptionalIntAsync(e, v => Form.MaxTokens = v)" />
-                    <span class="c-hint">Used when a request sets no limit.</span>
+                    <span class="c-hint">Used when a request sets no limit. <FieldDefault Runtime="RuntimeKind.Mlx" Field="mlx-max-tokens" /></span>
                 </div>
                 @if (Fit is not null)
                 {
@@ -437,7 +437,7 @@ else
                     }
                     else
                     {
-                        <span class="c-hint" id="mlx-draft-tokens-hint"><code>--num-draft-tokens</code>.</span>
+                        <span class="c-hint" id="mlx-draft-tokens-hint"><code>--num-draft-tokens</code>. <FieldDefault Runtime="RuntimeKind.Mlx" Field="mlx-draft-tokens" /></span>
                     }
                 </div>
             </div>
@@ -496,7 +496,7 @@ else
                         }
                     </select>
                     <span class="c-hint" id="mlx-version-hint" data-testid="@(VersionHint is null ? null : "mlx-version-hint")">
-                        @(VersionHint ?? "A version marked not verified no longer matches its install manifest: the model will not start with it until it is repaired.")
+                        @(VersionHint ?? "A version marked not verified no longer matches its install manifest: the model will not start with it until it is repaired.") <FieldDefault Runtime="RuntimeKind.Mlx" Field="mlx-version" />
                     </span>
                 </div>
                 <div class="c-field">
