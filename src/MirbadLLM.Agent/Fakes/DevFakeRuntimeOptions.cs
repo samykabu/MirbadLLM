@@ -58,6 +58,23 @@ public sealed class DevFakeRuntimeOptions
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "CA2227:Collection properties should be read only", Justification = "Bound from configuration.")]
     public Dictionary<string, List<string>>? ProcessRuntimes { get; set; }
 
+    /// <summary>
+    /// Size of the disk under every volume of the node (models, cache), with <see cref="DiskFreeGiB"/>; null (both) = the
+    /// real disk. A free share below the agent's threshold (5 %) makes the node Degraded, as on a node whose disk is full
+    /// (the demo's <c>operate</c> state).
+    /// </summary>
+    public double? DiskTotalGiB { get; set; }
+
+    /// <summary>Free space of that disk, with <see cref="DiskTotalGiB"/>.</summary>
+    public double? DiskFreeGiB { get; set; }
+
+    /// <summary>
+    /// A file that stands for the agent update helper's marker (the root-owned <c>/etc/mirbadllm-agent/update/helper</c> on a
+    /// real node): while it exists the node offers pushed agent updates. Null = the real marker. The fake node has no helper:
+    /// an update it accepts is downloaded into its spool and waits for a helper's report there.
+    /// </summary>
+    public string? UpdateHelperMarker { get; set; }
+
     /// <summary>The runtimes parsed from <see cref="ProcessRuntimes"/> by <see cref="Validate"/> (empty when none).</summary>
     public IReadOnlyList<RuntimeCapability> ProcessRuntimeCapabilities { get; private set; } = [];
 
@@ -92,6 +109,12 @@ public sealed class DevFakeRuntimeOptions
         }
 
         ProcessRuntimeCapabilities = ParseProcessRuntimes();
+        if (DiskTotalGiB.HasValue != DiskFreeGiB.HasValue || DiskTotalGiB is not (null or (> 0 and <= 1048576))
+            || DiskFreeGiB is not (null or >= 0) || DiskFreeGiB > DiskTotalGiB)
+        {
+            throw Invalid($"{SectionName}:DiskTotalGiB and DiskFreeGiB go together: a size above 0 (at most 1048576) and the free space, 0 to that size.", nameof(DiskTotalGiB));
+        }
+
         string memory = (Memory ?? "").Trim();
         int colon = memory.IndexOf(':', StringComparison.Ordinal);
         string model = colon < 0 ? memory : memory[..colon];

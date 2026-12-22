@@ -7,7 +7,9 @@ using MirbadLLM.Agent.Abstractions;
 using MirbadLLM.Agent.Contracts;
 using MirbadLLM.Agent.Events;
 using MirbadLLM.Agent.Runtimes;
+using MirbadLLM.Agent.Storage;
 using MirbadLLM.Agent.Telemetry;
+using MirbadLLM.Agent.Updates;
 using MirbadLLM.Core;
 using MirbadLLM.NodeRuntime.Abstractions;
 using MirbadLLM.NodeRuntime.Gguf;
@@ -101,6 +103,20 @@ public static class DevFakeRuntime
         // Registered before the packages: AddMirbadLLMAgent then leaves the container driver out.
         services.AddSingleton<IRuntimeDriver>(sp => sp.GetRequiredService<FakeRuntimeDriver>());
         services.AddSingleton<IHttpMessageHandlerBuilderFilter>(new NoDockerFilter());
+        if (fake.DiskTotalGiB is { } totalGiB && fake.DiskFreeGiB is { } freeGiB)
+        {
+            services.AddSingleton<IDiskSpaceProbe>(new FakeDiskSpaceProbe(freeGiB, totalGiB));
+        }
+
+        if (!string.IsNullOrWhiteSpace(fake.UpdateHelperMarker))
+        {
+            services.AddSingleton(new AgentUpdateOptions
+            {
+                Spool = Path.Combine(agent.StateDirectory, "update"),
+                HelperMarker = fake.UpdateHelperMarker,
+            });
+        }
+
         if (fake.ProcessRuntimeCapabilities.Count > 0)
         {
             // The native runtimes it claims, and the GGUF route a native node has (the real composition registers both
@@ -137,6 +153,15 @@ public static class DevFakeRuntime
     private sealed class FixedMemoryProbe(double totalGiB) : IMemoryProbe
     {
         public Task<MemorySnapshot> GetAsync(CancellationToken ct = default) => Task.FromResult(new MemorySnapshot(totalGiB, totalGiB));
+    }
+
+    /// <summary>The disk of <see cref="DevFakeRuntimeOptions.DiskTotalGiB"/> under every existing folder, as the real probe reads one.</summary>
+    internal sealed class FakeDiskSpaceProbe(double freeGiB, double totalGiB) : IDiskSpaceProbe
+    {
+        private const double Gib = 1024d * 1024 * 1024;
+
+        public DiskSpace? Probe(string path) =>
+            Directory.Exists(path) ? new DiskSpace((long)(freeGiB * Gib), (long)(totalGiB * Gib)) : null;
     }
 
     private sealed class NoNvidiaSmi : INvidiaSmiRunner

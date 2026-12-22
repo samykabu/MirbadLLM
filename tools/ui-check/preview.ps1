@@ -37,8 +37,11 @@ function Stop-Preview {
 
 if ($Stop) { Stop-Preview; return }
 
+# operate shows agents from another build than the master's, and a master compares builds only when it knows its commit:
+# that state's image is built with it. Without operate it stays "unknown", so the agent bundles' build layers are reused.
+$revision = if (" $($States -replace ',', ' ') " -like '* operate *') { (git -C $root rev-parse --short=12 HEAD) } else { 'unknown' }
 Write-Host "==> building $Image from $root"
-docker build -f (Join-Path $root 'deploy/Dockerfile') --target demo -t $Image $root
+docker build -f (Join-Path $root 'deploy/Dockerfile') --target demo --build-arg "SOURCE_REVISION=$revision" -t $Image $root
 if ($LASTEXITCODE -ne 0) { throw 'The image did not build.' }
 Stop-Preview
 Write-Host "==> starting $Name on http://127.0.0.1:$Port"
