@@ -529,7 +529,7 @@ else
             var biggest = Addable().Where(d => d.TotalMemoryBytes is > 0).MaxBy(d => d.TotalMemoryBytes);
             return biggest is null
                 ? $"{_discovery.Services.Count} found in all"
-                : $"{DiscoveredTitle(biggest)} holds {FormatBytes(biggest.TotalMemoryBytes)}";
+                : $"{biggest.Name} holds {FormatBytes(biggest.TotalMemoryBytes)}";
         }
     }
 
@@ -975,7 +975,7 @@ else
             <b>@_discovery!.Services.Count found</b> · @_discovery.Services.Count(d => d.Managed) managed · @_discovery.Services.Count(d => d.Denied) system
         </span>
         <div class="c-right">
-            <span>listed <LiveStamp At="_discoveredAt" TestId="discovered-stamp" /> · listed again by itself while this is open</span>
+            <LiveStamp At="_discoveredAt" TestId="discovered-stamp" />
             <ActionButton Small="true" Icon="refresh" DisabledReason="@(_discovering ? "Listing…" : null)" OnClick="ListAgainAsync" TestId="discovered-refresh">List again</ActionButton>
         </div>
     };
@@ -995,13 +995,14 @@ else
             }
             @foreach (string problem in _discovery.Errors)
             {
-                <span data-testid="discovered-problem"><Icon Name="warning" /> @problem </span>
+                <span data-testid="discovered-problem"><Icon Name="warning" /> @($"{problem} ")</span>
             }
             @(ScmNode
-                ? "Core Windows services (Defender, the Event Log, RPC, Windows Update, the NVIDIA display driver services, MirbadLLM's own agent) are listed so you can see what uses memory; the agent never lets anyone manage them."
+                ? "Core Windows services (Defender, Event Log, RPC, Windows Update, NVIDIA's, MirbadLLM's agent) are listed for their memory; the agent never lets anyone manage them."
                 : LaunchdNode
-                    ? "Apple's own jobs, the GitHub Actions runners, Docker, SSH and MirbadLLM's agent and host agent are listed so you can see what uses memory; the host agent never lets anyone manage them."
-                    : "System services (sshd, systemd, D-Bus, Docker, networking, the NVIDIA driver daemons…) are listed so you can see what uses memory; the host agent never lets anyone manage them.")
+                    ? "Apple's jobs, the GitHub Actions runners, Docker, SSH and MirbadLLM's agents are listed for their memory; the host agent never lets anyone manage them."
+                    : "System services (sshd, systemd, D-Bus, Docker, the NVIDIA daemons…) are listed for their memory; the host agent never lets anyone manage them.")
+            Listed again every 30 s while this is open.
         </span>
         <Pager Total="total" @bind-Page="_discoveredPage" @bind-Size="_discoveredSize" ResetKey="@($"{_kindTab}|{_filter.Trim()}")"
                QueryPrefix="discovered" Noun="services" AriaLabel="Discovered services pages" TestId="discovered-pager" />

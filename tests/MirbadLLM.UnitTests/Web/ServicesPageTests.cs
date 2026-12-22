@@ -802,7 +802,7 @@ public sealed class ServicesPageTests
         Assert.Contains("RAM they hold 1.8 GiB of 121.0 · 50.0 free · 8.0 reserve", Figure("ram"), StringComparison.Ordinal);
         Assert.Contains("GPU memory they hold 38.4 GiB most in ComfyUI", Figure("gpu"), StringComparison.Ordinal);
         // Found and not managed: not managed yet and not a system service (ssh is denied, comfyui is managed).
-        Assert.Contains("Found, not managed 4 Ollama embeddings holds 4.0 GiB", Figure("found"), StringComparison.Ordinal);
+        Assert.Contains("Found, not managed 4 ollama-embed holds 4.0 GiB", Figure("found"), StringComparison.Ordinal);
     }
 
     [Fact]
