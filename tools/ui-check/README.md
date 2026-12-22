@@ -47,6 +47,7 @@ It is a list of words, separated by commas or spaces. The preview scripts pass i
 | `library` | What the library screens show (tables below): saved benchmark and tuning runs under fixed ids, publication records (Published, Withdrawn, one whose status the portal does not give), a removed model `fake-retired`, scenarios with revisions (one archived, review criteria, a PDF and a spreadsheet input, expected answer fields), two finished jobs whose outputs wait for review (HTML, text, an image) with a rating and a blind preference. The publisher is paired with the fake portal by a configured credential. About 2 min to start (real runs first, at 4 ms a token). Goes with `attention` and `jobs`; not with `empty`. |
 | `unpaired` | The publisher has no credential (with or without `library`). Pairing on `/almanac-publisher` with any invitation of 32 characters or more works against the fake portal and saves the token "Almanac http://127.0.0.1:9900", as a real pairing does. |
 | `noportal` | No portal origin is configured: the publisher has no destination and no credential is read. |
+| `runtimes` | A **stopped** model of each runtime the model editor knows, every card of its Settings filled (table below), on a node that offers that runtime: `demo-dgx` also offers NIM (with the model's image approved), `demo-pc` also a native llama.cpp (versions b7120 and b7050) and reads GGUF headers, and a third node `demo-mac` (64 GiB unified, no Docker) offers MLX (mlx-lm 0.31.2 and 0.30.1). Their checkpoints are small fakes the product's readers accept (a `config.json` with sparse weight files, GGUF headers without tensor data). Nothing starts them: none starts with MirbadLLM and no traffic asks for them. Adds about 20 s to the start. Goes with every other state except `empty`. |
 
 Model Almanac is never called from the demo. In every state the master's portal origin is a fake portal the
 container serves on its own loopback (`deploy/demo/portal.pl`, `http://127.0.0.1:9900`), which answers the status
@@ -65,6 +66,18 @@ The records of `library`, with their addresses (`phase4/demo.md` in the option C
 | Review job: landing page on `fake-coder` and `fake-assistant` | `/jobs?job=00000000000000000000000000d4b001` | `fake-coder`'s trial Published |
 | Review job: badge on `fake-assistant` | `/jobs?job=00000000000000000000000000d4b002` | — |
 | The landing page outputs to review | `/scenario-reviews?run=00000000-0000-0000-0000-000000d4c101&window=4096&repetition=1` | — |
+
+The models of `runtimes` (`phase5/demo.md` in the option C design folder lists every setting each one has):
+
+| Model | Runtime | Node | Settings |
+|---|---|---|---|
+| `fake-vllm` | vLLM | `demo-pc`, GPUs 0 and 1 | `/models/fake-vllm/settings` |
+| `fake-llamacpp` | llama.cpp, native process | `demo-pc`, GPUs 0 and 1 with per-GPU budgets | `/models/fake-llamacpp/settings` |
+| `fake-mlx` | MLX, native process | `demo-mac` | `/models/fake-mlx/settings` |
+| `fake-sglang` | SGLang | `demo-dgx` | `/models/fake-sglang/settings` |
+| `fake-nim` | NIM | `demo-dgx` | `/models/fake-nim/settings` |
+| `fake-tensorfold` | TensorFold | `demo-dgx` | `/models/fake-tensorfold/settings` |
+| `fake-basalt` | Basalt, container | `demo-pc`, GPU 1 | `/models/fake-basalt/settings` |
 
 The jobs of `jobs` (and of `attention`), with their addresses:
 
@@ -86,7 +99,8 @@ scenario runs and failed benchmark run of `jobs` (only the job runner page queue
 scenarios, jobs and reviews of `library` (filed again from real runs, or saved by hand where only a page saves them). The benchmark and tuning
 runs of `jobs` and `running` are real runs through the API. `demo.sh` says
 why at each. `docs/design/2026-12-redesign/option-c/phase1/demo.md` has how each state is produced and what was
-checked; `phase3/demo.md` the same for `jobs` and `running`; `phase4/demo.md` for `library`, `unpaired` and `noportal`.
+checked; `phase3/demo.md` the same for `jobs` and `running`; `phase4/demo.md` for `library`, `unpaired` and `noportal`;
+`phase5/demo.md` for `runtimes`.
 
 Four things need a step by hand:
 

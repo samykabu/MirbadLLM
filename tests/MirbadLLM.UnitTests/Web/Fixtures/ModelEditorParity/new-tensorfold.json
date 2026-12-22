@@ -1,0 +1,82 @@
+{
+  "Id": "new-tensorfold",
+  "ServedName": "New tensorfold",
+  "AlmanacFamily": "Family B",
+  "AdvertisedContext": 131072,
+  "ModelPath": "par-tensorfold-v2",
+  "Quantization": null,
+  "KvCacheDtype": "bf16",
+  "MaxModelLen": 65536,
+  "MaxNumSeqs": 8,
+  "MaxNumBatchedTokens": null,
+  "MemoryBudgetGiB": 48.5,
+  "ToolCallParser": null,
+  "ReasoningParser": null,
+  "EnablePrefixCaching": true,
+  "Speculative": {"method":"dflash2","model":"/models/tf-draft"},
+  "CudaGraphMode": null,
+  "CompilationConfig": null,
+  "AsyncScheduling": null,
+  "MambaCacheMode": null,
+  "Image": null,
+  "ExtraArgs": [],
+  "AutoStart": true,
+  "Tags": [
+    "code",
+    "custom-b"
+  ],
+  "Sources": [
+    {
+      "RepoId": "org/par-v2",
+      "Folder": "par-tensorfold-v2",
+      "Revision": "rev-b",
+      "AllowPatterns": [
+        "*.safetensors",
+        "*.json"
+      ]
+    },
+    {
+      "RepoId": "org/extra-3",
+      "Folder": "extra-3",
+      "Revision": "r3",
+      "AllowPatterns": [
+        "*.txt"
+      ]
+    }
+  ],
+  "Placement": {
+    "NodeId": "pc",
+    "GpuUuids": [
+      "GPU-parity-0000-0000-0000-000000000000"
+    ],
+    "GpuIndices": [
+      0
+    ]
+  },
+  "Runtime": "tensorfold",
+  "Container": {
+    "Image": "ghcr.io/parity/tensorfold:2",
+    "ImageDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "ExtraArgs": [
+      "--log-level",
+      "debug",
+      "--trust-remote-code"
+    ],
+    "Env": {
+      "HF_HOME": "/cache",
+      "LOG_LEVEL": "debug"
+    },
+    "SecretEnv": {
+      "HF_TOKEN": "hf token"
+    },
+    "RegistryLogin": {
+      "Host": "ghcr.io",
+      "Username": "parity-bot",
+      "TokenName": "registry token"
+    }
+  },
+  "KeepServingDuringJobs": true,
+  "StartOnRequest": true,
+  "IdleStopMinutes": 45,
+  "StopToMakeRoom": true
+}

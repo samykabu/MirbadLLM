@@ -1,0 +1,64 @@
+{
+  "Id": "new-nim",
+  "ServedName": "New nim",
+  "AlmanacFamily": "Family B",
+  "AdvertisedContext": 131072,
+  "ModelPath": "new-nim",
+  "Quantization": null,
+  "KvCacheDtype": "fp8",
+  "MaxModelLen": 262144,
+  "MaxNumSeqs": 16,
+  "MaxNumBatchedTokens": null,
+  "MemoryBudgetGiB": 48.5,
+  "ToolCallParser": null,
+  "ReasoningParser": null,
+  "EnablePrefixCaching": true,
+  "Speculative": null,
+  "CudaGraphMode": null,
+  "CompilationConfig": null,
+  "AsyncScheduling": null,
+  "MambaCacheMode": null,
+  "Image": null,
+  "ExtraArgs": [],
+  "AutoStart": true,
+  "Tags": [
+    "code",
+    "custom-b"
+  ],
+  "Sources": [],
+  "Placement": {
+    "NodeId": "pc",
+    "GpuUuids": [
+      "GPU-parity-0000-0000-0000-000000000000"
+    ],
+    "GpuIndices": [
+      0
+    ]
+  },
+  "Runtime": "nim",
+  "Container": {
+    "Image": "nvcr.io/nim/meta/llama-3.1-8b-instruct:1.1",
+    "ImageDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "ExtraArgs": [
+      "--log-level",
+      "debug",
+      "--trust-remote-code"
+    ],
+    "Env": {
+      "HF_HOME": "/cache",
+      "LOG_LEVEL": "debug"
+    },
+    "SecretEnv": {
+      "HF_TOKEN": "hf token"
+    },
+    "RegistryLogin": {
+      "Host": "nvcr.io",
+      "Username": "parity-bot",
+      "TokenName": "registry token"
+    }
+  },
+  "KeepServingDuringJobs": true,
+  "StartOnRequest": true,
+  "IdleStopMinutes": 45,
+  "StopToMakeRoom": true
+}

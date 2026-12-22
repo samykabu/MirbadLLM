@@ -69,6 +69,9 @@ else
             {
                 @Item(NodeAction.Drain, "pause", "Drain…", "drain")
             }
+            @* Add model opened on this node (changes.md new 14, review MO-16): a link, not an action. *@
+            <a href="@ObjectLinks.AddModelOn(Row.Id)" class="row-menu-item" role="menuitem" tabindex="-1"
+               data-testid="@($"{TestIdPrefix}-add-model-{Row.Id}")"><Icon Name="plus" /> Add model on this node</a>
         }
         @if (CanRotate && NodeActionRules.CanRotate(Row))
         {

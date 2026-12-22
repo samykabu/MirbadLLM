@@ -1,0 +1,18 @@
+{
+  "id": "fake-basalt", "servedName": "demo/qwen3-8b-basalt", "almanacFamily": "Qwen3 8B",
+  "advertisedContext": 8192, "modelPath": "demo-qwen3-8b-basalt", "kvCacheDtype": "fp8", "maxModelLen": 8192, "maxNumSeqs": 4,
+  "toolCallParser": null, "reasoningParser": null, "memoryBudgetGiB": 6, "runtime": "basalt",
+  "basalt": { "modelFile": "qwen3-8b.basalt", "delivery": "container", "shortRead": 128, "vision": "cpu" },
+  "container": {
+    "image": "ghcr.io/demo-org/basalt:1.2.0", "imageDigest": "sha256:1afd8248409606757f04a24b92ae734e14d5f3f5df9b487e3a4c4fca48d36ca9",
+    "env": { "BASALT_LOG": "info" }, "secretEnv": { "HF_TOKEN": "huggingface" },
+    "registryLogin": { "host": "ghcr.io", "username": "demo-user", "tokenName": "github" }
+  },
+  "autoStart": false, "tags": [ "chat", "vision", "demo-runtime" ],
+  "sources": [
+    { "repoId": "demo-org/Qwen3-8B-basalt", "folder": "demo-qwen3-8b-basalt", "revision": "main", "allowPatterns": [ "*.basalt", "*.json" ] },
+    { "repoId": "demo-org/Qwen3-8B-basalt-vision", "folder": "demo-qwen3-8b-basalt-vision" }
+  ],
+  "placement": { "nodeId": "demo-pc", "gpuUuids": [ "GPU-00000000-0000-0000-0000-00000000de01" ] },
+  "keepServingDuringJobs": true, "startOnRequest": true, "idleStopMinutes": 10, "stopToMakeRoom": true
+}

@@ -81,7 +81,7 @@ public sealed class ContainerRuntimeArgsParserTests
         };
 
         Assert.Equal(
-            ["Served name", "Speculative decoding", "Container image", "Container extra args"],
+            ["Served name", "Speculative decoding", "Image", "Extra args"],
             SettingChanges.AllRestartNeeded(launched, saved).Select(c => c.Label));
     }
 
@@ -94,6 +94,6 @@ public sealed class ContainerRuntimeArgsParserTests
         var launched = ContainerRuntimeArgsParser.Parse(launch, nim);
 
         Assert.Empty(SettingChanges.AllRestartNeeded(launched, nim));
-        Assert.Equal(["Container image"], SettingChanges.AllRestartNeeded(launched, nim with { Container = nim.Container! with { Image = "nim:2" } }).Select(c => c.Label));
+        Assert.Equal(["Image"], SettingChanges.AllRestartNeeded(launched, nim with { Container = nim.Container! with { Image = "nim:2" } }).Select(c => c.Label));
     }
 }

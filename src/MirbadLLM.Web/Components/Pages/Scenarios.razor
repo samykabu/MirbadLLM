@@ -7,9 +7,6 @@
 @using MirbadLLM.Orchestration.Benchmarking
 @inject BenchmarkStore Store
 @inject Toasts Toasts
-@inject NavigationManager Nav
-@inject IJSRuntime JS
-@implements IAsyncDisposable
 
 <PageTitle>Scenarios · MirbadLLM</PageTitle>
 
@@ -19,7 +16,7 @@
    starting a new one and leaving the page ask first when the form has unsaved changes. Archive… and loading the
    example always ask first. Nothing saves or archives on load. *@
 <CPage TestId="scenarios">
-    <NavigationLock OnBeforeInternalNavigation="OnLeaving" ConfirmExternalNavigation="@(Dirty && !_leaving)" />
+    <LeaveGuard @ref="_guard" Dirty="Dirty" OnAsk="AskToLeave" />
     <PageHeader Title="Scenarios">
         <Stamp>
             @if (_groups is not null)
@@ -320,9 +317,10 @@
 
     <ConfirmDialog @bind-Open="_leaveOpen" TestId="scenario-leave-dialog" Destructive="true" DangerFill="true"
                    Title="@($"\"{_open?.Title ?? "New scenario"}\" has {Plural(Changes.Count, "unsaved change")}")"
-                   CancelLabel="Stay and keep editing" ConfirmLabel="@(_leaveTarget is null ? "Discard and open" : "Discard and leave")" Action="DiscardAndGoAsync">
+                   CancelLabel="Stay and keep editing" ConfirmLabel="@(_leavingPage ? "Discard and leave" : "Discard and open")" Action="DiscardAndGoAsync"
+                   OnCancel="() => _guard?.Stay()">
         <p>@(_open is null ? "Typed in the new form" : $"Changed since revision {NumberOf(_open)}"): @string.Join(", ", Changes).
-            @(_leaveTarget is null ? "Opening another scenario, another revision or a new form replaces what is in the form." : "Leaving the page drops them.")</p>
+            @(!_leavingPage ? "Opening another scenario, another revision or a new form replaces what is in the form." : "Leaving the page drops them.")</p>
         <p class="c-small c-muted">This question appears only when the form has unsaved changes.</p>
     </ConfirmDialog>
 
@@ -383,42 +381,9 @@
     private Outcome? _saveOutcome;
     private ElementReference _titleRef, _descRef, _promptRef, _expRef;
 
-    private bool _leaveOpen, _archiveOpen, _exampleOpen, _leaving;
+    private bool _leaveOpen, _archiveOpen, _exampleOpen, _leavingPage;
     private Action? _leaveNext;
-    private string? _leaveTarget;
-
-    private IJSObjectReference? _module;
-    private bool _linksHeld;
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        bool hold = Dirty && !_leaving;
-        if (hold == _linksHeld) return;
-        _linksHeld = hold;
-        try
-        {
-            _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./Components/Pages/Scenarios.razor.js");
-            if (_module is not null) await _module.InvokeVoidAsync("holdLinks", hold);
-        }
-        catch (Exception ex) when (ex is JSDisconnectedException or JSException or InvalidOperationException)
-        {
-            // The circuit is gone or prerendering: nothing to hold.
-        }
-    }
-
-    public async ValueTask DisposeAsync()
-    {
-        if (_module is null) return;
-        try
-        {
-            if (_linksHeld) await _module.InvokeVoidAsync("holdLinks", false);
-            await _module.DisposeAsync();
-        }
-        catch (JSDisconnectedException)
-        {
-            // The circuit is gone with the page.
-        }
-    }
+    private LeaveGuard? _guard;
 
     protected override async Task OnInitializedAsync()
     {
@@ -505,35 +470,34 @@
     {
         if (!Dirty) { next(); return; }
         _leaveNext = next;
-        _leaveTarget = null;
+        _leavingPage = false;
         _leaveOpen = true;
     }
 
-    // Leaving the page while the form has changes. A navigation the interactive router makes (NavigationManager) is
-    // held here and the page's own question is asked. A link of the console's bars uses enhanced navigation, which
-    // NavigationLock does not see: while the form has changes Scenarios.razor.js turns it off, so the link loads its
-    // page in full and the browser asks, as it does for a reload, closing the tab or another address
-    // (ConfirmExternalNavigation). The browser decides the words of its question.
-    private void OnLeaving(LocationChangingContext context)
+    // Leaving the page while the form has changes (LeaveGuard): a navigation the app makes, Back and Forward get this
+    // page's question; a link of the bars, a reload, closing the tab or another address get the browser's own.
+    private void AskToLeave(string? target)
     {
-        if (_leaving || !Dirty) return;
-        context.PreventNavigation();
-        var target = context.TargetLocation;
-        _leaveTarget = target;
-        _leaveNext = () => { _leaving = true; Nav.NavigateTo(target); };
+        _leaveNext = null;
+        _leavingPage = true;
         _leaveOpen = true;
-        StateHasChanged();
     }
 
-    private Task<Outcome?> DiscardAndGoAsync()
+    private async Task<Outcome?> DiscardAndGoAsync()
     {
         var next = _leaveNext;
-        bool leaving = _leaveTarget is not null;
+        bool leaving = _leavingPage;
         _leaveNext = null;
-        _leaveTarget = null;
+        _leavingPage = false;
+        if (leaving)
+        {
+            if (_guard is not null) await _guard.LeaveAsync();
+            return null;
+        }
+
         next?.Invoke();
-        if (!leaving) Toasts.Warn("Changes discarded. The form shows what you opened.");
-        return Task.FromResult<Outcome?>(null);
+        Toasts.Warn("Changes discarded. The form shows what you opened.");
+        return null;
     }
 
     private void OpenNew()

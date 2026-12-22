@@ -48,6 +48,19 @@ public sealed class DevFakeRuntimeOptions
     /// <summary>Product name the fake <c>nvidia-smi</c> reports for every GPU of a discrete node.</summary>
     public string GpuName { get; set; } = DefaultGpuName;
 
+    /// <summary>
+    /// Native runtimes the node reports besides its container ones (the demo's <c>runtimes</c> state): <c>llamacpp</c> or
+    /// <c>mlx</c> → the installed versions, the first the node default, e.g. <c>"ProcessRuntimes": { "mlx": [ "0.31.2" ] }</c>.
+    /// Each is reported as a process runtime with those versions verified, plus <c>gguf.inspect</c> as a native node has, so
+    /// the model editor can show these runtimes. The fake driver still launches containers only: such a model is refused
+    /// when it starts.
+    /// </summary>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "CA2227:Collection properties should be read only", Justification = "Bound from configuration.")]
+    public Dictionary<string, List<string>>? ProcessRuntimes { get; set; }
+
+    /// <summary>The runtimes parsed from <see cref="ProcessRuntimes"/> by <see cref="Validate"/> (empty when none).</summary>
+    public IReadOnlyList<RuntimeCapability> ProcessRuntimeCapabilities { get; private set; } = [];
+
     /// <summary>How long a fake model "loads" (Starting, <c>/health</c> 503) before it is Ready.</summary>
     public TimeSpan StartDelay { get; set; } = TimeSpan.FromSeconds(2);
 
@@ -78,6 +91,7 @@ public sealed class DevFakeRuntimeOptions
             throw new ArgumentException($"{SectionName}:StartDelay and TokenDelay must not be negative.", nameof(StartDelay));
         }
 
+        ProcessRuntimeCapabilities = ParseProcessRuntimes();
         string memory = (Memory ?? "").Trim();
         int colon = memory.IndexOf(':', StringComparison.Ordinal);
         string model = colon < 0 ? memory : memory[..colon];
@@ -152,6 +166,35 @@ public sealed class DevFakeRuntimeOptions
         MemoryModel = MemoryModel.Discrete;
         MemoryGiB = HostMemoryGiB;
         Gpus = [.. uuids.Select((uuid, index) => new DevFakeGpu(index, uuid, name, perGpu))];
+    }
+
+    private List<RuntimeCapability> ParseProcessRuntimes()
+    {
+        var runtimes = new List<RuntimeCapability>();
+        foreach (var (name, versions) in ProcessRuntimes ?? [])
+        {
+            RuntimeKind kind = name.Trim().ToLowerInvariant() switch
+            {
+                "llamacpp" => RuntimeKind.LlamaCpp,
+                "mlx" => RuntimeKind.Mlx,
+                _ => throw Invalid($"{SectionName}:ProcessRuntimes: '{name}' is not llamacpp or mlx.", nameof(ProcessRuntimes)),
+            };
+            List<string> list = [.. (versions ?? []).Select(v => (v ?? "").Trim())];
+            if (list.Count == 0 || list.Exists(v => v.Length == 0) || list.Distinct(StringComparer.Ordinal).Count() != list.Count)
+            {
+                throw Invalid($"{SectionName}:ProcessRuntimes:{name} must list one or more different versions.", nameof(ProcessRuntimes));
+            }
+
+            runtimes.Add(new RuntimeCapability
+            {
+                Kind = kind,
+                Delivery = LaunchDelivery.Process,
+                Available = true,
+                Versions = [.. list.Select((v, i) => new RuntimeVersion(v, null, Verified: true, Default: i == 0))],
+            });
+        }
+
+        return runtimes;
     }
 
     private static ArgumentException Invalid(string message, string paramName) => new(message, paramName);

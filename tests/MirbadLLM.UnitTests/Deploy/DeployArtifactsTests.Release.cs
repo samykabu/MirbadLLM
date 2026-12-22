@@ -211,6 +211,8 @@ public sealed partial class DeployArtifactsTests
         Assert.Equal(new[] { pc.NodeId }, join.Nodes);
         Assert.True(join.AutoApprove);
         Assert.Equal(root + "/join", join.OutputDirectory);
+        // The calm demo keeps the product's enroll limit (DemoStates_AddFakeNodesAndModelsOnly_AndRefuseAnUnknownState checks where a state raises it).
+        Assert.Equal(new EnrollmentOptions().RateLimitPermits, enrollment.RateLimitPermits);
         DevJoinTokens.Validate(join, new DemoEnvironment("Development"), dgx.NodeId);
         Assert.Contains("--node-id \"$1\" --state-dir \"$ROOT/$1/state\" --address \"https://127.0.0.1:$2\" ", script, StringComparison.Ordinal);
         Assert.Contains($"\njoin {pc.NodeId} {pc.Port}\n", script, StringComparison.Ordinal);
@@ -238,7 +240,7 @@ public sealed partial class DeployArtifactsTests
         string script = File.ReadAllText(RepoFile("deploy", "demo", "demo.sh")).ReplaceLineEndings("\n");
         string root = Regex.Match(script, @"^ROOT=(\S+)$", RegexOptions.Multiline).Groups[1].Value;
         string[] states = [.. Regex.Match(script, @"^ +(\w+(?: \| \w+)+)\) ;;$", RegexOptions.Multiline).Groups[1].Value.Split(" | ")];
-        Assert.Equal(["attention", "takeover", "empty", "password", "recovery", "jobs", "running", "library", "unpaired", "noportal"], states);
+        Assert.Equal(["attention", "takeover", "empty", "password", "recovery", "jobs", "running", "library", "unpaired", "noportal", "runtimes"], states);
         // Each state is documented where the script is described and where the preview is.
         string readme = File.ReadAllText(RepoFile("tools", "ui-check", "README.md"));
         Assert.All(states, state =>
@@ -262,9 +264,22 @@ public sealed partial class DeployArtifactsTests
         // Every node a state adds listens on its own loopback port, and every model it adds is named as a fake and placed
         // on a demo node. The calm fleet's names stay: the UI checks read them.
         var joins = Regex.Matches(script, @"^ *join (demo-[a-z]+) (\d+)$", RegexOptions.Multiline).Select(m => (Node: m.Groups[1].Value, Port: int.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture))).ToList();
-        Assert.Equal(["demo-pc", "demo-lab", "demo-new", "demo-old", "demo-away"], joins.Select(j => j.Node));
+        Assert.Equal(["demo-pc", "demo-mac", "demo-lab", "demo-new", "demo-old", "demo-away"], joins.Select(j => j.Node));
         Assert.Equal(joins.Count + 1, joins.Select(j => j.Port).Append(dgx.Port).Distinct().Count());
-        Assert.Equal((pc.Port, lab.Port), (joins[0].Port, joins[1].Port));
+        Assert.Equal((pc.Port, DemoAgent("demo-mac", root).Port, lab.Port), (joins[0].Port, joins[1].Port, joins[2].Port));
+        // Every node enrolls once from 127.0.0.1, demo-dgx from its bootstrap bundle and the others with join, within a
+        // minute when no real runs sit between them. Above the product's limit of attempts per address a minute (attention
+        // and runtimes: 6 nodes) the last join was refused, so the script gives that master one attempt per node, through
+        // the product's setting, in both of its starts; at or below the limit it changes nothing.
+        Match permits = Regex.Match(script, @"^\(\( \$\{#JOINERS\[@\]\} \+ 2 <= (\d+) \)\) \|\| settings\+=\(""(MirbadLLM__\w+)=\$\(\( \$\{#JOINERS\[@\]\} \+ 2 \)\)""\)$", RegexOptions.Multiline);
+        Assert.True(permits.Success, "demo.sh raises the enroll limit for the nodes it joins");
+        Assert.Equal(new EnrollmentOptions().RateLimitPermits, int.Parse(permits.Groups[1].Value, CultureInfo.InvariantCulture));
+        // The name is the product's setting: bound as the master binds its environment, it sets the enroll limit.
+        EnrollmentOptions raised = new ConfigurationBuilder().AddInMemoryCollection([KeyValuePair.Create(permits.Groups[2].Value.Replace("__", ":", StringComparison.Ordinal), (string?)"6")])
+            .Build().GetSection(EnrollmentOptions.SectionName).Get<EnrollmentOptions>()!;
+        Assert.Equal(6, raised.RateLimitPermits);
+        Assert.True(joins.Count + 1 > new EnrollmentOptions().RateLimitPermits, "all states together enroll more nodes than the product's limit");
+        Assert.Equal(2, Regex.Count(script, @"^ *start_master ""\$\{settings\[@\]\}"" ", RegexOptions.Multiline));
         var added = Regex.Matches(script, @"^ +add_model (\S+) (\S+) ", RegexOptions.Multiline).Where(m => !m.Groups[1].Value.StartsWith('"')).ToList();
         Assert.Equal(["fake-reasoner", "fake-vision", "fake-embed", "fake-archive"], added.Select(m => m.Groups[1].Value));
         Assert.All(added, m => Assert.Contains(m.Groups[2].Value, new[] { dgx.NodeId, lab.NodeId, "demo-old" }));
@@ -300,7 +315,7 @@ public sealed partial class DeployArtifactsTests
         }
 
         // A refusal comes before the script touches anything (it would clear its state folder and start a master next).
-        foreach (string bad in new[] { "calm", "attention,bogus", "empty attention", "jobs,empty", "empty running", "library empty" })
+        foreach (string bad in new[] { "calm", "attention,bogus", "empty attention", "jobs,empty", "empty running", "library empty", "runtimes,empty" })
         {
             var refused = await RunAsync(bash, ["deploy/demo/demo.sh"], new() { ["DEMO_STATES"] = bad });
             Assert.Equal(1, refused.Exit);

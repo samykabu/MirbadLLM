@@ -167,6 +167,10 @@
     [Parameter]
     public EventCallback<string?> OnChanged { get; set; }
 
+    /// <summary>Raised after <see cref="OnChanged"/> with the id of the node this dialog saw approved.</summary>
+    [Parameter]
+    public EventCallback<string> OnApproved { get; set; }
+
     protected override void OnInitialized()
     {
         _admin = ServiceProvider.GetService<NodeAdminService>();
@@ -331,6 +335,7 @@
                 string name = record.DisplayName ?? record.Id;
                 await CloseAsync();
                 await OnChanged.InvokeAsync($"{name} is approved. The master now connects to it.");
+                await OnApproved.InvokeAsync(record.Id);
             }
             catch (NodeApiException ex)
             {
@@ -445,6 +450,7 @@
             string name = record.DisplayName ?? record.Id;
             await CloseAsync();
             await OnChanged.InvokeAsync($"{name} is approved.");
+            await OnApproved.InvokeAsync(record.Id);
             return;
         }
 

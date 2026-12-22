@@ -42,11 +42,19 @@
     "/scenario-reviews?run=00000000-0000-0000-0000-000000d4c101&window=4096&repetition=1",
     "/scenario-reviews?run=00000000-0000-0000-0000-000000d4c102&window=4096&repetition=1",
     "/scenario-reviews?run=00000000-0000-0000-0000-000000d4c201&window=4096&repetition=1",
-    "/scenario-reviews?run=00000000-0000-0000-0000-000000d4c101&window=8192&repetition=3"
+    "/scenario-reviews?run=00000000-0000-0000-0000-000000d4c101&window=8192&repetition=3",
+    "/models/fake-coder/settings",
+    "/models/fake-vision/settings",
+    "/models/fake-vllm/settings",
+    "/models/fake-llamacpp/settings",
+    "/models/fake-mlx/settings",
+    "/models/fake-sglang/settings",
+    "/models/fake-nim/settings",
+    "/models/fake-tensorfold/settings",
+    "/models/fake-basalt/settings",
+    "/models/new"
   ],
   "others": [
-    "/models/new",
-    "/models/fake-coder/settings",
     "/nodes",
     "/nodes/demo-dgx",
     "/services",

@@ -81,7 +81,7 @@ public sealed class PlacementEditorTests
 
             var cut = ctx.Render<ModelEditor>(p => p.Add(x => x.Id, "sg"));
             Assert.Empty(cut.FindAll("[data-testid=field-speculative-method]"));
-            cut.Find("[data-testid=field-speculative-enabled]").Change(true);
+            cut.Find("[data-testid=field-speculative-enabled]").Click();
             cut.Find("[data-testid=field-speculative-draft-model]").Change("/models/sg-dflash");
             cut.Find("form").Submit();
             Assert.Contains("needs an algorithm", cut.Find("[data-testid=save-error]").TextContent, StringComparison.Ordinal);
@@ -124,9 +124,12 @@ public sealed class PlacementEditorTests
             var edit = ctx.Render<ModelEditor>(p => p.Add(x => x.Id, "m1"));
             var add = ctx.Render<ModelEditor>();
 
+            // Add model (option C) has no Where step on a fleet of one with nothing to choose: its Plan card names the node.
+            Assert.Equal("dgx", edit.Find("[data-testid=field-node-readonly]").TextContent.Trim());
+            Assert.Equal("dgx", add.Find("[data-testid=plan-node]").TextContent.Trim());
+            Assert.Empty(add.FindAll("[data-testid=wizard-step-where]"));
             foreach (var cut in new[] { edit, add })
             {
-                Assert.Equal("dgx", cut.Find("[data-testid=field-node-readonly]").TextContent.Trim());
                 Assert.Empty(cut.FindAll("[data-testid=placement-section]"));
                 Assert.Empty(cut.FindAll("[data-testid=move-button]"));
                 Assert.Empty(cut.FindAll("[data-testid=unplace-button]"));
@@ -134,7 +137,7 @@ public sealed class PlacementEditorTests
                 Assert.Empty(cut.FindAll("[data-testid=move-dialog]"));
             }
 
-            Assert.Contains("Folder already on the DGX", add.Markup, StringComparison.Ordinal);
+            Assert.Contains("Folder on dgx", add.Find("[data-testid=source-folder-tab]").TextContent, StringComparison.Ordinal);
         }
         finally
         {
@@ -181,7 +184,7 @@ public sealed class PlacementEditorTests
 
             var cut = ctx.Render<ModelEditor>();
 
-            Assert.Equal("dgx", cut.Find("[data-testid=field-node-readonly]").TextContent.Trim());
+            Assert.Equal("dgx", cut.Find("[data-testid=plan-node]").TextContent.Trim());
             Assert.Empty(cut.FindAll("[data-testid=placement-section]"));
         }
         finally
@@ -207,7 +210,7 @@ public sealed class PlacementEditorTests
             cut.Find("[data-testid=field-image-digest]").Change("sha256:XYZ");
             Assert.Contains("64 lowercase hex", cut.Find("[data-testid=field-image-digest-error]").TextContent, StringComparison.Ordinal);
             cut.Find("form").Submit();
-            Assert.StartsWith("Image digest:", cut.Find("[data-testid=save-error]").TextContent.Trim(), StringComparison.Ordinal);
+            Assert.StartsWith("Not saved: Image digest:", cut.Find("[data-testid=save-error]").TextContent.Trim(), StringComparison.Ordinal);
             Assert.Equal(Digest, (await registry.GetAsync("m1", Ct))!.ImageDigest);
 
             cut.Find("[data-testid=field-image-digest]").Change(Digest.Replace("0123", "4567", StringComparison.Ordinal));
@@ -239,7 +242,7 @@ public sealed class PlacementEditorTests
         var cut = Loaded(ctx.Render<ModelEditor>(p => p.Add(x => x.Id, "m2").Add(x => x.LiveRefreshInterval, TimeSpan.FromMilliseconds(200))));
 
         Assert.Contains("pc-office", cut.Find("[data-testid=placement-node-id]").TextContent, StringComparison.Ordinal);
-        Assert.Contains("Move to another node", cut.Find("[data-testid=move-button]").TextContent, StringComparison.Ordinal);
+        Assert.Contains("Move…", cut.Find("[data-testid=move-button]").TextContent, StringComparison.Ordinal);
         Assert.NotNull(cut.Find("[data-testid=unplace-button]"));
         Assert.Empty(cut.FindAll("[data-testid=field-node-readonly]"));
         Assert.Empty(cut.FindAll("[data-testid=field-node]")); // the node of an existing model is not a field: changing it is a move
@@ -252,7 +255,7 @@ public sealed class PlacementEditorTests
         cut.WaitForAssertion(() =>
         {
             Assert.Contains("free after the", cut.Find($"[data-testid=placement-gpus-option-{Gpu1}]").TextContent, StringComparison.Ordinal);
-            Assert.Contains("Fits on pc-office", cut.Find("[data-testid=placement-fit]").TextContent, StringComparison.Ordinal);
+            Assert.Contains("Fits on pc-office", cut.Find("[data-testid=memory-budget-fit]").TextContent, StringComparison.Ordinal);
         }, Wait);
     }
 
@@ -344,16 +347,16 @@ public sealed class PlacementEditorTests
         using var ctx = cluster.Context();
         var cut = Loaded(ctx.Render<ModelEditor>());
 
-        Assert.Contains("Choose the node under Placement first", cut.Find("[data-testid=field-source-folder]").TextContent, StringComparison.Ordinal);
+        Assert.Contains("Choose the node under Where first", cut.Find("[data-testid=field-source-folder]").TextContent, StringComparison.Ordinal);
         cut.Find("[data-testid=field-id]").Change("new-on-pc");
         cut.Find("[data-testid=field-served-name]").Change("New-On-Pc");
         cut.Find("[data-testid=field-model-path]").Change("pc-only-ckpt");
         cut.Find("form").Submit();
         cut.WaitForAssertion(() => Assert.Contains("More than one node exists", cut.Find("[data-testid=save-error]").TextContent, StringComparison.Ordinal), Wait);
 
-        cut.ChangeAt("[data-testid=field-node]", "pc-office");
+        cut.ClickAt("[data-testid=node-option-pc-office]");
         cut.WaitForAssertion(() => Assert.Contains("pc-only-ckpt", cut.Find("[data-testid=field-source-folder]").TextContent, StringComparison.Ordinal), Wait);
-        Assert.Contains("Folder already on pc-office", cut.Markup, StringComparison.Ordinal);
+        Assert.Contains("Folder on pc-office", cut.Find("[data-testid=source-folder-tab]").TextContent, StringComparison.Ordinal);
         cut.Find("form").Submit();
         cut.WaitForAssertion(() => Assert.Contains("Tick at least one GPU on pc-office", cut.Find("[data-testid=save-error]").TextContent, StringComparison.Ordinal), Wait);
 
@@ -374,7 +377,7 @@ public sealed class PlacementEditorTests
         using var ctx = cluster.Context();
         var cut = Loaded(ctx.Render<ModelEditor>());
 
-        cut.ChangeAt("[data-testid=field-node]", "pc-office");
+        cut.ClickAt("[data-testid=node-option-pc-office]");
         cut.ChangeAt($"[data-testid=placement-gpus-check-{Gpu0}]", true);
         cut.Find("[data-testid=field-id]").Change("refused");
         cut.Find("[data-testid=field-served-name]").Change("Refused");
@@ -468,6 +471,8 @@ public sealed class PlacementEditorTests
         cut.WaitForAssertion(() => Assert.Contains("pc-office", cut.Find("[data-testid=placement-node-id]").TextContent, StringComparison.Ordinal), Wait);
 
         cut.ClickAt("[data-testid=move-dialog-close]");
+        // Move stays off until the page has read that the move ended (it can lag the placement on a slow runner).
+        cut.WaitForElement("[data-testid=move-button]", Wait);
         cut.ClickAt("[data-testid=move-button]");
         cut.ChangeAt("[data-testid=move-target]", "dgx");
         cut.ChangeAt("[data-testid=move-token]", saved.Id);
@@ -567,6 +572,39 @@ public sealed class PlacementEditorTests
     }
 
     [Fact]
+    public async Task Settings_AMoveStartedElsewhere_IsReadByTheLiveRefresh_AndThePlacementCardSaysItIsMoving()
+    {
+        // cov 100 (the moving callout) and cov 266 (the page re-reads a running move without being asked; 5 s by default).
+        Assert.Equal(TimeSpan.FromSeconds(5), new ModelEditor().LiveRefreshInterval);
+        await using var cluster = await PlacementCluster.StartAsync(MoveCluster.Model("m1", "m1-ckpt"));
+        await cluster.Cluster.Pc.SetDownloadsHeldAsync(true);
+        using var ctx = cluster.Context();
+        var cut = Loaded(ctx.Render<ModelEditor>(p => p.Add(x => x.Id, "m1").Add(x => x.LiveRefreshInterval, TimeSpan.FromMilliseconds(200))));
+        Assert.Empty(cut.FindAll("[data-testid=placement-move-active]"));
+
+        // Through the service, as the API or another browser would: the page is not told.
+        await cluster.Master.Moves.StartMoveAsync("m1", new ModelMoveRequest { TargetNodeId = "pc-office", GpuUuids = [Gpu0] }, new MoveCaller("admin:test", "test"), Ct);
+        await ExitEnv.UntilAsync(async () => (await cluster.Master.Client("pc-office").GetDownloadAsync("m1-ckpt", Ct))?.State == DownloadState.Downloading, "the download");
+
+        cut.WaitForAssertion(() =>
+        {
+            var callout = cut.Find("[data-testid=placement-move-active]");
+            Assert.Contains("Moving to pc-office", callout.TextContent, StringComparison.Ordinal);
+            Assert.Contains("GPUs and Move are off until it ends.", callout.TextContent, StringComparison.Ordinal);
+            Assert.Equal("View progress", cut.Find("[data-testid=view-move]").TextContent.Trim());
+        }, Wait);
+        Assert.Empty(cut.FindAll("[data-testid=move-button]"));
+        Assert.Empty(cut.FindAll("[data-testid=unplace-button]"));
+
+        // View progress opens the move's dialog; cancelling there leaves the model where it was.
+        cut.ClickAt("[data-testid=view-move]");
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=move-cancel]")), Wait);
+        cut.ClickAt("[data-testid=move-cancel]");
+        cut.WaitForAssertion(() => Assert.Contains("Nothing changed: m1 stays on dgx", cut.Find("[data-testid=move-failed]").TextContent, StringComparison.Ordinal), Wait);
+        await cluster.Cluster.Pc.SetDownloadsHeldAsync(false);
+    }
+
+    [Fact]
     public async Task MoveDialog_StartRefusedOnTheTarget_EndsDoneWithTheReason_AndStartAnywayNamesTheRefusingGpu()
     {
         // 30 GiB on one 16 GiB card: the per-GPU admission of pc-office refuses the start after the commit (D94, D96).
@@ -581,7 +619,7 @@ public sealed class PlacementEditorTests
         cut.WaitForAssertion(() => Assert.Contains("Does not fit on pc-office", cut.Find("[data-testid=move-fit]").TextContent, StringComparison.Ordinal), Wait);
         cut.ClickAt("[data-testid=move-confirm]");
 
-        cut.WaitForAssertion(() => Assert.Contains("starting it there was refused", cut.Find("[data-testid=move-done-error]").TextContent, StringComparison.Ordinal), Wait);
+        cut.WaitForAssertion(() => Assert.Contains("the start there was refused", cut.Find("[data-testid=move-done-error]").TextContent, StringComparison.Ordinal), Wait);
         Assert.Equal("Moved big to pc-office, not started", cut.Find("[data-testid=move-dialog-title]").TextContent);
         cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=placement-move-error]")), Wait); // the page says it too
 
@@ -635,7 +673,7 @@ public sealed class PlacementEditorTests
         cut.WaitForAssertion(() =>
         {
             Assert.NotNull(cut.Find("[data-testid=placement-unplaced]"));
-            Assert.Contains("Move to a node", cut.Find("[data-testid=move-button]").TextContent, StringComparison.Ordinal);
+            Assert.Contains("Place on a node…", cut.Find("[data-testid=move-button]").TextContent, StringComparison.Ordinal);
             Assert.Empty(cut.FindAll("[data-testid=unplace-button]"));
         }, Wait);
     }
@@ -657,7 +695,7 @@ public sealed class PlacementEditorTests
         cut.ClickAt("[data-testid=confirm-unplace]");
         if (!signedIn)
         {
-            cut.WaitForAssertion(() => Assert.Contains("Sign in to the portal", cut.Find("[data-testid=unplace-error]").TextContent, StringComparison.Ordinal), Wait);
+            cut.WaitForAssertion(() => Assert.Contains("Sign in to the portal", cut.Find("[data-testid=unplace-dialog-refusal]").TextContent, StringComparison.Ordinal), Wait);
             Assert.Equal("dgx", (await cluster.Master.Models.GetAsync("m1", Ct))!.Placement!.NodeId);
             return;
         }

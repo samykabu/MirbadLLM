@@ -1,0 +1,52 @@
+{
+  "Id": "recipe-<generated>",
+  "ServedName": "Parity Recipe",
+  "ModelPath": "recipe-<generated>",
+  "Quantization": "fp8",
+  "KvCacheDtype": "auto",
+  "MaxModelLen": 16384,
+  "MaxNumSeqs": 8,
+  "MaxNumBatchedTokens": 8192,
+  "MemoryBudgetGiB": 36,
+  "ToolCallParser": "hermes",
+  "ReasoningParser": "deepseek_r1",
+  "EnablePrefixCaching": true,
+  "Speculative": null,
+  "CudaGraphMode": null,
+  "CompilationConfig": null,
+  "AsyncScheduling": false,
+  "MambaCacheMode": null,
+  "Image": "registry.lan/vllm:pc",
+  "ImageDigest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "ExtraArgs": [],
+  "AutoStart": false,
+  "Tags": [
+    "chat",
+    "reasoning",
+    "tool-calling"
+  ],
+  "Sources": [
+    {
+      "RepoId": "org/par-recipe",
+      "Folder": "recipe-<generated>",
+      "Revision": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "AllowPatterns": [
+        "*.json",
+        "*.safetensors",
+        "*.jinja",
+        "*.txt",
+        "tokenizer*",
+        "*.model"
+      ]
+    }
+  ],
+  "Placement": {
+    "NodeId": "pc",
+    "GpuUuids": [
+      "GPU-parity-0000-0000-0000-000000000000"
+    ],
+    "GpuIndices": [
+      0
+    ]
+  }
+}

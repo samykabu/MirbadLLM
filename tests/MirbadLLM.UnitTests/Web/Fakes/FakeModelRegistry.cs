@@ -32,8 +32,16 @@ public sealed class FakeModelRegistry : IModelRegistry
     public Task<ModelDefinition?> GetAsync(string id, CancellationToken ct = default) =>
         Task.FromResult(_models.GetValueOrDefault(id));
 
+    /// <summary>When set, every write fails with it (a full disk, a locked file).</summary>
+    public Exception? WriteFailure { get; set; }
+
     public Task UpsertAsync(ModelDefinition model, CancellationToken ct = default)
     {
+        if (WriteFailure is { } failure)
+        {
+            return Task.FromException(failure);
+        }
+
         if (!IdPattern.IsMatch(model.Id))
         {
             throw new ArgumentException($"Id '{model.Id}' must match ^[a-z0-9][a-z0-9-]{{0,39}}$.", nameof(model));

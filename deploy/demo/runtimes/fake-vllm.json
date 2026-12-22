@@ -1,0 +1,17 @@
+{
+  "id": "fake-vllm", "servedName": "demo/qwen3-4b-vllm", "almanacFamily": "Qwen3 4B", "defaultReasoningEffort": "medium",
+  "advertisedContext": 32768, "modelPath": "demo-qwen3-4b-fp8", "quantization": "fp8", "kvCacheDtype": "auto",
+  "maxModelLen": 32768, "maxNumSeqs": 8, "maxNumBatchedTokens": 8192, "memoryBudgetGiB": 14,
+  "toolCallParser": "hermes", "reasoningParser": "deepseek_r1", "enablePrefixCaching": false,
+  "speculative": { "method": "eagle3", "num_speculative_tokens": 3, "model": "/models/demo-qwen3-4b-eagle3", "draft_tensor_parallel_size": 1 },
+  "cudaGraphMode": "PIECEWISE", "compilationConfig": { "max_cudagraph_capture_size": 256 }, "asyncScheduling": true,
+  "image": "vllm/vllm-openai:v0.11.2", "imageDigest": "sha256:eda5eb1d4fe439371b95c7bc03f32fc5cc1bd7df809155fa42e8b7e69a40b463",
+  "extraArgs": [ "--disable-log-stats", "--max-logprobs=5" ],
+  "autoStart": false, "tags": [ "chat", "reasoning", "tool-calling", "speculative", "demo-runtime" ],
+  "sources": [
+    { "repoId": "Qwen/Qwen3-4B-FP8", "folder": "demo-qwen3-4b-fp8", "revision": "main", "allowPatterns": [ "*.json", "*.safetensors", "tokenizer*" ] },
+    { "repoId": "demo-org/Qwen3-4B-EAGLE3", "folder": "demo-qwen3-4b-eagle3", "revision": "v1.0" }
+  ],
+  "placement": { "nodeId": "demo-pc", "gpuUuids": [ "GPU-00000000-0000-0000-0000-00000000de00", "GPU-00000000-0000-0000-0000-00000000de01" ] },
+  "keepServingDuringJobs": true, "startOnRequest": true, "idleStopMinutes": 30, "stopToMakeRoom": true
+}

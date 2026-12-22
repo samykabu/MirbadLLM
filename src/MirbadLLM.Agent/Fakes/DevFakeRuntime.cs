@@ -1,13 +1,16 @@
 using System.Globalization;
 using System.Net;
 using System.Text;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Http;
 using MirbadLLM.Agent.Abstractions;
+using MirbadLLM.Agent.Contracts;
 using MirbadLLM.Agent.Events;
 using MirbadLLM.Agent.Runtimes;
 using MirbadLLM.Agent.Telemetry;
 using MirbadLLM.Core;
 using MirbadLLM.NodeRuntime.Abstractions;
+using MirbadLLM.NodeRuntime.Gguf;
 
 namespace MirbadLLM.Agent.Fakes;
 
@@ -98,6 +101,14 @@ public static class DevFakeRuntime
         // Registered before the packages: AddMirbadLLMAgent then leaves the container driver out.
         services.AddSingleton<IRuntimeDriver>(sp => sp.GetRequiredService<FakeRuntimeDriver>());
         services.AddSingleton<IHttpMessageHandlerBuilderFilter>(new NoDockerFilter());
+        if (fake.ProcessRuntimeCapabilities.Count > 0)
+        {
+            // The native runtimes it claims, and the GGUF route a native node has (the real composition registers both
+            // only with a process host, which a fake node never has).
+            services.TryAddSingleton<IGgufReader>(_ => new GgufReader());
+            services.AddSingleton<ICapabilityContributor>(new DevFakeProcessRuntimesContributor(fake.ProcessRuntimeCapabilities));
+        }
+
         if (!fake.IsDiscrete)
         {
             // Unified (the DGX of P1): one pool, no nvidia-smi, P1's features only.
@@ -144,6 +155,28 @@ public static class DevFakeRuntime
                 builder.PrimaryHandler = new NoDockerHandler();
             }
         };
+    }
+}
+
+/// <summary>
+/// The native runtimes of <see cref="DevFakeRuntimeOptions.ProcessRuntimes"/>: their feature flags, a process
+/// <see cref="RuntimeCapability"/> each with its versions, and <see cref="AgentFeatures.GgufInspect"/>. Never removes what
+/// other contributors added and never adds a flag twice.
+/// </summary>
+internal sealed class DevFakeProcessRuntimesContributor(IReadOnlyList<RuntimeCapability> runtimes) : ICapabilityContributor
+{
+    /// <inheritdoc />
+    public Task<NodeCapabilities> ContributeAsync(NodeCapabilities current, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(current);
+        IEnumerable<string> flags = runtimes
+            .Select(r => r.Kind == RuntimeKind.Mlx ? AgentFeatures.RuntimeMlxProcess : AgentFeatures.RuntimeLlamaCppProcess)
+            .Append(AgentFeatures.GgufInspect);
+        return Task.FromResult(current with
+        {
+            Features = [.. current.Features.Union(flags, StringComparer.Ordinal)],
+            Runtimes = [.. current.Runtimes.Where(r => !runtimes.Any(p => p.Kind == r.Kind && p.Delivery == r.Delivery)), .. runtimes],
+        });
     }
 }
 

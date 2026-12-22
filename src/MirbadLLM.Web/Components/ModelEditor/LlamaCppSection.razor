@@ -8,328 +8,361 @@
    the llama-server version (node default or a pinned one, RuntimeCapability.Versions) and the extra args with the flags
    a save refuses (LlamaCppFlags: owned, path-valued and typed, D126). *@
 
-<section class="panel form-section" aria-labelledby="sec-llamacpp" data-testid="llamacpp-section">
-    <div class="form-section-intro">
-        <h2 id="sec-llamacpp">llama.cpp settings</h2>
-        <p>Each setting is a llama-server argument: a running model picks changes up when it restarts. Fields fill in from the GGUF header.</p>
-    </div>
-    <div class="field-grid">
-        <div class="field">
-            <FieldHelp Label="Context per request" For="field-llama-context" Help="@LlamaCppFieldHelp.ContextSize" />
-            <input type="number" class="form-control num" id="field-llama-context" data-testid="field-llama-context" min="1"
-                   aria-describedby="field-llama-context-hint" value="@Form.ContextSize.ToString(CultureInfo.InvariantCulture)"
-                   @onchange="e => SetIntAsync(e, v => Form.SetContextSize(v))" />
-            <div class="field-hint" id="field-llama-context-hint">
-                Tokens, per slot: <code class="num">-c @((Form.ContextSize * (long)Form.Parallel).ToString(CultureInfo.InvariantCulture))</code>@(Summary?.ContextLength is { } trained ? $"; trained on {trained.ToString("N0", CultureInfo.InvariantCulture)}" : "").
-            </div>
+@if (Kit == UiKit.C)
+{
+    @* Option C (model-settings "How it runs" and "Server and lifecycle" for llama.cpp): the same fields as cards the page
+       places by Part, the five shared settings under their one name with llama.cpp's flag as the hint (changes.md B 20),
+       on/off settings as switches (new 6), a field that does not apply off with the reason (new 7), help on every field. *@
+    @switch (Part)
+    {
+        case EditorCard.Memory:
+            @MemoryCard()
+            break;
+        case EditorCard.Tuning:
+            @TuningCard()
+            break;
+        case EditorCard.Estimate:
+            @EstimateCard()
+            break;
+        case EditorCard.Server:
+            @ServerCard(false)
+            break;
+        case EditorCard.AutoStart:
+            @AutoStartField()
+            break;
+        default:
+            @MemoryCard()
+            @TuningCard()
+            @EstimateCard()
+            @ServerCard(true)
+            break;
+    }
+}
+else
+{
+    <section class="panel form-section" aria-labelledby="sec-llamacpp" data-testid="llamacpp-section">
+        <div class="form-section-intro">
+            <h2 id="sec-llamacpp">llama.cpp settings</h2>
+            <p>Each setting is a llama-server argument: a running model picks changes up when it restarts. Fields fill in from the GGUF header.</p>
         </div>
-        <div class="field">
-            <FieldHelp Label="Parallel slots" For="field-llama-parallel" Help="@LlamaCppFieldHelp.Parallel" />
-            <input type="number" class="form-control num" id="field-llama-parallel" data-testid="field-llama-parallel" min="1"
-                   value="@Form.Parallel.ToString(CultureInfo.InvariantCulture)" @onchange="e => SetIntAsync(e, v => Form.Parallel = v)" />
-        </div>
-        <div class="field">
-            <FieldHelp Label="GPU layers" For="field-llama-gpu-layers" Help="@LlamaCppFieldHelp.GpuLayers" />
-            <input type="number" class="form-control num" id="field-llama-gpu-layers" data-testid="field-llama-gpu-layers" min="0"
-                   aria-describedby="field-llama-gpu-layers-hint"
-                   value="@Form.GpuLayers.ToString(CultureInfo.InvariantCulture)" @onchange="e => SetIntAsync(e, v => Form.GpuLayers = v)" />
-            <div class="field-hint" id="field-llama-gpu-layers-hint">
-                @if (CpuOnly)
-                {
-                    <span data-testid="field-llama-gpu-layers-cpu">This node has no GPU: llama.cpp ignores this setting and keeps every layer in host RAM.</span>
-                }
-                else if (Summary is { } layers && Form.GpuLayers < layers.BlockCount)
-                {
-                    <span><span class="num">@Form.GpuLayers</span> of <span class="num">@layers.BlockCount</span> layers on the GPU, the rest in host RAM.</span>
-                }
-                else
-                {
-                    <span>All layers on the GPU (999 = all).</span>
-                }
-            </div>
-        </div>
-        <div class="field">
-            <FieldHelp Label="Flash attention" For="field-llama-flash" Help="@LlamaCppFieldHelp.FlashAttention" />
-            <select class="form-select" id="field-llama-flash" data-testid="field-llama-flash" @bind="Form.FlashAttention" @bind:after="ChangedAsync">
-                <option value="">Auto</option>
-                <option value="on">On</option>
-                <option value="off">Off</option>
-            </select>
-        </div>
-        <div class="field">
-            <FieldHelp Label="K cache type" For="field-llama-ctk" Help="@LlamaCppFieldHelp.CacheType" />
-            <select class="form-select num" id="field-llama-ctk" data-testid="field-llama-ctk" @bind="Form.CacheTypeK" @bind:after="ChangedAsync">
-                <option value="">Default (f16)</option>
-                @foreach (string type in CacheTypeOptions(Form.CacheTypeK))
-                {
-                    <option value="@type">@type</option>
-                }
-            </select>
-        </div>
-        <div class="field">
-            <FieldHelp Label="V cache type" For="field-llama-ctv" Help="@LlamaCppFieldHelp.CacheType" />
-            <select class="form-select num" id="field-llama-ctv" data-testid="field-llama-ctv" @bind="Form.CacheTypeV" @bind:after="ChangedAsync">
-                <option value="">Default (f16)</option>
-                @foreach (string type in CacheTypeOptions(Form.CacheTypeV))
-                {
-                    <option value="@type">@type</option>
-                }
-            </select>
-        </div>
-        <div class="field">
-            <FieldHelp Label="Batch" For="field-llama-batch" Help="@LlamaCppFieldHelp.Batch" />
-            <input type="number" class="form-control num" id="field-llama-batch" data-testid="field-llama-batch" min="1"
-                   placeholder="@(Form.Embedding ? "= micro-batch" : "Default (2048)")" disabled="@Form.Embedding"
-                   aria-describedby="field-llama-batch-hint"
-                   value="@(Form.BatchSize?.ToString(CultureInfo.InvariantCulture) ?? "")" @onchange="e => SetOptionalIntAsync(e, v => Form.BatchSize = v)" />
-            <div class="field-hint" id="field-llama-batch-hint">
-                @(Form.Embedding ? "An embedding model uses the micro-batch for both." : "Empty: llama.cpp's default.")
-            </div>
-        </div>
-        <div class="field">
-            <FieldHelp Label="Micro-batch" For="field-llama-ubatch" Help="@LlamaCppFieldHelp.Batch" />
-            <input type="number" class="form-control num" id="field-llama-ubatch" data-testid="field-llama-ubatch" min="1"
-                   placeholder="@MicroBatchPlaceholder" aria-describedby="field-llama-ubatch-hint"
-                   value="@(Form.MicroBatchSize?.ToString(CultureInfo.InvariantCulture) ?? "")" @onchange="SetMicroBatchAsync" />
-            <div class="field-hint" id="field-llama-ubatch-hint" data-testid="field-llama-ubatch-hint">
-                @if (Form.MicroBatchFollowsContext)
-                {
-                    <span>The GGUF is non-causal: its whole input must fit one micro-batch, so it follows the context.</span>
-                }
-                else if (Form.Embedding && Form.MicroBatchSize is null)
-                {
-                    <span>Emitted as <code class="num">-b -ub @EffectiveMicroBatch.ToString(CultureInfo.InvariantCulture)</code> (causal model: min(context, 2048)).</span>
-                }
-                else
-                {
-                    <span>Empty: llama.cpp's default.</span>
-                }
-            </div>
-        </div>
-        <div class="field">
-            <FieldHelp Label="Threads" For="field-llama-threads" Help="@LlamaCppFieldHelp.Threads" />
-            <input type="number" class="form-control num" id="field-llama-threads" data-testid="field-llama-threads" min="1" placeholder="llama.cpp's choice"
-                   value="@(Form.Threads?.ToString(CultureInfo.InvariantCulture) ?? "")" @onchange="e => SetOptionalIntAsync(e, v => Form.Threads = v)" />
-        </div>
-
-        <div class="field field--wide">
-            <FieldHelp Label="Embedding mode" For="field-llama-embedding" ShowLabel="false" Help="@LlamaCppFieldHelp.Embedding">
-                <Leading>
-                    <div class="form-check form-switch switch-row">
-                        <input type="checkbox" class="form-check-input" role="switch" id="field-llama-embedding" data-testid="field-llama-embedding"
-                               checked="@Form.Embedding" @onchange="e => SetEmbeddingAsync(e.Value is true)" />
-                        <label class="form-check-label" for="field-llama-embedding">Embedding model (<code>--embedding</code>)</label>
-                    </div>
-                </Leading>
-            </FieldHelp>
-        </div>
-        @if (Form.Embedding)
-        {
+        <div class="field-grid">
             <div class="field">
-                <FieldHelp Label="Pooling" For="field-llama-pooling" Help="@LlamaCppFieldHelp.Pooling" />
-                <select class="form-select num" id="field-llama-pooling" data-testid="field-llama-pooling" @bind="Form.Pooling" @bind:after="ChangedAsync">
-                    <option value="">From the GGUF@(Summary?.PoolingType is { } own ? $" ({own})" : "")</option>
-                    @foreach (string pooling in LlamaCppPooling.All)
+                <FieldHelp Label="Context per request" For="field-llama-context" Help="@LlamaCppFieldHelp.ContextSize" />
+                <input type="number" class="form-control num" id="field-llama-context" data-testid="field-llama-context" min="1"
+                       aria-describedby="field-llama-context-hint" value="@Form.ContextSize.ToString(CultureInfo.InvariantCulture)"
+                       @onchange="e => SetIntAsync(e, v => Form.SetContextSize(v))" />
+                <div class="field-hint" id="field-llama-context-hint">
+                    Tokens, per slot: <code class="num">-c @((Form.ContextSize * (long)Form.Parallel).ToString(CultureInfo.InvariantCulture))</code>@(Summary?.ContextLength is { } trained ? $"; trained on {trained.ToString("N0", CultureInfo.InvariantCulture)}" : "").
+                </div>
+            </div>
+            <div class="field">
+                <FieldHelp Label="Parallel slots" For="field-llama-parallel" Help="@LlamaCppFieldHelp.Parallel" />
+                <input type="number" class="form-control num" id="field-llama-parallel" data-testid="field-llama-parallel" min="1"
+                       value="@Form.Parallel.ToString(CultureInfo.InvariantCulture)" @onchange="e => SetIntAsync(e, v => Form.Parallel = v)" />
+            </div>
+            <div class="field">
+                <FieldHelp Label="GPU layers" For="field-llama-gpu-layers" Help="@LlamaCppFieldHelp.GpuLayers" />
+                <input type="number" class="form-control num" id="field-llama-gpu-layers" data-testid="field-llama-gpu-layers" min="0"
+                       aria-describedby="field-llama-gpu-layers-hint"
+                       value="@Form.GpuLayers.ToString(CultureInfo.InvariantCulture)" @onchange="e => SetIntAsync(e, v => Form.GpuLayers = v)" />
+                <div class="field-hint" id="field-llama-gpu-layers-hint">
+                    @if (CpuOnly)
                     {
-                        <option value="@pooling">@pooling</option>
+                        <span data-testid="field-llama-gpu-layers-cpu">This node has no GPU: llama.cpp ignores this setting and keeps every layer in host RAM.</span>
                     }
-                </select>
+                    else if (Summary is { } layers && Form.GpuLayers < layers.BlockCount)
+                    {
+                        <span><span class="num">@Form.GpuLayers</span> of <span class="num">@layers.BlockCount</span> layers on the GPU, the rest in host RAM.</span>
+                    }
+                    else
+                    {
+                        <span>All layers on the GPU (999 = all).</span>
+                    }
+                </div>
             </div>
             <div class="field">
-                <FieldHelp Label="Emulate dimensions" For="field-llama-dimensions" ShowLabel="false" Help="@LlamaCppFieldHelp.EmulateDimensions">
-                    <Leading>
-                        <div class="form-check form-switch switch-row">
-                            <input type="checkbox" class="form-check-input" role="switch" id="field-llama-dimensions" data-testid="field-llama-dimensions"
-                                   checked="@Form.EmulatesDimensions" @onchange="e => SetEmulateAsync(e.Value is true)" />
-                            <label class="form-check-label" for="field-llama-dimensions">Answer OpenAI's <code>dimensions</code> in the router</label>
-                        </div>
-                    </Leading>
-                </FieldHelp>
-            </div>
-        }
-        else
-        {
-            <div class="field">
-                <FieldHelp Label="Chat template" For="field-llama-template" Help="@LlamaCppFieldHelp.ChatTemplate" />
-                <select class="form-select" id="field-llama-template" data-testid="field-llama-template" @bind="Form.ChatTemplateMode" @bind:after="ChangedAsync"
-                        aria-describedby="@(TemplateHint is null ? null : "field-llama-template-hint")">
-                    <option value="">The GGUF's own</option>
-                    <option value="builtin">Built-in</option>
-                    <option value="file">File in the model folder</option>
-                </select>
-                @if (Form.ChatTemplateMode == "builtin")
-                {
-                    <input class="form-control num" data-testid="field-llama-template-name" aria-label="Built-in template name" placeholder="chatml"
-                           autocomplete="off" spellcheck="false" @bind="Form.ChatTemplateName" @bind:after="ChangedAsync" />
-                }
-                else if (Form.ChatTemplateMode == "file")
-                {
-                    <input class="form-control num" data-testid="field-llama-template-file" aria-label="Template file name in the model folder" placeholder="template.jinja"
-                           autocomplete="off" spellcheck="false" @bind="Form.ChatTemplateFile" @bind:after="ChangedAsync" />
-                }
-                @if (TemplateHint is not null)
-                {
-                    <div class="@(TemplateInvalid ? "validation-message" : "field-hint")" id="field-llama-template-hint" data-testid="field-llama-template-hint">@TemplateHint</div>
-                }
-            </div>
-            <div class="field">
-                <FieldHelp Label="Reasoning" For="field-llama-reasoning" Help="@LlamaCppFieldHelp.Reasoning" />
-                <select class="form-select" id="field-llama-reasoning" data-testid="field-llama-reasoning" @bind="Form.Reasoning" @bind:after="ChangedAsync">
+                <FieldHelp Label="Flash attention" For="field-llama-flash" Help="@LlamaCppFieldHelp.FlashAttention" />
+                <select class="form-select" id="field-llama-flash" data-testid="field-llama-flash" @bind="Form.FlashAttention" @bind:after="ChangedAsync">
                     <option value="">Auto</option>
                     <option value="on">On</option>
                     <option value="off">Off</option>
                 </select>
             </div>
-        }
-    </div>
-</section>
-
-<section class="panel form-section" aria-labelledby="sec-llamacpp-memory" data-testid="llamacpp-memory">
-    <div class="form-section-intro">
-        <h2 id="sec-llamacpp-memory">Memory</h2>
-        <p>The budget is checked against the GPU's free memory before the model starts. The estimate from the GGUF header updates with every field.</p>
-    </div>
-    <div class="field-grid">
-        <div class="field">
-            <FieldHelp Label="Memory budget (GiB)" For="field-memory-budget" Help="@ModelFieldHelp.MemoryBudgetGiB" />
-            <input type="number" class="form-control num" id="field-memory-budget" data-testid="field-memory-budget" min="0.1" step="0.1"
-                   aria-describedby="memory-budget-hint" value="@MemoryBudgetGiB.ToString("0.##", CultureInfo.InvariantCulture)"
-                   @onchange="SetBudgetAsync" />
-            <div class="field-hint" id="memory-budget-hint" data-testid="memory-budget-hint">
-                @if (Estimate is { } est && Math.Abs(est.BudgetGiB - MemoryBudgetGiB) > 0.005)
-                {
-                    <div class="budget-check @(MemoryBudgetGiB < est.BudgetGiB ? "budget-check--over" : null)" data-testid="memory-budget-vs-estimate">
-                        <Icon Name="@(MemoryBudgetGiB < est.BudgetGiB ? "warning" : "info")" />
-                        <span>@(MemoryBudgetGiB < est.BudgetGiB ? "Below" : "Above") the estimate of <span class="num">@UiFormat.GiB(est.BudgetGiB)</span>.</span>
-                        <button type="button" class="btn btn-sm btn-ghost" data-testid="use-estimate" @onclick="UseEstimateAsync">Use the estimate</button>
-                    </div>
-                }
-                @if (Fit is { } fit)
-                {
-                    <div class="budget-check @(fit.Fits == false ? "budget-check--over" : fit.Fits == true ? "budget-check--ok" : null)" data-testid="memory-budget-fit">
-                        <Icon Name="@(fit.Fits == true ? "check" : "warning")" />
-                        <span>@fit.Message</span>
-                    </div>
-                }
+            <div class="field">
+                <FieldHelp Label="K cache type" For="field-llama-ctk" Help="@LlamaCppFieldHelp.CacheType" />
+                <select class="form-select num" id="field-llama-ctk" data-testid="field-llama-ctk" @bind="Form.CacheTypeK" @bind:after="ChangedAsync">
+                    <option value="">Default (f16)</option>
+                    @foreach (string type in CacheTypeOptions(Form.CacheTypeK))
+                    {
+                        <option value="@type">@type</option>
+                    }
+                </select>
             </div>
-        </div>
-        <div class="field field--wide" aria-live="polite">
-            <span class="field-label" id="llama-estimate-label">Estimate</span>
-            @if (Estimate is { } e)
+            <div class="field">
+                <FieldHelp Label="V cache type" For="field-llama-ctv" Help="@LlamaCppFieldHelp.CacheType" />
+                <select class="form-select num" id="field-llama-ctv" data-testid="field-llama-ctv" @bind="Form.CacheTypeV" @bind:after="ChangedAsync">
+                    <option value="">Default (f16)</option>
+                    @foreach (string type in CacheTypeOptions(Form.CacheTypeV))
+                    {
+                        <option value="@type">@type</option>
+                    }
+                </select>
+            </div>
+            <div class="field">
+                <FieldHelp Label="Batch" For="field-llama-batch" Help="@LlamaCppFieldHelp.Batch" />
+                <input type="number" class="form-control num" id="field-llama-batch" data-testid="field-llama-batch" min="1"
+                       placeholder="@(Form.Embedding ? "= micro-batch" : "Default (2048)")" disabled="@Form.Embedding"
+                       aria-describedby="field-llama-batch-hint"
+                       value="@(Form.BatchSize?.ToString(CultureInfo.InvariantCulture) ?? "")" @onchange="e => SetOptionalIntAsync(e, v => Form.BatchSize = v)" />
+                <div class="field-hint" id="field-llama-batch-hint">
+                    @(Form.Embedding ? "An embedding model uses the micro-batch for both." : "Empty: llama.cpp's default.")
+                </div>
+            </div>
+            <div class="field">
+                <FieldHelp Label="Micro-batch" For="field-llama-ubatch" Help="@LlamaCppFieldHelp.Batch" />
+                <input type="number" class="form-control num" id="field-llama-ubatch" data-testid="field-llama-ubatch" min="1"
+                       placeholder="@MicroBatchPlaceholder" aria-describedby="field-llama-ubatch-hint"
+                       value="@(Form.MicroBatchSize?.ToString(CultureInfo.InvariantCulture) ?? "")" @onchange="SetMicroBatchAsync" />
+                <div class="field-hint" id="field-llama-ubatch-hint" data-testid="field-llama-ubatch-hint">
+                    @if (Form.MicroBatchFollowsContext)
+                    {
+                        <span>The GGUF is non-causal: its whole input must fit one micro-batch, so it follows the context.</span>
+                    }
+                    else if (Form.Embedding && Form.MicroBatchSize is null)
+                    {
+                        <span>Emitted as <code class="num">-b -ub @EffectiveMicroBatch.ToString(CultureInfo.InvariantCulture)</code> (causal model: min(context, 2048)).</span>
+                    }
+                    else
+                    {
+                        <span>Empty: llama.cpp's default.</span>
+                    }
+                </div>
+            </div>
+            <div class="field">
+                <FieldHelp Label="Threads" For="field-llama-threads" Help="@LlamaCppFieldHelp.Threads" />
+                <input type="number" class="form-control num" id="field-llama-threads" data-testid="field-llama-threads" min="1" placeholder="llama.cpp's choice"
+                       value="@(Form.Threads?.ToString(CultureInfo.InvariantCulture) ?? "")" @onchange="e => SetOptionalIntAsync(e, v => Form.Threads = v)" />
+            </div>
+
+            <div class="field field--wide">
+                <FieldHelp Label="Embedding mode" For="field-llama-embedding" ShowLabel="false" Help="@LlamaCppFieldHelp.Embedding">
+                    <Leading>
+                        <div class="form-check form-switch switch-row">
+                            <input type="checkbox" class="form-check-input" role="switch" id="field-llama-embedding" data-testid="field-llama-embedding"
+                                   checked="@Form.Embedding" @onchange="e => SetEmbeddingAsync(e.Value is true)" />
+                            <label class="form-check-label" for="field-llama-embedding">Embedding model (<code>--embedding</code>)</label>
+                        </div>
+                    </Leading>
+                </FieldHelp>
+            </div>
+            @if (Form.Embedding)
             {
-                <dl class="kv llama-estimate" aria-labelledby="llama-estimate-label" data-testid="llama-estimate">
-                    <dt>Weights</dt><dd data-testid="llama-estimate-weights">@UiFormat.GiB(e.WeightsGiB)</dd>
-                    <dt>KV cache</dt><dd data-testid="llama-estimate-kv">@UiFormat.GiB(e.KvGiB)</dd>
-                    @if (e.SsmStateGiB > 0)
-                    {
-                        <dt>Recurrent state</dt><dd>@UiFormat.GiB(e.SsmStateGiB)</dd>
-                    }
-                    <dt>Compute (micro-batch <span class="num">@EffectiveMicroBatch.ToString(CultureInfo.InvariantCulture)</span>)</dt><dd data-testid="llama-estimate-compute">@UiFormat.GiB(e.ComputeGiB)</dd>
-                    @if (!CpuOnly)
-                    {
-                        <dt>@(Vulkan ? "Backend context (the CUDA figure)" : "CUDA context")</dt><dd>@UiFormat.GiB(e.CudaContextGiB)</dd>
-                    }
-                    <dt><strong>Budget</strong> (1.10 × the buffers + context)</dt><dd data-testid="llama-estimate-budget"><strong>@UiFormat.GiB(e.BudgetGiB)</strong></dd>
-                    @if (e.HostGiB > 0)
-                    {
-                        <dt>Host RAM (layers on the CPU)</dt><dd>@UiFormat.GiB(e.HostGiB)</dd>
-                    }
-                    @if (e.PerGpuGiB.Count > 1)
-                    {
-                        <dt>Per GPU</dt><dd data-testid="llama-estimate-per-gpu">@string.Join(" + ", e.PerGpuGiB.Select(g => UiFormat.GiB(g)))</dd>
-                    }
-                </dl>
-                @if (CpuOnly)
-                {
-                    <div class="field-hint" data-testid="llama-estimate-cpu">An estimate, counted against host RAM: this node runs the model on the CPU. It has not been compared with a measurement on a CPU-only node.</div>
-                }
-                else if (Vulkan)
-                {
-                    <div class="field-hint" data-testid="llama-estimate-vulkan">An estimate calibrated on NVIDIA CUDA. This node runs llama.cpp through Vulkan (experimental), where it has not been compared with a measurement. The memory used is measured at start and shown next to the budget.</div>
-                }
-                else
-                {
-                    <div class="field-hint">An estimate: spike S1 measured 17–18 % below it on the RTX 5060 Ti. The memory used is measured at start and shown next to the budget.</div>
-                }
+                <div class="field">
+                    <FieldHelp Label="Pooling" For="field-llama-pooling" Help="@LlamaCppFieldHelp.Pooling" />
+                    <select class="form-select num" id="field-llama-pooling" data-testid="field-llama-pooling" @bind="Form.Pooling" @bind:after="ChangedAsync">
+                        <option value="">From the GGUF@(Summary?.PoolingType is { } own ? $" ({own})" : "")</option>
+                        @foreach (string pooling in LlamaCppPooling.All)
+                        {
+                            <option value="@pooling">@pooling</option>
+                        }
+                    </select>
+                </div>
+                <div class="field">
+                    <FieldHelp Label="Emulate dimensions" For="field-llama-dimensions" ShowLabel="false" Help="@LlamaCppFieldHelp.EmulateDimensions">
+                        <Leading>
+                            <div class="form-check form-switch switch-row">
+                                <input type="checkbox" class="form-check-input" role="switch" id="field-llama-dimensions" data-testid="field-llama-dimensions"
+                                       checked="@Form.EmulatesDimensions" @onchange="e => SetEmulateAsync(e.Value is true)" />
+                                <label class="form-check-label" for="field-llama-dimensions">Answer OpenAI's <code>dimensions</code> in the router</label>
+                            </div>
+                        </Leading>
+                    </FieldHelp>
+                </div>
             }
             else
             {
-                <div class="field-hint" data-testid="llama-estimate-none">
-                    @(EstimateError ?? "Read the GGUF header (pick its folder or download it) to see the estimate.")
-                </div>
-            }
-        </div>
-    </div>
-</section>
-
-<section class="panel form-section" aria-labelledby="sec-llamacpp-server" data-testid="llamacpp-server">
-    <div class="form-section-intro">
-        <h2 id="sec-llamacpp-server">llama-server</h2>
-        <p>The build the model runs with, raw extra arguments, and whether it starts with the controller.</p>
-    </div>
-    <div class="field-grid">
-        <div class="field field--wide">
-            <FieldHelp Label="llama.cpp version" For="field-llama-version" Help="@LlamaCppFieldHelp.Version" />
-            <select class="form-select num" id="field-llama-version" data-testid="field-llama-version" @bind="Form.ExecutableVersion" @bind:after="ChangedAsync"
-                    aria-describedby="@(VersionHint is null ? null : "field-llama-version-hint")">
-                <option value="">@LlamaCppEditing.DefaultVersionLabel(Versions)</option>
-                @foreach (var version in Versions ?? [])
-                {
-                    <option value="@version.Version" disabled="@(!version.Verified && version.Version != Form.ExecutableVersion)">@LlamaCppEditing.VersionLabel(version)</option>
-                }
-                @if (Form.ExecutableVersion.Length > 0 && !(Versions ?? []).Any(v => v.Version == Form.ExecutableVersion))
-                {
-                    <option value="@Form.ExecutableVersion">@Form.ExecutableVersion · not on the node</option>
-                }
-            </select>
-            @if (VersionHint is not null)
-            {
-                <div class="field-hint" id="field-llama-version-hint" data-testid="field-llama-version-hint">@VersionHint</div>
-            }
-        </div>
-        <div class="field field--wide">
-            <FieldHelp Label="Draft model (speculative decoding)" For="field-llama-draft" Help="@LlamaCppFieldHelp.DraftModel" />
-            <input type="text" class="form-control num" id="field-llama-draft" data-testid="field-llama-draft" spellcheck="false" placeholder="None"
-                   @bind="Form.DraftModelFile" @bind:after="ChangedAsync" />
-        </div>
-        <div class="field field--wide">
-            <FieldHelp Label="Extra args (one flag per line)" For="field-llama-extra-args" Help="@LlamaCppFieldHelp.ExtraArgs" />
-            <textarea class="form-control num" id="field-llama-extra-args" data-testid="field-llama-extra-args" rows="3" spellcheck="false"
-                      aria-describedby="@(Refused.Count > 0 ? "field-llama-extra-args-hint field-llama-extra-args-error" : "field-llama-extra-args-hint")"
-                      aria-invalid="@(Refused.Count > 0 ? "true" : null)" @bind="Form.ExtraArgsText" @bind:event="oninput" @bind:after="ChangedAsync"></textarea>
-            @if (Refused.Count > 0)
-            {
-                <div class="callout callout--failed" role="alert" id="field-llama-extra-args-error" data-testid="llama-extra-args-refused">
-                    <Icon Name="state-failed" />
-                    <div class="callout-body">
-                        <span>A save refuses <span class="num">@string.Join(" ", Refused)</span>: use its field above, or leave it to MirbadLLM.</span>
-                    </div>
-                </div>
-            }
-            <div class="field-hint" id="field-llama-extra-args-hint" data-testid="llama-extra-args-hint">
-                <span>Appended last, each line split at spaces. A save refuses:</span>
-                <ul class="plain-list llama-refused-list">
-                    @foreach (var (flags, reason) in LlamaCppEditing.RefusedHint)
+                <div class="field">
+                    <FieldHelp Label="Chat template" For="field-llama-template" Help="@LlamaCppFieldHelp.ChatTemplate" />
+                    <select class="form-select" id="field-llama-template" data-testid="field-llama-template" @bind="Form.ChatTemplateMode" @bind:after="ChangedAsync"
+                            aria-describedby="@(TemplateHint is null ? null : "field-llama-template-hint")">
+                        <option value="">The GGUF's own</option>
+                        <option value="builtin">Built-in</option>
+                        <option value="file">File in the model folder</option>
+                    </select>
+                    @if (Form.ChatTemplateMode == "builtin")
                     {
-                        <li><code>@flags</code> · @reason</li>
+                        <input class="form-control num" data-testid="field-llama-template-name" aria-label="Built-in template name" placeholder="chatml"
+                               autocomplete="off" spellcheck="false" @bind="Form.ChatTemplateName" @bind:after="ChangedAsync" />
                     }
-                </ul>
-                <span><code>-sm row</code> stays allowed (split mode row has no field).</span>
+                    else if (Form.ChatTemplateMode == "file")
+                    {
+                        <input class="form-control num" data-testid="field-llama-template-file" aria-label="Template file name in the model folder" placeholder="template.jinja"
+                               autocomplete="off" spellcheck="false" @bind="Form.ChatTemplateFile" @bind:after="ChangedAsync" />
+                    }
+                    @if (TemplateHint is not null)
+                    {
+                        <div class="@(TemplateInvalid ? "validation-message" : "field-hint")" id="field-llama-template-hint" data-testid="field-llama-template-hint">@TemplateHint</div>
+                    }
+                </div>
+                <div class="field">
+                    <FieldHelp Label="Reasoning" For="field-llama-reasoning" Help="@LlamaCppFieldHelp.Reasoning" />
+                    <select class="form-select" id="field-llama-reasoning" data-testid="field-llama-reasoning" @bind="Form.Reasoning" @bind:after="ChangedAsync">
+                        <option value="">Auto</option>
+                        <option value="on">On</option>
+                        <option value="off">Off</option>
+                    </select>
+                </div>
+            }
+        </div>
+    </section>
+
+    <section class="panel form-section" aria-labelledby="sec-llamacpp-memory" data-testid="llamacpp-memory">
+        <div class="form-section-intro">
+            <h2 id="sec-llamacpp-memory">Memory</h2>
+            <p>The budget is checked against the GPU's free memory before the model starts. The estimate from the GGUF header updates with every field.</p>
+        </div>
+        <div class="field-grid">
+            <div class="field">
+                <FieldHelp Label="Memory budget (GiB)" For="field-memory-budget" Help="@ModelFieldHelp.MemoryBudgetGiB" />
+                <input type="number" class="form-control num" id="field-memory-budget" data-testid="field-memory-budget" min="0.1" step="0.1"
+                       aria-describedby="memory-budget-hint" value="@MemoryBudgetGiB.ToString("0.##", CultureInfo.InvariantCulture)"
+                       @onchange="SetBudgetAsync" />
+                <div class="field-hint" id="memory-budget-hint" data-testid="memory-budget-hint">
+                    @if (Estimate is { } est && Math.Abs(est.BudgetGiB - MemoryBudgetGiB) > 0.005)
+                    {
+                        <div class="budget-check @(MemoryBudgetGiB < est.BudgetGiB ? "budget-check--over" : null)" data-testid="memory-budget-vs-estimate">
+                            <Icon Name="@(MemoryBudgetGiB < est.BudgetGiB ? "warning" : "info")" />
+                            <span>@(MemoryBudgetGiB < est.BudgetGiB ? "Below" : "Above") the estimate of <span class="num">@UiFormat.GiB(est.BudgetGiB)</span>.</span>
+                            <button type="button" class="btn btn-sm btn-ghost" data-testid="use-estimate" @onclick="UseEstimateAsync">Use the estimate</button>
+                        </div>
+                    }
+                    @if (Fit is { } fit)
+                    {
+                        <div class="budget-check @(fit.Fits == false ? "budget-check--over" : fit.Fits == true ? "budget-check--ok" : null)" data-testid="memory-budget-fit">
+                            <Icon Name="@(fit.Fits == true ? "check" : "warning")" />
+                            <span>@fit.Message</span>
+                        </div>
+                    }
+                </div>
+            </div>
+            <div class="field field--wide" aria-live="polite">
+                <span class="field-label" id="llama-estimate-label">Estimate</span>
+                @if (Estimate is { } e)
+                {
+                    <dl class="kv llama-estimate" aria-labelledby="llama-estimate-label" data-testid="llama-estimate">
+                        <dt>Weights</dt><dd data-testid="llama-estimate-weights">@UiFormat.GiB(e.WeightsGiB)</dd>
+                        <dt>KV cache</dt><dd data-testid="llama-estimate-kv">@UiFormat.GiB(e.KvGiB)</dd>
+                        @if (e.SsmStateGiB > 0)
+                        {
+                            <dt>Recurrent state</dt><dd>@UiFormat.GiB(e.SsmStateGiB)</dd>
+                        }
+                        <dt>Compute (micro-batch <span class="num">@EffectiveMicroBatch.ToString(CultureInfo.InvariantCulture)</span>)</dt><dd data-testid="llama-estimate-compute">@UiFormat.GiB(e.ComputeGiB)</dd>
+                        @if (!CpuOnly)
+                        {
+                            <dt>@(Vulkan ? "Backend context (the CUDA figure)" : "CUDA context")</dt><dd>@UiFormat.GiB(e.CudaContextGiB)</dd>
+                        }
+                        <dt><strong>Budget</strong> (1.10 × the buffers + context)</dt><dd data-testid="llama-estimate-budget"><strong>@UiFormat.GiB(e.BudgetGiB)</strong></dd>
+                        @if (e.HostGiB > 0)
+                        {
+                            <dt>Host RAM (layers on the CPU)</dt><dd>@UiFormat.GiB(e.HostGiB)</dd>
+                        }
+                        @if (e.PerGpuGiB.Count > 1)
+                        {
+                            <dt>Per GPU</dt><dd data-testid="llama-estimate-per-gpu">@string.Join(" + ", e.PerGpuGiB.Select(g => UiFormat.GiB(g)))</dd>
+                        }
+                    </dl>
+                    @if (CpuOnly)
+                    {
+                        <div class="field-hint" data-testid="llama-estimate-cpu">An estimate, counted against host RAM: this node runs the model on the CPU. It has not been compared with a measurement on a CPU-only node.</div>
+                    }
+                    else if (Vulkan)
+                    {
+                        <div class="field-hint" data-testid="llama-estimate-vulkan">An estimate calibrated on NVIDIA CUDA. This node runs llama.cpp through Vulkan (experimental), where it has not been compared with a measurement. The memory used is measured at start and shown next to the budget.</div>
+                    }
+                    else
+                    {
+                        <div class="field-hint">An estimate: measured starts on CUDA used up to 18 % less. The memory used is measured at start and shown next to the budget.</div>
+                    }
+                }
+                else
+                {
+                    <div class="field-hint" data-testid="llama-estimate-none">
+                        @(EstimateError ?? "Read the GGUF header (pick its folder or download it) to see the estimate.")
+                    </div>
+                }
             </div>
         </div>
-        <div class="field">
-            <FieldHelp Label="Auto-start on boot" For="autoStartLlama" ShowLabel="false" Help="@ModelFieldHelp.AutoStart">
-                <Leading>
-                    <div class="form-check form-switch switch-row">
-                        <input type="checkbox" class="form-check-input" role="switch" id="autoStartLlama" data-testid="field-llama-autostart"
-                               checked="@AutoStart" @onchange="e => AutoStartChanged.InvokeAsync(e.Value is true)" />
-                        <label class="form-check-label" for="autoStartLlama">Start when the controller boots</label>
-                    </div>
-                </Leading>
-            </FieldHelp>
+    </section>
+
+    <section class="panel form-section" aria-labelledby="sec-llamacpp-server" data-testid="llamacpp-server">
+        <div class="form-section-intro">
+            <h2 id="sec-llamacpp-server">llama-server</h2>
+            <p>The build the model runs with, raw extra arguments, and whether it starts with the controller.</p>
         </div>
-    </div>
-</section>
+        <div class="field-grid">
+            <div class="field field--wide">
+                <FieldHelp Label="llama.cpp version" For="field-llama-version" Help="@LlamaCppFieldHelp.Version" />
+                <select class="form-select num" id="field-llama-version" data-testid="field-llama-version" @bind="Form.ExecutableVersion" @bind:after="ChangedAsync"
+                        aria-describedby="@(VersionHint is null ? null : "field-llama-version-hint")">
+                    <option value="">@LlamaCppEditing.DefaultVersionLabel(Versions)</option>
+                    @foreach (var version in Versions ?? [])
+                    {
+                        <option value="@version.Version" disabled="@(!version.Verified && version.Version != Form.ExecutableVersion)">@LlamaCppEditing.VersionLabel(version)</option>
+                    }
+                    @if (Form.ExecutableVersion.Length > 0 && !(Versions ?? []).Any(v => v.Version == Form.ExecutableVersion))
+                    {
+                        <option value="@Form.ExecutableVersion">@Form.ExecutableVersion · not on the node</option>
+                    }
+                </select>
+                @if (VersionHint is not null)
+                {
+                    <div class="field-hint" id="field-llama-version-hint" data-testid="field-llama-version-hint">@VersionHint</div>
+                }
+            </div>
+            <div class="field field--wide">
+                <FieldHelp Label="Draft model (speculative decoding)" For="field-llama-draft" Help="@LlamaCppFieldHelp.DraftModel" />
+                <input type="text" class="form-control num" id="field-llama-draft" data-testid="field-llama-draft" spellcheck="false" placeholder="None"
+                       @bind="Form.DraftModelFile" @bind:after="ChangedAsync" />
+            </div>
+            <div class="field field--wide">
+                <FieldHelp Label="Extra args (one flag per line)" For="field-llama-extra-args" Help="@LlamaCppFieldHelp.ExtraArgs" />
+                <textarea class="form-control num" id="field-llama-extra-args" data-testid="field-llama-extra-args" rows="3" spellcheck="false"
+                          aria-describedby="@(Refused.Count > 0 ? "field-llama-extra-args-hint field-llama-extra-args-error" : "field-llama-extra-args-hint")"
+                          aria-invalid="@(Refused.Count > 0 ? "true" : null)" @bind="Form.ExtraArgsText" @bind:event="oninput" @bind:after="ChangedAsync"></textarea>
+                @if (Refused.Count > 0)
+                {
+                    <div class="callout callout--failed" role="alert" id="field-llama-extra-args-error" data-testid="llama-extra-args-refused">
+                        <Icon Name="state-failed" />
+                        <div class="callout-body">
+                            <span>A save refuses <span class="num">@string.Join(" ", Refused)</span>: use its field above, or leave it to MirbadLLM.</span>
+                        </div>
+                    </div>
+                }
+                <div class="field-hint" id="field-llama-extra-args-hint" data-testid="llama-extra-args-hint">
+                    <span>Appended last, each line split at spaces. A save refuses:</span>
+                    <ul class="plain-list llama-refused-list">
+                        @foreach (var (flags, reason) in LlamaCppEditing.RefusedHint)
+                        {
+                            <li><code>@flags</code> · @reason</li>
+                        }
+                    </ul>
+                    <span><code>-sm row</code> stays allowed (split mode row has no field).</span>
+                </div>
+            </div>
+            <div class="field">
+                <FieldHelp Label="Auto-start on boot" For="autoStartLlama" ShowLabel="false" Help="@ModelFieldHelp.AutoStart">
+                    <Leading>
+                        <div class="form-check form-switch switch-row">
+                            <input type="checkbox" class="form-check-input" role="switch" id="autoStartLlama" data-testid="field-llama-autostart"
+                                   checked="@AutoStart" @onchange="e => AutoStartChanged.InvokeAsync(e.Value is true)" />
+                            <label class="form-check-label" for="autoStartLlama">Start when the controller boots</label>
+                        </div>
+                    </Leading>
+                </FieldHelp>
+            </div>
+        </div>
+    </section>
+}
 
 @code {
     /// <summary>The settings being edited (changed in place; <see cref="OnChanged"/> follows every change).</summary>
@@ -379,6 +412,357 @@
 
     [Parameter]
     public EventCallback<bool> AutoStartChanged { get; set; }
+
+    /// <summary>Option C: which card to draw (the classic look draws all three sections).</summary>
+    [Parameter]
+    public EditorCard Part { get; set; }
+
+    /// <summary>Option C: the grid span of the card drawn; null keeps the design's (4, Server and image 6).</summary>
+    [Parameter]
+    public int? Span { get; set; }
+
+    /// <summary>Option C: the model's node, named in the fit check next to the budget.</summary>
+    [Parameter]
+    public string? NodeId { get; set; }
+
+    [CascadingParameter]
+    public UiKit Kit { get; set; }
+
+    private static string Flag(string setting) => SettingNames.Flag(RuntimeKind.LlamaCpp, setting) ?? "";
+
+    private RenderFragment MemoryCard() => __builder =>
+    {
+        <Card Title="Memory and context" Span="@(Span ?? 4)" TestId="llamacpp-memory">
+            <div class="c-fields" style="--n: 2">
+                <div class="c-field">
+                    <FieldHelp Label="@SettingNames.MemoryBudget" Unit="GiB" For="field-memory-budget" Help="@ModelFieldHelp.MemoryBudgetGiB" />
+                    <input type="number" class="c-input c-input--num" id="field-memory-budget" data-testid="field-memory-budget" min="0.1" step="0.1" inputmode="decimal"
+                           aria-describedby="memory-budget-hint" value="@MemoryBudgetGiB.ToString("0.##", CultureInfo.InvariantCulture)"
+                           @onchange="SetBudgetAsync" />
+                    <span class="c-hint" id="memory-budget-hint" data-testid="memory-budget-hint">
+                        @if (Estimate is { } est && Math.Abs(est.BudgetGiB - MemoryBudgetGiB) > 0.005)
+                        {
+                            <span data-testid="memory-budget-vs-estimate">@(MemoryBudgetGiB < est.BudgetGiB ? "Below" : "Above") the estimate of <span class="c-num">@UiFormat.GiB(est.BudgetGiB)</span>.
+                                <ActionButton Kind="ButtonKind.Ghost" Small="true" OnClick="UseEstimateAsync" TestId="use-estimate">Use the estimate</ActionButton></span>
+                        }
+                        else if (Estimate is not null)
+                        {
+                            <span>The same as the estimate.</span>
+                        }
+                        else
+                        {
+                            <span>Checked against the GPU's free memory before the model starts.</span>
+                        }
+                    </span>
+                </div>
+                <div class="c-field">
+                    <FieldHelp Label="@SettingNames.ContextPerRequest" Unit="tokens" For="field-llama-context" Help="@LlamaCppFieldHelp.ContextSize" />
+                    <input type="number" class="c-input c-input--num" id="field-llama-context" data-testid="field-llama-context" min="1" inputmode="numeric"
+                           aria-describedby="field-llama-context-hint" value="@Form.ContextSize.ToString(CultureInfo.InvariantCulture)"
+                           @onchange="e => SetIntAsync(e, v => Form.SetContextSize(v))" />
+                    <span class="c-hint" id="field-llama-context-hint">
+                        Sends <code>@Flag(SettingNames.ContextPerRequest) @((Form.ContextSize * (long)Form.Parallel).ToString(CultureInfo.InvariantCulture))</code> (context × slots).@(Summary?.ContextLength is { } trained ? $" Trained on {trained.ToString("N0", CultureInfo.InvariantCulture)}." : "")
+                    </span>
+                </div>
+                <div class="c-field">
+                    <FieldHelp Label="@SettingNames.ConcurrentRequests" For="field-llama-parallel" Help="@LlamaCppFieldHelp.Parallel" />
+                    <input type="number" class="c-input c-input--num" id="field-llama-parallel" data-testid="field-llama-parallel" min="1" inputmode="numeric"
+                           aria-describedby="field-llama-parallel-hint"
+                           value="@Form.Parallel.ToString(CultureInfo.InvariantCulture)" @onchange="e => SetIntAsync(e, v => Form.Parallel = v)" />
+                    <span class="c-hint" id="field-llama-parallel-hint">llama.cpp <code>@Flag(SettingNames.ConcurrentRequests)</code> (slots).</span>
+                </div>
+                <div class="c-field">
+                    <FieldHelp Label="GPU layers" For="field-llama-gpu-layers" Help="@LlamaCppFieldHelp.GpuLayers" />
+                    <input type="number" class="c-input c-input--num" id="field-llama-gpu-layers" data-testid="field-llama-gpu-layers" min="0" inputmode="numeric"
+                           aria-describedby="field-llama-gpu-layers-hint"
+                           value="@Form.GpuLayers.ToString(CultureInfo.InvariantCulture)" @onchange="e => SetIntAsync(e, v => Form.GpuLayers = v)" />
+                    <span class="c-hint" id="field-llama-gpu-layers-hint">
+                        @if (CpuOnly)
+                        {
+                            <span data-testid="field-llama-gpu-layers-cpu">This node has no GPU: llama.cpp ignores this setting and keeps every layer in host RAM.</span>
+                        }
+                        else if (Summary is { } layers && Form.GpuLayers < layers.BlockCount)
+                        {
+                            <span><span class="c-num">@Form.GpuLayers</span> of <span class="c-num">@layers.BlockCount</span> layers on the GPU, the rest in host RAM.</span>
+                        }
+                        else
+                        {
+                            <span>999 = all@(Summary is { } all ? $" {all.BlockCount.ToString(CultureInfo.InvariantCulture)}" : "") layers. Fewer: the rest stays in host RAM.</span>
+                        }
+                    </span>
+                </div>
+                <div class="c-field">
+                    <FieldHelp Label="@($"{SettingNames.KvCacheType} · keys")" For="field-llama-ctk" Help="@LlamaCppFieldHelp.CacheType" />
+                    <select class="c-input c-mono" id="field-llama-ctk" data-testid="field-llama-ctk" @bind="Form.CacheTypeK" @bind:after="ChangedAsync">
+                        <option value="">Default (f16)</option>
+                        @foreach (string type in CacheTypeOptions(Form.CacheTypeK))
+                        {
+                            <option value="@type">@type</option>
+                        }
+                    </select>
+                    <span class="c-hint"><code>-ctk</code>.</span>
+                </div>
+                <div class="c-field">
+                    <FieldHelp Label="@($"{SettingNames.KvCacheType} · values")" For="field-llama-ctv" Help="@LlamaCppFieldHelp.CacheType" />
+                    <select class="c-input c-mono" id="field-llama-ctv" data-testid="field-llama-ctv" @bind="Form.CacheTypeV" @bind:after="ChangedAsync">
+                        <option value="">Default (f16)</option>
+                        @foreach (string type in CacheTypeOptions(Form.CacheTypeV))
+                        {
+                            <option value="@type">@type</option>
+                        }
+                    </select>
+                    <span class="c-hint"><code>-ctv</code>.</span>
+                </div>
+                @if (Fit is not null)
+                {
+                    <div class="c-field c-wide">
+                        <FitCheck NodeId="@NodeId" Fit="Fit" TestId="memory-budget-fit" />
+                    </div>
+                }
+            </div>
+        </Card>
+    };
+
+    private RenderFragment TuningCard() => __builder =>
+    {
+        <Card Title="llama.cpp tuning" Span="@(Span ?? 4)" TestId="llamacpp-section">
+            <div class="c-fields" style="--n: 2">
+                <div class="c-field">
+                    <FieldHelp Label="Flash attention" For="field-llama-flash" Help="@LlamaCppFieldHelp.FlashAttention" />
+                    <select class="c-input" id="field-llama-flash" data-testid="field-llama-flash" @bind="Form.FlashAttention" @bind:after="ChangedAsync">
+                        <option value="">Auto</option>
+                        <option value="on">On</option>
+                        <option value="off">Off</option>
+                    </select>
+                    <span class="c-hint"><code>-fa</code>.</span>
+                </div>
+                <div class="c-field">
+                    <FieldHelp Label="Threads" For="field-llama-threads" Help="@LlamaCppFieldHelp.Threads" />
+                    <input type="number" class="c-input c-input--num" id="field-llama-threads" data-testid="field-llama-threads" min="1" inputmode="numeric" placeholder="llama.cpp's choice"
+                           value="@(Form.Threads?.ToString(CultureInfo.InvariantCulture) ?? "")" @onchange="e => SetOptionalIntAsync(e, v => Form.Threads = v)" />
+                </div>
+                <div class="c-field">
+                    <FieldHelp Label="Batch" Unit="tokens" For="field-llama-batch" Help="@LlamaCppFieldHelp.Batch" />
+                    <input type="number" class="c-input c-input--num" id="field-llama-batch" data-testid="field-llama-batch" min="1" inputmode="numeric"
+                           placeholder="@(Form.Embedding ? "= micro-batch" : "Default (2048)")" disabled="@Form.Embedding"
+                           aria-describedby="field-llama-batch-hint"
+                           value="@(Form.BatchSize?.ToString(CultureInfo.InvariantCulture) ?? "")" @onchange="e => SetOptionalIntAsync(e, v => Form.BatchSize = v)" />
+                    @if (Form.Embedding)
+                    {
+                        <span class="c-why-off" id="field-llama-batch-hint">Off for an embedding model: it uses the micro-batch for both.</span>
+                    }
+                    else
+                    {
+                        <span class="c-hint" id="field-llama-batch-hint">Empty: llama.cpp's default.</span>
+                    }
+                </div>
+                <div class="c-field">
+                    <FieldHelp Label="Micro-batch" Unit="tokens" For="field-llama-ubatch" Help="@LlamaCppFieldHelp.Batch" />
+                    <input type="number" class="c-input c-input--num" id="field-llama-ubatch" data-testid="field-llama-ubatch" min="1" inputmode="numeric"
+                           placeholder="@MicroBatchPlaceholder" aria-describedby="field-llama-ubatch-hint"
+                           value="@(Form.MicroBatchSize?.ToString(CultureInfo.InvariantCulture) ?? "")" @onchange="SetMicroBatchAsync" />
+                    <span class="c-hint" id="field-llama-ubatch-hint" data-testid="field-llama-ubatch-hint">
+                        @if (Form.MicroBatchFollowsContext)
+                        {
+                            <span>The GGUF is non-causal: its whole input must fit one micro-batch, so it follows the context.</span>
+                        }
+                        else if (Form.Embedding && Form.MicroBatchSize is null)
+                        {
+                            <span>Sent as <code>-b -ub @EffectiveMicroBatch.ToString(CultureInfo.InvariantCulture)</code> (causal model: min(context, 2048)).</span>
+                        }
+                        else
+                        {
+                            <span>Empty: llama.cpp's default. A non-causal GGUF follows the context.</span>
+                        }
+                    </span>
+                </div>
+                <div class="c-field c-wide">
+                    <FieldHelp Label="Model kind" For="field-llama-embedding" ShowLabel="false" Help="@LlamaCppFieldHelp.Embedding" />
+                    <EditorSwitch Id="field-llama-embedding" TestId="field-llama-embedding" Checked="Form.Embedding" CheckedChanged="SetEmbeddingAsync">Embedding model, <code>--embedding</code></EditorSwitch>
+                </div>
+                @if (Form.Embedding)
+                {
+                    <div class="c-field">
+                        <FieldHelp Label="Pooling" For="field-llama-pooling" Help="@LlamaCppFieldHelp.Pooling" />
+                        <select class="c-input c-mono" id="field-llama-pooling" data-testid="field-llama-pooling" @bind="Form.Pooling" @bind:after="ChangedAsync">
+                            <option value="">From the GGUF@(Summary?.PoolingType is { } own ? $" ({own})" : "")</option>
+                            @foreach (string pooling in LlamaCppPooling.All)
+                            {
+                                <option value="@pooling">@pooling</option>
+                            }
+                        </select>
+                        <span class="c-hint"><code>--pooling</code>.</span>
+                    </div>
+                    <div class="c-field">
+                        <FieldHelp Label="Dimensions" For="field-llama-dimensions" ShowLabel="false" Help="@LlamaCppFieldHelp.EmulateDimensions" />
+                        <EditorSwitch Id="field-llama-dimensions" TestId="field-llama-dimensions" Checked="Form.EmulatesDimensions" CheckedChanged="SetEmulateAsync"
+                                      DescribedBy="field-llama-dimensions-hint">Answer OpenAI's <code>dimensions</code></EditorSwitch>
+                        <span class="c-hint" id="field-llama-dimensions-hint">The router cuts the vector and normalises it again.</span>
+                    </div>
+                }
+                else
+                {
+                    <div class="c-field c-wide">
+                        <FieldHelp Label="Chat template" For="field-llama-template" Help="@LlamaCppFieldHelp.ChatTemplate" />
+                        <span class="c-row">
+                            <select class="c-input" id="field-llama-template" data-testid="field-llama-template" @bind="Form.ChatTemplateMode" @bind:after="ChangedAsync"
+                                    aria-describedby="field-llama-template-hint">
+                                <option value="">The GGUF's own</option>
+                                <option value="builtin">Built-in</option>
+                                <option value="file">File in the model folder</option>
+                            </select>
+                            @if (Form.ChatTemplateMode == "builtin")
+                            {
+                                <input class="c-input c-mono" data-testid="field-llama-template-name" aria-label="Built-in template name" placeholder="chatml"
+                                       autocomplete="off" spellcheck="false" @bind="Form.ChatTemplateName" @bind:after="ChangedAsync" />
+                            }
+                            else if (Form.ChatTemplateMode == "file")
+                            {
+                                <input class="c-input c-mono" data-testid="field-llama-template-file" aria-label="Template file name in the model folder" placeholder="template.jinja"
+                                       autocomplete="off" spellcheck="false" @bind="Form.ChatTemplateFile" @bind:after="ChangedAsync" />
+                            }
+                        </span>
+                        @if (TemplateInvalid)
+                        {
+                            <span class="c-err" role="alert" id="field-llama-template-hint" data-testid="field-llama-template-hint"><Icon Name="state-failed" />@TemplateHint</span>
+                        }
+                        else
+                        {
+                            <span class="c-hint" id="field-llama-template-hint" data-testid="@(TemplateHint is null ? null : "field-llama-template-hint")">
+                                @(TemplateHint ?? "Built-in asks for a name (chatml); File for a file name in the model folder (template.jinja).")
+                            </span>
+                        }
+                    </div>
+                    <div class="c-field">
+                        <FieldHelp Label="Reasoning" For="field-llama-reasoning" Help="@LlamaCppFieldHelp.Reasoning" />
+                        <select class="c-input" id="field-llama-reasoning" data-testid="field-llama-reasoning" @bind="Form.Reasoning" @bind:after="ChangedAsync">
+                            <option value="">Auto</option>
+                            <option value="on">On</option>
+                            <option value="off">Off</option>
+                        </select>
+                    </div>
+                }
+                <div class="c-field">
+                    <FieldHelp Label="@SettingNames.SpeculativeDecoding" For="field-llama-draft" Help="@LlamaCppFieldHelp.DraftModel" />
+                    <input type="text" class="c-input c-mono" id="field-llama-draft" data-testid="field-llama-draft" spellcheck="false" autocomplete="off" placeholder="None"
+                           aria-describedby="field-llama-draft-hint" @bind="Form.DraftModelFile" @bind:after="ChangedAsync" />
+                    <span class="c-hint" id="field-llama-draft-hint">A draft GGUF under the models root (<code>@Flag(SettingNames.SpeculativeDecoding)</code>). Empty: off.</span>
+                </div>
+            </div>
+        </Card>
+    };
+
+    private RenderFragment EstimateCard() => __builder =>
+    {
+        <Card Title="Estimate" Span="@(Span ?? 4)" Flush="@(Estimate is not null)" TestId="llamacpp-estimate"
+              Footer="@(Estimate is null ? null : EstimateNote())">
+            @if (Estimate is { } e)
+            {
+                <table class="c-tbl" aria-label="Memory estimate" data-testid="llama-estimate" aria-live="polite">
+                    <thead><tr><th scope="col">Part</th><th scope="col" class="c-r">Memory <small>GiB</small></th></tr></thead>
+                    <tbody>
+                        <tr><td>Weights</td><td class="c-r c-num" data-testid="llama-estimate-weights">@UiFormat.Decimal1(e.WeightsGiB)</td></tr>
+                        <tr><td>KV cache</td><td class="c-r c-num" data-testid="llama-estimate-kv">@UiFormat.Decimal1(e.KvGiB)</td></tr>
+                        <tr><td>Recurrent state <span class="c-sub">hybrid models only</span></td><td class="c-r c-num">@(e.SsmStateGiB > 0 ? UiFormat.Decimal1(e.SsmStateGiB) : UiFormat.Missing)</td></tr>
+                        <tr><td>Compute <span class="c-sub">micro-batch @EffectiveMicroBatch.ToString(CultureInfo.InvariantCulture)</span></td><td class="c-r c-num" data-testid="llama-estimate-compute">@UiFormat.Decimal1(e.ComputeGiB)</td></tr>
+                        @if (!CpuOnly)
+                        {
+                            <tr><td>@(Vulkan ? "Backend context" : "CUDA context")@if (Vulkan)
+                                {
+                                    <span class="c-sub"> the CUDA figure</span>
+                                }</td><td class="c-r c-num">@UiFormat.Decimal1(e.CudaContextGiB)</td></tr>
+                        }
+                        <tr><td><b>Budget</b> <span class="c-sub">1.10 × the buffers + context</span></td><td class="c-r c-num" data-testid="llama-estimate-budget"><b>@UiFormat.Decimal1(e.BudgetGiB)</b></td></tr>
+                        <tr><td>Host RAM <span class="c-sub">layers on the CPU</span></td><td class="c-r c-num">@(e.HostGiB > 0 ? UiFormat.Decimal1(e.HostGiB) : UiFormat.Missing)</td></tr>
+                        @if (e.PerGpuGiB.Count > 1)
+                        {
+                            <tr><td>Per GPU <span class="c-sub">with @e.PerGpuGiB.Count GPUs ticked</span></td><td class="c-r c-num" data-testid="llama-estimate-per-gpu">@string.Join(" + ", e.PerGpuGiB.Select(g => UiFormat.Decimal1(g)))</td></tr>
+                        }
+                    </tbody>
+                </table>
+            }
+            else
+            {
+                <EmptyState Icon="info" Title="No estimate yet" TestId="llama-estimate-none">
+                    @(EstimateError ?? "Read the GGUF header (pick its folder or download it) to see the estimate.")
+                </EmptyState>
+            }
+        </Card>
+    };
+
+    private RenderFragment EstimateNote() => __builder =>
+    {
+        @if (CpuOnly)
+        {
+            <span data-testid="llama-estimate-cpu">Counted against host RAM: this node runs the model on the CPU. Not compared with a measurement on a CPU-only node.</span>
+        }
+        else if (Vulkan)
+        {
+            <span data-testid="llama-estimate-vulkan">Calibrated on CUDA. This node runs llama.cpp through Vulkan (experimental), where it has not been compared with a measurement. The memory used is measured at start.</span>
+        }
+        else
+        {
+            <span>An estimate; measured starts on CUDA used up to 18 % less. The memory used is measured at start and shown next to the budget. A dash: not part of this model.</span>
+        }
+    };
+
+    private RenderFragment ServerCard(bool withAutoStart) => __builder =>
+    {
+        <Card Title="Server and image" Span="@(Span ?? 6)" TestId="llamacpp-server">
+            <div class="c-fields" style="--n: 2">
+                <div class="c-field c-wide">
+                    <FieldHelp Label="llama.cpp version" For="field-llama-version" Help="@LlamaCppFieldHelp.Version" />
+                    <select class="c-input c-mono" id="field-llama-version" data-testid="field-llama-version" @bind="Form.ExecutableVersion" @bind:after="ChangedAsync"
+                            aria-describedby="field-llama-version-hint">
+                        <option value="">@LlamaCppEditing.DefaultVersionLabel(Versions)</option>
+                        @foreach (var version in Versions ?? [])
+                        {
+                            <option value="@version.Version" disabled="@(!version.Verified && version.Version != Form.ExecutableVersion)">@LlamaCppEditing.VersionLabel(version)</option>
+                        }
+                        @if (Form.ExecutableVersion.Length > 0 && !(Versions ?? []).Any(v => v.Version == Form.ExecutableVersion))
+                        {
+                            <option value="@Form.ExecutableVersion">@Form.ExecutableVersion · not on the node</option>
+                        }
+                    </select>
+                    <span class="c-hint" id="field-llama-version-hint" data-testid="@(VersionHint is null ? null : "field-llama-version-hint")">
+                        @(VersionHint ?? "A version marked not verified no longer matches its install manifest: the model will not start with it until it is repaired.")
+                    </span>
+                </div>
+                <div class="c-field c-wide">
+                    <FieldHelp Label="Extra args" For="field-llama-extra-args" Help="@LlamaCppFieldHelp.ExtraArgs" />
+                    <textarea class="c-input c-mono" id="field-llama-extra-args" data-testid="field-llama-extra-args" rows="3" spellcheck="false"
+                              aria-describedby="@(Refused.Count > 0 ? "field-llama-extra-args-hint field-llama-extra-args-error" : "field-llama-extra-args-hint")"
+                              aria-invalid="@(Refused.Count > 0 ? "true" : null)" @bind="Form.ExtraArgsText" @bind:event="oninput" @bind:after="ChangedAsync"></textarea>
+                    @if (Refused.Count > 0)
+                    {
+                        <span class="c-err" role="alert" id="field-llama-extra-args-error" data-testid="llama-extra-args-refused"><Icon Name="state-failed" />A save refuses @string.Join(" ", Refused): use its field, or leave it to MirbadLLM.</span>
+                    }
+                    <span class="c-hint" id="field-llama-extra-args-hint">One flag per line, appended last, each line split at spaces.</span>
+                </div>
+                @* Wide: one line per group of flags, so the card stays short (the design's half column wraps every line). *@
+                <div class="c-field c-wide" data-testid="llama-extra-args-hint">
+                    <span class="c-lbl">A save refuses</span>
+                    @foreach (var (flags, reason) in LlamaCppEditing.RefusedHint)
+                    {
+                        <span class="c-hint"><span class="c-mono">@flags</span> · @reason</span>
+                    }
+                    <span class="c-hint"><code>-sm row</code> stays allowed: split mode row has no field.</span>
+                </div>
+                @if (withAutoStart)
+                {
+                    @AutoStartField()
+                }
+            </div>
+        </Card>
+    };
+
+    private RenderFragment AutoStartField() => __builder =>
+    {
+        <div class="c-field">
+            <FieldHelp Label="With MirbadLLM" For="autoStartLlama" ShowLabel="false" Help="@ModelFieldHelp.AutoStart" />
+            <EditorSwitch Id="autoStartLlama" TestId="field-llama-autostart" Checked="AutoStart" CheckedChanged="AutoStartChanged">Start when MirbadLLM starts</EditorSwitch>
+        </div>
+    };
 
     private IReadOnlyList<string> Refused => LlamaCppEditing.RefusedExtraArgs(Form.ExtraArgsText);
 

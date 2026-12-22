@@ -191,22 +191,31 @@ public static class MlxEditing
 
         var a = before.Mlx ?? new MlxSettings { ModelFolder = "" };
         var b = after.Mlx ?? new MlxSettings { ModelFolder = "" };
-        Add("Checkpoint folder", Or(a.ModelFolder, "none"), Or(b.ModelFolder, "none"));
-        Add("Parallel requests", a.Parallel.ToString(Culture), b.Parallel.ToString(Culture));
+        // The form has one field for the folder, Model path, and SettingChanges names its change: the folder gets a row of
+        // its own only when it is not the model path (one name per setting, changes.md B 20).
+        if (!SameFolder(a.ModelFolder, before.ModelPath) || !SameFolder(b.ModelFolder, after.ModelPath))
+        {
+            Add("Checkpoint folder", Or(a.ModelFolder, "none"), Or(b.ModelFolder, "none"));
+        }
+
+        Add(SettingNames.ConcurrentRequests, a.Parallel.ToString(Culture), b.Parallel.ToString(Culture));
         Add("Prompt cache", UiFormat.GiB(a.PromptCacheGiB), UiFormat.GiB(b.PromptCacheGiB));
         Add("Default answer length", Tokens(a.MaxTokens), Tokens(b.MaxTokens));
-        Add("KV cache bits", Bits(a.KvBits), Bits(b.KvBits));
+        Add(SettingNames.KvCacheType, Bits(a.KvBits), Bits(b.KvBits));
         Add("Chat template arguments", Json(a.ChatTemplateArgs), Json(b.ChatTemplateArgs));
-        Add("Trust remote code", a.TrustRemoteCode ? "on" : "off", b.TrustRemoteCode ? "on" : "off");
-        Add("Draft model", a.DraftModelFolder ?? "none", b.DraftModelFolder ?? "none");
+        Add("Remote code", a.TrustRemoteCode ? "on" : "off", b.TrustRemoteCode ? "on" : "off");
+        Add(SettingNames.SpeculativeDecoding, a.DraftModelFolder is null ? "off" : "draft " + a.DraftModelFolder, b.DraftModelFolder is null ? "off" : "draft " + b.DraftModelFolder);
         Add("Draft tokens", a.NumDraftTokens?.ToString(Culture) ?? "default", b.NumDraftTokens?.ToString(Culture) ?? "default");
-        Add("Adapter", a.AdapterFolder ?? "none", b.AdapterFolder ?? "none");
+        Add("Adapter folder", a.AdapterFolder ?? "none", b.AdapterFolder ?? "none");
         Add("mlx-lm version", a.ExecutableVersion ?? "node default", b.ExecutableVersion ?? "node default");
-        Add("MLX extra args", Args(a.ExtraArgs), Args(b.ExtraArgs));
+        Add("Extra args", Args(a.ExtraArgs), Args(b.ExtraArgs));
         return changes;
     }
 
     private static string Decimal(double value) => value.ToString("0.0", Culture);
+
+    private static bool SameFolder(string? folder, string? modelPath) =>
+        string.Equals((folder ?? "").Trim().Trim('/'), (modelPath ?? "").Trim().Trim('/'), StringComparison.Ordinal);
 
     private static string Or(string? value, string fallback) => string.IsNullOrEmpty(value) ? fallback : value;
 
@@ -244,7 +253,7 @@ public static class MlxFieldHelp
         Why: "The settings below belong to the runtime. MLX serves an MLX checkpoint folder as a native process on an Apple " +
              "Silicon node; the option is shown only for a node whose capabilities list an MLX runtime. The runtime is chosen " +
              "when the model is added.",
-        Example: "MLX for mlx-community/Qwen3-0.6B-4bit on the Mac mini.");
+        Example: "MLX for mlx-community/Qwen3-0.6B-4bit on an Apple Silicon node.");
 
     public static readonly FieldHelpText ContextSize = new(
         What: "Tokens per request (prompt plus answer) the memory budget covers.",

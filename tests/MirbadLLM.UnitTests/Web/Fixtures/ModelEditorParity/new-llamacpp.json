@@ -1,0 +1,93 @@
+{
+  "Id": "new-llamacpp",
+  "ServedName": "New llamacpp",
+  "AlmanacFamily": "Family B",
+  "DefaultReasoningEffort": "high",
+  "AdvertisedContext": 131072,
+  "ModelPath": "par-llamacpp-v2",
+  "Quantization": null,
+  "KvCacheDtype": "fp8",
+  "MaxModelLen": 262144,
+  "MaxNumSeqs": 16,
+  "MaxNumBatchedTokens": null,
+  "MemoryBudgetGiB": 48.5,
+  "ToolCallParser": null,
+  "ReasoningParser": null,
+  "EnablePrefixCaching": true,
+  "Speculative": null,
+  "CudaGraphMode": null,
+  "CompilationConfig": null,
+  "AsyncScheduling": null,
+  "MambaCacheMode": null,
+  "Image": null,
+  "ExtraArgs": [],
+  "AutoStart": true,
+  "Tags": [
+    "code",
+    "custom-b"
+  ],
+  "Sources": [
+    {
+      "RepoId": "org/par-v2",
+      "Folder": "par-llamacpp-v2",
+      "Revision": "rev-b",
+      "AllowPatterns": [
+        "*.safetensors",
+        "*.json"
+      ]
+    },
+    {
+      "RepoId": "org/extra-3",
+      "Folder": "extra-3",
+      "Revision": "r3",
+      "AllowPatterns": [
+        "*.txt"
+      ]
+    }
+  ],
+  "Placement": {
+    "NodeId": "pc",
+    "GpuUuids": [
+      "GPU-parity-0000-0000-0000-000000000000",
+      "GPU-parity-0001-0000-0000-000000000000"
+    ],
+    "GpuIndices": [
+      0,
+      1
+    ]
+  },
+  "Runtime": "llamacpp",
+  "LlamaCpp": {
+    "ModelFile": "par-llamacpp-v2/model-q4.gguf",
+    "ProjectorFile": null,
+    "DraftModelFile": "drafts/small.gguf",
+    "ContextSize": 16384,
+    "Parallel": 2,
+    "GpuLayers": 40,
+    "FlashAttention": true,
+    "CacheTypeK": "q8_0",
+    "CacheTypeV": "q4_0",
+    "BatchSize": 1024,
+    "MicroBatchSize": 256,
+    "Delivery": "process",
+    "Image": null,
+    "ExtraArgs": [
+      "--mlock"
+    ],
+    "Embedding": true,
+    "Pooling": "mean",
+    "EmulateDimensions": false,
+    "ChatTemplate": "builtin:llama3",
+    "Reasoning": false,
+    "Threads": 8,
+    "GpuBudgetsGiB": [
+      20,
+      28.5
+    ],
+    "ExecutableVersion": "b11400"
+  },
+  "KeepServingDuringJobs": true,
+  "StartOnRequest": true,
+  "IdleStopMinutes": 45,
+  "StopToMakeRoom": true
+}

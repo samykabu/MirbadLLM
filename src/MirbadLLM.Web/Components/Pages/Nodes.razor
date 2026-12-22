@@ -28,7 +28,14 @@
 {
     <div class="callout callout--ready page-alert" role="status" data-testid="nodes-status">
         <Icon Name="state-ready" />
-        <div class="callout-body">@_status</div>
+        <div class="callout-body">
+            @_status
+            @if (_approvedNode is not null)
+            {
+                @* Add model opened on the node just approved (changes.md new 14, review MO-16). *@
+                <a href="@ObjectLinks.AddModelOn(_approvedNode)" data-testid="nodes-status-add-model">Add a model on @_approvedNode</a>
+            }
+        </div>
     </div>
 }
 
@@ -177,7 +184,7 @@ else
 
 @if (_admin is not null && _caller is not null)
 {
-    <AddNodeDialog @bind-Open="_adding" Caller="_caller" OnChanged="OnAddChangedAsync" />
+    <AddNodeDialog @bind-Open="_adding" Caller="_caller" OnChanged="OnAddChangedAsync" OnApproved="n => _approvedNode = n" />
     <NodeActionDialogs @bind-Request="_action" Caller="_caller" Models="_models" OnDone="OnActionDoneAsync" />
 }
 
@@ -202,6 +209,7 @@ else
     private NodeActionRequest? _action;
     private IReadOnlyList<ModelDefinition>? _models;
     private string? _status;
+    private string? _approvedNode;
 
     // The page reads the node cache itself; the shared refresh only paces it (and supplies the placed models).
     private const LiveNeeds Needs = LiveNeeds.Models;
@@ -254,18 +262,21 @@ else
     private void OpenAdd()
     {
         _status = null;
+        _approvedNode = null;
         _adding = true;
     }
 
     private void Pick(NodeActionRequest request)
     {
         _status = null;
+        _approvedNode = null;
         _action = request;
     }
 
     private async Task OnActionDoneAsync(NodeActionResult result)
     {
         _status = result.Message;
+        _approvedNode = result.Action == NodeAction.Approve ? result.NodeId : null;
         await ReloadAsync();
     }
 
@@ -274,6 +285,7 @@ else
         if (message is not null)
         {
             _status = message;
+            _approvedNode = null;
         }
 
         await ReloadAsync();

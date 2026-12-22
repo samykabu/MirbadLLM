@@ -106,6 +106,8 @@ public sealed class SavedRunsPageTests : IDisposable
         page.WaitForAssertion(() => Assert.StartsWith("Tuning · ", Title(page), StringComparison.Ordinal));
         Assert.Contains("c-sel", page.Find($"[data-testid=run-row-{Tuned}]").ClassName, StringComparison.Ordinal);
         Assert.Equal(ObjectLinks.Run("qwen", Older), page.Find($"[data-testid=run-pick-{Older}]").GetAttribute("href"));
+        Assert.Equal($"Benchmark · {UiFormat.ShortDate(At(Older))}", page.Find($"[data-testid=run-pick-{Older}]").TextContent); // the one date format
+        Assert.Equal(UiFormat.RunTime(At(Older)), page.Find($"[data-testid=run-pick-{Older}]").GetAttribute("title")); // the full time in the tooltip
 
         ctx.Services.GetRequiredService<NavigationManager>().NavigateTo(ObjectLinks.Run("qwen", Older));
         page.WaitForAssertion(() => Assert.Contains("c-sel", page.Find($"[data-testid=run-row-{Older}]").ClassName, StringComparison.Ordinal));
@@ -183,7 +185,7 @@ public sealed class SavedRunsPageTests : IDisposable
         page.ClickAt("[data-testid=run-delete]");
         var dialog = page.Find("[data-testid=run-delete-dialog]");
         Assert.Equal("true", dialog.GetAttribute("data-open"));
-        Assert.Contains($"Delete the benchmark run of {UiFormat.RunTime(At(Newer))}?", dialog.TextContent, StringComparison.Ordinal);
+        Assert.Contains($"Delete the benchmark run of {UiFormat.ShortDate(At(Newer))}?", dialog.TextContent, StringComparison.Ordinal);
         Assert.Contains("Qwen", dialog.TextContent, StringComparison.Ordinal);
         Assert.Contains("its figures, its checks and answers", page.Find("[data-testid=run-delete-goes]").TextContent, StringComparison.Ordinal);
         var published = page.Find("[data-testid=run-delete-published]").TextContent;

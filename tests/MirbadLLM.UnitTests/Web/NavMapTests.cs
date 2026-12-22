@@ -217,7 +217,7 @@ public sealed partial class NavMapTests
             }
 
             bool usesCPage = source.Contains("<CPage", StringComparison.Ordinal);
-            bool marked = source.Contains("@attribute [RebuiltPage]", StringComparison.Ordinal);
+            bool marked = source.Contains("@attribute [RebuiltPage", StringComparison.Ordinal);
             if (usesCPage != marked)
             {
                 wrong.Add($"{Path.GetFileName(file)}: <CPage> {(usesCPage ? "used" : "not used")}, [RebuiltPage] {(marked ? "set" : "not set")}");
@@ -229,8 +229,21 @@ public sealed partial class NavMapTests
         Assert.True(NavMap.Find("/dev/kit").Rebuilt);
         foreach (var (page, template) in RoutablePages())
         {
-            Assert.Equal(page.GetCustomAttribute<RebuiltPageAttribute>() is not null, NavMap.Find(Sample(template)).Rebuilt);
+            var mark = page.GetCustomAttribute<RebuiltPageAttribute>();
+            bool rebuilt = mark is not null && (mark.Templates.Count == 0 || mark.Templates.Contains(template, StringComparer.OrdinalIgnoreCase));
+            Assert.Equal(rebuilt, NavMap.Find(Sample(template)).Rebuilt);
         }
+    }
+
+    [Fact]
+    public void TheRebuiltMark_CanNameSomeRoutesOfAPage()
+    {
+        // Model settings and Add model share a page class; the mark names each of its routes (Add model since phase 5 wave 3).
+        Assert.True(NavMap.Find("/models/example-8b/settings").Rebuilt);
+        Assert.True(NavMap.Find("/models/example-8b").Rebuilt);
+        Assert.True(NavMap.Find("/models/new").Rebuilt);
+        Assert.Equal(["/models/{Id}/settings", "/models/{Id}"], new RebuiltPageAttribute("/models/{Id}/settings", "/models/{Id}").Templates);
+        Assert.Empty(new RebuiltPageAttribute().Templates);
     }
 
     private static string RepoRoot()

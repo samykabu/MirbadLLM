@@ -128,11 +128,11 @@
                                             <td class="c-p2">
                                                 @if (other)
                                                 {
-                                                    <a class="c-eb-nw" href="@ObjectLinks.Job(row.JobKey)">@(execution is null ? "other job" : UiFormat.RunTime(execution.StartedAt))</a><span class="c-sub">job @ShortKey(row.JobKey)</span>
+                                                    <a class="c-eb-nw" href="@ObjectLinks.Job(row.JobKey)" title="@(execution is null ? null : UiFormat.RunTime(execution.StartedAt))">@(execution is null ? "other job" : UiFormat.ShortDate(execution.StartedAt))</a><span class="c-sub">job @ShortKey(row.JobKey)</span>
                                                 }
                                                 else
                                                 {
-                                                    <span class="c-eb-nw">this job</span><span class="c-sub">@(execution is null ? "" : UiFormat.RunTime(execution.StartedAt))</span>
+                                                    <span class="c-eb-nw">this job</span><span class="c-sub" title="@(execution is null ? null : UiFormat.RunTime(execution.StartedAt))">@(execution is null ? "" : UiFormat.ShortDate(execution.StartedAt))</span>
                                                 }
                                             </td>
                                             <td class="c-r" data-l="First token">@Metric(row.Window?.FirstTokenMedian) s<span class="c-sub">@Spread(cells.Select(c => c.Trial?.Sample?.FirstTokenSeconds))</span></td>
@@ -148,7 +148,7 @@
                                                     <span>Outside plan</span><span class="c-sub">contention: @Contention(cells)</span>
                                                 }
                                             </td>
-                                            <td class="c-act"><ActionButton Small="true" Href="@Inspect(row, window)" Label="@($"Inspect result {i + 1}, {row.Name}{(other ? " in its own job" : "")}")">@(other && execution is not null ? $"Inspect in {execution.StartedAt.ToLocalTime().ToString("d MMM", CultureInfo.InvariantCulture)}" : "Inspect")</ActionButton></td>
+                                            <td class="c-act"><ActionButton Small="true" Href="@Inspect(row, window)" Label="@($"Inspect result {i + 1}, {row.Name}{(other ? " in its own job" : "")}")">@(other && execution is not null ? $"Inspect in {UiFormat.ShortDate(execution.StartedAt)}" : "Inspect")</ActionButton></td>
                                         </tr>
                                     }
                                 </tbody>

@@ -1,0 +1,65 @@
+{
+  "Id": "new-vllm",
+  "ServedName": "New vllm",
+  "AlmanacFamily": "Family B",
+  "DefaultReasoningEffort": "high",
+  "AdvertisedContext": 131072,
+  "ModelPath": "par-vllm-v2",
+  "Quantization": "fp8",
+  "KvCacheDtype": "auto",
+  "MaxModelLen": 20000,
+  "MaxNumSeqs": 24,
+  "MaxNumBatchedTokens": 8192,
+  "MemoryBudgetGiB": 48.5,
+  "ToolCallParser": "hermes",
+  "ReasoningParser": "deepseek_r1",
+  "EnablePrefixCaching": false,
+  "Speculative": {"method":"ngram","model":"/models/draft-a","num_speculative_tokens":3,"prompt_lookup_max":4},
+  "CudaGraphMode": "FULL",
+  "CompilationConfig": {"max_capture_size":512},
+  "AsyncScheduling": true,
+  "MambaCacheMode": null,
+  "Image": "repo/vllm:b",
+  "ImageDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "ExtraArgs": [
+    "--disable-log-requests",
+    "--enable-chunked-prefill"
+  ],
+  "AutoStart": true,
+  "Tags": [
+    "code",
+    "custom-b"
+  ],
+  "Sources": [
+    {
+      "RepoId": "org/par-v2",
+      "Folder": "par-vllm-v2",
+      "Revision": "rev-b",
+      "AllowPatterns": [
+        "*.safetensors",
+        "*.json"
+      ]
+    },
+    {
+      "RepoId": "org/extra-3",
+      "Folder": "extra-3",
+      "Revision": "r3",
+      "AllowPatterns": [
+        "*.txt"
+      ]
+    }
+  ],
+  "Placement": {
+    "NodeId": "pc",
+    "GpuUuids": [
+      "GPU-parity-0000-0000-0000-000000000000"
+    ],
+    "GpuIndices": [
+      0
+    ]
+  },
+  "KeepServingDuringJobs": true,
+  "StartOnRequest": true,
+  "IdleStopMinutes": 45,
+  "StopToMakeRoom": true
+}

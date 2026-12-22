@@ -151,6 +151,8 @@ public sealed class NodesPageFullTests : IAsyncDisposable
 
         cut.WaitForAssertion(() => Assert.Contains("is approved", Text(cut, "nodes-status"), StringComparison.Ordinal), Wait);
         Assert.Equal("false", cut.Find("[data-testid=add-node]").GetAttribute("data-open"));
+        // MO-16: the result of approving in the dialog links to Add model on that node, as a row approve does.
+        Assert.Equal("models/new?node=pc-office", cut.Find("[data-testid=nodes-status-add-model]").GetAttribute("href"));
         NodeRecord record = (await Nodes.GetAsync("pc-office"))!;
         Assert.True(record.Approved);
         Assert.True(Spki.PinEquals(pin, record.CertSpkiSha256!));
@@ -305,6 +307,7 @@ public sealed class NodesPageFullTests : IAsyncDisposable
         Assert.NotNull(menu.QuerySelector("[data-testid=nodes-reject-pc-office]"));
         Assert.Null(menu.QuerySelector("[data-testid=nodes-revoke-pc-office]"));
         Assert.Null(menu.QuerySelector("[data-testid=nodes-drain-pc-office]"));
+        Assert.Null(menu.QuerySelector("[data-testid=nodes-add-model-pc-office]")); // not before it is approved
 
         cut.ClickAt("[data-testid=nodes-approve-pc-office]");
         Assert.Equal("true", cut.Find("[data-testid=node-approve]").GetAttribute("data-open"));
@@ -313,6 +316,8 @@ public sealed class NodesPageFullTests : IAsyncDisposable
         cut.ClickAt("[data-testid=node-approve-confirm]");
 
         cut.WaitForAssertion(() => Assert.Contains("is approved", Text(cut, "nodes-status"), StringComparison.Ordinal), Wait);
+        // The result offers Add model on the node just approved (changes.md new 14, review MO-16).
+        Assert.Equal("models/new?node=pc-office", cut.Find("[data-testid=nodes-status-add-model]").GetAttribute("href"));
         NodeRecord record = (await Nodes.GetAsync("pc-office"))!;
         Assert.True(record.Approved);
         Assert.True(Spki.PinEquals(pin, record.CertSpkiSha256!));
@@ -542,6 +547,7 @@ public sealed class NodesPageFullTests : IAsyncDisposable
         Assert.NotNull(menu.QuerySelector("[data-testid=nodes-drain-pc-office]"));
         Assert.NotNull(menu.QuerySelector("[data-testid=nodes-rekey-pc-office]"));
         Assert.NotNull(menu.QuerySelector("[data-testid=nodes-revoke-pc-office]"));
+        Assert.Equal("models/new?node=pc-office", menu.QuerySelector("[data-testid=nodes-add-model-pc-office]")!.GetAttribute("href")); // MO-16
         Assert.Null(menu.QuerySelector("[data-testid=nodes-approve-pc-office]"));
         Assert.Null(menu.QuerySelector("[data-testid=nodes-reject-pc-office]"));
         // No CertificateRotationService in this master: no rotate item.

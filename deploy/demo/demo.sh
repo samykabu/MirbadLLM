@@ -44,6 +44,12 @@
 #   unpaired   the publisher has no credential: pair it on the Publishing page with any invitation of 32 characters or
 #              more, which the fake portal accepts (a saved token, as a real pairing leaves).
 #   noportal   no portal origin is configured: the publisher has no destination at all.
+#   runtimes   a stopped model of each runtime the model editor knows, each with a full set of settings, on a node that
+#              offers that runtime: fake-vllm, fake-llamacpp (a native llama.cpp on demo-pc, which then reports it) and
+#              fake-basalt on demo-pc; fake-sglang, fake-nim (demo-dgx then offers NIM, with that image approved) and
+#              fake-tensorfold on demo-dgx; fake-mlx on a third node demo-mac (MLX as a native process, no Docker). Their
+#              checkpoint folders are small fakes the product's readers accept: config.json, sparse weight files and GGUF
+#              headers without tensor data (gguf.sh). Nothing starts these models. Not with empty.
 #
 # Model Almanac is never called. In every state the master's portal origin is the fake portal this script starts on the
 # container's loopback (deploy/demo/portal.pl, http://127.0.0.1:9900), which answers the publisher's calls from files.
@@ -68,12 +74,12 @@ STATES="${STATES//,/ }"
 has() { [[ "$STATES" == *" $1 "* ]]; }
 for state in $STATES; do
   case "$state" in
-    attention | takeover | empty | password | recovery | jobs | running | library | unpaired | noportal) ;;
-    *) echo "DEMO_STATES: '$state' is not a state. The states are attention, takeover, empty, password, recovery, jobs, running, library, unpaired and noportal." >&2; exit 1 ;;
+    attention | takeover | empty | password | recovery | jobs | running | library | unpaired | noportal | runtimes) ;;
+    *) echo "DEMO_STATES: '$state' is not a state. The states are attention, takeover, empty, password, recovery, jobs, running, library, unpaired, noportal and runtimes." >&2; exit 1 ;;
   esac
 done
 if has empty; then
-  for other in attention jobs running library; do
+  for other in attention jobs running library runtimes; do
     if has "$other"; then echo "DEMO_STATES: 'empty' and '$other' do not go together." >&2; exit 1; fi
   done
   MODELS=""
@@ -83,6 +89,7 @@ fi
 JOINERS=()
 if has attention; then JOINERS+=(demo-lab demo-old demo-new); fi
 if has takeover; then JOINERS+=(demo-away); fi
+if has runtimes; then JOINERS+=(demo-mac); fi
 password=""
 if has password; then password=yes; fi
 # The publisher's portal (AlmanacPublisher): the fake one below, never Model Almanac. Its origin must be https or http on
@@ -214,15 +221,31 @@ fi
 step "Starting the master"
 settings=()
 for i in "${!JOINERS[@]}"; do settings+=("MirbadLLM__DevJoinTokens__Nodes__$(( i + 1 ))=${JOINERS[$i]}"); done
+# Every node enrolls once on the enroll listener, all from 127.0.0.1 and within a minute when no jobs or library runs sit
+# between them: demo-dgx, demo-pc and the joiners. The product allows 5 attempts per address a minute; with more nodes
+# (attention and runtimes: 6) this master allows one per node, so the last join is not refused "Too many enroll attempts".
+(( ${#JOINERS[@]} + 2 <= 5 )) || settings+=("MirbadLLM__Enrollment__RateLimitPermits=$(( ${#JOINERS[@]} + 2 ))")
 start_master "${settings[@]}" ${JOINERS[0]:+MirbadLLM__DevJoinTokens__AutoApprove=false}
 
+# runtimes: demo-dgx also offers NIM, with the image of fake-nim approved (Agent:EnableNim and Agent:ApprovedImages, a
+# real node's settings), and demo-pc also reports a native llama.cpp with two versions and reads GGUF headers
+# (DevFakeRuntime:ProcessRuntimes), as a Windows PC does. Their other models are unchanged: a launch without a digest
+# needs no approval on these nodes (AllowTagPulls).
+dgx_settings=() pc_settings=()
+if has runtimes; then
+  dgx_settings=(MIRBADLLM_AGENT_Agent__EnableNim=true
+    MIRBADLLM_AGENT_Agent__ApprovedImages__0=nvcr.io/nim/meta/llama-3.1-8b-instruct@sha256:a6fcf7dc0f7cadde3b9ca8b412c21446ffdeb060a5757a42ea21a106adc1fb7e)
+  pc_settings=(MIRBADLLM_AGENT_DevFakeRuntime__ProcessRuntimes__llamacpp__0=b7120
+    MIRBADLLM_AGENT_DevFakeRuntime__ProcessRuntimes__llamacpp__1=b7050)
+fi
+
 step "Starting node demo-dgx (128 GiB unified memory)"
-start agent-demo-dgx "$AGENT" --config "$HERE/agent.demo-dgx.json"
+start agent-demo-dgx env "${dgx_settings[@]}" "$AGENT" --config "$HERE/agent.demo-dgx.json"
 
 step "Joining and starting node demo-pc (two 24 GiB GPUs)"
 join demo-pc 9444
 [[ -z "${JOINERS[0]:-}" ]] || http POST /api/nodes/demo-pc/approve >/dev/null
-start agent-demo-pc "$AGENT" --config "$HERE/agent.demo-pc.json"
+start agent-demo-pc env "${pc_settings[@]}" "$AGENT" --config "$HERE/agent.demo-pc.json"
 
 step "Adding and starting the fake models"
 for entry in $MODELS; do
@@ -233,6 +256,44 @@ for entry in $MODELS; do
 done
 served() { local list; list="$(http GET /v1/models)" && for entry in $MODELS; do [[ "$list" == *"\"${entry%%:*}\""* ]] || return 1; done; }
 wait_until 90 "the fake models in /v1/models" served
+
+if has runtimes; then
+  step "Adding a stopped model of each runtime (DEMO_STATES=runtimes)"
+  # demo-mac: MLX as a native process and no Docker (agent.demo-mac.json).
+  mkdir -p "$ROOT/demo-mac/models" "$ROOT/demo-mac/cache" "$ROOT/demo-mac/state"
+  join demo-mac 9449
+  http POST /api/nodes/demo-mac/approve >/dev/null
+  start agent-demo-mac "$AGENT" --config "$HERE/agent.demo-mac.json"
+  # The checkpoint folders the models name, as small fakes the product's readers accept: the agent's folder inspection
+  # reads config.json and the sizes of the *.safetensors files (sparse here: they take no disk), the GGUF reader the
+  # header that gguf.sh writes. Only the folders the model editor reads are made; the other folders a model names (its
+  # draft, adapter and extra checkpoints) are names only, as on a node that has not downloaded them yet.
+  checkpoint() { # <node> <folder> <architecture> <layers> <hidden> <heads> <kv heads> <weights in bytes> [quantization JSON]
+    local dir="$ROOT/$1/models/$2"
+    mkdir -p "$dir"
+    printf '{"architectures":["%s"],"model_type":"qwen3","hidden_size":%d,"num_hidden_layers":%d,"num_attention_heads":%d,"num_key_value_heads":%d,"head_dim":128,"max_position_embeddings":40960,"vocab_size":151936,"torch_dtype":"bfloat16"%s}\n' \
+      "$3" "$5" "$4" "$6" "$7" "${9:+,$9}" >"$dir/config.json"
+    (( $8 == 0 )) || truncate -s "$8" "$dir/model.safetensors"
+  }
+  fp8='"quantization_config":{"quant_method":"fp8","activation_scheme":"dynamic"}'
+  checkpoint demo-pc demo-qwen3-4b-fp8 Qwen3ForCausalLM 36 2560 32 8 4400000000 "$fp8"
+  checkpoint demo-dgx demo-qwen3-8b Qwen3ForCausalLM 36 4096 32 8 16400000000
+  checkpoint demo-pc demo-qwen3-8b-basalt Qwen3ForCausalLM 36 4096 32 8 0
+  truncate -s 5200000000 "$ROOT/demo-pc/models/demo-qwen3-8b-basalt/qwen3-8b.basalt"
+  checkpoint demo-mac demo-qwen3-8b-mlx-4bit Qwen3ForCausalLM 36 4096 32 8 4600000000 '"quantization":{"group_size":64,"bits":4}'
+  gguf="$ROOT/demo-pc/models/demo-qwen3-8b-gguf"
+  mkdir -p "$gguf"
+  bash "$HERE/gguf.sh" "$gguf/Qwen3-8B-Q4_K_M.gguf" "Qwen3 8B" 15 12 36 40960 4096 32 8 2000000
+  bash "$HERE/gguf.sh" "$gguf/Qwen3-8B-Q8_0.gguf" "Qwen3 8B" 7 8 36 40960 4096 32 8 2000000
+  bash "$HERE/gguf.sh" "$gguf/Qwen3-0.6B-Q8_0.gguf" "Qwen3 0.6B" 7 8 28 40960 1024 16 8 586000
+  # The definitions (deploy/demo/runtimes/<id>.json) go through POST /api/models, the call the editor's save makes, once
+  # each node has reported the runtime. None sets autoStart, so a master restart does not start them, and no traffic asks
+  # for them, so "Start on request" never fires.
+  for model in fake-vllm fake-llamacpp fake-basalt fake-sglang fake-nim fake-tensorfold fake-mlx; do
+    wait_until 120 "the node of $model to accept it" http POST /api/models "$(cat "$HERE/runtimes/$model.json")"
+    echo "    $model"
+  done
+fi
 
 if has jobs || has library; then
   step "Running benchmarks and a tuning run (DEMO_STATES=jobs or library)"

@@ -59,7 +59,7 @@
                     <td class="c-r c-txt c-small c-wrap">
                         @if (evidence.CheckedAt is { } checkedAt)
                         {
-                            <time datetime="@checkedAt.ToString("O", System.Globalization.CultureInfo.InvariantCulture)">@TwoLines(When(checkedAt))</time>
+                            <time datetime="@checkedAt.ToString("O", System.Globalization.CultureInfo.InvariantCulture)" title="@UiFormat.RunTime(checkedAt)">@TwoLines(UiFormat.ShortDate(checkedAt))</time>
                             @if (Who(evidence, automatic) is { } who)
                             {
                                 <span class="c-sub" data-testid="@($"capability-{TestName(evidence.Task)}-by")">@who</span>
@@ -67,7 +67,7 @@
                         }
                         else if (word != "Not offered" && automatic is { Settled: false, NextAttemptAt: { } next })
                         {
-                            <span>@TwoLines(When(next))</span><span class="c-sub">next&nbsp;try</span>
+                            <span title="@UiFormat.RunTime(next)">@TwoLines(UiFormat.ShortDate(next))</span><span class="c-sub">next&nbsp;try</span>
                         }
                         else
                         {
@@ -199,21 +199,9 @@
     /// <summary>When a task of the failed form's list was checked, and what it read before, when the product has either.</summary>
     private string? Aside(DeploymentProbeEvidence evidence)
     {
-        string? at = evidence.CheckedAt is { } checkedAt ? When(checkedAt) : null;
+        string? at = evidence.CheckedAt is { } checkedAt ? UiFormat.ShortDate(checkedAt) : null;
         string? before = evidence.LastKnownState is { } previous ? $"was {Word(evidence with { State = previous })} before" : null;
         return at is null ? before : before is null ? at : $"{at}, {before}";
-    }
-
-    /// <summary>
-    /// A time as KIT rule 11 writes one, in the controller's local time: "9 Dec 21:40", with the year when it is not
-    /// this year, and " UTC" when the controller's time is UTC (as <see cref="UiFormat.RunTime"/> marks it).
-    /// </summary>
-    internal static string When(DateTimeOffset at, DateTimeOffset? now = null)
-    {
-        var local = at.ToLocalTime();
-        var culture = System.Globalization.CultureInfo.InvariantCulture;
-        return local.ToString(local.Year == (now ?? DateTimeOffset.Now).ToLocalTime().Year ? "d MMM HH:mm" : "d MMM yyyy HH:mm", culture)
-            + (local.Offset == TimeSpan.Zero ? " UTC" : "");
     }
 
     /// <summary>A time for the narrow last column: it breaks between the day and the hour only ("9 Dec" over "21:40").</summary>

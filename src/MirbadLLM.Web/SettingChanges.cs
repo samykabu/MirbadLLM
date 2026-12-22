@@ -3,7 +3,10 @@ using MirbadLLM.Core;
 
 namespace MirbadLLM.Web;
 
-/// <summary>One setting that differs, in the editor's words: "Speculative decoding: off → MTP × 2".</summary>
+/// <summary>
+/// One setting that differs, in the editor's words: "Speculative decoding: off → MTP × 2". The label is the form's own name
+/// for the field (<see cref="SettingNames"/> for the five that carry one name on every runtime, changes.md B 20).
+/// </summary>
 public sealed record SettingChange(string Label, string Old, string New)
 {
     public override string ToString() => $"{Label}: {Old} → {New}";
@@ -39,30 +42,30 @@ public static class SettingChanges
 
         Add("Served name", before.ServedName, after.ServedName);
         Add("Model path", before.ModelPath, after.ModelPath);
-        Add("Basalt pack", before.Basalt?.ModelFile ?? "none", after.Basalt?.ModelFile ?? "none");
+        Add("Pack filename", before.Basalt?.ModelFile ?? "none", after.Basalt?.ModelFile ?? "none");
         Add("Basalt version", before.Basalt?.ExecutableVersion ?? "default", after.Basalt?.ExecutableVersion ?? "default");
-        Add("Basalt short read", before.Basalt?.ShortRead?.ToString(Culture) ?? "default", after.Basalt?.ShortRead?.ToString(Culture) ?? "default");
-        Add("Basalt image input", before.Basalt?.Vision ?? "off", after.Basalt?.Vision ?? "off");
-        Add("Memory budget", UiFormat.GiB(before.MemoryBudgetGiB), UiFormat.GiB(after.MemoryBudgetGiB));
-        Add("Max model len", Tokens(before.MaxModelLen), Tokens(after.MaxModelLen));
-        Add("Max num seqs", before.MaxNumSeqs.ToString(Culture), after.MaxNumSeqs.ToString(Culture));
+        Add("Short read", before.Basalt?.ShortRead?.ToString(Culture) ?? "default", after.Basalt?.ShortRead?.ToString(Culture) ?? "default");
+        Add("Image input", before.Basalt?.Vision ?? "off", after.Basalt?.Vision ?? "off");
+        Add(SettingNames.MemoryBudget, UiFormat.GiB(before.MemoryBudgetGiB), UiFormat.GiB(after.MemoryBudgetGiB));
+        Add(SettingNames.ContextPerRequest, Tokens(before.MaxModelLen), Tokens(after.MaxModelLen));
+        Add(SettingNames.ConcurrentRequests, before.MaxNumSeqs.ToString(Culture), after.MaxNumSeqs.ToString(Culture));
         Add("Max batched tokens", Batched(before.MaxNumBatchedTokens), Batched(after.MaxNumBatchedTokens));
-        Add("KV cache dtype", before.KvCacheDtype, after.KvCacheDtype);
+        Add(SettingNames.KvCacheType, before.KvCacheDtype, after.KvCacheDtype);
         Add("Quantization", before.Quantization ?? "none", after.Quantization ?? "none");
         Add("Tool call parser", before.ToolCallParser ?? "none", after.ToolCallParser ?? "none");
         Add("Reasoning parser", before.ReasoningParser ?? "none", after.ReasoningParser ?? "none");
         Add("Prefix caching", OnOff(before.EnablePrefixCaching), OnOff(after.EnablePrefixCaching));
-        Add("Speculative decoding", SpeculativeDetail(before.Speculative), SpeculativeDetail(after.Speculative));
+        Add(SettingNames.SpeculativeDecoding, SpeculativeDetail(before.Speculative), SpeculativeDetail(after.Speculative));
         Add("CUDA graph mode", before.CudaGraphMode ?? "default", after.CudaGraphMode ?? "default");
-        Add("Compilation config", Json(before.CompilationConfig), Json(after.CompilationConfig));
+        Add("Other compilation-config keys", Json(before.CompilationConfig), Json(after.CompilationConfig));
         Add("Async scheduling", OnOff(before.AsyncScheduling), OnOff(after.AsyncScheduling));
         Add("Mamba cache mode", before.MambaCacheMode ?? "default", after.MambaCacheMode ?? "default");
         Add("Image", before.Image ?? "default", after.Image ?? "default");
         Add("Image digest", before.ImageDigest ?? "none", after.ImageDigest ?? "none");
         Add("Extra args", ExtraArgs(before.ExtraArgs), ExtraArgs(after.ExtraArgs));
-        Add("Container image", before.Container?.Image ?? "none", after.Container?.Image ?? "none");
-        Add("Container image digest", before.Container?.ImageDigest ?? "none", after.Container?.ImageDigest ?? "none");
-        Add("Container extra args", ExtraArgs(before.Container?.ExtraArgs ?? []), ExtraArgs(after.Container?.ExtraArgs ?? []));
+        Add("Image", before.Container?.Image ?? "none", after.Container?.Image ?? "none");
+        Add("Image digest", before.Container?.ImageDigest ?? "none", after.Container?.ImageDigest ?? "none");
+        Add("Extra args", ExtraArgs(before.Container?.ExtraArgs ?? []), ExtraArgs(after.Container?.ExtraArgs ?? []));
         Add("Environment variables", Variables(before.Container?.Env), Variables(after.Container?.Env));
         // Token names only: the values never reach this page.
         Add("Secret variables", Variables(before.Container?.SecretEnv), Variables(after.Container?.SecretEnv));

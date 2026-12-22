@@ -148,7 +148,10 @@
     <GridRow Fill="true">
         <Card Span="12" Title="Every model" Label="Every model, latest attempt of each kind" Table="@(ModelsStatus == RegionStatus.Ready)" TestId="evaluate-models">
             <NoteContent>
-                the latest attempt of each kind, also when it failed@(NotMeasured.Count > 0 ? $" · not measured yet: {string.Join(", ", NotMeasured)}" : "")
+                the latest attempt of each kind, also when it failed@(NotMeasured.Count > 0 ? $" · not measured yet: {string.Join(", ", NotMeasured.Take(NotMeasuredShown))}" : "")@if (NotMeasured.Count > NotMeasuredShown)
+                {
+                    <span title="@($"Not measured yet: {string.Join(", ", NotMeasured)}")" data-testid="evaluate-not-measured-more"> and @(NotMeasured.Count - NotMeasuredShown) more</span>
+                }
             </NoteContent>
             <Actions>
                 <ActionButton Small="true" Href="benchmarks" TestId="evaluate-library">Results library</ActionButton>
@@ -405,6 +408,10 @@
 
     private ModelDefinition? FirstToMeasure => Models.FirstOrDefault(m => StateOf(m) == ModelState.Ready) ?? Models.FirstOrDefault();
 
+    // The note has one line: up to three names, or two and "and N more" with every name in its tooltip. Once a model
+    // is measured the table below has a row for each model, "never" for each kind it lacks; Models lists them all.
+    private int NotMeasuredShown => NotMeasured.Count > 3 ? 2 : 3;
+
     private IReadOnlyList<string> NotMeasured => [.. Models.Where(m => Runs(m.Id) is { Benchmarks.Count: 0, Tuning.Count: 0 } && LatestJob(m.Id) is null && _modelJobs.All(j => j.ModelId != m.Id)).Select(m => m.ServedName)];
 
     private (IReadOnlyList<BenchmarkRun> Benchmarks, IReadOnlyList<TuningRun> Tuning) Runs(string id) => _runs.GetValueOrDefault(id, ([], []));
@@ -430,7 +437,7 @@
     private static string Plural(int count, string noun) =>
         string.Create(CultureInfo.InvariantCulture, $"{count} {noun}{(count == 1 ? "" : "s")}");
 
-    private static string When(DateTimeOffset at) => ModelCapabilityPanel.When(at);
+    private static string When(DateTimeOffset at) => UiFormat.ShortDate(at);
 
     /// <summary>A job's state word in the area's vocabulary; a job saved as queued or running with no live runner was interrupted.</summary>
     private (string Word, Tone Tone, string Icon) JobWord(ScenarioJob job) =>
@@ -626,12 +633,12 @@
             <td data-testid="@($"evaluate-bench-{model.Id}")">
                 @if (benching is not null)
                 {
-                    <a href="@ObjectLinks.ModelBenchmark(model.Id)">@When(benching.StartedAt)</a> <StateBadge Text="Running" Tone="Tone.Busy" Icon="state-starting" />
+                    <a href="@ObjectLinks.ModelBenchmark(model.Id)" title="@UiFormat.RunTime(benching.StartedAt)">@When(benching.StartedAt)</a> <StateBadge Text="Running" Tone="Tone.Busy" Icon="state-starting" />
                     <span class="c-sub">@benching.Phase</span>
                 }
                 else if (latest is not null)
                 {
-                    <a href="@ObjectLinks.Run(model.Id, latest.Id)">@When(latest.StartedAt)</a>@(" ")
+                    <a href="@ObjectLinks.Run(model.Id, latest.Id)" title="@UiFormat.RunTime(latest.StartedAt)">@When(latest.StartedAt)</a>@(" ")
                     @if (latest.Result is not null)
                     {
                         <StateBadge Text="Completed" Tone="Tone.Ready" Icon="state-ready" />
@@ -662,12 +669,12 @@
             <td data-testid="@($"evaluate-tune-{model.Id}")">
                 @if (tuningNow is not null)
                 {
-                    <a href="@ObjectLinks.ModelTune(model.Id)">@When(tuningNow.StartedAt)</a> <StateBadge Text="Running" Tone="Tone.Busy" Icon="state-starting" />
+                    <a href="@ObjectLinks.ModelTune(model.Id)" title="@UiFormat.RunTime(tuningNow.StartedAt)">@When(tuningNow.StartedAt)</a> <StateBadge Text="Running" Tone="Tone.Busy" Icon="state-starting" />
                     <span class="c-sub">@(tuningNow.CandidateNumber > 0 && tuningNow.CandidateCount > 0 ? $"candidate {tuningNow.CandidateNumber} of {tuningNow.CandidateCount}" : tuningNow.Phase)</span>
                 }
                 else if (tune is not null)
                 {
-                    <a href="@ObjectLinks.Run(model.Id, tune.Id)">@When(tune.StartedAt)</a>@(" ")
+                    <a href="@ObjectLinks.Run(model.Id, tune.Id)" title="@UiFormat.RunTime(tune.StartedAt)">@When(tune.StartedAt)</a>@(" ")
                     @switch (tune.Status)
                     {
                         case TuningRunStatus.Completed:
@@ -693,7 +700,7 @@
                 {
                     var (word, tone, icon) = JobWord(job);
                     var outcome = job.Outcomes?.FirstOrDefault(o => o.ModelId == model.Id);
-                    <a href="@ObjectLinks.Job(job.Id)">@(job.SuiteName ?? "Benchmark job") · @When(job.StartedAt)</a>
+                    <a href="@ObjectLinks.Job(job.Id)" title="@UiFormat.RunTime(job.StartedAt)">@(job.SuiteName ?? "Benchmark job") · @When(job.StartedAt)</a>
                     <StateBadge Text="@word" Tone="tone" Icon="@icon" />
                     @if (outcome is not null && outcome.State != word)
                     {
@@ -735,7 +742,7 @@
     /// <summary>Under a figure: what it measures for a pooling model, and the date of the run it comes from when that is not the latest attempt.</summary>
     private static RenderFragment FigureNote(string? what, BenchmarkRun? from) => __builder =>
     {
-        string? text = from is null ? what : what is null ? ShortDate(from.StartedAt) : $"{what}, {ShortDate(from.StartedAt)}";
+        string? text = from is null ? what : what is null ? When(from.StartedAt) : $"{what}, {When(from.StartedAt)}";
         if (text is not null)
         {
             <span class="c-sub">@text</span>
@@ -759,8 +766,6 @@
         if (windows > 0) { parts.Add(windows == 1 ? "1 window skipped" : $"{windows} windows skipped"); }
         return string.Join(" · ", parts);
     }
-
-    private static string ShortDate(DateTimeOffset at) => at.ToLocalTime().ToString("d MMM", CultureInfo.InvariantCulture);
 
     private static string Seconds(double? value) => UiFormat.HasValue(value) ? value!.Value.ToString("0.00", CultureInfo.InvariantCulture) : UiFormat.Missing;
 

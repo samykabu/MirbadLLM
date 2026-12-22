@@ -83,7 +83,7 @@ else
             <span class="c-p2">@Spark</span>
         }</span>@if (!string.IsNullOrEmpty(Detail))
         {
-            <span class="@(DetailIsName ? "c-d c-clip" : "c-d")" title="@(DetailIsName ? Detail : null)" data-testid="@($"{TestId}-detail")">@Detail</span>
+            <span class="@(DetailIsName ? "c-d c-clip" : "c-d")" title="@(DetailIsName ? Detail : DetailTitle)" data-testid="@($"{TestId}-detail")">@Detail</span>
         }</text>;
 
     /// <summary>The formatted number. Null, empty or "—" renders the missing-value dash and hides the unit.</summary>
@@ -95,6 +95,13 @@ else
 
     [Parameter]
     public string? Detail { get; set; }
+
+    /// <summary>
+    /// Option C: the detail line's tooltip, where the line is a short form of something longer (the Overview's
+    /// "since 3 Nov" has the full "since 3 Nov 05:11" here). Ignored when <see cref="DetailIsName"/> sets the title.
+    /// </summary>
+    [Parameter]
+    public string? DetailTitle { get; set; }
 
     /// <summary>Samples for the sparkline; null means this measurement keeps no history (no sparkline).</summary>
     [Parameter]

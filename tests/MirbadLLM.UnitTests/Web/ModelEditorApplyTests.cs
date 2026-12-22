@@ -99,12 +99,14 @@ public sealed class ModelEditorApplyTests : IDisposable
         using var ctx = MakeContext(registry, runtime);
         var cut = ctx.Render<ModelEditor>(p => p.Add(x => x.Id, "qwen"));
 
-        cut.Find("#autoStart").Change(true);
+        cut.Find("#autoStart").Click(); // a switch (changes.md 3, new 6)
+        Assert.Equal("With MirbadLLM applies at once.", cut.Find("[data-testid=save-restart]").TextContent.Trim());
         cut.Find("[data-testid=model-form]").Submit();
 
         Assert.Equal("false", cut.Find("[data-testid=apply-dialog]").GetAttribute("data-open"));
         Assert.True((await registry.GetAsync("qwen", Xunit.TestContext.Current.CancellationToken))!.AutoStart);
         Assert.Empty(runtime.StopCalls);
+        Assert.Matches(@"^Saved \d\d:\d\d\. With MirbadLLM applies now\.$", cut.Find("[data-testid=save-saved]").TextContent.Trim());
     }
 
     [Fact]
@@ -118,9 +120,10 @@ public sealed class ModelEditorApplyTests : IDisposable
 
         // The editor says which runtimes swapping suits before anyone turns it on.
         Assert.Contains("vLLM, SGLang and NIM take 2–5 minutes to start", cut.Find("[data-testid=on-demand-runtime-hint]").TextContent, StringComparison.Ordinal);
-        cut.Find("[data-testid=field-start-on-request]").Change(true);
+        cut.Find("[data-testid=field-start-on-request]").Click();
         cut.Find("[data-testid=field-idle-stop-minutes]").Change("15");
-        cut.Find("[data-testid=field-stop-to-make-room]").Change(true);
+        cut.Find("[data-testid=field-stop-to-make-room]").Click();
+        Assert.Equal("3 apply at once.", cut.Find("[data-testid=save-restart]").TextContent.Trim());
         cut.Find("[data-testid=model-form]").Submit();
 
         Assert.Equal("false", cut.Find("[data-testid=apply-dialog]").GetAttribute("data-open"));
@@ -136,9 +139,9 @@ public sealed class ModelEditorApplyTests : IDisposable
         using var ctx = MakeContext(registry, new FakeModelRuntime());
         var cut = ctx.Render<ModelEditor>(p => p.Add(x => x.Id, "qwen"));
 
-        Assert.True(cut.Find("[data-testid=field-start-on-request]").HasAttribute("checked"));
+        Assert.Equal("true", cut.Find("[data-testid=field-start-on-request]").GetAttribute("aria-checked"));
         Assert.Equal("20", cut.Find("[data-testid=field-idle-stop-minutes]").GetAttribute("value"));
-        Assert.True(cut.Find("[data-testid=field-stop-to-make-room]").HasAttribute("checked"));
+        Assert.Equal("true", cut.Find("[data-testid=field-stop-to-make-room]").GetAttribute("aria-checked"));
 
         cut.Find("[data-testid=field-idle-stop-minutes]").Change("");
         cut.Find("[data-testid=model-form]").Submit();
@@ -173,6 +176,11 @@ public sealed class ModelEditorApplyTests : IDisposable
 
         Assert.Equal("false", cut.Find("[data-testid=apply-dialog]").GetAttribute("data-open"));
         Assert.Equal("PIECEWISE", (await registry.GetAsync("qwen", Xunit.TestContext.Current.CancellationToken))!.CudaGraphMode);
+
+        // Saving stays on Settings and says what waits for the next start (changes.md B 16); the bar has no changes left.
+        Assert.EndsWith("/", ctx.Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>().Uri, StringComparison.Ordinal);
+        Assert.Matches(@"^Saved \d\d:\d\d\. 1 setting applies at the next start: CUDA graph mode\.$", cut.Find("[data-testid=save-saved]").TextContent.Trim());
+        Assert.Empty(cut.FindAll("[data-testid=save-changes]"));
     }
 
     [Fact]
@@ -182,7 +190,7 @@ public sealed class ModelEditorApplyTests : IDisposable
         var cut = ctx.Render<ModelEditor>(p => p.Add(x => x.Id, "qwen"));
 
         var advice = cut.Find("[data-testid=mtp-piecewise-advice]");
-        Assert.Contains("MTP on the GB10 needs PIECEWISE; FULL crashed in cuBLAS in Phase 0.", advice.TextContent, StringComparison.Ordinal);
+        Assert.Contains("MTP needs the PIECEWISE CUDA graph mode: FULL crashed in cuBLAS when it was measured.", advice.TextContent, StringComparison.Ordinal);
 
         cut.Find("[data-testid=set-piecewise]").Click();
 
@@ -227,9 +235,10 @@ public sealed class ModelEditorApplyTests : IDisposable
         Assert.Equal("false", cut.Find("[data-testid=apply-dialog]").GetAttribute("data-open"));
         Assert.NotNull(cut.Find("[data-testid=field-cuda-graph-mode]"));
 
-        Assert.Equal(
-            "Saved. The restart is blocked while tuning runs; apply it from the Dashboard when the job finishes.",
+        Assert.Matches(
+            @"^Saved \d\d:\d\d\. The restart waits: a tuning run is measuring qwen\. Apply the waiting setting from the header when the job ends\.$",
             cut.Find("[data-testid=save-notice]").TextContent.Trim());
+        Assert.Equal("models/qwen/tune", cut.Find("[data-testid=save-notice-job]").GetAttribute("href"));
     }
 
     [Fact]

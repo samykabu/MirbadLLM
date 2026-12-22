@@ -50,8 +50,8 @@ public sealed class SettingChangesTests
         Assert.Equal(
         [
             "Memory budget: 44.0 GiB → 48.0 GiB",
-            "Max model len: 262,144 → 131,072",
-            "Max num seqs: 16 → 32",
+            "Context per request: 262,144 → 131,072",
+            "Concurrent requests: 16 → 32",
             "Max batched tokens: default → 8,192",
         ], changes);
     }

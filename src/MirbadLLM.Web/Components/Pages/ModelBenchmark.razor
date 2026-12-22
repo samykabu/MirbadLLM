@@ -181,7 +181,7 @@ else
                     {
                         <AlmanacSubmit @key="shown.Id" Source="@SourceOf(shown)" Json="@(shown.Result is null ? "" : BenchmarkPublicationPreview.CreateJson(shown, BenchmarkEvidenceOptions.None))"
                                        ShowWithdrawal="false" DisabledReason="@(shown.Result is null ? "A failed run has no figures to publish" : null)"
-                                       Title="@($"Publish the run of {UiFormat.RunTime(shown.StartedAt)} to Model Almanac?")" PublicationChanged="ReadPublicationsAsync" TestId="benchmark-publish">
+                                       Title="@($"Publish the run of {UiFormat.ShortDate(shown.StartedAt)} to Model Almanac?")" PublicationChanged="ReadPublicationsAsync" TestId="benchmark-publish">
                             <p>
                                 These fields become <b>visible to everyone</b> on Model Almanac: the model and its repository, the hardware, the settings
                                 measured and every figure of this run. Nothing else leaves this installation. Optional evidence (the protocol, the
@@ -239,7 +239,7 @@ else
                         <BenchmarkResultView Result="result" TestId="benchmark-result" Part="@(_part == "checks" ? BenchmarkResultView.ChecksPart : "result")"
                                              Note="@($"took {UiFormat.Duration(run.Duration)}")" Settings="@SettingChanges.Summary(run.Settings)">
                             <Lead>
-                                <b class="c-num">@UiFormat.RunTime(run.StartedAt)</b>
+                                <b class="c-num" title="@UiFormat.RunTime(run.StartedAt)">@UiFormat.ShortDate(run.StartedAt)</b>
                                 <span>@WorkloadOf(run)</span>
                                 <StateBadge Text="Completed" Tone="Tone.Ready" />
                             </Lead>
@@ -247,7 +247,7 @@ else
                     }
                     else if (_selected is { } failedRun)
                     {
-                        <Callout Tone="Tone.Failed" Title="@($"The benchmark of {UiFormat.RunTime(failedRun.StartedAt)} failed on {_model.ServedName}")" TestId="benchmark-failed">
+                        <Callout Tone="Tone.Failed" Title="@($"The benchmark of {UiFormat.ShortDate(failedRun.StartedAt)} failed on {_model.ServedName}")" TestId="benchmark-failed">
                             <ChildContent>@ModelJobService.FailureCause(failedRun.Error) Settings measured: @SettingChanges.Summary(failedRun.Settings).</ChildContent>
                             <Actions>
                                 <ActionButton Small="true" Icon="logs" Href="@ObjectLinks.ModelLogs(Id)">Log</ActionButton>
@@ -622,26 +622,26 @@ else
                     <tr class="@(run == _selected ? "c-sel" : r is null ? "c-bad" : null)" data-testid="@($"history-row-{run.Id}")">
                         <td class="c-min">
                             <input type="checkbox" id="@($"cmp-{run.Id}")" checked="@ticked" disabled="@(why is not null)" aria-describedby="@why"
-                                   aria-label="@($"Compare the run of {UiFormat.RunTime(run.StartedAt)}")"
+                                   aria-label="@($"Compare the run of {UiFormat.ShortDate(run.StartedAt)}")"
                                    data-testid="@($"compare-{run.Id}")" @onchange="() => ToggleCompare(run.Id)" />
                         </td>
                         <td class="c-wrap">
                             @if (r is null && run.Error is null)
                             {
-                                <span class="c-name c-num">@UiFormat.RunTime(run.StartedAt)</span>
+                                <span class="c-name c-num" title="@UiFormat.RunTime(run.StartedAt)">@UiFormat.ShortDate(run.StartedAt)</span>
                             }
                             else
                             {
                                 @* A link to this page's Result part: Blazor's link handling would follow any other address before the click runs. *@
                                 <a class="c-name c-num" href="@(ObjectLinks.ModelBenchmark(Id) + "#result")" @onclick="() => ViewResult(run)"
-                                   data-testid="@($"view-{run.Id}")">@UiFormat.RunTime(run.StartedAt)</a>
+                                   title="@UiFormat.RunTime(run.StartedAt)" data-testid="@($"view-{run.Id}")">@UiFormat.ShortDate(run.StartedAt)</a>
                             }
                             @if (_published.TryGetValue(run.Id, out var publication))
                             {
                                 <span> <span class="c-tag c-tag--on">Published</span> </span>
                                 <AlmanacWithdrawal Source="@SourceOf(run)" PublicationId="publication" PublicationChanged="ReadPublicationsAsync" TestId="@($"withdraw-{run.Id}")"
-                                                   Title="@($"Withdraw the published run of {UiFormat.RunTime(run.StartedAt)}?")"
-                                                   Label="@($"Withdraw the publication of the run of {UiFormat.RunTime(run.StartedAt)}")" />
+                                                   Title="@($"Withdraw the published run of {UiFormat.ShortDate(run.StartedAt)}?")"
+                                                   Label="@($"Withdraw the publication of the run of {UiFormat.ShortDate(run.StartedAt)}")" />
                             }
                             <span class="c-sub" id="@(r is null ? $"why-cmp-{run.Id}" : null)">@WorkloadOf(run) · @SettingChanges.Summary(run.Settings)@(r is null ? " · no figures to compare" : "")</span>
                         </td>
