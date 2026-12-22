@@ -4,7 +4,7 @@ Branch `redesign/c-phase6`, cut from `redesign/option-c` at ad10f26, pull reques
 `BUILD-PHASE0.md` to `BUILD-PHASE5.md` first; this phase follows their style decision, uses their parts and sits inside
 phase 1's frame.
 
-Status: wave 1 merged (demo, actions); wave 2 (nodes, node) running.
+Status: waves 1 and 2 merged (demo, actions; nodes, node); wave 3 (services, answers) next.
 
 ## 1. Plan and where it stands
 
@@ -50,10 +50,10 @@ model editor, which no other package touches. Wave 4 is the lead's: coverage, th
 | Spine | 0 | — | done (this commit) | this file, `tools/ui-check/*`, `wwwroot/c.css`, `wwwroot/js/shell.js`, `Layout/*`, the shared parts of `Components/Ui/` (BUILD-PHASE0 section 2), `phase6/coverage.md` | this file |
 | demo | 1 | 8092 | merged (0918956) | `deploy/demo/*`, `deploy/Dockerfile` (demo stage only, if needed), `tools/ui-check/preview.sh` and `.ps1`, `tools/ui-check/README.md` (its demo part), `tests/.../Deploy/DeployArtifactsTests*.cs` (demo tests), the agent's fake runtime (Development only) if a state cannot be shown without it | `phase6/demo.md` |
 | actions | 1 | 8093 | merged (6b9ad37) | `Ui/NodeActionDialogs.razor` and `.css`, `Ui/NodeActions.cs`, `Ui/NodeRowMenu.razor` and `.css`, `Ui/JoinCommandView.razor` and `.css`, `Ui/PendingNodeFacts.razor` and `.css`, `Ui/AgentUpdatesCallout.razor` and `.css`, `Ui/AgentUpdatePanel.razor` and `.css`, their tests | `phase6/actions.md` |
-| nodes | 2 | 8092 | running | `Pages/Nodes.razor` and `.css`, the new Add node page (`Pages/AddNode.razor` and `.css`) and `Ui/AddNodeDialog.razor` (it becomes the page, or is removed when nothing uses it), `Ui/NodeCard`, `NodeGroup`, `NodeGroupView.cs`, `FleetNodes.cs`, `NodeFilter` only as Nodes needs them, the `/add-node` entry in `Layout/NavMap.cs` (one entry and one menu item), their tests | `phase6/nodes.md` |
-| node | 2 | 8093 | running | `Pages/NodeDetail.razor` and `.css` (every tab but the body of Services), `Ui/NodeStorageCleanup.razor`, partial files `Pages/NodeDetail.*.cs` it creates, their tests | `phase6/node.md` |
-| services | 3 | 8092 | waiting | `Pages/Services.razor` and `.css`, `Ui/NodeServices.razor` and `.css`, the Services tab's body in `Pages/NodeDetail.razor` (the managed table and the link), their tests | `phase6/services.md` |
-| answers | 3 | 8093 | waiting | `Pages/ModelEditor.razor` and `Pages/ModelEditor.*.cs` (RecipeFits, layout of Add model and the llama.cpp tabs, hints), `Components/ModelEditor/*`, `ModelFieldHelp.cs`, the runtimes' settings models only to read a default (no behaviour change), their tests | `phase6/answers.md` |
+| nodes | 2 | 8092 | merged | `Pages/Nodes.razor` and `.css`, the new Add node page (`Pages/AddNode.razor` and `.css`) and `Ui/AddNodeDialog.razor` (it becomes the page, or is removed when nothing uses it), `Ui/NodeCard`, `NodeGroup`, `NodeGroupView.cs`, `FleetNodes.cs`, `NodeFilter` only as Nodes needs them, the `/add-node` entry in `Layout/NavMap.cs` (one entry and one menu item), their tests | `phase6/nodes.md` |
+| node | 2 | 8093 | merged | `Pages/NodeDetail.razor` and `.css` (every tab but the body of Services), `Ui/NodeStorageCleanup.razor`, partial files `Pages/NodeDetail.*.cs` it creates, their tests | `phase6/node.md` |
+| services | 3 | 8092 | running | `Pages/Services.razor` and `.css`, `Ui/NodeServices.razor` and `.css`, the Services tab's body in `Pages/NodeDetail.razor` (the managed table and the link), their tests | `phase6/services.md` |
+| answers | 3 | 8093 | running | `Pages/ModelEditor.razor` and `Pages/ModelEditor.*.cs` (RecipeFits, layout of Add model and the llama.cpp tabs, hints), `Components/ModelEditor/*`, `ModelFieldHelp.cs`, the runtimes' settings models only to read a default (no behaviour change), their tests | `phase6/answers.md` |
 | finish | 4 | — | waiting | `phase6/coverage.md` (final), tests for rows that had none, the phase checks | this file |
 
 Integration after wave 1 (lead): merged without conflict. The demo state `operate` adds `demo-edge` (Degraded: models
@@ -72,6 +72,23 @@ tone (`NodeActionResult.Outcome`); entry points for wave 2: `phase6/actions.md` 
 Lead fixes for what `operate` exposed on earlier pages (check.py): a placed GPU the node no longer reports reads
 "GPU missing" in `FleetNodes.GpuText` (its UUID head pushed the Models table sideways at 1366; test
 `FleetNodesGpuTextTests`), and the Overview's node scope wraps at every width (eight nodes did not fit at 1366).
+
+Integration after wave 2 (lead): merged without conflict (both packages added partial files to `NodesPageFullTests`).
+Nodes is one table with five columns, the nodes that need you first, a "Need you" tile, each reason a line with its
+control, the outdated agents on arrival, one Approve per pending node, the last good reading kept after a failed read;
+Add node is a page at `/add-node` (NavMap entry and Operate menu item), `Ui/AddNodeDialog.razor` removed;
+`ObjectLinks.NodeTab(id, tab)` addresses a node's tab (`?tab=gpus|services|operations|settings`, Overview has none).
+The node page has the object bar with the switcher on every tab, "Why … is Degraded" first, the GPU table's two
+columns, Unused model files as a dialog (scan on open; delete behind admin login, typed id, red confirm, a result per
+folder), history in words with Clear history as a filter of your own view, Settings in one window with a save-parity
+test written on the old page first (e129c09), a pending node's bar with Approve… and Reject…, failures in plain words.
+Two minimal edits outside their files: `AgentUpdatesCallout` (a space between sentences), `NodeRowMenu` (an off button
+no longer carries `aria-haspopup`), `MemoryHeadroom.BarMath`/`Disagreement` made `internal`. `routes.json`: `/nodes`,
+`/add-node`, the nodes demo-dgx, demo-pc, demo-new, demo-old, demo-edge, demo-rack and demo-edge's four tab addresses
+moved to `rebuilt`. Left for wave 3 and 4: `check.py` problems on the Services tab come from `NodeServices` (services
+package); heights over 1.25x at 1366 in `attention,operate`: Nodes 1.73x (seven nodes, demo-edge's five reason lines),
+Add node waiting 1.45x (`JoinCommandView` lists every agent bundle with its SHA-256), the node Overview of demo-edge
+1.45x (three reasons, the agent update, the disk steps).
 
 Shared files a package may touch, each change small and listed in its notes: `Ui/ObjectLinks.cs` (a new address,
 with a test), `Program.cs` (a service registration), `tools/ui-check/routes.json` (the lead moves routes).
