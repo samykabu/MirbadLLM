@@ -18,8 +18,31 @@ option C while the old Nodes page, node page and Add node dialog keep their look
 | `Ui/AgentUpdatePanel.razor` | "Update now…" asks first in both looks; "Update by hand" is open when the agent cannot be updated from here (both looks); an update that ended is said in words ("The agent update failed. node-b still runs agent 1.0.0. The agent reported: …"), not "Update ended: Failed". Option C: the body of the "Agent outdated" reason (no heading of its own), steps as state words, "N merged changes" links to Releases, the Update button off with its reason in the by-hand case. |
 
 State: **done** for the parts. Checked with bUnit (the option C look of every part, inside `CScope`) and in the
-browser on the old pages (section 4). The option C look cannot be seen in a browser until wave 2 mounts the parts on
-rebuilt pages: `/dev/kit` has no place for such samples, so nothing was mounted there.
+browser on the old pages. The option C look cannot be seen in the running application until wave 2 mounts the parts
+on rebuilt pages: `/dev/kit` has no place for such samples, so nothing was mounted there.
+
+**Screenshots** `phase6/actions-*-1366.png` (approve, revoke, drain, rotate, re-pair command, withdraw, the fleet
+update confirmation, the agent panel failed and by hand, the row menu, the bar, a pending node's bar) are **static
+renders**: the bUnit markup of each part inside `CScope`, put in a page with the application's own stylesheets
+(`bootstrap`, `app.css`, `c.css`, the scoped bundle) served by the demo, dialog opened with `showModal()`, 1366 px dark.
+The component-scoped layout rules do not reach that markup (bUnit writes no scope attributes), so for instance the
+system choice of the join command is drawn full width there; in the application it keeps its width. The command lines
+and the token are blurred; they come from a test CA and a test token, never the demo's or a real one.
+
+**Browser checks** (demo on port 8093, calm fleet and `DEMO_STATES=attention`, 1366 dark): `/nodes`, `/nodes/demo-dgx`,
+`/nodes/demo-new`, `/nodes/demo-old` and the Add node dialog work as before. The Auto-update switch opens its
+confirmation, Esc closes it and the setting stays; the pending row has one Approve and its menu holds Re-pair and
+Reject; demo-pc's menu reads Drain, Rotate certificate, Re-pair, Services, Add model on this node, Revoke; Approve,
+Re-pair, Drain and Rotate dialogs open and close with Esc; the nodes' approved / draining / revoked flags read from
+`/api/nodes` were the same before and after. `check.py` and `contrast.py` with `--only nodes,nodes/demo-dgx,nodes/demo-new,
+nodes/demo-old --no-others`: 0 problems in both states (it opened the Auto-update and Add node dialogs on `/nodes`
+and closed them with Esc); `keys.py`: 186 of 186. The routes are still old pages; the figures are for the lead.
+
+**Tests**: `dotnet build tests/MirbadLLM.UnitTests` 0 warnings, 0 errors; `dotnet test tests/MirbadLLM.UnitTests` (whole
+project) 6,799 tests, 6,786 passed, 13 skipped, 0 failed. New: 8 in `NodesPageFullTests.ActionsC.cs`, 7 in
+`AgentUpdatePanelTests` (`C_*`, `Callout_*`); changed to the new markup: `NodesPageFullTests` (the switch asks, Approve
+once, Services and "Re-pair…" in the menu), `NodesWindowsTests` ("Re-pair token"), `AgentUpdatePanelTests` (Update
+now asks).
 
 ## 2. What another package may call or rely on
 
