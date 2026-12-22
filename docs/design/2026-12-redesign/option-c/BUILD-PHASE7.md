@@ -4,7 +4,7 @@ Branch `redesign/c-phase7`, cut from `redesign/option-c` at a292af2, pull reques
 `BUILD-PHASE0.md` to `BUILD-PHASE6.md` first; this phase follows their style decision, uses their parts and sits inside
 phase 1's frame.
 
-Status: waves 1 and 2 merged (demo, errors, backup, keys); wave 3 (connect, update) running.
+Status: waves 1 to 3 merged; wave 4 (finish: coverage, missing tests, phase checks) running.
 
 ## 1. Plan and where it stands
 
@@ -58,9 +58,9 @@ and 3. Wave 4 is coverage, the tests rows lack, the phase checks.
 | errors | 1 | 8093 | merged (84ac852) | answer 2: the services that store failure text (certificate rotation, CA steps, a node's last error, the node API's refusals, backup and restore jobs) and the one mapping for stored text; the MCP tool classes under `Mcp/` (error text only); the lines of already rebuilt pages that print a recorded error (one call to the mapping each); their tests. Not `Pages/Backup.razor` (the backup package prints job errors through the mapping) | `phase7/errors.md` |
 | backup | 2 | 8092 | merged (253b6c5) | `Pages/Backup.razor` and `.css`, the new `Pages/Restore.razor` (and partial files `Pages/Backup.*.cs`, `Pages/Restore.*.cs` it creates), the backup and restore services for the changes 7.2 (editable schedule), 7.3 (delete a file), 7.18 (summary by outcome), the `/restore` entry in `Layout/NavMap.cs` (one entry), `ObjectLinks.Restore` / `RestoreFile` (with a test), their tests | `phase7/backup.md` |
 | keys | 2 | 8093 | merged | `Pages/ApiKeys.razor` and `.css`, `Pages/Tokens.razor` and `.css`, `Ui/TokenPicker.razor` (and `.css`), the API key store (revoked date), what Tokens needs to say where a token is used, their tests | `phase7/keys.md` |
-| connect | 3 | 8092 | running | `Pages/Connect.razor` and `.css`, `Pages/McpSetup.razor` and `.css`, `Ui/AccessHeader.razor`, `Ui/AccessPage.cs`, `VsCodeSnippet.cs`, `Mcp/McpToolCatalog.cs` (read-only use; a new property only if Risk needs it), the model's kind (chat or embeddings) where Connect needs it, their tests | `phase7/connect.md` |
-| update | 3 | 8093 | running | answer 1 (`src/MirbadLLM.Orchestration/Agents/AgentOperationRunner.cs` and what closes an update's record), the words of the node page's update panel only where the new end state needs them (`Ui/AgentUpdatePanel.razor`), answer 3 (`ModelEditor.RecipeImage` and the recipe image line in `Pages/ModelEditor*`), `Pages/Releases.razor` and `.css`, `Ui/ReleaseSummary.razor`, their tests | `phase7/update.md` |
-| finish | 4 | 8092 | waiting | `phase7/coverage.md` (final), tests for rows that had none, the phase checks | this file |
+| connect | 3 | 8092 | merged | `Pages/Connect.razor` and `.css`, `Pages/McpSetup.razor` and `.css`, `Ui/AccessHeader.razor`, `Ui/AccessPage.cs`, `VsCodeSnippet.cs`, `Mcp/McpToolCatalog.cs` (read-only use; a new property only if Risk needs it), the model's kind (chat or embeddings) where Connect needs it, their tests | `phase7/connect.md` |
+| update | 3 | 8093 | merged | answer 1 (`src/MirbadLLM.Orchestration/Agents/AgentOperationRunner.cs` and what closes an update's record), the words of the node page's update panel only where the new end state needs them (`Ui/AgentUpdatePanel.razor`), answer 3 (`ModelEditor.RecipeImage` and the recipe image line in `Pages/ModelEditor*`), `Pages/Releases.razor` and `.css`, `Ui/ReleaseSummary.razor`, their tests | `phase7/update.md` |
+| finish | 4 | 8092 | running | `phase7/coverage.md` (final), tests for rows that had none, the phase checks | this file |
 
 Integration after wave 1 (lead): merged without conflict; build 0 warnings. The demo package added seven states
 (`phase7/demo.md` section 2): `backups` (three earlier files, then a failed run: the folder is read-only), `restoring`
@@ -99,6 +99,22 @@ only the value, so it cannot be listed); `UiFormat.ShortDateUtc` added; `TokenPi
 draws option C inside a rebuilt page. `routes.json`: `/backup`, `/restore`, `/restore?step=1..3`, `/access/keys`,
 `/access/tokens`, `/keys` moved or added to `rebuilt`. Heights at 1366 over 1.25x: Backups 1.26x calm, 1.37x with the
 failed run; Restore's Choose step 1.34x with the demo's file (finish package looks at them).
+
+Integration after wave 3 (lead): one conflict in `ShellMarkupTests`: with `/access/mcp` and `/releases` rebuilt the
+old-frame theory had no page left, so it is removed (every routable page is now rebuilt; `MainLayout`'s old-frame branch
+is unused until phase 8 deletes it). Connect and MCP are option C pages; `Ui/AccessHeader.razor` and `Ui/AccessPage.cs`
+are deleted; a new shared part `Ui/CopyButton.razor` (13 copy buttons, a refused copy said in words). A model's kind comes
+from `PoolingDetection.Detect` (no backend change): an embedding model is called at `/v1/embeddings` with `input`, a
+reranker at `/v1/rerank`; the VS Code entry lists chat models only. Answer 1: the node monitor settles open agent updates
+every 30 s (`AgentOperationRunner.SettleAgentUpdatesAsync`): the agent's own failure closes the record with its sentence,
+a node silent for 10 minutes ends it Failed with the master's cause, a restart of the master is covered by a unit test;
+the node page reads "Update ended: Failed" with the cause and Retry update…, Nodes' callout says the same; the success
+tests are untouched. Answer 3: "This recipe needs llama.cpp in a container; <node> runs llama.cpp as a native process.",
+the row "Digest matches" with "The node checks that the image is approved when the model starts". Releases: four figures,
+a paged list with the notes beside it, kind, search, release and page in the address, short and missing commit ids,
+the agents behind, the build not in the notes; `ReleaseNotes.Load` no longer drops a release with a short or missing
+commit id. `routes.json`: `/access`, `/connect`, `/access/mcp`, `/access/mcp?tab=tools`, `/releases` (and three filter
+and search addresses), `/nodes/demo-bad`, `/nodes/demo-dark` in `rebuilt`; `others` is empty.
 
 Shared files a package may touch, each change small and listed in its notes: `Ui/ObjectLinks.cs` (a new address, with a
 test), `Program.cs` (a service registration, an endpoint the page needs), `tools/ui-check/routes.json` (the lead moves
