@@ -225,6 +225,7 @@ public sealed partial class NodesPageFullTests : IAsyncDisposable
         cut.WaitForAssertion(() => Assert.Contains("use Re-pair", Text(cut, "add-node-id-error"), StringComparison.Ordinal), Wait);
         // A taken id links to the node, where Re-pair is (changes.md 6.29).
         Assert.Equal("nodes/dgx", cut.Find("[data-testid=add-node-id-open]").GetAttribute("href"));
+        Assert.Contains("use Re-pair. Open dgx", Text(cut, "add-node-id-error"), StringComparison.Ordinal);
         Assert.True(cut.Find("[data-testid=add-node-confirm]").HasAttribute("disabled"));
         Assert.Equal("The node id is taken", Text(cut, "add-node-confirm-why"));
 

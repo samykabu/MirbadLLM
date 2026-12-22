@@ -106,7 +106,7 @@
                                         @if (TakenNode is { } taken)
                                         {
                                             @* A taken id links to the node, where Re-pair gives it a new key (changes.md 6.29). *@
-                                            <text> </text><a href="@ObjectLinks.Node(taken)" data-testid="add-node-id-open">Open @taken</a>
+                                            @(" ")<a href="@ObjectLinks.Node(taken)" data-testid="add-node-id-open">Open @taken</a>
                                         }
                                     </span>
                                 </span>
