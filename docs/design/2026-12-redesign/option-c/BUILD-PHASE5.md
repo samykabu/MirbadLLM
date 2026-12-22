@@ -164,11 +164,16 @@ the merged tree while two demo containers and the browser checks ran: 6,784, 1 f
 not touch; its class then passed 5 of 5 runs alone). Rerun on a quiet machine: 6,784, 6,771 passed, 13 skipped,
 0 failed.
 
-CI (pull request #86): Linux passed each time. The Windows job failed twice on
-`ModelEditorLlamaCppTests.VllmModel_OnALlamaCppNode_RendersAndSavesExactlyAsBefore`: a GPU tick found a handler id
-that a render had retired, and all five back-to-back retries of the shared `BunitDispatch` helper saw the same retired
-id. That did not happen locally (8 of 8 alone, two full runs). Fixed in the test helper only (4e99eca, 3125f6f): it
-now retries for up to 5 s with a short pause. CI green at 3125f6f (Linux, Windows, Deploy artifacts lint).
+CI (pull request #86): Linux passed each time. The Windows job failed three times, while Linux passed, on tests that a
+live test cluster drives. (1) `ModelEditorLlamaCppTests.VllmModel_OnALlamaCppNode_RendersAndSavesExactlyAsBefore`, twice:
+ticking a GPU found the handler id 62, which a render had retired, and bUnit's DOM snapshot kept that id for more than
+5 s. The retries of the shared `BunitDispatch` helper all saw it. (2) `PlacementEditorTests.MoveDialog_MovesToTheTickedGpu_…`,
+once: it clicked Move before the page had read that the move ended. Neither failed locally. Fixed in the tests only:
+`BunitDispatch` retries for up to 5 s with a short pause, and every tenth try re-renders the root with its current
+parameters, which rebuilds the snapshot (the editor loads only in `OnInitializedAsync`). The Move test waits for the
+button. Commits 4e99eca, 3125f6f, 8461c32. CI green at 8461c32 (Linux, Windows, Deploy artifacts lint). Full suite
+locally on 8461c32: 6,784, 6,771 passed, 13 skipped, 0 failed. Why the DOM snapshot stays stale on that runner was not
+found.
 
 Page height at 1366 x 768 with the `attention` banner (check.py): Settings 1.06x (fake-coder) to 1.18x (failed
 fake-vision), llama.cpp 1.31x, Add model 1.27x; without the banner llama.cpp is 1.24x and Add model 1.08x (integrate 3,
