@@ -71,7 +71,7 @@
                     <div class="c-seg" role="group" aria-label="Kind of change" data-testid="releases-kind">
                         @foreach (var (id, label) in Kinds)
                         {
-                            <button type="button" aria-pressed="@(_kind == id ? "true" : "false")" data-testid="@($"releases-kind-{id}")" @onclick="() => SetKind(id)">@label <span class="c-num">@Count(id)</span></button>
+                            <button type="button" aria-pressed="@(_kind == id ? "true" : "false")" data-testid="@($"releases-kind-{id}")" @onclick="() => SetKind(id)">@($"{label} ")<span class="c-num">@Count(id)</span></button>
                         }
                     </div>
                     <input class="c-input c-rl-find" type="search" placeholder="Search titles and notes" aria-label="Search releases" data-testid="releases-find"
@@ -179,7 +179,8 @@
                                     <li data-testid="@($"releases-agent-{node.NodeId}")">
                                         <a href="@ObjectLinks.Node(node.NodeId)">@(node.DisplayName ?? node.NodeId)</a> runs
                                         <span class="c-num">@ProductVersion.Display(node.AgentVersion)</span>@(release is null ? ", a build not in these notes" : $" (#{release.Number}, merged {UiFormat.ShortDateUtc(release.MergedAt)})").
-                                        @(blocker ?? "It can be updated from Nodes.")
+                                        @* The blocker's own words point at the node page's steps ("below"), so here they are summed up. *@
+                                        @(blocker is null ? "It can be updated from Nodes." : "It cannot be updated from here now; its page says why and has the steps by hand.")
                                         <a href="nodes" data-testid="@($"releases-agent-{node.NodeId}-update")">Update on Nodes</a>
                                     </li>
                                 }

@@ -17,11 +17,11 @@
             @foreach (var (key, title, lines) in groups)
             {
                 <div role="group" aria-label="@title" data-testid="@($"{TestId}-{key}")">
-                    <span class="@CClass.Join("c-tag", key == "added" ? "c-tag--on" : key == "fixed" ? "c-tag--warn" : null)">@title <span class="c-num">@lines.Count</span></span>
+                    <span class="@CClass.Join("c-tag", key == "added" ? "c-tag--on" : key == "fixed" ? "c-tag--warn" : null)">@($"{title} ")<span class="c-num">@lines.Count</span></span>
                     <ul>
                         @foreach (var (text, entry) in lines.Take(Limit ?? int.MaxValue))
                         {
-                            <li>@text @if (entry.Url is { } url)
+                            <li>@(text + " ")@if (entry.Url is { } url)
                                 {
                                     <a class="c-num" href="@url" target="_blank" rel="noopener">#@entry.Number</a>
                                 }

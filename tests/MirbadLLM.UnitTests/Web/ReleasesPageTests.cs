@@ -52,6 +52,9 @@ public sealed class ReleasesPageTests : IAsyncDisposable
         // The newest is chosen first: its pull request opens in a new tab.
         var pr = cut.Find("[data-testid=releases-pr]");
         Assert.Equal(("https://github.com/x/y/pull/74", "_blank"), (pr.GetAttribute("href"), pr.GetAttribute("target")));
+        // The notes in option C: each kind is a tag with its count, each line ends with its pull request.
+        Assert.Equal("Added 1", cut.Find("[data-testid=release-74-notes-added] .c-tag").TextContent);
+        Assert.Equal("Typed. #74", cut.Find("[data-testid=release-74-notes-added] li").TextContent);
 
         cut.Find("[data-testid=release-69]").Click();
         Assert.Equal("Release #69", cut.Find("[data-testid=releases-notes] h2").TextContent);
@@ -195,7 +198,7 @@ public sealed class ReleasesPageTests : IAsyncDisposable
         Assert.Equal("nodes", cut.Find("[data-testid=releases-agent-demo-edge-update]").GetAttribute("href"));
         var dark = cut.Find("[data-testid=releases-agent-demo-dark]");
         Assert.Contains("a build not in these notes", dark.TextContent, StringComparison.Ordinal);
-        Assert.Contains("not reachable for updates", dark.TextContent, StringComparison.Ordinal);
+        Assert.Contains("It cannot be updated from here now; its page says why", dark.TextContent, StringComparison.Ordinal);
         Assert.Empty(cut.FindAll("[data-testid=releases-agent-demo-new]"));
         Assert.Empty(cut.FindAll("[data-testid=releases-agent-demo-dgx]"));
     }
