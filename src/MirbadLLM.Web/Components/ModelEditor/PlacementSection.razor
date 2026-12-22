@@ -391,7 +391,8 @@ else
                     <FieldHelp Label="Node" For="field-node" ShowLabel="false" Help="@ModelFieldHelp.Node" />
                     @if (OpenedFrom is { } from && string.Equals(from, NodeId, StringComparison.Ordinal))
                     {
-                        <Callout Tone="Tone.Idle" Title="@($"You came from {from}, so {from} is chosen")" TestId="placement-opened-from">Any other node can be picked here.</Callout>
+                        @* One line (KIT rule 1 at 1366 with the attention banner). *@
+                        <Callout Tone="Tone.Idle" Title="@($"You came from {from}, so {from} is chosen. Any other node can be picked here.")" TestId="placement-opened-from" />
                     }
                     <div class="c-option-cards" role="group" aria-labelledby="field-node-label" aria-describedby="node-fit-hint"
                          aria-invalid="@(NodeMissing ? "true" : null)" style="@($"--n: {Math.Clamp(Nodes.Count, 1, 5)}")" data-testid="field-node">
