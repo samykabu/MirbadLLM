@@ -27,7 +27,7 @@
                 @foreach (var (node, blocker) in outdated)
                 {
                     <span data-testid="@($"agent-updates-{node.NodeId}")"><a href="@ObjectLinks.Node(node.NodeId)">@(node.DisplayName ?? node.NodeId)</a>
-                        runs <span class="c-num">@ProductVersion.Display(node.AgentVersion)</span>. @(blocker ?? "It can be updated from here.")</span>
+                        runs <span class="c-num">@ProductVersion.Display(node.AgentVersion)</span>. @(blocker ?? "It can be updated from here.")</span>@(" ")
                 }
                 This master is <span class="c-num">@ProductVersion.Display(ProductVersion.Controller)</span>.
             </span>

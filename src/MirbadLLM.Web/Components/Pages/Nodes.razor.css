@@ -13,15 +13,15 @@
 }
 
 .c-op-t .c-op-node {
-    width: 15%;
+    width: 19%;
 }
 
 .c-op-t .c-op-mem-h {
-    width: 18%;
+    width: 16%;
 }
 
 .c-op-t .c-op-models-h {
-    width: 23%;
+    width: 21%;
 }
 
 /* The state, its chips and the failed-model count on one wrapping line. */

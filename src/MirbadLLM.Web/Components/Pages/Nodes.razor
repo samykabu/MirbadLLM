@@ -109,7 +109,7 @@
             <Kpis Label="Fleet state" TestId="nodes-summary">
                 <StatTile Label="Nodes" Value="@UiFormat.Whole(_rows.Count)" Detail="@($"{reporting.Count} reporting · {_rows.Count - reporting.Count} without a reading")" TestId="nodes-summary-count" />
                 <StatTile Label="Need you" Value="@UiFormat.Whole(_needYou.Count)" Tone="@(_needYou.Count > 0 ? Tone.Busy : Tone.Idle)"
-                          Detail="@(_needYou.Count == 0 ? "nothing needs you" : string.Join(" · ", _needYou.Select(AttentionWords.Sentence)))" TestId="nodes-summary-need" />
+                          Detail="@NeedYouDetail" TestId="nodes-summary-need" />
                 <StatTile Label="Models placed" Value="@(_models is null ? UiFormat.Missing : UiFormat.Whole(_rows.Sum(r => r.PlacedModels ?? 0)))"
                           Detail="@PlacedDetail" TestId="nodes-summary-models" />
                 <StatTile Label="Host memory free" Value="@(reporting.Count == 0 ? UiFormat.Missing : UiFormat.Decimal1(reporting.Sum(r => r.Memory!.HostAvailableGiB)))" Unit="GiB"
@@ -340,10 +340,19 @@
             }
 
             var ids = _rows.Select(r => r.Id).ToHashSet(StringComparer.Ordinal);
-            var counts = FleetStatus.CountModels(_models.Where(m => m.Placement?.NodeId is { } node && ids.Contains(node)), _statuses);
-            return string.Create(CultureInfo.InvariantCulture, $"{counts.Ready} Ready · {counts.NotReadyText()}");
+            var c = FleetStatus.CountModels(_models.Where(m => m.Placement?.NodeId is { } node && ids.Contains(node)), _statuses);
+            // Every state named apart, Failed never in Stopped (XC-10); states with no model are left out.
+            return string.Join(" · ", new[] { (c.Ready, "Ready"), (c.Starting, "starting"), (c.Stopping, "stopping"), (c.Failed, "failed"), (c.Stopped, "stopped"), (c.Unknown, "not reported") }
+                .Where(p => p.Item1 > 0 || p.Item2 == "Ready")
+                .Select(p => string.Create(CultureInfo.InvariantCulture, $"{p.Item1} {p.Item2}")));
         }
     }
+
+    /// <summary>"1 Degraded · 1 pending · 1 Offline": the nodes that need you, by why; the rows say which.</summary>
+    private string NeedYouDetail => _needYou.Count == 0
+        ? "nothing needs you"
+        : string.Join(" · ", _needYou.GroupBy(a => a.Reason == "Pending approval" ? "pending" : a.Reason == "Draining" ? "draining" : a.Reason)
+            .Select(g => string.Create(CultureInfo.InvariantCulture, $"{g.Count()} {g.Key}")));
 
     /// <summary>"NVIDIA GB10 · 2 × RTX 4060 Ti": the GPU products of the fleet with their count.</summary>
     private static string GpuDetail(IReadOnlyList<GpuCapability> gpus) => gpus.Count == 0
@@ -655,13 +664,16 @@
             lines.Add(new("draining", "Draining: no new starts or placements", "pause", Tone.Busy, WhyAct.Undrain));
         }
 
+        // The node's own reasons are explained, with their steps, on its Overview: one link for all of them.
         Tone reasonTone = row.State is NodeState.Incompatible or NodeState.Offline ? Tone.Failed : Tone.Busy;
+        bool linked = false;
         for (int i = 0; i < row.Reasons.Count; i++)
         {
             string reason = row.Reasons[i];
             bool none = reason == NoLiveStatus;
             lines.Add(new(string.Create(CultureInfo.InvariantCulture, $"reason{i}"), reason, none ? "info" : "warning", none ? Tone.Idle : reasonTone,
-                none ? WhyAct.None : WhyAct.Overview));
+                none || linked ? WhyAct.None : WhyAct.Overview));
+            linked |= !none;
         }
 
         foreach (var alert in Alerts(row, now, controllerVersion).Where(a => a.Key != "models"))
