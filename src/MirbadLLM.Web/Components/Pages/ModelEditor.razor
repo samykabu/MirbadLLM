@@ -431,9 +431,45 @@ else
     private bool RecipeFits(DeploymentRecipe recipe)
     {
         var node = SelectedNode ?? _singleNode;
-        var digest = recipe.Runtime == RuntimeKind.Vllm ? node?.Record.DefaultVllmImageDigest : node?.Record.DefaultLlamaCppImageDigest;
-        string? image = recipe.Runtime == RuntimeKind.Vllm ? node?.Record.DefaultVllmImage : node?.Record.DefaultLlamaCppImage;
-        return !string.IsNullOrWhiteSpace(image) && node is not null && node.RuntimeKinds.Contains(recipe.Runtime) && string.Equals(digest, recipe.RuntimeDigest, StringComparison.Ordinal);
+        return node is not null && node.RuntimeKinds.Contains(recipe.Runtime) && RecipeImage(node, recipe).Met;
+    }
+
+    /// <summary>
+    /// The image requirement of a recipe on a node (missed 3): the default image the node keeps for the recipe's own runtime
+    /// must have the recipe's digest. A node keeps a default image for vLLM and llama.cpp only, so a recipe of SGLang, NIM,
+    /// TensorFold or Basalt in a container is not met (each such model names its own image), and neither is a runtime the
+    /// node runs as a native process (MLX always; llama.cpp or Basalt where the node delivers it so): there is no image to
+    /// compare the digest with. <see cref="Detail"/> is the line B 23 prints and the refusal's reason.
+    /// </summary>
+    internal static (bool Met, string Detail) RecipeImage(PlacementNode node, DeploymentRecipe recipe)
+    {
+        string at = node.Id, name = LlamaCppEditing.RuntimeName(recipe.Runtime);
+        // The delivery a new model of this runtime gets on the node, as the editor saves it (LlamaDelivery, BasaltDelivery).
+        var delivery = recipe.Runtime switch
+        {
+            RuntimeKind.Mlx => LaunchDelivery.Process,
+            RuntimeKind.LlamaCpp => LlamaCppEditing.Runtime(node)?.Delivery ?? LaunchDelivery.Container,
+            RuntimeKind.Basalt => node.Record.LastCapabilities?.Runtimes.FirstOrDefault(r => r.Kind == RuntimeKind.Basalt && r.Available)?.Delivery ?? LaunchDelivery.Container,
+            _ => LaunchDelivery.Container,
+        };
+        if (delivery == LaunchDelivery.Process)
+        {
+            return (false, $"{at} runs {name} as a native process: there is no image to check the recipe's digest {ShortDigest(recipe.RuntimeDigest)} against.");
+        }
+
+        var (image, digest) = recipe.Runtime switch
+        {
+            RuntimeKind.Vllm => (node.Record.DefaultVllmImage, node.Record.DefaultVllmImageDigest),
+            RuntimeKind.LlamaCpp => (node.Record.DefaultLlamaCppImage, node.Record.DefaultLlamaCppImageDigest),
+            _ => (null, null),
+        };
+        return string.IsNullOrWhiteSpace(image)
+            ? (false, recipe.Runtime is RuntimeKind.Vllm or RuntimeKind.LlamaCpp
+                ? $"{at} has no default image for {name}."
+                : $"{at} has no default image for {name}: each {name} model names its own.")
+            : string.Equals(digest, recipe.RuntimeDigest, StringComparison.Ordinal)
+                ? (true, $"The default image of {at} has the recipe's digest.")
+                : (false, $"The default image of {at} does not have the recipe's digest {ShortDigest(recipe.RuntimeDigest)}.");
     }
 
     /// <summary>One requirement of a recipe on the chosen node (B 23), by the rule <see cref="RecipeFits"/> applies.</summary>
@@ -445,9 +481,7 @@ else
         string at = node?.Id ?? NodeName;
         string name = LlamaCppEditing.RuntimeName(r.Runtime);
         bool runs = node is not null && node.RuntimeKinds.Contains(r.Runtime);
-        string? image = r.Runtime == RuntimeKind.Vllm ? node?.Record.DefaultVllmImage : node?.Record.DefaultLlamaCppImage;
-        string? digest = r.Runtime == RuntimeKind.Vllm ? node?.Record.DefaultVllmImageDigest : node?.Record.DefaultLlamaCppImageDigest;
-        bool imageMet = !string.IsNullOrWhiteSpace(image) && string.Equals(digest, r.RuntimeDigest, StringComparison.Ordinal);
+        var (imageMet, imageDetail) = node is null ? (false, $"{at} has no default image for {name}.") : RecipeImage(node, r);
         var others = _nodes.Where(n => n.Id != node?.Id && n.RuntimeKinds.Contains(r.Runtime)).Select(n => n.Id).ToList();
         return
         [
@@ -455,10 +489,8 @@ else
                 ? new("Runtime", "Met", Tone.Ready, "state-ready", $"{at} runs {name}.")
                 : new("Runtime", "Not met", Tone.Failed, "state-failed", $"{at} does not run {name}." + (others.Count == 0 ? "" : $" {UiFormat.JoinNames(others, "and")} {(others.Count == 1 ? "runs" : "run")} it.")),
             imageMet
-                ? new("Image", "Met", Tone.Ready, "state-ready", $"The default image of {at} has the recipe's digest.")
-                : new("Image", "Not met", Tone.Failed, "state-failed", string.IsNullOrWhiteSpace(image)
-                    ? $"{at} has no default image for {name}."
-                    : $"The default image of {at} does not have the recipe's digest {ShortDigest(r.RuntimeDigest)}."),
+                ? new("Image", "Met", Tone.Ready, "state-ready", imageDetail)
+                : new("Image", "Not met", Tone.Failed, "state-failed", imageDetail),
             new("Checkpoint", "To download", Tone.Busy, "download", $"{r.Repository} @ {Short7(r.Revision)}: downloaded to {at} after Apply."),
         ];
     }
