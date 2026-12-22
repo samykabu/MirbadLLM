@@ -21,8 +21,11 @@ Files:
 
 ## 1. State
 
-Done: answers 1 and 3 built and tested, Releases rebuilt, seen in the browser. Checks, heights and test totals in
-section 4 and at the end of section 5.
+Done: answers 1 and 3 built and tested, Releases rebuilt, seen in the browser. Checks and heights in section 4.
+
+Last full run on 30e7d52 (the tree as pushed, plus these notes): `dotnet build tests/MirbadLLM.UnitTests` 0 warnings, 0 errors;
+`dotnet test tests/MirbadLLM.UnitTests` **7,017 tests, 7,003 passed, 14 skipped, 0 failed**. Container `mirbadllm-p7-update`
+stopped; port 8090 not touched.
 
 ## 2. What another package may call or rely on
 
@@ -163,10 +166,24 @@ Checks (container `mirbadllm-p7-update` on 8093, images of this branch):
   routes: **2,058 text nodes, 0 under the floor**; `nodes/demo-dark`: 224, 0 under. `keys.py`: **186 of 186**. Keyboard on
   `/releases` (Playwright): Tab reaches the kind buttons, the search and each row; Enter on a row opens its notes and writes
   `?release=`; the kind and the search write `?kind=` and `?q=`; a reload keeps all three.
+- `DEMO_STATES=attention,operate,unlisted` (image of 7843b1e): `check.py --no-others` on `releases`, `releases?kind=fixed`,
+  `releases?q=agent`, `releases?q=zzz`, `nodes`, `models/new`, `models/install` **0 problems**; `contrast.py` same routes **1,820
+  text nodes, 0 under**. With the maintenance banner Releases stays 768 px (the fill row gives up the height).
+- `DEMO_STATES=operate,releases` (image of 66179f4): `check.py` on `releases`, `releases?release=1193`,
+  `releases?kind=changed&q=backups` **0 problems**; `contrast.py` on `releases`, `releases?release=1193` **482, 0 under**.
+  Screenshot `update-releases-1366.png`; also looked at 400 dark (one column, 1,410 px) and 1920 light.
+- `DEMO_STATES=operate,unlisted` (image of 30e7d52): `check.py` on `releases`, `releases?q=zzz` **0 problems**. Screenshot
+  `update-releases-unlisted-1366.png`. (`unlisted` alone builds the image without its commit: the figure then read "this build
+  does not know its commit, so it is in no release", cut with an ellipsis at 1366; the words are now "this build names no
+  commit", checked by `ABuildNotInTheNotes_…` only.)
+- Calm fleet (image of 30e7d52, no notes): `check.py` on `releases`, `releases?kind=fixed`, `nodes`, `models/new`,
+  `models/install` **0 problems**; `contrast.py` on `releases`, `nodes`, `models/new`, `models/install` **660, 0 under**;
+  `keys.py` **186 of 186**. Releases shows "No release notes in this build" with the version and "Agent versions on Nodes".
 - Heights at 1366x768 (KIT rule 1): `/releases` 768 (1.00x) in every address above, 1080 at 1920; `/nodes/demo-bad` 768;
   `/nodes/demo-dark` 816 while waiting, 1,062 (1.38x) once ended, because the lines to run by hand open for a node that cannot be
   updated from here (phase 6's rule, unchanged); `/nodes` 1,251 to 1,268 (eight nodes; the owner's answer 4 accepts it);
-  `/models/new` 1,064 with operate's banner (not changed here); `/models/install` 777.
+  `/models/new` 814 calm, 1,064 with `operate`, 1,118 with `attention,operate` (not changed here); `/models/install` 768 calm,
+  777 with `operate`, 875 with `attention,operate`. Releases is 768 (1.00x) at 1366 and 1080 at 1920 in every state and address.
 
 ## 5. What the lead must do when integrating
 
