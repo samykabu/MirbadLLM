@@ -76,11 +76,17 @@
     "/restore?step=3",
     "/access/keys",
     "/access/tokens",
-    "/keys"
-  ],
-  "others": [
+    "/keys",
     "/access",
+    "/connect",
     "/access/mcp",
-    "/releases"
-  ]
+    "/access/mcp?tab=tools",
+    "/releases",
+    "/releases?kind=fixed",
+    "/releases?q=agent",
+    "/releases?q=zzz",
+    "/nodes/demo-bad",
+    "/nodes/demo-dark"
+  ],
+  "others": []
 }
