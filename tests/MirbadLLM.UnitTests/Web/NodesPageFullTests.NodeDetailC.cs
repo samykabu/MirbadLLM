@@ -284,7 +284,7 @@ public sealed partial class NodesPageFullTests
     [InlineData("Clock skew of 41 s between the master and the agent (more than 30 s).", "Clock skew of 41 s between the master and the agent")]
     [InlineData("hostd unavailable.", "hostd unavailable")]
     [InlineData("placed_gpu_missing: model 'fake-speech' is placed on GPU(s) GPU-1, which the node no longer reports; its start is refused.", "fake-speech is placed on a GPU the node no longer reports")]
-    [InlineData("Last error: connection refused", "Last error")]
+    [InlineData("Last error: connection refused", "Last error: connection refused")]
     public void ShortReason_IsTheFirstClause_WithoutTheCodeWord(string reason, string expected) =>
         Assert.Equal(expected, NodeDetail.ShortReason(reason));
 

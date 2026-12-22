@@ -36,6 +36,8 @@
 /* Why the node needs you: the action column stays narrow, actions wrap under their reason. */
 .c-nd ::deep .c-nd-why > li { grid-template-columns: 16px minmax(0, 1fr); }
 .c-nd ::deep .c-nd-why .c-btns { flex-wrap: wrap; }
+/* A checksum or an address inside a reason (the agent update's SHA-256) wraps on a phone instead of widening the page. */
+.c-nd ::deep .c-nd-why .c-mono { overflow-wrap: anywhere; }
 
 /* Headroom: the reserve sits at the right end of its bar, inside free. */
 .c-nd ::deep .c-nd-push { margin-left: auto; }

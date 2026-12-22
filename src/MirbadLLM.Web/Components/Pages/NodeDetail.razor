@@ -360,8 +360,9 @@ else
             <ol class="c-timeline c-nd-why" data-testid="node-reasons">
                 @if (agentItem)
                 {
+                    @* The update panel's first line names the two builds; it is the reason's title (node.html, Overview). *@
                     <li class="c-run" data-testid="node-reason-agent"><Icon Name="warning" /><div class="c-stack">
-                        <b>@(agentAlert?.Text ?? "Agent update")</b>
+                        <span class="c-sr">@(agentAlert?.Text ?? "Agent update")</span>
                         @if (agentAlert?.Key == "agent")
                         {
                             <span class="c-small">@AlertDetail(row, agentAlert)</span>
@@ -1328,7 +1329,7 @@ else
                 <div class="c-t"><b>Revoke @row.Id</b>The agent keeps running, but the master stops trusting its certificate and removes the node; a revoked id cannot be used again.
                     @(placed == 0 ? "No model is placed on it." : placed == 1 ? "Its 1 model must be stopped and unplaced first, which the dialog does when you tick it." : $"Its {placed} models must be stopped and unplaced first, which the dialog does when you tick it.")
                     Needs admin login, which is @(login ? "on" : "off").</div>
-                <ActionButton Kind="ButtonKind.Danger" Icon="trash" aria-haspopup="dialog" DisabledReason="@(login ? null : "Needs admin login")" TestId="@($"node-danger-revoke-{row.Id}")"
+                <ActionButton Kind="ButtonKind.Danger" Icon="trash" aria-haspopup="@(login ? "dialog" : null)" DisabledReason="@(login ? null : "Needs admin login")" TestId="@($"node-danger-revoke-{row.Id}")"
                               OnClick="@(() => Pick(new NodeActionRequest(NodeAction.Revoke, row)))">Revoke…</ActionButton>
             </div>
         </Card>

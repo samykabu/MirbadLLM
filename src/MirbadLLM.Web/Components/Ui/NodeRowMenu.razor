@@ -242,7 +242,7 @@ else
 
     private RenderFragment CButton(NodeAction action, string icon, string label, string key, string? off, ButtonKind kind = ButtonKind.Default) => __builder =>
     {
-        <ActionButton Icon="@icon" Kind="kind" DisabledReason="@off" aria-haspopup="dialog"
+        <ActionButton Icon="@icon" Kind="kind" DisabledReason="@off" aria-haspopup="@(off is null ? "dialog" : null)"
                       TestId="@(key == "approve-open" ? $"{TestIdPrefix}-approve-open" : $"{TestIdPrefix}-{key}-{Row.Id}")" OnClick="() => Pick(action)">@label</ActionButton>
     };
 }

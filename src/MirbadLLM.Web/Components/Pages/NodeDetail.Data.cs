@@ -473,7 +473,7 @@ public partial class NodeDetail
         }
 
         int cut = text.Length;
-        foreach (string stop in new[] { " (", "; ", ". ", ": " })
+        foreach (string stop in new[] { " (", "; ", ". " })
         {
             int at = text.IndexOf(stop, StringComparison.Ordinal);
             if (at > 0 && at < cut)
