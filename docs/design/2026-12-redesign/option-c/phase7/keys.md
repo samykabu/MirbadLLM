@@ -6,13 +6,55 @@ Branch `redesign/c-phase7-keys`, cut from `redesign/c-phase7` at 8bd5e8c. Files:
   `Ui/TokenPicker.razor` (same-tab link, option C classes inside a rebuilt page).
 - Backend: `src/MirbadLLM.Orchestration/Multinode/ContainerCredentials.cs` (`UsesOf`, `SavedTokenUse`).
 - Shared, small, outside my files: `src/MirbadLLM.Web/UiFormat.cs` (`ShortDateUtc`, one method; section 3 says why).
-- Tests: `tests/MirbadLLM.UnitTests/Auth/ApiKeysPageTests.cs` (rewritten to the new markup, 25 tests),
+- Tests: `tests/MirbadLLM.UnitTests/Auth/ApiKeysPageTests.cs` (rewritten to the new markup, 24 tests),
   `Web/TokensPageTests.cs` (rewritten, 10), `Multinode/SavedTokenUsesTests.cs` (new, 2), `Auth/JsonApiKeyStoreTests.cs`
   (2 new), `Web/PagerTests.cs` (`ApiKeys_ArePaged` counts key rows, not the group row).
 
 ## 1. State
 
-STATE-PLACEHOLDER
+Done. API keys and Tokens are option C pages, the token picker opens Tokens in the same tab, and the two backend items
+are settled (one needed no change, section 3). Seen in the browser in `access`, `attention,operate,access` and the calm
+fleet; checks below. Full test run: section 5.
+
+Checks run (my container `mirbadllm-p7-keys` on 8093, image of this branch):
+
+- `DEMO_STATES=attention,operate,access`: `check.py --only access/keys,access/tokens,keys,models/new --no-others`
+  **0 problems** (400, 1366, 1920, dark and light; 10 dialogs opened and closed with Esc on each keys route, nothing
+  changed: the stamp read "3 active · 2 revoked" before and after); `contrast.py` same routes **952 text nodes, 0
+  under the floor**; `keys.py` **186 of 186**.
+- Calm fleet (no keys, no tokens): `check.py` same four routes **0 problems**; `contrast.py` **482 text nodes, 0 under**.
+- `DEMO_STATES=access` (an earlier image of this branch): `check.py` and `contrast.py` on `access/keys`,
+  `access/tokens`, `keys`: 0 problems, 686 text nodes, 0 under; `keys.py` 186 of 186.
+- **Height (KIT rule 1):** `/access/keys`, `/keys`, `/access/tokens` 768 px at 1366x768 (1.00x) and 1080 at 1920 in all
+  three fleets, also with the maintenance banner of `attention`. At 400 px the keys page is 1,368 px and Tokens 1,290
+  (one column; not a rule-1 figure). The keys table fits 374 px at 400 (measured: 81 + 105 + 82 + 105 px).
+- `/models/new` (the picker's page) is 814 px (1.06x) in the calm fleet and 1,118 (1.46x) with `attention,operate`'s
+  banner at step 1; my change does not touch step 1. `check.py` ok on it.
+
+Seen at 1366 dark (Playwright, screenshots looked at), each state also at 400 dark: the list; Add key form, name taken,
+no scope, first key (calm fleet: "This is the first key for /v1 and /metrics"), created (Copy → "Copied. Paste it into
+the client now."; Esc pressed three times and a click outside: the dialog stays open with the key; Done off with its
+reason until ticked; Done → toast "ci-staging is in the list: Active, Inference, created 22 Dec 19:06 UTC.", focus on
+Add key, the key gone from the page), Edit scopes unchanged / changed ("Open WebUI loses Inference", "Inference →
+Metrics") / none ticked, Revoke (then confirmed on the key I made: toast with the revoked time, row under Revoked),
+Delete (confirmed on the same key: back to 3 active · 2 revoked). Tokens: the list with `fake-gated` naming
+`huggingface`; Add form, no value, name taken, saved (toast, focus on the new row's Edit button); Edit with a rename of
+`huggingface` (the rename warning), Esc (focus back on that row's Edit); Delete in use (the model and what happens) and
+not in use; Deleted meanwhile (the token deleted from a second page while the first had its Edit open: the callout,
+"Save as a new token", name kept). API keys at 1366 light. Restore (`/backup?tab=restore`, old page): the picker as
+before with "Manage tokens", old look kept. Add model step 2 › Download from Hugging Face: the picker is `c-input`, the
+link `c-hint` "Manage tokens"; pressing it opens `/access/tokens` in the same tab (one page in the context).
+
+Committed screenshots (`phase7/`): `keys-keys-1366.png` (key column blurred), `keys-tokens-1366.png` (token hints
+blurred), `keys-created-1366.png` (the new key blurred; the key was made in my container and then revoked and deleted).
+
+Not checked: a browser close of the created view by a second Esc (Chromium did not close it in three presses here; the
+reopen path is covered by a bUnit test only); a refused copy in a real browser (headless Chromium copied; the refusal is
+a bUnit test); a store write failure (`IOException`) on any action (code read only); the "already revoked" and "active
+again" refusals of Revoke and Delete (need two admins at once; code read, the scope refusal has a bUnit test); the
+container's logs for key or token values after my flows (my grep was mistyped before I stopped the container; the
+pages log nothing, the key store logs names and ids only, `JsonApiKeyStore.ApiKeyLog`, and the demo package checked the
+token values).
 
 ## 2. What another package may rely on
 
@@ -104,8 +146,75 @@ STATE-PLACEHOLDER
 
 ## 4. Coverage
 
-COVERAGE-PLACEHOLDER
+Rows of `_src/cov/60-ops-access.tsv` (line numbers of the file), then the findings, then the items. "bUnit" names a
+test in `ApiKeysPageTests` (A), `TokensPageTests` (T), `SavedTokenUsesTests` (U), `JsonApiKeyStoreTests` (S).
+Every item below needed only page work unless it says "backend".
+
+| Row / item | State | How checked |
+|---|---|---|
+| cov 36 Hugging Face token picker on Restore (shared with backup) | met, my part: the picker; Restore's step 1 is the backup package's | seen at 1366 dark on `/backup?tab=restore` (old page, unchanged look); T `TokenPicker_LinksToTokensInTheSameTab_AndKeepsItsParameters` |
+| cov 68 Access tabs with the active-key count (shared with connect) | met for my two pages: no AccessHeader, own titles; the count in the head of API keys; the sub-menu (phase 1) keeps its count | seen at 1366 and 400 dark; A `ThePageIsRebuilt_…`, T `ThePageIsRebuilt_…` |
+| cov 102 intro: what each scope reaches; shown once | met: Scopes card; "shown once" in the table footer | seen; A `EmptyState_…` (gate sentence) |
+| cov 103 page error callout (scopes of a revoked key; key active again) | met: callout under the head naming key, cause, next step | A `ARefusedScopeChange_NamesTheKeyTheCauseAndTheNextStep`; "active again" read in code |
+| cov 104 "n active of m", Add key | met: stamp "3 active · 2 revoked · times in UTC", primary Add key… | seen; A `ThePageIsRebuilt_…` |
+| cov 105 empty state | met: same text, Add key… and Connect a client | seen in the calm fleet; A `EmptyState_WhenNoKeysExist_OffersAddKeyAndConnect` |
+| cov 106 keys table, pager | met: active first, revoked under a group row with the revoked date, Created and Last used in UTC columns, pager | seen; A `Table_ListsActiveKeysFirst_…`, `KeysTable_IsOptionCsTableInACard_…`; `PagerTests.ApiKeys_ArePaged` |
+| cov 107 Edit scopes dialog | met: what the client loses, Save off with the reason (none, unchanged), gate warning | seen; A `EditScopes_SaysWhatTheClientLoses_AndWhySaveIsOff`, `EditScopes_ChangesAnActiveKey_…`, `AddingAnOpenEndpointsScope_…` |
+| cov 108 Revoke dialog | met: same text plus the last use; toast with the revoked time | seen (confirmed on my own key); A `RevokeDialog_…`, `RevokeConfirmButton_…` |
+| cov 109 Delete (revoked only) | met: names the key and its revoked date | seen; A `ActiveKey_HasNoDeleteAction`, `DeleteConfirmButton_…` |
+| cov 110 Add key form | met: errors under the field, Create off with the reason, Inference ticked by default, gate warning | seen (name taken, no scope, first key); A `NoScope_…`, `ADuplicateName_…`, `TheFirstInferenceOrMetricsKey_…` |
+| cov 111 Key created | met: stays until ticked, Done off with reason, refused copy says so | seen (Esc ×3, click outside); A `CreatingAKey_KeepsItOnScreen_…`, `Esc_DoesNotCloseTheNewKey_…`, `ARefusedCopy_…` |
+| cov 112 Tokens intro | met: card note and table footer; "Where a token is picked" card | seen |
+| cov 113 "n saved", Add token | met: stamp "4 saved · times in UTC", primary Add token… | seen; T `Save_…` |
+| cov 114 empty state | met: same text, Add token… and Add model | seen in the calm fleet |
+| cov 115 tokens table + Used by, Updated UTC | met for models and the Almanac pairing; running downloads cannot be listed (section 3) | seen; T `UsedBy_…`, `ThePageIsRebuilt_…`; U both (backend) |
+| cov 116 token form | met: a new token needs a value; a refused save keeps what was typed; Save as a new token | seen; T `ANewTokenNeedsAValue`, `ARefusedSave_KeepsTheNameAndThePastedValue`, `DeletedMeanwhile_…`, `ADuplicateName_…` |
+| cov 117 Delete token dialog | met: the facts plus what depends on the token | seen (in use, not in use); T `UsedBy_…` |
+| cov 118 focus after the dialog | met: the edited row's Edit button, the new row after Add | seen (aria-label of the focused element); T `Save_…`, `Edit_…` |
+| cov 119 TokenPicker | met: same select, reload on focus, link to Tokens in the same tab | seen on Restore and Add model; T `TokenPicker_…` |
+| cov 120 Pager row, keys.html part | met: footer pager "1–5 of 5 keys", Rows | seen; `PagerTests.ApiKeys_ArePaged` |
+| AC-01 | met | as cov 111 |
+| AC-02 | met (revoked date: no backend change needed, section 3) | as cov 106; S `RevokeAsync_StoresWhenTheKeyWasRevoked_…`, `ARevokedKeyWrittenBeforeSeveralScopes_…` |
+| AC-03, D-22 | met | T `ARefusedSave_…`, `DeletedMeanwhile_…`; seen (Deleted meanwhile) |
+| AC-04 | partly: models and the Almanac pairing are listed with what happens to each; a running download is not (the product does not record which token a download used). Backend: `ContainerCredentials.UsesOf` | T `UsedBy_…`; U; seen |
+| AC-05 | met | as cov 118 |
+| AC-11 (my two pages) | met for API keys and Tokens; Connect and MCP are the connect package's | seen at 400: the sub-menu shows all four |
+| XC-01 (keys, tokens) | met: each page has its place in the sub-menu and its own title | seen |
+| XC-04 (keys) | met: refused copy beside the button, refused change names the key, outcomes as toasts and in the rows | A `ARefusedCopy_…`, `ARefusedScopeChange_…`; seen (toasts) |
+| XC-09 (keys, tokens) | met: c-dlg dialogs, one field pattern, StateBadge, EmptyState, c-tbl, one date format (UTC) | seen; check.py |
+| changes 7.19 / missed 21 | met (same tab; the form keeps the id, said on the Tokens card) | T `TokenPicker_…`; seen |
+| changes 7.25 (my pages) | met; `Ui/AccessHeader.razor` not deleted (connect) | as cov 68 |
+| changes 7.30 (API keys' copy) | met | A `ARefusedCopy_…` |
+| changes 7.31 | met | as cov 111 |
+| changes 7.32 | met; no backend change needed (RevokedAt stored since the first release) | as AC-02 |
+| changes 7.33 | met | A `Table_…`, `ShortDateUtc_…` |
+| changes 7.34 / missed 2, 19 | met | A `EditScopes_SaysWhatTheClientLoses_…` |
+| changes 7.35 / missed 18 (first two) | met | A `NoScope_…`, `ADuplicateName_…` |
+| changes 7.36 / missed 18 (last two) | met (scope refusal tested; "active again" read in code) | A `ARefusedScopeChange_…` |
+| changes 7.37 | partly, as AC-04. Backend | T `UsedBy_…`; U |
+| changes 7.38 | met | T `ARefusedSave_…` |
+| changes 7.39 | met | T `ANewTokenNeedsAValue` |
+| changes 7.40 | met | T `Save_…`, `Edit_…`; seen |
+| changes 7.41 / missed 20 | met | T `DeletedMeanwhile_…`; seen |
+| changes 7.42 / missed 7 | met | T `ThePageIsRebuilt_…`; A `Table_…` |
+| missed 6 | met: Esc and a click outside keep the key | A `Esc_…`; seen |
+| missed 17 | met: both endpoints, in Add key and Edit scopes | A `TheFirstInferenceOrMetricsKey_…`, `AddingAnOpenEndpointsScope_…`; seen (calm fleet) |
+| missed "Not verified": Used by and the revoked date | settled: the revoked date is in `ApiKeyRecord.RevokedAt`; Used by is computed from the model definitions (`container.secretEnv`, `registryLogin`), by token name | code read; S, U |
 
 ## 5. For the lead
 
-LEAD-PLACEHOLDER
+- **Routes to move to `rebuilt` in `tools/ui-check/routes.json`:** `/access/keys`, `/access/tokens`, and add `/keys`
+  (it routes to the same page). I did not edit `routes.json`: `check.py --only` ran the routes without it.
+- **Shared change:** `UiFormat.ShortDateUtc` (one method, `src/MirbadLLM.Web/UiFormat.cs`), tested in
+  `ApiKeysPageTests.ShortDateUtc_…`.
+- **Wanted in `c.css` (none required).** The two `.razor.css` files hold layout only: the one-column scope picker and
+  the phone rules for the action cells (as the design's local styles).
+- **Backup package:** the Tokens card links Restore as `backup?tab=restore`; switch it to `ObjectLinks.Restore` once
+  that exists. The picker on the new Restore page draws option C (`c-input`, `c-hint`) when the page is a `CPage`.
+- **Connect package:** `Ui/AccessHeader.razor` is no longer used by ApiKeys or Tokens; the test
+  `ConnectTests.AccessHeader_MarksConnectAsCurrent_…` still renders it on Connect.
+- **Design differences to know** (section 3): Used by lists no running download; the Edit dialog warns about a rename;
+  no "date not kept" wording; no backdrop close on the forms.
+- **Demo wish:** none required. A model that names a token that is not saved (`fake-sglang` → `docker-hub` with
+  `runtimes`) is not shown on Tokens (it lists saved tokens only); the model page reports it at start.
+- Full test run: see the report (`dotnet test tests/MirbadLLM.UnitTests`).
