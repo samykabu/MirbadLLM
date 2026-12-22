@@ -168,6 +168,9 @@ public static class AuditActions
     /// <summary>Backup restored (either mode).</summary>
     public const string Restore = "restore";
 
+    /// <summary>A backup file deleted from the backup directory on the Backups page (the file name is the target).</summary>
+    public const string BackupDelete = "backup.delete";
+
     /// <summary>API key created, revoked or deleted.</summary>
     public const string ApiKey = "api-key";
 }

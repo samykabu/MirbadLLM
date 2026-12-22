@@ -237,7 +237,7 @@ public sealed partial class BackupDestinationManager(
     public async Task<BackupDestinationTestResult> TestAsync(BackupDestinationRequest request, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var body = ToAgentRequest(request);
+        var body = ToAgentRequest(WithKeptPassword(request));
         if (body is null)
         {
             return new BackupDestinationTestResult(true, $"Backups are written to {HostPath} on this DGX's disk; there is nothing to test.");
@@ -259,6 +259,7 @@ public sealed partial class BackupDestinationManager(
     {
         ArgumentNullException.ThrowIfNull(request);
         RequireAdmin(user, clientKey, "apply");
+        request = WithKeptPassword(request);
         var body = ToAgentRequest(request);
         if (body is null)
         {
@@ -380,6 +381,36 @@ public sealed partial class BackupDestinationManager(
         {
             LogRefused(logger, "keeping the settings for backups", ex.Message);
         }
+    }
+
+    /// <summary>
+    /// The SMB password is asked for only when it changes (changes.md 7.8): an SMB request with an empty password takes the
+    /// kept one when it names the same server, share and user as the kept settings. Any other request is returned as it is
+    /// (the host agent then asks for the password). The caller's object is never changed.
+    /// </summary>
+    private BackupDestinationRequest WithKeptPassword(BackupDestinationRequest request)
+    {
+        if (request.Kind != BackupDestinationKind.Smb || !string.IsNullOrEmpty(request.Password) ||
+            saved?.Load() is not { Kind: BackupDestinationKind.Smb, Password: { Length: > 0 } password } kept ||
+            !string.Equals(kept.Server.Trim(), request.Server.Trim(), StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(kept.Share.Trim(), request.Share.Trim(), StringComparison.Ordinal) ||
+            !string.Equals(kept.Username?.Trim() ?? "", request.Username?.Trim() ?? "", StringComparison.Ordinal))
+        {
+            return request;
+        }
+
+        return new BackupDestinationRequest
+        {
+            Kind = request.Kind,
+            Server = request.Server,
+            Share = request.Share,
+            Subfolder = request.Subfolder,
+            Username = request.Username,
+            Password = password,
+            Domain = request.Domain,
+            SmbVersion = request.SmbVersion,
+            NfsVersion = request.NfsVersion,
+        };
     }
 
     private IHostAgentBackupMountClient RequireClient() =>

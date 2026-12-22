@@ -200,7 +200,7 @@ public sealed class ActivityFeedTests
         var first = feed.Running.Single(e => e.Key == "pause-restore-1");
         Assert.Equal("A backup is being restored", first.What);
         Assert.Equal("The API is paused", first.Why);
-        Assert.Equal("backup?tab=restore", Href(first, "Open Restore"));
+        Assert.Equal("restore", Href(first, "Open Restore"));
 
         var second = feed.Running.Single(e => e.Key == $"pause-recover-{GameBuild:N}");
         Assert.Equal("A job waits for its serving restoration", second.What);

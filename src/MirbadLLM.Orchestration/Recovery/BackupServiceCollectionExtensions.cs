@@ -49,10 +49,13 @@ public static class BackupServiceCollectionExtensions
             DataPath(sp) is { } data && sp.GetService<IDataProtectionProvider>() is { } protection
                 ? new BackupDestinationSecretStore(data, protection)
                 : null));
+        // The schedule edited on the Backups page (changes.md 7.2): configuration is the default, a save is kept in the data folder.
+        services.AddSingleton(sp => new BackupScheduleSettings(
+            sp.GetRequiredService<IOptions<BackupOptions>>(), DataPath(sp), sp.GetService<IDataProtectionProvider>()));
         services.AddSingleton(sp => new BackupService(
             sp.GetRequiredService<IModelRegistry>(),
             sp.GetRequiredService<IApiKeyStore>(),
-            sp.GetRequiredService<IOptions<BackupOptions>>(),
+            sp.GetRequiredService<BackupScheduleSettings>(),
             sp.GetRequiredService<TimeProvider>(),
             sp.GetService<HostServicesStore>(),
             sp.GetService<IBackupDestinationManager>(),
@@ -76,7 +79,9 @@ public static class BackupServiceCollectionExtensions
             sp.GetRequiredService<IOptions<BackupOptions>>(),
             sp.GetRequiredService<TimeProvider>(),
             sp.GetRequiredService<ILogger<BackupScheduler>>(),
-            sp.GetService<IBackupDestinationManager>()));
+            sp.GetService<IBackupDestinationManager>(),
+            sp.GetRequiredService<BackupScheduleSettings>(),
+            sp.GetService<IAuditLog>()));
         services.AddHostedService(sp => sp.GetRequiredService<BackupScheduler>());
 
         // Per-node folders and downloads of a configuration import; the bootstrap node keeps its registered instances.

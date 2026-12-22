@@ -1,0 +1,815 @@
+@page "/restore"
+@rendermode InteractiveServer
+@attribute [RebuiltPage]
+@implements IAsyncDisposable
+@using System.Globalization
+@using Microsoft.AspNetCore.Components.Forms
+@using MirbadLLM.Orchestration
+@using MirbadLLM.Orchestration.Recovery
+@* Operate > Restore (option C's screen "restore", changes.md 7.11 to 7.19): a step bar File, Preview, Choose, Run where
+   each step is a button and going back keeps the file, the passphrase and the ticks; fleet recovery replaces the flow
+   with File, Preview, Install and restart. The code is in Restore.razor.cs (state, preview, start) and Restore.Plan.cs
+   (what the dialogs and options say). Nothing changes before a confirmation; a restore runs in the background and its
+   progress is step 4. *@
+
+<PageTitle>Restore · MirbadLLM</PageTitle>
+
+<CPage TestId="restore">
+    <PageHeader Title="Restore">
+        <Actions>
+            <ActionButton Icon="archive" Href="backup" TestId="restore-open-backups">Backups</ActionButton>
+        </Actions>
+    </PageHeader>
+
+    @if (Fleet?.Status is { Stage: FleetRecoveryStage.Installed, Result: { } installed })
+    {
+        <GridRow Fill="true">
+            <Card Span="12" Title="Backup installed: restarting into normal mode" TestId="fleet-installed">
+                <State><StateBadge Badge="true" Text="Restarting" Tone="Tone.Busy" Icon="state-starting" /></State>
+                <ChildContent>
+                    <ul data-testid="fleet-installed-summary">
+                        <li>Master <code>@installed.MasterInstanceId</code> at epoch <span class="c-num">@installed.Epoch</span>.</li>
+                        <li><span class="c-num">@installed.Nodes</span> node@(installed.Nodes == 1 ? "" : "s"), <span class="c-num">@installed.Models</span> model@(installed.Models == 1 ? "" : "s"), <span class="c-num">@installed.ApiKeys</span> API key@(installed.ApiKeys == 1 ? "" : "s"), <span class="c-num">@installed.ServiceContainers</span> managed container@(installed.ServiceContainers == 1 ? "" : "s").</li>
+                        <li>@(installed.CaWrittenToDisk ? "The CA from the backup is in place." : "The CA comes from configuration and matches the backup's; it was not written to disk.")</li>
+                        <li>The takeover runs by itself right after the restart (this install requested it; you confirmed the old master is stopped): the restored master moves above every agent's epoch. A node that does not answer then reads Pending takeover until it does; one that returns holding a higher epoch is continued from the red banner.</li>
+                        @foreach (string note in installed.Notes)
+                        {
+                            <li>@FailureText.Show(note)</li>
+                        }
+                    </ul>
+                </ChildContent>
+                <Footer><span>This page reloads when MirbadLLM is back. Sign in again if asked.</span></Footer>
+                <FooterActions>
+                    <ActionButton Small="true" Href="nodes" TestId="fleet-installed-nodes">Nodes</ActionButton>
+                    <ActionButton Small="true" Kind="ButtonKind.Primary" Icon="dashboard" Href="./" TestId="fleet-installed-overview">Go to Overview</ActionButton>
+                </FooterActions>
+            </Card>
+        </GridRow>
+    }
+    else
+    {
+        <ol class="c-stepper" aria-label="@(FleetFlow ? "Steps of a fleet recovery" : "Steps of a restore")" data-testid="restore-steps">
+            @foreach (var step in Steps())
+            {
+                <li class="@step.Css" data-testid="@($"restore-step-{step.Key}")">
+                    <button type="button" aria-current="@(step.Number == _step ? "step" : null)" @onclick="() => GoTo(step.Number)"><b>@step.Name</b><span>@step.Summary</span></button>
+                </li>
+            }
+        </ol>
+
+        @if (_restoreError is not null)
+        {
+            <Callout Title="@_restoreError" Announce="true" TestId="restore-error" />
+        }
+
+        @if (_step == 1)
+        {
+            @FileStep()
+        }
+        else if (FleetFlow)
+        {
+            @if (_step == 2)
+            {
+                @FleetPreviewStep()
+            }
+            else
+            {
+                @FleetInstallStep()
+            }
+        }
+        else if (_step == 2)
+        {
+            @PreviewStep()
+        }
+        else if (_step == 3)
+        {
+            @ChooseStep()
+        }
+        else
+        {
+            @RunStep()
+        }
+    }
+
+    <ConfirmDialog @bind-Open="_confirmOpen" Title="@RestoreTitle" ConfirmLabel="Restore" Action="StartRestoreAsync" TestId="restore-dialog" ConfirmTestId="confirm-restore"
+                   FooterNote="@(NeedsServicesAuthorization ? Text("Needs a signed-in admin for the Services list and the destination.") : null)">
+        @if (_backupName is not null && _backup is not null)
+        {
+            <p class="c-muted c-small">From <span class="c-mono">@_backupName</span>, made @UiFormat.ShortDate(_backup.CreatedAt).</p>
+        }
+        <ul data-testid="restore-plan">
+            @foreach (string line in PlanLines())
+            {
+                <li>@line</li>
+            }
+        </ul>
+    </ConfirmDialog>
+
+    <ConfirmDialog @bind-Open="_cancelOpen" Title="Cancel the restore?" ConfirmLabel="Cancel restore" CancelLabel="Keep restoring" Destructive="true"
+                   Action="CancelRestoreAsync" TestId="cancel-restore-dialog" ConfirmTestId="cancel-restore-confirm">
+        <ul data-testid="cancel-restore-plan">
+            @foreach (string line in CancelLines())
+            {
+                <li>@line</li>
+            }
+        </ul>
+    </ConfirmDialog>
+
+    @if (_backup is { } fleetBackup && _fleetPreview is not null)
+    {
+        <ConfirmDialog @bind-Open="_fleetConfirmOpen" Title="Install this backup as the fleet's master?" ConfirmLabel="Install and restart" Destructive="true"
+                       Action="InstallFleetAsync" TestId="fleet-dialog" ConfirmTestId="confirm-fleet"
+                       ConfirmDisabled="@(!_fleetOldMasterStopped)" ConfirmDisabledReason="Install is off until the box is ticked.">
+            <ul data-testid="fleet-plan">
+                <li>Writes the master identity, the CA, @((fleetBackup.Nodes ?? []).Count) node(s) with their pins and state, @fleetBackup.Models.Count model definition(s), the API keys and the Services list into this master's data directory.</li>
+                @if (RunningCount > 0)
+                {
+                    <li>Records the @RunningCount model(s) that were running, so each node starts the ones it no longer runs once it reconnects.</li>
+                }
+                <li>Then removes the recovery marker and restarts MirbadLLM in normal mode, where the takeover runs by itself and moves this master above every agent's epoch. A master that still runs would take the nodes back: stop it first.</li>
+            </ul>
+            <label class="c-check"><input type="checkbox" data-testid="fleet-old-master-stopped" checked="@_fleetOldMasterStopped" @onchange="e => _fleetOldMasterStopped = e.Value is true" /> <span>The previous master is stopped</span></label>
+        </ConfirmDialog>
+    }
+</CPage>
+
+@code {
+    // ---- Step 1: the file and the settings (shared by both flows) ----
+
+    private RenderFragment FileStep() => @<GridRow Fill="true">
+        <Card Span="7" Title="Backup file" Note="@($"a mirbadllm-backup-….json file, {BackupService.MaxFileBytes / (1024 * 1024)} MiB at most")" Table="true" TestId="restore-files">
+            <Tools>
+                <label class="c-row c-small" for="restore-file">Or upload one <InputFile id="restore-file" class="c-input" accept=".json,application/json" OnChange="OnFileChosenAsync" data-testid="restore-file" aria-describedby="restore-file-result" /></label>
+                <span id="restore-file-result"><ResultLine Outcome="_fileOutcome" TestId="restore-file-result" /></span>
+            </Tools>
+            <ChildContent>
+                @if (ListedFiles.Count == 0)
+                {
+                    <EmptyState Title="No backup files on the controller" Icon="archive" Inline="true" TestId="restore-files-empty">
+                        <ChildContent>@(_listError ?? "The backup folder holds no file yet. Upload a file from elsewhere with the box above.")</ChildContent>
+                        <Actions><ActionButton Small="true" Href="backup" TestId="restore-files-empty-backups">Backups</ActionButton></Actions>
+                    </EmptyState>
+                }
+                else
+                {
+                    <table class="c-tbl c-tbl--nw" data-testid="restore-file-list">
+                        <caption class="c-sr">Backup files on the controller</caption>
+                        <thead><tr><th><span class="c-sr">Choose</span></th><th>File</th><th class="c-p2">Created <small>UTC</small></th><th class="c-r c-p2">Size</th></tr></thead>
+                        <tbody>
+                            @foreach (var file in Pager.Slice(ListedFiles, _filesPage, _filesSize ?? FilesPageSize))
+                            {
+                                bool chosen = _source == FileSource.Listed && _listed == file.Name;
+                                <tr @key="file.Name" class="@(chosen ? "c-sel" : null)" data-testid="@($"restore-file-{file.Name}")">
+                                    <td><input type="radio" name="restore-pick" aria-label="@($"Restore from {file.Name}")" checked="@chosen" data-testid="@($"pick-{file.Name}")"
+                                               @onchange="() => ChooseListed(file.Name)" /></td>
+                                    <td class="c-mono c-small">@file.Name</td>
+                                    <td class="c-p2" title="@UiFormat.RunTime(file.CreatedAt)">@UiFormat.ShortDate(file.CreatedAt)</td>
+                                    <td class="c-r c-p2">@BackupPages.FileSize(file.Bytes)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+            </ChildContent>
+            <Footer>
+                <span>The files in the backup folder, newest first. An uploaded file is read for this restore only and is not kept.</span>
+                <Pager Total="ListedFiles.Count" @bind-Page="_filesPage" @bind-Size="_filesSize" DefaultSize="FilesPageSize" Sizes="FilesPageSizes" QueryPrefix="files" Noun="files" TestId="restore-files-pager" />
+            </Footer>
+        </Card>
+
+        <Card Span="5" Title="Restore settings" Note="nothing changes yet" TestId="restore-form">
+            <ChildContent>
+                <div class="c-stack">
+                    <div class="c-field">
+                        <span class="c-lbl" id="restore-mode-label">What to restore</span>
+                        <div class="c-option-cards" style="--n:2" role="group" aria-labelledby="restore-mode-label" data-testid="restore-mode">
+                            <button type="button" class="c-ocard" aria-pressed="@Pressed(_mode == RestoreMode.ConfigurationImport)" data-testid="restore-mode-import"
+                                    @onclick="() => SetMode(RestoreMode.ConfigurationImport)">
+                                <b><Icon Name="layers" />Configuration import</b>Model definitions, tags, sources, API keys and the Services list. Never the CA, node trust or fencing data.
+                            </button>
+                            <button type="button" class="c-ocard" aria-pressed="@Pressed(_mode == RestoreMode.FleetRecovery)" data-testid="restore-mode-fleet"
+                                    disabled="@(Fleet?.IsActive != true)" aria-describedby="@(Fleet?.IsActive == true ? null : "restore-mode-fleet-why")"
+                                    @onclick="() => SetMode(RestoreMode.FleetRecovery)">
+                                <b><Icon Name="shield" />Fleet disaster recovery</b>Identity, trust and placements on an empty master.
+                            </button>
+                        </div>
+                        @if (Fleet?.IsActive != true)
+                        {
+                            <span class="c-why-off" id="restore-mode-fleet-why" data-testid="restore-mode-hint">Fleet recovery is off: this master is not in recovery mode. Start it on an empty data volume with <code>MirbadLLM__Recovery__Mode=FleetRestore</code>. <a href="@BackupPages.DocsLink(BackupPages.BackupDoc)" target="_blank" rel="noopener">Docs: backup-and-restore.md</a></span>
+                        }
+                        else
+                        {
+                            <span class="c-hint" data-testid="restore-mode-hint">@(_mode == RestoreMode.FleetRecovery
+                                ? "Restores the whole fleet on this empty master: master identity, CA, nodes with their pins and state, models with placements, keys and the Services list. Needs a version-2 backup with its passphrase."
+                                : "Imports model definitions, tags, sources, API keys and the Services list. Never the CA, node trust or fencing data.")</span>
+                        }
+                    </div>
+                    <div class="c-fields" style="--n:2">
+                        <div class="c-field">
+                            <label for="restore-passphrase">Passphrase</label>
+                            <input type="password" class="c-input" id="restore-passphrase" data-testid="restore-passphrase" autocomplete="off" aria-describedby="restore-passphrase-hint"
+                                   value="@_restorePassphrase" @onchange="e => _restorePassphrase = e.Value?.ToString() ?? string.Empty" />
+                            <span class="c-hint" id="restore-passphrase-hint">@(_mode == RestoreMode.FleetRecovery ? "Required: the CA and the API keys are in the encrypted part. Kept until you leave Restore." : "Needed for API keys and private scenario history. Empty for a file made without one. Kept until you leave Restore.")</span>
+                        </div>
+                        <div class="c-field">
+                            <label for="restore-hf-token">Hugging Face token <small>optional</small></label>
+                            <TokenPicker Id="restore-hf-token" TestId="restore-hf-token" DescribedBy="restore-hf-token-hint" @bind-Value="_hfTokenId" />
+                            <span class="c-hint" id="restore-hf-token-hint">Only for gated or private repos. A saved token, used for this restore's downloads and never logged.</span>
+                        </div>
+                    </div>
+                </div>
+            </ChildContent>
+            <Footer><span>The file is read and compared with this master. You choose what to restore after that.</span></Footer>
+            <FooterActions>
+                <ActionButton Kind="ButtonKind.Primary" Icon="upload" DisabledReason="@PreviewOff" OnClick="() => PreviewAsync(keepChoices: false)" TestId="preview-restore">@(_previewing ? "Reading…" : "Preview restore")</ActionButton>
+            </FooterActions>
+        </Card>
+    </GridRow>;
+
+    // ---- Step 2: what the file holds ----
+
+    private RenderFragment PreviewStep() => @<GridRow Fill="true">
+        @if (_preview is not { } preview)
+        {
+            <Card Span="12" Label="No file read yet" TestId="restore-preview-empty">
+                <EmptyState Title="No file read yet" Icon="upload" TestId="restore-preview-none">
+                    <ChildContent>Choose a backup file in step 1 and press Preview restore. Nothing has changed on this master.</ChildContent>
+                    <Actions><ActionButton OnClick="() => GoTo(1)" TestId="restore-preview-go-file">Go to step 1</ActionButton></Actions>
+                </EmptyState>
+            </Card>
+        }
+        else
+        {
+            <Card Span="5" Title="What this backup holds" TestId="restore-preview">
+                <ChildContent>
+                    <div class="c-stack">
+                    <KeyValues TestId="preview-facts">
+                        <KeyValue Label="Made"><span title="@UiFormat.RunTime(preview.CreatedAt)">@UiFormat.ShortDate(preview.CreatedAt)</span> on <span class="c-mono">@preview.HostName</span>, MirbadLLM <span class="c-mono">@preview.AppVersion</span></KeyValue>
+                        <KeyValue Label="Models"><span class="c-num">@preview.Models.Count</span>: <span class="c-num">@preview.Models.Count(m => m.Change == RestoreModelChange.New)</span> new, <span class="c-num">@preview.Models.Count(m => m.Change == RestoreModelChange.Changed)</span> changed, <span class="c-num">@preview.Models.Count(m => m.Change == RestoreModelChange.Identical)</span> identical</KeyValue>
+                        <KeyValue Label="API keys" TestId="preview-keys">
+                            @if (!preview.HasSecrets)
+                            {
+                                <span>None: the file was made without a passphrase.</span>
+                            }
+                            else if (!preview.SecretsUnlocked)
+                            {
+                                <span>Encrypted. Enter the passphrase below to restore them.</span>
+                            }
+                            else
+                            {
+                                <span><span class="c-num">@preview.ApiKeysNew</span> new, <span class="c-num">@preview.ApiKeysExisting</span> already here; <span class="c-num">@BackupTokenCount</span> saved token@(BackupTokenCount == 1 ? "" : "s")</span>
+                            }
+                        </KeyValue>
+                        <KeyValue Label="Services"><span class="c-num">@preview.HostContainers</span> managed container@(preview.HostContainers == 1 ? "" : "s")@(BackupUnitCount > 0 ? $", {BackupUnitCount} managed service{(BackupUnitCount == 1 ? "" : "s")} on {_backup!.HostUnits!.Count} node{(_backup.HostUnits.Count == 1 ? "" : "s")}" : "")</KeyValue>
+                        <KeyValue Label="Running models" TestId="preview-running">@(_backup?.RunningModels is null ? "Not recorded in this backup." : $"{RunningCount} of the backup's models were running when it was made.")</KeyValue>
+                        <KeyValue Label="History" TestId="preview-history">
+                            @if (_backup?.History is { } history)
+                            {
+                                <span><span class="c-num">@history.Benchmarks.Count</span> benchmark and <span class="c-num">@history.Tuning.Count</span> tuning result@(history.Tuning.Count == 1 ? "" : "s"), <span class="c-num">@history.StartupTimes.Count</span> start time@(history.StartupTimes.Count == 1 ? "" : "s")@(history.OmittedRuns > 0 ? $" ({history.OmittedRuns} older results were left out of the backup)" : "")</span>
+                            }
+                            else
+                            {
+                                <span>Not in this backup.</span>
+                            }
+                        </KeyValue>
+                        <KeyValue Label="Scenario history" TestId="preview-scenario-history">@(_secrets?.ScenarioHistory is { } scenarios ? $"{scenarios.Count} encrypted files, including available fixtures, runs and reviews." : "No private scenario history available to restore.") @_backup?.ScenarioHistoryNotice</KeyValue>
+                        @if (_backup?.AgentUpdatesAutomatic is bool automaticUpdates)
+                        {
+                            <KeyValue Label="Agent updates" TestId="preview-agent-updates">@(automaticUpdates ? "Automatic" : "Manual") in the backup.</KeyValue>
+                        }
+                        @if (_backup?.StableNames is { Count: > 0 } stableNames)
+                        {
+                            <KeyValue Label="Stable names" TestId="preview-stable-names">@string.Join(", ", stableNames.Select(n => n.Name)). Restored with the models; one whose models are not all here is skipped.</KeyValue>
+                        }
+                        @if (_backup?.BackupDestination is { } backupDestination)
+                        {
+                            <KeyValue Label="Destination" TestId="preview-destination">
+                                <span>Backups were going to <span class="c-mono">@backupDestination.Source</span>; @(DestinationToApply is not null ? $"the restore can connect it again{(backupDestination.Type == "smb" ? " (its password is in the encrypted part)" : "")}." : "re-enter the password to reconnect.")</span>
+                                <a href="@BackupPages.DestinationPrefill(backupDestination)" data-testid="use-backup-destination">Use these settings in Backups</a>
+                            </KeyValue>
+                        }
+                    </KeyValues>
+                    @if (preview.HasSecrets && !preview.SecretsUnlocked)
+                    {
+                        <div class="c-field" data-testid="preview-unlock">
+                            <label for="restore-passphrase-again">Passphrase of this file</label>
+                            <div class="c-rs-pp">
+                                <input type="password" class="c-input" id="restore-passphrase-again" autocomplete="off" data-testid="restore-passphrase-again" aria-describedby="restore-unlock-hint"
+                                       aria-invalid="@(_unlockError is null ? null : "true")" value="@_restorePassphrase" @onchange="e => _restorePassphrase = e.Value?.ToString() ?? string.Empty" />
+                                <ActionButton Icon="lock" DisabledReason="@(_previewing ? "Reading…" : null)" OnClick="UnlockAsync" TestId="restore-unlock">Unlock</ActionButton>
+                            </div>
+                            @if (_unlockError is not null)
+                            {
+                                <span class="c-err" id="restore-unlock-hint" data-testid="restore-unlock-error"><Icon Name="state-failed" />@_unlockError</span>
+                            }
+                            else
+                            {
+                                <span class="c-hint" id="restore-unlock-hint">The file and the choices in steps 1 and 3 are kept. Without it, everything except keys, tokens and scenario history can still be restored.</span>
+                            }
+                        </div>
+                    }
+                    </div>
+                </ChildContent>
+                <Footer><span>Compared with this master at @_previewedAt.</span></Footer>
+                <FooterActions>
+                    <ActionButton Small="true" OnClick="() => GoTo(1)" TestId="choose-another">Choose another file</ActionButton>
+                    <ActionButton Small="true" Kind="ButtonKind.Primary" Icon="arrow-right" OnClick="() => GoTo(3)" TestId="restore-go-choose">Choose what to restore</ActionButton>
+                </FooterActions>
+            </Card>
+
+            <Card Span="7" Title="Nodes in the backup" Note="@(preview.Nodes.Count == 0 ? null : $"{preview.Nodes.Count(n => n.SettingChanges.Count > 0)} of {preview.Nodes.Count} with settings to apply")" Table="true" TestId="preview-nodes">
+                <ChildContent>
+                    @if (preview.Nodes.Count == 0)
+                    {
+                        <EmptyState Title="No node settings to compare" Icon="server" Inline="true" TestId="preview-nodes-empty">
+                            <ChildContent>The file has no nodes section to set against this master's nodes (a single-box backup, or nodes this master cannot match).</ChildContent>
+                            <Actions><ActionButton Small="true" Href="nodes" TestId="preview-nodes-open">Nodes</ActionButton></Actions>
+                        </EmptyState>
+                    }
+                    else
+                    {
+                        <table class="c-tbl" data-testid="preview-nodes-table">
+                            <caption class="c-sr">The backup's nodes compared with the nodes here</caption>
+                            <thead><tr><th>Node in the backup</th><th>Settings</th><th class="c-p2">Storage, as reported</th></tr></thead>
+                            <tbody>
+                                @foreach (var node in preview.Nodes)
+                                {
+                                    <tr data-testid="@($"preview-node-{node.BackupNodeId}")">
+                                        <td>
+                                            @if (node.LocalNodeId is { } local)
+                                            {
+                                                <a class="c-name" href="@ObjectLinks.Node(local)">@node.BackupNodeId</a><span class="c-sub">Same uid as @local here</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="c-name">@node.BackupNodeId</span><span class="c-sub">No node here has its uid</span>
+                                            }
+                                        </td>
+                                        <td data-testid="@($"node-settings-{node.BackupNodeId}")">
+                                            @if (node.LocalNodeId is null)
+                                            {
+                                                <span class="c-muted">Not applied to any node</span>
+                                            }
+                                            else if (node.SettingChanges.Count == 0)
+                                            {
+                                                <StateBadge Text="Same" Tone="Tone.Idle" Icon="check" />
+                                            }
+                                            else
+                                            {
+                                                <StateBadge Text="@($"{node.SettingChanges.Count} to apply")" Tone="Tone.Busy" Icon="edit" /><span class="c-sub">@string.Join("; ", node.SettingChanges)</span>
+                                            }
+                                        </td>
+                                        <td class="c-p2 c-small" data-testid="@($"node-storage-{node.BackupNodeId}")">
+                                            @if (node.StorageDiffers)
+                                            {
+                                                <StateBadge Text="Differs" Tone="Tone.Busy" Icon="warning" />
+                                            }
+                                            @foreach (string line in node.Storage)
+                                            {
+                                                <span class="c-sub">@line</span>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    }
+                </ChildContent>
+                <Footer><span data-testid="storage-guidance">Storage is shown, never changed: models root, cache root, approved images, tag pulls, the download helper image and the port range live in each node's <code>agent.json</code>, which MirbadLLM cannot read or write. Set them on the node.</span></Footer>
+            </Card>
+        }
+    </GridRow>;
+
+    // ---- Step 3: what to restore ----
+
+    private RenderFragment ChooseStep() => @<GridRow Fill="true">
+        @if (_preview is not { } preview)
+        {
+            <Card Span="12" Label="Nothing to choose yet" TestId="restore-choose-empty">
+                <EmptyState Title="Nothing to choose yet" Icon="upload" TestId="restore-choose-none">
+                    <ChildContent>The models and parts of a backup are listed here once its file is read in step 1.</ChildContent>
+                    <Actions><ActionButton OnClick="() => GoTo(1)" TestId="restore-choose-go-file">Go to step 1</ActionButton></Actions>
+                </EmptyState>
+            </Card>
+        }
+        else
+        {
+            <Card Span="8" Title="Models" Table="true" TestId="preview-models">
+                <NoteContent><span data-testid="preview-selected"><span class="c-num">@_selected.Count</span> of <span class="c-num">@preview.Models.Count</span> selected</span></NoteContent>
+                <ChildContent>
+                    @if (preview.Models.Count == 0)
+                    {
+                        <EmptyState Title="The file holds no model" Icon="layers" Inline="true" TestId="preview-models-empty">
+                            <ChildContent>Its other parts can still be restored: tick them on the right.</ChildContent>
+                            <Actions><ActionButton Small="true" OnClick="() => GoTo(2)" TestId="preview-models-back">Back to step 2</ActionButton></Actions>
+                        </EmptyState>
+                    }
+                    else
+                    {
+                        <table class="c-tbl" data-testid="preview-table">
+                            <caption class="c-sr">Models in the backup</caption>
+                            <thead>
+                                <tr>
+                                    <th><input type="checkbox" aria-label="Select every model that can be restored" data-testid="select-all" checked="@AllSelected" @onchange="ToggleAll" /></th>
+                                    <th>Model</th>
+                                    <th>Compared with this master</th>
+                                    @if (ShowPlacement)
+                                    {
+                                        <th class="c-rs-node">Node</th>
+                                    }
+                                    <th class="c-p2">Checkpoint</th>
+                                    <th class="c-p2">Auto-start</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var m in Pager.Slice(OrderedModels, _previewPage, _previewSize ?? ModelsPageSize))
+                                {
+                                    var model = m.Model;
+                                    bool selectable = m.Problem is null;
+                                    <tr @key="model.Id" class="@(_selected.Contains(model.Id) ? "c-sel" : null)" data-testid="@($"preview-row-{model.Id}")">
+                                        <td><input type="checkbox" aria-label="@($"Restore {model.ServedName}")" data-testid="@($"select-{model.Id}")" disabled="@(!selectable)"
+                                                   aria-describedby="@(selectable ? null : $"problem-{model.Id}")" checked="@_selected.Contains(model.Id)" @onchange="e => Toggle(model.Id, e.Value is true)" /></td>
+                                        <td>
+                                            <span class="c-name">@model.ServedName</span><span class="c-sub c-mono">@model.Id</span>
+                                            @if (m.Problem is not null)
+                                            {
+                                                <span class="c-why-off" id="@($"problem-{model.Id}")" data-testid="@($"problem-{model.Id}")">@m.Problem</span>
+                                            }
+                                        </td>
+                                        <td data-testid="@($"change-{model.Id}")">
+                                            @switch (m.Change)
+                                            {
+                                                case RestoreModelChange.New:
+                                                    <StateBadge Text="New" Tone="Tone.Ready" Icon="plus" />
+                                                    break;
+                                                case RestoreModelChange.Changed:
+                                                    <StateBadge Text="Changed" Tone="Tone.Busy" Icon="edit" /><span class="c-sub">@string.Join(", ", m.ChangedFields)</span>
+                                                    break;
+                                                default:
+                                                    <StateBadge Text="Identical" Tone="Tone.Idle" Icon="check" />
+                                                    break;
+                                            }
+                                        </td>
+                                        @if (ShowPlacement)
+                                        {
+                                            <td class="c-rs-node" data-testid="@($"placement-{model.Id}")">
+                                                @if (m.Placement is { } placement)
+                                                {
+                                                    var (ptone, picon, plabel) = PlacementLook(placement);
+                                                    <StateBadge Text="@plabel" Tone="ptone" Icon="@picon" /><span class="c-sub">@placement.Detail</span>
+                                                    <select class="c-input" aria-label="@($"Target node for {model.ServedName}")" data-testid="@($"target-{model.Id}")"
+                                                            value="@TargetValue(m)" @onchange="e => SetTarget(model.Id, e.Value?.ToString())">
+                                                        <option value="@UnplacedValue">Leave unplaced</option>
+                                                        @foreach (var node in preview.TargetNodes)
+                                                        {
+                                                            <option value="@node.Id">@node.Label@(node.Draining ? " (draining)" : "")</option>
+                                                        }
+                                                    </select>
+                                                    @if (TargetChoice(m) is { Discrete: true } discreteTarget && !KeepsBackupGpus(m, discreteTarget))
+                                                    {
+                                                        <span class="c-sub" data-testid="@($"target-gpus-{model.Id}")">GPUs on @discreteTarget.Id are chosen automatically (the largest equal cards); change them in the model editor after the restore.</span>
+                                                    }
+                                                }
+                                            </td>
+                                        }
+                                        <td class="c-p2" data-testid="@($"checkpoint-{model.Id}")">
+                                            @if (m.Manual)
+                                            {
+                                                <StateBadge Text="Manual" Tone="Tone.Failed" Icon="warning" /><span class="c-sub">No download source: copy <span class="c-mono">/models/@model.ModelPath</span> back by hand@(model.Placement is { } manualOn ? $", on node {manualOn.NodeId}" : ", once the model is placed").</span>
+                                            }
+                                            else if (m.NeedsDownload)
+                                            {
+                                                <StateBadge Text="Download" Tone="Tone.Busy" Icon="download" /><span class="c-sub"><span class="c-num">@DownloadSizeText(m)</span> from @string.Join(", ", m.Sources.Where(s => !s.Present).Select(s => s.Source.RepoId))</span>
+                                            }
+                                            else
+                                            {
+                                                <StateBadge Text="On disk" Tone="Tone.Ready" Icon="state-ready" />
+                                            }
+                                        </td>
+                                        <td class="c-p2" data-testid="@($"autostart-{model.Id}")">
+                                            @(model.AutoStart ? "Yes" : "No")
+                                            @if (_backup?.WasRunning(model.Id) == true)
+                                            {
+                                                <span class="c-sub">Was running</span>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    }
+                </ChildContent>
+                <Footer>
+                    @foreach (string backupNode in UnmatchedBackupNodes)
+                    {
+                        <label class="c-row c-small" for="@($"group-target-{backupNode}")" data-testid="@($"group-target-field-{backupNode}")">Models from the backup's node <span class="c-mono">@backupNode</span>
+                            <select class="c-input c-rs-group" id="@($"group-target-{backupNode}")" data-testid="@($"group-target-{backupNode}")" @onchange="e => SetGroupTarget(backupNode, e.Value?.ToString())">
+                                <option value="">Choose per model above</option>
+                                <option value="@UnplacedValue">Leave all unplaced</option>
+                                @foreach (var node in preview.TargetNodes)
+                                {
+                                    <option value="@node.Id">Place all on @node.Label</option>
+                                }
+                            </select>
+                        </label>
+                    }
+                    <Pager Total="preview.Models.Count" @bind-Page="_previewPage" @bind-Size="_previewSize" DefaultSize="ModelsPageSize" Sizes="ModelsPageSizes" QueryPrefix="preview" Noun="models" TestId="preview-pager"><span>new and changed first</span></Pager>
+                </Footer>
+            </Card>
+
+            <Card Span="4" Title="Other parts" Note="@($"{PartsTicked} of {Parts.Count} ticked")" TestId="restore-options">
+                <ChildContent>
+                    <div class="c-rs-opt">
+                        @if (SelectedExisting > 0)
+                        {
+                            <div class="c-field">
+                                <span class="c-lbl" id="existing-label">@SelectedExisting selected model@(SelectedExisting == 1 ? "" : "s") already exist@(SelectedExisting == 1 ? "s" : "") here</span>
+                                <div class="c-seg" role="group" aria-labelledby="existing-label" data-testid="existing-mode">
+                                    <button type="button" aria-pressed="@Pressed(_replaceExisting)" data-testid="existing-replace" @onclick="() => _replaceExisting = true">Replace with the backup's</button>
+                                    <button type="button" aria-pressed="@Pressed(!_replaceExisting)" data-testid="existing-skip" @onclick="() => _replaceExisting = false">Keep what's here</button>
+                                </div>
+                            </div>
+                        }
+                        @foreach (var part in Parts)
+                        {
+                            <label class="c-check c-small" data-testid="@($"part-{part.Key}")">
+                                <input type="checkbox" data-testid="@part.Key" checked="@part.Ticked" @onchange="e => part.Set(e.Value is true)" />
+                                <span><b>@part.Name</b><br /><span class="c-muted">@part.Effect</span></span>
+                            </label>
+                        }
+                        @if (Parts.Count == 0)
+                        {
+                            <p class="c-muted" data-testid="restore-options-none">This file holds nothing but model definitions: no keys, no Services list, no history and no destination.</p>
+                        }
+                    </div>
+                </ChildContent>
+                <Footer><span data-testid="restore-choice">@ChoiceText</span></Footer>
+                <FooterActions>
+                    <ActionButton Kind="ButtonKind.Primary" aria-haspopup="dialog" DisabledReason="@RestoreOff" OnClick="OpenConfirm" TestId="restore-button">Restore…</ActionButton>
+                </FooterActions>
+            </Card>
+        }
+    </GridRow>;
+
+    // ---- Step 4: progress and result in one pane ----
+
+    private RenderFragment RunStep() => @<div class="c-stack c-grow">
+        @if (Job is not { } job)
+        {
+            <GridRow Fill="true">
+                <Card Span="12" Label="Not started" TestId="restore-run-empty">
+                    <EmptyState Title="Not started" Icon="clock" TestId="restore-not-started">
+                        <ChildContent>Nothing has changed on this master. The restore starts when you confirm the plan in step 3, and its progress shows here.</ChildContent>
+                        <Actions><ActionButton OnClick="() => GoTo(3)" TestId="restore-run-go-choose">Go to step 3</ActionButton></Actions>
+                    </EmptyState>
+                </Card>
+            </GridRow>
+        }
+        else
+        {
+            @if (job.State is RestoreJobState.Failed or RestoreJobState.Cancelled)
+            {
+                <Callout Tone="@(job.State == RestoreJobState.Failed ? Tone.Failed : Tone.Busy)" Icon="@(job.State == RestoreJobState.Failed ? "state-failed" : "stop")"
+                         Title="@(job.State == RestoreJobState.Failed ? $"The restore stopped {UiFormat.ShortDate(job.FinishedAt ?? job.StartedAt)}" : $"The restore was cancelled {UiFormat.ShortDate(job.FinishedAt ?? job.StartedAt)}")" TestId="restore-ended">
+                    @if (job.Error is not null)
+                    {
+                        <span data-testid="restore-job-error">@FailureText.Show(job.Error, "The restore stopped") </span>
+                    }
+                    @foreach (string line in RestoreSummary.LeftInPlace(job))
+                    {
+                        <span data-testid="restore-left">@line </span>
+                    }
+                    <span>Running it again keeps what is already here, unless you choose to replace it.</span>
+                </Callout>
+            }
+            <GridRow Fill="true">
+                <Card Span="8" Title="Progress" Table="true" TestId="restore-progress">
+                    <State><StateBadge Badge="true" Text="@RestoreSummary.Word(job.State)" Tone="@JobTone(job.State)" Icon="@JobIcon(job.State)" TestId="restore-job-state" /></State>
+                    <NoteContent><span title="@UiFormat.RunTime(job.StartedAt)">started @UiFormat.ShortDate(job.StartedAt)</span></NoteContent>
+                    <Actions>
+                        @if (job.IsRunning)
+                        {
+                            <ActionButton Small="true" Kind="ButtonKind.Danger" Icon="stop" aria-haspopup="dialog" OnClick="() => _cancelOpen = true" TestId="cancel-restore">Cancel restore…</ActionButton>
+                        }
+                    </Actions>
+                    <ChildContent>
+                        <table class="c-tbl" data-testid="restore-progress-table">
+                            <caption class="c-sr">Progress per model</caption>
+                            <thead><tr><th>Model</th><th>State</th><th>Progress</th></tr></thead>
+                            <tbody>
+                                @foreach (var row in Pager.Slice(job.Models, _progressPage, _progressSize ?? ProgressPageSize))
+                                {
+                                    var (tone, icon) = StateLook(row.State);
+                                    <tr @key="row.Id" data-testid="@($"restore-row-{row.Id}")">
+                                        <td><span class="c-name">@row.Name</span><span class="c-sub c-mono">@row.Id</span></td>
+                                        <td><StateBadge Text="@RestoreSummary.Word(row.State)" Tone="tone" Icon="@icon" /></td>
+                                        <td class="c-small">
+                                            @if (row.State == RestoreModelState.Downloading)
+                                            {
+                                                <span class="c-num">@(row.Percent is { } p ? $"{p.ToString("F0", CultureInfo.InvariantCulture)} % · " : "")@UiFormat.Bytes(row.BytesDone) of @(row.BytesTotal > 0 ? UiFormat.Bytes(row.BytesTotal) : "unknown size")</span>
+                                                <span class="c-progress" role="progressbar" aria-label="@($"Download progress for {row.Name}")" aria-valuemin="0" aria-valuemax="100"
+                                                      aria-valuenow="@((row.Percent ?? 0).ToString("F0", CultureInfo.InvariantCulture))"><i style="width:@((row.Percent ?? 0).ToString("F1", CultureInfo.InvariantCulture))%"></i></span>
+                                            }
+                                            @if (row.Detail is not null)
+                                            {
+                                                <span class="c-sub">@FailureText.Show(row.Detail)</span>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </ChildContent>
+                    <Footer>
+                        <span data-testid="restore-summary">@(job.IsRunning ? "Downloads run one at a time on each node. The restore keeps running if you leave this page." : RestoreSummary.ByOutcome(job))</span>
+                        <Pager Total="job.Models.Count" @bind-Page="_progressPage" @bind-Size="_progressSize" DefaultSize="ProgressPageSize" Sizes="ProgressPageSizes" QueryPrefix="progress" Noun="models" TestId="restore-progress-pager" />
+                    </Footer>
+                    <FooterActions>
+                        @if (!job.IsRunning)
+                        {
+                            <ActionButton Small="true" OnClick="NewRestore" TestId="new-restore">Restore another file</ActionButton>
+                            <ActionButton Small="true" Href="models" TestId="restore-open-models">Models</ActionButton>
+                            <ActionButton Small="true" Kind="ButtonKind.Primary" Icon="dashboard" Href="./" TestId="restore-open-overview">Go to Overview</ActionButton>
+                        }
+                    </FooterActions>
+                </Card>
+                <Card Span="4" Title="@(job.IsRunning ? "Parts" : "Result")" Note="what the restore wrote" TestId="restore-notes-card">
+                    <ChildContent>
+                        @if (job.Notes.Count == 0)
+                        {
+                            <p class="c-muted" data-testid="restore-notes-none">@(job.IsRunning ? "The definitions are being written." : "The restore wrote no part besides the models.")</p>
+                        }
+                        else
+                        {
+                            <ul class="c-timeline" data-testid="restore-notes">
+                                @foreach (string note in job.Notes)
+                                {
+                                    <li class="c-ok"><Icon Name="state-ready" /><span>@FailureText.Show(note)</span><span class="c-t"></span></li>
+                                }
+                            </ul>
+                        }
+                    </ChildContent>
+                    <Footer><span>@(job.IsRunning ? "The models follow, one node lane at a time." : "Models are on Models; a restored node setting is on its node.")</span></Footer>
+                </Card>
+            </GridRow>
+        }
+    </div>;
+
+    // ---- Fleet recovery: preview and install (missed.md 7 item 3: it replaces the import steps) ----
+
+    private RenderFragment FleetPreviewStep() => @<GridRow Fill="true">
+        @if (_fleetPreview is null || _backup is not { } fleetBackup)
+        {
+            <Card Span="12" Label="No file read yet" TestId="fleet-preview-empty">
+                <EmptyState Title="No file read yet" Icon="shield" TestId="fleet-preview-none">
+                    <ChildContent>Choose a backup file and its passphrase in step 1 and press Preview restore. Nothing is installed before step 3.</ChildContent>
+                    <Actions><ActionButton OnClick="() => GoTo(1)" TestId="fleet-preview-go-file">Go to step 1</ActionButton></Actions>
+                </EmptyState>
+            </Card>
+        }
+        else
+        {
+            <Card Span="5" Title="What this backup restores" TestId="fleet-preview">
+                <ChildContent>
+                    <KeyValues TestId="fleet-facts">
+                        <KeyValue Label="Made"><span title="@UiFormat.RunTime(fleetBackup.CreatedAt)">@UiFormat.ShortDate(fleetBackup.CreatedAt)</span> on <span class="c-mono">@fleetBackup.HostName</span>, MirbadLLM <span class="c-mono">@fleetBackup.AppVersion</span></KeyValue>
+                        <KeyValue Label="Master"><span class="c-mono">@fleetBackup.Master?.MasterInstanceId</span> at epoch <span class="c-num">@fleetBackup.Master?.Epoch</span></KeyValue>
+                        <KeyValue Label="Models"><span class="c-num">@fleetBackup.Models.Count</span>, with their placements</KeyValue>
+                        <KeyValue Label="API keys"><span class="c-num">@(_secrets?.ApiKeys.Count ?? 0)</span></KeyValue>
+                        <KeyValue Label="CA" TestId="fleet-ca">
+                            @if (_secrets?.Pki is null)
+                            {
+                                <StateBadge Text="Not in the backup" Tone="Tone.Failed" Icon="state-failed" />
+                            }
+                            else
+                            {
+                                <span>In the encrypted part</span>
+                            }
+                        </KeyValue>
+                        <KeyValue Label="Running models" TestId="fleet-running">@(fleetBackup.RunningModels is null ? "Not recorded in this backup" : $"{RunningCount} come back on their nodes after the restart (those not running there are started, like after a node restart)")</KeyValue>
+                        <KeyValue Label="Also restored" TestId="fleet-extras">@FleetExtras(fleetBackup)</KeyValue>
+                        <KeyValue Label="Scenario history" TestId="fleet-scenario-history">@(_secrets?.ScenarioHistory is { } fleetScenarios ? $"{fleetScenarios.Count} private scenario files will be restored." : "No private scenario history available to restore.") @fleetBackup.ScenarioHistoryNotice</KeyValue>
+                    </KeyValues>
+                </ChildContent>
+                <Footer><span>Fleets are never merged: this works only on an empty master.</span></Footer>
+                <FooterActions><ActionButton Small="true" OnClick="() => GoTo(1)" TestId="choose-another">Choose another file</ActionButton></FooterActions>
+            </Card>
+            <Card Span="7" Title="Nodes in the backup" Note="@($"{(fleetBackup.Nodes ?? []).Count} · {ExpiredCount(fleetBackup)} certificate{(ExpiredCount(fleetBackup) == 1 ? "" : "s")} expired")" Table="true" TestId="fleet-nodes-card">
+                <ChildContent>
+                    <table class="c-tbl" data-testid="fleet-nodes">
+                        <caption class="c-sr">Nodes in the backup</caption>
+                        <thead><tr><th>Node</th><th>State</th><th>Certificate</th></tr></thead>
+                        <tbody>
+                            @foreach (var node in fleetBackup.Nodes ?? [])
+                            {
+                                <tr data-testid="@($"fleet-node-{node.Id}")">
+                                    <td><span class="c-name">@(node.DisplayName ?? node.Id)</span><span class="c-sub c-mono">@node.Id · uid @node.Uid[..Math.Min(8, node.Uid.Length)]…</span></td>
+                                    <td>@FleetNodeState(node)</td>
+                                    <td>
+                                        @if (node.CertNotAfter is { } notAfter && notAfter <= DateTimeOffset.UtcNow && !node.Revoked)
+                                        {
+                                            <StateBadge Text="Expired" Tone="Tone.Failed" Icon="warning" /><span class="c-sub">Re-pair it with <code>join --rekey</code> after the restart.</span>
+                                        }
+                                        else if (node.CertNotAfter is { } valid)
+                                        {
+                                            <span title="@UiFormat.RunTime(valid)">Valid until @UiFormat.ShortDate(valid)</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="c-muted">Not enrolled</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </ChildContent>
+                <Footer><span>States a node can carry: Approved, Approved and draining, Pending approval, Revoked; a node that never enrolled reads Not enrolled.</span></Footer>
+                <FooterActions><ActionButton Small="true" Kind="ButtonKind.Primary" Icon="arrow-right" OnClick="() => GoTo(3)" TestId="fleet-go-install">Go to Install</ActionButton></FooterActions>
+            </Card>
+        }
+    </GridRow>;
+
+    private RenderFragment FleetInstallStep() => @<div class="c-stack c-grow">
+        @if (_fleetPreview is not { } fleetPreview || _backup is null)
+        {
+            <GridRow Fill="true">
+                <Card Span="12" Label="Nothing to install yet" TestId="fleet-install-empty">
+                    <EmptyState Title="Nothing to install yet" Icon="shield" TestId="fleet-install-none">
+                        <ChildContent>Read a backup file in step 1 first: the install says what it writes before anything is written.</ChildContent>
+                        <Actions><ActionButton OnClick="() => GoTo(1)" TestId="fleet-install-go-file">Go to step 1</ActionButton></Actions>
+                    </EmptyState>
+                </Card>
+            </GridRow>
+        }
+        else
+        {
+            @if (!fleetPreview.IsEmpty)
+            {
+                <Callout Title="Fleet recovery is refused: this master is not empty" TestId="fleet-not-empty">
+                    <ChildContent>
+                        Fleets are never merged. Start a fresh master on an empty data volume in recovery mode, then choose this file again.
+                        <ul>
+                            @foreach (string blocker in fleetPreview.Blockers)
+                            {
+                                <li>@blocker</li>
+                            }
+                        </ul>
+                    </ChildContent>
+                    <Actions><ActionButton Small="true" Href="@BackupPages.DocsLink(BackupPages.BackupDoc)" target="_blank" rel="noopener" TestId="fleet-not-empty-docs">Docs: backup-and-restore.md</ActionButton></Actions>
+                </Callout>
+            }
+            @if (_secrets?.Pki is null)
+            {
+                <Callout Title="This backup cannot recover the fleet: it holds no CA" TestId="fleet-no-ca">
+                    <ChildContent>It was written without the CA (no passphrase, or the CA left out), so the nodes would not trust this master. Use a file made with a passphrase and the CA included (Backups, Schedule, CA: Include it), or re-pair every node by hand.</ChildContent>
+                    <Actions><ActionButton Small="true" Href="backup#schedule" TestId="fleet-no-ca-schedule">Backups: Schedule</ActionButton></Actions>
+                </Callout>
+            }
+            <GridRow Fill="true">
+                <Card Span="8" Title="Install this backup as the fleet's master" Note="nothing is written before you confirm" TestId="fleet-install-card">
+                    <ChildContent>
+                        <ul>
+                            <li>Writes the master identity, the CA, @((_backup.Nodes ?? []).Count) node(s) with their pins and state, @_backup.Models.Count model definition(s), the API keys and the Services list into this master's data directory.</li>
+                            @if (RunningCount > 0)
+                            {
+                                <li>Records the @RunningCount model(s) that were running, so each node starts the ones it no longer runs once it reconnects.</li>
+                            }
+                            <li>Then removes the recovery marker and restarts MirbadLLM in normal mode, where the takeover runs by itself and moves this master above every agent's epoch.</li>
+                            <li>A master that still runs would take the nodes back: stop it first.</li>
+                        </ul>
+                    </ChildContent>
+                    <Footer><span>Needs the admin login. You confirm that the previous master is stopped in the next dialog.</span></Footer>
+                    <FooterActions>
+                        <ActionButton Kind="ButtonKind.Danger" aria-haspopup="dialog" DisabledReason="@InstallOff(fleetPreview)" OnClick="OpenFleetConfirm" TestId="fleet-install">Install backup and restart…</ActionButton>
+                    </FooterActions>
+                </Card>
+                <Card Span="4" Title="Before you install" TestId="fleet-checks">
+                    <ul class="c-timeline">
+                        @if (fleetPreview.IsEmpty)
+                        {
+                            <li class="c-ok"><Icon Name="state-ready" /><span>This master is empty</span><span class="c-t">checked</span></li>
+                        }
+                        else
+                        {
+                            <li class="c-bad"><Icon Name="state-failed" /><span>This master is not empty</span><span class="c-t">checked</span></li>
+                        }
+                        @if (_secrets?.Pki is null)
+                        {
+                            <li class="c-bad"><Icon Name="state-failed" /><span>The backup holds no CA</span><span class="c-t">step 1</span></li>
+                        }
+                        else
+                        {
+                            <li class="c-ok"><Icon Name="state-ready" /><span>The CA is in the encrypted part and the passphrase opened it</span><span class="c-t">step 1</span></li>
+                        }
+                        <li class="c-wait"><Icon Name="clock" /><span>The previous master is stopped: you confirm it</span><span class="c-t">dialog</span></li>
+                        @foreach (var node in (_backup.Nodes ?? []).Where(n => n.CertNotAfter is { } na && na <= DateTimeOffset.UtcNow && !n.Revoked))
+                        {
+                            <li class="c-wait"><Icon Name="clock" /><span>@node.Id needs <code>join --rekey</code> afterwards: its certificate expired</span><span class="c-t">after</span></li>
+                        }
+                    </ul>
+                </Card>
+            </GridRow>
+        }
+    </div>;
+}

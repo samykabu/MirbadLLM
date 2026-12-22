@@ -227,6 +227,44 @@ public sealed partial class BackupDirectory
         return full;
     }
 
+    /// <summary>
+    /// Deletes one backup file named by <paramref name="name"/> through <see cref="Resolve"/> (a bare backup file name inside
+    /// the directory, nothing else). False when there is no such file.
+    /// </summary>
+    /// <exception cref="IOException">The file could not be deleted.</exception>
+    /// <exception cref="UnauthorizedAccessException">The directory does not let MirbadLLM delete it.</exception>
+    public bool Delete(string? name)
+    {
+        if (Resolve(name) is not { } path)
+        {
+            return false;
+        }
+
+        File.Delete(path);
+        return true;
+    }
+
+    /// <summary>
+    /// Reads one backup file for a restore, through <see cref="Resolve"/> and with the upload's limit
+    /// (<see cref="BackupService.MaxFileBytes"/>), so a listed file takes the same checks as an uploaded one.
+    /// </summary>
+    /// <exception cref="BackupFormatException">No such backup file, or it is larger than the limit.</exception>
+    /// <exception cref="IOException">The file could not be read.</exception>
+    public async Task<byte[]> ReadAsync(string? name, CancellationToken ct = default)
+    {
+        if (Resolve(name) is not { } path)
+        {
+            throw new BackupFormatException($"{name} is not a backup file in {Path}. Choose a file from the list again.");
+        }
+
+        if (new FileInfo(path).Length > BackupService.MaxFileBytes)
+        {
+            throw new BackupFormatException($"The file is larger than {BackupService.MaxFileBytes / (1024 * 1024)} MiB; a mirbadllm backup is much smaller.");
+        }
+
+        return await File.ReadAllBytesAsync(path, ct).ConfigureAwait(false);
+    }
+
     /// <summary><c>mirbadllm-backup-&lt;host&gt;-&lt;yyyyMMdd-HHmmss&gt;.json</c>, nothing else.</summary>
     public static bool IsBackupFileName(string? name) => name is not null && FileNamePattern().IsMatch(name);
 
