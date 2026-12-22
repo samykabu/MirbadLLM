@@ -66,6 +66,34 @@ public sealed class RestorePageTests : IDisposable
     private static string Current(IRenderedComponent<Restore> cut) => cut.Find("[data-testid=restore-steps] [aria-current=step] b").TextContent;
 
     [Fact]
+    public async Task ARestoreThatStopsOnAnUnexpectedFault_EndsFailed_WithTheCauseInPlainWords()
+    {
+        // Owner's answer 2 (XC-05), restore job errors: the job's own error (not a row's) rested on reading the code.
+        var file = await BackupFileAsync(passphrase: null);
+        var page = Create();
+        page.Registry.WriteFailure = new IOException("No space left on device : '/data/models.json.tmp'");
+        using var ctx = page.Context;
+        var cut = Render(ctx);
+        Upload(cut, file.Bytes, file.Name);
+        cut.ClickAt("[data-testid=preview-restore]");
+        cut.WaitForAssertion(() => Assert.Equal("Preview", Current(cut)), TimeSpan.FromSeconds(10));
+        cut.ClickAt("[data-testid=restore-go-choose]");
+        cut.ClickAt("[data-testid=restore-button]");
+        cut.ClickAt("[data-testid=confirm-restore]");
+
+        await page.Restores.Completion.WaitAsync(TimeSpan.FromSeconds(30));
+
+        var job = page.Restores.Current!;
+        Assert.Equal(RestoreJobState.Failed, job.State);
+        Assert.StartsWith("The restore stopped. ", job.Error, StringComparison.Ordinal);
+        Assert.DoesNotContain("models.json.tmp", job.Error, StringComparison.Ordinal);
+        cut.WaitForAssertion(() => Assert.Contains("Failed", cut.Find("[data-testid=restore-job-state]").TextContent, StringComparison.Ordinal), TimeSpan.FromSeconds(10));
+        Assert.Equal(job.Error, cut.Find("[data-testid=restore-job-error]").TextContent.Trim());
+        Assert.StartsWith("The restore stopped", cut.Find("[data-testid=restore-ended] .c-ct").TextContent, StringComparison.Ordinal);
+        Assert.DoesNotContain("models.json.tmp", cut.Markup, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Restore_UploadPreviewConfirm_ShowsProgress_AndTheResultByOutcome()
     {
         var file = await BackupFileAsync(Passphrase);

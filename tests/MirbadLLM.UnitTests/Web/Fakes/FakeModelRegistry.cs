@@ -26,8 +26,12 @@ public sealed class FakeModelRegistry : IModelRegistry
         }
     }
 
-    public Task<IReadOnlyList<ModelDefinition>> ListAsync(CancellationToken ct = default) =>
-        Task.FromResult<IReadOnlyList<ModelDefinition>>(_models.Values.ToList());
+    /// <summary>When set, every list fails with it (a file that cannot be read).</summary>
+    public Exception? ReadFailure { get; set; }
+
+    public Task<IReadOnlyList<ModelDefinition>> ListAsync(CancellationToken ct = default) => ReadFailure is { } failure
+        ? Task.FromException<IReadOnlyList<ModelDefinition>>(failure)
+        : Task.FromResult<IReadOnlyList<ModelDefinition>>(_models.Values.ToList());
 
     public Task<ModelDefinition?> GetAsync(string id, CancellationToken ct = default) =>
         Task.FromResult(_models.GetValueOrDefault(id));
