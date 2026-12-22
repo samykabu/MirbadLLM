@@ -339,6 +339,29 @@ public sealed partial class NodesPageFullTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task AddNode_ANodeApprovedElsewhere_EndsThePageAsApproved_WithItsNextSteps()
+    {
+        // cov 107, missed 24: the page looks for the enrolment and moves on by itself when the node was approved elsewhere.
+        Setup();
+        var cut = RenderAddNode();
+        InputAt(cut, "[data-testid=add-node-id]", "pc-office");
+        cut.ClickAt("[data-testid=add-node-confirm]");
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=add-node-waiting]")), Wait);
+        Assert.Contains("looks every 2 s", Text(cut, "add-node-waiting"), StringComparison.Ordinal);
+        _time.Advance(TimeSpan.FromSeconds(20));
+        await EnrollAsync(Text(cut, "add-node-command-token"), "pc-office");
+        await Nodes.UpdateAsync("pc-office", n => n with { Approved = true }); // another tab, or the API
+
+        cut.ClickAt("[data-testid=add-node-check]");
+
+        cut.WaitForAssertion(() => Assert.Contains("pc-office is approved.", Text(cut, "add-node-status"), StringComparison.Ordinal), Wait);
+        Assert.Contains("c-callout--ok", cut.Find("[data-testid=add-node-status]").ClassName, StringComparison.Ordinal);
+        Assert.Equal("nodes/pc-office", cut.Find("[data-testid=add-node-status-open]").GetAttribute("href"));
+        Assert.Contains("node=pc-office", cut.Find("[data-testid=add-node-status-add-model]").GetAttribute("href"), StringComparison.Ordinal);
+        Assert.Empty(cut.FindAll("[data-testid=add-node-waiting]"));
+    }
+
+    [Fact]
     public void AddNode_AnExpiredToken_OffersANewOne_WithTheSameDetails()
     {
         Setup();
@@ -1140,6 +1163,20 @@ public sealed partial class NodesPageFullTests : IAsyncDisposable
         Assert.DoesNotContain("in the folder with", Text(cut, "add-node-command-prompt-note"), StringComparison.Ordinal);
         Assert.Contains(x64, Text(cut, "add-node-command-agent"), StringComparison.Ordinal);
         Assert.Contains("0123456789ab", Text(cut, "add-node-command-agent"), StringComparison.Ordinal);
+        // Option C: the bundles in one line (the version once, every system), their SHA-256 in a list that opens on demand.
+        string summary = Text(cut, "add-node-command-agent-summary");
+        Assert.Equal(1, System.Text.RegularExpressions.Regex.Count(summary, "0123456789ab"));
+        Assert.Contains("linux-x64", summary, StringComparison.Ordinal);
+        Assert.Contains("linux-arm64", summary, StringComparison.Ordinal);
+        Assert.DoesNotContain(x64, summary, StringComparison.Ordinal);
+        var hashes = cut.Find("[data-testid=add-node-command-agent-hashes]");
+        Assert.Equal("details", hashes.TagName, ignoreCase: true);
+        Assert.False(hashes.HasAttribute("open"));
+        Assert.Contains("SHA-256 of the 2 bundles", hashes.TextContent, StringComparison.Ordinal);
+        Assert.Contains(x64, hashes.TextContent, StringComparison.Ordinal);
+        Assert.Contains(arm, hashes.TextContent, StringComparison.Ordinal);
+        Assert.Equal("v1 for linux-x64 · win-x64; v2 for osx-arm64", JoinCommandView.BundleSummary(
+            [new AgentBundleLink("linux-x64", "u", "h1", "v1"), new AgentBundleLink("osx-arm64", "u", "h2", "v2"), new AgentBundleLink("win-x64", "u", "h3", "v1")]));
 
         cut.ClickAt("[data-testid=add-node-command-mode-inline]");
         string inline = Text(cut, "add-node-command-linux");

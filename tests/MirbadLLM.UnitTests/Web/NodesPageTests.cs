@@ -468,6 +468,9 @@ public sealed class NodesPageTests
         Assert.Equal(
             [("draining", Nodes.WhyAct.Undrain), ("reason0", Nodes.WhyAct.Overview), ("reason1", Nodes.WhyAct.None)],
             Nodes.Why(degraded, Now, Build).Select(l => (l.Key, l.Act)).ToArray());
+        // A reason the master prefixes with its code word reads in words, whole, without the code (XC-05).
+        var placed = healthy with { State = NodeState.Degraded, Reasons = ["placed_gpu_missing: model 'x' is placed on GPU(s) GPU-1, which the node no longer reports."] };
+        Assert.Equal("Model 'x' is placed on GPU(s) GPU-1, which the node no longer reports.", Assert.Single(Nodes.Why(placed, Now, Build)).Text);
 
         // The alerts: an expired certificate offers Re-pair, one that expires soon and a failed rotation the certificate,
         // another build the update, open operations the Operations tab. Failed models are said beside the state instead.
@@ -733,6 +736,78 @@ public sealed class NodesPageTests
 
         Assert.NotNull(unknown.Find("[data-testid=node-not-found]"));
         Assert.NotNull(revoked.Find("[data-testid=node-not-found]"));
+    }
+
+    [Fact]
+    public async Task Detail_WithoutNodeMonitoring_SaysSo_AndOffersOverview()
+    {
+        // cov 62: no node registry and no status cache on this master; the page says so and gives the next step.
+        await using var ctx = new BunitContext();
+        ctx.JSInterop.Mode = JSRuntimeMode.Loose;
+
+        var cut = ctx.Render<NodeDetail>(p => p.Add(x => x.Id, "dgx"));
+
+        var empty = cut.Find("[data-testid=node-unavailable]");
+        Assert.Contains("Node monitoring is not running", empty.TextContent, StringComparison.Ordinal);
+        Assert.Contains("Models that already run keep serving", empty.TextContent, StringComparison.Ordinal);
+        Assert.Equal("./", empty.QuerySelector("a")!.GetAttribute("href"));
+        Assert.Empty(cut.FindAll("[data-testid=node-tabs-list]"));
+    }
+
+    [Fact]
+    public async Task Detail_Settings_WithoutARecord_OrWithoutTheAdminService_SaysWhyThereIsNoForm()
+    {
+        // cov 82: a node known from live status only has no settings; without the node admin service the form is not shown.
+        await using (var ctx = new BunitContext())
+        {
+            Register(ctx, [Dgx()]);
+            ctx.Services.GetRequiredService<NavigationManager>().NavigateTo("http://localhost/nodes/dgx?tab=settings");
+            var cut = ctx.Render<NodeDetail>(p => p.Add(x => x.Id, "dgx"));
+            Assert.Contains("no stored record yet", cut.Find("[data-testid=node-settings-unavailable]").TextContent, StringComparison.Ordinal);
+            Assert.Empty(cut.FindAll("[data-testid=node-settings-form]"));
+        }
+
+        await using (var ctx = new BunitContext())
+        {
+            Register(ctx, [Dgx()], [Record("dgx")]); // no NodeAdminService registered
+            ctx.Services.GetRequiredService<NavigationManager>().NavigateTo("http://localhost/nodes/dgx?tab=settings");
+            var cut = ctx.Render<NodeDetail>(p => p.Add(x => x.Id, "dgx"));
+            Assert.Contains("node admin service is not running", cut.Find("[data-testid=node-settings-readonly]").TextContent, StringComparison.Ordinal);
+            Assert.Empty(cut.FindAll("[data-testid=node-settings-form]"));
+        }
+    }
+
+    [Fact]
+    public async Task Detail_History_ReadsTheLast200Lines_AndShowsAnActionWithoutALabelAsRecorded()
+    {
+        // cov 101, missed 19: the page asks the audit log for this node's last 200 lines; an action it has no words for
+        // is shown as the log recorded it.
+        await using var ctx = new BunitContext();
+        Register(ctx, [Dgx()], [Record("dgx")]);
+        var audit = new CapturingAudit([new AuditRecord { Time = Now.AddMinutes(-1), Actor = "system:future", Action = "node.future-thing", NodeId = "dgx", Result = "ok" }]);
+        ctx.Services.AddSingleton<IAuditLog>(audit);
+        ctx.Services.GetRequiredService<NavigationManager>().NavigateTo("http://localhost/nodes/dgx?tab=operations");
+
+        var cut = ctx.Render<NodeDetail>(p => p.Add(x => x.Id, "dgx"));
+
+        cut.WaitForAssertion(() => Assert.Contains("node.future-thing", cut.Find("[data-testid=node-audit-table]").TextContent, StringComparison.Ordinal));
+        Assert.All(audit.Queries, q => Assert.Equal((200, "dgx"), (q.Max, q.NodeId)));
+        Assert.NotEmpty(audit.Queries);
+        Assert.Equal("Drain", NodeDetail.ActionText(AuditActions.NodeDrain));
+        Assert.Equal("node.future-thing", NodeDetail.ActionText("node.future-thing"));
+    }
+
+    private sealed class CapturingAudit(IReadOnlyList<AuditRecord> lines) : IAuditLog
+    {
+        public List<AuditQuery> Queries { get; } = [];
+
+        public Task WriteAsync(AuditRecord record, CancellationToken ct = default) => Task.CompletedTask;
+
+        public Task<IReadOnlyList<AuditRecord>> ReadAsync(AuditQuery query, CancellationToken ct = default)
+        {
+            Queries.Add(query);
+            return Task.FromResult(lines);
+        }
     }
 
     [Fact]

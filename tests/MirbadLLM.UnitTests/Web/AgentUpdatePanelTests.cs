@@ -207,6 +207,12 @@ public sealed class AgentUpdatePanelTests : IAsyncDisposable
         var cut = RenderC();
         Assert.Empty(cut.FindAll("section")); // the body of the node's "Agent outdated" reason: no heading of its own
         Assert.NotEmpty(cut.FindAll("[data-testid=agent-update] .c-row"));
+        // "Update by hand" is folded beside the Update button (one row), once, with its commands inside.
+        var manual = Assert.Single(cut.FindAll("[data-testid=agent-update-manual]"));
+        Assert.Equal("details", manual.TagName, ignoreCase: true);
+        Assert.False(manual.HasAttribute("open"));
+        Assert.Same(cut.Find("[data-testid=agent-update-start]").ParentElement, manual.ParentElement);
+        Assert.NotEmpty(manual.QuerySelector("[data-testid=agent-update-commands]")!.TextContent);
         cut.ClickAt("[data-testid=agent-update-start]");
         var dialog = cut.Find("[data-testid=agent-update-confirm]");
         Assert.Contains("c-dlg", dialog.ClassName, StringComparison.Ordinal);

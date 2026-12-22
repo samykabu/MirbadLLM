@@ -84,6 +84,10 @@ public partial class NodeDetail
     private int _modelsPage = 1;
     private int? _modelsSize;
 
+    /// <summary>How many of the node's managed services are Failed (the Services tab's "1 failed"); null when not read.</summary>
+    private int? _failedServices;
+    private int _servicesReadVersion;
+
     private AgentStatusRead? _agentStatus;
     private string? _agentStatusError;
     private int _agentReadVersion;
@@ -113,7 +117,7 @@ public partial class NodeDetail
             [
                 new("overview", "Overview"),
                 new("gpus", "GPUs", Count: gpus, CountNoun: gpus == 1 ? "GPU" : "GPUs"),
-                new("services", "Services"),
+                new("services", "Services", BadgeText: _failedServices > 0 ? $"{_failedServices} failed" : null, BadgeIcon: "state-failed", BadgeClass: "failed"),
                 new("operations", "Operations", Count: row is null ? null : row.OpenOperations.Count + (JobHere is null ? 0 : 1), CountNoun: "open"),
                 new("settings", "Settings", BadgeText: row is not null && CaPending(row.Id) ? "CA rotation" : null, BadgeIcon: "restart", BadgeClass: "starting"),
             ];
@@ -187,6 +191,7 @@ public partial class NodeDetail
             _row = null;
             _readAt = null;
             _auditLines = null;
+            _failedServices = null;
             await LoadAsync(current);
         }
     }
@@ -219,6 +224,7 @@ public partial class NodeDetail
 
         // Overview (reason help), Operations (downloads) and GPUs (clock) all read it; it never holds the page back.
         BeginAgentStatusRead(_row);
+        BeginServicesRead(_row);
 
         _loaded = true;
         _loadedId = Id;
@@ -258,6 +264,9 @@ public partial class NodeDetail
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Node page: reading node {NodeId} failed")]
     private static partial void LogReadFailed(ILogger logger, Exception exception, string nodeId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Node page: the services of {NodeId} were not read for the Services tab's count")]
+    private static partial void LogServicesNotRead(ILogger logger, Exception exception, string nodeId);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Node page: reading the audit log for {NodeId} failed")]
     private static partial void LogAuditFailed(ILogger logger, Exception exception, string nodeId);
@@ -354,6 +363,56 @@ public partial class NodeDetail
             // The page was left while the read was still out; nothing to render.
         }
     });
+
+    /// <summary>
+    /// Reads the node's managed services for the Services tab's count of failed ones (cov 64, the design's "1 failed"), with
+    /// each refresh and without holding the page back, as the Services page reads them. A failed read shows no count: the
+    /// tab itself says why.
+    /// </summary>
+    private void BeginServicesRead(Nodes.NodeRow? row)
+    {
+        int version = ++_servicesReadVersion;
+        var hostServices = ServiceProvider.GetService<INodeHostServices>();
+        if (row is null || hostServices is null || !NodeServices.SupportsServices(row.Capabilities))
+        {
+            _failedServices = null;
+            return;
+        }
+
+        string nodeId = row.Id;
+        _ = InvokeAsync(async () =>
+        {
+            int? failed = null;
+            try
+            {
+                using var timeout = new CancellationTokenSource(AgentStatusTimeout);
+                if (await hostServices.ForNodeAsync(nodeId, timeout.Token) is { } manager)
+                {
+                    var snapshot = await manager.ListAsync(timeout.Token);
+                    failed = snapshot.Services.Count(s => s.State == HostServiceState.Failed);
+                }
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                LogServicesNotRead(Log, ex, nodeId);
+            }
+
+            if (version != _servicesReadVersion)
+            {
+                return; // a newer read (or another node) owns the count
+            }
+
+            _failedServices = failed;
+            try
+            {
+                StateHasChanged();
+            }
+            catch (ObjectDisposedException)
+            {
+                // The page was left while the read was out.
+            }
+        });
+    }
 
     /// <summary>Reads the node agent's status snapshot (one read per refresh, bounded); a failure only says so, in words.</summary>
     private async Task LoadAgentStatusAsync(Nodes.NodeRow? row)

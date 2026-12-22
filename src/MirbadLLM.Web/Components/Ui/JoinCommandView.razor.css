@@ -52,6 +52,12 @@
     overflow-wrap: anywhere;
 }
 
+/* Option C: the bundles' SHA-256 open under their one line; the summary is a large enough target. */
+.join-bundles summary {
+    cursor: pointer;
+    min-height: 24px;
+}
+
 /* Option C: the system and token choices keep their own width inside the column. */
 .join-command ::deep .c-seg {
     align-self: flex-start;

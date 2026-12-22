@@ -79,8 +79,13 @@
             @if (canPush)
             {
                 <span class="c-small" data-testid="agent-update-push">Update from MirbadLLM: your signed-in session authorizes it and the agent disconnects briefly while it restarts.@(Row.State == NodeState.Degraded ? " Updating does not clear the other health warnings." : "")</span>
-                <div class="c-btns">
+                @* "Update by hand" sits beside the button and takes the full width once opened, so the reason stays short. *@
+                <div class="c-btns agent-update-row">
                     <ActionButton Kind="ButtonKind.Primary" Small="true" Icon="@(ended ? "refresh" : "download")" aria-haspopup="dialog" TestId="agent-update-start" OnClick="Ask">@(ended ? "Retry update…" : "Update agent…")</ActionButton>
+                    @if (plan is not null)
+                    {
+                        @ByHandDetails(plan)
+                    }
                 </div>
             }
             else if (byHand)
@@ -111,14 +116,9 @@
                         <div class="c-btns"><ActionButton Small="true" Icon="download" DisabledReason="Cannot be updated from here" TestId="agent-update-start-off">Update agent…</ActionButton></div>
                     </div>
                 }
-                else
+                else if (!canPush)
                 {
-                    <details class="agent-update-details" data-testid="agent-update-manual">
-                        <summary class="c-small">Update by hand</summary>
-                        <span class="c-small">@plan.Shell, from any folder. The bundle's own installer upgrades the agent, keeps its identity and settings,
-                            and rolls back if the new agent does not come up. SHA-256 <span class="c-mono">@plan.Sha256</span>.</span>
-                        <div class="c-codebox"><pre class="c-log agent-update-cmd" data-testid="agent-update-commands">@plan.Commands</pre>@CopyButton(plan.Commands)</div>
-                    </details>
+                    @ByHandDetails(plan)
                 }
             }
         </div>
@@ -413,6 +413,17 @@
                 <span aria-current="@(n == stage ? "step" : null)"><StateBadge Text="@Stages[i]" Tone="tone" Icon="@icon" /></span>
             }
         </div>
+    };
+
+    /// <summary>Option C: "Update by hand" folded, for an agent that can also be updated from here.</summary>
+    private RenderFragment ByHandDetails(AgentUpdatePlan plan) => __builder =>
+    {
+        <details class="agent-update-details agent-update-details--c" data-testid="agent-update-manual">
+            <summary class="c-small">Update by hand</summary>
+            <span class="c-small">@plan.Shell, from any folder. The bundle's own installer upgrades the agent, keeps its identity and settings,
+                and rolls back if the new agent does not come up. SHA-256 <span class="c-mono">@plan.Sha256</span>.</span>
+            <div class="c-codebox"><pre class="c-log agent-update-cmd" data-testid="agent-update-commands">@plan.Commands</pre>@CopyButton(plan.Commands)</div>
+        </details>
     };
 
     private RenderFragment CopyButton(string text) => __builder =>
