@@ -283,12 +283,25 @@ public sealed class NodesPageFullTests : IAsyncDisposable
 
         Assert.Empty(cut.FindAll("[data-testid=agent-updates-password]"));
         Assert.False(cut.Find("[data-testid=agent-updates-automatic]").HasAttribute("disabled"));
+        // The switch asks first (changes.md 6.4): nothing changes until the confirmation, and Keep it off leaves it off.
         cut.ClickAt("[data-testid=agent-updates-automatic]");
+        Assert.Equal("true", cut.Find("[data-testid=agent-updates-confirm-automatic]").GetAttribute("data-open"));
+        Assert.Contains("one node at a time", Text(cut, "agent-updates-confirm-automatic"), StringComparison.Ordinal);
+        Assert.Contains("applies for every admin", Text(cut, "agent-updates-confirm-automatic"), StringComparison.Ordinal);
+        Assert.False(Admin.UpdateSettings!.Automatic);
+        Assert.Equal("Keep it off", Text(cut, "agent-updates-confirm-automatic-cancel"));
+        cut.ClickAt("[data-testid=agent-updates-confirm-automatic-cancel]");
+        Assert.False(Admin.UpdateSettings!.Automatic);
+
+        cut.ClickAt("[data-testid=agent-updates-automatic]");
+        cut.ClickAt("[data-testid=agent-updates-confirm-automatic-confirm]");
         cut.WaitForAssertion(() => Assert.Equal("Automatic agent updates are on.", Text(cut, "agent-updates-message")), Wait);
         Assert.True(Admin.UpdateSettings!.Automatic);
         Assert.Equal("Auto-update agents", Text(cut, "agent-updates-automatic"));
 
         cut.ClickAt("[data-testid=agent-updates-automatic]");
+        Assert.Contains("Turn automatic agent updates off?", Text(cut, "agent-updates-confirm-automatic"), StringComparison.Ordinal);
+        cut.ClickAt("[data-testid=agent-updates-confirm-automatic-confirm]");
         cut.WaitForAssertion(() => Assert.Equal("Automatic agent updates are off.", Text(cut, "agent-updates-message")), Wait);
         Assert.False(Admin.UpdateSettings!.Automatic);
         Assert.Equal("Auto-update agents", Text(cut, "agent-updates-automatic"));
@@ -303,13 +316,16 @@ public sealed class NodesPageFullTests : IAsyncDisposable
 
         Assert.Equal("pending-approval", cut.Find("[data-testid=nodes-state-pc-office]").GetAttribute("data-state"));
         var menu = cut.Find("[data-testid=nodes-more-pc-office-menu]");
-        Assert.NotNull(menu.QuerySelector("[data-testid=nodes-approve-pc-office]"));
+        // Approve shows once per pending node (changes.md 6.5): the row's button, not the menu.
+        Assert.Null(menu.QuerySelector("[data-testid=nodes-approve-pc-office]"));
+        Assert.Single(cut.FindAll("[data-testid=nodes-approve-open-pc-office]"));
         Assert.NotNull(menu.QuerySelector("[data-testid=nodes-reject-pc-office]"));
+        Assert.Null(menu.QuerySelector("[data-testid=nodes-services-pc-office]")); // not before it is approved
         Assert.Null(menu.QuerySelector("[data-testid=nodes-revoke-pc-office]"));
         Assert.Null(menu.QuerySelector("[data-testid=nodes-drain-pc-office]"));
         Assert.Null(menu.QuerySelector("[data-testid=nodes-add-model-pc-office]")); // not before it is approved
 
-        cut.ClickAt("[data-testid=nodes-approve-pc-office]");
+        cut.ClickAt("[data-testid=nodes-approve-open-pc-office]");
         Assert.Equal("true", cut.Find("[data-testid=node-approve]").GetAttribute("data-open"));
         Assert.Equal(Spki.ToDisplayFingerprint(pin), Text(cut, "node-approve-facts-fingerprint"));
 
@@ -330,7 +346,7 @@ public sealed class NodesPageFullTests : IAsyncDisposable
         Setup();
         await PendingAsync("pc-office");
         var cut = RenderList();
-        cut.ClickAt("[data-testid=nodes-approve-pc-office]");
+        cut.ClickAt("[data-testid=nodes-approve-open-pc-office]");
 
         // Another enrollment (a new token, a new key) lands while the dialog shows the first fingerprint.
         var second = await Admin.CreateJoinTokenAsync(new JoinTokenCreateRequest { NodeId = "pc-office", Password = Password }, TestCaller);
@@ -548,6 +564,8 @@ public sealed class NodesPageFullTests : IAsyncDisposable
         Assert.NotNull(menu.QuerySelector("[data-testid=nodes-rekey-pc-office]"));
         Assert.NotNull(menu.QuerySelector("[data-testid=nodes-revoke-pc-office]"));
         Assert.Equal("models/new?node=pc-office", menu.QuerySelector("[data-testid=nodes-add-model-pc-office]")!.GetAttribute("href")); // MO-16
+        Assert.Equal("services?node=pc-office", menu.QuerySelector("[data-testid=nodes-services-pc-office]")!.GetAttribute("href")); // changes.md 6.9
+        Assert.Equal("Re-pair…", menu.QuerySelector("[data-testid=nodes-rekey-pc-office]")!.TextContent.Trim()); // one name (6.5)
         Assert.Null(menu.QuerySelector("[data-testid=nodes-approve-pc-office]"));
         Assert.Null(menu.QuerySelector("[data-testid=nodes-reject-pc-office]"));
         // No CertificateRotationService in this master: no rotate item.
