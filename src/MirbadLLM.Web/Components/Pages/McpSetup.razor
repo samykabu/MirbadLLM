@@ -61,7 +61,7 @@
                                 @foreach (var tool in Pager.Slice(Shown, _page, _size, PageSize))
                                 {
                                     <tr class="@(tool.Destructive ? "c-bad" : null)" data-testid="@($"mcp-tool-{tool.Name}")">
-                                        <td><span class="c-name c-mono">@tool.Name</span></td>
+                                        <td><span class="c-name c-mono">@ToolName(tool.Name)</span></td>
                                         <td class="c-small">@tool.Description</td>
                                         <td class="c-mc-args">
                                             @if (tool.Arguments.Count == 0)
@@ -118,7 +118,7 @@
                     </Footer>
                 </Card>
 
-                <Card Title="Key and scope" TestId="mcp-scopes">
+                <Card Title="Key and scope" Scroll="true" TestId="mcp-scopes">
                     <State>
                         @if (_mcpKeys is { Count: > 0 } withMcp)
                         {
@@ -167,7 +167,7 @@
                         </dl>
                     </ChildContent>
                     <Footer>
-                        <span>Any API key works here once it holds an MCP scope; the same key can also hold Inference and Metrics, so one key can serve a client everywhere. Create one on <a href="access/keys">API keys</a>, or add a scope there with Edit scopes. A key is shown once and can be revoked there.</span>
+                        <span>Any API key works here once it holds an MCP scope; the same key can also hold Inference and Metrics. Create one on <a href="access/keys">API keys</a>, or add a scope there with Edit scopes.</span>
                     </Footer>
                 </Card>
             </GridCol>
@@ -224,7 +224,7 @@
                                                     <li>Add this <code>mirbad</code> entry under <code>mcpServers</code>, keeping any servers already there, and replace the placeholder with your key.</li>
                                                     <li>Quit Claude Desktop completely and reopen it, then ask a new chat to list the <code>mirbad</code> nodes.</li>
                                                 </ol>
-                                                <p class="c-small c-muted">This file stores the key as plain text. Keep it out of synced folders and version control. With an <code>http://</code> address the entry also carries <code>"--allow-http"</code> after the URL.</p>
+                                                <p class="c-small c-muted">This file stores the key as plain text. Keep it out of synced folders and version control. With an <code>http://</code> address the entry also carries <code class="c-nowrap">"--allow-http"</code> after the URL.</p>
                                             </div>
                                             @Snippet("claude-desktop", "claude_desktop_config.json", DesktopText())
                                         </div>
@@ -381,6 +381,21 @@
             <div class="c-row"><b class="c-small">@title</b><span class="c-push c-row"><CopyButton Text="@text" AriaLabel="@($"Copy {label ?? title}")" TestId="@($"copy-mcp-{id}")" /></span></div>
             <pre class="c-log c-log--wrap" tabindex="0" aria-label="@(label ?? title)" data-testid="@($"mcp-{id}-snippet")">@Breakable(text)</pre>
         </div>;
+
+    /// <summary>A tool's name with a break opportunity after each underscore, so a long name wraps inside its column.</summary>
+    private static RenderFragment ToolName(string name) => builder =>
+    {
+        int seq = 0;
+        string[] parts = name.Split('_');
+        for (int i = 0; i < parts.Length; i++)
+        {
+            builder.AddContent(seq++, i < parts.Length - 1 ? parts[i] + "_" : parts[i]);
+            if (i < parts.Length - 1)
+            {
+                builder.AddMarkupContent(seq++, "<wbr>");
+            }
+        }
+    };
 
     private static RenderFragment Breakable(string text) => builder =>
     {

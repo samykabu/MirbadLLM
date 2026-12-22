@@ -19,3 +19,7 @@
 
 /* A notice above the models table keeps the card's padding (the table itself is flush). */
 .c-cn ::deep .c-cn-models .c-callout { margin: var(--c-pad) var(--c-pad) 0; }
+
+/* A Copy button's hidden "Copied" status is absolutely placed: keep it inside the box that scrolls, or it would stretch
+   the page to where the row sits inside that box. */
+.c-cn ::deep .c-scroll { position: relative; }

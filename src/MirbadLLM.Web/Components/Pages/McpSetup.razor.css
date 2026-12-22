@@ -14,17 +14,17 @@
 .c-mc ::deep .c-pagehead .c-tabs { align-self: auto; }
 
 /* Column widths of the tools table; the argument list wraps anywhere. On a phone each tool is a block of lines. */
-.c-mc ::deep .c-mc-tools th:nth-child(1) { width: 20%; }
-.c-mc ::deep .c-mc-tools th:nth-child(2) { width: 32%; }
+.c-mc ::deep .c-mc-tools th:nth-child(1) { width: 22%; }
+.c-mc ::deep .c-mc-tools th:nth-child(2) { width: 30%; }
 .c-mc ::deep .c-mc-tools th:nth-child(3) { width: 26%; }
 .c-mc ::deep .c-mc-tools th:nth-child(4) { width: 10%; }
 .c-mc ::deep .c-mc-tools th:nth-child(5) { width: 12%; }
-.c-mc ::deep .c-mc-tools .c-name { overflow-wrap: anywhere; }
+.c-mc ::deep .c-mc-tools .c-name { white-space: normal; }
 .c-mc ::deep .c-mc-args { overflow-wrap: anywhere; }
 @media (max-width: 760px) {
     .c-mc ::deep .c-mc-tools thead { display: none; }
     .c-mc ::deep .c-mc-tools, .c-mc ::deep .c-mc-tools tbody, .c-mc ::deep .c-mc-tools tr, .c-mc ::deep .c-mc-tools td { display: block; width: auto; }
-    .c-mc ::deep .c-mc-tools td { border: 0; padding: 1px 8px; }
+    .c-mc ::deep .c-mc-tools td { border: 0; padding: 1px 8px; height: auto; }
     .c-mc ::deep .c-mc-tools tr { padding: 6px 0; border-bottom: 1px solid var(--ss-border); }
 }
 
@@ -37,3 +37,7 @@
 @media (min-width: 1101px) {
     .c-mc ::deep .c-mc-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; }
 }
+
+/* A Copy button's hidden "Copied" status is absolutely placed: keep it inside the box that scrolls, or it would stretch
+   the page to where the row sits inside that box. */
+.c-mc ::deep .c-scroll { position: relative; }
