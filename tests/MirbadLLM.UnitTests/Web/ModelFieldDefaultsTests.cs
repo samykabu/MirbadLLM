@@ -92,7 +92,7 @@ public sealed class ModelFieldDefaultsTests
             ["field-prefix-caching"] = "Default on.",
             ["field-async-scheduling"] = "Empty: vLLM decides.",
             ["field-mamba-cache-mode"] = "Empty: vLLM decides.",
-            ["field-speculative-method"] = "Empty: vLLM decides from the draft model.",
+            ["field-speculative-method"] = "Empty: vLLM decides.",
             ["field-speculative-num-tokens"] = "Default 1.", // the editor's value for a new model: ModelEditorSaveParityTests.Defaults
             ["field-image"] = "Empty: the node's default image.",
             ["field-idle-stop-minutes"] = IdleNever(),

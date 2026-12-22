@@ -4610,12 +4610,13 @@ else
                         <span class="c-hint"><FieldDefault Runtime="_runtime" Field="field-speculative-num-tokens" /></span>
                         <div class="c-err" id="field-speculative-num-tokens-error"><ValidationMessage For="() => _model.SpeculativeNumTokens" /></div>
                     </div>
-                    <div class="c-field c-wide">
+                    @* The draft model and the other keys share a row (KIT rule 1 at 1366: Add model's Tuning step). *@
+                    <div class="c-field">
                         <FieldHelp Label="Draft model path" For="field-speculative-draft-model" Help="@ModelFieldHelp.SpeculativeDraftModel" />
                         <InputText class="c-input c-mono" id="field-speculative-draft-model" data-testid="field-speculative-draft-model"
                                    @bind-Value="_model.SpeculativeDraftModel" placeholder="/models/…" spellcheck="false" />
                     </div>
-                    <div class="c-field c-wide">
+                    <div class="c-field">
                         <FieldHelp Label="Advanced speculative keys" For="field-speculative-extra" Help="@ModelFieldHelp.SpeculativeExtra" />
                         <InputText class="c-input c-mono" id="field-speculative-extra" data-testid="field-speculative-extra"
                                    @bind-Value="_model.SpeculativeExtraJson" placeholder="{&quot;moe_backend&quot;:&quot;triton&quot;}" spellcheck="false" />
@@ -4749,9 +4750,9 @@ else
                         <InputTextArea class="c-input c-mono" id="field-extra-args" data-testid="field-extra-args" rows="3" @bind-Value="_model.ExtraArgsText" spellcheck="false"
                                        aria-describedby="field-extra-args-hint" />
                         <span class="c-hint" id="field-extra-args-hint">
-                            One per line. A flag that has its own field (speculative and compilation config, concurrent requests, max batched tokens,
-                            KV cache type, prefix caching, async scheduling, mamba cache mode@(_multiNode ? ", and the tensor parallel size when GPUs are ticked" : "")) moves into that field when you save,
-                            so vLLM gets each one once.
+                            One per line. A flag with a field of its own (speculative and compilation config, concurrent requests, max batched tokens,
+                            KV cache type, prefix caching, async scheduling, mamba cache mode@(_multiNode ? ", the tensor parallel size when GPUs are ticked" : "")) moves to it on save,
+                            so vLLM gets it once.
                         </span>
                         @if (ExtraArgsPreview.Lifted.Count > 0)
                         {

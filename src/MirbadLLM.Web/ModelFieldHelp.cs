@@ -615,7 +615,7 @@ public static class ModelFieldDefaults
             ["field-prefix-caching"] = "Default on.",
             ["field-async-scheduling"] = "Empty: vLLM decides.",
             ["field-mamba-cache-mode"] = "Empty: vLLM decides.",
-            ["field-speculative-method"] = "Empty: vLLM decides from the draft model.",
+            ["field-speculative-method"] = "Empty: vLLM decides.",
             ["field-speculative-num-tokens"] = "Default 1.",
             ["field-image"] = "Empty: the node's default image.",
             ["field-idle-stop-minutes"] = Never,
