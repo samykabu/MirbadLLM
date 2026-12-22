@@ -59,7 +59,7 @@ internal static class BunitDispatch
                 cut.InvokeAsync(() => { handler = raise(cut.Find(selector)); }).GetAwaiter().GetResult();
                 if (more && handler.IsFaulted && handler.Exception?.InnerException is UnknownEventHandlerIdException)
                 {
-                    Pause(attempt);
+                    Pause(cut, attempt);
                     continue;
                 }
 
@@ -68,14 +68,24 @@ internal static class BunitDispatch
             catch (UnknownEventHandlerIdException) when (more)
             {
                 // A render retired the id between the DOM snapshot and the dispatch; nothing was delivered.
-                Pause(attempt);
+                Pause(cut, attempt);
             }
         }
     }
 
     // Five back-to-back retries all lost on the Windows CI runner (phase 5, a page fed by a live cluster): retry for up to
     // RetryBudget, with a short, growing pause so the late render lands in the DOM before the next try.
-    private static void Pause(int attempt) => Thread.Sleep(25 * Math.Min(attempt, 8));
+    // When the same retired id persists (seen on the Windows CI runner, the DOM snapshot not refreshed for seconds), every
+    // tenth try re-renders the root with its current parameters, which rebuilds the snapshot.
+    private static void Pause<TComponent>(IRenderedComponent<TComponent> cut, int attempt)
+        where TComponent : IComponent
+    {
+        Thread.Sleep(25 * Math.Min(attempt, 8));
+        if (attempt % 10 == 0)
+        {
+            cut.Render();
+        }
+    }
 
     private static void Wait(Task handler)
     {

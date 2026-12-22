@@ -471,6 +471,8 @@ public sealed class PlacementEditorTests
         cut.WaitForAssertion(() => Assert.Contains("pc-office", cut.Find("[data-testid=placement-node-id]").TextContent, StringComparison.Ordinal), Wait);
 
         cut.ClickAt("[data-testid=move-dialog-close]");
+        // Move stays off until the page has read that the move ended (it can lag the placement on a slow runner).
+        cut.WaitForElement("[data-testid=move-button]", Wait);
         cut.ClickAt("[data-testid=move-button]");
         cut.ChangeAt("[data-testid=move-target]", "dgx");
         cut.ChangeAt("[data-testid=move-token]", saved.Id);
