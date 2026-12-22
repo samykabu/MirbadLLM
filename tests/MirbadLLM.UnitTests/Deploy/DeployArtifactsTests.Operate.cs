@@ -39,8 +39,8 @@ public sealed partial class DeployArtifactsTests
         }
 
         // A master compares builds only when it knows its commit: the preview builds operate's image with it.
-        Assert.Matches(new Regex(@"\[\[ ""\$\{states//,/ \}"" != \*"" operate ""\* \]\] \|\| revision=""\$\(git -C ""\$ROOT"" rev-parse --short=12 HEAD\)"""),
-            File.ReadAllText(RepoFile("tools", "ui-check", "preview.sh")));
+        Assert.Matches(new Regex(@"for state in operate( \w+)*; do\n  \[\[ ""\$\{states//,/ \}"" != \*"" \$state ""\* \]\] \|\| revision=""\$\(git -C ""\$ROOT"" rev-parse --short=12 HEAD\)"""),
+            File.ReadAllText(RepoFile("tools", "ui-check", "preview.sh")).ReplaceLineEndings("\n"));
         Assert.Contains("--build-arg \"SOURCE_REVISION=$revision\"", File.ReadAllText(RepoFile("tools", "ui-check", "preview.sh")), StringComparison.Ordinal);
         Assert.Contains("--build-arg \"SOURCE_REVISION=$revision\"", File.ReadAllText(RepoFile("tools", "ui-check", "preview.ps1")), StringComparison.Ordinal);
 
@@ -71,8 +71,9 @@ public sealed partial class DeployArtifactsTests
         // The update helper: demo-edge claims one through the marker the script creates, and the script answers its order
         // with a failure (nothing is installed); demo-rack has none, so it can only be updated by hand.
         Assert.Equal($"{root}/demo-edge/update-helper", edgeFake.UpdateHelperMarker);
-        Assert.Contains("touch \"$ROOT/demo-edge/update-helper\"", block, StringComparison.Ordinal);
-        Assert.Contains("printf 'operation=%s\\nexit=1\\nlog:\\n", block, StringComparison.Ordinal);
+        Assert.Contains("answer_updates demo-edge", block, StringComparison.Ordinal);
+        Assert.Contains("touch \"$ROOT/$1/update-helper\"", script, StringComparison.Ordinal);
+        Assert.Contains("printf 'operation=%s\\nexit=1\\nlog:\\n", script, StringComparison.Ordinal);
         Assert.Null(rackFake.UpdateHelperMarker);
     }
 

@@ -117,6 +117,13 @@ public static class DevFakeRuntime
             });
         }
 
+        if (fake.DownloadTime is { } downloadTime)
+        {
+            // Before the packages, which TryAdd both: no download or repo listing of this node reaches Hugging Face.
+            services.AddSingleton<IHuggingFaceRepoInspector>(new DevFakeRepoInspector());
+            services.AddSingleton<IHuggingFaceDownloader>(sp => new DevFakeDownloader(downloadTime, agent.ModelsRoot, sp.GetRequiredService<TimeProvider>()));
+        }
+
         if (fake.ProcessRuntimeCapabilities.Count > 0)
         {
             // The native runtimes it claims, and the GGUF route a native node has (the real composition registers both

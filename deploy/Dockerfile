@@ -163,13 +163,15 @@ COPY --from=pdf-tools /overlay/ /
 WORKDIR /app
 COPY --from=build /app .
 COPY --from=agent-bundles /bundles /app/agent-bundles
-COPY deploy/release-notes.json /app/release-notes.json
+# Owned by the demo's user: the states releases and unlisted write made-up notes over it before the master reads it.
+COPY --chown=1654:1654 deploy/release-notes.json /app/release-notes.json
 COPY deploy/demo/ /opt/mirbadllm-demo/
 EXPOSE 8080
 USER app
 # Healthy once the fake fleet is seeded (demo.sh writes the file); deploy/release.sh waits for it before it pushes.
-# The calm fleet takes about 20 s; DEMO_STATES=attention,jobs about 3 min (tools/ui-check/preview.sh waits as long).
-HEALTHCHECK --interval=5s --timeout=3s --start-period=300s --retries=3 CMD ["test", "-f", "/tmp/mirbadllm-demo/ready"]
+# The calm fleet takes about 20 s; DEMO_STATES=attention,jobs about 3 min, with updatefail about 2 min more
+# (tools/ui-check/preview.sh waits as long).
+HEALTHCHECK --interval=5s --timeout=3s --start-period=600s --retries=3 CMD ["test", "-f", "/tmp/mirbadllm-demo/ready"]
 ENTRYPOINT ["bash", "/opt/mirbadllm-demo/demo.sh"]
 
 FROM mcr.microsoft.com/dotnet/aspnet:${DOTNET_TAG}

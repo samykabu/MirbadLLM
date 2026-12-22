@@ -57,6 +57,25 @@
 #              fake-ocr that loads for twelve hours (an open operation), and commands in its history. demo-rack is healthy,
 #              with an agent from another build and no update helper. Seeing another build needs a master that knows its
 #              commit (tools/ui-check/preview.sh builds it so for this state). Not with empty.
+#   backups    what Backups shows after a failed run: three earlier daily backups in the backup directory (written by
+#              this script from backups/fleet.json, in the product's format), then a run that fails because the directory
+#              is read-only, so Last run reads Failed with its cause.
+#   restoring  a restore that keeps running: the newest of those backups is restored at the master's start (the
+#              Development seed, MirbadLLM:DevSeed:Restore), and its model fake-big downloads its checkpoint on demo-pc for
+#              three hours (a fake download: DevFakeRuntime:DownloadTime, nothing is fetched). The master restarts once.
+#              Not with restored or empty.
+#   restored   the same restore, finished: fake-big's fake download takes 20 seconds. Not with restoring or empty.
+#   releases   release notes (made up, release-notes.json) in which this build is listed, with a newer entry not
+#              deployed yet and the older builds the demo's other agents run. Needs a master that knows its commit
+#              (tools/ui-check/preview.sh builds it so). Not with unlisted.
+#   unlisted   the same notes without this build: the running build is in no entry. Not with releases.
+#   access     API keys and saved tokens: three active keys (the traffic below uses the Inference one) and two revoked
+#              ones, made through /api/keys; four saved tokens (the Development seed, fake values), one named by a stopped
+#              model fake-gated (SGLang on demo-dgx). No key or token value is printed. Not with empty.
+#   updatefail two more nodes of another build that claim an update helper: demo-bad's agent update fails without the
+#              agent restarting, and demo-dark's agent goes quiet once its update arrives (the script stops it). The
+#              master's automatic agent updates send them, after its last start (about two minutes); the script turns the
+#              setting on and off again. Needs a master that knows its commit. Not with empty or password.
 #
 # Model Almanac is never called. In every state the master's portal origin is the fake portal this script starts on the
 # container's loopback (deploy/demo/portal.pl, http://127.0.0.1:9900), which answers the publisher's calls from files.
@@ -81,16 +100,21 @@ STATES="${STATES//,/ }"
 has() { [[ "$STATES" == *" $1 "* ]]; }
 for state in $STATES; do
   case "$state" in
-    attention | takeover | empty | password | recovery | jobs | running | library | unpaired | noportal | runtimes | operate) ;;
-    *) echo "DEMO_STATES: '$state' is not a state. The states are attention, takeover, empty, password, recovery, jobs, running, library, unpaired, noportal, runtimes and operate." >&2; exit 1 ;;
+    attention | takeover | empty | password | recovery | jobs | running | library | unpaired | noportal | runtimes | operate | \
+      backups | restoring | restored | releases | unlisted | access | updatefail) ;;
+    *) echo "DEMO_STATES: '$state' is not a state. The states are attention, takeover, empty, password, recovery, jobs, running, library, unpaired, noportal, runtimes, operate, backups, restoring, restored, releases, unlisted, access and updatefail." >&2; exit 1 ;;
   esac
 done
 if has empty; then
-  for other in attention jobs running library runtimes operate; do
+  for other in attention jobs running library runtimes operate restoring restored access updatefail; do
     if has "$other"; then echo "DEMO_STATES: 'empty' and '$other' do not go together." >&2; exit 1; fi
   done
   MODELS=""
 fi
+# One restore runs at a time, and one set of release notes is read.
+for pair in restoring:restored releases:unlisted updatefail:password; do
+  if has "${pair%%:*}" && has "${pair##*:}"; then echo "DEMO_STATES: '${pair%%:*}' and '${pair##*:}' do not go together." >&2; exit 1; fi
+done
 # The nodes that join besides demo-pc. With any of them the script approves nodes itself (POST /api/nodes/{id}/approve,
 # the Nodes page's call), because the join helper's own approval would also approve the node that must stay pending.
 JOINERS=()
@@ -98,6 +122,7 @@ if has attention; then JOINERS+=(demo-lab demo-old demo-new); fi
 if has takeover; then JOINERS+=(demo-away); fi
 if has runtimes; then JOINERS+=(demo-mac); fi
 if has operate; then JOINERS+=(demo-edge demo-rack); fi
+if has updatefail; then JOINERS+=(demo-bad demo-dark); fi
 password=""
 if has password; then password=yes; fi
 # The publisher's portal (AlmanacPublisher): the fake one below, never Model Almanac. Its origin must be https or http on
@@ -119,11 +144,14 @@ fail() {
 
 # http <method> <path> [json]: the response (headers and body) on stdout; fails unless the status is 2xx.
 # Plain bash on /dev/tcp, because the image has no curl. HTTP/1.0, so the master closes the connection after the answer.
+# Once access made an Inference key, /v1 needs it: the key goes in that header, never into a log.
+V1_KEY=""
 http() {
-  local body="${3:-}" status=""
+  local body="${3:-}" status="" auth=""
+  [[ -z "$V1_KEY" || "$2" != /v1/* ]] || auth="Authorization: Bearer $V1_KEY"$'\r\n'
   {
-    printf '%s %s HTTP/1.0\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\nContent-Length: %d\r\n\r\n%s' \
-      "$1" "$2" "${#body}" "$body" >&3 || return 1
+    printf '%s %s HTTP/1.0\r\nHost: 127.0.0.1\r\n%sContent-Type: application/json\r\nContent-Length: %d\r\n\r\n%s' \
+      "$1" "$2" "$auth" "${#body}" "$body" >&3 || return 1
     IFS= read -r status <&3 || return 1
     cat <&3
   } 3<>"/dev/tcp/127.0.0.1/$PORT"
@@ -144,6 +172,22 @@ json_field() { sed -n "s/.*\"$1\": *\"\([^\"]*\)\".*/\1/p" "$2" | head -n 1 | se
 start() { # <name> <command...>: in the background, its output in logs/<name>.log
   local name="$1"; shift
   "$@" >"$ROOT/logs/$name.log" 2>&1 &
+}
+
+# answer_updates <node>: the update helper's part of a pushed update, without installing anything. The agent claims a helper
+# while its marker exists (DevFakeRuntime:UpdateHelperMarker), and this loop answers the order the agent leaves in its spool
+# with a failure, as a helper reports an installer that failed (docs/multinode/agent-updates.md U7). The agent does not
+# restart.
+answer_updates() {
+  touch "$ROOT/$1/update-helper"
+  ( set +e
+    spool="$ROOT/$1/state/update"
+    while sleep 2; do
+      [[ -f "$spool/order.sig" ]] && op="$(cat "$spool/operation" 2>/dev/null)" && [[ -n "$op" ]] || continue
+      ! grep -qx "operation=$op" "$spool/result" 2>/dev/null || continue
+      printf 'operation=%s\nexit=1\nlog:\n%s\n' "$op" "The demo has no update helper: nothing was installed." >"$spool/result.part" &&
+        mv -f "$spool/result.part" "$spool/result"
+    done ) &
 }
 
 # The agent of this architecture, from the bundle the master serves to Linux nodes (self-contained, one file).
@@ -226,9 +270,45 @@ if has recovery; then
   fail "the master exited"
 fi
 
+# The image's commit (the bundle's BUILD-INFO; the master was built with the same SOURCE_REVISION), or "unknown".
+revision="$(tar -xzf "/app/agent-bundles/$rid.tar.gz" -O --wildcards '*/BUILD-INFO' 2>/dev/null | sed -n 's/^revision=//p' | head -n 1)"
+
+# backups, restoring, restored: three earlier daily backups of the fleet, written as a scheduled run names them
+# (mirbadllm-backup-<host>-<UTC stamp>.json; the page reads the date from the name). The content is backups/fleet.json, a
+# backup in the product's format with no secrets; only its createdAt differs between the copies. The newest is the one the
+# restore states restore. backups then makes the directory read-only, so the run below fails with the product's cause.
+restore=""
+if has backups || has restoring || has restored; then
+  mkdir -p "$ROOT/backups"
+  for days in 3 2 1; do
+    stamp="$(date -u -d "$days days ago" +%Y%m%d)-030000"
+    restore="mirbadllm-backup-demo-$stamp.json"
+    sed "s/\"createdAt\": \"[^\"]*\"/\"createdAt\": \"$(date -u -d "$days days ago" +%Y-%m-%d)T03:00:00+00:00\"/" "$HERE/backups/fleet.json" >"$ROOT/backups/$restore"
+  done
+  ! has backups || chmod a-w "$ROOT/backups"
+fi
+
+# releases and unlisted: the release notes the master reads at its start (ReleaseNotes, /app/release-notes.json, which the
+# demo image lets this user write). releases lists this build; unlisted drops its line.
+if has releases || has unlisted; then
+  if has releases; then sed "s/\"RUNNING\"/\"$revision\"/" "$HERE/release-notes.json"; else sed '/"RUNNING"/d' "$HERE/release-notes.json"; fi \
+    >/app/release-notes.json || fail "the release notes could not be written"
+  [[ "$revision" != unknown && -n "$revision" ]] || ! has releases ||
+    echo "    This image does not know its commit: no release is marked Running. Build it with SOURCE_REVISION, as tools/ui-check/preview.sh does for releases."
+fi
+
 step "Starting the master"
 settings=()
 for i in "${!JOINERS[@]}"; do settings+=("MirbadLLM__DevJoinTokens__Nodes__$(( i + 1 ))=${JOINERS[$i]}"); done
+# The Development seed (MirbadLLM:DevSeed, refused outside Development) does at the master's start what only a page's button
+# does: backups runs one backup (into the read-only directory, so it fails), access saves four tokens (made-up values; the
+# names huggingface, ngc and github are those the models of access and runtimes name). The restore is given to the last
+# start only (below), once the nodes are up.
+if has backups; then settings+=(MirbadLLM__DevSeed__BackUp=true); fi
+if has access; then
+  settings+=(MirbadLLM__DevSeed__Tokens__huggingface=demo-hf-token-not-a-secret-q7Zp MirbadLLM__DevSeed__Tokens__ngc=demo-ngc-key-not-a-secret-W3n8
+    MirbadLLM__DevSeed__Tokens__github=demo-ghcr-token-not-a-secret-L5vd MirbadLLM__DevSeed__Tokens__old-hf=demo-old-token-not-a-secret-a1Bc)
+fi
 # Every node enrolls once on the enroll listener, all from 127.0.0.1 and within a minute when no jobs or library runs sit
 # between them: demo-dgx, demo-pc and the joiners. The product allows 5 attempts per address a minute; with more nodes
 # (attention and runtimes: 6) this master allows one per node, so the last join is not refused "Too many enroll attempts".
@@ -246,6 +326,11 @@ if has runtimes; then
   pc_settings=(MIRBADLLM_AGENT_DevFakeRuntime__ProcessRuntimes__llamacpp__0=b7120
     MIRBADLLM_AGENT_DevFakeRuntime__ProcessRuntimes__llamacpp__1=b7050)
 fi
+
+# restoring and restored: downloads on demo-pc are fake (DevFakeRuntime:DownloadTime): nothing is fetched, and fake-big's
+# checkpoint takes three hours (restoring) or 20 seconds (restored).
+if has restoring; then pc_settings+=(MIRBADLLM_AGENT_DevFakeRuntime__DownloadTime=03:00:00); fi
+if has restored; then pc_settings+=(MIRBADLLM_AGENT_DevFakeRuntime__DownloadTime=00:00:20); fi
 
 step "Starting node demo-dgx (128 GiB unified memory)"
 start agent-demo-dgx env "${dgx_settings[@]}" "$AGENT" --config "$HERE/agent.demo-dgx.json"
@@ -733,19 +818,9 @@ if has operate; then
   # otherwise report hostd missing.
   start hostd-demo-edge perl "$HERE/hostd.pl" "$ROOT/demo-edge/hostd.sock"
   wait_until 10 "the fake hostd of demo-edge" test -S "$ROOT/demo-edge/hostd.sock"
-  # The update helper's part of a pushed update, without installing anything: the agent claims a helper while this file
-  # exists (DevFakeRuntime:UpdateHelperMarker), and this loop answers the order the agent leaves in its spool with a
-  # failure, as a helper reports an installer that failed (docs/multinode/agent-updates.md U7). Sending an update needs a
-  # signed-in session, so with "password" (an automatic update, once turned on, needs none).
-  touch "$ROOT/demo-edge/update-helper"
-  ( set +e
-    spool="$ROOT/demo-edge/state/update"
-    while sleep 2; do
-      [[ -f "$spool/order.sig" ]] && op="$(cat "$spool/operation" 2>/dev/null)" && [[ -n "$op" ]] || continue
-      ! grep -qx "operation=$op" "$spool/result" 2>/dev/null || continue
-      printf 'operation=%s\nexit=1\nlog:\nThe demo has no update helper: nothing was installed.\n' "$op" >"$spool/result.part" &&
-        mv -f "$spool/result.part" "$spool/result"
-    done ) &
+  # demo-edge's update helper answers an update with a failure (answer_updates). Sending an update needs a signed-in
+  # session, so with "password" (an automatic update, once turned on, needs none).
+  answer_updates demo-edge
   join demo-edge 9450
   http POST /api/nodes/demo-edge/approve >/dev/null
   start agent-demo-edge "$AGENT" --config "$HERE/agent.demo-edge.json"
@@ -772,18 +847,66 @@ if has operate; then
   wait_until 30 "fake-ocr to be Starting" model_is fake-ocr Starting
 fi
 
-version="$(http GET /api/releases | sed -n 's/.*"controller":"\([^"]*\)".*/\1/p' | head -n 1)"
-# operate: a master that does not know its commit (an image built without SOURCE_REVISION) compares no builds.
-[[ "${version:-}" == *+[0-9a-f]* ]] || ! has operate ||
-  echo "    This image does not know its commit (${version:-no version}): no agent shows as from another build. Build it with SOURCE_REVISION, as tools/ui-check/preview.sh does for operate."
+if has updatefail; then
+  step "Adding two nodes whose agent update will not finish (DEMO_STATES=updatefail)"
+  # Both claim an update helper (their marker files) and run another build (agent.demo-bad.json, agent.demo-dark.json), so
+  # the master can update them from here. demo-bad's helper answers with a failure (answer_updates); demo-dark has no answer:
+  # its agent is stopped once the update arrives (below, after the master's last start, which would otherwise close both).
+  for node in demo-bad demo-dark; do mkdir -p "$ROOT/$node/models" "$ROOT/$node/cache" "$ROOT/$node/state"; done
+  answer_updates demo-bad
+  touch "$ROOT/demo-dark/update-helper"
+  join demo-bad 9452
+  http POST /api/nodes/demo-bad/approve >/dev/null
+  start agent-demo-bad "$AGENT" --config "$HERE/agent.demo-bad.json"
+  join demo-dark 9453
+  http POST /api/nodes/demo-dark/approve >/dev/null
+  start agent-demo-dark "$AGENT" --config "$HERE/agent.demo-dark.json"
+  dark=$!
+fi
 
-if has attention || has password; then
-  step "Restarting the master${password:+ with the admin password \"demo\"}"
+if has access; then
+  step "Adding API keys and a model that names a saved token (DEMO_STATES=access)"
+  # Through the API Keys page's calls. The response carries the new key once; only the Inference key is kept, in a variable,
+  # for the traffic below (from now on /v1 needs a key). Nothing here prints a key.
+  new_key() { # <name> <scope>: the new key's id; its value is left in $created
+    local reply
+    reply="$(http POST /api/keys "{\"name\":\"$1\",\"scope\":\"$2\"}")" || fail "the API key '$1' could not be made"
+    created="$(sed -n 's/.*"fullKey":"\([^"]*\)".*/\1/p' <<<"$reply")"
+    sed -n 's/.*"record":{"id":"\([^"]*\)".*/\1/p' <<<"$reply"
+  }
+  new_key "Open WebUI" Inference >/dev/null
+  V1_KEY="$created"
+  new_key Grafana Metrics >/dev/null
+  new_key "Claude Code" McpOperator >/dev/null
+  http POST "/api/keys/$(new_key "Old laptop" Inference)/revoke" >/dev/null
+  http POST "/api/keys/$(new_key "CI script" McpRead)/revoke" >/dev/null
+  created=""
+  # A stopped SGLang model on demo-dgx whose HF_TOKEN is the saved token "huggingface" (the Tokens page's "used by").
+  wait_until 120 "demo-dgx to accept fake-gated" http POST /api/models "$(cat "$HERE/fake-gated.json")"
+fi
+
+version="$(http GET /api/releases | sed -n 's/.*"controller":"\([^"]*\)".*/\1/p' | head -n 1)"
+# operate and updatefail: a master that does not know its commit (an image built without SOURCE_REVISION) compares no builds.
+[[ "${version:-}" == *+[0-9a-f]* ]] || ! { has operate || has updatefail; } ||
+  echo "    This image does not know its commit (${version:-no version}): no agent shows as from another build. Build it with SOURCE_REVISION, as tools/ui-check/preview.sh does for operate and updatefail."
+
+# The restore states restart the master too: the seed starts a restore when the master starts, and the nodes are up now.
+has restoring || has restored || restore=""
+if has attention || has password || has restoring || has restored; then
+  step "Restarting the master${password:+ with the admin password \"demo\"}${restore:+ (it restores $restore)}"
   kill "$MASTER"
   wait "$MASTER" 2>/dev/null || true
-  start_master "${settings[@]}" ${JOINERS[0]:+MirbadLLM__DevJoinTokens__AutoApprove=false} ${password:+MirbadLLM__AdminPassword=demo}
+  start_master "${settings[@]}" ${JOINERS[0]:+MirbadLLM__DevJoinTokens__AutoApprove=false} ${password:+MirbadLLM__AdminPassword=demo} \
+    ${restore:+MirbadLLM__DevSeed__Restore=$restore}
   wait_until 90 "the fake models in /v1/models" served
   ! has attention || wait_until 60 "the master to mark the job" grep -q '"Recovery required"' "$ROOT/master/scenario-jobs/${job//-/}.json"
+fi
+
+# restoring and restored: wait for the restore the seed started (GET /api/backup/status; with password the API needs a session).
+restore_is() { [[ "$(http GET /api/backup/status)" == *"$1"* ]]; }
+if [[ -n "$restore" && -z "$password" ]]; then
+  if has restoring; then wait_until 240 "the restore to download fake-big" restore_is '"state":"Downloading"'; fi
+  if has restored; then wait_until 240 "the restore to finish" restore_is '"finishedAt":"'; fi
 fi
 
 # Generated traffic: two callers per model, each asking for a streamed reply of random length, then pausing.
@@ -804,6 +927,20 @@ if has running; then
   ( while :; do http POST /api/models/fake-coder/tune '{"search":"Full"}' >/dev/null 2>&1 || true; sleep 5; done ) &
   tuning() { [[ "$(http GET /api/tuning)" == *'"current":{'* ]]; }
   wait_until 120 "the tuning run to start" tuning
+fi
+
+if has updatefail; then
+  step "Sending demo-bad and demo-dark an agent update (DEMO_STATES=updatefail)"
+  # The Nodes page's Auto-update switch (no sign-in): every minute the master updates the first node of another build that
+  # can be updated, one at a time, demo-bad first (node ids in order). demo-bad's helper fails the update; demo-dark's agent
+  # is stopped once the update is in its spool, so it never reports. Then the switch goes off again, before the master
+  # reaches demo-edge (operate). Neither update ends on the master today: its record waits for the agent.
+  http PUT /api/agent-updates/settings '{"automatic":true}' >/dev/null || fail "automatic agent updates could not be turned on"
+  wait_until 180 "demo-bad's update to fail" grep -q '^exit=1$' "$ROOT/demo-bad/state/update/result"
+  wait_until 180 "demo-dark's update to arrive" test -f "$ROOT/demo-dark/state/update/order.sig"
+  kill "$dark"
+  wait "$dark" 2>/dev/null || true
+  http PUT /api/agent-updates/settings '{"automatic":false}' >/dev/null || fail "automatic agent updates could not be turned off"
 fi
 
 touch "$ROOT/ready"
