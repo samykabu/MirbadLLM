@@ -41,14 +41,20 @@
 
             case NodeAction.Reject:
                 <p>
-                    Reject <strong>@row.Name</strong>? Its enrollment request@(row.Record?.PendingCertSpkiSha256 is null ? "" : " and pending key") are deleted and its
+                    @if (!C)
+                    {
+                        <text>Reject <strong>@row.Name</strong>? </text>
+                    }Its enrollment request@(row.Record?.PendingCertSpkiSha256 is null ? "" : " and pending key") are deleted and its
                     unused join tokens stop working. The agent stays installed but cannot connect until you give it a new join token.
                 </p>
                 break;
 
             case NodeAction.Drain:
                 <p>
-                    Drain <strong>@row.Name</strong>? No new model starts or placements go to this node.
+                    @if (!C)
+                    {
+                        <text>Drain <strong>@row.Name</strong>? </text>
+                    }No new model starts or placements go to this node.
                     @RunningText(row) keep serving until you stop or move them.
                 </p>
                 @if (C)
@@ -70,19 +76,29 @@
                 break;
 
             case NodeAction.Undrain:
-                <p>Undrain <strong>@row.Name</strong>? Models can be started on and placed on this node again.@(C ? " Nothing starts by itself." : "")</p>
+                @if (C)
+                {
+                    <p>Models can be started on and placed on @row.Name again. Nothing starts by itself.</p>
+                }
+                else
+                {
+                    <p>Undrain <strong>@row.Name</strong>? Models can be started on and placed on this node again.</p>
+                }
                 break;
 
             case NodeAction.RotateCertificate:
                 <p>
-                    Rotate the agent certificate of <strong>@row.Name</strong>? The agent makes a new key, this master signs a new certificate for it,
+                    @if (!C)
+                    {
+                        <text>Rotate the agent certificate of <strong>@row.Name</strong>? </text>
+                    }The agent makes a new key, this master signs a new certificate for it,
                     and both switch to it. Models keep serving; it takes a few seconds.
                 </p>
                 @if (C)
                 {
                     <dl class="c-kv" data-testid="node-rotate-facts">
                         <dt>Current certificate</dt>
-                        <dd class="c-num">expires @Nodes.CertExpiryText(row.CertNotAfter, _now)</dd>
+                        <dd>expires <span class="c-num">@Nodes.CertExpiryText(row.CertNotAfter, _now)</span></dd>
                         @if (row.Record is { } certRecord && CertificateRotationService.RenewalDue(certRecord) is { } due)
                         {
                             <dt>Renewal</dt>
@@ -151,7 +167,7 @@
                     {
                         <div class="c-fields" style="--n:2">
                             @LifetimeField("node-rekey-ttl")
-                            <div class="c-field"><span class="c-lbl">Current certificate</span><span class="c-num">expires @Nodes.CertExpiryText(row.CertNotAfter, _now)</span></div>
+                            <div class="c-field"><span class="c-lbl">Current certificate</span><span>expires <span class="c-num">@Nodes.CertExpiryText(row.CertNotAfter, _now)</span></span></div>
                         </div>
                         <p class="c-muted c-small">The command and the token appear once the token exists@(NodeOs(row) is { } os ? $"; it opens on the node's own system, {OsName(os)}" : "").</p>
                     }
@@ -166,7 +182,10 @@
             case NodeAction.Revoke:
                 var placed = NodeActionRules.PlacedIds(row.Id, Models);
                 <p data-testid="node-revoke-consequence">
-                    Revoke node <strong>@row.Id</strong>?
+                    @if (!C)
+                    {
+                        <text>Revoke node <strong>@row.Id</strong>?</text>
+                    }
                     @if (placed.Count == 0)
                     {
                         <span>No models are placed there.</span>

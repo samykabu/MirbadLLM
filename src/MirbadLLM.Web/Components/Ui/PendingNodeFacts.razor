@@ -18,7 +18,15 @@
     <dt>Agent version</dt>
     <dd><span class="num">@(Capabilities?.AgentVersion ?? UiFormat.Missing)</span></dd>
     <dt>Enrolled</dt>
-    <dd><span class="num" data-testid="@($"{TestId}-at")">@(Record.EnrolledAt is { } at ? UiFormat.IsoUtc(at) : UiFormat.Missing)</span></dd>
+    @if (C && Record.EnrolledAt is { } enrolledAt)
+    {
+        @* One date format in option C (phase 5, UiFormat.ShortDate), the full time in the tooltip. *@
+        <dd><span class="c-num" title="@UiFormat.RunTime(enrolledAt)" data-testid="@($"{TestId}-at")">@UiFormat.ShortDate(enrolledAt)</span></dd>
+    }
+    else
+    {
+        <dd><span class="num" data-testid="@($"{TestId}-at")">@(Record.EnrolledAt is { } at ? UiFormat.IsoUtc(at) : UiFormat.Missing)</span></dd>
+    }
     <dt>Key fingerprint</dt>
     <dd><code class="@(C ? "c-mono c-small pending-fingerprint" : "num pending-fingerprint")" data-testid="@($"{TestId}-fingerprint")">@Fingerprint(Record.PendingCertSpkiSha256)</code></dd>
 </dl>

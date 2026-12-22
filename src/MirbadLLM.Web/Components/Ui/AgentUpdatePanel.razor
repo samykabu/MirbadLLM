@@ -105,7 +105,7 @@
                 else if (byHand)
                 {
                     <div class="c-stack" data-testid="agent-update-manual" data-open="true">
-                        <span class="c-small">Update by hand in @plan.Shell, from any folder. The bundle's own installer upgrades the agent, keeps its identity and settings,
+                        <span class="c-small">Update by hand in @InShell(plan.Shell), from any folder. The bundle's own installer upgrades the agent, keeps its identity and settings,
                             and rolls back if the new agent does not come up. SHA-256 <span class="c-mono">@plan.Sha256</span>.</span>
                         <div class="c-codebox"><pre class="c-log agent-update-cmd" data-testid="agent-update-commands">@plan.Commands</pre>@CopyButton(plan.Commands)</div>
                         <div class="c-btns"><ActionButton Small="true" Icon="download" DisabledReason="Cannot be updated from here" TestId="agent-update-start-off">Update agent…</ActionButton></div>
@@ -115,7 +115,7 @@
                 {
                     <details class="agent-update-details" data-testid="agent-update-manual">
                         <summary class="c-small">Update by hand</summary>
-                        <span class="c-small">In @plan.Shell, from any folder. The bundle's own installer upgrades the agent, keeps its identity and settings,
+                        <span class="c-small">@plan.Shell, from any folder. The bundle's own installer upgrades the agent, keeps its identity and settings,
                             and rolls back if the new agent does not come up. SHA-256 <span class="c-mono">@plan.Sha256</span>.</span>
                         <div class="c-codebox"><pre class="c-log agent-update-cmd" data-testid="agent-update-commands">@plan.Commands</pre>@CopyButton(plan.Commands)</div>
                     </details>
@@ -356,6 +356,9 @@
         $"{Row.Name} still runs agent {ProductVersion.Display(Row.AgentVersion)}. " + (string.IsNullOrWhiteSpace(latest.Error)
             ? "The agent has not reported the target build. Check the node's operations before retrying."
             : $"The agent reported: {latest.Error.Trim().TrimEnd('.')}. Check the node's operations before retrying.");
+
+    /// <summary>"A shell on the node" reads "a shell on the node" inside a sentence; "Windows PowerShell …" stays.</summary>
+    private static string InShell(string shell) => shell.StartsWith("A ", StringComparison.Ordinal) ? "a " + shell[2..] : shell;
 
     private void Ask()
     {

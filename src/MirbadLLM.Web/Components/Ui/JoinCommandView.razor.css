@@ -51,3 +51,10 @@
     min-width: 0;
     overflow-wrap: anywhere;
 }
+
+/* Option C: the system and token choices keep their own width inside the column. */
+.join-command ::deep .c-seg {
+    align-self: flex-start;
+    flex-wrap: wrap;
+    max-width: 100%;
+}
