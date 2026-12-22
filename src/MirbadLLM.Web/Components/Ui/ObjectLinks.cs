@@ -15,6 +15,11 @@ public static class ObjectLinks
     /// <summary>The Restore tab of Backup &amp; restore, where a running restore shows.</summary>
     public const string Restore = "backup?tab=restore";
 
+    /// <summary>
+    /// The Add node page. Not under <c>nodes/</c>: any id matching the node id pattern ("add", "new") is a node's page.
+    /// </summary>
+    public const string AddNode = "add-node";
+
     /// <summary>A model: its Overview. This is where a model's name leads from every page.</summary>
     public static string Model(string id) => $"models/{Escape(id)}/overview";
 
@@ -42,11 +47,17 @@ public static class ObjectLinks
     /// <summary>A node.</summary>
     public static string Node(string id) => $"nodes/{Escape(id)}";
 
+    /// <summary>A tab of a node's page (<c>?tab=</c>: overview, gpus, services, operations, settings).</summary>
+    public static string NodeTab(string id, string tab) => $"{Node(id)}?tab={Escape(tab)}";
+
     /// <summary>Add model with the node already chosen (changes.md new 14, review MO-16): the wizard reads <c>?node=</c>.</summary>
     public static string AddModelOn(string nodeId) => $"models/new?node={Escape(nodeId)}";
 
     /// <summary>The Services page opened on a node (it reads <c>?node=</c>): where other GPU work on that node is stopped.</summary>
     public static string NodeServices(string nodeId) => $"services?node={Escape(nodeId)}";
+
+    /// <summary>The Services page on a node's Discovered list, where a service is added to Managed (a node's tab links here).</summary>
+    public static string NodeDiscovered(string nodeId) => $"{NodeServices(nodeId)}&tab=discovered";
 
     /// <summary>A job: its Evidence Board. <paramref name="key"/> is the job's key there (the job id in "N" format).</summary>
     public static string Job(string key) => $"jobs?job={Escape(key)}";

@@ -118,8 +118,9 @@ public sealed class ModelEditorApplyTests : IDisposable
         using var ctx = MakeContext(registry, runtime);
         var cut = ctx.Render<ModelEditor>(p => p.Add(x => x.Id, "qwen"));
 
-        // The editor says which runtimes swapping suits before anyone turns it on.
-        Assert.Contains("vLLM, SGLang and NIM take 2–5 minutes to start", cut.Find("[data-testid=on-demand-runtime-hint]").TextContent, StringComparison.Ordinal);
+        // The editor says what starting on request means for this model's runtime before anyone turns it on (phase 6: the
+        // sentence of its own runtime only).
+        Assert.Contains("vLLM takes 2–5 minutes to start, so a client waiting for it may time out first.", cut.Find("[data-testid=on-demand-runtime-hint]").TextContent, StringComparison.Ordinal);
         cut.Find("[data-testid=field-start-on-request]").Click();
         cut.Find("[data-testid=field-idle-stop-minutes]").Change("15");
         cut.Find("[data-testid=field-stop-to-make-room]").Click();

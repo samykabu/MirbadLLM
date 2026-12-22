@@ -70,32 +70,32 @@ public sealed class NodesWindowsTests : IAsyncDisposable
     // ================================================================ Nodes list: OS badge
 
     [Fact]
-    public void List_LinuxOnlyFleet_HasOsBadgesOnTheCards()
+    public void List_LinuxOnlyFleet_SaysEachNodesSystemOnItsRow()
     {
         var cache = FakeCache.With(Dgx(), Live("pc-linux", LinuxPcCaps()));
         Register(cache, new NoRecords());
 
         var cut = _ctx.Render<Nodes>();
 
-        Assert.Equal(2, cut.FindAll("[data-testid^=nodes-os-badge-]").Count);
-        // OS · arch is a node fact: it lives on the node's page (Settings), not in a list column.
+        // Option C: the system is a line of the node cell ("system · agent · runtimes"), not a column of its own.
+        Assert.Equal(2, cut.FindAll("[data-testid^=nodes-system-]").Count);
         Assert.Empty(cut.FindAll("[data-testid=nodes-os-dgx]"));
     }
 
     [Fact]
-    public void List_MixedFleet_BadgesEveryNodeWithItsOs_PairedWithText()
+    public void List_MixedFleet_NamesEveryNodesSystem_InWords()
     {
         var cache = FakeCache.With(Dgx(), Live(Win, WindowsCaps()));
         Register(cache, new NoRecords());
 
         var cut = _ctx.Render<Nodes>();
 
-        Assert.Equal("Linux", Text(cut, "nodes-os-badge-dgx"));
-        Assert.Equal("Windows", Text(cut, $"nodes-os-badge-{Win}"));
-        Assert.Equal("windows", cut.Find($"[data-testid=nodes-os-badge-{Win}]").GetAttribute("data-os"));
-        // A label, not a state: the neutral tag chip, inside the node's identity cell.
-        Assert.Contains("tag-chip", cut.Find($"[data-testid=nodes-os-badge-{Win}]").ClassList);
-        Assert.NotNull(cut.Find($"[data-testid=nodes-row-{Win}] .col-primary [data-testid=nodes-os-badge-{Win}]"));
+        Assert.Equal("linux", cut.Find("[data-testid=nodes-system-dgx]").GetAttribute("data-os"));
+        Assert.Equal("windows", cut.Find($"[data-testid=nodes-system-{Win}]").GetAttribute("data-os"));
+        // Words, not a colour or an icon alone: the OS description and the architecture, inside the node's identity cell.
+        Assert.StartsWith("Windows", Text(cut, $"nodes-system-{Win}"), StringComparison.Ordinal);
+        Assert.Contains(" · ", Text(cut, $"nodes-system-{Win}"), StringComparison.Ordinal);
+        Assert.NotNull(cut.Find($"[data-testid=nodes-row-{Win}] .c-op-node [data-testid=nodes-system-{Win}]"));
     }
 
     [Fact]
@@ -173,7 +173,7 @@ public sealed class NodesWindowsTests : IAsyncDisposable
         Assert.Equal(prompt, Text(cut, "rk-windows-prompt"));
         Assert.Contains("rekey -NodeId 'win-1' -NodeUid 'win-1-uid'", prompt, StringComparison.Ordinal);
         Assert.Contains("re-pairs it", Text(cut, "rk-windows-prompt-note"), StringComparison.Ordinal);
-        Assert.Equal("Rekey token", cut.Find("[data-testid=rk-windows-token]").ParentElement!.ParentElement!.QuerySelector(".field-label")!.TextContent);
+        Assert.Equal("Re-pair token", cut.Find("[data-testid=rk-windows-token]").ParentElement!.ParentElement!.QuerySelector(".field-label")!.TextContent);
         cut.ChangeAt("[data-testid=rk-windows-mode-inline]", true);
         Assert.Equal(response.Commands.Windows, Text(cut, "rk-windows"));
     }
@@ -228,7 +228,7 @@ public sealed class NodesWindowsTests : IAsyncDisposable
         Assert.EndsWith("-PromptToken; if ($LASTEXITCODE -ne 0) { throw \"install-agent.ps1 rekey failed (exit $LASTEXITCODE)\" } } finally { Remove-Item -Recurse -Force $d -ErrorAction SilentlyContinue; Remove-Item Env:MIRBADLLM_JOIN_TOKEN -ErrorAction SilentlyContinue } }", prompt, StringComparison.Ordinal);
         Assert.DoesNotContain(token, prompt, StringComparison.Ordinal);
         Assert.Contains("take", Text(cut, "node-rekey-windows-note"), StringComparison.Ordinal);
-        cut.ChangeAt("[data-testid=node-rekey-command-windows-mode-inline]", true);
+        cut.ClickAt("[data-testid=node-rekey-command-windows-mode-inline]");
         Assert.StartsWith($"$env:MIRBADLLM_JOIN_TOKEN='{token}'; ", Text(cut, "node-rekey-command-windows"), StringComparison.Ordinal);
         cut.ClickAt("[data-testid=node-rekey-cancel]");
 
@@ -246,9 +246,7 @@ public sealed class NodesWindowsTests : IAsyncDisposable
     {
         SetupAdmin();
         WindowsBundleFixtures.Write(BundleDir);
-        var cut = RenderList();
-
-        cut.ClickAt("[data-testid=nodes-add]");
+        var cut = _ctx.Render<AddNode>();
         cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[data-testid=add-node-id-checking]")), Wait);
         InputAt(cut, "[data-testid=add-node-id]", Win);
         cut.ClickAt("[data-testid=add-node-confirm]");
@@ -277,12 +275,10 @@ public sealed class NodesWindowsTests : IAsyncDisposable
 
         var cut = RenderDetail("dgx");
 
-        // Every node's header names its OS and runtimes now; the DGX's agent is still never asked for its own status.
-        Assert.Equal("Linux", Text(cut, "node-os-badge"));
-        Assert.Equal("vLLM", Text(cut, "node-runtime-chip-vllm"));
-        Assert.Empty(cut.FindAll("[data-testid=node-reason-help]"));
-        cut.ClickAt("[data-testid=node-tabs-tab-settings]");
-        cut.ClickAt("[data-testid=node-settings-tabs-tab-hardware]");
+        // Every node's hardware card names its system and runtimes; the DGX's agent is still never asked for its own status.
+        Assert.Empty(cut.FindAll("[data-testid^=node-reason-help]"));
+        cut.ClickAt("[data-testid=node-tabs-tab-gpus]");
+        Assert.Contains("Ubuntu", Text(cut, "node-os"), StringComparison.Ordinal);
         Assert.Empty(cut.FindAll("[data-testid^=node-runtime-versions-]"));
         Assert.Empty(cut.FindAll("[data-testid=node-clock]"));
         Assert.Equal("vLLM (container)", Text(cut, "node-runtimes"));
@@ -310,8 +306,13 @@ public sealed class NodesWindowsTests : IAsyncDisposable
 
         var cut = RenderDetail("node");
         cut.WaitForAssertion(() => Assert.Contains(instruction, Text(cut, "node-disk-recovery"), StringComparison.Ordinal));
-        Assert.Contains("Why this node is Degraded", Text(cut, "node-health-summary"), StringComparison.Ordinal);
-        Assert.Equal(2, cut.FindAll("[data-testid=node-reasons] li").Count);
+        Assert.Equal("Why node is Degraded", cut.Find("[data-testid=node-attention] h2").TextContent);
+        Assert.Equal(2, cut.FindAll("[data-testid=node-reason]").Count);
+        Assert.Single(cut.FindAll("[data-testid=node-disk-recovery]")); // the two disk reasons share one set of steps
+        // The steps sit with the disk's figures (the Disk for models card, marked Low), beside the reason's explanation.
+        Assert.NotNull(cut.Find("[data-testid=node-disk] [data-testid=node-disk-recovery]"));
+        Assert.Equal("Low", Text(cut, "node-disk-state"));
+        Assert.Empty(cut.FindAll("[data-testid=node-attention] [data-testid=node-disk-recovery]"));
         Assert.Single(cut.FindAll("[data-testid=node-reason-help-model_root_low]"));
         Assert.Contains("threshold in the warning", Text(cut, "node-reason-help-model_root_low"), StringComparison.Ordinal);
         Assert.Contains("share a disk", Text(cut, "node-reason-help-model_root_low"), StringComparison.Ordinal);
@@ -328,7 +329,8 @@ public sealed class NodesWindowsTests : IAsyncDisposable
         Register(FakeCache.With(Dgx()), new NoRecords(), agents);
         var cut = RenderDetail("dgx");
         Assert.Empty(cut.FindAll("[data-testid=node-disk-recovery]"));
-        Assert.Empty(cut.FindAll("[data-testid=node-health-summary]"));
+        Assert.Empty(cut.FindAll("[data-testid=node-reason]"));
+        Assert.NotNull(cut.Find("[data-testid=node-attention-none]"));
         Assert.Empty(agents.Calls);
     }
 
@@ -351,17 +353,14 @@ public sealed class NodesWindowsTests : IAsyncDisposable
 
         var cut = RenderDetail(Win);
 
-        Assert.Equal("Windows", Text(cut, "node-os-badge"));
-        Assert.Equal("llama.cpp", Text(cut, "node-runtime-chip-llamacpp"));
-
         // Overview: what to do about each Degraded reason.
         Assert.Contains("raise the GPU's reserve under Settings", Text(cut, "node-reason-help-gpu_external_use_high"), StringComparison.Ordinal);
         Assert.Contains(@".\install-agent.ps1 -LlamaCpp", Text(cut, "node-reason-help-executable_unverified"), StringComparison.Ordinal);
         Assert.Contains("w32tm /query /status", Text(cut, "node-reason-help-clock_skew"), StringComparison.Ordinal);
 
-        // Settings: hardware, agent, runtime versions and the clock.
-        cut.ClickAt("[data-testid=node-tabs-tab-settings]");
-        cut.ClickAt("[data-testid=node-settings-tabs-tab-hardware]");
+        // GPUs: hardware, agent, runtime versions and the clock, shown once (changes.md 6.15).
+        cut.ClickAt("[data-testid=node-tabs-tab-gpus]");
+        Assert.Contains("Windows", Text(cut, "node-os"), StringComparison.Ordinal);
         // MN-230: Razor trimmed the space before the VRAM, so the capability list read "RTX 5060 Ti16.0 GiB".
         Assert.Contains("RTX 5060 Ti 16.0 GiB", Normalize(cut.Find("[data-testid=node-capabilities]").TextContent), StringComparison.Ordinal);
         Assert.Contains("llama.cpp (process)", Text(cut, "node-runtimes"), StringComparison.Ordinal);
@@ -370,7 +369,7 @@ public sealed class NodesWindowsTests : IAsyncDisposable
         var unverified = cut.Find("[data-testid=node-runtime-version-llamacpp-process-b11000]");
         Assert.Equal("false", unverified.GetAttribute("data-verified"));
         Assert.Contains("Not verified", unverified.TextContent, StringComparison.Ordinal);
-        Assert.NotNull(unverified.QuerySelector(".state--failed svg")); // colour paired with an icon and a label
+        Assert.NotNull(unverified.QuerySelector(".c-st--failed svg")); // colour paired with an icon and a label
 
         Assert.Equal("45 s ahead of the master (Degraded above 30 s; above 5 min the agent refuses changes)", Text(cut, "node-clock"));
 
@@ -379,7 +378,8 @@ public sealed class NodesWindowsTests : IAsyncDisposable
         var paused = cut.Find("[data-testid=node-download-needs-token-qwen3-embedding-4b]");
         Assert.Contains("needs the Hugging Face token again", paused.TextContent, StringComparison.Ordinal);
         Assert.Contains("qwen3-embedding's download row", Normalize(paused.TextContent), StringComparison.Ordinal);
-        Assert.Equal("failed", cut.Find("[data-testid=node-download-qwen3-embedding-4b] .state").GetAttribute("data-state"));
+        Assert.Equal("failed", cut.Find("[data-testid=node-download-state-qwen3-embedding-4b]").GetAttribute("data-state"));
+        Assert.Contains("Paused", Text(cut, "node-download-state-qwen3-embedding-4b"), StringComparison.Ordinal);
         Assert.Contains("of", Text(cut, "node-download-qwen3-embedding-4b"), StringComparison.Ordinal);
         Assert.Empty(cut.FindAll("[data-testid=node-download-needs-token-other]"));
         Assert.Equal([Win], agents.Calls.Distinct().ToArray());
@@ -401,18 +401,18 @@ public sealed class NodesWindowsTests : IAsyncDisposable
 
         var cut = RenderDetail(Win);
 
-        var link = cut.Find("[data-testid=node-download-needs-token-qwen3-embedding-4b] a");
+        // D-11: the paused download links to the model's Settings, where its download row is.
+        var link = cut.Find("[data-testid=node-download-row-qwen3-embedding-4b]");
         Assert.Equal("models/emb", link.GetAttribute("href"));
-        Assert.Equal("qwen3-embedding", link.TextContent);
+        Assert.Equal(ObjectLinks.ModelSettings("emb"), link.GetAttribute("href"));
+        Assert.Contains("qwen3-embedding's download row", Normalize(Text(cut, "node-download-needs-token-qwen3-embedding-4b")), StringComparison.Ordinal);
         // A folder of no model on this node: no link to another node's model, the editor in general.
-        var orphan = cut.Find("[data-testid=node-download-needs-token-orphan]");
-        Assert.Null(orphan.QuerySelector("a"));
-        Assert.Contains("the model editor's download row", Normalize(orphan.TextContent), StringComparison.Ordinal);
-        cut.ClickAt("[data-testid=node-tabs-tab-settings]");
-        cut.ClickAt("[data-testid=node-settings-tabs-tab-hardware]");
+        Assert.Empty(cut.FindAll("[data-testid=node-download-row-orphan]"));
+        Assert.Contains("the model editor's download row", Normalize(Text(cut, "node-download-needs-token-orphan")), StringComparison.Ordinal);
+        cut.ClickAt("[data-testid=node-tabs-tab-gpus]");
         Assert.Equal("In step with the master (under 1 s apart)", Text(cut, "node-clock"));
         cut.ClickAt("[data-testid=node-tabs-tab-overview]");
-        Assert.Empty(cut.FindAll("[data-testid=node-reason-help]"));
+        Assert.Empty(cut.FindAll("[data-testid^=node-reason-help]"));
     }
 
     [Fact]
@@ -425,12 +425,12 @@ public sealed class NodesWindowsTests : IAsyncDisposable
         var agents = new FakeAgents { Hold = held };
         agents.Status[Win] = Snapshot(Now.AddSeconds(45), [], []);
         Register(FakeCache.With(Dgx(), Live(Win, WindowsCaps())), new NoRecords(), agents);
-        _ctx.Services.GetRequiredService<NavigationManager>().NavigateTo($"http://localhost/nodes/{Win}?tab=settings&section=hardware");
+        _ctx.Services.GetRequiredService<NavigationManager>().NavigateTo($"http://localhost/nodes/{Win}?tab=gpus");
 
         var cut = _ctx.Render<NodeDetail>(p => p.Add(x => x.Id, Win));
 
         cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[data-testid=node-loading]")), Wait);
-        Assert.Equal("Windows", Text(cut, "node-os-badge"));
+        Assert.Contains("Windows", Text(cut, "node-os"), StringComparison.Ordinal);
         Assert.NotNull(cut.Find("[data-testid=node-runtime-versions-llamacpp-process]"));
         Assert.Empty(cut.FindAll("[data-testid=node-clock]")); // the agent has not answered yet
         Assert.Contains(Win, agents.Calls); // it was asked, the page just did not wait
@@ -450,12 +450,15 @@ public sealed class NodesWindowsTests : IAsyncDisposable
 
         var cut = RenderDetail(Win);
 
-        Assert.Contains("Could not read the agent's own status", Text(cut, "node-agent-details-error"), StringComparison.Ordinal);
-        cut.ClickAt("[data-testid=node-tabs-tab-settings]");
-        cut.ClickAt("[data-testid=node-settings-tabs-tab-hardware]");
+        // In plain words, never the exception's text (XC-05).
+        Assert.StartsWith($"{Win}'s own status (downloads, clock) was not read: ", Text(cut, "node-agent-details-error"), StringComparison.Ordinal);
+        Assert.DoesNotContain("Exception", cut.Markup, StringComparison.Ordinal);
+        cut.ClickAt("[data-testid=node-tabs-tab-gpus]");
         Assert.Empty(cut.FindAll("[data-testid=node-clock]"));
         Assert.NotNull(cut.Find("[data-testid=node-runtime-versions-llamacpp-process]"));
-        cut.ClickAt("[data-testid=node-settings-tabs-tab-certificate]");
+        cut.ClickAt("[data-testid=node-tabs-tab-operations]");
+        Assert.Contains("was not read", Text(cut, "node-downloads-not-read"), StringComparison.Ordinal);
+        cut.ClickAt("[data-testid=node-tabs-tab-settings]");
         Assert.NotNull(cut.Find("[data-testid=node-certs]"));
     }
 
@@ -486,7 +489,7 @@ public sealed class NodesWindowsTests : IAsyncDisposable
 
         var cut = RenderDetail(Win);
 
-        Assert.Equal("measured at start 6.2 GiB", Normalize(Text(cut, "node-model-measured-measured")));
+        Assert.Equal("measured at start 6.2", Normalize(Text(cut, "node-model-measured-measured")));
         Assert.Empty(cut.FindAll("[data-testid=node-model-measured-zero]"));
         Assert.Empty(cut.FindAll("[data-testid=node-model-measured-starting]"));
         Assert.DoesNotContain("measured: 0", cut.Markup, StringComparison.Ordinal);
@@ -548,7 +551,8 @@ public sealed class NodesWindowsTests : IAsyncDisposable
 
         cut.ClickAt("[data-testid=services-tabs-tab-discovered]");
         cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=discovered-group-all]")), Wait);
-        Assert.Contains("Every Windows service on Windows PC", Text(cut, "discovered-intro-scm"), StringComparison.Ordinal);
+        Assert.Contains("Every Windows service the agent on Windows PC can see", Text(cut, "services-intro"), StringComparison.Ordinal);
+        Assert.Contains("Core Windows services", Text(cut, "discovered-note"), StringComparison.Ordinal);
         // Windows has services only: no kind filter, and no Kind column.
         Assert.Empty(cut.FindAll("[data-testid=discovered-kind]"));
         Assert.DoesNotContain("Kind", cut.Find("[data-testid=discovered-group-all] thead").TextContent, StringComparison.Ordinal);
@@ -569,7 +573,7 @@ public sealed class NodesWindowsTests : IAsyncDisposable
 
         var cut = _ctx.Render<Services>();
 
-        Assert.Contains("Windows services can't be read", Text(cut, "scm-unavailable"), StringComparison.Ordinal);
+        Assert.Contains("Windows services cannot be read", Text(cut, "scm-unavailable"), StringComparison.Ordinal);
         Assert.Contains("Access is denied", Text(cut, "scm-unavailable"), StringComparison.Ordinal);
         Assert.Empty(cut.FindAll("[data-testid=host-agent-missing]"));
         Assert.DoesNotContain("install-hostd.sh", cut.Markup, StringComparison.Ordinal);
@@ -615,8 +619,9 @@ public sealed class NodesWindowsTests : IAsyncDisposable
         Assert.Empty(cut.FindAll("[data-testid=scm-unavailable]"));
         cut.ClickAt("[data-testid=services-tabs-tab-discovered]");
         cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=discovered-kind]")), Wait);
-        Assert.Equal(["all", "system", "containers", "user"], cut.FindAll("[data-testid=discovered-kind] input[type=radio]").Select(r => r.GetAttribute("value")).ToArray());
-        Assert.Empty(cut.FindAll("[data-testid=discovered-intro-scm]"));
+        Assert.Equal(["discovered-kind-all", "discovered-kind-system", "discovered-kind-containers", "discovered-kind-user"],
+            cut.FindAll("[data-testid=discovered-kind] button").Select(r => r.GetAttribute("data-testid")).ToArray());
+        Assert.DoesNotContain("Windows", Text(cut, "services-intro"), StringComparison.Ordinal);
     }
 
     // ================================================================ Services on a Mac (Phase 4, M10)
@@ -651,11 +656,11 @@ public sealed class NodesWindowsTests : IAsyncDisposable
         Assert.NotNull(cut.Find("[data-testid=service-row-ollama]"));
         cut.ClickAt("[data-testid=services-tabs-tab-discovered]");
         cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=discovered-kind]")), Wait);
-        string intro = Text(cut, "discovered-intro-launchd");
-        Assert.Contains("LaunchDaemon", intro, StringComparison.Ordinal);
-        Assert.Contains("GitHub Actions runners", intro, StringComparison.Ordinal);
-        Assert.Equal(["all", "system", "user"], cut.FindAll("[data-testid=discovered-kind] input[type=radio]").Select(r => r.GetAttribute("value")).ToArray());
-        Assert.Empty(cut.FindAll("[data-testid=discovered-intro-scm]"));
+        Assert.Contains("LaunchDaemon", Text(cut, "services-intro"), StringComparison.Ordinal);
+        Assert.Contains("GitHub Actions runners", Text(cut, "discovered-note"), StringComparison.Ordinal);
+        Assert.Equal(["discovered-kind-all", "discovered-kind-system", "discovered-kind-user"],
+            cut.FindAll("[data-testid=discovered-kind] button").Select(r => r.GetAttribute("data-testid")).ToArray());
+        Assert.DoesNotContain("Windows", Text(cut, "services-intro"), StringComparison.Ordinal);
     }
 
     [Fact]

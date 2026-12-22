@@ -1,74 +1,270 @@
+@namespace MirbadLLM.Web.Components.Ui
 @using MirbadLLM.Agent.Contracts
 @using MirbadLLM.Orchestration.Multinode
+@using MirbadLLM.Web.Api
 @inject IServiceProvider Services
+@inject ILogger<NodeStorageCleanup> Log
+@* Unused model files on a node (changes.md 6.17, FL-13): a normal destructive action. The page opens it (OpenAsync) from
+   the "Disk for models" card and from the disk-low reason. Opening scans the node's model folders: folders no model on
+   this node refers to, without the folders of a download still partial (the agent also refuses a folder a runtime or a
+   download uses). Deleting needs admin login and a signed-in session, the node id typed and a red confirm, and ends with
+   a result per folder and the space freed. Nothing is deleted on opening. Every deletion is an agent operation and a
+   line in the node's history. *@
 @if (Folders is not null)
 {
-    <section class="section">
-        <div class="section-head"><h2>Unused model files</h2>
-            <button class="btn btn-sm" disabled="@_busy" @onclick="Scan">Scan storage</button></div>
-        @if (_entries is not null)
+    <ConfirmDialog @bind-Open="_open" Title="@($"Unused model files on {NodeId}")" Wide="true" Destructive="@(_results is null)"
+                   ConfirmLabel="@ConfirmLabel" CancelLabel="@(_results is null ? "Keep the files" : "Close")" CloseOnConfirm="false"
+                   OnConfirm="ConfirmAsync" ConfirmDisabled="@(ConfirmOff is not null)" ConfirmDisabledReason="@ConfirmOff"
+                   Refusal="@_refusal" TestId="node-unused" OnCancel="Forget">
+        @if (_results is { } results)
         {
-            @foreach (var entry in _entries)
-            {
-                <label class="d-block"><input type="checkbox" disabled="@_busy" checked="@_selected.Contains(entry.Folder)" @onchange="e => Select(entry.Folder, e.Value is true)" /> @entry.Folder · @UiFormat.GiB(entry.SizeBytes / 1073741824d)</label>
-            }
+            long freed = results.Where(r => r.Deleted).Sum(r => r.Bytes);
+            int deleted = results.Count(r => r.Deleted);
+            <Callout Tone="@(deleted == results.Count ? Tone.Ready : deleted == 0 ? Tone.Failed : Tone.Busy)" Announce="true"
+                     Title="@($"{deleted} of {Plural(results.Count, "folder")} deleted · {UiFormat.GiB(freed / GiB)} freed")" TestId="node-unused-result">
+                @(deleted == results.Count ? $"{NodeId} has the space back." : "A folder that was not deleted says why on its line.")
+            </Callout>
+            <table class="c-tbl" data-testid="node-unused-results">
+                <thead><tr><th>Folder</th><th>Result</th></tr></thead>
+                <tbody>
+                    @foreach (var result in results)
+                    {
+                        <tr class="@(result.Deleted ? null : "c-bad")" data-testid="@($"node-unused-result-{result.Folder}")">
+                            <td class="c-mono">@result.Folder</td>
+                            <td>
+                                @if (result.Deleted)
+                                {
+                                    <StateBadge Text="Deleted" Tone="Tone.Ready" Icon="state-ready" /><span class="c-sub">@UiFormat.GiB(result.Bytes / GiB) freed</span>
+                                }
+                                else
+                                {
+                                    <StateBadge Text="Not deleted" Tone="Tone.Failed" Icon="state-failed" /><span class="c-sub">@result.Why</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            <div class="c-row"><span class="c-small c-muted">Each deletion is a line in the node's history (Operations).</span>
+                <div class="c-btns c-push"><ActionButton Small="true" Icon="refresh" OnClick="ScanAsync" TestId="node-unused-rescan">Scan again</ActionButton></div></div>
+        }
+        else if (_scanning)
+        {
+            <span class="c-small" role="status" data-testid="node-unused-scanning">Scanning the model folders on @NodeId…</span>
+        }
+        else if (_scanError is not null)
+        {
+            <Callout Tone="Tone.Failed" Title="@_scanError" Announce="true" TestId="node-unused-error">
+                <Actions><ActionButton Small="true" Icon="refresh" OnClick="ScanAsync">Scan again</ActionButton></Actions>
+            </Callout>
+        }
+        else if (_entries is { Count: 0 })
+        {
+            <span class="c-small" data-testid="node-unused-none">No unused model folders found on @NodeId. Every folder is used by a model placed there or is a download still in progress.</span>
+        }
+        else if (_entries is { } entries)
+        {
+            <p class="c-small">These folders on @NodeId are not used by any model placed there. Folders of a download that is still partial are left out, and the node refuses a folder a runtime or a download uses.</p>
+            <table class="c-tbl" data-testid="node-unused-list">
+                <thead><tr><th class="c-min"><input type="checkbox" class="c-check" aria-label="Tick every folder" checked="@(_selected.Count == entries.Count)" @onchange="e => SelectAll(e.Value is true)" data-testid="node-unused-all" /></th><th>Folder</th><th class="c-r">Size <small>GiB</small></th></tr></thead>
+                <tbody>
+                    @foreach (var entry in entries)
+                    {
+                        bool ticked = _selected.Contains(entry.Folder);
+                        <tr class="@(ticked ? "c-sel" : null)">
+                            <td><input type="checkbox" class="c-check" checked="@ticked" aria-label="@($"Tick {entry.Folder}")" data-testid="@($"node-unused-tick-{entry.Folder}")" @onchange="e => Select(entry.Folder, e.Value is true)" /></td>
+                            <td class="c-mono">@entry.Folder</td>
+                            <td class="c-r c-num">@UiFormat.Decimal1(entry.SizeBytes / GiB)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
             @if (_selected.Count > 0)
             {
-                <label>Type @NodeId to permanently delete @_selected.Count selected folders
-                    <input disabled="@_busy" @bind="_confirm" @bind:event="oninput" /></label>
-                <button class="btn btn-sm" disabled="@(_busy || _confirm != NodeId)" @onclick="Remove">Delete selected files</button>
+                <Callout Tone="Tone.Failed" Icon="trash" Title="@($"Deleting is permanent: {Plural(_selected.Count, "folder")}, {UiFormat.GiB(SelectedBytes / GiB)}")" TestId="node-unused-warning">
+                    The files are removed from @(NodeId)'s disk and can only come back by downloading them again.
+                </Callout>
+                <div class="c-field">
+                    <label for="node-unused-typed">Type <code>@NodeId</code> to confirm</label>
+                    <input id="node-unused-typed" class="c-input c-mono" autocomplete="off" spellcheck="false" value="@_typed" data-testid="node-unused-typed"
+                           @oninput="e => _typed = e.Value?.ToString() ?? string.Empty" />
+                </div>
+            }
+            @if (!LoginEnabled)
+            {
+                <Callout Tone="Tone.Busy" Icon="lock" Title="Deleting model files needs admin login" TestId="node-unused-login-off">
+                    Set <code>MirbadLLM__AdminPassword</code> and restart MirbadLLM first.
+                </Callout>
             }
         }
-        <p role="status">@_message</p>
-    </section>
+    </ConfirmDialog>
 }
+
 @code {
-    [Parameter, EditorRequired] public string NodeId { get; set; } = "";
+    private const double GiB = 1073741824d;
+
+    /// <summary>The node whose folders are listed.</summary>
+    [Parameter, EditorRequired]
+    public string NodeId { get; set; } = "";
+
+    /// <summary>The signed-in admin (its session authorizes the delete).</summary>
+    [Parameter]
+    public NodeApiCaller? Caller { get; set; }
+
+    /// <summary>Called after a delete, so the page can read the node's free space again.</summary>
+    [Parameter]
+    public EventCallback OnDeleted { get; set; }
+
     private RemoteModelFolders? Folders => Services.GetService<RemoteModelFolders>();
+
+    private bool LoginEnabled => Services.GetService<IAdminReauthenticator>()?.LoginEnabled ?? false;
+
+    private bool _open;
+    private bool _scanning;
+    private string? _scanError;
+    private string? _refusal;
     private IReadOnlyList<ModelFolderEntry>? _entries;
     private readonly HashSet<string> _selected = new(StringComparer.Ordinal);
-    private bool _busy;
-    private string _confirm = "", _message = "";
+    private string _typed = "";
+    private List<FolderResult>? _results;
+
+    /// <summary>One folder's end: deleted with its size, or not deleted and why, in plain words.</summary>
+    private sealed record FolderResult(string Folder, bool Deleted, long Bytes, string? Why);
+
+    private long SelectedBytes => _entries?.Where(e => _selected.Contains(e.Folder)).Sum(e => e.SizeBytes) ?? 0;
+
+    private string ConfirmLabel => _results is not null ? "Done" : $"Delete {Plural(_selected.Count, "folder")}";
+
+    private string? ConfirmOff =>
+        _results is not null ? null
+        : _scanning ? "Scanning…"
+        : _entries is not { Count: > 0 } ? "Nothing to delete"
+        : _selected.Count == 0 ? "Off until a folder is ticked"
+        : !LoginEnabled ? "Needs admin login: off"
+        : !string.Equals(_typed.Trim(), NodeId, StringComparison.Ordinal) ? $"Off until {NodeId} is typed"
+        : null;
+
+    /// <summary>Opens the dialog and scans the node's model folders (a read; nothing is deleted).</summary>
+    public async Task OpenAsync()
+    {
+        _open = true;
+        await ScanAsync();
+    }
+
+    private void Forget()
+    {
+        _entries = null;
+        _results = null;
+        _selected.Clear();
+        _typed = "";
+        _refusal = null;
+        _scanError = null;
+    }
+
     private void Select(string folder, bool selected)
     {
-        _confirm = "";
-        if (selected) _selected.Add(folder);
-        else _selected.Remove(folder);
+        if (selected)
+        {
+            _selected.Add(folder);
+        }
+        else
+        {
+            _selected.Remove(folder);
+        }
     }
-    private async Task Scan()
+
+    private void SelectAll(bool selected)
     {
-        _busy = true;
-        _entries = null;
         _selected.Clear();
-        _confirm = "";
+        if (selected)
+        {
+            _selected.UnionWith(_entries?.Select(e => e.Folder) ?? []);
+        }
+    }
+
+    private async Task ScanAsync()
+    {
+        Forget();
+        _scanning = true;
+        StateHasChanged();
         try
         {
             var entries = await Folders!.ListEntriesAsync(NodeId);
             var models = await Services.GetRequiredService<IModelRegistry>().ListAsync();
-            _entries = entries.Where(e => !e.Partial && !models.Any(m => RemoteModelFolders.References(m, NodeId, e.Folder))).ToArray();
-            _message = _entries.Count == 0 ? "No unused model folders found." : "Review these unreferenced folders before deleting files.";
+            _entries = [.. entries.Where(e => !e.Partial && !models.Any(m => RemoteModelFolders.References(m, NodeId, e.Folder)))
+                .OrderByDescending(e => e.SizeBytes)];
         }
-        catch (Exception ex) when (ex is not OutOfMemoryException) { _message = ex.Message; }
-        finally { _busy = false; }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            Log.LogWarning(ex, "Scanning the model folders of {NodeId} failed", NodeId);
+            _scanError = $"The model folders on {NodeId} were not read: {ReadCause(ex)}.";
+        }
+        finally
+        {
+            _scanning = false;
+        }
     }
-    private async Task Remove()
+
+    private async Task ConfirmAsync()
     {
-        if (_busy || _confirm != NodeId || _selected.Count == 0) return;
-        _busy = true;
-        _confirm = "";
-        var messages = new List<string>();
-        foreach (var folder in _selected.ToArray())
+        if (_results is not null)
+        {
+            _open = false;
+            Forget();
+            return;
+        }
+
+        if (ConfirmOff is not null)
+        {
+            return;
+        }
+
+        if ((Services.GetService<IAdminReauthenticator>()?.Verify(Caller?.User) ?? AdminReauthOutcome.LoginDisabled) != AdminReauthOutcome.Verified)
+        {
+            _refusal = "Deleting model files needs a signed-in admin session. Sign in, then try again.";
+            return;
+        }
+
+        _refusal = null;
+        var results = new List<FolderResult>();
+        foreach (var entry in _entries!.Where(e => _selected.Contains(e.Folder)))
         {
             try
             {
-                await Folders!.DeleteAsync(NodeId, folder, folder);
-                messages.Add($"{folder}: deletion submitted.");
+                var status = await Folders!.DeleteAsync(NodeId, entry.Folder, entry.Folder);
+                results.Add(status.State == OperationState.Failed
+                    ? new FolderResult(entry.Folder, false, 0, $"{NodeId} could not delete every file in it")
+                    : new FolderResult(entry.Folder, true, entry.SizeBytes, null));
             }
-            catch (Exception ex) when (ex is not OutOfMemoryException) { messages.Add($"{folder}: {ex.Message}"); }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                Log.LogWarning(ex, "Deleting folder {Folder} on {NodeId} failed", entry.Folder, NodeId);
+                results.Add(new FolderResult(entry.Folder, false, 0, Cause(ex)));
+            }
         }
-        _entries = null;
-        _selected.Clear();
-        _message = string.Join(" ", messages);
-        _busy = false;
+
+        _results = results;
+        _typed = "";
+        await OnDeleted.InvokeAsync();
     }
+
+    /// <summary>Why a read or a delete did not happen, in plain words (XC-05: the exception goes to the log).</summary>
+    private string Cause(Exception exception) => exception switch
+    {
+        NodeUnavailableException or AgentUnreachableException or HttpRequestException => $"{NodeId} could not be reached",
+        TimeoutException or OperationCanceledException => $"{NodeId} did not answer in time",
+        KeyNotFoundException => $"it is no longer on {NodeId}",
+        InvalidOperationException => "a model, a runtime or a download on the node uses it",
+        ArgumentException => $"{NodeId} refused the request",
+        _ => "the master could not complete it; its log has the details",
+    };
+
+    private string ReadCause(Exception exception) => exception switch
+    {
+        NodeUnavailableException or AgentUnreachableException or HttpRequestException => $"{NodeId} could not be reached",
+        TimeoutException or OperationCanceledException => $"{NodeId} did not answer in time",
+        _ => "the node's answer could not be read; the master's log has the details",
+    };
+
+    private static string Plural(int count, string noun) => count == 1 ? $"1 {noun}" : $"{count} {noun}s";
 }

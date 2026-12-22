@@ -1,0 +1,27 @@
+{
+  "//": "The node demo-rack of the demo's 'operate' state (deploy/demo/demo.sh, DEMO_STATES): a fake node with 64 GiB of unified memory, healthy, whose agent reports another build (Agent:AgentVersion) and has no update helper, so it can only be updated by hand. Not a template for a real node.",
+  "Agent": {
+    "NodeId": "demo-rack",
+    "AgentVersion": "1.0.0+4f0c2a9d81be",
+    "StateDirectory": "/tmp/mirbadllm-demo/demo-rack/state",
+    "ListenAddress": "127.0.0.1",
+    "Port": 9451,
+    "ModelsRoot": "/tmp/mirbadllm-demo/demo-rack/models",
+    "ModelsHostPath": "/tmp/mirbadllm-demo/demo-rack/models",
+    "CacheRoot": "/tmp/mirbadllm-demo/demo-rack/cache",
+    "CacheHostPath": "/tmp/mirbadllm-demo/demo-rack/cache",
+    "UseContainerNetwork": false,
+    "DockerStartupTimeout": "00:00:05",
+    "HostdSocket": "/tmp/mirbadllm-demo/demo-rack/no-hostd.sock",
+    "HostdExpected": false,
+    "ManageSystemdUnits": false,
+    "ManageContainers": false,
+    "ManageBackupMount": false,
+    "AllowTagPulls": true,
+    "PortRangeStart": 18300,
+    "PortRangeEnd": 18349,
+    "ShutdownTimeout": "00:00:10"
+  },
+  "DevFakeRuntime": { "Enabled": true, "Memory": "unified:64", "StartDelay": "00:00:02", "TokenDelay": "00:00:00.02" },
+  "Logging": { "LogLevel": { "Default": "Information", "Microsoft.AspNetCore": "Warning", "System.Net.Http.HttpClient": "Warning" } }
+}

@@ -461,7 +461,7 @@ else
                            aria-describedby="field-llama-context-hint" value="@Form.ContextSize.ToString(CultureInfo.InvariantCulture)"
                            @onchange="e => SetIntAsync(e, v => Form.SetContextSize(v))" />
                     <span class="c-hint" id="field-llama-context-hint">
-                        Sends <code>@Flag(SettingNames.ContextPerRequest) @((Form.ContextSize * (long)Form.Parallel).ToString(CultureInfo.InvariantCulture))</code> (context × slots).@(Summary?.ContextLength is { } trained ? $" Trained on {trained.ToString("N0", CultureInfo.InvariantCulture)}." : "")
+                        Sends <code>@Flag(SettingNames.ContextPerRequest) @((Form.ContextSize * (long)Form.Parallel).ToString(CultureInfo.InvariantCulture))</code> (context × slots).@(Summary?.ContextLength is { } trained ? $" Trained on {trained.ToString("N0", CultureInfo.InvariantCulture)}." : "") <FieldDefault Runtime="RuntimeKind.LlamaCpp" Field="field-llama-context" />
                     </span>
                 </div>
                 <div class="c-field">
@@ -469,7 +469,7 @@ else
                     <input type="number" class="c-input c-input--num" id="field-llama-parallel" data-testid="field-llama-parallel" min="1" inputmode="numeric"
                            aria-describedby="field-llama-parallel-hint"
                            value="@Form.Parallel.ToString(CultureInfo.InvariantCulture)" @onchange="e => SetIntAsync(e, v => Form.Parallel = v)" />
-                    <span class="c-hint" id="field-llama-parallel-hint">llama.cpp <code>@Flag(SettingNames.ConcurrentRequests)</code> (slots).</span>
+                    <span class="c-hint" id="field-llama-parallel-hint">llama.cpp <code>@Flag(SettingNames.ConcurrentRequests)</code> (slots). <FieldDefault Runtime="RuntimeKind.LlamaCpp" Field="field-llama-parallel" /></span>
                 </div>
                 <div class="c-field">
                     <FieldHelp Label="GPU layers" For="field-llama-gpu-layers" Help="@LlamaCppFieldHelp.GpuLayers" />
@@ -489,6 +489,7 @@ else
                         {
                             <span>999 = all@(Summary is { } all ? $" {all.BlockCount.ToString(CultureInfo.InvariantCulture)}" : "") layers. Fewer: the rest stays in host RAM.</span>
                         }
+                        @(" ")<FieldDefault Runtime="RuntimeKind.LlamaCpp" Field="field-llama-gpu-layers" />
                     </span>
                 </div>
                 <div class="c-field">
@@ -500,7 +501,7 @@ else
                             <option value="@type">@type</option>
                         }
                     </select>
-                    <span class="c-hint"><code>-ctk</code>.</span>
+                    <span class="c-hint"><code>-ctk</code>. <FieldDefault Runtime="RuntimeKind.LlamaCpp" Field="field-llama-ctk" /></span>
                 </div>
                 <div class="c-field">
                     <FieldHelp Label="@($"{SettingNames.KvCacheType} · values")" For="field-llama-ctv" Help="@LlamaCppFieldHelp.CacheType" />
@@ -511,7 +512,7 @@ else
                             <option value="@type">@type</option>
                         }
                     </select>
-                    <span class="c-hint"><code>-ctv</code>.</span>
+                    <span class="c-hint"><code>-ctv</code>. <FieldDefault Runtime="RuntimeKind.LlamaCpp" Field="field-llama-ctv" /></span>
                 </div>
                 @if (Fit is not null)
                 {
@@ -534,12 +535,13 @@ else
                         <option value="on">On</option>
                         <option value="off">Off</option>
                     </select>
-                    <span class="c-hint"><code>-fa</code>.</span>
+                    <span class="c-hint"><code>-fa</code>. <FieldDefault Runtime="RuntimeKind.LlamaCpp" Field="field-llama-flash" /></span>
                 </div>
                 <div class="c-field">
                     <FieldHelp Label="Threads" For="field-llama-threads" Help="@LlamaCppFieldHelp.Threads" />
                     <input type="number" class="c-input c-input--num" id="field-llama-threads" data-testid="field-llama-threads" min="1" inputmode="numeric" placeholder="llama.cpp's choice"
                            value="@(Form.Threads?.ToString(CultureInfo.InvariantCulture) ?? "")" @onchange="e => SetOptionalIntAsync(e, v => Form.Threads = v)" />
+                    <span class="c-hint"><code>-t</code>. <FieldDefault Runtime="RuntimeKind.LlamaCpp" Field="field-llama-threads" /></span>
                 </div>
                 <div class="c-field">
                     <FieldHelp Label="Batch" Unit="tokens" For="field-llama-batch" Help="@LlamaCppFieldHelp.Batch" />
@@ -553,7 +555,7 @@ else
                     }
                     else
                     {
-                        <span class="c-hint" id="field-llama-batch-hint">Empty: llama.cpp's default.</span>
+                        <span class="c-hint" id="field-llama-batch-hint"><FieldDefault Runtime="RuntimeKind.LlamaCpp" Field="field-llama-batch" /></span>
                     }
                 </div>
                 <div class="c-field">
@@ -572,7 +574,7 @@ else
                         }
                         else
                         {
-                            <span>Empty: llama.cpp's default. A non-causal GGUF follows the context.</span>
+                            <span><FieldDefault Runtime="RuntimeKind.LlamaCpp" Field="field-llama-ubatch" /> A non-causal GGUF follows the context.</span>
                         }
                     </span>
                 </div>
@@ -591,13 +593,13 @@ else
                                 <option value="@pooling">@pooling</option>
                             }
                         </select>
-                        <span class="c-hint"><code>--pooling</code>.</span>
+                        <span class="c-hint"><code>--pooling</code>. <FieldDefault Runtime="RuntimeKind.LlamaCpp" Field="field-llama-pooling" /></span>
                     </div>
                     <div class="c-field">
                         <FieldHelp Label="Dimensions" For="field-llama-dimensions" ShowLabel="false" Help="@LlamaCppFieldHelp.EmulateDimensions" />
                         <EditorSwitch Id="field-llama-dimensions" TestId="field-llama-dimensions" Checked="Form.EmulatesDimensions" CheckedChanged="SetEmulateAsync"
                                       DescribedBy="field-llama-dimensions-hint">Answer OpenAI's <code>dimensions</code></EditorSwitch>
-                        <span class="c-hint" id="field-llama-dimensions-hint">The router cuts the vector and normalises it again.</span>
+                        <span class="c-hint" id="field-llama-dimensions-hint">The router cuts the vector and normalises it again. <FieldDefault Runtime="RuntimeKind.LlamaCpp" Field="field-llama-dimensions" /></span>
                     </div>
                 }
                 else
@@ -629,7 +631,7 @@ else
                         else
                         {
                             <span class="c-hint" id="field-llama-template-hint" data-testid="@(TemplateHint is null ? null : "field-llama-template-hint")">
-                                @(TemplateHint ?? "Built-in asks for a name (chatml); File for a file name in the model folder (template.jinja).")
+                                @(TemplateHint ?? "Built-in asks for a name (chatml); File for a file name in the model folder (template.jinja).") <FieldDefault Runtime="RuntimeKind.LlamaCpp" Field="field-llama-template" />
                             </span>
                         }
                     </div>
@@ -640,6 +642,7 @@ else
                             <option value="on">On</option>
                             <option value="off">Off</option>
                         </select>
+                        <span class="c-hint"><FieldDefault Runtime="RuntimeKind.LlamaCpp" Field="field-llama-reasoning" /></span>
                     </div>
                 }
                 <div class="c-field">
@@ -725,7 +728,7 @@ else
                         }
                     </select>
                     <span class="c-hint" id="field-llama-version-hint" data-testid="@(VersionHint is null ? null : "field-llama-version-hint")">
-                        @(VersionHint ?? "A version marked not verified no longer matches its install manifest: the model will not start with it until it is repaired.")
+                        @(VersionHint ?? "A version marked not verified no longer matches its install manifest: the model will not start with it until it is repaired.") <FieldDefault Runtime="RuntimeKind.LlamaCpp" Field="field-llama-version" />
                     </span>
                 </div>
                 <div class="c-field c-wide">
@@ -739,14 +742,18 @@ else
                     }
                     <span class="c-hint" id="field-llama-extra-args-hint">One flag per line, appended last, each line split at spaces.</span>
                 </div>
-                @* Wide: one line per group of flags, so the card stays short (the design's half column wraps every line). *@
+                @* Wide, and the groups run on as one paragraph (KIT rule 1 at 1366 with the attention banner): a line per group
+                   left most of each line empty. *@
                 <div class="c-field c-wide" data-testid="llama-extra-args-hint">
                     <span class="c-lbl">A save refuses</span>
-                    @foreach (var (flags, reason) in LlamaCppEditing.RefusedHint)
-                    {
-                        <span class="c-hint"><span class="c-mono">@flags</span> · @reason</span>
-                    }
-                    <span class="c-hint"><code>-sm row</code> stays allowed: split mode row has no field.</span>
+                    <span class="c-hint">@foreach (var (flags, reason) in LlamaCppEditing.RefusedHint)
+                        {
+                            @* A flag never breaks at its own hyphens. *@
+                            <span>@for (int i = 0; i < Flags(flags).Length; i++)
+                                {
+                                    <span class="c-mono c-nowrap">@Flags(flags)[i]</span>@(i < Flags(flags).Length - 1 ? ", " : "")
+                                } · @reason; </span>
+                        }<code>-sm row</code> stays allowed: split mode row has no field.</span>
                 </div>
                 @if (withAutoStart)
                 {
@@ -763,6 +770,8 @@ else
             <EditorSwitch Id="autoStartLlama" TestId="field-llama-autostart" Checked="AutoStart" CheckedChanged="AutoStartChanged">Start when MirbadLLM starts</EditorSwitch>
         </div>
     };
+
+    private static string[] Flags(string group) => group.Split(", ", StringSplitOptions.None);
 
     private IReadOnlyList<string> Refused => LlamaCppEditing.RefusedExtraArgs(Form.ExtraArgsText);
 

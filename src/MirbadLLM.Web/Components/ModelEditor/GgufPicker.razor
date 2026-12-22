@@ -103,7 +103,7 @@
                     }
                     <ActionButton Small="true" OnClick="OnRead" TestId="gguf-read-button">Read header</ActionButton>
                 </div>
-                <span class="c-hint">Relative to the folder. Read header fills the layers, the trained context and the pooling.</span>
+                <span class="c-hint">In the model folder. Read header fills layers, context and pooling.</span>
             </div>
 
             <div aria-live="polite">
@@ -290,6 +290,13 @@ else
     [Parameter]
     public IReadOnlyList<GgufGpuRoom> Rooms { get; set; } = [];
 
+    /// <summary>
+    /// Option C: the GPU rows with their free memory and reserve are on the same screen (Settings, a node with separate GPUs),
+    /// so a fit line names the GPU and the need only, and the free figures stay in the GPU rows once (KIT rule 4).
+    /// </summary>
+    [Parameter]
+    public bool RoomsBeside { get; set; }
+
     /// <summary>The folder on the node (folder shape); null for the download shape.</summary>
     [Parameter]
     public string? Folder { get; set; }
@@ -337,7 +344,7 @@ else
                 <li class="@(fits == false ? "c-bad-t" : fits == true ? "c-ok-t" : null)"
                     data-fits="@(fits switch { true => "true", false => "false", _ => "unknown" })">
                     <Icon Name="@(fits == true ? "check" : "warning")" />
-                    <span>@LlamaCppEditing.FitText(need, room, atLeast)@(fits switch { true => " · fits", false => " · does not fit", _ => "" })</span>
+                    <span>@(RoomsBeside ? $"{room.Label.Split(" · ")[0]}: {LlamaCppEditing.NeedText(need, atLeast)}" : LlamaCppEditing.FitText(need, room, atLeast))@(fits switch { true => " · fits", false => " · does not fit", _ => "" })</span>
                 </li>
             }
         </ul>;
@@ -369,7 +376,7 @@ else
                 <li class="budget-check @(fits == false ? "budget-check--over" : fits == true ? "budget-check--ok" : null)"
                     data-fits="@(fits switch { true => "true", false => "false", _ => "unknown" })">
                     <Icon Name="@(fits == true ? "check" : "warning")" />
-                    <span>@LlamaCppEditing.FitText(need, room, atLeast)@(fits switch { true => " · fits", false => " · does not fit", _ => "" })</span>
+                    <span>@(RoomsBeside ? $"{room.Label.Split(" · ")[0]}: {LlamaCppEditing.NeedText(need, atLeast)}" : LlamaCppEditing.FitText(need, room, atLeast))@(fits switch { true => " · fits", false => " · does not fit", _ => "" })</span>
                 </li>
             }
         </ul>;

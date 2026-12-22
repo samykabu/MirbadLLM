@@ -10,6 +10,8 @@
 
 /* The Scope row: the node scope, the time window, and the three Next links at the right end. */
 .c-ov ::deep .c-ov-scope { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; }
+/* The node scope wraps at every width: eight nodes are wider than 1366 px in one line (phase 6, demo operate). */
+.c-ov ::deep .c-ov-nodes { flex-wrap: wrap; max-width: 100%; }
 .c-ov ::deep .c-ov-nextl { margin-left: auto; }
 
 /* The figure strip: a short trend after each value; the "No requests" tile takes the place of the four it replaces. */

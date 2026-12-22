@@ -30,6 +30,8 @@ public sealed class ObjectLinksTests
         var job = Guid.Parse("0f8fad5b-d9cb-469f-a165-70867728950e");
 
         Assert.Equal("nodes/node-b", ObjectLinks.Node("node-b"));
+        // A tab of the node's page: the Nodes list's Operations and Certificate links (changes.md 6.2).
+        Assert.Equal("nodes/node-b?tab=operations", ObjectLinks.NodeTab("node-b", "operations"));
         Assert.Equal("jobs?job=0f8fad5bd9cb469fa16570867728950e", ObjectLinks.Job(job));
         Assert.Equal(ObjectLinks.Job(job), ObjectLinks.Job(job.ToString("N")));
         Assert.Equal("jobs?job=0f8fad5bd9cb469fa16570867728950e#recover", ObjectLinks.JobRecover(job));
@@ -42,6 +44,8 @@ public sealed class ObjectLinksTests
         Assert.Equal("benchmark-history/qwen?run=20261209-221000", ObjectLinks.Run("qwen", "20261209-221000"));
         // The GPU check's Services link opens the busy node (changes.md 4.3, review D-02).
         Assert.Equal("services?node=node-b", ObjectLinks.NodeServices("node-b"));
+        // A node's Services tab links to the Services page on that node's Discovered list (changes.md 6.30).
+        Assert.Equal("services?node=node-b&tab=discovered", ObjectLinks.NodeDiscovered("node-b"));
         // Add model opened from a node has that node chosen (changes.md new 14, review MO-16).
         Assert.Equal("models/new?node=node-b", ObjectLinks.AddModelOn("node-b"));
         Assert.Equal("models/new?node=a%20b", ObjectLinks.AddModelOn("a b"));
@@ -67,7 +71,7 @@ public sealed class ObjectLinksTests
         string[] links =
         [
             ObjectLinks.Model(id), ObjectLinks.ModelSettings(id), ObjectLinks.ModelLogs(id), ObjectLinks.ModelBenchmark(id),
-            ObjectLinks.ModelTune(id), ObjectLinks.Node(id), ObjectLinks.Job(id), ObjectLinks.SavedRuns(id), ObjectLinks.Run(id, "r"), ObjectLinks.NodeServices(id), ObjectLinks.ResultsLibrary(id),
+            ObjectLinks.ModelTune(id), ObjectLinks.Node(id), ObjectLinks.Job(id), ObjectLinks.SavedRuns(id), ObjectLinks.Run(id, "r"), ObjectLinks.NodeServices(id), ObjectLinks.NodeDiscovered(id), ObjectLinks.ResultsLibrary(id),
             ObjectLinks.AllJobsOf(id),
         ];
 

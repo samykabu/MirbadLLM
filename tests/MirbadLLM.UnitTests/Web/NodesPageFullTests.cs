@@ -36,7 +36,7 @@ namespace MirbadLLM.UnitTests.Web;
 /// menu actions (approve, reject, drain / undrain, rekey, revoke with typed confirmation and admin re-auth), the detail
 /// tabs (GPUs, Models, Operations, Recent commands, Certificates with CA rotation, Settings) and the single-DGX view.
 /// </summary>
-public sealed class NodesPageFullTests : IAsyncDisposable
+public sealed partial class NodesPageFullTests : IAsyncDisposable
 {
     private const string Password = "correct horse battery staple";
     private const string AgentIp = "192.0.2.50";
@@ -90,17 +90,17 @@ public sealed class NodesPageFullTests : IAsyncDisposable
         }
     }
 
-    // ---------- Add node ----------
+    // ---------- Add node (its own page since phase 6: /add-node) ----------
 
     [Fact]
     public async Task AddNode_CreatesTheToken_ShowsPromptAndOneLineCommands_WaitsLive_AndApprovesThePinnedKey()
     {
         Setup();
-        var cut = RenderList();
+        var cut = RenderAddNode();
 
-        OpenAddNode(cut);
-        Assert.Equal("true", cut.Find("[data-testid=add-node]").GetAttribute("data-open"));
+        // Nothing can be created before an id is typed, and the button says why (XC-06).
         Assert.True(cut.Find("[data-testid=add-node-confirm]").HasAttribute("disabled"));
+        Assert.Equal("Type a node id", Text(cut, "add-node-confirm-why"));
 
         // The id is checked as it is typed.
         InputAt(cut, "[data-testid=add-node-id]", "PC Office");
@@ -124,8 +124,14 @@ public sealed class NodesPageFullTests : IAsyncDisposable
         Assert.StartsWith("sha256:", Text(cut, "add-node-command-ca-hash"), StringComparison.Ordinal);
         Assert.Contains("Windows and macOS", Text(cut, "add-node-command-os-note"), StringComparison.Ordinal);
         Assert.NotNull(cut.Find("[data-testid=add-node-waiting]"));
+        // The three steps side by side; the stepper says what each one decided (changes.md 6.26), the expiry is in step 2's header.
+        Assert.Equal("pc-office · token for 30 minutes", cut.Find("[data-testid=add-node-step-details] span").TextContent);
+        Assert.Contains("c-done", cut.Find("[data-testid=add-node-step-details]").ClassName, StringComparison.Ordinal);
+        Assert.StartsWith("waiting for the agent · 30 min left", cut.Find("[data-testid=add-node-step-join] span").TextContent, StringComparison.Ordinal);
+        Assert.Contains("in 30 min", Text(cut, "add-node-expiry"), StringComparison.Ordinal);
+        Assert.Equal("pc-office", Text(cut, "add-node-details-id"));
 
-        cut.ChangeAt("[data-testid=add-node-command-mode-inline]", true);
+        cut.ClickAt("[data-testid=add-node-command-mode-inline]");
         string inline = Text(cut, "add-node-command-linux");
         Assert.Equal($"sudo MIRBADLLM_JOIN_TOKEN='{token}' {prompt["sudo ".Length..]}", inline);
 
@@ -136,7 +142,7 @@ public sealed class NodesPageFullTests : IAsyncDisposable
         // The token is never in the URL.
         Assert.DoesNotContain(token, _ctx.Services.GetRequiredService<NavigationManager>().Uri, StringComparison.Ordinal);
 
-        // The agent enrolls with it; the dialog moves on to approval and shows what to check.
+        // The agent enrolls with it; the page moves on to approval and shows what to check.
         _time.Advance(TimeSpan.FromSeconds(20));
         string pin = await EnrollAsync(token, "pc-office");
         cut.ClickAt("[data-testid=add-node-check]");
@@ -145,19 +151,25 @@ public sealed class NodesPageFullTests : IAsyncDisposable
         Assert.Equal(AgentIp, Text(cut, "add-node-facts-from"));
         Assert.Contains("Ubuntu 24.04 LTS · amd64", Text(cut, "add-node-facts-os"), StringComparison.Ordinal);
         Assert.Equal("1 × NVIDIA GeForce RTX 4060 Ti 16.0 GiB", Text(cut, "add-node-facts-gpus"));
-        Assert.Equal("Approve", cut.Find("[data-testid=add-node-confirm]").TextContent.Trim());
+        // The used token is not shown again.
+        Assert.DoesNotContain(token, cut.Markup, StringComparison.Ordinal);
+        Assert.Equal("Token used", Text(cut, "add-node-expiry"));
 
-        cut.ClickAt("[data-testid=add-node-confirm]");
+        // Approve opens the shared confirmation (the one Nodes uses), which pins the key it shows.
+        cut.ClickAt("[data-testid=add-node-approve]");
+        Assert.Equal("true", cut.Find("[data-testid=node-approve]").GetAttribute("data-open"));
+        Assert.Equal(Spki.ToDisplayFingerprint(pin), Text(cut, "node-approve-facts-fingerprint"));
+        cut.ClickAt("[data-testid=node-approve-confirm]");
 
-        cut.WaitForAssertion(() => Assert.Contains("is approved", Text(cut, "nodes-status"), StringComparison.Ordinal), Wait);
-        Assert.Equal("false", cut.Find("[data-testid=add-node]").GetAttribute("data-open"));
-        // MO-16: the result of approving in the dialog links to Add model on that node, as a row approve does.
-        Assert.Equal("models/new?node=pc-office", cut.Find("[data-testid=nodes-status-add-model]").GetAttribute("href"));
+        cut.WaitForAssertion(() => Assert.Contains("is approved", Text(cut, "add-node-status"), StringComparison.Ordinal), Wait);
+        // MO-16: the result of approving links to Add model on that node, and to the node.
+        Assert.Equal("models/new?node=pc-office", cut.Find("[data-testid=add-node-status-add-model]").GetAttribute("href"));
+        Assert.Equal("nodes/pc-office", cut.Find("[data-testid=add-node-status-open]").GetAttribute("href"));
+        Assert.Contains("key pinned", cut.Find("[data-testid=add-node-step-approve] span").TextContent, StringComparison.Ordinal);
         NodeRecord record = (await Nodes.GetAsync("pc-office"))!;
         Assert.True(record.Approved);
         Assert.True(Spki.PinEquals(pin, record.CertSpkiSha256!));
         Assert.Equal("Office PC", record.DisplayName);
-        Assert.NotNull(cut.Find("[data-testid=nodes-row-pc-office]"));
 
         // Audit lines for both steps, none holding the token.
         var lines = await Audit.ReadAsync(new AuditQuery { NodeId = "pc-office" });
@@ -166,6 +178,11 @@ public sealed class NodesPageFullTests : IAsyncDisposable
         string auditText = string.Concat(Directory.GetFiles(Path.Combine(DataDir, "audit")).Select(File.ReadAllText));
         Assert.DoesNotContain(token, auditText, StringComparison.Ordinal);
         Assert.DoesNotContain(Password, auditText, StringComparison.Ordinal);
+
+        // Add another node: an empty form again.
+        cut.ClickAt("[data-testid=add-node-another]");
+        cut.WaitForAssertion(() => Assert.Equal("", cut.Find("[data-testid=add-node-id]").GetAttribute("value") ?? ""), Wait);
+        Assert.Empty(cut.FindAll("[data-testid=add-node-status]"));
     }
 
     [Fact]
@@ -173,14 +190,13 @@ public sealed class NodesPageFullTests : IAsyncDisposable
     {
         Setup();
         _auth!.SetNotAuthorized();
-        var cut = RenderList();
-        OpenAddNode(cut);
+        var cut = RenderAddNode();
         InputAt(cut, "[data-testid=add-node-id]", "pc-office");
 
         cut.ClickAt("[data-testid=add-node-confirm]");
 
-        Assert.Contains("Sign in to the portal", Text(cut, "add-node-error"), StringComparison.Ordinal);
-        Assert.Equal("true", cut.Find("[data-testid=add-node]").GetAttribute("data-open"));
+        cut.WaitForAssertion(() => Assert.Contains("Sign in to the portal", Text(cut, "add-node-error"), StringComparison.Ordinal), Wait);
+        Assert.Empty(cut.FindAll("[data-testid=add-node-command]"));
         Assert.Empty(cut.FindAll("[data-testid=add-node-password]"));
         Assert.Empty(await Nodes.ListJoinTokensAsync());
         Assert.Contains(await Audit.ReadAsync(new AuditQuery { NodeId = "pc-office" }),
@@ -188,7 +204,7 @@ public sealed class NodesPageFullTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task AddNode_IdCheck_RefusesEnrolledRevokedAndReservedIds()
+    public async Task AddNode_IdCheck_RefusesEnrolledRevokedAndReservedIds_AndATakenIdLinksToItsNode()
     {
         Setup();
         await Nodes.UpsertAsync(Approved("dgx"));
@@ -196,19 +212,27 @@ public sealed class NodesPageFullTests : IAsyncDisposable
         await Nodes.RevokeAsync("old");
         var existing = await Nodes.ListAsync();
 
-        Assert.Contains("already enrolled", AddNodeDialog.IdRefusal("dgx", existing), StringComparison.Ordinal);
-        Assert.Contains("revoked", AddNodeDialog.IdRefusal("old", existing), StringComparison.Ordinal);
-        Assert.Contains("reserved", AddNodeDialog.IdRefusal("join-tokens", existing), StringComparison.Ordinal);
-        Assert.NotNull(AddNodeDialog.IdRefusal("-bad", existing));
-        Assert.NotNull(AddNodeDialog.IdRefusal(new string('a', 41), existing));
-        Assert.Null(AddNodeDialog.IdRefusal("pc-office", existing));
+        Assert.Contains("already enrolled", AddNode.IdRefusal("dgx", existing), StringComparison.Ordinal);
+        Assert.Contains("revoked", AddNode.IdRefusal("old", existing), StringComparison.Ordinal);
+        Assert.Contains("reserved", AddNode.IdRefusal("join-tokens", existing), StringComparison.Ordinal);
+        Assert.NotNull(AddNode.IdRefusal("-bad", existing));
+        Assert.NotNull(AddNode.IdRefusal(new string('a', 41), existing));
+        Assert.Null(AddNode.IdRefusal("pc-office", existing));
 
-        var cut = RenderList();
-        OpenAddNode(cut);
+        var cut = RenderAddNode();
         InputAt(cut, "[data-testid=add-node-id]", "dgx");
-        // The dialog reads the registry when it opens; the check applies as soon as that read is in.
-        cut.WaitForAssertion(() => Assert.Contains("Re-pair it", Text(cut, "add-node-id-error"), StringComparison.Ordinal), Wait);
+        // The page reads the registry when it opens; the check applies as soon as that read is in.
+        cut.WaitForAssertion(() => Assert.Contains("use Re-pair", Text(cut, "add-node-id-error"), StringComparison.Ordinal), Wait);
+        // A taken id links to the node, where Re-pair is (changes.md 6.29).
+        Assert.Equal("nodes/dgx", cut.Find("[data-testid=add-node-id-open]").GetAttribute("href"));
+        Assert.Contains("use Re-pair. Open dgx", Text(cut, "add-node-id-error"), StringComparison.Ordinal);
         Assert.True(cut.Find("[data-testid=add-node-confirm]").HasAttribute("disabled"));
+        Assert.Equal("The node id is taken", Text(cut, "add-node-confirm-why"));
+
+        // A revoked id is refused without a link: that node cannot be re-paired.
+        InputAt(cut, "[data-testid=add-node-id]", "old");
+        Assert.Contains("revoked", Text(cut, "add-node-id-error"), StringComparison.Ordinal);
+        Assert.Empty(cut.FindAll("[data-testid=add-node-id-open]"));
     }
 
     [Fact]
@@ -218,53 +242,150 @@ public sealed class NodesPageFullTests : IAsyncDisposable
         _gatedNodes = new GatedNodeRegistry(Nodes);
         Setup();
         await Nodes.UpsertAsync(Approved("dgx"));
-        var cut = RenderList();
 
         _gatedNodes.Hold();
-        cut.ClickAt("[data-testid=nodes-add]");
+        var cut = _ctx.Render<AddNode>();
         InputAt(cut, "[data-testid=add-node-id]", "dgx");
 
-        Assert.Equal(["1Details", "2Joincommand", "3Approve"], cut.FindAll("[data-testid=add-node-steps] li").Select(li => li.TextContent.Replace(" ", "", StringComparison.Ordinal).Trim()).ToArray());
-        Assert.Equal("step", cut.Find("[data-testid=add-node-steps] li").GetAttribute("aria-current"));
+        Assert.Equal(["Details", "Join command", "Approve"], cut.FindAll("[data-testid=add-node-steps] li b").Select(b => b.TextContent).ToArray());
+        Assert.Equal("step", cut.Find("[data-testid=add-node-steps] li div").GetAttribute("aria-current"));
         Assert.NotNull(cut.Find("[data-testid=add-node-id-checking]"));
         Assert.Empty(cut.FindAll("[data-testid=add-node-id-error]"));
         Assert.True(cut.Find("[data-testid=add-node-confirm]").HasAttribute("disabled"));
 
         _gatedNodes.Release();
-        cut.WaitForAssertion(() => Assert.Contains("Re-pair it", Text(cut, "add-node-id-error"), StringComparison.Ordinal), Wait);
+        cut.WaitForAssertion(() => Assert.Contains("use Re-pair", Text(cut, "add-node-id-error"), StringComparison.Ordinal), Wait);
         Assert.Empty(cut.FindAll("[data-testid=add-node-id-checking]"));
         Assert.True(cut.Find("[data-testid=add-node-confirm]").HasAttribute("disabled"));
         Assert.Empty(await Nodes.ListJoinTokensAsync());
     }
 
     [Fact]
-    public void AddNode_WithoutAdminLogin_ExplainsWhy_AndCannotCreateAToken()
+    public void AddNode_WithoutAdminLogin_SaysSoUpFront_AndCannotCreateAToken()
     {
         Setup(loginEnabled: false);
-        var cut = RenderList();
-        OpenAddNode(cut);
+        var cut = RenderAddNode();
         InputAt(cut, "[data-testid=add-node-id]", "pc-office");
 
         Assert.NotNull(cut.Find("[data-testid=add-node-login-disabled]"));
         Assert.Empty(cut.FindAll("[data-testid=add-node-password]"));
         Assert.True(cut.Find("[data-testid=add-node-confirm]").HasAttribute("disabled"));
+        Assert.Equal("Admin login: off", Text(cut, "add-node-confirm-why"));
+
+        // Nodes says it before the page opens (changes.md 6.8): Add node is off with the reason beside it.
+        var list = RenderList();
+        Assert.True(list.Find("[data-testid=nodes-add]").HasAttribute("disabled"));
+        Assert.Equal("Needs admin login: off", Text(list, "nodes-add-why"));
+        Assert.NotNull(list.Find("[data-testid=nodes-login-off]"));
     }
 
     [Fact]
-    public async Task AddNode_WithdrawToken_ExpiresItOnTheMaster()
+    public void Nodes_AddNode_IsALinkToItsPage_WithTheLoginRequirementBesideIt()
     {
         Setup();
-        var cut = RenderList();
-        OpenAddNode(cut);
+        var list = RenderList();
+
+        Assert.Equal("add-node", list.Find("[data-testid=nodes-add]").GetAttribute("href"));
+        Assert.Equal("Needs admin login: on", Text(list, "nodes-add-login"));
+        Assert.Empty(list.FindAll("[data-testid=nodes-login-off]"));
+    }
+
+    [Fact]
+    public async Task AddNode_WithdrawToken_AsksFirst_ThenExpiresItOnTheMaster()
+    {
+        Setup();
+        var cut = RenderAddNode();
         InputAt(cut, "[data-testid=add-node-id]", "pc-office");
         cut.ClickAt("[data-testid=add-node-confirm]");
         cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=add-node-command-token]")), Wait);
         string token = Text(cut, "add-node-command-token");
 
+        // FL-10: Withdraw token opens a confirmation; nothing is withdrawn until it is confirmed.
         cut.ClickAt("[data-testid=add-node-withdraw]");
+        Assert.Equal("true", cut.Find("[data-testid=node-withdraw]").GetAttribute("data-open"));
+        Assert.Contains(await Nodes.ListJoinTokensAsync(), t => t.NodeId == "pc-office" && t.UsedAt is null && t.ExpiresAt > _time.GetUtcNow());
+        cut.ClickAt("[data-testid=node-withdraw-confirm]");
 
-        cut.WaitForAssertion(() => Assert.Contains("withdrawn", Text(cut, "nodes-status"), StringComparison.Ordinal), Wait);
+        cut.WaitForAssertion(() => Assert.Contains("withdrawn", Text(cut, "add-node-status"), StringComparison.Ordinal), Wait);
+        Assert.Contains("c-callout--ok", cut.Find("[data-testid=add-node-status]").ClassName, StringComparison.Ordinal);
         Assert.Equal(JoinTokenConsumeOutcome.Expired, (await Nodes.TryConsumeJoinTokenAsync(token, "pc-office")).Outcome);
+        // The page is back at step 1 and the token is gone from it.
+        Assert.NotNull(cut.Find("[data-testid=add-node-id]"));
+        Assert.DoesNotContain(token, cut.Markup, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AddNode_Reject_AsksFirst_ThenRemovesThePendingNode()
+    {
+        Setup();
+        var cut = RenderAddNode();
+        InputAt(cut, "[data-testid=add-node-id]", "pc-office");
+        cut.ClickAt("[data-testid=add-node-confirm]");
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=add-node-command-token]")), Wait);
+        _time.Advance(TimeSpan.FromSeconds(20));
+        await EnrollAsync(Text(cut, "add-node-command-token"), "pc-office");
+        cut.ClickAt("[data-testid=add-node-check]");
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=add-node-enrolled]")), Wait);
+
+        // FL-10: the same Reject confirmation as on Nodes; the node stays until it is confirmed.
+        cut.ClickAt("[data-testid=add-node-reject]");
+        Assert.Equal("true", cut.Find("[data-testid=node-reject]").GetAttribute("data-open"));
+        Assert.NotNull(await Nodes.GetAsync("pc-office"));
+        cut.ClickAt("[data-testid=node-reject-confirm]");
+
+        cut.WaitForAssertion(() => Assert.Contains("rejected", Text(cut, "add-node-status"), StringComparison.Ordinal), Wait);
+        Assert.Contains("c-callout--warn", cut.Find("[data-testid=add-node-status]").ClassName, StringComparison.Ordinal);
+        Assert.Null(await Nodes.GetAsync("pc-office"));
+    }
+
+    [Fact]
+    public async Task AddNode_ANodeApprovedElsewhere_EndsThePageAsApproved_WithItsNextSteps()
+    {
+        // cov 107, missed 24: the page looks for the enrolment and moves on by itself when the node was approved elsewhere.
+        Setup();
+        var cut = RenderAddNode();
+        InputAt(cut, "[data-testid=add-node-id]", "pc-office");
+        cut.ClickAt("[data-testid=add-node-confirm]");
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=add-node-waiting]")), Wait);
+        Assert.Contains("looks every 2 s", Text(cut, "add-node-waiting"), StringComparison.Ordinal);
+        _time.Advance(TimeSpan.FromSeconds(20));
+        await EnrollAsync(Text(cut, "add-node-command-token"), "pc-office");
+        await Nodes.UpdateAsync("pc-office", n => n with { Approved = true }); // another tab, or the API
+
+        cut.ClickAt("[data-testid=add-node-check]");
+
+        cut.WaitForAssertion(() => Assert.Contains("pc-office is approved.", Text(cut, "add-node-status"), StringComparison.Ordinal), Wait);
+        Assert.Contains("c-callout--ok", cut.Find("[data-testid=add-node-status]").ClassName, StringComparison.Ordinal);
+        Assert.Equal("nodes/pc-office", cut.Find("[data-testid=add-node-status-open]").GetAttribute("href"));
+        Assert.Contains("node=pc-office", cut.Find("[data-testid=add-node-status-add-model]").GetAttribute("href"), StringComparison.Ordinal);
+        Assert.Empty(cut.FindAll("[data-testid=add-node-waiting]"));
+    }
+
+    [Fact]
+    public void AddNode_AnExpiredToken_OffersANewOne_WithTheSameDetails()
+    {
+        Setup();
+        var cut = RenderAddNode();
+        InputAt(cut, "[data-testid=add-node-id]", "pc-office");
+        cut.ChangeAt("[data-testid=add-node-ttl]", "10");
+        cut.ClickAt("[data-testid=add-node-confirm]");
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=add-node-command-token]")), Wait);
+        string first = Text(cut, "add-node-command-token");
+
+        _time.Advance(TimeSpan.FromMinutes(11));
+        cut.ClickAt("[data-testid=add-node-check]");
+
+        // changes.md 6.27: the expired command is not shown; a new token keeps the details from step 1.
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=add-node-expired]")), Wait);
+        Assert.DoesNotContain(first, cut.Markup, StringComparison.Ordinal);
+        Assert.Contains("c-fail", cut.Find("[data-testid=add-node-step-join]").ClassName, StringComparison.Ordinal);
+        Assert.Equal("Token expired", Text(cut, "add-node-expiry"));
+
+        cut.ClickAt("[data-testid=add-node-new-token]");
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=add-node-command-token]")), Wait);
+        Assert.NotEqual(first, Text(cut, "add-node-command-token"));
+        Assert.Equal("pc-office", Text(cut, "add-node-details-id"));
+        Assert.Contains("(in 10 min)", Text(cut, "add-node-command-expires"), StringComparison.Ordinal);
     }
 
     // ---------- Row menu: approve, reject, drain, revoke, rekey ----------
@@ -277,21 +398,36 @@ public sealed class NodesPageFullTests : IAsyncDisposable
         await PendingAsync("pc-office");
         var cut = RenderList();
 
-        Assert.Contains("Auto-update agents", Text(cut, "agent-updates"), StringComparison.Ordinal);
-        Assert.Equal("false", cut.Find("[role=switch]").GetAttribute("aria-checked"));
-        Assert.Equal("Auto-update agents", Text(cut, "agent-updates-automatic"));
+        // Option C's "Agents" line on top of the node table: the setting in words and the button that changes it.
+        Assert.Equal("Automatic agent updates: Off", Text(cut, "agent-updates-automatic-state"));
+        Assert.Equal("Turn on…", Text(cut, "agent-updates-automatic"));
 
         Assert.Empty(cut.FindAll("[data-testid=agent-updates-password]"));
         Assert.False(cut.Find("[data-testid=agent-updates-automatic]").HasAttribute("disabled"));
+        // The switch asks first (changes.md 6.4): nothing changes until the confirmation, and Keep it off leaves it off.
         cut.ClickAt("[data-testid=agent-updates-automatic]");
-        cut.WaitForAssertion(() => Assert.Equal("Automatic agent updates are on.", Text(cut, "agent-updates-message")), Wait);
-        Assert.True(Admin.UpdateSettings!.Automatic);
-        Assert.Equal("Auto-update agents", Text(cut, "agent-updates-automatic"));
+        Assert.Equal("true", cut.Find("[data-testid=agent-updates-confirm-automatic]").GetAttribute("data-open"));
+        Assert.Contains("one node at a time", Text(cut, "agent-updates-confirm-automatic"), StringComparison.Ordinal);
+        Assert.Contains("applies for every admin", Text(cut, "agent-updates-confirm-automatic"), StringComparison.Ordinal);
+        Assert.False(Admin.UpdateSettings!.Automatic);
+        Assert.Equal("Keep it off", Text(cut, "agent-updates-confirm-automatic-cancel"));
+        cut.ClickAt("[data-testid=agent-updates-confirm-automatic-cancel]");
+        Assert.False(Admin.UpdateSettings!.Automatic);
 
         cut.ClickAt("[data-testid=agent-updates-automatic]");
-        cut.WaitForAssertion(() => Assert.Equal("Automatic agent updates are off.", Text(cut, "agent-updates-message")), Wait);
+        cut.ClickAt("[data-testid=agent-updates-confirm-automatic-confirm]");
+        // The result is the page's message, in the tone of the outcome (FL-09).
+        cut.WaitForAssertion(() => Assert.Equal("Automatic agent updates are on.", cut.Find("[data-testid=nodes-status] .c-ct").TextContent.Trim()), Wait);
+        Assert.True(Admin.UpdateSettings!.Automatic);
+        Assert.Equal("Automatic agent updates: On", Text(cut, "agent-updates-automatic-state"));
+        Assert.Equal("Turn off…", Text(cut, "agent-updates-automatic"));
+
+        cut.ClickAt("[data-testid=agent-updates-automatic]");
+        Assert.Contains("Turn automatic agent updates off?", Text(cut, "agent-updates-confirm-automatic"), StringComparison.Ordinal);
+        cut.ClickAt("[data-testid=agent-updates-confirm-automatic-confirm]");
+        cut.WaitForAssertion(() => Assert.Equal("Automatic agent updates are off.", cut.Find("[data-testid=nodes-status] .c-ct").TextContent.Trim()), Wait);
         Assert.False(Admin.UpdateSettings!.Automatic);
-        Assert.Equal("Auto-update agents", Text(cut, "agent-updates-automatic"));
+        Assert.Equal("Turn on…", Text(cut, "agent-updates-automatic"));
     }
 
     [Fact]
@@ -303,13 +439,16 @@ public sealed class NodesPageFullTests : IAsyncDisposable
 
         Assert.Equal("pending-approval", cut.Find("[data-testid=nodes-state-pc-office]").GetAttribute("data-state"));
         var menu = cut.Find("[data-testid=nodes-more-pc-office-menu]");
-        Assert.NotNull(menu.QuerySelector("[data-testid=nodes-approve-pc-office]"));
+        // Approve shows once per pending node (changes.md 6.5): the row's button, not the menu.
+        Assert.Null(menu.QuerySelector("[data-testid=nodes-approve-pc-office]"));
+        Assert.Single(cut.FindAll("[data-testid=nodes-approve-open-pc-office]"));
         Assert.NotNull(menu.QuerySelector("[data-testid=nodes-reject-pc-office]"));
+        Assert.Null(menu.QuerySelector("[data-testid=nodes-services-pc-office]")); // not before it is approved
         Assert.Null(menu.QuerySelector("[data-testid=nodes-revoke-pc-office]"));
         Assert.Null(menu.QuerySelector("[data-testid=nodes-drain-pc-office]"));
         Assert.Null(menu.QuerySelector("[data-testid=nodes-add-model-pc-office]")); // not before it is approved
 
-        cut.ClickAt("[data-testid=nodes-approve-pc-office]");
+        cut.ClickAt("[data-testid=nodes-approve-open-pc-office]");
         Assert.Equal("true", cut.Find("[data-testid=node-approve]").GetAttribute("data-open"));
         Assert.Equal(Spki.ToDisplayFingerprint(pin), Text(cut, "node-approve-facts-fingerprint"));
 
@@ -330,7 +469,7 @@ public sealed class NodesPageFullTests : IAsyncDisposable
         Setup();
         await PendingAsync("pc-office");
         var cut = RenderList();
-        cut.ClickAt("[data-testid=nodes-approve-pc-office]");
+        cut.ClickAt("[data-testid=nodes-approve-open-pc-office]");
 
         // Another enrollment (a new token, a new key) lands while the dialog shows the first fingerprint.
         var second = await Admin.CreateJoinTokenAsync(new JoinTokenCreateRequest { NodeId = "pc-office", Password = Password }, TestCaller);
@@ -338,7 +477,7 @@ public sealed class NodesPageFullTests : IAsyncDisposable
 
         cut.ClickAt("[data-testid=node-approve-confirm]");
 
-        Assert.Contains("enrolled again with another key", Text(cut, "node-action-error"), StringComparison.Ordinal);
+        Assert.Contains("enrolled again with another key", Text(cut, "node-approve-refusal"), StringComparison.Ordinal);
         Assert.Equal("true", cut.Find("[data-testid=node-approve]").GetAttribute("data-open"));
         NodeRecord record = (await Nodes.GetAsync("pc-office"))!;
         Assert.False(record.Approved);
@@ -354,7 +493,7 @@ public sealed class NodesPageFullTests : IAsyncDisposable
 
         cut.ClickAt("[data-testid=nodes-reject-pc-office]");
         Assert.Contains("pending key", Text(cut, "node-reject"), StringComparison.Ordinal);
-        Assert.Contains("btn-danger", cut.Find("[data-testid=node-reject-confirm]").ClassName, StringComparison.Ordinal);
+        Assert.Contains("c-btn--confirm-danger", cut.Find("[data-testid=node-reject-confirm]").ClassName, StringComparison.Ordinal);
         cut.ClickAt("[data-testid=node-reject-confirm]");
 
         cut.WaitForAssertion(() => Assert.Contains("rejected", Text(cut, "nodes-status"), StringComparison.Ordinal), Wait);
@@ -420,12 +559,12 @@ public sealed class NodesPageFullTests : IAsyncDisposable
 
         cut.ClickAt("[data-testid=nodes-revoke-pc-office]");
         string consequence = Text(cut, "node-revoke-consequence");
-        Assert.Contains("Revoke node pc-office?", consequence, StringComparison.Ordinal);
+        Assert.Contains("pc-office", cut.Find("[data-testid=node-revoke] h2").TextContent, StringComparison.Ordinal);
         Assert.Contains("2 models placed there become unplaced and stop serving.", consequence, StringComparison.Ordinal);
         Assert.Contains("The agent keeps running but the master will no longer talk to it.", consequence, StringComparison.Ordinal);
         Assert.Contains("gemma, qwen", cut.Find("[data-testid=node-revoke]").TextContent, StringComparison.Ordinal);
         var confirm = () => cut.Find("[data-testid=node-revoke-confirm]");
-        Assert.Contains("btn-danger-fill", confirm().GetAttribute("class"), StringComparison.Ordinal);
+        Assert.Contains("c-btn--confirm-danger", confirm().GetAttribute("class"), StringComparison.Ordinal);
         Assert.True(confirm().HasAttribute("disabled"));
 
         InputAt(cut, "[data-testid=node-revoke-typed]", "pc-office");
@@ -466,7 +605,7 @@ public sealed class NodesPageFullTests : IAsyncDisposable
         string prompt = Text(cut, "node-rekey-command-linux-prompt");
         Assert.StartsWith($"sudo ./install-agent.sh --rekey --node-id pc-office --node-uid {uid} ", prompt, StringComparison.Ordinal);
         string token = Text(cut, "node-rekey-command-token");
-        cut.ChangeAt("[data-testid=node-rekey-command-mode-inline]", true);
+        cut.ClickAt("[data-testid=node-rekey-command-mode-inline]");
         Assert.Contains($"MIRBADLLM_JOIN_TOKEN='{token}'", Text(cut, "node-rekey-command-linux"), StringComparison.Ordinal);
         Assert.NotNull(cut.Find("[data-testid=node-rekey-pending-note]"));
         Assert.Contains(await Nodes.ListJoinTokensAsync(), t => t.NodeId == "pc-office" && t.Purpose == JoinTokenPurpose.Rekey);
@@ -548,10 +687,12 @@ public sealed class NodesPageFullTests : IAsyncDisposable
         Assert.NotNull(menu.QuerySelector("[data-testid=nodes-rekey-pc-office]"));
         Assert.NotNull(menu.QuerySelector("[data-testid=nodes-revoke-pc-office]"));
         Assert.Equal("models/new?node=pc-office", menu.QuerySelector("[data-testid=nodes-add-model-pc-office]")!.GetAttribute("href")); // MO-16
+        Assert.Equal("services?node=pc-office", menu.QuerySelector("[data-testid=nodes-services-pc-office]")!.GetAttribute("href")); // changes.md 6.9
+        Assert.Equal("Re-pair…", menu.QuerySelector("[data-testid=nodes-rekey-pc-office]")!.TextContent.Trim()); // one name (6.5)
         Assert.Null(menu.QuerySelector("[data-testid=nodes-approve-pc-office]"));
         Assert.Null(menu.QuerySelector("[data-testid=nodes-reject-pc-office]"));
-        // No CertificateRotationService in this master: no rotate item.
-        Assert.Null(menu.QuerySelector("[data-testid=nodes-rotate-pc-office]"));
+        // No CertificateRotationService in this master: the item stays, off, with its reason (changes.md 6.9, missed 13).
+        Assert.Equal("Rotate certificate: certificate rotation does not run on this master", menu.QuerySelector("[data-testid=nodes-rotate-pc-office]")!.TextContent.Trim());
         Assert.All(menu.QuerySelectorAll("button"), b => Assert.Equal("menuitem", b.GetAttribute("role")));
     }
 
@@ -567,11 +708,12 @@ public sealed class NodesPageFullTests : IAsyncDisposable
 
         var list = RenderList();
 
-        Assert.Single(list.FindAll("[data-testid=nodes-table] > article"));
+        Assert.Single(list.FindAll("[data-testid=nodes-table] tbody > tr"));
         Assert.Equal("online", list.Find("[data-testid=nodes-state-dgx]").GetAttribute("data-state"));
         Assert.Empty(list.FindAll("[data-testid=nodes-draining-dgx]"));
         Assert.Empty(list.FindAll("[data-testid=nodes-job-dgx]"));
-        Assert.Empty(list.FindAll("[data-testid=nodes-pager]"));
+        Assert.Empty(list.FindAll("[data-testid=nodes-pager-next]"));
+        Assert.Equal("Nothing needs you.", list.Find("[data-testid=nodes-reasons-dgx]").TextContent.Trim());
         Assert.Empty(list.FindAll("[data-testid=nodes-status]"));
         Assert.Empty(list.FindAll("[data-testid=nodes-error]"));
         Assert.NotNull(list.Find("[data-testid=nodes-add]"));
@@ -635,8 +777,10 @@ public sealed class NodesPageFullTests : IAsyncDisposable
         var gpu0 = cut.Find("[data-testid=node-gpu-0]");
         Assert.Contains("NVIDIA GeForce RTX 4060 Ti", gpu0.TextContent, StringComparison.Ordinal);
         Assert.Contains("GPU-a", gpu0.TextContent, StringComparison.Ordinal);
-        Assert.Contains("12.0 GiB", gpu0.TextContent, StringComparison.Ordinal);
-        Assert.Contains("2.0 GiB", gpu0.TextContent, StringComparison.Ordinal);
+        // Units in the column header (KIT rule 4): free 12.0, reserve 2.0, and the two computed columns (changes.md 6.16).
+        Assert.Equal("12.0", gpu0.QuerySelector("[data-label=Free]")!.TextContent.Trim());
+        Assert.Equal("2.0", gpu0.QuerySelector("[data-label=Reserve]")!.TextContent.Trim());
+        Assert.Equal("10.0", Text(cut, "node-gpu-0-new"));
         Assert.Equal("37%", Text(cut, "node-gpu-0-util"));
         Assert.Equal("—", Text(cut, "node-gpu-1-util"));
         Assert.Contains("—", cut.Find("[data-testid=node-gpu-1]").TextContent, StringComparison.Ordinal);
@@ -737,13 +881,13 @@ public sealed class NodesPageFullTests : IAsyncDisposable
         Assert.Contains("A start is refused while a GPU's free VRAM cannot be read.", note, StringComparison.Ordinal);
 
         var known = detail.Find("[data-testid=node-gpu-0]");
-        Assert.Equal("16.0 GiB", known.QuerySelector("[data-label='VRAM total']")!.TextContent.Trim());
-        Assert.Equal("4.0 GiB", known.QuerySelector("[data-label=Used]")!.TextContent.Trim());
-        Assert.Equal("12.0 GiB", known.QuerySelector("[data-label=Free]")!.TextContent.Trim());
+        Assert.Equal("16.0", known.QuerySelector("[data-label='VRAM total']")!.TextContent.Trim());
+        Assert.Equal("4.0", known.QuerySelector("[data-label=Used]")!.TextContent.Trim());
+        Assert.Equal("12.0", known.QuerySelector("[data-label=Free]")!.TextContent.Trim());
         Assert.Equal("—", Text(detail, "node-gpu-0-util"));
 
         var unread = detail.Find("[data-testid=node-gpu-1]");
-        Assert.Equal("16.0 GiB", unread.QuerySelector("[data-label='VRAM total']")!.TextContent.Trim());
+        Assert.Equal("16.0", unread.QuerySelector("[data-label='VRAM total']")!.TextContent.Trim());
         Assert.Equal("—", unread.QuerySelector("[data-label=Used]")!.TextContent.Trim());
         Assert.Equal("—", unread.QuerySelector("[data-label=Free]")!.TextContent.Trim());
         Assert.Equal("—", Text(detail, "node-gpu-1-util"));
@@ -793,8 +937,8 @@ public sealed class NodesPageFullTests : IAsyncDisposable
         Assert.Equal("ready", cut.Find("[data-testid=node-model-state-qwen]").GetAttribute("data-state"));
         Assert.Equal("—", Text(cut, "node-model-state-gemma"));
         var qwen = cut.Find("[data-testid=node-model-qwen]");
-        Assert.Contains("20.0 GiB", qwen.TextContent, StringComparison.Ordinal);
-        Assert.Contains("1", qwen.QuerySelector("[data-label=GPUs]")!.TextContent, StringComparison.Ordinal);
+        Assert.Equal("20.0", qwen.QuerySelector("[data-label=Budget]")!.TextContent.Trim());
+        Assert.Equal("GPU 1", qwen.QuerySelector("[data-label=GPUs]")!.TextContent.Trim());
         Assert.Equal("models/qwen/overview", cut.Find("[data-testid=node-model-open-qwen]").GetAttribute("href"));
         Assert.Equal("true", cut.Find("[data-testid=node-tabs-tab-overview]").GetAttribute("aria-selected"));
     }
@@ -822,7 +966,8 @@ public sealed class NodesPageFullTests : IAsyncDisposable
         Assert.Contains("Undrain", rows[0].TextContent, StringComparison.Ordinal);
         Assert.Contains("Succeeded", rows[0].TextContent, StringComparison.Ordinal);
         Assert.Contains("Admin (session 012345)", rows[0].TextContent, StringComparison.Ordinal);
-        Assert.Contains("1m 00s ago", rows[0].TextContent, StringComparison.Ordinal);
+        // The exact time and the actor are visible, not in tooltips (changes.md 6.18): "9 Dec 21:40:05".
+        Assert.Matches(@"^\d{1,2} [A-Z][a-z]{2}( \d{4})? \d{2}:\d{2}:\d{2}$", rows[0].QuerySelector("td")!.TextContent.Trim());
         Assert.Contains("not draining", rows[0].TextContent, StringComparison.Ordinal);
         Assert.Contains("Drain", rows[1].TextContent, StringComparison.Ordinal);
     }
@@ -861,16 +1006,20 @@ public sealed class NodesPageFullTests : IAsyncDisposable
         Assert.Equal(Spki.ToDisplayFingerprint(pin), Text(cut, "node-certs-pin"));
         Assert.Equal("Rotating: certificate issued", Text(cut, "node-certs-rotation"));
         Assert.Equal("agent busy", Text(cut, "node-certs-error"));
-        cut.ClickAt("[data-testid=node-settings-tabs-tab-ca-rotation]");
+        // Settings is one window: the CA rotation card sits beside the certificate (changes.md 6.14).
         Assert.Equal("Rotating the agent certificates", Text(cut, "node-ca-stage"));
         Assert.Equal("Trusts the new CA; certificate not rotated yet", Text(cut, "node-ca-progress"));
         Assert.Equal("timed out", Text(cut, "node-ca-error"));
         Assert.Contains("delete them once it closes", Text(cut, "node-ca-backups"), StringComparison.Ordinal);
         Assert.Equal("CA rotation", cut.Find("[data-testid=node-tabs-tab-settings-badge]").TextContent.Trim());
         Assert.Equal("true", cut.Find("[data-testid=node-tabs-tab-settings]").GetAttribute("aria-selected"));
-        // Re-pair and rotate are the header's actions now; no rotation service registered, so no rotate button.
+        // Re-pair and Rotate are in the bar and on the certificate card (changes.md 6.14, FL-14). No rotation service is
+        // registered, so Rotate stays with its reason.
         Assert.NotNull(cut.Find("[data-testid=node-rekey-pc-office]"));
-        Assert.Empty(cut.FindAll("[data-testid=node-rotate-pc-office]"));
+        Assert.NotNull(cut.Find("[data-testid=node-cert-rekey-pc-office]"));
+        Assert.Contains("rotation does not run", Text(cut, "node-cert-rotate-pc-office-why"), StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(PendingNodeFacts.Fingerprint(pin), cut.Find("[data-testid=node-fact-key]").GetAttribute("title"));
+        Assert.EndsWith("· 60 d", Text(cut, "node-fact-cert"), StringComparison.Ordinal);
         trust.Dispose();
     }
 
@@ -887,26 +1036,38 @@ public sealed class NodesPageFullTests : IAsyncDisposable
         Assert.Empty(cut.FindAll("[data-testid=node-settings-save]"));
         Assert.Equal("4", cut.Find("[data-testid=node-settings-reserve]").GetAttribute("value"));
 
-        // An invalid digest: the service refuses, the message shows under the form, nothing is written.
+        // An invalid digest is said under its field as it is typed (changes.md 6.22); Save stays off and nothing is written.
         InputAt(cut, "[data-testid=node-settings-vllm-digest]", "sha256:nope");
-        Assert.NotNull(cut.Find("[data-testid=node-settings-save]"));
+        Assert.Contains("Not a digest", Text(cut, "node-settings-vllm-digest-error"), StringComparison.Ordinal);
+        Assert.NotNull(cut.Find("[data-testid=node-settings-save]").GetAttribute("disabled"));
+        Assert.Equal("1 field needs fixing", Text(cut, "node-settings-save-why"));
         Submit(cut);
-        Assert.Contains("repository digest", Text(cut, "node-settings-error"), StringComparison.Ordinal);
+        Assert.Contains("needs fixing", Text(cut, "node-settings-result"), StringComparison.Ordinal);
         Assert.Null((await Nodes.GetAsync("pc-office"))!.DefaultVllmImageDigest);
+
+        // What the page does not check, the master refuses; its sentence shows beside the form, nothing is written.
+        InputAt(cut, "[data-testid=node-settings-vllm-digest]", "");
+        InputAt(cut, "[data-testid=node-settings-address]", "not an address");
+        Submit(cut);
+        cut.WaitForAssertion(() => Assert.Contains("is not an agent address", Text(cut, "node-settings-result"), StringComparison.Ordinal), Wait);
+        Assert.Equal("https://pc-office.lan:9443", (await Nodes.GetAsync("pc-office"))!.Address);
+        InputAt(cut, "[data-testid=node-settings-address]", "https://pc-office.lan:9443");
 
         InputAt(cut, "[data-testid=node-settings-vllm-digest]", "");
         InputAt(cut, "[data-testid=node-settings-name]", "Office workstation");
         InputAt(cut, "[data-testid=node-settings-reserve]", "6.5");
         InputAt(cut, "[data-testid=node-settings-gpu-0]", "1.5");
         InputAt(cut, "[data-testid=node-settings-labels]", "x64 office");
-        cut.ClickAt("[data-testid=node-settings-tabs-tab-certificate]");
-        Assert.Empty(cut.FindAll("[data-testid=node-settings-form]"));
-        cut.ClickAt("[data-testid=node-settings-tabs-tab-general]");
-        Assert.Equal("Office workstation", cut.Find("[data-testid=node-settings-name]").GetAttribute("value"));
-        Assert.Equal("6.5", cut.Find("[data-testid=node-settings-reserve]").GetAttribute("value"));
+        // The card footer says what changed before it is saved (changes.md 6.23).
+        Assert.Contains("Display name Office PC → Office workstation", Text(cut, "node-settings-changes"), StringComparison.Ordinal);
+        Assert.Contains("Memory reserve 4 → 6.5 GiB", Text(cut, "node-settings-changes"), StringComparison.Ordinal);
+        Assert.Contains("GPU 0 reserve none → 1.5 GiB", Text(cut, "node-settings-changes"), StringComparison.Ordinal);
+        Assert.Equal("Save 4 changes", Text(cut, "node-settings-save"));
         Submit(cut);
 
-        cut.WaitForAssertion(() => Assert.Contains("Saved the settings", Text(cut, "node-status"), StringComparison.Ordinal), Wait);
+        // The saved message appears beside the form, not at the top of the page.
+        cut.WaitForAssertion(() => Assert.Contains("Saved the settings", Text(cut, "node-settings-result"), StringComparison.Ordinal), Wait);
+        Assert.Empty(cut.FindAll("[data-testid=node-status]"));
         NodeRecord record = (await Nodes.GetAsync("pc-office"))!;
         Assert.Equal("Office workstation", record.DisplayName);
         Assert.Empty(cut.FindAll("[data-testid=node-settings-save]"));
@@ -920,7 +1081,7 @@ public sealed class NodesPageFullTests : IAsyncDisposable
         // Saving again without a change writes nothing.
         int lines = (await Audit.ReadAsync(new AuditQuery { NodeId = "pc-office" })).Count;
         Submit(cut);
-        Assert.Contains("Nothing to save", Text(cut, "node-status"), StringComparison.Ordinal);
+        Assert.Contains("Nothing to save", Text(cut, "node-settings-result"), StringComparison.Ordinal);
         Assert.Equal(lines, (await Audit.ReadAsync(new AuditQuery { NodeId = "pc-office" })).Count);
     }
 
@@ -984,9 +1145,8 @@ public sealed class NodesPageFullTests : IAsyncDisposable
         string x64 = AgentBundleFixtures.Write(bundles, "linux-x64", version: "0123456789ab");
         string arm = AgentBundleFixtures.Write(bundles, "linux-arm64", version: "0123456789ab");
         _ctx.Services.Configure<NodeApiOptions>(o => o.AgentBundleDirectory = bundles);
-        var cut = RenderList();
+        var cut = RenderAddNode();
 
-        OpenAddNode(cut);
         InputAt(cut, "[data-testid=add-node-id]", "pc-office");
         cut.ClickAt("[data-testid=add-node-confirm]");
 
@@ -1003,8 +1163,22 @@ public sealed class NodesPageFullTests : IAsyncDisposable
         Assert.DoesNotContain("in the folder with", Text(cut, "add-node-command-prompt-note"), StringComparison.Ordinal);
         Assert.Contains(x64, Text(cut, "add-node-command-agent"), StringComparison.Ordinal);
         Assert.Contains("0123456789ab", Text(cut, "add-node-command-agent"), StringComparison.Ordinal);
+        // Option C: the bundles in one line (the version once, every system), their SHA-256 in a list that opens on demand.
+        string summary = Text(cut, "add-node-command-agent-summary");
+        Assert.Equal(1, System.Text.RegularExpressions.Regex.Count(summary, "0123456789ab"));
+        Assert.Contains("linux-x64", summary, StringComparison.Ordinal);
+        Assert.Contains("linux-arm64", summary, StringComparison.Ordinal);
+        Assert.DoesNotContain(x64, summary, StringComparison.Ordinal);
+        var hashes = cut.Find("[data-testid=add-node-command-agent-hashes]");
+        Assert.Equal("details", hashes.TagName, ignoreCase: true);
+        Assert.False(hashes.HasAttribute("open"));
+        Assert.Contains("SHA-256 of the 2 bundles", hashes.TextContent, StringComparison.Ordinal);
+        Assert.Contains(x64, hashes.TextContent, StringComparison.Ordinal);
+        Assert.Contains(arm, hashes.TextContent, StringComparison.Ordinal);
+        Assert.Equal("v1 for linux-x64 · win-x64; v2 for osx-arm64", JoinCommandView.BundleSummary(
+            [new AgentBundleLink("linux-x64", "u", "h1", "v1"), new AgentBundleLink("osx-arm64", "u", "h2", "v2"), new AgentBundleLink("win-x64", "u", "h3", "v1")]));
 
-        cut.ChangeAt("[data-testid=add-node-command-mode-inline]", true);
+        cut.ClickAt("[data-testid=add-node-command-mode-inline]");
         string inline = Text(cut, "add-node-command-linux");
         Assert.Equal(prompt.Replace("sudo --preserve-env=MIRBADLLM_JOIN_TOKEN ", $"sudo MIRBADLLM_JOIN_TOKEN='{token}' ", StringComparison.Ordinal), inline);
         Assert.Contains("downloads the agent", Text(cut, "add-node-command-inline-note"), StringComparison.Ordinal);
@@ -1014,9 +1188,8 @@ public sealed class NodesPageFullTests : IAsyncDisposable
     public void AddNode_WithoutAgentBundles_KeepsTheRunInTheFolderText()
     {
         Setup();
-        var cut = RenderList();
+        var cut = RenderAddNode();
 
-        OpenAddNode(cut);
         InputAt(cut, "[data-testid=add-node-id]", "pc-office");
         cut.ClickAt("[data-testid=add-node-confirm]");
 
@@ -1127,11 +1300,12 @@ public sealed class NodesPageFullTests : IAsyncDisposable
         return cut;
     }
 
-    /// <summary>Opens the Add node dialog and waits for its read of the registered nodes (the id check needs it).</summary>
-    private static void OpenAddNode(IRenderedComponent<Nodes> cut)
+    /// <summary>Renders the Add node page and waits for its read of the registered nodes (the id check needs it).</summary>
+    private IRenderedComponent<AddNode> RenderAddNode()
     {
-        cut.ClickAt("[data-testid=nodes-add]");
+        var cut = _ctx.Render<AddNode>();
         cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[data-testid=add-node-id-checking]")), Wait);
+        return cut;
     }
 
     /// <summary>Renders a node's detail page and waits for its first read.</summary>

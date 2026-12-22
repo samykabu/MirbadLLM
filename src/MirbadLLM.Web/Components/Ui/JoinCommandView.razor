@@ -9,34 +9,23 @@
    history, and the installer asks for it; "Token in the command" is the one-line form the master builds. Every value has
    a Copy button that copies the exact, unwrapped text. The token lives only in this component's parameters: it is never
    put in the URL, logged, or kept after the dialog closes. *@
-<div class="join-command" data-testid="@TestId">
-    <Tabs Items="OsTabs" @bind-SelectedId="_os" AriaLabel="Operating system" TestId="@($"{TestId}-os")">
+<div class="@(C ? "join-command c-stack" : "join-command")" data-testid="@TestId">
+    <Tabs Items="OsTabs" @bind-SelectedId="_os" AriaLabel="Operating system" TestId="@($"{TestId}-os")" Variant="@(C ? TabsVariant.Segmented : TabsVariant.Line)">
         <ChildContent Context="os">
             @if (os == "linux")
             {
                 @if (PromptCommand is { } prompt)
                 {
-                    <div class="segmented" role="radiogroup" aria-label="How to pass the token" data-testid="@($"{TestId}-mode")">
-                        <label class="segmented-option">
-                            <input type="radio" name="@($"{TestId}-mode")" checked="@(!_inline)" data-testid="@($"{TestId}-mode-prompt")"
-                                   @onchange="() => _inline = false" />
-                            <span>Paste the token at a prompt</span>
-                        </label>
-                        <label class="segmented-option">
-                            <input type="radio" name="@($"{TestId}-mode")" checked="@_inline" data-testid="@($"{TestId}-mode-inline")"
-                                   @onchange="() => _inline = true" />
-                            <span>Token in the command</span>
-                        </label>
-                    </div>
+                    @ModeChoice("mode", _inline, v => _inline = v)
                     @if (_inline)
                     {
                         @if (DownloadsAgent)
                         {
-                            <p class="muted" data-testid="@($"{TestId}-inline-note")">One line to paste on the PC (needs <code>curl</code> and <code>sudo</code>): it downloads the agent for the PC's architecture from this master, checks its SHA-256 before running anything, and installs it. The token is briefly visible to other users in <code>ps</code> and stays in the shell history.</p>
+                            <p class="@Muted" data-testid="@($"{TestId}-inline-note")">One line to paste on the PC (needs <code>curl</code> and <code>sudo</code>): it downloads the agent for the PC's architecture from this master, checks its SHA-256 before running anything, and installs it. The token is briefly visible to other users in <code>ps</code> and stays in the shell history.</p>
                         }
                         else
                         {
-                            <p class="muted" data-testid="@($"{TestId}-inline-note")">One line to paste. The token is briefly visible to other users in <code>ps</code> and stays in the shell history.</p>
+                            <p class="@Muted" data-testid="@($"{TestId}-inline-note")">One line to paste. The token is briefly visible to other users in <code>ps</code> and stays in the shell history.</p>
                         }
                         @CommandBlock(Response.Commands.Linux, "linux", "Copy the command")
                     }
@@ -44,17 +33,14 @@
                     {
                         @if (DownloadsAgent)
                         {
-                            <p class="muted" data-testid="@($"{TestId}-prompt-note")">Paste this on the PC (needs <code>curl</code> and <code>sudo</code>; no checkout or Docker build). It downloads the agent for the PC's architecture from this master, checks its SHA-256 before running anything, and asks for the token, which then never appears on the command line or in the shell history.</p>
+                            <p class="@Muted" data-testid="@($"{TestId}-prompt-note")">Paste this on the PC (needs <code>curl</code> and <code>sudo</code>; no checkout or Docker build). It downloads the agent for the PC's architecture from this master, checks its SHA-256 before running anything, and asks for the token, which then never appears on the command line or in the shell history.</p>
                         }
                         else
                         {
-                            <p class="muted" data-testid="@($"{TestId}-prompt-note")">Run this in the folder with <code>install-agent.sh</code>; it asks for the token, which then never appears on the command line or in the shell history.</p>
+                            <p class="@Muted" data-testid="@($"{TestId}-prompt-note")">Run this in the folder with <code>install-agent.sh</code>; it asks for the token, which then never appears on the command line or in the shell history.</p>
                         }
                         @CommandBlock(prompt, "linux-prompt", "Copy the command")
-                        <div class="join-token-row">
-                            <span class="field-label">@(IsRekey ? "Rekey token" : "Join token")</span>
-                            @CommandBlock(Response.Token, "token", "Copy the token")
-                        </div>
+                        @TokenBlock("token")
                     }
                 }
                 else
@@ -66,31 +52,17 @@
             {
                 @if (WindowsPromptCommand is { } windowsPrompt)
                 {
-                    <div class="segmented" role="radiogroup" aria-label="How to pass the token" data-testid="@($"{TestId}-windows-mode")">
-                        <label class="segmented-option">
-                            <input type="radio" name="@($"{TestId}-windows-mode")" checked="@(!_windowsInline)" data-testid="@($"{TestId}-windows-mode-prompt")"
-                                   @onchange="() => _windowsInline = false" />
-                            <span>Paste the token at a prompt</span>
-                        </label>
-                        <label class="segmented-option">
-                            <input type="radio" name="@($"{TestId}-windows-mode")" checked="@_windowsInline" data-testid="@($"{TestId}-windows-mode-inline")"
-                                   @onchange="() => _windowsInline = true" />
-                            <span>Token in the command</span>
-                        </label>
-                    </div>
+                    @ModeChoice("windows-mode", _windowsInline, v => _windowsInline = v)
                     @if (_windowsInline)
                     {
-                        <p class="muted" data-testid="@($"{TestId}-windows-inline-note")">One paste into <strong>Windows PowerShell run as administrator</strong>: it downloads the agent from this master, checks its SHA-256 before running anything, and @(IsRekey ? "re-pairs it" : "installs it with the pinned llama.cpp"). The token is in the pasted text, so it is on screen; PSReadLine keeps a line with "token" in it out of the history file, but it stays in this window's Up-arrow history and scrollback until the window closes, and <code>Start-Transcript</code> would record it. The line clears the token from the environment when it ends.</p>
+                        <p class="@Muted" data-testid="@($"{TestId}-windows-inline-note")">One paste into <strong>Windows PowerShell run as administrator</strong>: it downloads the agent from this master, checks its SHA-256 before running anything, and @(IsRekey ? "re-pairs it" : "installs it with the pinned llama.cpp"). The token is in the pasted text, so it is on screen; PSReadLine keeps a line with "token" in it out of the history file, but it stays in this window's Up-arrow history and scrollback until the window closes, and <code>Start-Transcript</code> would record it. The line clears the token from the environment when it ends.</p>
                         @CommandBlock(windows, "windows", "Copy the command")
                     }
                     else
                     {
-                        <p class="muted" data-testid="@($"{TestId}-windows-prompt-note")">Paste this into <strong>Windows PowerShell run as administrator</strong> (no checkout needed). It downloads the agent from this master, checks its SHA-256 before running anything, @(IsRekey ? "re-pairs it" : "installs it with the pinned llama.cpp") and asks for the token (<code>Read-Host -AsSecureString</code>), so it never appears on the command line, in the window's history or in a transcript. This is the safer line, and the one selected here.</p>
+                        <p class="@Muted" data-testid="@($"{TestId}-windows-prompt-note")">Paste this into <strong>Windows PowerShell run as administrator</strong> (no checkout needed). It downloads the agent from this master, checks its SHA-256 before running anything, @(IsRekey ? "re-pairs it" : "installs it with the pinned llama.cpp") and asks for the token (<code>Read-Host -AsSecureString</code>), so it never appears on the command line, in the window's history or in a transcript. This is the safer line, and the one selected here.</p>
                         @CommandBlock(windowsPrompt, "windows-prompt", "Copy the command")
-                        <div class="join-token-row">
-                            <span class="field-label">@(IsRekey ? "Rekey token" : "Join token")</span>
-                            @CommandBlock(Response.Token, "windows-token", "Copy the token")
-                        </div>
+                        @TokenBlock("windows-token")
                     }
                 }
                 else
@@ -106,10 +78,10 @@
     </Tabs>
     @if (Response.Commands.Windows is null || Response.Commands.Macos is null)
     {
-        <p class="muted" data-testid="@($"{TestId}-os-note")">@MissingOsNote</p>
+        <p class="@Muted" data-testid="@($"{TestId}-os-note")">@MissingOsNote</p>
     }
 
-    <dl class="kv kv--wide join-facts">
+    <dl class="@(C ? "c-kv join-facts" : "kv kv--wide join-facts")">
         @if (NodeUid is not null)
         {
             <dt>Node uid</dt>
@@ -123,18 +95,33 @@
         {
             <dt>Agent</dt>
             <dd data-testid="@($"{TestId}-agent")">
-                @foreach (AgentBundleLink bundle in Response.AgentDownload!.Bundles)
+                @if (C)
                 {
-                    <div><code>@bundle.Rid</code> <span class="num">@bundle.Version</span> · sha256 <code class="join-hash">@bundle.Sha256</code></div>
+                    @* One line for the bundles; their SHA-256 (the command checks them itself) open on demand, so the card stays in one window. *@
+                    <span data-testid="@($"{TestId}-agent-summary")">@BundleSummary(Response.AgentDownload!.Bundles)</span>
+                    <details class="join-bundles" data-testid="@($"{TestId}-agent-hashes")">
+                        <summary class="c-small">SHA-256 of the @Response.AgentDownload!.Bundles.Count @(Response.AgentDownload!.Bundles.Count == 1 ? "bundle" : "bundles")</summary>
+                        @foreach (AgentBundleLink bundle in Response.AgentDownload!.Bundles)
+                        {
+                            <div class="c-small"><code>@bundle.Rid</code> <code class="join-hash">@bundle.Sha256</code></div>
+                        }
+                    </details>
+                }
+                else
+                {
+                    @foreach (AgentBundleLink bundle in Response.AgentDownload!.Bundles)
+                    {
+                        <div><code>@bundle.Rid</code> <span class="num">@bundle.Version</span> · sha256 <code class="join-hash">@bundle.Sha256</code></div>
+                    }
                 }
             </dd>
         }
         <dt>Expires</dt>
-        <dd><span class="num" data-testid="@($"{TestId}-expires")">@ExpiryText(Response.ExpiresAt, Now)</span></dd>
+        <dd><span class="@(C ? "c-num" : "num")" data-testid="@($"{TestId}-expires")">@ExpiryText(Response.ExpiresAt, Now)</span></dd>
     </dl>
     @if (_copyFailed)
     {
-        <p class="muted" role="status" data-testid="@($"{TestId}-copy-failed")">The browser did not allow copying; select the text and copy it by hand.</p>
+        <p class="@Muted" role="status" data-testid="@($"{TestId}-copy-failed")">The browser did not allow copying; select the text and copy it by hand.</p>
     }
 </div>
 
@@ -197,6 +184,16 @@
 
     private bool IsRekey => Response.Purpose == JoinTokenPurpose.Rekey;
 
+    private string TokenName => IsRekey ? "Re-pair token" : "Join token";
+
+    [CascadingParameter]
+    public UiKit Kit { get; set; }
+
+    /// <summary>Option C's look (inside CPage or CScope).</summary>
+    private bool C => Kit == UiKit.C;
+
+    private string Muted => C ? "c-muted c-small" : "muted";
+
     /// <summary>The master's line downloads and checks the agent bundle itself (the master serves bundles).</summary>
     private bool DownloadsAgent => Response.AgentDownload is { Bundles.Count: > 0 } && MirbadLLM.Web.Api.LinuxInstallerLine.Of(Response, NodeUid)?.DownloadsAgent == true;
 
@@ -238,6 +235,10 @@
     public static string? PromptVariant(JoinTokenCreateResponse response, string? nodeUid) =>
         MirbadLLM.Web.Api.LinuxInstallerLine.Of(response, nodeUid)?.Prompt();
 
+    /// <summary>"d7b005a631a3 for linux-x64 · linux-arm64 · win-x64" (one entry per version when the bundles differ).</summary>
+    public static string BundleSummary(IReadOnlyList<AgentBundleLink> bundles) =>
+        string.Join("; ", bundles.GroupBy(b => b.Version, StringComparer.Ordinal).Select(g => $"{g.Key} for {string.Join(" · ", g.Select(b => b.Rid))}"));
+
     /// <summary>"2026-10-07 13:05 UTC (in 60 min)", "… (expired)".</summary>
     public static string ExpiryText(DateTimeOffset expiresAt, DateTimeOffset now)
     {
@@ -255,6 +256,14 @@
 
     private RenderFragment CommandBlock(string text, string key, string label) => __builder =>
     {
+        @if (C)
+        {
+            <div class="c-codebox">
+                <pre class="c-log c-log--wrap join-cmd" data-testid="@($"{TestId}-{key}")"><code>@text</code></pre>
+                @CopyButton(text, key, label)
+            </div>
+            return;
+        }
         <div class="join-block">
             <pre class="code-block join-code" data-testid="@($"{TestId}-{key}")"><code>@text</code></pre>
             <button type="button" class="btn btn-sm btn-outline-secondary join-copy" aria-label="@label" data-testid="@($"{TestId}-{key}-copy")"
@@ -262,6 +271,59 @@
                 <Icon Name="@(_copied == key ? "check" : "copy")" /> @(_copied == key ? "Copied" : "Copy")
             </button>
         </div>
+    };
+
+    /// <summary>The token alone, for the prompt forms: "Join token" or "Re-pair token" (one name, changes.md 6.5).</summary>
+    private RenderFragment TokenBlock(string key) => __builder =>
+    {
+        @if (C)
+        {
+            <div class="c-field">
+                <span class="c-lbl">@TokenName <small>paste it when the installer asks</small></span>
+                <div class="c-secret"><span class="join-secret" data-testid="@($"{TestId}-{key}")">@Response.Token</span>@CopyButton(Response.Token, key, "Copy the token")</div>
+            </div>
+        }
+        else
+        {
+            <div class="join-token-row">
+                <span class="field-label">@TokenName</span>
+                @CommandBlock(Response.Token, key, "Copy the token")
+            </div>
+        }
+    };
+
+    private RenderFragment CopyButton(string text, string key, string label) => __builder =>
+    {
+        <button type="button" class="c-btn c-btn--sm" aria-label="@label" data-testid="@($"{TestId}-{key}-copy")" @onclick="() => CopyAsync(text, key)">
+            <Icon Name="@(_copied == key ? "check" : "copy")" />@(_copied == key ? "Copied" : "Copy")
+        </button>
+    };
+
+    /// <summary>How the token travels: at a prompt (the default, MN-126) or in the command.</summary>
+    private RenderFragment ModeChoice(string key, bool inline, Action<bool> set) => __builder =>
+    {
+        @if (C)
+        {
+            <div class="c-seg" role="group" aria-label="How to pass the token" data-testid="@($"{TestId}-{key}")">
+                <button type="button" aria-pressed="@(inline ? "false" : "true")" data-testid="@($"{TestId}-{key}-prompt")" @onclick="() => set(false)">Paste the token at a prompt</button>
+                <button type="button" aria-pressed="@(inline ? "true" : "false")" data-testid="@($"{TestId}-{key}-inline")" @onclick="() => set(true)">Token in the command</button>
+            </div>
+        }
+        else
+        {
+            <div class="segmented" role="radiogroup" aria-label="How to pass the token" data-testid="@($"{TestId}-{key}")">
+                <label class="segmented-option">
+                    <input type="radio" name="@($"{TestId}-{key}")" checked="@(!inline)" data-testid="@($"{TestId}-{key}-prompt")"
+                           @onchange="() => set(false)" />
+                    <span>Paste the token at a prompt</span>
+                </label>
+                <label class="segmented-option">
+                    <input type="radio" name="@($"{TestId}-{key}")" checked="@inline" data-testid="@($"{TestId}-{key}-inline")"
+                           @onchange="() => set(true)" />
+                    <span>Token in the command</span>
+                </label>
+            </div>
+        }
     };
 
     private async Task CopyAsync(string text, string key)
