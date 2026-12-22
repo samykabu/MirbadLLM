@@ -778,6 +778,39 @@ public sealed class NodesPageTests
     }
 
     [Fact]
+    public async Task Detail_History_ReadsTheLast200Lines_AndShowsAnActionWithoutALabelAsRecorded()
+    {
+        // cov 101, missed 19: the page asks the audit log for this node's last 200 lines; an action it has no words for
+        // is shown as the log recorded it.
+        await using var ctx = new BunitContext();
+        Register(ctx, [Dgx()], [Record("dgx")]);
+        var audit = new CapturingAudit([new AuditRecord { Time = Now.AddMinutes(-1), Actor = "system:future", Action = "node.future-thing", NodeId = "dgx", Result = "ok" }]);
+        ctx.Services.AddSingleton<IAuditLog>(audit);
+        ctx.Services.GetRequiredService<NavigationManager>().NavigateTo("http://localhost/nodes/dgx?tab=operations");
+
+        var cut = ctx.Render<NodeDetail>(p => p.Add(x => x.Id, "dgx"));
+
+        cut.WaitForAssertion(() => Assert.Contains("node.future-thing", cut.Find("[data-testid=node-audit-table]").TextContent, StringComparison.Ordinal));
+        Assert.All(audit.Queries, q => Assert.Equal((200, "dgx"), (q.Max, q.NodeId)));
+        Assert.NotEmpty(audit.Queries);
+        Assert.Equal("Drain", NodeDetail.ActionText(AuditActions.NodeDrain));
+        Assert.Equal("node.future-thing", NodeDetail.ActionText("node.future-thing"));
+    }
+
+    private sealed class CapturingAudit(IReadOnlyList<AuditRecord> lines) : IAuditLog
+    {
+        public List<AuditQuery> Queries { get; } = [];
+
+        public Task WriteAsync(AuditRecord record, CancellationToken ct = default) => Task.CompletedTask;
+
+        public Task<IReadOnlyList<AuditRecord>> ReadAsync(AuditQuery query, CancellationToken ct = default)
+        {
+            Queries.Add(query);
+            return Task.FromResult(lines);
+        }
+    }
+
+    [Fact]
     public async Task Detail_PendingNode_FromTheRegistryAlone()
     {
         await using var ctx = new BunitContext();
