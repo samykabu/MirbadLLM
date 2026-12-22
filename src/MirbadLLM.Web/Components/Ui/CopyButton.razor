@@ -1,0 +1,65 @@
+@namespace MirbadLLM.Web.Components.Ui
+@inject IJSRuntime JS
+@* Copy of option C (changes.md 7.30, XC-04): the button says "Copied" for 2 s; a copy the browser refuses is said in words
+   beside the button ("Not copied: the browser refused. Select the text and press Ctrl+C."). A parent that prints the
+   refusal elsewhere (a card footer under a table) takes it through OutcomeChanged, and nothing is printed here then.
+   Only Text is sent: the rendered snippet may carry <wbr>, the copy never does. *@
+@if (!OutcomeChanged.HasDelegate)
+{
+    <ResultLine Outcome="_refusal" TestId="@(TestId is null ? null : $"{TestId}-result")" />
+}
+<button type="button" class="c-btn c-btn--sm" aria-label="@AriaLabel" data-testid="@TestId" @onclick="CopyAsync">
+    <Icon Name="@(_copied ? "check" : "copy")" />@(_copied ? "Copied" : "Copy")
+</button>
+<span class="c-sr" role="status">@(_copied ? "Copied to the clipboard" : "")</span>
+
+@code {
+    /// <summary>What is copied, exactly.</summary>
+    [Parameter, EditorRequired]
+    public string Text { get; set; } = "";
+
+    /// <summary>"Copy base URL", "Copy curl command"…</summary>
+    [Parameter, EditorRequired]
+    public string AriaLabel { get; set; } = "";
+
+    /// <summary>What the reader selects by hand when the copy is refused: "the text", "the address", "the name".</summary>
+    [Parameter]
+    public string What { get; set; } = "the text";
+
+    /// <summary>When set, the refusal (or null once a copy works) goes to the parent instead of beside the button.</summary>
+    [Parameter]
+    public EventCallback<Outcome?> OutcomeChanged { get; set; }
+
+    [Parameter]
+    public string? TestId { get; set; }
+
+    private bool _copied;
+    private Outcome? _refusal;
+    private IJSObjectReference? _module;
+
+    private async Task CopyAsync()
+    {
+        bool ok;
+        try
+        {
+            _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./interop.js");
+            ok = await _module.InvokeAsync<bool>("copyText", Text);
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or TaskCanceledException or InvalidOperationException)
+        {
+            ok = false;
+        }
+
+        _copied = ok;
+        _refusal = ok ? null : Outcome.Fail($"Not copied: the browser refused. Select {What} and press Ctrl+C.");
+        await OutcomeChanged.InvokeAsync(_refusal);
+        if (!ok)
+        {
+            return;
+        }
+
+        StateHasChanged();
+        await Task.Delay(TimeSpan.FromSeconds(2));
+        _copied = false;
+    }
+}

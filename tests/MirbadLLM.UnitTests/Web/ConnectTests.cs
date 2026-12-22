@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using MirbadLLM.Core;
 using MirbadLLM.UnitTests.Web.Fakes;
+using MirbadLLM.Web;
 using MirbadLLM.Web.Components.Pages;
 
 namespace MirbadLLM.UnitTests.Web;
@@ -147,7 +148,7 @@ public sealed class ConnectTests
         var (ctx, module) = MakeReadyContext();
         using var owned = ctx;
         var cut = RenderConnect(ctx);
-        Assert.NotNull(cut.Find(".access-layout > div:first-child [data-testid=ready-models]"));
+        Assert.NotNull(cut.Find("[data-testid=connect-models] [data-testid=ready-models]"));
         cut.Find("[data-testid=copy-served-big]").Click();
         Assert.Equal("Big-Model", Assert.Single(module.Invocations["copyText"]).Arguments[0]);
     }
@@ -209,19 +210,19 @@ public sealed class ConnectTests
         var cut = RenderConnect(ctx);
 
         var tabs = cut.FindAll("[data-testid=client-tabs-list] [role=tab]");
-        Assert.Equal(["VS Code", "Cline / Roo Code", "Continue", "Ollama", "curl"], tabs.Select(t => t.QuerySelector(".tabs-tab-label")!.TextContent.Trim()));
+        Assert.Equal(["VS Code", "Cline / Roo Code", "Continue", "Ollama", "curl"], tabs.Select(t => t.TextContent.Trim()));
         Assert.Equal("true", cut.Find("[data-testid=client-tabs-tab-vscode]").GetAttribute("aria-selected"));
         Assert.Equal("Client settings", cut.Find("[data-testid=client-tabs-list]").GetAttribute("aria-label"));
         Assert.Equal("tablist", cut.Find("[data-testid=client-tabs-list]").GetAttribute("role"));
         Assert.Equal("tabpanel", cut.Find("[data-testid=client-tabs-panel]").GetAttribute("role"));
 
         // Only the selected client's snippet is in the panel.
-        Assert.Single(cut.FindAll("[data-testid=client-tabs-panel] .snippet"));
+        Assert.Single(cut.FindAll("[data-testid=client-tabs-panel] .c-cn-snippet"));
         Assert.NotNull(cut.Find("[data-testid=client-tabs-panel] [data-testid=vscode-snippet]"));
 
         // Base URL, metrics URL and the API-key line stay above the tabs, outside any tab panel.
         string html = cut.Markup;
-        int tabsAt = html.IndexOf("data-testid=\"client-tabs\"", StringComparison.Ordinal);
+        int tabsAt = html.IndexOf("data-testid=\"client-tabs-list\"", StringComparison.Ordinal);
         Assert.InRange(html.IndexOf("data-testid=\"base-url\"", StringComparison.Ordinal), 0, tabsAt);
         Assert.InRange(html.IndexOf("data-testid=\"metrics-url\"", StringComparison.Ordinal), 0, tabsAt);
         Assert.NotNull(cut.Find("button[aria-label='Copy base URL']"));
@@ -245,7 +246,7 @@ public sealed class ConnectTests
         var panel = cut.Find("[data-testid=client-tabs-panel]");
         Assert.NotNull(panel.QuerySelector($"[data-testid={snippetTestId}]"));
         Assert.Contains("http://spark:8080/v1", panel.QuerySelector($"[data-testid={snippetTestId}]")!.TextContent, StringComparison.Ordinal);
-        Assert.Single(cut.FindAll(".snippet pre"));
+        Assert.Single(cut.FindAll(".c-cn-snippet pre"));
         if (tab != "vscode")
         {
             Assert.EndsWith($"?client={tab}", nav.Uri, StringComparison.Ordinal);
@@ -267,7 +268,7 @@ public sealed class ConnectTests
         Assert.Equal(
             "Base URL: http://spark:8080\nAPI key: (not required)\nModel: Big-Model\nEnvironment: OLLAMA_HOST=http://spark:8080",
             cut.Find("[data-testid=client-tabs-panel] [data-testid=ollama-snippet]").TextContent);
-        Assert.Contains("Choose the Ollama provider in your client.", cut.Find(".snippet-steps").TextContent, StringComparison.Ordinal);
+        Assert.Contains("Choose the Ollama provider in your client.", cut.Find(".c-cn-steps").TextContent, StringComparison.Ordinal);
         string hint = cut.Find("[data-testid=ollama-hint]").TextContent;
         Assert.Contains("Big-Model:latest", hint, StringComparison.Ordinal);
         // Open now, and the page says what changes once a key is required.
@@ -342,7 +343,7 @@ public sealed class ConnectTests
         Assert.Contains("Office PC", cut.Find("[data-testid=ready-model-where-small]").TextContent, StringComparison.Ordinal);
         Assert.Contains("llama.cpp", cut.Find("[data-testid=ready-model-where-small]").TextContent, StringComparison.Ordinal);
         Assert.Contains("Off-Model", cut.Find("[data-testid=not-ready-models]").TextContent, StringComparison.Ordinal);
-        var unavailable = cut.Find("li[data-testid=not-ready-model-off]");
+        var unavailable = cut.Find("tr[data-testid=not-ready-model-off]");
         Assert.Equal("models/off/overview", unavailable.QuerySelector("a")!.GetAttribute("href"));
         Assert.Contains("Office PC · vLLM", unavailable.TextContent, StringComparison.Ordinal);
         Assert.Equal("stopped", unavailable.QuerySelector("[data-testid=not-ready-state-off]")!.GetAttribute("data-state"));
@@ -417,16 +418,278 @@ public sealed class ConnectTests
         Assert.Contains("model=Small-Model", new Uri(nav.Uri).Query, StringComparison.Ordinal);
     }
 
+
     [Fact]
-    public void AccessHeader_MarksConnectAsCurrent_AndTheBaseUrlAndKeysTabCarryTourAnchors()
+    public void ThePageIsRebuilt_WithItsOwnTitle_AndTheBaseUrlKeepsItsTourAnchor()
     {
         using var ctx = TwoNodeContext();
         var cut = RenderConnect(ctx);
 
-        Assert.Equal("Access", cut.Find("[data-testid=page-title]").TextContent);
-        Assert.Equal("page", cut.Find("[data-testid=access-tab-connect]").GetAttribute("aria-current"));
-        Assert.Null(cut.Find("[data-testid=access-tab-keys]").GetAttribute("aria-current"));
-        Assert.Equal("access/keys", cut.Find("[data-tour=access-keys-tab]").GetAttribute("href"));
+        // changes.md 7.25: the sub-menu of the shell names the four Access pages; the page has its own title.
+        Assert.Equal("Connect", cut.Find("[data-testid=page-title]").TextContent);
+        Assert.Contains("c-ui", cut.Find("[data-testid=connect-page]").ClassList);
+        Assert.Empty(cut.FindAll("[data-testid=access-tabs]"));
         Assert.NotNull(cut.Find("[data-tour=access-base-url] [data-testid=base-url]"));
+        Assert.Equal("access/keys", cut.Find("[data-testid=endpoint-keys]").GetAttribute("href"));
+        Assert.Equal("Open: no key required", cut.Find("[data-testid=endpoint-key-state]").TextContent.Trim());
+    }
+
+    [Fact]
+    public void ServedModels_AreOneTable_WithThreeGroups_AndEveryNameIsALinkWithCopy()
+    {
+        using var ctx = TwoNodeContext();
+        var cut = RenderConnect(ctx);
+
+        var table = cut.Find("[data-testid=served-models]");
+        Assert.Equal(
+            ["Ready · 2", "Start when a request names them · 0", "Not callable right now · 1"],
+            table.QuerySelectorAll("tr.c-group").Select(r => r.TextContent.Trim()));
+        foreach (var (row, id) in new[] { ("ready-model-big", "big"), ("ready-model-small", "small"), ("not-ready-model-off", "off") })
+        {
+            var tr = cut.Find($"tr[data-testid={row}]");
+            Assert.Equal($"models/{id}/overview", tr.QuerySelector("a.c-name")!.GetAttribute("href"));
+            Assert.NotNull(tr.QuerySelector($"[data-testid=copy-served-{id}]"));
+        }
+
+        Assert.Equal("nodes/pc", cut.Find("[data-testid=ready-model-where-small] a").GetAttribute("href"));
+        Assert.Empty(cut.FindAll(".served-swatch"));
+        Assert.Equal("2 ready · 0 start on request · 1 not callable", cut.Find("[data-testid=connect-models] .c-note").TextContent);
+    }
+
+    [Fact]
+    public void AFailedModelThatStartsOnRequest_IsCallable_AsTheRouterStartsIt()
+    {
+        using var ctx = new Bunit.BunitContext();
+        ctx.JSInterop.Mode = JSRuntimeMode.Loose;
+        ctx.Services.AddSingleton<IModelEndpointResolver>(new FakeModelEndpointResolver(
+            [new("broken", "Broken-Model", new Uri("http://ss-broken:8000/"), ModelState.Failed)]));
+        ctx.Services.AddSingleton<IModelRegistry>(new FakeModelRegistry(
+            [new ModelDefinition { Id = "broken", ServedName = "Broken-Model", ModelPath = "b", StartOnRequest = true }]));
+        ctx.Services.AddSingleton(Options.Create(new MirbadLLMOptions()));
+
+        var cut = RenderConnect(ctx);
+
+        // ProxyHandler.StartAndWaitAsync starts a Stopped or a Failed model that a request names.
+        var row = cut.Find("tr[data-testid=on-request-model-broken]");
+        Assert.Equal("failed", row.QuerySelector("[data-testid=on-request-state-broken]")!.GetAttribute("data-state"));
+        Assert.Contains("starts on request", row.TextContent, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Availability_WithAReadyModel_SaysNothingMore()
+    {
+        using var ctx = TwoNodeContext(offStartsOnRequest: true);
+        var cut = RenderConnect(ctx);
+
+        Assert.Empty(cut.FindAll("[data-testid=ready-models-empty]"));
+        Assert.Empty(cut.FindAll("[data-testid=ready-models-none-ready]"));
+    }
+
+    [Fact]
+    public void Availability_WithNoReadyModel_ButOneThatStartsOnRequest_SaysThatAndNotNothingToCall()
+    {
+        var ctx = new Bunit.BunitContext();
+        using var _ = ctx;
+        ctx.JSInterop.Mode = JSRuntimeMode.Loose;
+        ctx.Services.AddSingleton<IModelEndpointResolver>(new FakeModelEndpointResolver(
+        [
+            new("off", "Off-Model", new Uri("http://ss-off:8000/"), ModelState.Stopped),
+            new("idle", "Idle-Model", new Uri("http://ss-idle:8000/"), ModelState.Stopped),
+        ]));
+        ctx.Services.AddSingleton<IModelRegistry>(new FakeModelRegistry(
+        [
+            new ModelDefinition { Id = "off", ServedName = "Off-Model", ModelPath = "o", StartOnRequest = true },
+            new ModelDefinition { Id = "idle", ServedName = "Idle-Model", ModelPath = "i" },
+        ]));
+        ctx.Services.AddSingleton(Options.Create(new MirbadLLMOptions()));
+
+        var cut = RenderConnect(ctx);
+
+        Assert.Empty(cut.FindAll("[data-testid=ready-models-empty]"));
+        string notice = cut.Find("[data-testid=ready-models-none-ready]").TextContent;
+        Assert.Contains("No model is Ready. 1 model starts when a request names it", notice, StringComparison.Ordinal);
+        Assert.Contains("A client can call Off-Model now", notice, StringComparison.Ordinal);
+        Assert.Contains("The others cannot be called until they are started.", notice, StringComparison.Ordinal);
+        Assert.DoesNotContain("nothing to call", cut.Markup, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Availability_WithNothingCallable_SaysNothingToCall_AndUsesThePlaceholder()
+    {
+        using var ctx = new Bunit.BunitContext();
+        ctx.JSInterop.Mode = JSRuntimeMode.Loose;
+        ctx.Services.AddSingleton<IModelEndpointResolver>(new FakeModelEndpointResolver(
+            [new("idle", "Idle-Model", new Uri("http://ss-idle:8000/"), ModelState.Stopped)]));
+        ctx.Services.AddSingleton(Options.Create(new MirbadLLMOptions()));
+
+        var cut = RenderConnect(ctx);
+
+        Assert.Contains("Clients have nothing to call: no model is Ready and none starts on request", cut.Find("[data-testid=ready-models-empty]").TextContent, StringComparison.Ordinal);
+        Assert.Equal("models", cut.Find("[data-testid=ready-models-start]").GetAttribute("href"));
+        Assert.Empty(cut.FindAll("[data-testid=ready-models-none-ready]"));
+        Assert.Contains("Model in the snippets", cut.Find("[data-testid=snippet-model]").TextContent, StringComparison.Ordinal);
+        Assert.NotNull(cut.Find("[data-testid=snippet-model-placeholder]"));
+        Assert.Contains("\"id\": \"<served-name>\"", cut.Find("[data-testid=vscode-snippet]").TextContent, StringComparison.Ordinal);
+    }
+
+    private static Bunit.BunitContext EmbeddingContext()
+    {
+        var ctx = new Bunit.BunitContext();
+        ctx.JSInterop.Mode = JSRuntimeMode.Loose;
+        ctx.Services.AddSingleton<IModelEndpointResolver>(new FakeModelEndpointResolver(
+        [
+            new("chat", "Chat-Model", new Uri("http://ss-chat:8000/"), ModelState.Ready),
+            new("embed", "Embed-Model", new Uri("http://ss-embed:8000/"), ModelState.Ready),
+            new("rank", "Rank-Model", new Uri("http://ss-rank:8000/"), ModelState.Ready),
+        ]));
+        ctx.Services.AddSingleton<IModelRegistry>(new FakeModelRegistry(
+        [
+            new ModelDefinition { Id = "chat", ServedName = "Chat-Model", ModelPath = "c" },
+            new ModelDefinition
+            {
+                Id = "embed", ServedName = "Embed-Model", ModelPath = "e", Runtime = RuntimeKind.LlamaCpp,
+                LlamaCpp = new LlamaCppSettings { ModelFile = "e.gguf", Embedding = true },
+            },
+            new ModelDefinition { Id = "rank", ServedName = "Rank-Model", ModelPath = "r", Tags = [ModelTags.Reranker] },
+        ]));
+        ctx.Services.AddSingleton(Options.Create(new MirbadLLMOptions()));
+        return ctx;
+    }
+
+    [Fact]
+    public void AnEmbeddingModel_IsNamedWithItsPath_AndTheSelectSaysChatOrEmbeddings()
+    {
+        using var ctx = EmbeddingContext();
+        var cut = RenderConnect(ctx);
+
+        Assert.Equal("chat · /v1/chat/completions", cut.Find("[data-testid=ready-model-kind-chat]").TextContent);
+        Assert.Equal("embeddings · /v1/embeddings", cut.Find("[data-testid=ready-model-kind-embed]").TextContent);
+        Assert.Equal("reranker · /v1/rerank", cut.Find("[data-testid=ready-model-kind-rank]").TextContent);
+        var options = cut.FindAll("[data-testid=snippet-model-select] option").Select(o => o.TextContent).ToList();
+        Assert.StartsWith("Chat-Model · chat · ", options[0], StringComparison.Ordinal);
+        Assert.Contains(options, o => o.StartsWith("Embed-Model · embeddings · ", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AnEmbeddingModel_IsLeftOutOfTheVsCodeEntry_WithALineThatSaysSo()
+    {
+        using var ctx = EmbeddingContext();
+        var cut = RenderConnect(ctx);
+
+        using var parsed = System.Text.Json.JsonDocument.Parse(cut.Find("[data-testid=vscode-snippet]").TextContent);
+        Assert.Equal(["Chat-Model"], parsed.RootElement[0].GetProperty("models").EnumerateArray().Select(m => m.GetProperty("id").GetString()));
+        Assert.Equal("Embed-Model, Rank-Model are left out: this file lists chat models.", cut.Find("[data-testid=vscode-left-out]").TextContent);
+    }
+
+    [Fact]
+    public void AnEmbeddingModel_InTheSnippets_IsSentInputAtV1Embeddings_AndTheChatClientsSayTheyNeedAChatModel()
+    {
+        using var ctx = EmbeddingContext();
+        var nav = ctx.Services.GetRequiredService<NavigationManager>();
+        nav.NavigateTo("connect?model=Embed-Model&client=curl");
+        var cut = RenderConnect(ctx);
+
+        Assert.Equal(
+            "curl http://spark:8080/v1/embeddings \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"model\":\"Embed-Model\",\"input\":\"hello\"}'",
+            cut.Find("[data-testid=curl-snippet]").TextContent);
+        Assert.Contains("Embedding model: POST /v1/embeddings", cut.Find("[data-testid=client-tabs-panel]").TextContent, StringComparison.Ordinal);
+
+        foreach (var (tab, client) in new[] { ("cline", "Cline"), ("continue", "Continue") })
+        {
+            cut.Find($"[data-testid=client-tabs-tab-{tab}]").Click();
+            Assert.Equal($"Embed-Model is an embedding model: {client} needs a chat model", cut.Find("[data-testid=chat-only] .c-ct").TextContent);
+            Assert.Empty(cut.FindAll("[data-testid=client-tabs-panel] pre"));
+        }
+
+        // An Ollama client can still send it to /api/embed (OllamaApi), so the settings stay, with the notice.
+        cut.Find("[data-testid=client-tabs-tab-ollama]").Click();
+        Assert.Contains("an Ollama chat client needs a chat model", cut.Find("[data-testid=ollama-embedding]").TextContent, StringComparison.Ordinal);
+        Assert.Contains("Model: Embed-Model", cut.Find("[data-testid=ollama-snippet]").TextContent, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AReranker_InTheSnippets_IsSentAQueryAndDocumentsAtV1Rerank()
+    {
+        using var ctx = EmbeddingContext();
+        ctx.Services.GetRequiredService<NavigationManager>().NavigateTo("connect?model=Rank-Model&client=curl");
+        var cut = RenderConnect(ctx);
+
+        Assert.Contains("curl http://spark:8080/v1/rerank", cut.Find("[data-testid=curl-snippet]").TextContent, StringComparison.Ordinal);
+        Assert.Contains("\"query\":\"hello\",\"documents\":[\"hello\",\"world\"]", cut.Find("[data-testid=curl-snippet]").TextContent, StringComparison.Ordinal);
+        cut.Find("[data-testid=client-tabs-tab-ollama]").Click();
+        Assert.Equal("Rank-Model is a reranker: an Ollama client needs a chat model", cut.Find("[data-testid=chat-only] .c-ct").TextContent);
+    }
+
+    [Fact]
+    public void TheDefaultSnippetModel_IsAChatModel_WhenOneIsCallable()
+    {
+        var ctx = new Bunit.BunitContext();
+        using var _ = ctx;
+        ctx.JSInterop.Mode = JSRuntimeMode.Loose;
+        ctx.Services.AddSingleton<IModelEndpointResolver>(new FakeModelEndpointResolver(
+        [
+            new("a-embed", "A-Embed", new Uri("http://ss-a:8000/"), ModelState.Ready),
+            new("z-chat", "Z-Chat", new Uri("http://ss-z:8000/"), ModelState.Ready),
+        ]));
+        ctx.Services.AddSingleton<IModelRegistry>(new FakeModelRegistry(
+        [
+            new ModelDefinition { Id = "a-embed", ServedName = "A-Embed", ModelPath = "a", Tags = [ModelTags.Embedding] },
+            new ModelDefinition { Id = "z-chat", ServedName = "Z-Chat", ModelPath = "z" },
+        ]));
+        ctx.Services.AddSingleton(Options.Create(new MirbadLLMOptions()));
+
+        var cut = RenderConnect(ctx);
+
+        Assert.Contains("Z-Chat", cut.Find("#snippet-model-hint code").TextContent, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ARefusedCopy_IsSaidBesideASnippet_AndInTheFooterForAnAddress()
+    {
+        using var ctx = new Bunit.BunitContext();
+        ctx.Services.AddSingleton<IModelEndpointResolver>(new FakeModelEndpointResolver(
+            [new("big", "Big-Model", new Uri("http://ss-big:8000/"), ModelState.Ready)]));
+        ctx.Services.AddSingleton(Options.Create(new MirbadLLMOptions()));
+        var module = ctx.JSInterop.SetupModule("./interop.js");
+        module.Setup<bool>("copyText", _ => true).SetResult(false);
+        ctx.Services.GetRequiredService<NavigationManager>().NavigateTo("connect?client=curl");
+        var cut = RenderConnect(ctx);
+
+        cut.Find("[data-testid=copy-curl-snippet]").Click();
+        Assert.Equal("Not copied: the browser refused. Select the text and press Ctrl+C.", cut.Find("[data-testid=copy-curl-snippet-result]").TextContent);
+        Assert.Equal("alert", cut.Find("[data-testid=copy-curl-snippet-result]").GetAttribute("role"));
+        Assert.Contains("Copy", cut.Find("[data-testid=copy-curl-snippet]").TextContent, StringComparison.Ordinal);
+
+        Assert.Empty(cut.FindAll("[data-testid=endpoint-copy-result]"));
+        cut.Find("[data-testid=copy-base-url]").Click();
+        Assert.Equal("Not copied: the browser refused. Select the address and press Ctrl+C.", cut.Find("[data-testid=connect-endpoint] .c-cf [data-testid=endpoint-copy-result]").TextContent);
+
+        cut.Find("[data-testid=copy-served-big]").Click();
+        Assert.Equal("Not copied: the browser refused. Select the name and press Ctrl+C.", cut.Find("[data-testid=connect-models] .c-cf [data-testid=models-copy-result]").TextContent);
+    }
+
+    [Fact]
+    public void AWorkingCopy_SaysCopied_AndClearsAnEarlierRefusal()
+    {
+        var (ctx, module) = MakeReadyContext();
+        using var _ = ctx;
+        var cut = RenderConnect(ctx);
+
+        cut.Find("[data-testid=copy-base-url]").Click();
+
+        Assert.Equal("http://spark:8080/v1", Assert.Single(module.Invocations["copyText"]).Arguments[0]);
+        Assert.Contains("Copied", cut.Find("[data-testid=copy-base-url]").TextContent, StringComparison.Ordinal);
+        Assert.Empty(cut.FindAll("[data-testid=endpoint-copy-result]"));
+    }
+
+    [Fact]
+    public async Task ModelPlaces_ReadTheKindOfEachModel_FromItsDefinition()
+    {
+        using var ctx = EmbeddingContext();
+        var places = await ModelPlaces.LoadAsync(ctx.Services, ctx.Services.GetRequiredService<IModelEndpointResolver>(), Xunit.TestContext.Current.CancellationToken);
+
+        Assert.Equal(
+            [("Chat-Model", PoolingMode.None), ("Embed-Model", PoolingMode.Embedding), ("Rank-Model", PoolingMode.Reranker)],
+            places.Select(p => (p.ServedName, p.Pooling)));
     }
 }

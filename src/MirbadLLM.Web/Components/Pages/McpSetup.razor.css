@@ -1,22 +1,43 @@
-/* Access > MCP: endpoint, keys and the agent prompt beside the per-client steps, then the full tool list. */
-.mcp-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: var(--ss-sp-4); align-items: start; }
-.mcp-column { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ss-sp-4); min-width: 0; }
-@media (max-width: 1199.98px) { .mcp-layout { grid-template-columns: minmax(0, 1fr); } }
+/* MCP (option C, mcp.html): layout only. ".c-mc" only carries this file's scope and takes no box of its own. */
+.c-mc { display: contents; }
 
-.mcp-layout .panel-label { margin-bottom: var(--ss-sp-3); }
-.mcp-note { margin: var(--ss-sp-3) 0 0; max-width: 75ch; }
-.mcp-steps { padding: var(--ss-sp-2) 0 var(--ss-sp-2) 1.25rem; max-width: 75ch; }
-.mcp-subhead { margin: var(--ss-sp-4) 0 0; font-size: var(--ss-fs-200); }
-.mcp-snippet { border: 1px solid var(--ss-border); border-radius: var(--ss-radius); }
-.mcp-note + .mcp-snippet { margin-top: var(--ss-sp-3); }
-.mcp-snippet .snippet-head { padding-left: var(--ss-sp-3); }
-.mcp-snippet .snippet-head h3 { margin: 0; font-size: 13px; }
-/* Wrap rather than scroll sideways, at every width: the prompt is long prose. Copy still sends the exact text. */
-.mcp-snippet pre { max-height: 30rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
-.mcp-snippet pre:focus-visible { outline: 2px solid var(--ss-focus); outline-offset: -2px; }
-.mcp-tool-name, .mcp-tool-args { background: none; padding: 0; }
-.mcp-tool-name { white-space: nowrap; }
-.mcp-tool-args { overflow-wrap: anywhere; }
+/* One window tall (the design's "lock" layout): the part takes the height the shell and the page head leave; the client
+   card and the tools table scroll inside their cards. Narrow or short windows let the page flow. */
+@media (min-width: 1101px) and (min-height: 640px) {
+    .c-mc ::deep .c-g--fill { flex: 1 1 0; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+    .c-mc ::deep .c-g--fill > * { min-height: 0; }
+    .c-mc ::deep .c-g--fill .c-card { min-height: 0; }
+    .c-mc ::deep .c-g--fill .c-card > .c-cb.c-scroll { flex: 1 1 0; }
+}
 
-.mcp-key-list { display: grid; gap: var(--ss-sp-1); margin: 0 0 var(--ss-sp-2); padding: 0; list-style: none; }
-.mcp-key-list li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ss-sp-2); }
+/* The page's two parts sit in the head beside the title. */
+.c-mc ::deep .c-pagehead .c-tabs { align-self: auto; }
+
+/* Column widths of the tools table; the argument list wraps anywhere. On a phone each tool is a block of lines. */
+.c-mc ::deep .c-mc-tools th:nth-child(1) { width: 22%; }
+.c-mc ::deep .c-mc-tools th:nth-child(2) { width: 30%; }
+.c-mc ::deep .c-mc-tools th:nth-child(3) { width: 26%; }
+.c-mc ::deep .c-mc-tools th:nth-child(4) { width: 10%; }
+.c-mc ::deep .c-mc-tools th:nth-child(5) { width: 12%; }
+.c-mc ::deep .c-mc-tools .c-name { white-space: normal; }
+.c-mc ::deep .c-mc-args { overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+    .c-mc ::deep .c-mc-tools thead { display: none; }
+    .c-mc ::deep .c-mc-tools, .c-mc ::deep .c-mc-tools tbody, .c-mc ::deep .c-mc-tools tr, .c-mc ::deep .c-mc-tools td { display: block; width: auto; }
+    .c-mc ::deep .c-mc-tools td { border: 0; padding: 1px 8px; height: auto; }
+    .c-mc ::deep .c-mc-tools tr { padding: 6px 0; border-bottom: 1px solid var(--ss-border); }
+}
+
+/* The shell choice, the client tabs and each snippet keep their height; the card body scrolls. */
+.c-mc ::deep .c-mc-setup > * { flex: none; }
+.c-mc ::deep .c-mc-steps { margin: 0; padding-left: 18px; }
+.c-mc ::deep .c-mc-keys { margin: 0; padding: 0; list-style: none; }
+
+/* Claude Desktop: the steps beside the file they describe, from 1101 px. */
+@media (min-width: 1101px) {
+    .c-mc ::deep .c-mc-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+}
+
+/* A Copy button's hidden "Copied" status is absolutely placed: keep it inside the box that scrolls, or it would stretch
+   the page to where the row sits inside that box. */
+.c-mc ::deep .c-scroll { position: relative; }
