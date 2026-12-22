@@ -185,7 +185,7 @@ public sealed partial class MirbadMcpTools(
         }
         catch (NodeUnavailableException ex)
         {
-            return new { nodeId = selected.NodeId, available = false, reason = Plain(ex), page = Page<DownloadStatus>([], offset, limit, 0) };
+            return new { nodeId = selected.NodeId, available = false, reason = $"The downloads on node '{selected.NodeId}' cannot be read now. {Plain(ex)}", page = Page<DownloadStatus>([], offset, limit, 0) };
         }
     }
 
@@ -203,7 +203,7 @@ public sealed partial class MirbadMcpTools(
         }
         catch (NodeUnavailableException ex)
         {
-            throw Refusal(ex);
+            throw Refusal(ex, prefix: $"Download '{folder}' on node '{selected.NodeId}' cannot be read now. ");
         }
     }
 

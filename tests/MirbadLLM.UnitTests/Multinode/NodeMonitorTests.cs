@@ -165,6 +165,34 @@ public sealed class NodeMonitorTests
         Assert.Equal(NodeState.Offline, env.Cache.GetNode(MonitorEnv.NodeId)!.State);
     }
 
+    [Fact]
+    public async Task ANodesLastErrorIsStoredInPlainWordsAndTheExceptionGoesToTheLog()
+    {
+        // XC-05 (owner answer 2 on phase 6): before, the reason read "Last error: The agent of node dgx is unreachable: Connection refused (…)".
+        await using var env = await MonitorEnv.StartAsync(start: false);
+        using var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        listener.Start();
+        int closed = ((System.Net.IPEndPoint)listener.LocalEndpoint).Port;
+        listener.Stop();
+        NodeRecord record = (await env.Registry.GetAsync(MonitorEnv.NodeId, Ct))!;
+        await env.Registry.UpsertAsync(record with { Address = $"https://127.0.0.1:{closed}/" });
+        await env.Factory.RefreshAsync();
+        var logs = new MirbadLLM.UnitTests.Agent.CapturedLogs();
+        using var loggers = new Microsoft.Extensions.Logging.LoggerFactory([logs]);
+        var cache = new NodeStatusCache(env.Taps, env.Identity, env.Clock, logger: Microsoft.Extensions.Logging.LoggerFactoryExtensions.CreateLogger<NodeStatusCache>(loggers));
+        cache.SetNodes(await env.Registry.ListAsync(Ct));
+
+        await Assert.ThrowsAnyAsync<Exception>(() => cache.RefreshNodeAsync(MonitorEnv.NodeId, Ct));
+
+        NodeLiveStatus node = cache.GetNode(MonitorEnv.NodeId)!;
+        Assert.Equal(NodeState.Offline, node.State);
+        Assert.Contains(
+            $"Last error: dgx did not answer. The agent at 127.0.0.1:{closed} refused the connection. Check that the agent runs on the node, then try again.",
+            node.Reasons);
+        Assert.DoesNotContain(node.Reasons, r => r.Contains("unreachable:", StringComparison.Ordinal) || r.Contains("Exception", StringComparison.Ordinal));
+        Assert.Contains(logs.Messages, m => m.StartsWith("Node dgx: a call to its agent failed. AgentUnreachableException", StringComparison.Ordinal));
+    }
+
     // ---- Events: order, gaps, overflow, new boot ----
 
     [Fact]

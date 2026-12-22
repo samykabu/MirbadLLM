@@ -34,9 +34,14 @@ public static partial class FailureText
             timeout |= e is TimeoutException;
         }
 
+        // An exception type the product defines carries the product's sentence, even when it was never thrown (Task.FromException).
+        string fallback = exception.GetType().Assembly.GetName().Name?.StartsWith("MirbadLLM", StringComparison.Ordinal) == true
+            && BenchmarkJobResults.PlainReason(exception.Message) is { Length: > 0 } own
+            ? own
+            : BenchmarkJobResults.PlainCause(exception);
         return Rule(string.Join(" | ", messages))
             ?? (timeout ? NoAnswerInTime : null)
-            ?? BenchmarkJobResults.PlainCause(exception);
+            ?? ParameterName().Replace(fallback, "");
     }
 
     /// <summary>
@@ -50,7 +55,7 @@ public static partial class FailureText
             return recorded;
         }
 
-        string plain = Rule(recorded) ?? BenchmarkJobResults.PlainReason(recorded)!;
+        string plain = Rule(recorded) ?? ParameterName().Replace(BenchmarkJobResults.PlainReason(recorded)!, "");
         return string.Equals(plain, recorded, StringComparison.Ordinal) || subject is null
             ? plain
             : $"{subject.TrimEnd('.', ' ')}. {plain}";
@@ -138,6 +143,10 @@ public static partial class FailureText
 
     private static string Host(string address) => address.Split(':')[0];
 
+    /// <summary>The " (Parameter 'node')" an <see cref="ArgumentException"/> appends to the product's sentence.</summary>
+    [GeneratedRegex(@"\s*\(Parameter '[^']*'\)", RegexOptions.CultureInvariant, 1000)]
+    private static partial Regex ParameterName();
+
     [GeneratedRegex(@"presented a certificate the master refused|certificate_unknown|bad certificate", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
     private static partial Regex CertificateRefused();
 
@@ -171,6 +180,7 @@ public static partial class FailureText
     [GeneratedRegex(@"No space left on device|not enough space on the disk|ENOSPC", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
     private static partial Regex DiskFull();
 
-    [GeneratedRegex(@"Access to the path .* is denied|Permission denied|EACCES", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
+    // Not a bare "Permission denied": a host agent's own sentence ("mount error(13): Permission denied — check the username…") keeps its step.
+    [GeneratedRegex(@"Access to the path .* is denied|UnauthorizedAccessException|EACCES", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
     private static partial Regex Denied();
 }

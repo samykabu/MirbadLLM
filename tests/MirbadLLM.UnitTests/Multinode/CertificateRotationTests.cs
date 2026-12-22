@@ -428,6 +428,33 @@ public sealed class CertificateRotationTests
     }
 
     [Fact]
+    public async Task ARotationsLastError_IsStoredInPlainWords_AndAnOldRawErrorReadsInWords()
+    {
+        // XC-05 (owner answer 2 on phase 6): the record kept the exception's message ("…unreachable: Connection refused (…)").
+        await using var env = await RotationEnv.StartAsync();
+        int port = env.Agent.BaseUri.Port;
+        await env.Agent.DisposeAsync();
+
+        await Assert.ThrowsAsync<CertificateRotationException>(() => env.Service.RotateAsync(NodeId, Ct));
+
+        string error = (await env.Registry.GetAsync(NodeId, Ct))!.Rotation!.Error!;
+        Assert.Equal(
+            $"The certificate rotation of {NodeId} stopped. The agent at 127.0.0.1:{port} refused the connection. Check that the agent runs on the node, then try again.",
+            error);
+        await env.RestartAgentAsync(alreadyStopped: true);
+
+        // A record saved before this change is not rewritten; the degraded reason reads it through the mapping.
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        NodeRecord old = new()
+        {
+            Id = NodeId, Uid = "uid-1", Address = "https://127.0.0.1:9443", CertNotAfter = now.AddDays(5),
+            Rotation = new CertificateRotationRecord { RotationId = "r", NodeUid = "uid-1", Stage = CertificateRotationStage.Requested, Error = "The agent of node dgx is unreachable: Connection refused (127.0.0.1:9447)" },
+        };
+        string reason = CertificateRotationService.RenewalProblem(old, now)!;
+        Assert.EndsWith("Last renewal error: The agent at 127.0.0.1:9447 refused the connection. Check that the agent runs on the node, then try again.", reason, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task AbortIsRefusedOnceTheMasterPersistedCommitting()
     {
         await using var env = await RotationEnv.StartAsync();

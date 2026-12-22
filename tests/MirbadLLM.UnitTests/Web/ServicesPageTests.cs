@@ -1016,6 +1016,24 @@ public sealed class ServicesPageTests
     }
 
     [Fact]
+    public async Task ARefusalWithATransportError_ReadsInPlainWords()
+    {
+        // XC-05 (owner answer 2 on phase 6): a HostServiceException that carries the agent's transport error is printed through FailureText.
+        var (ctx, manager) = Setup();
+        using var _ = ctx;
+        var cut = ctx.Render<Services>();
+
+        manager.ListFailure = new HostServiceException("The agent of node dgx is unreachable: Connection refused (127.0.0.1:9447)");
+        await cut.InvokeAsync(() => cut.Find("[data-testid=services-tabs-tab-managed]").Click());
+        cut.Find("[data-testid=protect-comfyui]").Click(); // the read after the action fails
+
+        cut.WaitForAssertion(() => Assert.Contains(
+            "The agent at 127.0.0.1:9447 refused the connection. Check that the agent runs on the node, then try again.",
+            cut.Find("[data-testid=services-error]").TextContent, StringComparison.Ordinal));
+        Assert.DoesNotContain("Connection refused", cut.Markup, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Empty_OffersDiscoveredAsTheNextStep()
     {
         var (ctx, manager) = Setup();

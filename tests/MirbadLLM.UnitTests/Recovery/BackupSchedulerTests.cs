@@ -113,6 +113,29 @@ public sealed class BackupSchedulerTests : IDisposable
     }
 
     [Fact]
+    public async Task AFailedWrite_IsReportedInPlainWords_AndTheExceptionGoesToTheLog()
+    {
+        // XC-05 (owner answer 2 on phase 6): the run's error was the exception's message.
+        Directory.CreateDirectory(BackupDir);
+        var logs = new MirbadLLM.UnitTests.Agent.CapturedLogs();
+        using var loggers = new Microsoft.Extensions.Logging.LoggerFactory([logs]);
+        var options = Options.Create(new BackupOptions { Directory = BackupDir, Keep = 3, HostName = "dgx" });
+        var service = new BackupService(new FakeModelRegistry([new ModelDefinition { Id = "a", ServedName = "A", ModelPath = "A" }]), new FakeApiKeyStore(), options, _time);
+        var scheduler = new BackupScheduler(service, new BackupDirectory(options), options, _time,
+            Microsoft.Extensions.Logging.LoggerFactoryExtensions.CreateLogger<BackupScheduler>(loggers));
+        string name = BackupService.FileName(await service.CreateAsync(null));
+        Directory.CreateDirectory(Path.Combine(BackupDir, $".{name}.tmp")); // the temporary file cannot be written
+
+        var result = await scheduler.RunNowAsync();
+
+        Assert.False(result.Succeeded);
+        Assert.StartsWith("The backup was not written. ", result.Error, StringComparison.Ordinal);
+        Assert.DoesNotContain(".tmp", result.Error, StringComparison.Ordinal);
+        Assert.DoesNotContain("Exception", result.Error, StringComparison.Ordinal);
+        Assert.Contains(logs.Messages, m => m.Contains("Exception: ", StringComparison.Ordinal) && m.Contains(".tmp", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void Disabled_WhenTheDirectoryIsEmpty()
     {
         var (scheduler, directory) = Create(directory: "");
