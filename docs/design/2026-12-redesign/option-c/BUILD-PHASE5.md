@@ -4,7 +4,7 @@ Branch `redesign/c-phase5`, cut from `redesign/option-c` at d0a4c74, pull reques
 `BUILD-PHASE0.md` to `BUILD-PHASE4.md` first; this phase follows their style decision, uses their parts, sits inside
 phase 1's frame and keeps phase 2's model header on Settings.
 
-Status: waves 1, 2 and 3 merged (8fc4775). The finish package (the lead's own: the open items of coverage.md, tests for the unchecked rows, fields.md and coverage.md final, the phase checks) is on `redesign/c-phase5-finish`. The lead was restarted on 15 Dec after a stop for low memory, paused by the owner, and moved between accounts on 22 Dec: at most two workers and two package previews at once.
+Status: waves 1, 2 and 3 merged (8fc4775). The finish package (the lead's own: the open items of coverage.md, tests for the unchecked rows, fields.md and coverage.md final, the phase checks) is merged (97d08e0); the phase checks ran on that tree (section 5). The lead was restarted on 15 Dec after a stop for low memory, paused by the owner, and moved between accounts on 22 Dec: at most two workers and two package previews at once.
 
 ## 1. Plan and where it stands
 
@@ -50,7 +50,7 @@ the editor will use, and the date format). Wave 2 rebuilds Model settings and, b
 | demo2 | 2b | 8093 | merged (ccc630e) | `deploy/demo/*`: `DEMO_STATES=attention,runtimes` must start (the `attention` node join is refused with "Too many enroll attempts" after `runtimes` joined its nodes) | `phase5/demo.md` (a section added) |
 | new | 3 | 8092 | merged (341c97a) | `Pages/ModelEditor.razor` (the Add model wizard: everything `IsNew` draws), `Pages/ModelEditor.*.cs` partials it creates, the links that open Add model from a node (MO-16: the Nodes menu and the result of approving a node, one link each), their tests | `phase5/new.md` |
 | coverage | 3 | — | merged (8fc4775) | `phase5/coverage.md` (first form, from the package notes; the lead finishes it) | this file |
-| finish | 4 | — | lead, in progress | `phase5/coverage.md` and `phase5/fields.md` (final form), tests for rows that had none, the small product fixes they found (XC-05 registry write, one row per setting, the task-conflict line for every runtime, Add model link after approving in the Add node dialog), the phase checks | `phase5/coverage.md` For the lead |
+| finish | 4 | — | merged (97d08e0) | `phase5/coverage.md` and `phase5/fields.md` (final form), tests for rows that had none, the small product fixes they found (XC-05 registry write, one row per setting, the task-conflict line for every runtime, Add model link after approving in the Add node dialog), the phase checks | `phase5/coverage.md` For the lead |
 
 Shared files a package may touch, each change small and listed in its notes: `Ui/ObjectLinks.cs` (a new address,
 with a test), `Program.cs` (a service registration), `tools/ui-check/routes.json` (the lead moves routes).
@@ -144,7 +144,33 @@ From the package notes (each note's section 3 has the detail and the reason):
 
 ## 5. Checks of the whole phase
 
-(filled in by the lead)
+Run by the lead on the merged tree 97d08e0 (later commits add notes and screenshots only), with the demo image built
+from it on ports 8092 and 8093, loopback only. Logs: `work/briefs/p5-checks/final/` (outside the repository).
+
+| Check | Result |
+|---|---|
+| `dotnet build tests/MirbadLLM.UnitTests` | 0 warnings, 0 errors |
+| `dotnet test tests/MirbadLLM.UnitTests`, the whole project | see the run below (6,784 tests; 6,640 at the start of the phase) |
+| `check.py --no-others`, all 52 rebuilt routes (phases 1 to 5), 400, 1366 and 1920 px, dark and light | 0 problems in `attention,runtimes` and in `attention,jobs,library,runtimes` |
+| `contrast.py --no-others`, same routes | 0 under the floor (12,146 and 16,230 text nodes) |
+| `keys.py` | 186 of 186 in both states |
+| `shellwidth.py --routes all --widths 400,1366,1920 --no-stress` (`attention,jobs,library,runtimes`) | the top bar fits at every width |
+| `leave.py` on `/models/fake-llamacpp/settings` and on `/models/fake-vllm/settings` with Back, Forward and a link | 0 problems |
+| `leave.py` on Scenarios (the final preview, `attention,jobs,library`) | 0 problems |
+
+Full test runs: on the finish package's tree before the lead's last two fixes, 6,783 tests, 0 failed, 13 skipped. On
+the merged tree while two demo containers and the browser checks ran: 6,784, 1 failed
+(`ProcessRuntimeDriverTests.LogFiles_OfARunningProcess_AreRotatedByCopyAndTruncate_…`, an agent test this phase did
+not touch; its class then passed 5 of 5 runs alone). The rerun on a quiet machine is recorded in the PR.
+
+Page height at 1366 x 768 with the `attention` banner (check.py): Settings 1.06x (fake-coder) to 1.18x (failed
+fake-vision), llama.cpp 1.31x, Add model 1.27x; without the banner llama.cpp is 1.24x and Add model 1.08x (integrate 3,
+new 3). At 1920 x 1080 every route of this phase is 1.00x. Pages of earlier phases are taller with the 15 models and
+five nodes of `runtimes` (Overview 2.37x, Evaluate 1.70x, Run a suite 1.61x): their layout, unchanged here.
+
+Not checked by the lead: a portal recipe read that succeeds, a Vulkan node, a missing GPU and a CPU-only node in the
+browser (tests only), the screens on a real fleet, `oldpages.py` (the 8090 preview it compares against was already a
+phase 5 tree).
 
 ## 6. Coverage and findings
 
@@ -169,4 +195,10 @@ The list is `phase5/coverage.md`; the field list is `phase5/fields.md`.
 
 ## 8. What is left
 
-(filled in by the lead)
+- For the owner: `RecipeFits` reads the llama.cpp image for every recipe that is not vLLM (missed 3); defaults written
+  into each field's hint (missed 4, new text); B 22 in part (a new model starts from the pinned defaults until a
+  checkpoint is read); Add model and llama.cpp Settings over 1.25x only when the `attention` banner shows.
+- `TokenPicker` (the Download source's Access token) has no option C style.
+- The fit line repeats the node (`FitCheck`).
+- Cross findings XC-02, XC-04, XC-05, XC-08 are met on this phase's screens and counted partly; the other phases'
+  screens are theirs.
