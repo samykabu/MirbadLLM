@@ -85,7 +85,20 @@ public sealed class ServicesPageTests
             return Task.FromResult(Services[i]);
         }
 
-        public Task<HostServicesSnapshot> ListAsync(CancellationToken ct = default) =>
+        /// <summary>While set, ListAsync waits on it (a reading that has not answered yet).</summary>
+        public TaskCompletionSource? ListGate { get; set; }
+
+        public async Task<HostServicesSnapshot> ListAsync(CancellationToken ct = default)
+        {
+            if (ListGate is { } gate)
+            {
+                await gate.Task;
+            }
+
+            return await ListNowAsync();
+        }
+
+        private Task<HostServicesSnapshot> ListNowAsync() =>
             ListFailure is not null
                 ? Task.FromException<HostServicesSnapshot>(ListFailure)
                 : Task.FromResult(new HostServicesSnapshot(Services.ToList(), AgentAvailable, AgentAvailable ? null : "The host agent is not installed (no socket)."));
@@ -322,6 +335,25 @@ public sealed class ServicesPageTests
         Assert.Contains("Host agent not installed", callout.TextContent, StringComparison.Ordinal);
         Assert.Contains("sudo bash deploy/hostd/install-hostd.sh", cut.Find("[data-testid=host-agent-install]").TextContent, StringComparison.Ordinal);
         Assert.NotNull(cut.Find("[data-testid=service-row-sharp_wing]"));
+    }
+
+    [Fact]
+    public void Loading_ShowsTheManagedCardReading_ThenTheTable()
+    {
+        // cov 44: until the first reading answers, the Managed card says it is reading (no empty state, no table).
+        var (ctx, manager) = Setup();
+        using var _ = ctx;
+        manager.ListGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var cut = ctx.Render<Services>();
+
+        Assert.NotNull(cut.Find("[data-testid=services-loading]"));
+        Assert.Empty(cut.FindAll("[data-testid=services-empty]"));
+        Assert.Empty(cut.FindAll("[data-testid=services-table]"));
+
+        manager.ListGate.SetResult();
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=services-table]")), TimeSpan.FromSeconds(10));
+        Assert.Empty(cut.FindAll("[data-testid=services-loading]"));
     }
 
     [Fact]

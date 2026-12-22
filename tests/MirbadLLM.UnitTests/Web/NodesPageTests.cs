@@ -468,6 +468,9 @@ public sealed class NodesPageTests
         Assert.Equal(
             [("draining", Nodes.WhyAct.Undrain), ("reason0", Nodes.WhyAct.Overview), ("reason1", Nodes.WhyAct.None)],
             Nodes.Why(degraded, Now, Build).Select(l => (l.Key, l.Act)).ToArray());
+        // A reason the master prefixes with its code word reads in words, whole, without the code (XC-05).
+        var placed = healthy with { State = NodeState.Degraded, Reasons = ["placed_gpu_missing: model 'x' is placed on GPU(s) GPU-1, which the node no longer reports."] };
+        Assert.Equal("Model 'x' is placed on GPU(s) GPU-1, which the node no longer reports.", Assert.Single(Nodes.Why(placed, Now, Build)).Text);
 
         // The alerts: an expired certificate offers Re-pair, one that expires soon and a failed rotation the certificate,
         // another build the update, open operations the Operations tab. Failed models are said beside the state instead.
@@ -733,6 +736,45 @@ public sealed class NodesPageTests
 
         Assert.NotNull(unknown.Find("[data-testid=node-not-found]"));
         Assert.NotNull(revoked.Find("[data-testid=node-not-found]"));
+    }
+
+    [Fact]
+    public async Task Detail_WithoutNodeMonitoring_SaysSo_AndOffersOverview()
+    {
+        // cov 62: no node registry and no status cache on this master; the page says so and gives the next step.
+        await using var ctx = new BunitContext();
+        ctx.JSInterop.Mode = JSRuntimeMode.Loose;
+
+        var cut = ctx.Render<NodeDetail>(p => p.Add(x => x.Id, "dgx"));
+
+        var empty = cut.Find("[data-testid=node-unavailable]");
+        Assert.Contains("Node monitoring is not running", empty.TextContent, StringComparison.Ordinal);
+        Assert.Contains("Models that already run keep serving", empty.TextContent, StringComparison.Ordinal);
+        Assert.Equal("./", empty.QuerySelector("a")!.GetAttribute("href"));
+        Assert.Empty(cut.FindAll("[data-testid=node-tabs-list]"));
+    }
+
+    [Fact]
+    public async Task Detail_Settings_WithoutARecord_OrWithoutTheAdminService_SaysWhyThereIsNoForm()
+    {
+        // cov 82: a node known from live status only has no settings; without the node admin service the form is not shown.
+        await using (var ctx = new BunitContext())
+        {
+            Register(ctx, [Dgx()]);
+            ctx.Services.GetRequiredService<NavigationManager>().NavigateTo("http://localhost/nodes/dgx?tab=settings");
+            var cut = ctx.Render<NodeDetail>(p => p.Add(x => x.Id, "dgx"));
+            Assert.Contains("no stored record yet", cut.Find("[data-testid=node-settings-unavailable]").TextContent, StringComparison.Ordinal);
+            Assert.Empty(cut.FindAll("[data-testid=node-settings-form]"));
+        }
+
+        await using (var ctx = new BunitContext())
+        {
+            Register(ctx, [Dgx()], [Record("dgx")]); // no NodeAdminService registered
+            ctx.Services.GetRequiredService<NavigationManager>().NavigateTo("http://localhost/nodes/dgx?tab=settings");
+            var cut = ctx.Render<NodeDetail>(p => p.Add(x => x.Id, "dgx"));
+            Assert.Contains("node admin service is not running", cut.Find("[data-testid=node-settings-readonly]").TextContent, StringComparison.Ordinal);
+            Assert.Empty(cut.FindAll("[data-testid=node-settings-form]"));
+        }
     }
 
     [Fact]

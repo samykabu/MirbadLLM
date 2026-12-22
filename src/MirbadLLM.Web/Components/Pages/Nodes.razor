@@ -671,7 +671,8 @@
         {
             string reason = row.Reasons[i];
             bool none = reason == NoLiveStatus;
-            lines.Add(new(string.Create(CultureInfo.InvariantCulture, $"reason{i}"), reason, none ? "info" : "warning", none ? Tone.Idle : reasonTone,
+            // The master's code word ("placed_gpu_missing: …") stays out of the words, as on the node page (XC-05).
+            lines.Add(new(string.Create(CultureInfo.InvariantCulture, $"reason{i}"), NodeDetail.ReasonText(reason), none ? "info" : "warning", none ? Tone.Idle : reasonTone,
                 none || linked ? WhyAct.None : WhyAct.Overview));
             linked |= !none;
         }

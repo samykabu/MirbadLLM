@@ -339,6 +339,29 @@ public sealed partial class NodesPageFullTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task AddNode_ANodeApprovedElsewhere_EndsThePageAsApproved_WithItsNextSteps()
+    {
+        // cov 107, missed 24: the page looks for the enrolment and moves on by itself when the node was approved elsewhere.
+        Setup();
+        var cut = RenderAddNode();
+        InputAt(cut, "[data-testid=add-node-id]", "pc-office");
+        cut.ClickAt("[data-testid=add-node-confirm]");
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=add-node-waiting]")), Wait);
+        Assert.Contains("looks every 2 s", Text(cut, "add-node-waiting"), StringComparison.Ordinal);
+        _time.Advance(TimeSpan.FromSeconds(20));
+        await EnrollAsync(Text(cut, "add-node-command-token"), "pc-office");
+        await Nodes.UpdateAsync("pc-office", n => n with { Approved = true }); // another tab, or the API
+
+        cut.ClickAt("[data-testid=add-node-check]");
+
+        cut.WaitForAssertion(() => Assert.Contains("pc-office is approved.", Text(cut, "add-node-status"), StringComparison.Ordinal), Wait);
+        Assert.Contains("c-callout--ok", cut.Find("[data-testid=add-node-status]").ClassName, StringComparison.Ordinal);
+        Assert.Equal("nodes/pc-office", cut.Find("[data-testid=add-node-status-open]").GetAttribute("href"));
+        Assert.Contains("node=pc-office", cut.Find("[data-testid=add-node-status-add-model]").GetAttribute("href"), StringComparison.Ordinal);
+        Assert.Empty(cut.FindAll("[data-testid=add-node-waiting]"));
+    }
+
+    [Fact]
     public void AddNode_AnExpiredToken_OffersANewOne_WithTheSameDetails()
     {
         Setup();
