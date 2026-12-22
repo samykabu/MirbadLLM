@@ -493,4 +493,26 @@ public sealed class ModelEditorPartsCTests
         Assert.Equal("40,960 tokens", cut.Find("[data-testid=gguf-summary-context]").TextContent);
         Assert.Equal("none (chat model)", cut.Find("[data-testid=gguf-summary-pooling]").TextContent);
     }
+
+    [Fact]
+    public void GgufPicker_C_WithTheGpuRowsBeside_NamesTheGpuAndTheNeedOnly()
+    {
+        // Phase 6 (KIT rules 1 and 4): on Settings the Placement card's GPU rows already give each GPU's free memory and
+        // reserve, so the Source card's fit line names the GPU and the GGUF's need, with its verdict.
+        using var ctx = NewContext();
+        var summary = new MirbadLLM.Agent.Contracts.GgufSummary
+        {
+            Folder = "models/m", File = "m.gguf", GgufVersion = 3, Architecture = "qwen3", BlockCount = 36, TensorBytes = 1, FileBytes = 1,
+        };
+        var estimate = new GgufMemoryEstimate { WeightsGiB = 4, KvGiB = 3, ComputeGiB = 1, CudaContextGiB = 0.45, BudgetGiB = 8.86 };
+        GgufGpuRoom[] rooms = [new("GPU 0 · NVIDIA GeForce RTX 5060 Ti · 16.0 GiB", 10.9, 2.5), new("GPU 1 · NVIDIA GeForce RTX 5060 Ti · 16.0 GiB", 5, 2.5)];
+        IRenderedComponent<GgufPicker> Render(bool beside) => RenderC<GgufPicker>(ctx, p => p.Add(x => x.Folder, "models/m").Add(x => x.File, "m.gguf")
+            .Add(x => x.Summary, summary).Add(x => x.Estimate, estimate).Add(x => x.Rooms, rooms).Add(x => x.RoomsBeside, beside));
+
+        var lines = Render(beside: true).FindAll("[data-testid=gguf-fit] li").Select(l => l.TextContent.Trim()).ToList();
+        Assert.Equal(["GPU 0: the GGUF estimate needs 8.9 GiB · fits", "GPU 1: the GGUF estimate needs 8.9 GiB · does not fit"], lines);
+
+        // Add model's Checkpoint step has no GPU rows beside it: the line keeps the GPU's name, free memory and reserve.
+        Assert.Contains("10.9 GiB free after the 2.5 GiB reserve", Render(beside: false).Find("[data-testid=gguf-fit] li").TextContent, StringComparison.Ordinal);
+    }
 }
