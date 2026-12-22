@@ -1,4 +1,22 @@
-# Phase 5: every field of the model editor (first form)
+# Phase 5: every field of the model editor
+
+Final form (lead, after wave 3). Tally:
+
+| Rows | Count | Placed | Seen in the `runtimes` demo | By test only | No check |
+|---|---|---|---|---|---|
+| Settings, `fields25.tsv` | 197 | 197 | 195 | 2 (65 Pooling, 66 Dimensions: the demo model is a chat model) | 0 |
+| Add model, `fields25-new.tsv` | 48 | 48 | 43 | 5 (N13 projector, N41 to N44 speculative decoding) | 0 |
+| Fields today that neither file names (X) | 13 | 13 | 9 | 4 (X5, X6, X9, X12) | 0 |
+| All fields | 258 | 258 | 247 | 11 | 0 |
+| Saved with no field (Y) | 12 | n/a | n/a | 12 (the parity fixtures) | 0 |
+
+Every field is also saved through the parity tests (`ModelEditorSaveParityTests`, 17 fixtures recorded on the old
+editor and unchanged since the parity merge f40b8cb), except the buttons and hints that take no value (X5, X7, X8,
+X10, X12), which have their own tests. Row 23 (Mamba cache mode) is seen in the demo switched off with its reason;
+the select itself rests on S(vllm) and U(vllm).
+
+The first form follows, as the parity package wrote it and the later packages filled it.
+
 
 Written by the parity package. One line per row of `_work/fields25.tsv` (197 rows, Settings) and
 `_work/fields25-new.tsv` (48 rows, Add model with vLLM), numbered as in those files (the new-model rows carry an `N`).
@@ -240,7 +258,7 @@ Rows that do not match the editor today:
 | # | Runtime | Tab / card (design) | Field | Control and `data-testid` today | Source today | Parity test | Rebuilt place | Checked | Note |
 |---|---|---|---|---|---|---|---|---|---|
 | N1 | Add model (vLLM) | Add model / 1 Where | Node | select `field-node` (options `node-option-<id>`) | ModelEditor/PlacementSection.razor:18, :24 | N(all), N-dl, N-gguf, N-recipe | 1 Where › Where it runs › Node cards (`node-option-<id>`) | demo: on screen at step 1 for all seven runtimes (browser sweep, `runtimes` demo, 1366) |  |
-| N2 | Add model (vLLM) | Add model / 1 Where | Runtime | radios `placement-runtime-<vllm\|llamacpp\|mlx\| 1 Where › Where it runs › Runtime table (`placement-runtime-<kind>`) | demo: on screen at step 1 for all seven runtimes (browser sweep, `runtimes` demo, 1366); D-26: only the runtimes the node reports are offered |tensorfold\|basalt>` | ModelEditor/RuntimePicker.razor:59-107 | N(all but vllm), N-gguf |  |  | vLLM is the default; N(vllm) picks it again |
+| N2 | Add model (vLLM) | Add model / 1 Where | Runtime | radios `placement-runtime-<kind>` (vllm, llamacpp, mlx, sglang, nim, tensorfold, basalt) | ModelEditor/RuntimePicker.razor:59-107 | N(all but vllm), N-gguf | 1 Where › Where it runs › Runtime table (`placement-runtime-<kind>`) | demo: on screen at step 1 for all seven runtimes (browser sweep, `runtimes` demo, 1366); D-26: only the runtimes the node reports are offered | vLLM is the default; N(vllm) picks it again |
 | N3 | Add model (vLLM) | Add model / 1 Where | GPUs | checkbox `placement-gpus-check-<uuid>` | ModelEditor/GpuPicker.razor:26 (in ModelEditor/PlacementSection.razor:119) | N(all but mlx), N-dl, N-gguf, N-recipe | 1 Where › Where it runs › GPUs | demo: on screen at step 1 for vLLM, llama.cpp and Basalt on demo-pc (the only node with separate GPUs) (browser sweep, `runtimes` demo, 1366) |  |
 | N4 | Add model (vLLM) | Add model / 1 Where | During jobs on this node | switch `field-keep-serving` | ModelEditor/PlacementSection.razor:167 | N(all) | 1 Where › Where it runs › During jobs on this node | demo: on screen at step 1 for all seven runtimes (browser sweep, `runtimes` demo, 1366) |  |
 | N5 | Add model (vLLM) | Add model / 2 Checkpoint | Checkpoint source | radios labelled `source-folder-tab` / `source-download-tab`; recipe: file `field-recipe-file` + `apply-recipe` | Pages/ModelEditor.razor:223, :231, :94, :99 | N(all but nim), N-dl, N-gguf, N-recipe | 2 Checkpoint › source cards Folder / Download / Recipe file (`source-folder-tab`, `source-download-tab`, `source-recipe-tab`) | demo: on screen at step 2 for every runtime but NIM (browser sweep, `runtimes` demo, 1366); `apply-recipe` by test only (it needs a chosen file): N-recipe, ModelEditorNewCTests | the testid is on the label; the radio has none |
@@ -305,7 +323,7 @@ Same columns. The `#` is `X<n>`.
 | X9 | all | Add model, one-node fleet | Node (read-only) | text `field-node-readonly` | Pages/ModelEditor.razor:529 | none | 1 Where on a fleet of one with a runtime to choose; with nothing to choose there is no Where step and Plan › Node (`plan-node`) names the node | by test only: ModelEditorTests, PlacementEditorTests, ModelEditorMultinodeTests; the demo fleet has several nodes | the tests run a three-node fleet |
 | X10 | all | Settings, Placement | Node (read-only), Move, Unplace | `placement-node`, `move-button`, `unplace-button` | ModelEditor/PlacementSection.razor:45, :67, :72 | none | Where and what › Placement | demo: on screen in fake-vllm at 1366 (browser check); none | Move and Unplace save through their own dialogs, not through Save |
 | X11 | all | Settings, Placement | Runtime (locked on Settings) | radios `placement-runtime-<kind>`, disabled | ModelEditor/RuntimePicker.razor:59-107 | S(all) (runtime saved unchanged) | Where and what › Placement | demo: on screen in fake-vllm at 1366 (browser check); S(all) (runtime saved unchanged) | the "pending" and fixed radios have no testid; they take no value |
-| X12 | llama.cpp | Settings and Add model, Memory | GPU layers on a node with no GPU | hint `field-llama-gpu-layers-cpu` | ModelEditor/LlamaCppSection.razor:39 | none | How it runs › llama.cpp tuning (LlamaCppSection), on a node with no GPU | not checked: no test and no demo node without a GPU | a hint, not a field; listed so it is not lost |
+| X12 | llama.cpp | Settings and Add model, Memory | GPU layers on a node with no GPU | hint `field-llama-gpu-layers-cpu` | ModelEditor/LlamaCppSection.razor:39 | none | How it runs › llama.cpp tuning (LlamaCppSection), on a node with no GPU | by test only: `ModelEditorLlamaCppTests.ACpuOnlyPc_TakesALlamaCppModelWithoutAGpuChoice_AndSaysGpuLayersDoNotApply` (Add model, option C card); no demo node without a GPU | a hint, not a field; listed so it is not lost |
 | X13 | all but NIM | Add model, Checkpoint | Recipe file (source card) | card `source-recipe-tab` | Pages/ModelEditor.razor (CheckpointStep) | N-recipe | 2 Checkpoint › source cards | demo: on screen at step 2 for every runtime but NIM (browser sweep, `runtimes` demo, 1366); ModelEditorNewCTests | new in option C (B 23): the recipe file is a third source, its help is `ModelFieldHelp.ByField["source-recipe-tab"]` |
 
 ## Saved, with no field
