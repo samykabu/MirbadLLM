@@ -22,10 +22,11 @@ Lead's checks on the merged tree: see BUILD-PHASE4.md section 5.
 | `_src/cov/40-library.tsv` | 76 | 76 | 0 | 0 | 0 | 0 |
 | `_src/findings/40-library.tsv` | 11 | 11 | 0 | 0 | 0 | 0 |
 | `_src/findings/00-cross.tsv` | 13 | 6 | 1 | 0 | 6 | 0 |
-
-Phase 8 (cov-a) closed cross rows of this file and changed the `00-cross` counts above (`phase8/cov-a.md` section 4). The "All" line and the table of how rows were checked are not recounted: cov-b closes other rows of this file in the same wave, so the lead recounts them after both merge.
 | Owner decisions (brief) | 8 | 8 | 0 | 0 | 0 | 0 |
 | `missed.md` section 5 | 40 | 40 | 0 | 0 | 0 | 0 |
+
+Phase 8 changed rows of this file: cov-a the cross rows, cov-b rows 10, 13 and 76 (`phase8/cov-a.md` section 4,
+`phase8/cov-b.md` section 4). Phase 8 (tidy) recounted every line above from the rows below.
 
 How to read it:
 

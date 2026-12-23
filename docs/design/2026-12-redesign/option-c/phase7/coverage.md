@@ -22,9 +22,9 @@ States:
 | `changes.md` section 7 | 48 | 48 | 0 | 0 |
 | `missed.md` section 7 (items and "Not verified") | 30 | 30 | 0 | 0 |
 | Owner's answers 1 to 3 | 3 | 3 | 0 | 0 |
-| All | 232 | 225 | 7 | 0 |
+| All | 232 | 232 | 0 | 0 |
 
-Phase 8 (cov-a) closed cross rows of this file and changed the `00-cross` counts above (`phase8/cov-a.md` section 4). The "All" line and the table of how rows were checked are not recounted: cov-b closes other rows of this file in the same wave, so the lead recounts them after both merge.
+Phase 8 changed rows of this file: cov-a the cross rows, cov-b no row (it had none partly; AC-04 and 7.37 seen again) (`phase8/cov-a.md` section 4, `phase8/cov-b.md` section 4). Phase 8 (tidy) recounted both tables from the rows below, the "All" lines included.
 
 How the rows were checked (the strongest check a row has, in this order: seen, browser check, test only, code only):
 
@@ -38,8 +38,8 @@ How the rows were checked (the strongest check a row has, in this order: seen, b
 | Owner's answers 1 to 3 | 3 | 2 | 0 | 1 | 0 |
 | All | 232 | 176 | 2 | 52 | 2 |
 
-- No row is not met. The partly rows: the seven cross findings, `partly` by the rule of phases 4 to 6: a cross finding met
-  on this phase's screens only (each also names screens of other phases). AC-04 and changes.md 7.37 became met with the
+- No row is not met, and none is partly since phase 8: the seven cross findings were `partly` by the rule of phases 4
+  to 6 (a cross finding met on this phase's screens only) until phase 8 checked them on every screen. AC-04 and changes.md 7.37 became met with the
   owner's decision D4 (fix round): a download, move or restore started with a saved token records the token's name, never
   its value, and Tokens lists the running ones.
 - Two rows rest on reading the code alone, both "Not verified" lines of `missed.md` about what the product does not have or

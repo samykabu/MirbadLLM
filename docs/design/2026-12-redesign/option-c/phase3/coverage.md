@@ -26,7 +26,7 @@ say so after "Lead:" in their cell (99, 108, EB-04, EB-10, XC-05).
 | `_src/findings/30-evaluate.tsv` | 45 | 42 | 3 | 0 | 0 | 0 |
 | `_src/findings/00-cross.tsv` | 13 | 6 | 3 | 0 | 4 | 0 |
 
-Phase 8 (cov-a) closed rows of this file and changed their counts above (`phase8/cov-a.md` section 4 lists each row). XC-02 moved from "not this phase" to partly: Tune, a screen of this phase, names settings with the planner's words.
+Phase 8 (cov-a) closed rows of this file and changed their counts above (`phase8/cov-a.md` section 4 lists each row). Phase 8 (tidy) recounted the table from the rows below: it matches. XC-02 moved from "not this phase" to partly: Tune, a screen of this phase, names settings with the planner's words.
 
 How to read it:
 
