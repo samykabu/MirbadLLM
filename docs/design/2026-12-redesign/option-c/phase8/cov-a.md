@@ -38,11 +38,12 @@ phase 3 EB-01 and JR-02 in part), an earlier phase's decision stands (phase 2 ro
 phase 3 decision 1, phase 3 rows 61 and 66 by tune decisions 2 and 3, EB-02 by evidence decision 4, XC-07), or the
 product's own sentences do not fit the design's seven lines (MO-17).
 
-Commits: fa8f028 (the plain failure words, tests for rows 58 and 90), 7a84829 (the last-contact date), and the notes and
-coverage commit.
+Commits: fa8f028 (the plain failure words, tests for rows 58 and 90), 7a84829 (the last-contact date), 2b45152 and
+b848cb5 (notes, coverage rows, screenshots), and the commit of these notes' final state.
 
 Test totals. Base (396ea6e, before any change): 7,189 tests, 7,174 passed, 15 skipped, 0 failed (13 min 48 s).
-Last full run: in section 5.
+Last full run (b848cb5, the code of 7a84829): build 0 warnings, 0 errors; 7,194 tests, 7,179 passed, 15 skipped,
+0 failed (12 min 59 s). The five new tests are those of section 3.
 
 ## 2. What another package may rely on
 
@@ -92,6 +93,17 @@ How each cross finding was checked on every screen:
   `shellwidth.py` the top bar fits at every width (XC-01). After the sweep the models and nodes were in the states the
   set starts with (4 Ready, fake-vision Failed, fake-reasoner and fake-ocr Starting, demo-new pending, no node draining
   or revoked).
+- **On my image of 7a84829 (the fixes in)**, full state: `check.py --only` on the routes the fixes touch (`/`,
+  `/monitoring`, `/models/install`, the Overview of fake-coder, fake-vision and fake-archive, `/nodes`,
+  `/nodes/demo-old`, `/nodes/demo-dark`) 0 problems; `contrast.py` on the same 9 routes 4,826 text nodes, 0 under the
+  floor; `keys.py` 186 of 186; `shellwidth.py --routes all --widths 400,1366,1920` fits on all 88 routes, as they are and
+  stressed. Calm fleet, same image: `check.py` and `contrast.py --only /,models/install,models/fake-coder/overview,nodes,
+  nodes/demo-dgx` 0 problems (1,546 text nodes), `keys.py` 186 of 186. Seen at 1366 dark: Overview's Needs you and
+  `/nodes/demo-dark` say "last contact 23 Dec 15:09 UTC"; the move dialog opens and closes with Esc as before.
+  Screenshots in this folder: `cov-a-overview-needs-you-1366.png`, `cov-a-node-offline-1366.png`,
+  `cov-a-install-1366.png`, `cov-a-model-overview-1366.png`, `cov-a-move-dialog-1366.png` (no token or password on
+  them; the node page shows its certificate key's short fingerprint, as before). Heights are unchanged by these fixes
+  (Overview 1.16x calm, 3.81x in the full state with 25 models; `check.py` prints them).
 - **A read-only text probe** of my own (outside the repository; it clicks nothing) over the same 88 routes at 1366
   dark: dates in another form (found the last-contact stamp, fix 3; log lines and node history are kept on purpose),
   exception words (none), runtime spellings (one form; the other hits were image names), folded `details` (Tune's
@@ -174,3 +186,7 @@ Phases 4 to 7 (cross rows only; the state and the text are the same as above):
 - **For the owner**: XC-02 on Tune (the planner's setting names in stored and published runs); XC-12 needs a screen
   reader run by a person.
 - No `c.css` rule, no route to move in `routes.json`, no demo state wanted.
+- **A nit seen, not changed**: Needs you joins a node's reasons with "; " after reasons that end with a full stop
+  ("… 15:09 UTC).; Last error: …", `Ui/FleetStatus.cs:217`).
+- **Not checked**: the takeover banner's new failure words and the move dialog's start failure in a browser (the demo
+  cannot make either fail; both are held by their bUnit tests); a screen reader; other browsers than Chromium.
