@@ -108,6 +108,36 @@ public sealed class PlacementEditorTests
         }
     }
 
+    [Fact]
+    public async Task ContainerEdit_KeepsTheRecipeImagePin_UntilTheImageChanges()
+    {
+        const string Pin = "sha256:1111111111111111111111111111111111111111111111111111111111111111";
+        var container = new ContainerRuntimeSettings { Image = "tensorfold:source", PinnedImageId = Pin };
+        var model = new ModelDefinition { Id = "sg", ServedName = "SG", ModelPath = "sg", Runtime = RuntimeKind.Sglang, Container = container, ToolCallParser = null, ReasoningParser = null };
+        string root = Path.Combine(Path.GetTempPath(), "ss-recipe-pin-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            var registry = new FakeModelRegistry([model]);
+            using var ctx = FakeContext(registry, root, nodes: null);
+
+            var cut = ctx.Render<ModelEditor>(p => p.Add(x => x.Id, "sg"));
+            cut.Find("[data-testid=field-extra-args]").Change("--tp 2");
+            cut.Find("form").Submit();
+            Assert.Equal(Pin, (await registry.GetAsync("sg", Ct))!.Container!.PinnedImageId);
+
+            var again = ctx.Render<ModelEditor>(p => p.Add(x => x.Id, "sg"));
+            again.Find("[data-testid=field-image]").Change("tensorfold:other");
+            again.Find("form").Submit();
+            var saved = (await registry.GetAsync("sg", Ct))!.Container!;
+            Assert.Equal(("tensorfold:other", null), (saved.Image, saved.PinnedImageId));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
     // ================================================================ single DGX: as before P2
 
     [Fact]

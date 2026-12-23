@@ -431,7 +431,7 @@ public sealed partial class MirbadMcpTools(
     public async Task<object> UpdateModel(
         string modelId,
         [Description("Name clients call the model by.")] string? servedName = null,
-        [Description("Container image, pulled at the next start if the node lacks it. Not used by mlx.")] string? image = null,
+        [Description("Container image, pulled at the next start if the node lacks it. Not used by mlx. For a model whose status says Image changed, give its image again to pin the image the node has now.")] string? image = null,
         [Description("sha256 digest of image. Without it, the digest comes from the node's report of that image, or is cleared.")] string? imageDigest = null,
         [Description("GPU indices from mirbad_list_node_runtimes; replaces the selection.")] IReadOnlyList<int>? gpuIndices = null,
         [Description("Memory budget in GiB that start admission checks.")] double? memoryBudgetGiB = null,
@@ -472,9 +472,10 @@ public sealed partial class MirbadMcpTools(
             throw new McpException($"Model '{modelId}' is not placed on a node, so it has no GPUs to select; no state was changed.");
 
         // A digest belongs to one image, so a new image never keeps the old one's.
-        string? digest = imageDigest;
-        if (image is not null && digest is null && before.Placement is { } placed)
-            digest = (await Capabilities(placed.NodeId, ct).ConfigureAwait(false))?.Images.FirstOrDefault(i => i.Ref == image)?.Digest;
+        ImageInfo? reported = image is not null && before.Placement is { } placed
+            ? (await Capabilities(placed.NodeId, ct).ConfigureAwait(false))?.Images.FirstOrDefault(i => i.Ref == image)
+            : null;
+        string? digest = imageDigest ?? reported?.Digest;
 
         bool speculativeGiven = speculativeMethod is not null || speculativeTokens is not null || draftFolder is not null;
         SpeculativeDecoding? speculative = speculativeOff ? null : !speculativeGiven ? before.Speculative : (before.Speculative ?? new SpeculativeDecoding("", 0)) with
@@ -519,6 +520,7 @@ public sealed partial class MirbadMcpTools(
                 {
                     Image = image ?? before.Container.Image,
                     ImageDigest = image is null ? before.Container.ImageDigest : digest,
+                    PinnedImageId = Repinned(before.Container, image, reported),
                 },
             },
             RuntimeKind.Sglang or RuntimeKind.Nim or RuntimeKind.TensorFold => after with
@@ -531,6 +533,7 @@ public sealed partial class MirbadMcpTools(
                 {
                     Image = image ?? before.Container.Image,
                     ImageDigest = image is null ? before.Container.ImageDigest : digest,
+                    PinnedImageId = Repinned(before.Container, image, reported),
                     ExtraArgs = extraArgs ?? before.Container.ExtraArgs,
                 },
             },
@@ -562,9 +565,10 @@ public sealed partial class MirbadMcpTools(
         var changes = SettingChanges.AllRestartNeeded(before, stored);
         // The on-demand settings are not launch arguments: they apply at once and are not in the restart list.
         bool onDemandChanged = (before.StartOnRequest, before.IdleStopMinutes, before.StopToMakeRoom) != (stored.StartOnRequest, stored.IdleStopMinutes, stored.StopToMakeRoom);
+        bool repinned = before.Container?.PinnedImageId != stored.Container?.PinnedImageId;
         // Labels only: an argument's value can hold a secret, and the audit log keeps it.
-        if (changes.Count > 0 || onDemandChanged)
-            await Audit(AuditActions.ModelUpdate, modelId, stored.Placement?.NodeId, AuditResults.Succeeded, "MCP updated: " + string.Join(", ", [.. changes.Select(c => c.Label), .. onDemandChanged ? ["On demand"] : Array.Empty<string>()])).ConfigureAwait(false);
+        if (changes.Count > 0 || onDemandChanged || repinned)
+            await Audit(AuditActions.ModelUpdate, modelId, stored.Placement?.NodeId, AuditResults.Succeeded, "MCP updated: " + string.Join(", ", [.. changes.Select(c => c.Label), .. onDemandChanged ? ["On demand"] : Array.Empty<string>(), .. repinned ? ["Pinned image"] : Array.Empty<string>()])).ConfigureAwait(false);
         string[] notes =
         [
             .. speculativeGiven ? [UnprovenSpeculativeNote] : Array.Empty<string>(),
@@ -576,10 +580,15 @@ public sealed partial class MirbadMcpTools(
             changes = changes.Select(c => c.ToString()).ToList(),
             planningNotes = notes,
             nextAction = changes.Count == 0
-                ? onDemandChanged ? "Saved. The on-demand settings apply at once; no restart is needed." : "Nothing changed."
+                ? onDemandChanged ? "Saved. The on-demand settings apply at once; no restart is needed."
+                    : repinned ? "Saved. The image the node reports now is pinned; no restart is needed." : "Nothing changed."
                 : "Saved. If the model is running, it keeps its old settings until mirbad_stop_model and then mirbad_start_model; clients get 503 until it is Ready again.",
         };
     }
+
+    // A pinned model given an image, even the same one, pins what the node now reports for it ("pin the new one").
+    private static string? Repinned(ContainerRuntimeSettings container, string? image, ImageInfo? reported) =>
+        image is null || container.PinnedImageId is null ? container.PinnedImageId : reported?.Id;
 
     private static LlamaCppSettings UpdatedLlamaCpp(ModelDefinition model, string? image, string? digest, IReadOnlyList<string>? extraArgs, string? kv, string? draftFolder, string? draftFile, bool speculativeOff)
     {

@@ -352,6 +352,15 @@ public sealed record ContainerRuntimeSettings
     /// <summary>The login for pulling <see cref="Image"/> from a private registry; null for a public image.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContainerRegistryLogin? RegistryLogin { get; init; }
+
+    /// <summary>
+    /// The local image id (<c>sha256:</c>…) <see cref="Image"/> named when the recipe image refresh last finished. A
+    /// locally built image has no repository digest, so this is not sent as <see cref="ImageDigest"/>: the master only
+    /// compares it with the node's report, and refuses a start when the tag has moved (<see cref="ImageChange"/>). Null =
+    /// not pinned.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? PinnedImageId { get; init; }
 }
 
 /// <summary>A private registry login. The password is the saved token <paramref name="TokenName"/>, sent only to <paramref name="Host"/>.</summary>

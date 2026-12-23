@@ -801,6 +801,37 @@ public sealed class McpEndpointTests : IDisposable
     }
 
     [Fact]
+    public async Task GetAndListModels_SayImageChanged_WhenThePinnedTagMoved_AndUpdateWithTheSameImagePinsTheNewOne()
+    {
+        using var client = Client();
+        const string Pinned = "sha256:1111111111111111111111111111111111111111111111111111111111111111";
+        const string Moved = "sha256:2222222222222222222222222222222222222222222222222222222222222222";
+        string key = await NodeReporting(Capabilities(new RuntimeCapability { Kind = RuntimeKind.Sglang, Delivery = LaunchDelivery.Container, Available = true }) with
+        {
+            Images = [new ImageInfo { Ref = "tensorfold:source", Id = Moved }],
+        });
+        foreach (string id in new[] { "pinned", "unpinned" })
+            await CallTool(client, key, "mirbad_deploy_model", new { modelId = id, servedName = id, repoId = "org/" + id, folder = id, nodeId = "dgx", runtime = "sglang", image = "tensorfold:source" });
+        var stored = (await Models().GetAsync("pinned"))!;
+        await Models().UpsertAsync(stored with { Container = stored.Container! with { PinnedImageId = Pinned } });
+
+        string changed = $"\"imageChanged\":{{\"pinned\":\"{Pinned}\",\"current\":\"{Moved}\",\"message\":\"Image changed\"}}";
+        Assert.Contains(changed, await CallTool(client, key, "mirbad_get_model", new { modelId = "pinned" }), StringComparison.Ordinal);
+        string listed = await CallTool(client, key, "mirbad_list_models", new { });
+        Assert.Contains(changed, listed, StringComparison.Ordinal);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(listed, "\"imageChanged\":")); // the unpinned model has none
+        Assert.DoesNotContain("imageChanged", await CallTool(client, key, "mirbad_get_model", new { modelId = "unpinned" }), StringComparison.Ordinal);
+
+        string repinned = await CallTool(client, key, "mirbad_update_model", new { modelId = "pinned", image = "tensorfold:source" });
+        Assert.Contains("is pinned", repinned, StringComparison.Ordinal);
+        Assert.Equal(Moved, (await Models().GetAsync("pinned"))!.Container!.PinnedImageId);
+        Assert.DoesNotContain("imageChanged", await CallTool(client, key, "mirbad_get_model", new { modelId = "pinned" }), StringComparison.Ordinal);
+        // A model without a pin stays without one.
+        await CallTool(client, key, "mirbad_update_model", new { modelId = "unpinned", image = "tensorfold:source" });
+        Assert.Null((await Models().GetAsync("unpinned"))!.Container!.PinnedImageId);
+    }
+
+    [Fact]
     public async Task Update_CannotChangeTheImageOrCommand_OfAModelWithSecrets()
     {
         using var client = Client();

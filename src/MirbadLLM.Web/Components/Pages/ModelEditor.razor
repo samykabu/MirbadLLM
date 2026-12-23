@@ -3446,6 +3446,8 @@ else
                             _model.RegistryTokenName.Trim()),
                     // A flag and its value on one line are two arguments, as in the llama.cpp and MLX sections.
                     ExtraArgs = IsBasalt ? [] : LlamaCppEditing.ParseExtraArgs(_model.ExtraArgsText),
+                    // The form does not show the recipe pin; it belongs to one image, so another image drops it.
+                    PinnedImageId = baseline?.Container?.Image == image ? baseline.Container.PinnedImageId : null,
                 },
                 LlamaCpp = null,
                 Mlx = null,

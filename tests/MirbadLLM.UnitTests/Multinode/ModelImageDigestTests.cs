@@ -87,4 +87,49 @@ public sealed class ModelImageDigestTests
         Assert.Null(AdminApiEndpoints.MergeAbsentFields(
             Model with { Image = "x/y:1" }, stored, new HashSet<string>(["ImageDigest"], StringComparer.OrdinalIgnoreCase)).ImageDigest);
     }
+
+    // ---- recipe image pin (Q6): ContainerRuntimeSettings.PinnedImageId against the node's image report
+
+    private static readonly ModelDefinition Recipe = Model with
+    {
+        Runtime = RuntimeKind.TensorFold,
+        Container = new ContainerRuntimeSettings { Image = "tensorfold:source", PinnedImageId = Digest },
+    };
+
+    private static ImageInfo[] Reporting(string id) => [new() { Ref = "other:1", Id = NodeDigest }, new() { Ref = "tensorfold:source", Id = id }];
+
+    [Fact]
+    public void RecipePin_UnchangedTag_IsNoChange_AndTheLaunchGoesAhead()
+    {
+        Assert.Null(ImageChange.Of(Recipe, Reporting(Digest)));
+        LaunchSpecBuilder.RequirePinnedImage(Recipe, Node, Reporting(Digest));
+        // A tag the node no longer reports, or no report at all, is not a moved tag.
+        Assert.Null(ImageChange.Of(Recipe, [new ImageInfo { Ref = "other:1", Id = NodeDigest }]));
+        Assert.Null(ImageChange.Of(Recipe, null));
+    }
+
+    [Fact]
+    public void RecipePin_MovedTag_IsAChange_AndRefusesTheLaunchWithTheNextStep()
+    {
+        Assert.Equal(new ImageChange(Digest, NodeDigest), ImageChange.Of(Recipe, Reporting(NodeDigest)));
+
+        var refused = Assert.Throws<ArgumentException>(() => LaunchSpecBuilder.RequirePinnedImage(Recipe, Node, Reporting(NodeDigest)));
+        Assert.Contains($"pinned {Digest}, now {NodeDigest}", refused.Message, StringComparison.Ordinal);
+        Assert.EndsWith("Refresh the recipe image, or pin the new one.", refused.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RecipePin_AModelWithoutOne_BehavesAsToday()
+    {
+        var stored = Recipe with { Container = Recipe.Container! with { PinnedImageId = null } };
+        Assert.Null(ImageChange.Of(stored, Reporting(NodeDigest)));
+        LaunchSpecBuilder.RequirePinnedImage(stored, Node, Reporting(NodeDigest));
+
+        // Stored without the field: it loads, and neither the definition nor its status writes one.
+        var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        string json = JsonSerializer.Serialize(stored, options);
+        Assert.DoesNotContain("pinnedImageId", json, StringComparison.Ordinal);
+        Assert.Null(JsonSerializer.Deserialize<ModelDefinition>(json, options)!.Container!.PinnedImageId);
+        Assert.DoesNotContain("imageChanged", JsonSerializer.Serialize(new ModelStatus(stored.Id, ModelState.Stopped), options), StringComparison.Ordinal);
+    }
 }
