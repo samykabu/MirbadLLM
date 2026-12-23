@@ -57,6 +57,14 @@ public sealed class ModelFieldDefaultsTests
         },
     };
 
+    /// <summary>A stored model without the member, and a new one, send the request's switch: <see cref="ThinkingOffMode.Switch"/>.</summary>
+    private static string ThinkingOff()
+    {
+        Assert.Equal(ThinkingOffMode.Switch, Model.ThinkingOff);
+        Assert.Equal(ThinkingOffMode.Switch, default(ThinkingOffMode));
+        return "Default: the switch.";
+    }
+
     private static string IdleNever()
     {
         Assert.Null(Model.IdleStopMinutes); // Null = never stopped for being idle.
@@ -95,6 +103,7 @@ public sealed class ModelFieldDefaultsTests
             ["field-speculative-method"] = "Empty: vLLM decides.",
             ["field-speculative-num-tokens"] = "Default 1.", // the editor's value for a new model: ModelEditorSaveParityTests.Defaults
             ["field-image"] = "Empty: the node's default image.",
+            ["field-thinking-off"] = ThinkingOff(),
             ["field-idle-stop-minutes"] = IdleNever(),
         });
     }
@@ -134,6 +143,7 @@ public sealed class ModelFieldDefaultsTests
             ["field-llama-template"] = "Default: the GGUF's own.",
             ["field-llama-reasoning"] = $"Default {(settings.Reasoning is null ? "auto" : "?")}: llama.cpp decides.",
             ["field-llama-version"] = "Empty: the node's default.",
+            ["field-thinking-off"] = ThinkingOff(),
             ["field-idle-stop-minutes"] = IdleNever(),
         });
         Assert.Equal(N(settings.Parallel), After(args, "-np"));
@@ -175,6 +185,7 @@ public sealed class ModelFieldDefaultsTests
         {
             ["field-memory-budget"] = $"Default {N(Model.MemoryBudgetGiB)} GiB.",
             ["field-speculative-num-tokens"] = "Default 1.", // the editor's: ModelEditorSaveParityTests.Defaults
+            ["field-thinking-off"] = ThinkingOff(),
             ["field-registry-username"] = "Empty: $oauthtoken.", // the editor's save: ModelEditorSaveParityTests.Defaults
             ["field-idle-stop-minutes"] = IdleNever(),
         });
@@ -216,6 +227,8 @@ public sealed class ModelFieldDefaultsTests
         Assert.Null(After(args, "--kv"));
         Assert.Null(After(args, "--short-read"));
         Assert.Null(After(args, "--vision"));
+        Assert.Null(After(args, "--reasoning-effort"));
+        Assert.Null(After(args, "--spec"));
 
         Agree(RuntimeKind.Basalt, new Dictionary<string, string>
         {
@@ -225,6 +238,9 @@ public sealed class ModelFieldDefaultsTests
             ["field-basalt-kv"] = "Default auto: Basalt decides.",
             ["field-basalt-short-read"] = "Empty: Basalt decides.",
             ["field-basalt-vision"] = "Default off.",
+            ["field-basalt-reasoning-effort"] = "Empty: the template decides.",
+            ["field-basalt-spec-depth"] = "Empty: the pack's drafter decides.",
+            ["field-thinking-off"] = ThinkingOff(),
             ["field-registry-username"] = "Empty: $oauthtoken.",
             ["field-idle-stop-minutes"] = IdleNever(),
         });

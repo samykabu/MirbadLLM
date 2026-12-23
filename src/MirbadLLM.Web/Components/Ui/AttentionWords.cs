@@ -23,6 +23,7 @@ public static class AttentionWords
         {
             AttentionKind.Model => item.Reason == "Failed" ? Tone.Failed : Tone.Busy,
             AttentionKind.Job => Tone.Failed,
+            AttentionKind.Image => Tone.Busy,
             _ => item.Reason.StartsWith("Offline", StringComparison.Ordinal) || item.Reason.StartsWith("Incompatible", StringComparison.Ordinal)
                 ? Tone.Failed
                 : Tone.Busy,
@@ -50,6 +51,7 @@ public static class AttentionWords
                 _ => $"is {item.Reason}",
             },
             AttentionKind.Job => "needs recovery",
+            AttentionKind.Image => "needs its recipe image refreshed",
             _ => item.Reason switch
             {
                 "Pending approval" => "waits for approval",
@@ -65,7 +67,8 @@ public static class AttentionWords
     /// <summary>
     /// The item's buttons, the first one the main way out. A failed model: Fix (its Overview, where the cause and the
     /// fixes are) and Logs. A stalled or slow model: Open model. A node waiting for approval: Review. Any other node:
-    /// Open node. A job: Open job (its Evidence Board, where recovery is retried).
+    /// Open node. A job: Open job (its Evidence Board, where recovery is retried). A changed image: Refresh the recipe image
+    /// (the model's Overview, where the refresh is confirmed).
     /// </summary>
     public static IReadOnlyList<AttentionAction> Actions(AttentionItem item)
     {
@@ -75,6 +78,7 @@ public static class AttentionWords
             AttentionKind.Model when item.Reason == "Failed" => [new("Fix", item.Href), new("Logs", ObjectLinks.ModelLogs(item.Id))],
             AttentionKind.Model => [new("Open model", item.Href)],
             AttentionKind.Job => [new("Open job", item.Href)],
+            AttentionKind.Image => [new(ImageChangeWords.NextStep, item.Href)],
             _ when item.Reason == "Pending approval" => [new("Review", item.Href)],
             _ => [new("Open node", item.Href)],
         };

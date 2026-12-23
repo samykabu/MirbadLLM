@@ -298,6 +298,7 @@
     {
         null => Group.Unknown,
         ModelState.Failed => Group.Attention,
+        ModelState.Stopped when row.Status?.ImageChanged is not null => Group.Attention, // its start is refused
         ModelState.Starting or ModelState.Ready or ModelState.Stopping => Group.Running,
         _ => Group.Stopped,
     };
@@ -885,6 +886,10 @@
                             <span class="c-warn-t" data-testid="@($"progress-{d.Id}")">@LowerFirst(progress.Text.Replace(" Stop and start it.", "", StringComparison.Ordinal))</span><text> </text><a href="@ObjectLinks.ModelLogs(d.Id)">Logs</a>
                         }
                     </span>
+                    @if (row.Status.ImageChanged is { } imageChanged)
+                    {
+                        <span class="c-sub c-ml-wrap c-warn-t" data-testid="@($"models-image-changed-{d.Id}")">@imageChanged.Message · <a href="@ObjectLinks.Model(d.Id)" aria-label="@($"{ImageChangeWords.NextStep} of {d.ServedName}")">@ImageChangeWords.NextStep</a></span>
+                    }
                     @if (onDemand is not null && known is ModelState.Stopped or ModelState.Ready)
                     {
                         <span class="c-sub c-ml-wrap" data-testid="@($"on-demand-{d.Id}")">@onDemand</span>

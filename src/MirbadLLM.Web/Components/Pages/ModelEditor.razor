@@ -839,6 +839,7 @@ else
         return step switch
         {
             WizardStep.Memory when !IsLlamaCpp && BudgetTooSmall => "The budget is too small for this context: raise it or lower Context per request.",
+            WizardStep.Memory when BasaltFlagsProblem is { } flags => flags,
             WizardStep.Tuning when IsMlx && MlxSettingsProblem() is { } mlx => mlx,
             // The pack filename is a field of Name and tags (Source card): the hint names that step.
             WizardStep.Tuning when IsBasalt && BasaltArgs.Problem(Draft(_model.Id, _original)) is { } basalt =>
@@ -1030,9 +1031,10 @@ else
         _ when error.Contains("Served name", StringComparison.Ordinal) || error.Contains("Id '", StringComparison.Ordinal) => WizardStep.Identity,
         _ when error.StartsWith("Per-GPU budgets", StringComparison.Ordinal) || error.Contains("recipe", StringComparison.OrdinalIgnoreCase) => WizardStep.Where,
         "placement-gpus" or "single-node-gpus" or "placement-section" or "field-node-readonly" => WizardStep.Where,
-        "field-served-name" or "field-model-path" or "field-almanac-family" or "field-advertised-context" or "field-basalt-pack" or "add-extra-source" => WizardStep.Identity,
+        "field-served-name" or "field-model-path" or "field-almanac-family" or "field-advertised-context" or "field-thinking-off" or "field-basalt-pack" or "add-extra-source" => WizardStep.Identity,
         "field-memory-budget" or "field-max-model-len" or "field-max-num-seqs" or "field-kv-cache-dtype" or "field-tensorfold-context" or "field-tensorfold-slots"
-            or "field-basalt-context" or "field-basalt-slots" or "field-basalt-kv" or "field-idle-stop-minutes" => WizardStep.Memory,
+            or "field-basalt-context" or "field-basalt-slots" or "field-basalt-kv" or "field-basalt-reasoning-effort" or "field-basalt-spec-depth"
+            or "field-idle-stop-minutes" => WizardStep.Memory,
         "" => null,
         _ => WizardStep.Tuning,
     };
@@ -1724,6 +1726,8 @@ else
             _basaltFile = stored.Basalt?.ModelFile ?? "";
             _basaltShortRead = stored.Basalt?.ShortRead;
             _basaltVision = stored.Basalt?.Vision ?? "";
+            _basaltEffort = stored.Basalt?.ReasoningEffort ?? "";
+            _basaltSpecDepth = stored.Basalt?.SpecDepth;
             _model.Image = stored.Container?.Image ?? "";
             _model.ImageDigest = stored.Container?.ImageDigest ?? "";
             _model.ExtraArgsText = LlamaCppEditing.FormatExtraArgs(stored.Container?.ExtraArgs);
@@ -2991,7 +2995,7 @@ else
             return;
         }
 
-        if (IsBasalt && BasaltArgs.Problem(normalized.Definition) is { } basaltProblem)
+        if (IsBasalt && (BasaltArgs.Problem(normalized.Definition) ?? BasaltFlagsProblem) is { } basaltProblem)
         {
             _saveError = basaltProblem;
             return;
@@ -3267,6 +3271,56 @@ else
 
     private string _basaltVision = "";
 
+    /// <summary>Basalt's --reasoning-effort ("" = unset: the template decides).</summary>
+    private string _basaltEffort = "";
+
+    /// <summary>Basalt's --spec draft depth (null = unset: the pack's drafter decides).</summary>
+    private int? _basaltSpecDepth;
+
+    /// <summary>The JSON names of <see cref="ThinkingOffMode"/>, the values of the Thinking off sends field.</summary>
+    private const string ThinkingOffSwitch = "switch";
+    private const string ThinkingOffLowest = "lowestEffort";
+
+    /// <summary>The Basalt efforts in Basalt's own order (BasaltSettings.ReasoningEfforts is a set).</summary>
+    private static readonly string[] BasaltEfforts = ["none", "low", "medium", "high", "xhigh", "max"];
+
+    /// <summary>
+    /// Why the node refuses Basalt reasoning effort and draft depth (BasaltArgs.VersionProblem: a Basalt older than 0.10.0,
+    /// or an agent too old for the flags on a native Basalt); null when it takes them or its version is not known.
+    /// </summary>
+    private string? BasaltFlagsOff
+    {
+        get
+        {
+            if (!IsBasalt || (SelectedNode ?? _singleNode)?.Record is not { } node)
+            {
+                return null;
+            }
+
+            bool process = BasaltDelivery == LaunchDelivery.Process;
+            var probe = new ModelDefinition
+            {
+                Id = string.IsNullOrEmpty(_model.Id) ? "preview" : _model.Id, ServedName = "preview", ModelPath = "preview", Runtime = RuntimeKind.Basalt,
+                Basalt = new BasaltSettings
+                {
+                    ModelFile = "preview.basalt", Delivery = BasaltDelivery, ReasoningEffort = "low",
+                    ExecutableVersion = process ? _original?.Basalt?.ExecutableVersion : null,
+                },
+                Container = process ? null : new ContainerRuntimeSettings { Image = (_model.Image ?? "").Trim() },
+            };
+            return BasaltArgs.VersionProblem(probe, node);
+        }
+    }
+
+    /// <summary>A refused draft depth, in BasaltArgs.Problem's words; null when it is unset or 0 to 16.</summary>
+    private string? SpecDepthProblem => _basaltSpecDepth is < 0 or > BasaltSettings.MaxSpecDepth
+        ? $"Basalt draft depth must be 0 to {BasaltSettings.MaxSpecDepth}. Leave it unset for the pack's default."
+        : null;
+
+    /// <summary>What Save refuses about the two Basalt flags: a depth out of range, or a node that does not take them while one is set.</summary>
+    private string? BasaltFlagsProblem => !IsBasalt ? null
+        : SpecDepthProblem ?? (string.IsNullOrEmpty(_basaltEffort) && _basaltSpecDepth is null ? null : BasaltFlagsOff);
+
     private LaunchDelivery BasaltDelivery => (SelectedNode ?? _singleNode)?.Record.LastCapabilities?.Runtimes
         .FirstOrDefault(r => r.Kind == RuntimeKind.Basalt && r.Available)?.Delivery
         ?? _original?.Basalt?.Delivery ?? LaunchDelivery.Container;
@@ -3281,6 +3335,12 @@ else
     private ModelDefinition Draft(string id, ModelDefinition? baseline)
     {
         var definition = _model.ToDefinition(id, baseline);
+        // Thinking off sends is a field only where the runtime reads a top-level effort; elsewhere it stays as saved.
+        if (!ReasoningEffort.TakesTopLevelEffort(_runtime))
+        {
+            definition = definition with { ThinkingOff = baseline?.ThinkingOff ?? ThinkingOffMode.Switch };
+        }
+
         if (IsSharedContainer)
         {
             string image = (_model.Image ?? "").Trim();
@@ -3295,9 +3355,8 @@ else
                     ExecutableVersion = BasaltDelivery == LaunchDelivery.Process ? _original?.Basalt?.ExecutableVersion : null,
                     ShortRead = _basaltShortRead,
                     Vision = string.IsNullOrEmpty(_basaltVision) ? null : _basaltVision,
-                    // Not on this form yet (phase 8): kept as saved.
-                    ReasoningEffort = baseline?.Basalt?.ReasoningEffort,
-                    SpecDepth = baseline?.Basalt?.SpecDepth,
+                    ReasoningEffort = string.IsNullOrEmpty(_basaltEffort) ? null : _basaltEffort,
+                    SpecDepth = _basaltSpecDepth,
                 } : null,
                 Container = IsBasalt && BasaltDelivery == LaunchDelivery.Process ? null : new ContainerRuntimeSettings
                 {
@@ -3772,6 +3831,9 @@ else
         [Required(ErrorMessage = "Give the model a served name: clients ask for the model by this name.")]
         public string ServedName { get; set; } = "";
         public string? DefaultReasoningEffort {get;set;}
+
+        /// <summary>What a request that turns thinking off sends: "switch" (the default) or "lowestEffort", the JSON names.</summary>
+        public string ThinkingOff { get; set; } = ThinkingOffSwitch;
         [MaxLength(120)] public string? AlmanacFamily { get; set; }
         [Range(1, int.MaxValue, ErrorMessage = "Advertised context is a number of tokens, 1 or more. Leave it blank to advertise the context per request.")] public int? AdvertisedContext { get; set; }
 
@@ -3854,6 +3916,7 @@ else
             Id = definition.Id;
             ServedName = definition.ServedName;
             DefaultReasoningEffort = definition.DefaultReasoningEffort;
+            ThinkingOff = definition.ThinkingOff == ThinkingOffMode.LowestEffort ? ThinkingOffLowest : ThinkingOffSwitch;
             AlmanacFamily = definition.AlmanacFamily;
             AdvertisedContext = definition.AdvertisedContext;
             ModelPath = definition.ModelPath;
@@ -3902,6 +3965,7 @@ else
             Id = id,
             ServedName = ServedName,
             DefaultReasoningEffort = ReasoningEffort.Levels.Contains(DefaultReasoningEffort) ? DefaultReasoningEffort : null,
+            ThinkingOff = ThinkingOff == ThinkingOffLowest ? ThinkingOffMode.LowestEffort : ThinkingOffMode.Switch,
             AlmanacFamily = string.IsNullOrWhiteSpace(AlmanacFamily) ? null : AlmanacFamily.Trim(),
             AdvertisedContext = AdvertisedContext,
             ModelPath = ModelPath,
@@ -4110,6 +4174,17 @@ else
                                 <option value="@level">@level</option>
                             }
                         </InputSelect>
+                    </div>
+                }
+                @if (ReasoningEffort.TakesTopLevelEffort(_runtime))
+                {
+                    <div class="c-field">
+                        <FieldHelp Label="Thinking off sends" For="field-thinking-off" Help="@ModelFieldHelp.ThinkingOff" />
+                        <select class="c-input" id="field-thinking-off" data-testid="field-thinking-off" @bind="_model.ThinkingOff" aria-describedby="field-thinking-off-hint">
+                            <option value="@ThinkingOffSwitch">The switch</option>
+                            <option value="@ThinkingOffLowest">Lowest effort</option>
+                        </select>
+                        <span class="c-hint" id="field-thinking-off-hint">Applies at once, no restart. <FieldDefault Runtime="_runtime" Field="field-thinking-off" /></span>
                     </div>
                 }
                 <div class="c-field">
@@ -4396,6 +4471,7 @@ else
                         </InputSelect>
                         <span class="c-hint"><FieldDefault Runtime="_runtime" Field="field-basalt-vision" /></span>
                     </div>
+                    @BasaltFlagFields
                 }
                 else if (!IsSharedContainer)
                 {
@@ -4481,6 +4557,57 @@ else
                 }
             </div>
         </Card>
+    };
+
+    /// <summary>
+    /// Basalt's reasoning effort and draft depth (Memory and context): off with the backend's reason on a node that does not
+    /// take them (an older Basalt or agent, BasaltArgs.VersionProblem); a value already set stays editable, with the reason
+    /// beside it, so it can be cleared.
+    /// </summary>
+    private RenderFragment BasaltFlagFields => __builder =>
+    {
+        string? off = BasaltFlagsOff;
+        bool set = !string.IsNullOrEmpty(_basaltEffort) || _basaltSpecDepth is not null;
+        <div class="c-field">
+            <FieldHelp Label="Basalt reasoning effort" For="field-basalt-reasoning-effort" Help="@ModelFieldHelp.BasaltReasoningEffort" />
+            @if (off is not null && !set)
+            {
+                <span class="c-why-off" id="field-basalt-reasoning-effort" data-testid="field-basalt-reasoning-effort-why">Off: @off</span>
+            }
+            else
+            {
+                <select class="c-input" id="field-basalt-reasoning-effort" data-testid="field-basalt-reasoning-effort" @bind="_basaltEffort"
+                        aria-describedby="@Described("field-basalt-reasoning-effort-hint", off is null ? null : "field-basalt-flags-error")" aria-invalid="@(off is null ? null : "true")">
+                    <option value="">Template default</option>
+                    @foreach (string level in BasaltEfforts)
+                    {
+                        <option value="@level">@level</option>
+                    }
+                </select>
+                <span class="c-hint" id="field-basalt-reasoning-effort-hint">Needs Basalt 0.10.0 or later. <FieldDefault Runtime="_runtime" Field="field-basalt-reasoning-effort" /></span>
+            }
+        </div>
+        <div class="c-field">
+            <FieldHelp Label="Draft depth" For="field-basalt-spec-depth" Help="@ModelFieldHelp.BasaltSpecDepth" />
+            @if (off is not null && !set)
+            {
+                <span class="c-why-off" id="field-basalt-spec-depth" data-testid="field-basalt-spec-depth-why">Off: @off</span>
+            }
+            else
+            {
+                <div class="c-unit">
+                    <InputNumber class="c-input c-input--num" id="field-basalt-spec-depth" data-testid="field-basalt-spec-depth" @bind-Value="_basaltSpecDepth" placeholder="Pack's"
+                                 aria-describedby="@Described("field-basalt-spec-depth-hint", SpecDepthProblem is null && off is null ? null : "field-basalt-flags-error")"
+                                 aria-invalid="@(SpecDepthProblem is null && off is null ? null : "true")" />
+                    <span>tokens</span>
+                </div>
+                <span class="c-hint" id="field-basalt-spec-depth-hint">0 to 16; 0 or 1 turns drafting off. <FieldDefault Runtime="_runtime" Field="field-basalt-spec-depth" /></span>
+            }
+        </div>
+        @if ((SpecDepthProblem ?? (set ? off : null)) is { } refused)
+        {
+            <div class="c-err c-wide" id="field-basalt-flags-error" role="alert" data-testid="field-basalt-flags-error"><Icon Name="state-failed" />@refused</div>
+        }
     };
 
     /// <summary>How it runs › Parsers (vLLM).</summary>
@@ -4804,6 +4931,18 @@ else
                         <FieldHelp Label="Image digest" For="field-image-digest" Help="@ModelFieldHelp.ContainerImageDigest" />
                         <InputText class="c-input c-mono" id="field-image-digest" data-testid="field-image-digest" @bind-Value="_model.ImageDigest" placeholder="@(IsNim ? "sha256:… (required)" : "sha256:…")" />
                     </div>
+                    @if (_original?.Container is { PinnedImageId: { } pin } stored)
+                    {
+                        <div class="c-field c-wide">
+                            <FieldHelp Label="Pinned image" For="field-pinned-image" Help="@ModelFieldHelp.PinnedImage" />
+                            <span class="c-mono c-ms-break" id="field-pinned-image" data-testid="field-pinned-image" aria-describedby="field-pinned-image-hint">@pin</span>
+                            <span class="c-hint" id="field-pinned-image-hint" data-testid="field-pinned-image-hint">
+                                @(string.Equals((_model.Image ?? "").Trim(), stored.Image, StringComparison.Ordinal)
+                                    ? $"Set by the last recipe image refresh; not typed. A start is refused while {stored.Image} names another image on the node."
+                                    : $"Dropped on save: the pin belongs to {stored.Image}.")
+                            </span>
+                        </div>
+                    }
                     <div class="c-field">
                         <FieldHelp Label="Registry login: saved token" For="field-registry-token" Help="@ModelFieldHelp.RegistryToken" />
                         @if (_tokenNames is { } tokens)

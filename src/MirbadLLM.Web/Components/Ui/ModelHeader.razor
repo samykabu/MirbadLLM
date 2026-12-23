@@ -61,6 +61,12 @@
                 {
                     <StateBadge Badge="true" Text="State not read" Tone="Tone.Idle" Icon="help" TestId="model-header-state" />
                 }
+                @if (_status?.ImageChanged is { } imageChanged)
+                {
+                    @* Beside the state, not in its chain: a held or queued model can have a changed image too. The next step is on the Overview. *@
+                    <a class="c-badge c-badge--busy" href="@ObjectLinks.Model(ModelId)" data-testid="model-header-image-changed"
+                       title="@ImageChangeWords.Detail(imageChanged)"><Icon Name="warning" />@imageChanged.Message</a>
+                }
                 @if (ActiveJob is { } job)
                 {
                     <a class="c-badge c-badge--busy" href="@ObjectLinks.ModelJob(ModelId, job == JobKind.Tuning)" data-testid="model-header-job">

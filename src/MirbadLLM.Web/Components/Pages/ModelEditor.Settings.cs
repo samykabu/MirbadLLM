@@ -48,7 +48,7 @@ public partial class ModelEditor
     private static readonly HashSet<string> WhereLabels = new(StringComparer.OrdinalIgnoreCase)
     {
         "Served name", "Model path", "Checkpoint folder", "GPUs", "Per-GPU budgets", "Runtime", "GGUF file", "Projector",
-        "Basalt pack", "Pack filename", "Tags", "Source", "Model family", "Advertised context", "Reasoning effort",
+        "Basalt pack", "Pack filename", "Tags", "Source", "Model family", "Advertised context", "Reasoning effort", "Thinking off sends",
         "During jobs on this node",
     };
 
@@ -149,6 +149,8 @@ public partial class ModelEditor
 
         Add("Tags", Join(before.Tags), Join(after.Tags));
         Add("Reasoning effort", before.DefaultReasoningEffort ?? "runtime default", after.DefaultReasoningEffort ?? "runtime default");
+        // The router reads it on each request (ReasoningEffort.ApplyThinkingOff), so it never waits for a restart.
+        Add("Thinking off sends", ThinkingOffWords(before.ThinkingOff), ThinkingOffWords(after.ThinkingOff));
         Add("Model family", before.AlmanacFamily ?? "none", after.AlmanacFamily ?? "none");
         Add("Advertised context", before.AdvertisedContext?.ToString("N0", culture) ?? "unknown", after.AdvertisedContext?.ToString("N0", culture) ?? "unknown");
         Add("Source", Sources(before.Sources), Sources(after.Sources));
@@ -166,6 +168,7 @@ public partial class ModelEditor
         Add("When memory is short", before.StopToMakeRoom ? "may be stopped" : "keeps running", after.StopToMakeRoom ? "may be stopped" : "keeps running");
         return changes;
 
+        static string ThinkingOffWords(ThinkingOffMode mode) => mode == ThinkingOffMode.LowestEffort ? "lowest effort" : "the switch";
         static string Join(IReadOnlyList<string>? tags) => tags is { Count: > 0 } ? string.Join(", ", tags) : "none";
         static string Minutes(int? minutes) => minutes is { } m ? string.Create(CultureInfo.InvariantCulture, $"{m} min") : "never";
         static string Sources(IReadOnlyList<ModelSource>? sources) => sources is { Count: > 0 }
@@ -317,6 +320,9 @@ public partial class ModelEditor
         "field-container-secret-env" => "Secret variables",
         "field-registry-token" => "Registry login: saved token",
         "field-basalt-pack" => "Pack filename",
+        "field-basalt-reasoning-effort" => "Basalt reasoning effort",
+        "field-basalt-spec-depth" => "Draft depth",
+        "field-thinking-off" => "Thinking off sends",
         "add-extra-source" => "Extra checkpoints",
         "placement-gpus" or "single-node-gpus" => "GPUs",
         "placement-section" => "Placement",
@@ -338,6 +344,10 @@ public partial class ModelEditor
             _ when error.StartsWith("Other compilation-config keys", StringComparison.Ordinal) => (TabRun, "field-compilation-config"),
             _ when error.StartsWith("Every extra checkpoint", StringComparison.Ordinal) => (TabWhere, "add-extra-source"),
             _ when error.StartsWith("Extra args", StringComparison.Ordinal) => (TabServer, "field-extra-args"),
+            // Before the pack rule: the draft depth refusal ends "the pack's default".
+            _ when error.StartsWith("Basalt draft depth", StringComparison.Ordinal) => (TabRun, "field-basalt-spec-depth"),
+            _ when error.StartsWith("Basalt reasoning effort", StringComparison.Ordinal) || error.Contains("reasoning effort or draft depth", StringComparison.Ordinal) =>
+                (TabRun, BasaltFlagsOff is null || !string.IsNullOrEmpty(_basaltEffort) ? "field-basalt-reasoning-effort" : "field-basalt-spec-depth"),
             _ when error.Contains("Basalt", StringComparison.OrdinalIgnoreCase) && error.Contains("pack", StringComparison.OrdinalIgnoreCase) => (TabWhere, "field-basalt-pack"),
             _ when error.Contains("saved token", StringComparison.Ordinal) => (TabServer, _model.ContainerSecretEnvText.Contains('=') ? "field-container-secret-env" : "field-registry-token"),
             _ when error.Contains("is not NAME=value", StringComparison.Ordinal) => (TabRun, "field-container-env"),

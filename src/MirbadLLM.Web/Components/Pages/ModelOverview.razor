@@ -59,6 +59,9 @@ else
         </Callout>
     }
 
+    @* Always mounted: a refresh drops the pin first, and its progress stays here after "Image changed" goes. *@
+    <ImageChangedCallout Model="_model" Change="_status?.ImageChanged" />
+
     @if (FailedForm)
     {
         <GridRow Fill="true">

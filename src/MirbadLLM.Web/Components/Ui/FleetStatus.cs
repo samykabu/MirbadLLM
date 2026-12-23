@@ -75,6 +75,13 @@ public enum AttentionKind
 
     /// <summary>A benchmark job.</summary>
     Job,
+
+    /// <summary>
+    /// A model whose image tag now names another image than its recipe refresh pinned (<see cref="ModelStatus.ImageChanged"/>):
+    /// a start is refused until the recipe image is refreshed. Its own kind, so a failed model with a changed image is
+    /// two items, each with its own way out.
+    /// </summary>
+    Image,
 }
 
 /// <summary>One thing that needs the operator, with what a screen needs to print it.</summary>
@@ -95,7 +102,8 @@ public sealed record AttentionItem(AttentionKind Kind, string Id, string Name, s
 /// rows and the jobs that need recovery; <see cref="ReadAsync"/> gathers those from the services.
 /// <para>The attention list (owner's rule, 11 Dec 2026): a Failed model; a Ready model that is stalled or slow
 /// (<see cref="ModelProgress.Assess"/>); a node that is not Online or is draining (revoked nodes are left out); a node
-/// waiting for approval; a job that needs recovery. A model that is only Starting or Stopping is not on it.</para>
+/// waiting for approval; a job that needs recovery; a model whose image changed (phase 8). A model that is only Starting
+/// or Stopping is not on it.</para>
 /// </summary>
 public sealed record FleetStatus
 {
@@ -111,7 +119,7 @@ public sealed record FleetStatus
     /// </summary>
     public bool ModelStatesKnown { get; init; }
 
-    /// <summary>What needs the operator: models first, then nodes, then jobs.</summary>
+    /// <summary>What needs the operator: models first, then models whose image changed, then nodes, then jobs.</summary>
     public IReadOnlyList<AttentionItem> Attention { get; init; } = [];
 
     /// <summary>The attention count.</summary>
@@ -175,6 +183,7 @@ public sealed record FleetStatus
         ArgumentNullException.ThrowIfNull(nodes);
         ArgumentNullException.ThrowIfNull(jobs);
         var attention = new List<AttentionItem>();
+        var images = new List<AttentionItem>();
         foreach (var definition in snapshot.Models ?? [])
         {
             if (snapshot.Statuses?.GetValueOrDefault(definition.Id) is not { } status)
@@ -191,7 +200,15 @@ public sealed record FleetStatus
                     progress is null ? "Failed" : progress.Stalled ? "Stalled" : "Slow",
                     ObjectLinks.Model(definition.Id), progress?.Text ?? status.Error, definition.Placement?.NodeId));
             }
+
+            if (status.ImageChanged is { } changed)
+            {
+                images.Add(new AttentionItem(AttentionKind.Image, definition.Id, definition.ServedName, changed.Message,
+                    ObjectLinks.Model(definition.Id), ImageChangeWords.Detail(changed), definition.Placement?.NodeId));
+            }
         }
+
+        attention.AddRange(images);
 
         var rows = nodes.Where(n => n.State != NodeState.Revoked).ToList();
         foreach (var node in rows.Where(n => n.State != NodeState.Online || n.Draining))

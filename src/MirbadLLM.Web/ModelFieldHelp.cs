@@ -85,6 +85,13 @@ public static class ModelFieldHelp
              "its own effort keeps it.",
         Example: "low, for a fast assistant.");
 
+    public static readonly FieldHelpText ThinkingOff = new(
+        What: "What a request that turns thinking off (enable_thinking: false) sends to the runtime.",
+        Why: "The switch passes the request's enable_thinking false through. Lowest effort removes it and sends reasoning_effort low " +
+             "instead, for a model whose chat template has no off and misreads the switch. A request that names its own effort is " +
+             "left alone. The router applies it to the next request: no restart.",
+        Example: "Lowest effort, for a model that keeps thinking when a client turns thinking off.");
+
     public static readonly FieldHelpText AlmanacFamily = new(
         What: "The family this model belongs to on Model Almanac. Up to 120 characters.",
         Why: "Published results are grouped by it. It is optional and changes nothing on the node.",
@@ -333,6 +340,24 @@ public static class ModelFieldHelp
         Why: "A vision pack answers text only while it is off. Off sends no flag.",
         Example: "Off for a text model.");
 
+    public static readonly FieldHelpText BasaltReasoningEffort = new(
+        What: "Basalt's --reasoning-effort: the effort for a request that names no effort, thinking switch or budget.",
+        Why: "Empty lets the model's chat template decide. It needs Basalt 0.10.0 or later; a node with an older Basalt, or a native " +
+             "Basalt under an older agent, refuses it. It is a launch argument, so it needs a restart.",
+        Example: "medium.");
+
+    public static readonly FieldHelpText BasaltSpecDepth = new(
+        What: "Basalt's --spec: the draft depth, verify windows of at most this many tokens, 0 to 16. 0 or 1 turns drafting off.",
+        Why: "Empty lets the pack's drafter decide. It needs Basalt 0.10.0 or later; a node with an older Basalt, or a native Basalt " +
+             "under an older agent, refuses it. It is a launch argument, so it needs a restart.",
+        Example: "Empty; 0 to measure the model without drafting.");
+
+    public static readonly FieldHelpText PinnedImage = new(
+        What: "The local image id the image tag named when the recipe image refresh last finished. It is set by the refresh, never typed.",
+        Why: "While the node reports the tag on another image the model says Image changed and a start is refused. Refresh the " +
+             "recipe image to pin the new build. Saving another image drops the pin.",
+        Example: "sha256:4f1c….");
+
     public static readonly FieldHelpText BasaltKv = new(
         What: "The number format of Basalt's KV cache (--kv). auto sends no flag.",
         Why: "A smaller format holds more context in the same memory, at a small quality cost.",
@@ -483,6 +508,7 @@ public static class ModelFieldHelp
         ["field-id"] = Id,
         ["field-served-name"] = ServedName,
         ["field-reasoning-effort"] = ReasoningEffort,
+        ["field-thinking-off"] = ThinkingOff,
         ["field-almanac-family"] = AlmanacFamily,
         ["field-advertised-context"] = AdvertisedContext,
         ["field-tag-input"] = Tags,
@@ -527,6 +553,9 @@ public static class ModelFieldHelp
         ["field-basalt-kv"] = BasaltKv,
         ["field-basalt-short-read"] = BasaltShortRead,
         ["field-basalt-vision"] = BasaltVision,
+        ["field-basalt-reasoning-effort"] = BasaltReasoningEffort,
+        ["field-basalt-spec-depth"] = BasaltSpecDepth,
+        ["field-pinned-image"] = PinnedImage,
 
         // Server, image and container
         ["field-image"] = Image,
@@ -598,6 +627,7 @@ public static class ModelFieldDefaults
     private const string Never = "Empty: never.";
     private const string Budget = "Default 36 GiB.";
     private const string RegistryUser = "Empty: $oauthtoken.";
+    private const string ThinkingOffDefault = "Default: the switch.";
 
     public static readonly IReadOnlyDictionary<RuntimeKind, IReadOnlyDictionary<string, string>> ByRuntime = new Dictionary<RuntimeKind, IReadOnlyDictionary<string, string>>
     {
@@ -609,6 +639,7 @@ public static class ModelFieldDefaults
             ["field-max-num-batched-tokens"] = "Empty: vLLM decides.",
             ["field-kv-cache-dtype"] = "Default fp8.",
             ["field-quantization"] = "Default none.",
+            ["field-thinking-off"] = ThinkingOffDefault,
             ["field-tool-call-parser"] = "Default qwen3_coder.",
             ["field-reasoning-parser"] = "Default qwen3.",
             ["field-cuda-graph-mode"] = "Empty: vLLM decides.",
@@ -622,6 +653,7 @@ public static class ModelFieldDefaults
         },
         [RuntimeKind.LlamaCpp] = new Dictionary<string, string>(StringComparer.Ordinal)
         {
+            ["field-thinking-off"] = ThinkingOffDefault,
             ["field-llama-context"] = "Default 32,768.",
             ["field-llama-parallel"] = "Default 4.",
             ["field-llama-gpu-layers"] = "Default 999.",
@@ -653,6 +685,7 @@ public static class ModelFieldDefaults
         {
             ["field-memory-budget"] = Budget,
             ["field-speculative-num-tokens"] = "Default 1.",
+            ["field-thinking-off"] = ThinkingOffDefault,
             ["field-registry-username"] = RegistryUser,
             ["field-idle-stop-minutes"] = Never,
         },
@@ -679,6 +712,9 @@ public static class ModelFieldDefaults
             ["field-basalt-kv"] = "Default auto: Basalt decides.",
             ["field-basalt-short-read"] = "Empty: Basalt decides.",
             ["field-basalt-vision"] = "Default off.",
+            ["field-basalt-reasoning-effort"] = "Empty: the template decides.",
+            ["field-basalt-spec-depth"] = "Empty: the pack's drafter decides.",
+            ["field-thinking-off"] = ThinkingOffDefault,
             ["field-registry-username"] = RegistryUser,
             ["field-idle-stop-minutes"] = Never,
         },

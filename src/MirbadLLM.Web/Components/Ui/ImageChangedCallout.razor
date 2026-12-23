@@ -1,0 +1,149 @@
+@namespace MirbadLLM.Web.Components.Ui
+@using MirbadLLM.Agent.Contracts
+@using MirbadLLM.Orchestration.Agents
+@using MirbadLLM.Orchestration.Audit
+@using MirbadLLM.Orchestration.Multinode
+@implements IDisposable
+@inject IServiceProvider Services
+@* "Image changed" on a model's Overview (phase 8): the node reports the model's image tag on another image than its
+   recipe refresh pinned, so a start is refused. The callout says so in the start refusal's own words
+   (LaunchSpecBuilder.ImageChangedRefusal) and offers the next step, "Refresh the recipe image", behind its
+   confirmation. The refresh is MoveService.RefreshRecipeImageAsync, the call the MCP tool makes, audited the same way;
+   it is never sent on load. The refresh first drops the old pin, so the status stops saying "Image changed" while it
+   runs: the page keeps this part mounted and the progress and the end stay here, read from the refresh's own status. *@
+@if (Change is { } change)
+{
+    <Callout Tone="Tone.Busy" Icon="warning" Title="@($"Image changed: {Model.ServedName} cannot start until its recipe image is refreshed")" TestId="image-changed">
+        <ChildContent>
+            <span data-testid="image-changed-refusal">@LaunchSpecBuilder.ImageChangedRefusal(Model, NodeId, change)</span>
+        </ChildContent>
+        <Actions>
+            <ActionButton Small="true" Icon="refresh" OnClick="Ask" TestId="image-changed-refresh" aria-haspopup="dialog"
+                          DisabledReason="@(_running is null ? null : "A refresh is running.")">@ImageChangeWords.NextStep</ActionButton>
+        </Actions>
+    </Callout>
+}
+@if (_result is not null)
+{
+    <ResultLine Outcome="_result" TestId="image-refresh-result" />
+}
+
+<ConfirmDialog @bind-Open="_open" Title="@($"Refresh the recipe image of {Model.ServedName}?")" ConfirmLabel="@ImageChangeWords.NextStep"
+               Action="RefreshAsync" TestId="image-refresh-dialog" ConfirmTestId="confirm-image-refresh">
+    <p data-testid="image-refresh-consequence">
+        MirbadLLM pulls or builds the recipe image @Model.Container?.Image on @NodeId and pins the new image.
+        @Model.ServedName keeps its state: it is not started or stopped, and its settings, placement and checkpoints stay.
+        A running model keeps its old image until it restarts.
+    </p>
+</ConfirmDialog>
+
+@code {
+    /// <summary>How often the refresh's status is read while it runs.</summary>
+    internal static TimeSpan PollEvery { get; set; } = TimeSpan.FromSeconds(2);
+
+    private bool _open;
+    private Outcome? _result;
+    private RecipeImageRefresh? _running;
+    private readonly CancellationTokenSource _gone = new();
+
+    /// <summary>The model, as stored.</summary>
+    [Parameter, EditorRequired]
+    public ModelDefinition Model { get; set; } = default!;
+
+    /// <summary>The change its status reports (<see cref="ModelStatus.ImageChanged"/>); null draws no callout, only a refresh's progress or end.</summary>
+    [Parameter]
+    public ImageChange? Change { get; set; }
+
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthenticationState { get; set; }
+
+    private string NodeId => Model.Placement?.NodeId ?? "its node";
+
+    private void Ask() => _open = true;
+
+    private async Task<Outcome?> RefreshAsync()
+    {
+        if (Services.GetService<MoveService>() is not { } moves)
+        {
+            return Outcome.Fail("Refreshing a recipe image is not available on this master.");
+        }
+
+        RecipeImageRefresh refresh;
+        try
+        {
+            var caller = await AdminCallers.ResolveAsync(Services, AuthenticationState);
+            refresh = await moves.RefreshRecipeImageAsync(Model.Id, caller.Actor, _gone.Token);
+            if (refresh.Submitted && Services.GetService<IAuditLog>() is { } audit)
+            {
+                // The MCP tool's line, so both ways in read the same in the audit log and join the close line the observer writes.
+                await audit.WriteAsync(new AuditRecord
+                {
+                    Time = (Services.GetService<TimeProvider>() ?? TimeProvider.System).GetUtcNow(), Actor = caller.Actor,
+                    Action = "agent." + OperationKinds.ImagePull, ModelId = Model.Id, NodeId = refresh.NodeId,
+                    Result = AuditResults.Accepted, Detail = $"Console recipe image refresh {refresh.OperationId} of {refresh.Image}",
+                }, CancellationToken.None);
+            }
+        }
+        catch (Exception ex) when (ex is MoveRefusedException or ModelBusyException)
+        {
+            return Outcome.Fail($"The recipe image was not refreshed: {ex.Message}");
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
+        {
+            return Outcome.Fail($"The recipe image was not refreshed: {NodeId} did not answer. Try again.");
+        }
+
+        Services.GetService<Toasts>()?.Ok(refresh.Submitted
+            ? $"Refresh of {refresh.Image} sent to {refresh.NodeId}."
+            : $"A refresh of {refresh.Image} already runs on {refresh.NodeId}; showing it.");
+        _ = FollowAsync(moves, refresh);
+        return null;
+    }
+
+    private async Task FollowAsync(MoveService moves, RecipeImageRefresh refresh)
+    {
+        try
+        {
+            while (refresh.Reference == AgentOperationReferenceStatus.Open)
+            {
+                _running = refresh;
+                _result = Outcome.Warn(Progress(refresh));
+                await InvokeAsync(StateHasChanged);
+                await Task.Delay(PollEvery, _gone.Token);
+                refresh = await moves.GetRecipeImageRefreshAsync(Model.Id, refresh.OperationId, _gone.Token);
+            }
+
+            _result = End(refresh);
+        }
+        catch (OperationCanceledException) when (_gone.IsCancellationRequested)
+        {
+            return; // the page closed; the refresh goes on on the node
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
+        {
+            _result = Outcome.Warn($"The refresh's progress was not read; it goes on on {refresh.NodeId}. Open this page again later.");
+        }
+
+        _running = null;
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private static string Progress(RecipeImageRefresh refresh)
+    {
+        var progress = refresh.Status?.Progress;
+        string percent = progress?.Percent is { } p ? $" {p:0}%" : "";
+        string message = string.IsNullOrWhiteSpace(progress?.Message) ? "" : $" · {progress!.Message}";
+        return $"Refreshing {refresh.Image} on {refresh.NodeId}…{percent}{message}";
+    }
+
+    private Outcome End(RecipeImageRefresh refresh) => refresh.Outcome switch
+    {
+        AgentOperationOutcome.Succeeded => Outcome.Ok($"{refresh.Image} refreshed on {refresh.NodeId} and pinned. {Model.ServedName} can start."),
+        AgentOperationOutcome.Cancelled => Outcome.Warn($"The refresh of {refresh.Image} on {refresh.NodeId} was cancelled. Nothing is pinned until the next refresh."),
+        // The error is not printed: it can be a transport exception's text (XC-05). The node's operations keep the cause.
+        _ => Outcome.Fail($"The refresh of {refresh.Image} on {refresh.NodeId} failed. Nothing is pinned until the next refresh; the node's activity keeps the cause."),
+    };
+
+    // Cancelled, not disposed: a refresh being followed may still read the token once.
+    public void Dispose() => _gone.Cancel();
+}
