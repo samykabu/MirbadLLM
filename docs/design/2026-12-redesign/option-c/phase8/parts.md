@@ -19,10 +19,10 @@ Checks on the branch image (`mirbadllm-demo:p8-parts`, my container `mirbadllm-p
 - `contrast.py --no-others`: 10,168 text nodes on 86 routes in two themes, 0 under the floor.
 - `keys.py`: 186 of 186 checks passed.
 - `shellwidth.py`: the top bar fits at every width.
-- `check.py --no-others`: see section 5 (the run's result is copied there).
+- `check.py --no-others`: 0 problems on 86 rebuilt routes.
 - Build: 0 warnings, 0 errors. Whole test project on fb05874: 7,117 tests, 7,102 passed, 15 skipped, 0 failed
   (base e563616: 7,138, 7,123 passed, 15 skipped). The 21 fewer tests are listed in section 3, "Tests". The final run
-  on the last commit is in section 5.
+  is in section 5.
 
 Screenshots at 1366 dark in this folder: `parts-overview-1366.png`, `parts-nodes-1366.png`, `parts-node-1366.png`,
 `parts-node-drain-dialog-1366.png`, `parts-empty-state-1366.png`, `parts-not-found-1366.png`. They look as before;
@@ -173,8 +173,11 @@ of them with no scope and finds option C's markup.
 
 ## 5. For the lead
 
-- **check.py**: CHECK_RESULT
-- **Final test run** on the last commit: FINAL_TESTS
+- **check.py** `--no-others` on the image of 3cac871, calm fleet: 0 problems on 86 rebuilt routes (every route at
+  400, 1366 and 1920 in both themes, its tabs and switches pressed and its dialogs opened).
+- **Final test run** on 4b95af3: build 0 warnings, 0 errors; 7,117 tests, 7,102 passed, 15 skipped, 0 failed
+  (13 min). My container is stopped; the images `mirbadllm-demo:p8-parts` and `mirbadllm-demo:p8-parts-base` are
+  left for you to delete.
 - **Wave 2 (css or runtime)**: remove the old branches of the runtime files listed in section 2, then `UiKit.cs`, the
   cascade in `CPage`, `CScope` and `ModelHeader`, `Kit="UiKit.C"` in `InstallModel.razor:219`, and
   `ConfirmDialog.DangerFill` with its two uses in `ModelEditor.razor`.
