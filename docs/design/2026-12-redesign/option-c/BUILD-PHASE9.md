@@ -4,7 +4,7 @@ Branch `redesign/c-phase9`, cut from `redesign/option-c` at 88e20cb (phases 0 to
 pull request into `redesign/option-c`. Read `BUILD-PHASE0.md` to `BUILD-PHASE8.md` first (BUILD-PHASE1 built the
 Overview). This phase does not switch the live console.
 
-Status: plan written; wave 1 starting.
+Status: wave 1 merged; wave 2 (page) running.
 
 ## 1. Plan, packages, file ownership, status
 
@@ -24,9 +24,9 @@ Packages, as in phases 1 to 8: branch `redesign/c-phase9-<name>`, worktree `work
 | Package | Wave | Port | Common changes | State | Owner of |
 |---|---|---|---|---|---|
 | Spine | 0 | — | plan, design record, FL-04 | done | this file, `phase9/` design record, `tools/ui-check/routes.json` |
-| shell | 1 | 8092 | 2, 3, 4, 5, 6, 7, 8 (the strip's "Showing …"), 19 (Service level), 26, 27 | waiting | `Layout/SubNav.razor` (+ `.razor.css`), `Layout/MaintenanceBanner.razor` and any reader extracted from it, `Layout/NavMap.cs` if needed, new `Ui/OverviewVerdict.razor` (+ `.razor.css`) and `Ui/VerdictWords.cs`, `Widgets/ServiceLevelPanel.razor`, `Widgets/FleetStatsPanel.razor`, `wwwroot/c.css` (rules for the sub-menu controls and the verdict only, marked "Phase 9"), their tests |
-| lists | 1 | 8093 | 8 (Needs you's scoped count), 10, 11, 12, 13, 14, 15, 16, 17, 18, 19 (rows), 23, 24, 29 (rows), 30 (Models), 31 (card head), plain causes (brief item 4) | waiting | `Widgets/ModelTable.razor`, `Widgets/NodeTable.razor`, `Widgets/NeedsYouCard.razor` (+ their `.razor.css`), `Ui/FleetStatus.cs`, `Ui/AttentionWords.cs`, `Ui/AttentionItem*`, `Layout/ActivityPanel.razor`, `Layout/ActivityFeed.cs` (order, whole cause, the In progress source), their tests |
-| page | 2 | 8092 | 1, 9, 20, 21, 22, 25, 28, 30 (Load), 32, 33, the V3 layout, calm/loading/first-run/no-history/stale in V3, scoped figures, demo | waiting | `Pages/Dashboard.razor` (+ `.razor.css`), `Widgets/SignalChart.razor`, `LineChart.razor`, `TrendLine.razor`, `ModelReadout.razor`, `HelpTip.razor`, any new `Widgets/Load*.razor`, `deploy/demo/*` (seed for the busy and calm Overview only), the Overview tests not owned above |
+| shell | 1 | 8092 | 2, 3, 4, 5, 6, 7, 8 (the strip's "Showing …"), 19 (Service level), 26, 27 | merged | `Layout/SubNav.razor` (+ `.razor.css`), `Layout/MaintenanceBanner.razor` and any reader extracted from it, `Layout/NavMap.cs` if needed, new `Ui/OverviewVerdict.razor` (+ `.razor.css`) and `Ui/VerdictWords.cs`, `Widgets/ServiceLevelPanel.razor`, `Widgets/FleetStatsPanel.razor`, `wwwroot/c.css` (rules for the sub-menu controls and the verdict only, marked "Phase 9"), their tests |
+| lists | 1 | 8093 | 8 (Needs you's scoped count), 10, 11, 12, 13, 14, 15, 16, 17, 18, 19 (rows), 23, 24, 29 (rows), 30 (Models), 31 (card head), plain causes (brief item 4) | merged | `Widgets/ModelTable.razor`, `Widgets/NodeTable.razor`, `Widgets/NeedsYouCard.razor` (+ their `.razor.css`), `Ui/FleetStatus.cs`, `Ui/AttentionWords.cs`, `Ui/AttentionItem*`, `Layout/ActivityPanel.razor`, `Layout/ActivityFeed.cs` (order, whole cause, the In progress source), their tests |
+| page | 2 | 8092 | 1, 9, 20, 21, 22, 25, 28, 30 (Load), 32, 33, the V3 layout, calm/loading/first-run/no-history/stale in V3, scoped figures, demo | running | `Pages/Dashboard.razor` (+ `.razor.css`), `Widgets/SignalChart.razor`, `LineChart.razor`, `TrendLine.razor`, `ModelReadout.razor`, `HelpTip.razor`, any new `Widgets/Load*.razor`, `deploy/demo/*` (seed for the busy and calm Overview only), the Overview tests not owned above |
 | checks | 3 | 8090 | — | waiting | lead: the whole test project twice, all UI checks on all routes in the full demo state and Overview calm, `phase9/built/` screenshots, coverage, report |
 
 Why this split: the three cards below the chart (Models, Nodes, Needs you) and the attention order are one set of
@@ -79,3 +79,8 @@ BUILD-PHASE1 to BUILD-PHASE8 section 2/3 still hold.
 
 - Spine (lead): branch cut at 88e20cb; `phase9/` holds the design record (links fixed to the design folder's `c.css`,
   `theme.css`, `app.js` and the product's brand folder); the owner's FL-04 yes recorded.
+- Wave 1 (lead): shell (`phase9/shell.md`) and lists (`phase9/lists.md`) merged without conflict; build 0 errors;
+  the whole test project 7,244 tests, 7,229 passed, 15 skipped, 0 failed (base 7,200). Package worktrees removed.
+  Left for the page package: the page's own scope row, Add model and Next links (now in the bar), the verdict's place,
+  a short first line for the verdict (the shell kept the banner's long sentence), one "paused" rule for the verdict's
+  count and the Models row, `Charted`, the Nodes note, the "Leaderboard" leftovers, dead `.c-ov-*` rules.
