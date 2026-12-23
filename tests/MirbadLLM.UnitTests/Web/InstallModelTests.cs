@@ -167,6 +167,39 @@ public sealed class InstallModelTests
         Assert.Equal("dgx", cut.Find("[data-testid=install-target]").GetAttribute("value"));
     }
 
+    /// <summary>
+    /// Changing the recipe re-runs the check (phase 2 coverage row 58): the target and its result belonged to the recipe
+    /// before, so they are cleared, and every approved node is asked again. The catalog holds one recipe, so the test picks
+    /// it again; the page treats every pick in the recipe select as a new recipe.
+    /// </summary>
+    [Fact]
+    public async Task ChangingTheRecipe_ClearsTheTargetAndItsResult_AndAsksEveryNodeAgain()
+    {
+        await using var fleet = await Fleet.StartAsync();
+        using var ctx = fleet.Context();
+        var cut = ctx.Render<InstallModel>();
+
+        await SettledAsync(cut);
+        Assert.Contains("1 of 2 approved nodes can take this recipe now", cut.Find("[data-testid=install-requirements-foot]").TextContent, StringComparison.Ordinal);
+        cut.ChangeAt("[data-testid=install-target]", "dgx");
+        cut.WaitForAssertion(() => Assert.Equal("Can install", cut.Find("[data-testid=install-verdict]").TextContent.Trim()), Wait);
+
+        // dgx goes offline; only a new check of every node can know it.
+        fleet.Cluster.Dgx.SetPartitioned(true);
+        await fleet.Master.WaitForNodeAsync("dgx", n => !n.IsServing, "dgx offline");
+        cut.ChangeAt("[data-testid=install-recipe]", Recipe.Id);
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Equal("", cut.Find("[data-testid=install-target]").GetAttribute("value") ?? "");
+            Assert.Empty(cut.FindAll("[data-testid=recipe-target-report]")); // dgx's result went with the target
+            Assert.Equal("Blocked", cut.Find("[data-testid=install-verdict]").TextContent.Trim()); // the new sweep's word, as when no node fits
+            Assert.Equal("Choose a target node first", cut.Find("[data-testid=install-go-why]").TextContent);
+            Assert.Contains("No node can take this recipe now.", cut.Find("[data-testid=install-requirements-foot]").TextContent, StringComparison.Ordinal);
+        }, Wait);
+        fleet.Cluster.Dgx.SetPartitioned(false);
+    }
+
     [Fact]
     public async Task WhenNoNodeFits_EachNodeIsListedWithItsReason()
     {

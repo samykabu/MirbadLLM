@@ -2,6 +2,7 @@
 @using System.Globalization
 @using System.Security.Claims
 @using MirbadLLM.Agent.Contracts
+@using MirbadLLM.Orchestration
 @using MirbadLLM.Orchestration.Audit
 @using MirbadLLM.Orchestration.Fencing
 @inject IServiceProvider Services
@@ -419,7 +420,7 @@
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _error = $"The takeover failed: {ex.Message} The epoch is unchanged unless the log says otherwise.";
+            _error = $"The takeover failed: {FailureText.Of(ex)} The epoch is unchanged unless the log says otherwise."; // the service logged the exception (XC-05)
         }
         finally
         {
@@ -473,7 +474,7 @@
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _error = $"The continuation failed: {ex.Message}";
+            _error = $"The continuation failed: {FailureText.Of(ex)}"; // the service logged the exception (XC-05)
         }
         finally
         {

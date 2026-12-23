@@ -843,7 +843,7 @@
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _error = EditorMessage.Of($"Couldn't start {Model.ServedName}: {ex.Message}");
+            _error = EditorMessage.Of(ModelLifecycleWords.Refusal(ex, Model.ServedName, "start")); // the start's own words, never the exception's text (XC-05)
         }
         finally
         {

@@ -661,6 +661,36 @@ public sealed class PlacementEditorTests
         Assert.Equal("Start big anyway?", cut.Find("[data-testid=move-dialog-title]").TextContent);
     }
 
+    /// <summary>
+    /// A start from the move's dialog that fails because the target node no longer answers says so in the product's words
+    /// (<see cref="ModelLifecycleWords.Refusal"/>, as Start elsewhere), never the transport's exception text (XC-05).
+    /// </summary>
+    [Fact]
+    public async Task MoveDialog_StartWhenTheTargetNoLongerAnswers_SaysSoInPlainWords()
+    {
+        await using var cluster = await PlacementCluster.StartAsync(MoveCluster.Model("big", "big-ckpt") with { MemoryBudgetGiB = 30 });
+        await cluster.Master.StartModelAsync("big");
+        using var ctx = cluster.Context();
+        var cut = Loaded(ctx.Render<ModelEditor>(p => p.Add(x => x.Id, "big").Add(x => x.LiveRefreshInterval, TimeSpan.FromMilliseconds(300))));
+
+        cut.ClickAt("[data-testid=move-button]");
+        cut.ChangeAt("[data-testid=move-target]", "pc-office");
+        cut.ChangeAt($"[data-testid=move-gpus-check-{Gpu0}]", true);
+        cut.WaitForAssertion(() => Assert.Contains("Does not fit on pc-office", cut.Find("[data-testid=move-fit]").TextContent, StringComparison.Ordinal), Wait);
+        cut.ClickAt("[data-testid=move-confirm]");
+        cut.WaitForAssertion(() => Assert.Contains("the start there was refused", cut.Find("[data-testid=move-done-error]").TextContent, StringComparison.Ordinal), Wait);
+
+        cluster.Cluster.Pc.SetPartitioned(true);
+        cut.ClickAt("[data-testid=move-start]");
+
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-testid=move-dialog-error]")), Wait);
+        string error = cut.Find("[data-testid=move-dialog-error]").TextContent.Trim();
+        Assert.StartsWith("Couldn't start big: ", error, StringComparison.Ordinal);
+        Assert.Equal(ModelLifecycleWords.Refusal(new HttpRequestException("transport"), "big", "start"), error); // its node did not answer, and the next step
+        Assert.DoesNotContain("HTTP/2", cut.Markup, StringComparison.Ordinal);
+        cluster.Cluster.Pc.SetPartitioned(false);
+    }
+
     [Fact]
     public async Task RestartAnyway_AfterABudgetEditOnADiscreteNode_StatesTheRefusingGpusNumbers()
     {

@@ -223,6 +223,31 @@ public sealed class TakeoverBannerTests
         Assert.Equal(AuditResults.Refused, Assert.Single(env.Audit.Lines).Result);
     }
 
+    /// <summary>A takeover that fails for a fault of the master says the cause in words, never the exception's text (XC-05).</summary>
+    [Fact]
+    public async Task ATakeoverThatFailsOnTheMasterSaysTheCauseInPlainWordsWithoutTheExceptionsText()
+    {
+        await using var env = await Env.CreateAsync();
+        env.Agent(Dgx).AcceptedEpoch = 9;
+        await env.SyncAsync(Dgx);
+        const string raw = "Access to the path '/var/lib/mirbadllm/master-identity.json' is denied.";
+        env.Identity.CompleteFailure = new IOException(raw);
+        var cut = env.Render();
+
+        cut.ClickAt("[data-testid=takeover-open]");
+        InputAt(cut, "[data-testid=takeover-confirm-input]", TakeoverConfirmations.PreviousMasterStopped);
+        cut.ClickAt("[data-testid=takeover-confirm]");
+
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-testid=takeover-error]")), TimeSpan.FromSeconds(10));
+        string error = cut.Find("[data-testid=takeover-error]").TextContent;
+        Assert.StartsWith("The takeover failed: ", error.Trim(), StringComparison.Ordinal);
+        Assert.Contains("The epoch is unchanged unless the log says otherwise.", error, StringComparison.Ordinal);
+        Assert.DoesNotContain(raw, cut.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("master-identity.json", cut.Markup, StringComparison.Ordinal);
+        Assert.Equal(1, env.Identity.Epoch);
+        Assert.Equal(AuditResults.Failed, Assert.Single(env.Audit.Lines).Result);
+    }
+
     [Fact]
     public async Task TheSignedInSessionIsRecordedAsOperatorWithoutPasswordReentry()
     {
@@ -674,8 +699,13 @@ public sealed class TakeoverBannerTests
 
         public Task<MasterTriple> RaiseEpochToAsync(long epoch, CancellationToken ct = default) => throw new NotSupportedException();
 
+        /// <summary>What persisting the takeover throws, when set: a disk the master cannot write.</summary>
+        public Exception? CompleteFailure { get; set; }
+
         public Task<MasterTriple> CompleteTakeoverAsync(TakeoverRecord record, CancellationToken ct = default)
         {
+            if (CompleteFailure is { } failure) return Task.FromException<MasterTriple>(failure);
+
             // Like MasterIdentity: the epoch moves to the record's, or above it to its latest continuation's.
             Epoch = Math.Max(record.Epoch, (record.Continuations ?? []).Select(c => c.NewEpoch).DefaultIfEmpty(0).Max());
             Records = [.. Records.Where(r => r.TakeoverId != record.TakeoverId), record];

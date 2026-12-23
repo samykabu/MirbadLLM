@@ -85,6 +85,53 @@ public sealed partial class ModelWorkspaceTests
         finally { path.Delete(recursive: true); }
     }
 
+    /// <summary>
+    /// The two other refusals of a capability check (phase 2 coverage row 90): admin login off, and a check that could
+    /// not be saved. Each is said in the panel in plain words and sends nothing to the model.
+    /// </summary>
+    [Fact]
+    public async Task Overview_CapabilityCheck_WithAdminLoginOff_AndOneThatCannotBeSaved_SayWhyInPlainWords()
+    {
+        var path = Directory.CreateTempSubdirectory("mirbad-qualification-ui-");
+        try
+        {
+            var runtime = new FakeModelRuntime();
+            runtime.SetStatus(new ModelStatus(Alpha.Id, ModelState.Ready));
+            var cluster = new FakeCluster().Running(Alpha);
+            using var handler = new ChatProbeHandler();
+            handler.Continue.TrySetResult();
+            using var http = new HttpClient(handler, disposeHandler: false);
+            var store = new BenchmarkStore(Options.Create(new MirbadLLMOptions { DataPath = path.FullName }));
+
+            // No reauthenticator: admin login is off, so no check can be run, and the panel says how to turn it on.
+            using (var ctx = MakeContext(runtime, Alpha))
+            {
+                ctx.Services.AddSingleton(new DeploymentQualificationService(new FakeModelRegistry([Alpha]), cluster, cluster, new ProbeTargets(http), store, new MaintenanceModeService(), TimeProvider.System));
+                var cut = ctx.Render<ModelOverview>(p => p.Add(x => x.Id, Alpha.Id));
+                await cut.Find("[data-testid=check-chat-support]").ClickAsync(new MouseEventArgs());
+                Assert.Equal("Enable admin login to run a capability check.", cut.Find("[data-testid=capability-error]").TextContent.Trim());
+                Assert.Equal("Not checked", cut.Find("[data-testid=capability-chat-state]").TextContent.Trim());
+                Assert.Equal(0, handler.Requests);
+            }
+
+            // Signed in, but the check's service no longer knows the model (it was removed while the page was open): the
+            // check cannot be saved, and the panel says so without the exception's own text.
+            using (var ctx = MakeContext(runtime, Alpha))
+            {
+                ctx.Services.AddSingleton(new DeploymentQualificationService(new FakeModelRegistry([]), cluster, cluster, new ProbeTargets(http), store, new MaintenanceModeService(), TimeProvider.System));
+                ctx.Services.AddSingleton<IAdminReauthenticator>(new ProbeAdmin { Outcome = AdminReauthOutcome.Verified });
+                var cut = ctx.Render<ModelOverview>(p => p.Add(x => x.Id, Alpha.Id));
+                await cut.Find("[data-testid=check-chat-support]").ClickAsync(new MouseEventArgs());
+                string error = cut.Find("[data-testid=capability-error]").TextContent.Trim();
+                Assert.Equal("The check could not be saved. Reopen the model and try again.", error);
+                Assert.DoesNotContain("Unknown model", cut.Markup, StringComparison.Ordinal);
+                Assert.False(cut.Find("[data-testid=capability-check]").HasAttribute("disabled")); // the check can be tried again
+                Assert.Equal(0, handler.Requests);
+            }
+        }
+        finally { path.Delete(recursive: true); }
+    }
+
     [Fact]
     public async Task OverviewRefreshesPlannerChatAndIndividualImageFormatsAfterAutomaticChecks()
     {
