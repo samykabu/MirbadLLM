@@ -7,8 +7,8 @@ repository).
 ## 1. State
 
 Done. The coverage list is written and checked (223 met, 9 partly: AC-04 and 7.37, a running download's token cannot be
-listed, and the seven cross findings by the rule of phases 4 to 6; none not met). Ten tests pin rows that rested on reading
-the code. The two flaky tests had test-side causes and are fixed (section 5). Backups and Restore's Choose step are within
+listed, and the seven cross findings by the rule of phases 4 to 6; none not met). Nine new tests (and one extended) pin rows that
+rested on reading the code. The two flaky tests had test-side causes and are fixed (section 5). Backups and Restore's Choose step are within
 1.25x in every state but the full one, where two page-level messages put Backups at 1.32x (section 3). The demo's `runtimes`
 state has an embedding model and a reranker. Every check printed no problem (section 4); the full test project passed twice.
 Container `mirbadllm-p7-finish` stopped; port 8090 not touched.
@@ -61,7 +61,7 @@ The two pages of task 4:
 | Backups | `backups` (the failed run) | 1.37x (backup package) | 891 (1.16x) |
 | Backups | run 2 (failed run, attention banner) | — | 945 (1.23x) |
 | Backups | full (failed run, attention banner, "A restore is running") | 1,118 (1.46x), measured here at ae5fcef | 1,012 (1.32x) |
-| Restore, Choose, the demo's file | full (attention banner) | 1,028 (1.34x), measured here at ae5fcef | 901 (1.17x) |
+| Restore, Choose, the demo's file | full (attention banner) | 1,028 (1.34x), measured here at ae5fcef | 901 (1.17x), measured with the same spans and wrapping applied in the page before the build; not measured again on the built image in this state |
 | Restore, Choose, the demo's file | `backups` | about 1.27x (backup package) | 848 (1.10x) |
 
 Backups in the full state is over 1.25x by two page-level messages, each a line or two the page must show open: the
@@ -110,7 +110,7 @@ All on the final tree's product code: the image of 49c8d47 for run 1 and of 9969
 No problem was found, so nothing on an earlier phase's page needed a fix.
 
 Seen at 1366 dark beyond the checks (Playwright, screenshots looked at): Backups in `backups`, in the calm fleet (also light)
-and in the full state; Restore's Choose step with the demo's file in `backups` and in the full state; Restore's step 1 with the
+and in the full state; Restore's Choose step with the demo's file in `backups`; Restore's step 1 with the
 token picker in option C (`c-input`, "Manage tokens" opening `access/tokens` in the same tab, the four saved tokens); Connect
 with `fake-embedding` and `fake-reranker` (rows "embeddings · /v1/embeddings" and "reranker · /v1/rerank", the select's
 options, curl's `/v1/embeddings` with `input` and `/v1/rerank` with query and documents, Cline's chat-only notice, the VS Code

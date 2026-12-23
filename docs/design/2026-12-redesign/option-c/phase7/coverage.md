@@ -67,7 +67,7 @@ How the rows were checked (the strongest check a row has, in this order: seen, b
 | Row | Before | Now |
 |---|---|---|
 | cov 1 to 29 (Backups), KIT rule 1 | 1.26x in the calm fleet, 1.37x with the failed run (`backups`) | When the Destination card has no form (no backup folder, no host agent) it trades places with Setup, whose items read at 8 columns beside Schedule; the card's docs link sits in its footer. 1.16x with the failed run (`backups`). With a form the drawn layout stays. BP `Destination_WithoutTheHostAgent_…`, `Backups_WithoutADirectory_…`, `Destination_ShowsTheFieldsOfEachKind_…`, `Destination_WhileTheHostAgentIsAsked_…` (the layout in each case). |
-| cov 40 to 45 (Restore, Choose), KIT rule 1 | 1.34x with the demo's file and the attention banner | Models 9 columns, other parts 3, the models' column heads may wrap: 1.17x with the banner, 1.10x without. Layout only (seen). |
+| cov 40 to 45 (Restore, Choose), KIT rule 1 | 1.34x with the demo's file and the attention banner | Models 9 columns, other parts 3, the models' column heads may wrap: 1.10x in `backups` on the built page (1.17x with the banner, measured with the same layout applied in the page before the build). Layout only (seen). |
 | cov 13 | The note for a configured time that is not HH:mm was read in the code only. | BP `Schedule_AConfiguredTimeThatIsNotHHmm_RunsAt0300_AndTheNextRunSaysSo`. |
 | cov 14 | "Checking where backups go…" was read in the code only. | BP `Destination_WhileTheHostAgentIsAsked_IsABusyCard_ThenTheForm_InTheDrawnLayout` (the fake host agent gained `StatusGate`). |
 | cov 29 | The one-time link and the error of Download a copy were read in the code only. | BP `Download_IssuesAOneTimeTokenForTheGeneratedFile` (now also the link), `Download_ABackupThatCannotBeMade_IsSaidInTheDialog_InPlainWords` (`FakeModelRegistry.ReadFailure`). |
@@ -128,8 +128,8 @@ How the rows were checked (the strongest check a row has, in this order: seen, b
 | 37 | Preview restore, Reading…, error | met | Primary of step 1, off "Choose a file first." Seen. RP `Restore_UploadPreviewConfirm_…`. [seen] | backup |
 | 38 | Step 2 facts and Use these settings | met | Card "What this backup holds"; the link to Backups with the share's settings. Seen. RP `UseTheseSettings_…`, BP `Destination_IsFilledFromTheAddress_…`. [seen] | backup |
 | 39 | Choose another file | met | Back to step 1 with everything kept. RP `GoingBack_…`. [test only] | backup |
-| 40 | Models table | met | Models card, 9 of 12 columns (finish); "Compared with this master"; new and changed first; 5 a page. Seen (backup; finish full and `backups`). RP `ModelsOfThePreview_ArePaged_…`. [seen] | backup, finish |
-| 41 | Per unmatched backup node: group target | met | In the models card's tool row. Seen (three backup nodes; finish). RM `RestoreTab_ConfigurationImport_ShowsTheTargetPicker_…`. [seen] | backup |
+| 40 | Models table | met | Models card, 9 of 12 columns (finish); "Compared with this master"; new and changed first; 5 a page. Seen (backup; finish `backups`). RP `ModelsOfThePreview_ArePaged_…`. [seen] | backup, finish |
+| 41 | Per unmatched backup node: group target | met | In the models card's tool row. Seen (three backup nodes; backup, finish `backups`). RM `RestoreTab_ConfigurationImport_ShowsTheTargetPicker_…`. [seen] | backup |
 | 42 | Nodes table, agent.json guidance | met | Card Nodes in the backup, guidance in its footer. Seen. [seen] | backup |
 | 43 | Models that already exist here | met | Replace / Keep, Replace by default. Seen. RP `AModelAlreadyHere_IsReplacedByDefault_…` (finish). [seen] | backup |
 | 44 | Options (keys, Services, start, node settings, history, destination) | met | Other parts, each with its effect, only those the file holds. RP `EachOption_SaysWhatItDoes_…`. The demo's file holds models only ("none in this file", seen). [test only] | backup |
