@@ -4,7 +4,7 @@ Branch `redesign/c-phase8`, cut from `redesign/option-c` at b8a2251 (phases 0 to
 #93 merged), pull request into `redesign/option-c`. Read `BUILD-PHASE0.md` to `BUILD-PHASE7.md` first. This phase does
 not switch the live console: the owner's coordinator opens `redesign/option-c` into `main` later.
 
-Status: waves 1 and 2 merged; wave 3 running (cov-a, cov-b).
+Status: waves 1 to 3 merged; wave 4 running (golive, tidy).
 
 ## 1. Plan, packages, file ownership, status
 
@@ -21,9 +21,10 @@ Packages, as in phases 1 to 7: branch `redesign/c-phase8-<name>`, worktree `work
 | parts | 1 | 8093 | 5 | merged (5ca9cec) | `Layout/MainLayout.razor` (old-frame branch), the old branch of each two-way part (`UiKit`) in `Components/Ui/*`, `Components/Layout/*`, `Components/Pages/*` except `ModelEditor*`, `Ui/NodeSelector.razor` (unused markup), `UiKit` itself, their tests. Not the files runtime owns in wave 1 (`Components/ModelEditor/*`, `Pages/ModelEditor*`, `Ui/ModelHeader.razor`, `Pages/ModelOverview.razor`, `Pages/Models.razor`, `Ui/FleetStatus*`, `Ui/Attention*`): css removes their old branches in wave 2 |
 | css | 2 | 8093 | 6, and 5 for the files runtime held | merged (0188b7d) | `wwwroot/app.css`, Bootstrap's link in the layout (`Components/App.razor` or wherever it is loaded), the old branches left in the files runtime held in wave 1, `UiKit` if it can then go, their tests |
 | demo | 2 | 8092 | 7, 8, 11, 13 | merged (68cd97d) | `DevSeed.cs` and its move (`deploy/demo/*` or a demo-only class), `Program.cs` (its DevSeed and `/dev/kit` lines), `Pages/KitSample.razor`, `Layout/KitSampleLayout.razor`, the redirects of moved routes (`Layout/NavMap.cs` or the page's own `@page`), `.github/workflows/ci.yml` (the new UI-check job only), `tools/ui-check/*` (what the CI job needs), `tests/.../Deploy/*`, their tests |
-| cov-a | 3 | 8092 | 10 for phases 1 to 3 and the cross findings XC-* | running | `phase1/` to `phase3/` `coverage.md` (rows it closes), `phase8/cov-a.md`, small fixes on the screens of phases 1 to 3 that close a row (each listed), their tests |
-| cov-b | 3 | 8093 | 10 for phases 4 to 7 | running | `phase4/` to `phase7/` `coverage.md` (rows it closes), `phase8/cov-b.md`, small fixes on the screens of phases 4 to 7 that close a row (each listed), their tests |
-| golive | 4 | 8092 | 12, the lead's left-overs of waves 1-2 | waiting | `GO-LIVE.md`, `RebuiltPageAttribute`/`NavPlace.Rebuilt` (if they go), `wwwroot/js/shell.js` (stale `.msg` selector), `PRODUCT.md` (Bootstrap line), `ModelFieldHelp` unused entries |
+| cov-a | 3 | 8092 | 10 for phases 1 to 3 and the cross findings XC-* | merged (4d9b533) | `phase1/` to `phase3/` `coverage.md` (rows it closes), `phase8/cov-a.md`, small fixes on the screens of phases 1 to 3 that close a row (each listed), their tests |
+| cov-b | 3 | 8093 | 10 for phases 4 to 7 | merged (fdbd826) | `phase4/` to `phase7/` `coverage.md` (rows it closes), `phase8/cov-b.md`, small fixes on the screens of phases 4 to 7 that close a row (each listed), their tests |
+| golive | 4 | — | 12 | running | `GO-LIVE.md` only |
+| tidy | 4 | 8092 | left-overs of waves 1-3 | running | `RebuiltPageAttribute`/`NavPlace.Rebuilt` and the pages' attribute lines, `wwwroot/js/shell.js` (stale `.msg` selector), `PRODUCT.md` (Bootstrap line), unused `ModelFieldHelp` entries, `Ui/FleetStatus.cs` (".;" in Needs you), `Pages/Nodes.razor` counts (XC-10), the tallies of `phase1/` to `phase7/` `coverage.md`, `phase8/coverage.md`, their tests |
 | checks | 5 | 8092 | the phase checks | waiting | lead: the whole test project twice, all UI checks on all routes in the full demo state, `phase8/coverage.md` |
 
 Why this split: the editor fields (A) and the two-way parts (B5) touch different files if `Components/ModelEditor/*`
@@ -69,3 +70,7 @@ BUILD-PHASE1 to BUILD-PHASE7 section 3 still hold.
   gated on `WINDOWS_CI` and a new `UI_CHECK_CI`: the runner `mirbadllm-win` (RESALDEV2) has no Docker engine its
   account can reach (Docker Desktop's service stopped), so the job cannot run there yet. Owner decision.
 - Item 10 is split by phase into cov-a and cov-b (about 130 "partly" lines in seven coverage files).
+- Wave 3 integration (lead): cov-a fast-forwarded, cov-b (notes only) merged without conflict; build 0 warnings.
+  cov-a: 55 of 82 partly rows closed, 27 stay partly with reasons; fixes: takeover failure and move-dialog Start in plain
+  words, an offline node's last contact as "23 Dec 14:27 UTC" (`phase8/cov-a.md`). cov-b: 5 of 6 closed (rows already met
+  across two packages or by phase 6), B 22 stays for the owner (`phase8/cov-b.md`).
