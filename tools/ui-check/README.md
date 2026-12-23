@@ -175,7 +175,10 @@ every button will read as dead and `blazorClick` in `check.py` is the one place 
 The job "UI checks (demo)" (`ui-check` in `.github/workflows/ci.yml`) runs them on every pull request, on the
 self-hosted Windows runner (label `mirbadllm-win`), never on the DGX runner: no image is built there for a pull
 request, so the checks never compete with a serving model. It runs when the `changes` job says the change is more than
-Markdown, and when the repository variable `WINDOWS_CI` is 1, like the Windows tests. Its steps:
+Markdown, when the repository variable `WINDOWS_CI` is 1, like the Windows tests, and when `UI_CHECK_CI` is 1.
+`UI_CHECK_CI` stays unset until the Windows runner has a Docker engine that runs Linux containers for the runner's
+account: in December 2026 it has Docker's command line only (`//./pipe/docker_engine` does not exist), so the job could
+not start its demo and would fail every pull request. Its steps:
 
 1. Python 3.13.17 from its nuget.org package (version and SHA-256 pinned, unpacked into the job's temp folder; the
    runner's execution policy stops `actions/setup-python`'s PowerShell script), then `playwright==1.62.0` and its

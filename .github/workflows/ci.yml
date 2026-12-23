@@ -14,6 +14,7 @@
 #   CI_DOTNET_SDK_IMAGE  container image of the Linux build (default mcr.microsoft.com/dotnet/sdk:10.0)
 #   CI_NUGET_CACHE_DIR   folder on the Linux runner's host mounted as the NuGet cache (default /tmp/mirbadllm-ci-nuget)
 #   WINDOWS_CI           1 = run the Windows leg
+#   UI_CHECK_CI          1 = also run the UI checks on the Windows runner (needs a Docker engine with Linux containers there)
 #   MAC_CI               1 = run the macOS leg
 #   DEPLOY_ENABLED       1 = deploy main to the Linux runner's host after the tests pass
 name: ci
@@ -126,13 +127,15 @@ jobs:
   # the demo image built there from the checkout, started with every demo state that goes together, then check.py,
   # contrast.py, keys.py and shellwidth.py against it with the routes of tools/ui-check/routes.json. Never on the DGX
   # runner: no image is built there for a pull request (see deploy-artifacts), so a PR never competes with a serving
-  # model. Needs Docker with Linux containers on the runner; Python and Playwright are installed by the job at pinned
-  # versions. Gated on WINDOWS_CI like test-windows. A failed check fails the job; the last step removes the container
-  # and the image whatever happened before it.
+  # model. Needs a Docker engine with Linux containers on the runner, which it does not have yet (Docker's CLI only,
+  # December 2026): gated on WINDOWS_CI like test-windows and also on UI_CHECK_CI, which stays unset until the engine
+  # runs for the runner's account, so a pull request is not held up meanwhile. Python and Playwright are installed by
+  # the job at pinned versions. A failed check fails the job; the last step removes the container and the image
+  # whatever happened before it.
   ui-check:
     name: UI checks (demo)
     needs: changes
-    if: needs.changes.outputs.code == 'true' && vars.WINDOWS_CI == '1' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: needs.changes.outputs.code == 'true' && vars.WINDOWS_CI == '1' && vars.UI_CHECK_CI == '1' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, windows, mirbadllm-win]
     timeout-minutes: 120
     # cmd, as in test-windows: a host whose execution policy is Restricted cannot run a PowerShell step.

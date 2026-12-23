@@ -22,6 +22,9 @@ public sealed partial class DeployArtifactsTests
         string condition = Regex.Match(job, @"^    if: (.+)$", RegexOptions.Multiline).Groups[1].Value;
         Assert.Contains("needs.changes.outputs.code == 'true'", condition, StringComparison.Ordinal);
         Assert.Contains("vars.WINDOWS_CI == '1'", condition, StringComparison.Ordinal);
+        // Off until the runner has a Docker engine: a job that cannot start its demo would fail every pull request.
+        Assert.Contains("vars.UI_CHECK_CI == '1'", condition, StringComparison.Ordinal);
+        Assert.Contains("UI_CHECK_CI", File.ReadAllText(RepoFile("tools", "ui-check", "README.md")), StringComparison.Ordinal);
         Assert.Contains("github.event.pull_request.head.repo.full_name == github.repository", condition, StringComparison.Ordinal);
 
         // A failed check fails the job: no step may swallow its exit code.
