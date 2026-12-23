@@ -1,0 +1,69 @@
+name: Prepare NemoChonk E32 image on the DGX
+
+on:
+  push:
+    branches: [codex/nemochonk-e32-dgx-prepare]
+
+permissions: {}
+
+concurrency:
+  group: deploy-dgx-spark
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: github.repository == 'samykabu/MirbadLLM' && github.actor == 'samykabu'
+    runs-on: [self-hosted, dgx-spark]
+    timeout-minutes: 60
+    steps:
+      - name: Build the pinned E32 vLLM server for MirbadLLM
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "::add-mask::$(hostname)"
+          image=mirbadllm/nemochonk-e32:340d87d-gb10-mirbad
+          docker build --platform linux/arm64 --progress plain -t "$image" - <<'DOCKERFILE'
+          FROM vllm/vllm-omni@sha256:1d7eac304a83716f29254befd22426305bc4b34cec471f865507982d070014fe
+          WORKDIR /work
+          RUN git clone -q https://github.com/tonyd2wild/Mistral5-NemoChonk-Nano-DGX-Spark.git /recipe && \
+              git -C /recipe checkout -q --detach 340d87d68cd44bc9f7c4ee44d89de993028b1b9a
+          RUN git init -q src && \
+              git -C src fetch -q --depth=1 https://github.com/mistral/Mistral5-NemoChonk-Preview.git 16916ca8d880553d3fa46e40715654c1b6d2f2c3 && \
+              git -C src checkout -q --detach FETCH_HEAD && \
+              git -C src apply /recipe/patches/all_patches.diff
+          RUN uv venv --seed --system-site-packages --python /usr/bin/python3 /work/venv && \
+              /work/venv/bin/pip install 'setuptools>=78.1.1,<81.0.0' 'setuptools-rust>=1.9.0,<1.14' 'setuptools-scm>=8'
+          WORKDIR /work/src
+          RUN VLLM_USE_PRECOMPILED=1 VLLM_PRECOMPILED_WHEEL_COMMIT=5443de9e975463966b139b7d0432f074b3f0cfc2 VLLM_MAIN_CUDA_VERSION=13.2 \
+              /work/venv/bin/pip install --no-cache-dir -e . --no-build-isolation -c /recipe/scripts/constraints.txt
+          WORKDIR /work
+          ENV PATH="/work/venv/bin:${PATH}" PYTHONPATH=/work/src VLLM_PLUGINS="" \
+              VLLM_ML5_ONLINE_INT4=1 VLLM_ML5_INT4_LM_HEAD=1 VLLM_ML5_INT4_GROUP_SIZE=32 \
+              VLLM_ML5_KEEP_ATTN=1 VLLM_ML5_KEEP_LATENT=1 \
+              VLLM_DISABLED_KERNELS="FlashInferCutedslMxfp8LinearKernel,FlashInferCutlassMxfp8LinearKernel,MarlinMxfp8LinearKernel,B12xNvFp4W4A16LinearKernel,FlashInferCuteDslNvFp4W4A16LinearKernel,MarlinNvFp4LinearKernel,MarlinLinearKernel,ConchLinearKernel,CutlassW4A8LinearKernel,MacheteLinearKernel,B12xMxfp8LinearKernel,EmulationMxfp8LinearKernel"
+          # The suite sends just this one HF switch. Mistral's lowest supported effort is low.
+          RUN /work/venv/bin/python - <<'PY'
+          from pathlib import Path
+          p = Path("/work/src/vllm/tokenizers/mistral.py")
+          text = p.read_text()
+          marker = '    if request.chat_template is not None or request.chat_template_kwargs is not None:'
+          assert text.count(marker) == 1
+          compat = '''    if request.chat_template_kwargs == {"enable_thinking": False} and request.chat_template is None:
+                  request.chat_template_kwargs = None
+                  request.reasoning_effort = request.reasoning_effort or "low"
+          '''
+          p.write_text(text.replace(marker, compat + marker))
+          PY
+          ENTRYPOINT ["/work/venv/bin/vllm", "serve"]
+          DOCKERFILE
+          docker run --rm --network none --gpus all --entrypoint /work/venv/bin/python "$image" -c '
+          import torch, vllm, vllm._C_stable_libtorch, vllm._moe_C_stable_libtorch
+          from vllm.tokenizers.mistral import validate_request_params
+          from types import SimpleNamespace
+          req = SimpleNamespace(chat_template=None, chat_template_kwargs={"enable_thinking":False}, reasoning_effort=None)
+          validate_request_params(req)
+          assert req.reasoning_effort == "low" and req.chat_template_kwargs is None
+          assert vllm.__file__.startswith("/work/src/")
+          assert torch.cuda.get_device_capability() == (12, 1)
+          print(vllm.__version__, torch.cuda.get_device_name())'
+          docker image inspect --format '{{.Id}}' "$image"

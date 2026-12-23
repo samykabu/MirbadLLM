@@ -251,6 +251,7 @@ public sealed class JobApiTests : IAsyncDisposable
         {
             using var request = JsonDocument.Parse(Assert.Single(handler.RequestBodies));
             Assert.Equal("auto", request.RootElement.GetProperty("tool_choice").GetString());
+            Assert.Equal(256, request.RootElement.GetProperty("max_tokens").GetInt32());
         }
     }
 

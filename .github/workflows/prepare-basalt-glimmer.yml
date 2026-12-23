@@ -1,0 +1,40 @@
+name: Prepare Basalt 0.10.0 and Glimmer for DGX Spark
+on:
+  push:
+    branches: [codex/glimmer-basalt-0100-dgx-prepare]
+    paths: [.github/workflows/prepare-basalt-glimmer.yml]
+permissions: {}
+concurrency:
+  group: deploy-dgx-spark
+  cancel-in-progress: false
+jobs:
+  prepare:
+    if: github.repository == 'samykabu/MirbadLLM' && github.actor == 'samykabu'
+    runs-on: [self-hosted, dgx-spark]
+    timeout-minutes: 25
+    steps:
+      - name: Build pinned Linux ARM64 release and verify launcher
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "::add-mask::$(hostname)"
+          docker build --platform linux/arm64 --progress plain -t basalt:0.10.0 - <<'DOCKERFILE'
+          FROM nvidia/cuda:13.0.2-runtime-ubuntu24.04
+          WORKDIR /opt/basalt
+          RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl python3-venv && rm -rf /var/lib/apt/lists/*
+          RUN curl -fLsS --retry 3 https://github.com/jesdga95/basalt/releases/download/v0.10.0/basalt-v0.10.0-linux-arm64.tar.gz -o /tmp/basalt.tar.gz && \
+              echo '990e5b1fca0d971cc3c59ab9aca50104a191e9641bcc100cc43fb10123e541f7  /tmp/basalt.tar.gz' | sha256sum -c - && \
+              tar -xzf /tmp/basalt.tar.gz --strip-components=1 && rm /tmp/basalt.tar.gz
+          RUN python3 -m venv /tmp/bootstrap && /tmp/bootstrap/bin/pip install --no-cache-dir uv==0.12.19 && \
+              /tmp/bootstrap/bin/uv sync --frozen --no-dev --no-cache --python /usr/bin/python3 && rm -rf /tmp/bootstrap
+          ENV PYTHONUNBUFFERED=1
+          ENTRYPOINT ["/opt/basalt/bin/basalt"]
+          DOCKERFILE
+          docker build --platform linux/arm64 -t basalt:0.10.0-glimmer-high - <<'DOCKERFILE'
+          FROM basalt:0.10.0
+          ENTRYPOINT ["/bin/sh","-c","if [ \"$1\" = serve ]; then set -- \"$@\" --reasoning-effort high --spec 16; fi; exec /opt/basalt/bin/basalt \"$@\"","basalt"]
+          DOCKERFILE
+          docker run --rm --network none --gpus all basalt:0.10.0-glimmer-high --version
+          docker run --rm --network none --gpus all basalt:0.10.0-glimmer-high serve --help | grep -E 'reasoning-effort|max-context|max-running|spec '
+          docker image inspect --format '{{.Id}}' basalt:0.10.0 basalt:0.10.0-glimmer-high
+          docker image ls --filter 'reference=tensorfold:*' --format '{{.Tag}} {{.CreatedAt}}'

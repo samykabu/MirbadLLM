@@ -221,7 +221,7 @@ public sealed class DeploymentQualificationService(
             DeploymentProbeTask.VisionJpeg => (chat, VisionBody(JpegImage)),
             DeploymentProbeTask.Coding => (chat, new { model, max_tokens = 256, temperature = 0,
                 messages = new[] { new { role = "user", content = CodingPrompt } } }),
-            DeploymentProbeTask.ToolCalling => (chat, new { model, max_tokens = 64, temperature = 0, messages = new[] { new { role = "user", content = "Call the test tool." } },
+            DeploymentProbeTask.ToolCalling => (chat, new { model, max_tokens = 256, temperature = 0, messages = new[] { new { role = "user", content = "Call the test tool." } },
                 tools = new[] { new { type = "function", function = new { name = "probe", parameters = new { type = "object", properties = new Dictionary<string, object>() } } } },
                 tool_choice = "auto" }),
             _ => (chat, new { model, max_tokens = 64, temperature = 0, messages = new[] { message } }),

@@ -1,7 +1,7 @@
 {
   "id": "qwen4-35b-fp8-tensorfold-v1",
   "title": "Qwen4 35B FP8 · TensorFold + DFlash2",
-  "source": "https://github.com/MiaAI-Lab/Qwen4-35B-FP8-DGX-Spark/tree/0add00a630aededaac78fe730b6e8f410280d7b9",
+  "source": "https://github.com/MiaAI-Lab/Qwen4-35B-FP8-DGX-Spark/tree/9d5ad0d9143afea23876a37e557eddc2b4670fc4",
   "arch": "arm64",
   "memoryModel": "unified",
   "computeCapability": "12.1",
