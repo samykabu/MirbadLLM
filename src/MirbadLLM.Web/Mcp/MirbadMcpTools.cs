@@ -769,7 +769,7 @@ public sealed partial class MirbadMcpTools(
     {
         if (string.IsNullOrWhiteSpace(modelFile))
             throw new McpException("The LlamaCpp runtime needs modelFile, the GGUF file inside folder.");
-        LaunchDelivery delivery = LlamaCppEditing.Runtime(capabilities)?.Delivery ?? LaunchDelivery.Container;
+        LaunchDelivery delivery = LlamaCppEditing.ReportedRuntime(capabilities)?.Delivery ?? LaunchDelivery.Container;
         if (image is not null && delivery == LaunchDelivery.Process)
             throw new McpException($"Node '{nodeId}' runs llama.cpp as a native process, so it does not use image.");
         return new LlamaCppSettings

@@ -60,6 +60,22 @@ public sealed record PlacementNode(NodeRecord Record, NodeLiveStatus? Live)
     /// <summary>True when the node reports <paramref name="kind"/> but says it is not available there.</summary>
     public bool Unavailable(RuntimeKind kind) =>
         ((Record.LastCapabilities ?? Live?.Capabilities)?.Runtimes ?? []).Any(r => r.Kind == kind) && !RuntimeKinds.Contains(kind);
+
+    /// <summary>
+    /// True when the node's last report lists runtimes in containers and none of them as available: the agent marks every
+    /// container runtime so exactly when Docker did not answer its probe (<c>RuntimeCapabilityContributor</c>).
+    /// </summary>
+    public bool DockerDidNotAnswer =>
+        ((Record.LastCapabilities ?? Live?.Capabilities)?.Runtimes ?? []).Where(r => r.Delivery == LaunchDelivery.Container).ToList()
+            is { Count: > 0 } containers && !containers.Any(r => r.Available);
+
+    /// <summary>True when <paramref name="kind"/> is not available here only because it runs in a container and Docker did not answer.</summary>
+    public bool WaitsForDocker(RuntimeKind kind) =>
+        DockerDidNotAnswer && Unavailable(kind) &&
+        ((Record.LastCapabilities ?? Live?.Capabilities)?.Runtimes ?? []).Any(r => r.Kind == kind && r.Delivery == LaunchDelivery.Container);
+
+    /// <summary>The sentence the editor says when <see cref="DockerDidNotAnswer"/>.</summary>
+    public string DockerText => $"Docker on {Id} did not answer at its last report; runtimes in containers show again when it does.";
 }
 
 /// <summary>A message for the editor's callouts: one sentence plus, when there are several causes, one line each.</summary>

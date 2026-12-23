@@ -288,6 +288,19 @@ public sealed partial class NodesPageFullTests
     public void ShortReason_IsTheFirstClause_WithoutTheCodeWord(string reason, string expected) =>
         Assert.Equal(expected, NodeDetail.ShortReason(reason));
 
+    [Fact]
+    public void ReasonText_SaysTheMastersTimeStampInTheConsolesDateForm()
+    {
+        // NodeStatusCache keeps main's text ("u" stamps) for the API and MCP; the pages shorten the stamp (XC-09).
+        string offline = NodeDetail.ReasonText("No contact for more than 15 s (last contact 2026-12-23 14:27:35Z).");
+        string pending = NodeDetail.ReasonText("Last contact 2025-11-30 08:05:00Z.");
+
+        Assert.Equal($"No contact for more than 15 s (last contact {MirbadLLM.Web.UiFormat.ShortDate(new DateTimeOffset(2026, 12, 23, 14, 27, 35, TimeSpan.Zero))}).", offline);
+        Assert.Equal($"Last contact {MirbadLLM.Web.UiFormat.ShortDate(new DateTimeOffset(2025, 11, 30, 8, 5, 0, TimeSpan.Zero))}.", pending);
+        Assert.DoesNotMatch(@"\d{4}-\d{2}-\d{2} \d{2}:\d{2}", offline);
+        Assert.Equal("hostd unavailable.", NodeDetail.ReasonText("hostd unavailable."));
+    }
+
     [Theory]
     [InlineData("", null)]
     [InlineData("sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", null)]

@@ -44,7 +44,16 @@
     private bool _open;
     private Outcome? _result;
     private RecipeImageRefresh? _running;
-    private readonly CancellationTokenSource _gone = new();
+    private readonly CancellationTokenSource _gone;
+
+    // Read once, so a refresh being followed can still check it after the source is disposed.
+    private readonly CancellationToken _goneToken;
+
+    public ImageChangedCallout()
+    {
+        _gone = new CancellationTokenSource();
+        _goneToken = _gone.Token;
+    }
 
     /// <summary>The model, as stored.</summary>
     [Parameter, EditorRequired]
@@ -72,7 +81,7 @@
         try
         {
             var caller = await AdminCallers.ResolveAsync(Services, AuthenticationState);
-            refresh = await moves.RefreshRecipeImageAsync(Model.Id, caller.Actor, _gone.Token);
+            refresh = await moves.RefreshRecipeImageAsync(Model.Id, caller.Actor, _goneToken);
             if (refresh.Submitted && Services.GetService<IAuditLog>() is { } audit)
             {
                 // The MCP tool's line, so both ways in read the same in the audit log and join the close line the observer writes.
@@ -109,13 +118,13 @@
                 _running = refresh;
                 _result = Outcome.Warn(Progress(refresh));
                 await InvokeAsync(StateHasChanged);
-                await Task.Delay(PollEvery, _gone.Token);
-                refresh = await moves.GetRecipeImageRefreshAsync(Model.Id, refresh.OperationId, _gone.Token);
+                await Task.Delay(PollEvery, _goneToken);
+                refresh = await moves.GetRecipeImageRefreshAsync(Model.Id, refresh.OperationId, _goneToken);
             }
 
             _result = End(refresh);
         }
-        catch (OperationCanceledException) when (_gone.IsCancellationRequested)
+        catch (OperationCanceledException) when (_goneToken.IsCancellationRequested)
         {
             return; // the page closed; the refresh goes on on the node
         }
@@ -144,6 +153,9 @@
         _ => Outcome.Fail($"The refresh of {refresh.Image} on {refresh.NodeId} failed. Nothing is pinned until the next refresh; the node's activity keeps the cause."),
     };
 
-    // Cancelled, not disposed: a refresh being followed may still read the token once.
-    public void Dispose() => _gone.Cancel();
+    public void Dispose()
+    {
+        _gone.Cancel();
+        _gone.Dispose();
+    }
 }

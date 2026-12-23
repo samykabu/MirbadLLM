@@ -135,9 +135,11 @@ jobs:
   ui-check:
     name: UI checks (demo)
     needs: changes
-    if: needs.changes.outputs.code == 'true' && vars.WINDOWS_CI == '1' && vars.UI_CHECK_CI == '1' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    # Pull requests only (not a push to main or a dispatch), and at most an hour: the job must not hold the only Windows
+    # runner for long.
+    if: github.event_name == 'pull_request' && needs.changes.outputs.code == 'true' && vars.WINDOWS_CI == '1' && vars.UI_CHECK_CI == '1' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [self-hosted, windows, mirbadllm-win]
-    timeout-minutes: 120
+    timeout-minutes: 60
     # cmd, as in test-windows: a host whose execution policy is Restricted cannot run a PowerShell step.
     defaults:
       run:

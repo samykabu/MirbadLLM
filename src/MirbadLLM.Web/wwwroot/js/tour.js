@@ -14,10 +14,10 @@
     var DONE_KEY = 'mirbadllm-tour';
     var TIP_KEY = 'mirbadllm-tips';
 
-    // A banner the card must not cover; the first selector is the contract (BUILD-PHASE1.md, contract 4), the others
-    // are the banners' own classes.
+    // A banner the card must not cover; the first selector is the contract (BUILD-PHASE1.md, contract 4), the second the
+    // class every banner writes (Layout/MaintenanceBanner, TakeoverBanner, RecoveryBanner, the connection banner).
     var NEEDS_ACTION = '[data-needs-action]';
-    var BANNERS = NEEDS_ACTION + ', .c-banner, .maintenance-banner, .takeover-banner';
+    var BANNERS = NEEDS_ACTION + ', .c-banner';
 
     // Nine steps that follow the five goals (review SH-02).
     // route: where the step's element lives ('' = any page). anchors: tried in order, first visible wins.

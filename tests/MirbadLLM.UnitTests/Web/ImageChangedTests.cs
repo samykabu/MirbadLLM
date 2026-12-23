@@ -159,6 +159,22 @@ public sealed class ImageChangedTests
         Assert.Empty(cut.FindAll("[data-testid=image-refresh-result]"));
     }
 
+    [Fact]
+    public async Task LeavingThePage_CancelsAndDisposesTheTokenSource()
+    {
+        using var ctx = new BunitContext();
+        ctx.JSInterop.Mode = JSRuntimeMode.Loose;
+        var cut = ctx.Render<ImageChangedCallout>(p => p
+            .Add(x => x.Model, new ModelDefinition { Id = "m", ServedName = "m", ModelPath = "m" }).Add(x => x.Change, new ImageChange(Pinned, Current)));
+        var source = (CancellationTokenSource)typeof(ImageChangedCallout)
+            .GetField("_gone", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(cut.Instance)!;
+
+        await ctx.DisposeComponentsAsync();
+
+        Assert.True(source.IsCancellationRequested);
+        Assert.Throws<ObjectDisposedException>(() => source.Token);
+    }
+
     private static FakeAgentOptions WithTensorFold(FakeAgentOptions o) => o with
     {
         Features = [.. o.Features, AgentFeatures.DownloadsHfNative, .. AgentFeatures.RecipeBuilds],

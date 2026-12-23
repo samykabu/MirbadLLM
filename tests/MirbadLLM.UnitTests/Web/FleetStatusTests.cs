@@ -235,7 +235,7 @@ public sealed class FleetStatusTests
     {
         Nodes.NodeRow[] nodes =
         [
-            Node("off", NodeState.Offline, reasons: ["No contact for more than 30 s (last contact 23 Dec 15:09 UTC).", "Last error: connection refused"]),
+            Node("off", NodeState.Offline, reasons: ["No contact for more than 30 s (last contact 2026-12-23 15:09:41Z).", "Last error: connection refused"]),
             Node("deg", NodeState.Degraded, reasons:
             [
                 "The models volume has 3.3 % free (below 5 %).",
@@ -246,7 +246,9 @@ public sealed class FleetStatusTests
         var status = FleetStatus.Build(Snapshot([], []), nodes, [], history: null);
 
         var details = status.AttentionOf(AttentionKind.Node).Select(a => a.Detail!).ToArray();
-        Assert.Equal("No contact for more than 30 s (last contact 23 Dec 15:09 UTC). Last error: connection refused.", details[0]);
+        // The master writes main's "u" stamp (the API and MCP read it); the page says it in the console's date form (XC-09).
+        string contact = MirbadLLM.Web.UiFormat.ShortDate(new DateTimeOffset(2026, 12, 23, 15, 9, 41, TimeSpan.Zero));
+        Assert.Equal($"No contact for more than 30 s (last contact {contact}). Last error: connection refused.", details[0]);
         Assert.Equal("The models volume has 3.3 % free (below 5 %). Model 'qwen' is placed on GPU(s) GPU-zz, which the node no longer reports; " +
             "its start is refused until its GPUs are selected again.", details[1]);
         Assert.All(details, d => Assert.DoesNotContain(".;", d, StringComparison.Ordinal));

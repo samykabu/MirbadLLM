@@ -275,6 +275,30 @@ public sealed class McpEndpointTests : IDisposable
     }
 
     [Fact]
+    public async Task Deploy_OnLlamaCpp_WhenTheNativeOneIsNotAvailable_KeepsMainsProcessDelivery_AndRefusesAnImage()
+    {
+        // The console's editor leaves an unavailable runtime out (phase 8 item 9); the MCP tool keeps main's lookup.
+        using var client = Client();
+        string key = await NodeReporting(Capabilities(LlamaCppProcess with { Available = false }));
+
+        string withImage = await CallTool(client, key, "mirbad_deploy_model", new
+        {
+            modelId = "native-gguf", servedName = "native", repoId = "org/native-GGUF", folder = "native-gguf", nodeId = "dgx",
+            runtime = "llamacpp", modelFile = "native-q8.gguf", image = "ghcr.io/ggml-org/llama.cpp:server",
+        });
+        Assert.Contains("runs llama.cpp as a native process, so it does not use image.", withImage, StringComparison.Ordinal); // "Node 'dgx' …", its quotes JSON-escaped
+        Assert.Null(await Models().GetAsync("native-gguf"));
+
+        string result = await CallTool(client, key, "mirbad_deploy_model", new
+        {
+            modelId = "native-gguf", servedName = "native", repoId = "org/native-GGUF", folder = "native-gguf", nodeId = "dgx",
+            runtime = "llamacpp", modelFile = "native-q8.gguf",
+        });
+        Assert.DoesNotContain("\"isError\":true", result, StringComparison.Ordinal);
+        Assert.Equal(LaunchDelivery.Process, (await Models().GetAsync("native-gguf"))!.LlamaCpp!.Delivery);
+    }
+
+    [Fact]
     public async Task DeployAndUpdate_OnLlamaCpp_UseContextPerSlotAndParallelInLaunchArgs()
     {
         using var client = Client();

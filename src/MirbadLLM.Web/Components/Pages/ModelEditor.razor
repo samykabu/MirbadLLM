@@ -3407,18 +3407,22 @@ else
         return IsLlamaCpp ? definition with { Runtime = RuntimeKind.LlamaCpp, LlamaCpp = LlamaDraftSettings() } : definition;
     }
 
-    /// <summary>The node's llama.cpp delivery (a native process on Windows), else the stored one.</summary>
+    /// <summary>
+    /// The node's llama.cpp delivery (a native process on Windows), else the stored one. Read available or not, as main's
+    /// editor did: a native llama.cpp with no verified version is still a native process, and a save must not change that.
+    /// </summary>
     private LaunchDelivery LlamaDelivery =>
-        LlamaCppEditing.Runtime(SelectedNode)?.Delivery ?? _llama.Baseline?.Delivery ?? LaunchDelivery.Container;
+        LlamaCppEditing.ReportedRuntime(SelectedNode)?.Delivery ?? _llama.Baseline?.Delivery ?? LaunchDelivery.Container;
 
     private LlamaCppSettings LlamaDraftSettings() => _llama.ToSettings(_model.ModelPath, LlamaDelivery, _gpus.Count);
 
     /// <summary>
     /// The node's installed llama-server versions; null when it reports none (or the node is unknown). The node is the
     /// chosen one on a fleet of several, the fleet's one member otherwise (MN-239 item 3) — without that a single-node
-    /// fleet offered only "Node default (none verified)" however many versions the PC had.
+    /// fleet offered only "Node default (none verified)" however many versions the PC had. Read available or not, as main's
+    /// editor did: a node with no verified version still lists its versions, each said as "not verified".
     /// </summary>
-    private IReadOnlyList<RuntimeVersion>? LlamaVersions => LlamaCppEditing.Runtime(SelectedNode ?? _singleNode)?.Versions;
+    private IReadOnlyList<RuntimeVersion>? LlamaVersions => LlamaCppEditing.ReportedRuntime(SelectedNode ?? _singleNode)?.Versions;
 
     /// <summary>The vision projectors of the inspected repo, listed apart from the variants.</summary>
     private IReadOnlyList<RepoFile> RepoProjectors =>

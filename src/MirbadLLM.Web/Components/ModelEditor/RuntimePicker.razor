@@ -44,7 +44,7 @@ else if (Node is not null && RuntimeLocked)
             }
         </span>
         <span class="c-hint" id="placement-runtime-hint" data-testid="placement-runtime-hint">
-            @Loads(Runtime, Node) @(OffersC(Node, Runtime) ? "" : $"{Node.Id} reports {LlamaCppEditing.RuntimeName(Runtime)} as not available, so the model cannot start there until it is.") @(others.Count == 0 ? $"{Node.Id} runs no other runtime." : $"{Node.Id} also runs {UiFormat.JoinNames(others, "and")}.")
+            @Loads(Runtime, Node) @(OffersC(Node, Runtime) ? "" : Node.WaitsForDocker(Runtime) ? Node.DockerText : $"{Node.Id} reports {LlamaCppEditing.RuntimeName(Runtime)} as not available, so the model cannot start there until it is.") @(others.Count == 0 ? $"{Node.Id} runs no other runtime." : $"{Node.Id} also runs {UiFormat.JoinNames(others, "and")}.")
             To change it, add a new model from the same checkpoint.
         </span>
     </div>
@@ -62,7 +62,7 @@ else if (Node is not null)
             <Callout Tone="Tone.Busy" Title="@($"The runtime was cleared: {Node.Id} does not run {LlamaCppEditing.RuntimeName(cleared)}")" Announce="true" TestId="placement-runtime-cleared">
                 @if (offered.Count == 0)
                 {
-                    <span>@Node.Id reports no runtime a model can be added with. Pick another node.</span>
+                    <span>@(Node.DockerDidNotAnswer ? Node.DockerText + " " : "")@Node.Id reports no runtime a model can be added with. Pick another node.</span>
                 }
                 else
                 {
@@ -70,18 +70,35 @@ else if (Node is not null)
                 }
             </Callout>
         }
-        <div class="c-option-cards" role="group" aria-labelledby="placement-runtime-label" aria-describedby="placement-runtime-hint"
-             style="@($"--n: {Math.Clamp(offered.Count, 1, 5)}")" data-testid="placement-runtime">
-            @foreach (var kind in offered)
+        @if (offered.Count == 0)
+        {
+            @* Review item 4 (phase 8): a reason, not an empty list (the cleared callout above says it when it shows). *@
+            @if (ClearedFrom is null)
             {
-                bool on = kind == Runtime && ClearedFrom is null;
-                <button type="button" class="c-ocard" aria-pressed="@(on ? "true" : "false")" data-testid="@($"placement-runtime-{Slug(kind)}")"
-                        @onclick="() => PickAsync(kind)">
-                    <b>@LlamaCppEditing.RuntimeName(kind)</b><span>@Loads(kind, Node)</span>
-                </button>
+                <Callout Tone="Tone.Busy" Title="@(Node.DockerDidNotAnswer ? Node.DockerText : $"{Node.Id} reports no runtime as available now.")" TestId="placement-runtime-none">
+                    <span>Pick another node, or wait for it.</span>
+                </Callout>
             }
-        </div>
+        }
+        else
+        {
+            <div class="c-option-cards" role="group" aria-labelledby="placement-runtime-label" aria-describedby="placement-runtime-hint"
+                 style="@($"--n: {Math.Clamp(offered.Count, 1, 5)}")" data-testid="placement-runtime">
+                @foreach (var kind in offered)
+                {
+                    bool on = kind == Runtime && ClearedFrom is null;
+                    <button type="button" class="c-ocard" aria-pressed="@(on ? "true" : "false")" data-testid="@($"placement-runtime-{Slug(kind)}")"
+                            @onclick="() => PickAsync(kind)">
+                        <b>@LlamaCppEditing.RuntimeName(kind)</b><span>@Loads(kind, Node)</span>
+                    </button>
+                }
+            </div>
+        }
         <span class="c-hint" id="placement-runtime-hint" data-testid="placement-runtime-hint">
+            @if (offered.Count > 0 && Node.DockerDidNotAnswer)
+            {
+                <span data-testid="placement-runtime-docker">@Node.DockerText </span>
+            }
             @if (elsewhere.Count > 0)
             {
                 <span>Not on @(Node.Id): @string.Join("; ", elsewhere.Select(k => $"{LlamaCppEditing.RuntimeName(k)} on {Where(k)}")). </span>

@@ -26,6 +26,9 @@ public sealed partial class DeployArtifactsTests
         Assert.Contains("vars.UI_CHECK_CI == '1'", condition, StringComparison.Ordinal);
         Assert.Contains("UI_CHECK_CI", File.ReadAllText(RepoFile("tools", "ui-check", "README.md")), StringComparison.Ordinal);
         Assert.Contains("github.event.pull_request.head.repo.full_name == github.repository", condition, StringComparison.Ordinal);
+        // Pull requests only (not a push to main or a dispatch), at most an hour: it must not hold the only Windows runner.
+        Assert.StartsWith("github.event_name == 'pull_request' && ", condition, StringComparison.Ordinal);
+        Assert.Matches(@"(?m)^    timeout-minutes: 60$", job);
 
         // A failed check fails the job: no step may swallow its exit code.
         Assert.DoesNotContain("continue-on-error", job, StringComparison.Ordinal);

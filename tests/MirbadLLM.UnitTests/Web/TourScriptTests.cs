@@ -127,7 +127,10 @@ public sealed partial class TourScriptTests
         string tour = Tour();
         string place = Function("place");
 
-        Assert.Contains("var BANNERS = NEEDS_ACTION + ', .c-banner, .maintenance-banner, .takeover-banner';", tour, StringComparison.Ordinal);
+        // Every banner writes c-banner (SystemMessagesTests checks the banners' roots); the old class names are gone.
+        Assert.Contains("var BANNERS = NEEDS_ACTION + ', .c-banner';", tour, StringComparison.Ordinal);
+        Assert.DoesNotContain(".maintenance-banner", tour, StringComparison.Ordinal);
+        Assert.DoesNotContain(".takeover-banner", tour, StringComparison.Ordinal);
         Assert.Contains("return !banners.some(function (b) { return overlaps(area, b); });", place, StringComparison.Ordinal);
         Assert.Contains("if (overlaps(area, r)) { return false; }", place, StringComparison.Ordinal); // beside the element, not on it
         Assert.Contains("var under = banners.reduce(function (low, b) { return Math.max(low, b.bottom); }, 0);", place, StringComparison.Ordinal);

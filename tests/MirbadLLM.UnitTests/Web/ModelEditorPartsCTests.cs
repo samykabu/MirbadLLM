@@ -218,6 +218,34 @@ public sealed class ModelEditorPartsCTests
         Assert.Empty(cut.FindAll("button.c-ocard"));
     }
 
+    [Fact]
+    public void RuntimePicker_C_WhenDockerDidNotAnswer_SaysSoInsteadOfAnEmptyList_AndSettingsKeepsTheModelsRuntime()
+    {
+        // The agent reports every container runtime as not available when Docker did not answer (RuntimeCapabilityContributor).
+        using var ctx = NewContext();
+        var down = Node("spark", [Rt(RuntimeKind.Vllm) with { Available = false }, Rt(RuntimeKind.Sglang) with { Available = false }]);
+        Assert.True(down.DockerDidNotAnswer);
+        Assert.False(Node("spark", [Rt(RuntimeKind.Vllm), Rt(RuntimeKind.Sglang) with { Available = false }]).DockerDidNotAnswer);
+        Assert.False(Node("mac", [Rt(RuntimeKind.Mlx, LaunchDelivery.Process) with { Available = false }]).DockerDidNotAnswer);
+
+        var add = RenderC<RuntimePicker>(ctx, p => p.Add(x => x.Node, down).Add(x => x.Nodes, new[] { down }).Add(x => x.IsNew, true));
+        Assert.Empty(add.FindAll("[data-testid=placement-runtime] button.c-ocard"));
+        Assert.Equal("Docker on spark did not answer at its last report; runtimes in containers show again when it does.",
+            add.Find("[data-testid=placement-runtime-none] .c-ct").TextContent.Trim());
+
+        // A native runtime still offered: its card, and the Docker sentence in the hint.
+        var pc = Node("pc", [Rt(RuntimeKind.Vllm) with { Available = false }, Rt(RuntimeKind.LlamaCpp, LaunchDelivery.Process)]);
+        var mixed = RenderC<RuntimePicker>(ctx, p => p.Add(x => x.Node, pc).Add(x => x.Nodes, new[] { pc }).Add(x => x.IsNew, true));
+        Assert.Equal("placement-runtime-llamacpp", Assert.Single(mixed.FindAll("[data-testid=placement-runtime] button.c-ocard")).GetAttribute("data-testid"));
+        Assert.Contains("Docker on pc did not answer", mixed.Find("[data-testid=placement-runtime-docker]").TextContent, StringComparison.Ordinal);
+
+        // Settings: the model's own runtime stays named, said as not available, with Docker as the reason.
+        var settings = RenderC<RuntimePicker>(ctx, p => p.Add(x => x.Node, down).Add(x => x.IsNew, false).Add(x => x.Runtime, RuntimeKind.Sglang));
+        Assert.Equal("SGLang", settings.Find("[data-testid=placement-runtime-sglang]").TextContent);
+        Assert.Equal("not available on spark", settings.Find("[data-testid=placement-runtime-unavailable]").TextContent.Trim());
+        Assert.Contains("Docker on spark did not answer at its last report", settings.Find("[data-testid=placement-runtime-hint]").TextContent, StringComparison.Ordinal);
+    }
+
     // ---- GPU picker (new 10) ----
 
     [Fact]
