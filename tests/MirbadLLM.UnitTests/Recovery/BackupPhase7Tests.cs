@@ -401,6 +401,30 @@ public sealed class BackupPhase7Tests : IDisposable
         };
     }
 
+    [Theory]
+    [InlineData(BackupDestinationKind.Smb, "192.0.2.200", "backups", "dgx-backup", true)]
+    [InlineData(BackupDestinationKind.Smb, " 192.0.2.200 ", "backups", "dgx-backup", true)]
+    [InlineData(BackupDestinationKind.Smb, "192.0.2.201", "backups", "dgx-backup", false)]
+    [InlineData(BackupDestinationKind.Smb, "192.0.2.200", "other", "dgx-backup", false)]
+    [InlineData(BackupDestinationKind.Smb, "192.0.2.200", "backups", "someone-else", false)]
+    [InlineData(BackupDestinationKind.Nfs, "192.0.2.200", "backups", "dgx-backup", false)]
+    public async Task Destination_HasKeptPassword_AnswersWithTheRuleAnEmptyPasswordUses(BackupDestinationKind kind, string server, string share, string user, bool kept)
+    {
+        // The fix round's item 7: the page asks yes or no, and the answer is the rule Test and Save use, never the password.
+        var client = new FakeBackupMountClient();
+        var manager = new BackupDestinationManager(client, new BackupDirectory(Configured(BackupDir), () => ""),
+            NullLogger<BackupDestinationManager>.Instance, new FakeReauth(), new BackupDestinationSecretStore(Data, _protection));
+        await manager.ApplyAsync(new BackupDestinationRequest
+        {
+            Kind = BackupDestinationKind.Smb, Server = "192.0.2.200", Share = "backups", Username = "dgx-backup", Password = "nas-secret",
+        }, TestAdmin.User, "sid:test");
+        var request = new BackupDestinationRequest { Kind = kind, Server = server, Share = share, Username = user };
+
+        Assert.Equal(kept, manager.HasKeptPassword(request));
+        await manager.TestAsync(request);
+        Assert.Equal(kept, client.Tested[^1].Password == "nas-secret");
+    }
+
     // ---------------------------------------------------------------- a restore's summary (7.18)
 
     [Fact]

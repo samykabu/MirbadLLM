@@ -20,7 +20,7 @@ public partial class Backup
     private bool _destDisconnectOpen;
     private string? _destError;
     private bool _loginEnabled;
-    private bool _destPasswordKept = true;
+    private readonly Dictionary<(string Server, string Share, string User), bool> _keptPasswords = [];
 
     private static RenderFragment NeedsLogin => Text("Needs the admin login.");
 
@@ -34,7 +34,7 @@ public partial class Backup
         }
 
         _destination = await _destinations.GetStatusAsync();
-        _destPasswordKept = _destination.Kind != BackupDestinationKind.Smb || (await _destinations.ExportForBackupAsync())?.Password is not null;
+        _keptPasswords.Clear();
         if (prefill)
         {
             Prefill(_destination.Kind, _destination.Configured);
@@ -93,13 +93,26 @@ public partial class Backup
 
     /// <summary>
     /// The SMB password is asked for only when it changes (changes.md 7.8): the form may leave it empty when MirbadLLM keeps
-    /// the password of the share the form names (the same server, share and user as the configured one).
+    /// the password of the share the form names. The backend answers yes or no with the rule Test and Save use.
     /// </summary>
-    private bool PasswordKeptForForm =>
-        _destKind == BackupDestinationKind.Smb && _destPasswordKept && _destination?.Configured is { Type: "smb" } current &&
-        string.Equals(current.Server, _dest.Server.Trim(), StringComparison.OrdinalIgnoreCase) &&
-        string.Equals(current.Share, _dest.Share.Trim(), StringComparison.Ordinal) &&
-        string.Equals(current.Username ?? "", _dest.Username?.Trim() ?? "", StringComparison.Ordinal);
+    private bool PasswordKeptForForm => _destKind == BackupDestinationKind.Smb && PasswordKept(_dest.Server, _dest.Share, _dest.Username);
+
+    /// <summary>The configured share is SMB and backups do not carry its password (it was saved before passwords were kept).</summary>
+    private bool ConfiguredPasswordMissing =>
+        _destination is { Kind: BackupDestinationKind.Smb, Configured: { } c } && !PasswordKept(c.Server, c.Share, c.Username);
+
+    /// <summary>Asked once per server, share and user until the destination is read again (each answer reads the kept file).</summary>
+    private bool PasswordKept(string server, string share, string? user)
+    {
+        var key = (server.Trim(), share.Trim(), user?.Trim() ?? "");
+        if (!_keptPasswords.TryGetValue(key, out bool kept))
+        {
+            _keptPasswords[key] = kept = _destinations?.HasKeptPassword(
+                new BackupDestinationRequest { Kind = BackupDestinationKind.Smb, Server = key.Item1, Share = key.Item2, Username = key.Item3 }) == true;
+        }
+
+        return kept;
+    }
 
     /// <summary>What the form still needs, or null when it is complete.</summary>
     private string? Missing
@@ -212,7 +225,7 @@ public partial class Backup
             return Outcome.Fail(FailureText.Show(ex.Message)!);
         }
 
-        _destPasswordKept = true;
+        _keptPasswords.Clear();
         _destTest = null;
         _dest.Password = null;
         Prefill(_destination.Kind, _destination.Configured);
@@ -237,6 +250,7 @@ public partial class Backup
             return Outcome.Fail(FailureText.Show(ex.Message)!);
         }
 
+        _keptPasswords.Clear();
         Prefill(_destination.Kind, _destination.Configured);
         _schedule = Scheduler.GetStatus();
         Toast(Outcome.Ok($"Share disconnected. Backups now go to {HostNode}'s disk at {BackupDestinationManager.HostPath}."));

@@ -698,7 +698,9 @@ public sealed class BackupPageTests : IDisposable
         using var ctx = page.Context;
         var saved = new BackupDestinationSecretStore(Path.Combine(_root, "data"), new EphemeralDataProtectionProvider());
         saved.Save(new BackupDestinationRequest { Kind = BackupDestinationKind.Smb, Server = "192.0.2.200", Share = "backups", Subfolder = "mirbadllm", Username = "dgx-backup", Password = "nas-secret" });
-        var (_, client, _) = AddDestination(ctx, new FakeBackupMountClient { Mount = FakeBackupMountClient.Configured(mounted: true) }, saved);
+        var (manager, client, _) = AddDestination(ctx, new FakeBackupMountClient { Mount = FakeBackupMountClient.Configured(mounted: true) }, saved);
+        var asked = new ExportCounter(manager);
+        ctx.Services.AddSingleton<IBackupDestinationManager>(asked);
         var cut = ctx.Render<Backup>();
 
         // The configured share with its password kept: the box may stay empty, and Save sends the kept password.
@@ -714,6 +716,52 @@ public sealed class BackupPageTests : IDisposable
         cut.Find("[data-testid=destination-server]").Input("192.0.2.201");
         Assert.True(cut.Find("[data-testid=destination-save]").HasAttribute("disabled"));
         Assert.Contains("Password is empty", cut.Find("[data-testid=destination-test-why]").TextContent, StringComparison.Ordinal);
+        // The fix round's item 7: the page asked yes or no; it never loaded the password itself.
+        Assert.Equal(0, asked.Exports);
+        Assert.Empty(cut.FindAll("[data-testid=destination-password-not-kept]"));
+    }
+
+    /// <summary>Counts the calls that return the kept SMB password in clear text; everything else goes to the real manager.</summary>
+    private sealed class ExportCounter(IBackupDestinationManager inner) : IBackupDestinationManager
+    {
+        public int Exports { get; private set; }
+
+        public Task<BackupDestinationStatus> GetStatusAsync(CancellationToken ct = default) => inner.GetStatusAsync(ct);
+
+        public Task<BackupDestinationTestResult> TestAsync(BackupDestinationRequest request, CancellationToken ct = default) => inner.TestAsync(request, ct);
+
+        public Task<BackupDestinationStatus> ApplyAsync(BackupDestinationRequest request, System.Security.Claims.ClaimsPrincipal? user, string clientKey, CancellationToken ct = default) =>
+            inner.ApplyAsync(request, user, clientKey, ct);
+
+        public Task<BackupDestinationStatus> DisconnectAsync(System.Security.Claims.ClaimsPrincipal? user, string clientKey, CancellationToken ct = default) => inner.DisconnectAsync(user, clientKey, ct);
+
+        public Task<BackupDestinationInfo?> DescribeForBackupAsync(CancellationToken ct = default) => inner.DescribeForBackupAsync(ct);
+
+        public Task<string?> CheckBeforeBackupAsync(CancellationToken ct = default) => inner.CheckBeforeBackupAsync(ct);
+
+        public Task<BackupDestinationRequest?> ExportForBackupAsync(CancellationToken ct = default)
+        {
+            Exports++;
+            return inner.ExportForBackupAsync(ct);
+        }
+
+        public bool HasKeptPassword(BackupDestinationRequest request) => inner.HasKeptPassword(request);
+    }
+
+    [Fact]
+    public void Destination_ASharePasswordNotKept_IsASetupItem_AskedOfTheBackend()
+    {
+        // The kept settings name the share but hold no password (a save before passwords were kept).
+        var page = Create(backupDirectory: ExistingBackupDir());
+        using var ctx = page.Context;
+        var saved = new BackupDestinationSecretStore(Path.Combine(_root, "data"), new EphemeralDataProtectionProvider());
+        saved.Save(new BackupDestinationRequest { Kind = BackupDestinationKind.Smb, Server = "192.0.2.200", Share = "backups", Subfolder = "mirbadllm", Username = "dgx-backup" });
+        AddDestination(ctx, new FakeBackupMountClient { Mount = FakeBackupMountClient.Configured(mounted: true) }, saved);
+
+        var cut = ctx.Render<Backup>();
+
+        Assert.NotNull(cut.Find("[data-testid=destination-password-not-kept]"));
+        Assert.Null(cut.Find("[data-testid=destination-password]").GetAttribute("placeholder"));
     }
 
     [Fact]

@@ -176,6 +176,12 @@ public interface IBackupDestinationManager
     /// only: the SMB password when the master kept it from the last save (null otherwise). Null for the local disk.
     /// </summary>
     Task<BackupDestinationRequest?> ExportForBackupAsync(CancellationToken ct = default) => Task.FromResult<BackupDestinationRequest?>(null);
+
+    /// <summary>
+    /// Yes or no, never the password: whether an SMB request with an empty password would use the kept one (the same
+    /// server, share and user as the kept settings). The same rule Test and Save use, so the page cannot disagree with them.
+    /// </summary>
+    bool HasKeptPassword(BackupDestinationRequest request) => false;
 }
 
 /// <summary>
@@ -390,11 +396,7 @@ public sealed partial class BackupDestinationManager(
     /// </summary>
     private BackupDestinationRequest WithKeptPassword(BackupDestinationRequest request)
     {
-        if (request.Kind != BackupDestinationKind.Smb || !string.IsNullOrEmpty(request.Password) ||
-            saved?.Load() is not { Kind: BackupDestinationKind.Smb, Password: { Length: > 0 } password } kept ||
-            !string.Equals(kept.Server.Trim(), request.Server.Trim(), StringComparison.OrdinalIgnoreCase) ||
-            !string.Equals(kept.Share.Trim(), request.Share.Trim(), StringComparison.Ordinal) ||
-            !string.Equals(kept.Username?.Trim() ?? "", request.Username?.Trim() ?? "", StringComparison.Ordinal))
+        if (!string.IsNullOrEmpty(request.Password) || KeptPassword(request) is not { } password)
         {
             return request;
         }
@@ -412,6 +414,23 @@ public sealed partial class BackupDestinationManager(
             NfsVersion = request.NfsVersion,
         };
     }
+
+    public bool HasKeptPassword(BackupDestinationRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return KeptPassword(request) is not null;
+    }
+
+    /// <summary>The one rule of the kept SMB password (<see cref="WithKeptPassword"/>, <see cref="HasKeptPassword"/>): the kept
+    /// one when the request is SMB and names the same server, share and user as the kept settings; otherwise null.</summary>
+    private string? KeptPassword(BackupDestinationRequest request) =>
+        request.Kind == BackupDestinationKind.Smb &&
+        saved?.Load() is { Kind: BackupDestinationKind.Smb, Password: { Length: > 0 } password } kept &&
+        string.Equals(kept.Server.Trim(), request.Server.Trim(), StringComparison.OrdinalIgnoreCase) &&
+        string.Equals(kept.Share.Trim(), request.Share.Trim(), StringComparison.Ordinal) &&
+        string.Equals(kept.Username?.Trim() ?? "", request.Username?.Trim() ?? "", StringComparison.Ordinal)
+            ? password
+            : null;
 
     private IHostAgentBackupMountClient RequireClient() =>
         client ?? throw new HostAgentUnavailableException("The host agent is not installed (no socket).");

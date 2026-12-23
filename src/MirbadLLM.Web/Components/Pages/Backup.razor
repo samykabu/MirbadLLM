@@ -607,7 +607,7 @@
                 null, _schedule.ScheduleEditable ? "#schedule" : null, "Set it in Schedule", BackupPages.BackupDoc));
         }
 
-        if (_destination is { Kind: BackupDestinationKind.Smb } && !_destPasswordKept)
+        if (ConfiguredPasswordMissing)
         {
             items.Add(new SetupItem("destination-password-not-kept", SetupLevel.Recommended, "Backups don't carry the share's password yet",
                 Fix(@<span>MirbadLLM keeps the NAS password (encrypted) only from the next time the destination is saved. Enter it and save the destination once, so backups with a passphrase can reconnect the share on restore.</span>),
