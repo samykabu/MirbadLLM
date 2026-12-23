@@ -177,8 +177,10 @@ self-hosted Windows runner (label `mirbadllm-win`), never on the DGX runner: no 
 request, so the checks never compete with a serving model. It runs when the `changes` job says the change is more than
 Markdown, and when the repository variable `WINDOWS_CI` is 1, like the Windows tests. Its steps:
 
-1. Python 3.13 (`actions/setup-python`, pinned by commit) and `playwright==1.62.0` with its Chromium, installed by the
-   job; nothing is installed on the machine by hand.
+1. Python 3.13.17 from its nuget.org package (version and SHA-256 pinned, unpacked into the job's temp folder; the
+   runner's execution policy stops `actions/setup-python`'s PowerShell script), then `playwright==1.62.0` and its
+   Chromium (kept in the runner user's Playwright cache, so it downloads once). Nothing is installed on the machine by
+   hand.
 2. A check that Docker on the runner runs Linux containers; the job fails here, with that sentence, when it does not.
 3. The demo image built from the checkout with its commit, as `preview.sh` does for `operate`, `releases` and
    `updatefail`, tagged for the run (`mirbadllm-demo:ci-<run id>-<attempt>`).

@@ -151,13 +151,19 @@ jobs:
       PYTHONUTF8: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.13"
-      - name: Playwright and Chromium
-        run: python -m pip install --disable-pip-version-check playwright==1.62.0 && python -m playwright install chromium
       - name: Docker runs Linux containers here
         run: docker info --format "{{.OSType}}" | findstr /x linux || (echo This runner has no Docker that runs Linux containers. & exit /b 1)
+      # Python from its nuget.org package (a folder, no installer: the runner's execution policy stops setup-python's
+      # PowerShell script), the version and the file's SHA-256 pinned, in this job's temp folder. Windows' own curl and
+      # tar (Git's tar cannot read a zip).
+      - name: Python 3.13.17
+        run: |
+          %SystemRoot%\System32\curl.exe -fsSL -o "%RUNNER_TEMP%\python.zip" https://www.nuget.org/api/v2/package/python/3.13.17 || exit /b 1
+          certutil -hashfile "%RUNNER_TEMP%\python.zip" SHA256 | findstr /x /i dce409744b088f94c6e37ba41f8100c384c27e029e843237364c602d30d475e5 || (echo The Python package is not the pinned file. & exit /b 1)
+          mkdir "%RUNNER_TEMP%\python" && %SystemRoot%\System32\tar.exe -xf "%RUNNER_TEMP%\python.zip" -C "%RUNNER_TEMP%\python" || exit /b 1
+          echo %RUNNER_TEMP%\python\tools>> "%GITHUB_PATH%"
+      - name: Playwright and Chromium
+        run: python -m pip install --disable-pip-version-check playwright==1.62.0 && python -m playwright install chromium
       # With the commit: operate, releases and updatefail compare the master's build with the agents' (preview.sh does the same).
       - name: Build the demo image
         run: docker build -f deploy/Dockerfile --target demo --build-arg SOURCE_REVISION=%GITHUB_SHA:~0,12% -t %UI_IMAGE% .
