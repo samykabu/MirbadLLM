@@ -11,8 +11,8 @@
      2.9 to 2.12): the fit check before a start, what a stop costs, the restart with the same fit check, the delete.
      A refusal (a job, a move, memory, no answer from the node) is a state of the dialog, in plain words. The outcome
      is a toast on the page the user is on; Changed fires after every attempt and Deleted after a delete.
-   - StartAsync and StopAsync act at once, with the over-memory "Start anyway?" dialog. Pages that are not rebuilt
-     (Models) and the Overview's own start dialog use them; they read IsBusy, IsQueued and Error.
+   - StartAsync and StopAsync act at once, with the over-memory "Start anyway?" dialog. The Models page and the
+     Overview's own start dialog use them; they read IsBusy, IsQueued and Error.
    Both go through the same held-model guard, per-node start queue and admission refusal. *@
 <ConfirmDialog @bind-Open="_forceOpen" Title="@($"Start {_forceName} anyway?")" ConfirmLabel="Start anyway" Destructive="true"
                OnConfirm="ForceStartAsync" TestId="force-start-dialog">

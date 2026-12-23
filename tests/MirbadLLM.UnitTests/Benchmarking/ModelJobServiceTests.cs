@@ -1371,12 +1371,13 @@ public sealed class ModelJobServiceTests : IDisposable
         string text = cut.Find("[data-testid=job-maintenance]").TextContent;
         if (nodeScoped)
         {
-            Assert.Contains("models on node pc will be refused with 503", text, StringComparison.Ordinal);
-            Assert.Contains("Other nodes keep serving", text, StringComparison.Ordinal);
+            Assert.Contains("Pauses pc for about 1 min", text, StringComparison.Ordinal);
+            Assert.Contains("Clients of Qwen get 503", text, StringComparison.Ordinal);
         }
         else
         {
-            Assert.Contains("External API calls will be refused with 503", text, StringComparison.Ordinal);
+            Assert.Contains("Pauses the API for every model for about 1 min", text, StringComparison.Ordinal);
+            Assert.Contains("Clients of every model get 503", text, StringComparison.Ordinal);
             Assert.DoesNotContain("node", text, StringComparison.Ordinal);
         }
     }

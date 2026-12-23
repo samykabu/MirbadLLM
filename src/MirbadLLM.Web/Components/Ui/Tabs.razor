@@ -8,12 +8,8 @@
    focus, updates the roving tabindex and clicks the new tab), so focus never waits for a server round trip;
    Blazor then syncs the selection from that click.
 
-   Two looks: Line (default) — a full-width baseline with the selected tab's accent underline sitting on it,
-   the panel starting right under the row; Segmented — a lighter pill track for a second level of tabs
-   inside a Line tab's panel, so the hierarchy reads at a glance. Phones scroll the row sideways with edge
-   fades and 44px targets. *@
-@* Option C: Line is "c-tabs" (an object's pages, a card's views), Segmented is "c-seg" (a choice inside a card).
-   Same roles, keys and URL behaviour as before; a tab keeps its name, count and state marker in view. *@
+   Two variants: Line (default) is "c-tabs" (an object's pages, a card's views), Segmented is "c-seg" (a choice
+   inside a card). A tab keeps its name, count and state marker in view. *@
 <div class="@(Variant == TabsVariant.Segmented ? "c-seg" : "c-tabs")" role="tablist" aria-label="@AriaLabel" data-roving-tabs data-testid="@($"{TestId}-list")">
     @foreach (var tab in Items)
     {

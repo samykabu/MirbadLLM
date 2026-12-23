@@ -126,7 +126,7 @@ public sealed class NodesWindowsTests : IAsyncDisposable
 
         cut.ClickAt("[data-testid=jc-os-tab-windows]");
 
-        Assert.True(cut.Find("[data-testid=jc-windows-mode-prompt]").HasAttribute("checked"));
+        Assert.Equal("true", cut.Find("[data-testid=jc-windows-mode-prompt]").GetAttribute("aria-pressed"));
         Assert.Equal(prompt, Text(cut, "jc-windows-prompt"));
         Assert.DoesNotContain(Token, Text(cut, "jc-windows-prompt"), StringComparison.Ordinal);
         Assert.Contains(" -PromptToken; ", Text(cut, "jc-windows-prompt"), StringComparison.Ordinal);
@@ -139,7 +139,7 @@ public sealed class NodesWindowsTests : IAsyncDisposable
         cut.ClickAt("[data-testid=jc-windows-prompt-copy]");
         cut.ClickAt("[data-testid=jc-windows-token-copy]");
 
-        cut.ChangeAt("[data-testid=jc-windows-mode-inline]", true);
+        cut.ClickAt("[data-testid=jc-windows-mode-inline]");
         Assert.Equal(response.Commands.Windows, Text(cut, "jc-windows"));
         Assert.StartsWith("$env:MIRBADLLM_JOIN_TOKEN='" + Token + "'; ", Text(cut, "jc-windows"), StringComparison.Ordinal);
         // MN-230: the note says what PSReadLine really does (out of the history file, still in this window and in a
@@ -173,8 +173,8 @@ public sealed class NodesWindowsTests : IAsyncDisposable
         Assert.Equal(prompt, Text(cut, "rk-windows-prompt"));
         Assert.Contains("rekey -NodeId 'win-1' -NodeUid 'win-1-uid'", prompt, StringComparison.Ordinal);
         Assert.Contains("re-pairs it", Text(cut, "rk-windows-prompt-note"), StringComparison.Ordinal);
-        Assert.Equal("Re-pair token", cut.Find("[data-testid=rk-windows-token]").ParentElement!.ParentElement!.QuerySelector(".field-label")!.TextContent);
-        cut.ChangeAt("[data-testid=rk-windows-mode-inline]", true);
+        Assert.StartsWith("Re-pair token ", cut.Find("[data-testid=rk-windows-token]").ParentElement!.ParentElement!.QuerySelector(".c-lbl")!.TextContent, StringComparison.Ordinal);
+        cut.ClickAt("[data-testid=rk-windows-mode-inline]");
         Assert.Equal(response.Commands.Windows, Text(cut, "rk-windows"));
     }
 

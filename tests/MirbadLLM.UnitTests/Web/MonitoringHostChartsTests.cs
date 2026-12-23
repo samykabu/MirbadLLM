@@ -179,21 +179,21 @@ public sealed class MonitoringHostChartsTests
         Assert.StartsWith("M50,", areaA, StringComparison.Ordinal);
         Assert.EndsWith("Z", areaA, StringComparison.Ordinal);
         Assert.NotNull(cut.Find("[data-testid=line-chart-mem-area-free]"));
-        Assert.Equal("max 30", cut.Find("[data-testid=line-chart-mem-max]").TextContent); // the stack's top
-        Assert.Equal("min 0", cut.Find("[data-testid=line-chart-mem-min]").TextContent);
+        Assert.Equal("30", cut.Find("[data-testid=line-chart-mem-max]").TextContent); // the stack's top, on the axis
+        Assert.Equal("0", cut.Find("[data-testid=line-chart-mem-min]").TextContent);
 
         var rows = cut.FindAll("[data-testid=line-chart-mem-table] tbody tr");
         Assert.Equal(2, rows.Count);
         Assert.Contains("10 GiB", rows[0].TextContent, StringComparison.Ordinal);
-        var titles = cut.FindAll("rect.chart-hover title").Select(t => t.TextContent).ToList();
+        var titles = cut.FindAll("rect.c-ov-hover title").Select(t => t.TextContent).ToList();
         Assert.Equal(3, titles.Count);
         Assert.Equal("12:00:00 UTC · Model A — · Free 30 GiB", titles[0]);
         Assert.Contains("Model A 10 GiB · Free 20 GiB", titles[2], StringComparison.Ordinal);
-        Assert.Contains("10 GiB", cut.Find("[data-testid=line-chart-mem-legend]").TextContent, StringComparison.Ordinal);
+        Assert.Contains("Model A 10", cut.Find("[data-testid=line-chart-mem-legend]").TextContent, StringComparison.Ordinal); // the unit is in the title
     }
 
     [Fact]
-    public void Chart_Help_IsAnInfoButtonWithAPopover()
+    public void Chart_Help_IsAnInfoButtonThatDescribesItself()
     {
         using var ctx = new BunitContext();
         var cut = ctx.Render<LineChart>(p => p
@@ -203,7 +203,10 @@ public sealed class MonitoringHostChartsTests
 
         var button = cut.Find("[data-testid=line-chart-gpu-utilization-help]");
         var panel = cut.Find("[data-testid=line-chart-gpu-utilization-help-panel]");
-        Assert.Equal(panel.Id, button.GetAttribute("popovertarget"));
+        // Option C's (i): the text is always in the page and the button points at it, so a screen reader reads it unopened.
+        Assert.Equal(panel.Id, button.GetAttribute("aria-describedby"));
+        Assert.Equal("Help: GPU utilization", button.GetAttribute("aria-label"));
+        Assert.Equal("false", button.GetAttribute("aria-expanded"));
         Assert.Contains("Not per model", panel.TextContent, StringComparison.Ordinal);
     }
 

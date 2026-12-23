@@ -1,12 +1,10 @@
 @namespace MirbadLLM.Web.Components.Ui
 @implements IAsyncDisposable
 @inject IJSRuntime JS
-@* A non-modal side panel over the right of the page (Monitoring's model readout): the page behind stays live and
-   usable. Opening moves focus to its close button; Esc, the button or a press anywhere outside it closes it, and the
-   caller returns focus to whatever opened it (OnClose). Elements marked data-drawer-keep (rows that switch the panel
-   to another item) don't count as outside. *@
-@* Option C: the drawer slides in from the right edge over a scrim. Same behaviour: focus goes to its close
-   button, Esc, the button or a press outside (the scrim) closes it. Width sets how wide it is, up to the window. *@
+@* A drawer that slides in from the right edge over a scrim. Opening moves focus to its close button; Esc, the button
+   or a press outside it (the scrim) closes it, and the caller returns focus to whatever opened it (OnClose). Elements
+   marked data-drawer-keep (rows that switch the drawer to another item) don't count as outside. Width sets how wide
+   it is, up to the window. *@
 <div class="@(Open ? "c-scrim c-open" : "c-scrim")" aria-hidden="true"></div>
 <aside @ref="_panel" class="@(Open ? "c-ui c-drawer c-open" : "c-ui c-drawer")" style="@(Width is null ? null : $"--w:{Width}")"
        aria-labelledby="@(Open ? TitleId : null)" aria-hidden="@(Open ? null : "true")" data-testid="@TestId" @onkeydown="OnKeyDown">

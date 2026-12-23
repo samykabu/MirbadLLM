@@ -444,14 +444,13 @@ public sealed class TakeoverBannerTests
     [Fact]
     public void TheLayoutHostsTheBannerOnEveryPageAndItWrapsAtPhoneWidth()
     {
-        // Option C's frame: the banner sits under the two bars and above <main>, so it pushes every page down, a
-        // rebuilt one and an old one alike.
+        // Option C's frame: the banner sits under the two bars and above <main>, so it pushes every page down.
         string layout = RepoFile("src/MirbadLLM.Web/Components/Layout/MainLayout.razor");
         int bars = layout.IndexOf("<SubNav ", StringComparison.Ordinal);
         int banner = layout.IndexOf("<TakeoverBanner @rendermode=\"InteractiveServer\" />", StringComparison.Ordinal);
         int main = layout.IndexOf("<main id=\"main\"", StringComparison.Ordinal);
-        int page = layout.IndexOf("<div class=\"page\">", StringComparison.Ordinal);
-        Assert.True(bars > 0 && banner > bars && banner < main && main < page, "the banner sits under the bars, above the page body");
+        int body = layout.IndexOf("@Body", StringComparison.Ordinal);
+        Assert.True(bars > 0 && banner > bars && banner < main && main < body, "the banner sits under the bars, above the page body");
 
         // The order of the system messages is the one the product had: recovery, takeover, API paused, What's new, tip.
         int[] order =

@@ -117,8 +117,8 @@ public sealed class TabsTests
         Assert.Equal("Managed, 11 services", Normalize(cut.Find("[data-testid=t-tab-m]").TextContent));
         Assert.Equal("Discovered, 4", Normalize(cut.Find("[data-testid=t-tab-d]").TextContent));
         Assert.Equal("11", cut.Find("[data-testid=t-tab-m-count]").TextContent);
-        Assert.Contains("visually-hidden", cut.Find("[data-testid=t-tab-m] .visually-hidden").ClassName, StringComparison.Ordinal);
-        Assert.Equal("Managed", cut.Find("[data-testid=t-tab-m] .tabs-tab-label").GetAttribute("data-text"));
+        // The separator and the noun are read, not shown.
+        Assert.Equal([",", "services"], cut.FindAll("[data-testid=t-tab-m] .c-sr").Select(s => s.TextContent.Trim()));
     }
 
     [Fact]
@@ -126,7 +126,7 @@ public sealed class TabsTests
     {
         using var ctx = MakeContext();
         var line = Render(ctx, ThreeTabs, "a");
-        Assert.Contains("tabs--line", line.Find("[data-testid=t]").ClassName, StringComparison.Ordinal);
+        Assert.Equal("c-tabs", line.Find("[data-testid=t-list]").ClassName);
 
         var segmented = ctx.Render<Tabs>(p => p
             .Add(x => x.Items, ThreeTabs)
@@ -134,7 +134,7 @@ public sealed class TabsTests
             .Add(x => x.AriaLabel, "Kind")
             .Add(x => x.TestId, "s")
             .Add(x => x.Variant, TabsVariant.Segmented));
-        Assert.Contains("tabs--segmented", segmented.Find("[data-testid=s]").ClassName, StringComparison.Ordinal);
+        Assert.Equal("c-seg", segmented.Find("[data-testid=s-list]").ClassName);
         Assert.Equal("tablist", segmented.Find("[data-testid=s-list]").GetAttribute("role"));
     }
 

@@ -304,13 +304,13 @@ public sealed class CPartsTests
     }
 
     [Fact]
-    public void StateBadge_FreeText_OnAPageThatIsNotRebuilt_UsesTheOldStateClasses()
+    public void StateBadge_FreeText_WithoutAScope_DrawsOptionCsStateWord()
     {
         using var ctx = NewContext();
         var cut = ctx.Render<StateBadge>(p => p.Add(x => x.Text, "Running").Add(x => x.Tone, Tone.Busy));
 
-        Assert.Equal("state state--starting", cut.Find("span").ClassName);
-        Assert.Equal("Running", cut.Find("span > span").TextContent);
+        Assert.Equal("c-st c-st--busy", cut.Find("span").ClassName);
+        Assert.Equal("Running", cut.Find("span").TextContent.Trim());
     }
 
     [Theory]
@@ -447,7 +447,7 @@ public sealed class CPartsTests
     }
 
     [Fact]
-    public void ConfirmDialog_OnAPageThatIsNotRebuilt_ShowsARefusalInTheOldDialog()
+    public void ConfirmDialog_WithoutAScope_ShowsARefusalInOptionCsDialog()
     {
         using var ctx = NewContext();
         var cut = ctx.Render<ConfirmDialog>(p => p.Add(x => x.Open, true).Add(x => x.Title, "Stop a?").Add(x => x.ConfirmLabel, "Stop")
@@ -457,9 +457,10 @@ public sealed class CPartsTests
 
         var refusal = cut.Find("[data-testid=confirm-dialog-refusal]");
         Assert.Equal("alert", refusal.GetAttribute("role"));
-        Assert.Contains("callout--failed", refusal.ClassList);
+        Assert.Contains("c-callout--bad", refusal.ClassList);
         Assert.Contains("node-a did not answer", refusal.TextContent, StringComparison.Ordinal);
-        Assert.NotNull(cut.Find("dialog.ss-dialog"));
+        Assert.NotNull(cut.Find("dialog.c-ui.c-dlg"));
+        Assert.Empty(cut.FindAll(".ss-dialog"));
     }
 
     [Fact]
@@ -816,11 +817,12 @@ public sealed class CPartsTests
     }
 
     [Fact]
-    public void Pager_OnAPageThatIsNotRebuilt_StaysHiddenWhileEverythingFits()
+    public void Pager_WithoutAScope_StatesTheRangeEvenWhenEverythingFits()
     {
         using var ctx = NewContext();
         var cut = ctx.Render<Pager>(p => p.Add(x => x.Total, 6).Add(x => x.QueryPrefix, ""));
-        Assert.Empty(cut.FindAll("nav"));
+        Assert.Equal("1–6 of 6", cut.Find("nav.c-pager [aria-live=polite]").TextContent);
+        Assert.Empty(cut.FindAll("nav button"));
     }
 
     [Fact]
@@ -914,12 +916,13 @@ public sealed class CPartsTests
     }
 
     [Fact]
-    public void Drawer_OnAPageThatIsNotRebuilt_KeepsTheSidePanel()
+    public void Drawer_WithoutAScope_IsOptionCsDrawerOverAScrim()
     {
         using var ctx = NewContext();
         var cut = ctx.Render<Drawer>(p => p.Add(x => x.Open, true).Add(x => x.TitleId, "t").AddChildContent("<p>x</p>"));
-        Assert.NotNull(cut.Find("aside.side-panel.side-panel--open"));
-        Assert.Empty(cut.FindAll(".c-drawer, .c-scrim"));
+        Assert.NotNull(cut.Find("aside.c-ui.c-drawer.c-open"));
+        Assert.NotNull(cut.Find(".c-scrim.c-open"));
+        Assert.Empty(cut.FindAll(".side-panel"));
     }
 
     [Fact]

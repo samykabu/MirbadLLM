@@ -1,7 +1,6 @@
 @namespace MirbadLLM.Web.Components.Ui
 @* An empty state that teaches: what this place is for and the next useful action.
-   Inside a rebuilt page (CPage) it is option C's "c-empty" and stands in place of the region it belongs to (KIT
-   rule 10): an icon, the title, one paragraph, and the next step in Actions. NoMatch: the list has items but the
+   It stands in place of the region it belongs to (KIT rule 10): an icon, the title, one paragraph, and the next step in Actions. NoMatch: the list has items but the
    filters hide them all; the actions then clear the filters. The UI check fails an empty state with no next step. *@
 <div class="c-empty" data-testid="@TestId" data-empty="@(NoMatch ? "no-match" : "empty")">
     <Icon Name="@(Icon ?? (NoMatch ? "search" : "layers"))" />
