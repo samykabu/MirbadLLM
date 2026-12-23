@@ -86,20 +86,120 @@ public sealed class AgentUpdateSettleTests : IDisposable
         }
 
         _nodes.Records["demo-dark"] = new NodeRecord { Id = "demo-dark", Uid = "uid-bad", Address = "https://127.0.0.1:9453", Approved = true };
+        _clock.Advance(TimeSpan.FromMinutes(30)); // the master was down for half an hour; demo-dark was last seen before that
         using var store = Store(); // the restarted master reads operations.json again
         var runner = Runner(store);
         _agent.Answer = Status(OperationState.Failed, "The update helper reported exit code 1: nothing was installed.");
         _agent.UnreachableNodes.Add("demo-dark");
-        _clock.Advance(TimeSpan.FromMinutes(30)); // the master was down for half an hour; demo-dark was last seen before that
 
         await runner.SettleAgentUpdatesAsync(id => id == "demo-dark" ? Reference().CreatedAt : _clock.GetUtcNow(), Ct);
 
         var reported = (await store.GetAsync("op-update", Ct))!;
         Assert.Equal(AgentOperationOutcome.Failed, reported.Outcome);
         Assert.Equal("The update helper reported exit code 1: nothing was installed.", reported.Error);
+
+        // Its last contact on disk is stale (the master was down): the silence counts from this master's start, not from then.
+        Assert.Equal(AgentOperationReferenceStatus.Open, (await store.GetAsync("op-quiet", Ct))!.Status);
+        _clock.Advance(AgentOperationRunner.AgentUpdateQuietDeadline - TimeSpan.FromSeconds(1));
+        await runner.SettleAgentUpdatesAsync(id => id == "demo-dark" ? Reference().CreatedAt : _clock.GetUtcNow(), Ct);
+        Assert.Equal(AgentOperationReferenceStatus.Open, (await store.GetAsync("op-quiet", Ct))!.Status);
+
+        _clock.Advance(TimeSpan.FromSeconds(2));
+        await runner.SettleAgentUpdatesAsync(id => id == "demo-dark" ? Reference().CreatedAt : _clock.GetUtcNow(), Ct);
         var quiet = (await store.GetAsync("op-quiet", Ct))!;
         Assert.Equal(AgentOperationOutcome.Failed, quiet.Outcome);
         Assert.StartsWith("The agent of demo-dark has not answered for more than 10 minutes", quiet.Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AQuietEnd_IsReplacedByTheAgentsLaterTerminalStatus_ButAFailureTheAgentReportedStays()
+    {
+        using var store = Store();
+        var runner = Runner(store);
+        await store.AddAsync(Reference(), Ct);
+        _agent.Unreachable = true;
+        DateTimeOffset lastContact = _clock.GetUtcNow();
+        _clock.Advance(AgentOperationRunner.AgentUpdateQuietDeadline + TimeSpan.FromSeconds(1));
+        await runner.SettleAgentUpdatesAsync(_ => lastContact, Ct);
+        Assert.Equal(AgentOperationOutcome.Failed, (await store.GetAsync("op-update", Ct))!.Outcome); // the page shows Failed after 10 min
+
+        // The installer waited longer; the node comes back and its agent says the update succeeded.
+        _agent.Unreachable = false;
+        _agent.Answer = Status(OperationState.Succeeded, null);
+        _clock.Advance(TimeSpan.FromMinutes(2));
+        lastContact = _clock.GetUtcNow();
+        await runner.SettleAgentUpdatesAsync(_ => lastContact, Ct);
+        var replaced = (await store.GetAsync("op-update", Ct))!;
+        Assert.Equal(AgentOperationOutcome.Succeeded, replaced.Outcome);
+        Assert.Null(replaced.Error);
+
+        // A failure the agent reported is final: a later status (event or settle) does not replace it.
+        await store.AddAsync(Reference("op-reported"), Ct);
+        _agent.Answer = Status(OperationState.Failed, "The update helper reported exit code 1: nothing was installed.") with { Id = "op-reported" };
+        await runner.SettleAgentUpdatesAsync(_ => lastContact, Ct);
+        Assert.Equal(AgentOperationOutcome.Failed, (await store.GetAsync("op-reported", Ct))!.Outcome);
+        _agent.Answer = Status(OperationState.Succeeded, null) with { Id = "op-reported" };
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        lastContact = _clock.GetUtcNow();
+        await runner.SettleAgentUpdatesAsync(_ => lastContact, Ct);
+        Assert.False(await runner.CloseFromStatusAsync(_agent.Answer, Ct));
+        Assert.Equal(AgentOperationOutcome.Failed, (await store.GetAsync("op-reported", Ct))!.Outcome);
+    }
+
+    [Fact]
+    public async Task AQuietEnd_IsAlsoReplacedByTheAgentsEvent()
+    {
+        using var store = Store();
+        var runner = Runner(store);
+        await store.AddAsync(Reference(), Ct);
+        _agent.Unreachable = true;
+        _clock.Advance(AgentOperationRunner.AgentUpdateQuietDeadline + TimeSpan.FromSeconds(1));
+        await runner.SettleAgentUpdatesAsync(_ => null, Ct);
+        Assert.Equal(AgentOperationOutcome.Failed, (await store.GetAsync("op-update", Ct))!.Outcome);
+
+        Assert.True(await runner.CloseFromStatusAsync(Status(OperationState.Succeeded, null), Ct));
+        Assert.Equal(AgentOperationOutcome.Succeeded, (await store.GetAsync("op-update", Ct))!.Outcome);
+    }
+
+    [Fact]
+    public async Task OneBadRecord_DoesNotStopThePass()
+    {
+        using var store = Store();
+        var runner = Runner(store);
+        await store.AddAsync(Reference("op-broken"), Ct); // older: settled first
+        await store.AddAsync(Reference(), Ct);
+        _agent.Broken.Add("op-broken");
+        _agent.Answer = Status(OperationState.Failed, "The update helper reported exit code 1: nothing was installed.");
+
+        await runner.SettleAgentUpdatesAsync(_ => _clock.GetUtcNow(), Ct);
+
+        Assert.Equal(AgentOperationReferenceStatus.Open, (await store.GetAsync("op-broken", Ct))!.Status);
+        Assert.Equal(AgentOperationOutcome.Failed, (await store.GetAsync("op-update", Ct))!.Outcome);
+    }
+
+    [Fact]
+    public async Task TheAuditLine_KeepsTheErrorCode_BesideTheAgentsSentence()
+    {
+        using var inner = Store();
+        using var log = new MirbadLLM.Orchestration.Audit.JsonlAuditLog(Path.Combine(_root, "audit"), _clock);
+        var store = new MirbadLLM.Orchestration.Audit.AuditingOperationReferenceStore(inner, log, _clock);
+        var runner = Runner(store);
+        await store.AddAsync(Reference(), Ct);
+        await store.AddAsync(Reference("op-quiet", "demo-dark"), Ct);
+        _nodes.Records["demo-dark"] = new NodeRecord { Id = "demo-dark", Uid = "uid-bad", Address = "https://127.0.0.1:9453", Approved = true };
+        _agent.UnreachableNodes.Add("demo-dark");
+        _agent.Answer = Status(OperationState.Failed, "The update helper reported exit code 1: nothing was installed.");
+        _clock.Advance(AgentOperationRunner.AgentUpdateQuietDeadline + TimeSpan.FromSeconds(1));
+
+        await runner.SettleAgentUpdatesAsync(_ => null, Ct);
+
+        var lines = await log.ReadAsync(new AuditQuery(), Ct);
+        AuditRecord reported = Assert.Single(lines, l => l.OperationId == "op-update");
+        Assert.Equal(ErrorCodes.InternalError, reported.ErrorCode);
+        Assert.Equal("The update helper reported exit code 1: nothing was installed.", reported.Detail);
+        AuditRecord quiet = Assert.Single(lines, l => l.OperationId == "op-quiet");
+        Assert.Equal(ErrorCodes.NodeUnreachable, quiet.ErrorCode);
+        Assert.StartsWith("The agent of demo-dark has not answered", quiet.Detail, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -176,10 +276,17 @@ public sealed class AgentUpdateSettleTests : IDisposable
 
         internal HashSet<string> UnreachableNodes { get; } = [];
 
+        internal HashSet<string> Broken { get; } = [];
+
         protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
         {
             if (targetMethod?.Name != nameof(IAgentClient.GetOperationAsync)) throw new NotSupportedException(targetMethod?.Name);
             string id = (string)args![0]!;
+            if (Broken.Contains(id))
+            {
+                return Task.FromException<OperationStatus?>(new InvalidOperationException("A record the master cannot read."));
+            }
+
             if (Unreachable || (id == "op-quiet" && UnreachableNodes.Count > 0))
             {
                 string port = id == "op-quiet" ? "9453" : "9452";

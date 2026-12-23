@@ -41,6 +41,9 @@ public sealed class AgentOperationRunner
     private readonly ILogger _logger;
     private readonly HuggingFaceOptions? _hub;
 
+    // A node's silence counts from no earlier than this: a last contact read back from disk after a restart is stale.
+    private readonly DateTimeOffset _startedAt;
+
     public AgentOperationRunner(
         IAgentClientFactory clients,
         IAgentOperationReferenceStore store,
@@ -57,6 +60,7 @@ public sealed class AgentOperationRunner
         _store = store;
         _nodes = nodes;
         _time = timeProvider;
+        _startedAt = timeProvider.GetUtcNow();
         _hub = hub;
         _logger = (ILogger?)logger ?? NullLogger.Instance;
     }
@@ -216,12 +220,12 @@ public sealed class AgentOperationRunner
         }
 
         AgentOperationReference? reference = await _store.GetAsync(status.Id, ct).ConfigureAwait(false);
-        if (reference is not { Status: AgentOperationReferenceStatus.Open })
+        if (reference is null || (reference.Status != AgentOperationReferenceStatus.Open && !reference.EndedByMasterTimeout()))
         {
             return false;
         }
 
-        await CloseAsync(reference, ToOutcome(status.State), ErrorOf(reference, status)).ConfigureAwait(false);
+        await CloseAsync(reference, ToOutcome(status.State), status).ConfigureAwait(false);
         return true;
     }
 
@@ -278,7 +282,7 @@ public sealed class AgentOperationRunner
         if (status.State.IsTerminal())
         {
             return new AgentOperationObservation(
-                await CloseAsync(reference, ToOutcome(status.State), ErrorOf(reference, status)).ConfigureAwait(false), status, null);
+                await CloseAsync(reference, ToOutcome(status.State), status).ConfigureAwait(false), status, null);
         }
 
         return new AgentOperationObservation(reference, status, null);
@@ -310,42 +314,67 @@ public sealed class AgentOperationRunner
     /// Settles the open agent updates (owner's answer 1 on phase 6). An agent that fails an update without restarting sends
     /// no event for it, so each open update is asked for (<see cref="ObserveAsync"/>) and closed when the agent says how it
     /// ended, with the agent's sentence. One whose node has not answered for <see cref="AgentUpdateQuietDeadline"/> since the
-    /// update was sent (or since its last contact, if later) ends as Failed with the cause. An update the agent still runs is
-    /// left to the agent, which ends it itself (docs/multinode/agent-updates.md U7). A success closes as before.
+    /// update was sent (or since its last contact or this master's start, if later) ends as Failed with the cause; when the
+    /// node is heard from again, the agent's own terminal status replaces that end. An update the agent still runs is left to
+    /// the agent, which ends it itself (docs/multinode/agent-updates.md U7). A success closes as before. A record that fails
+    /// is logged and the pass goes on.
     /// </summary>
     /// <param name="lastContact">When the master last heard from a node; null when unknown.</param>
     public async Task SettleAgentUpdatesAsync(Func<string, DateTimeOffset?> lastContact, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(lastContact);
-        foreach (AgentOperationReference reference in await _store.ListOpenAsync(ct).ConfigureAwait(false))
+        foreach (AgentOperationReference reference in await _store.ListAsync(ct).ConfigureAwait(false))
         {
             if (reference.Action != OperationKinds.AgentUpdate)
             {
                 continue;
             }
 
-            AgentOperationObservation observed = await ObserveAsync(reference, ct).ConfigureAwait(false);
-            if (observed.Reference.Status != AgentOperationReferenceStatus.Open || observed.Failure is not { } failure)
+            try
             {
-                continue;
+                DateTimeOffset? seen = lastContact(reference.NodeId);
+                if (reference.Status == AgentOperationReferenceStatus.Open)
+                {
+                    await SettleOpenAgentUpdateAsync(reference, seen, ct).ConfigureAwait(false);
+                }
+                else if (reference.EndedByMasterTimeout() && seen > reference.ClosedAt
+                    && await _clients.GetClient(reference.NodeId).GetOperationAsync(reference.OperationId, ct).ConfigureAwait(false) is { } status)
+                {
+                    await CloseFromStatusAsync(status, ct).ConfigureAwait(false);
+                }
             }
-
-            DateTimeOffset since = lastContact(reference.NodeId) is { } seen && seen > reference.CreatedAt ? seen : reference.CreatedAt;
-            if (_time.GetUtcNow() - since < AgentUpdateQuietDeadline)
+            catch (Exception ex) when (!ct.IsCancellationRequested)
             {
-                continue;
+                AgentClientLog.SettleFailed(_logger, ex, reference.OperationId, reference.NodeId);
             }
-
-            string minutes = AgentUpdateQuietDeadline.TotalMinutes.ToString("0", System.Globalization.CultureInfo.InvariantCulture);
-            await CloseAsync(reference, AgentOperationOutcome.Failed,
-                $"The agent of {reference.NodeId} has not answered for more than {minutes} minutes since the update was sent, so the master ended it. {FailureText.Of(failure)}")
-                .ConfigureAwait(false);
         }
     }
 
-    /// <summary>An agent update keeps the agent's sentence (the node page prints it); other kinds keep the error code.</summary>
-    private static string? ErrorOf(AgentOperationReference reference, OperationStatus status) =>
-        reference.Action == OperationKinds.AgentUpdate ? status.Error?.Message ?? status.Error?.Code : status.Error?.Code;
+    private async Task SettleOpenAgentUpdateAsync(AgentOperationReference reference, DateTimeOffset? seen, CancellationToken ct)
+    {
+        AgentOperationObservation observed = await ObserveAsync(reference, ct).ConfigureAwait(false);
+        if (observed.Reference.Status != AgentOperationReferenceStatus.Open || observed.Failure is not { } failure)
+        {
+            return;
+        }
+
+        DateTimeOffset since = new[] { reference.CreatedAt, seen ?? reference.CreatedAt, _startedAt }.Max();
+        if (_time.GetUtcNow() - since < AgentUpdateQuietDeadline)
+        {
+            return;
+        }
+
+        string minutes = AgentUpdateQuietDeadline.TotalMinutes.ToString("0", System.Globalization.CultureInfo.InvariantCulture);
+        await CloseAsync(reference, AgentOperationOutcome.Failed,
+            $"The agent of {reference.NodeId} has not answered for more than {minutes} minutes since the update was sent, so the master ended it. {FailureText.Of(failure)}",
+            ErrorCodes.NodeUnreachable).ConfigureAwait(false);
+    }
+
+    /// <summary>Closes from an agent status: an agent update keeps the agent's sentence (the node page prints it) and its code; other kinds keep the code.</summary>
+    private Task<AgentOperationReference> CloseAsync(AgentOperationReference reference, AgentOperationOutcome outcome, OperationStatus status) =>
+        reference.Action == OperationKinds.AgentUpdate
+            ? CloseAsync(reference, outcome, status.Error?.Message ?? status.Error?.Code, status.Error?.Code)
+            : CloseAsync(reference, outcome, status.Error?.Code);
 
     /// <summary>The reference outcome of a terminal agent state.</summary>
     public static AgentOperationOutcome ToOutcome(OperationState state) => state switch
@@ -357,10 +386,10 @@ public sealed class AgentOperationRunner
         _ => throw new ArgumentOutOfRangeException(nameof(state), state, "Not a terminal state."),
     };
 
-    private async Task<AgentOperationReference> CloseAsync(AgentOperationReference reference, AgentOperationOutcome outcome, string? error)
+    private async Task<AgentOperationReference> CloseAsync(AgentOperationReference reference, AgentOperationOutcome outcome, string? error, string? errorCode = null)
     {
         // Closing is bookkeeping after the agent acted: not cancelled with the caller's token.
-        AgentOperationReference closed = await _store.CloseAsync(reference.OperationId, outcome, error, CancellationToken.None).ConfigureAwait(false) ?? reference;
+        AgentOperationReference closed = await _store.CloseAsync(reference.OperationId, outcome, error, errorCode, CancellationToken.None).ConfigureAwait(false) ?? reference;
         AgentClientLog.ReferenceClosed(_logger, reference.OperationId, reference.NodeId, outcome);
         return closed;
     }
