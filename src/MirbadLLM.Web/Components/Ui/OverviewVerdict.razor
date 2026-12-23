@@ -50,7 +50,7 @@
                 <p class="c-ovv-counts" data-testid="@($"{TestId}-counts")">
                     @if (ScopeName is not null)
                     {
-                        <span class="c-tag">whole fleet</span>
+                        <span class="c-tag">whole fleet</span>@(" ")
                     }
                     @if (Fleet.ModelStatesKnown)
                     {
@@ -135,7 +135,7 @@
     protected override void OnParametersSet() => _stopping.RemoveWhere(id => !Windows.Any(w => w.JobId == id));
 
     private RenderFragment Heading(VerdictLevel level) =>
-        @<b class="c-ovv-h" data-testid="@($"{TestId}-heading")">@VerdictWords.Heading(level, Fleet)</b>;
+        @<text><b class="c-ovv-h" data-testid="@($"{TestId}-heading")">@VerdictWords.Heading(level, Fleet)</b>@(" ")</text>;
 
     private static string Slug(VerdictLevel level) => level switch
     {

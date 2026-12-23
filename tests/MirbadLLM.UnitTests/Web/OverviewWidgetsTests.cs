@@ -248,7 +248,7 @@ public sealed class OverviewWidgetsTests
         Assert.Equal("9.6|M|today", Tile("tokens-today"));
         Assert.Equal("1.5|%|of 133,823", Tile("failed"));
         Assert.Equal("2|days|since a crash", Tile("crash-free"));
-        Assert.Contains("the failed share of the requests routed since the master started", cut.Find(".c-figs").GetAttribute("aria-label"), StringComparison.Ordinal);
+        Assert.Contains("the failed share of the requests routed since the master started", cut.Find(".c-ovt-figs").GetAttribute("aria-label"), StringComparison.Ordinal);
 
         // A host that does not count, and a router that has routed nothing: a dash with the reason, never a zero.
         var none = ctx.Render<FleetStatsPanel>(p => p.Add(x => x.Now, now));
@@ -304,6 +304,26 @@ public sealed class OverviewWidgetsTests
         Assert.Empty(cut.FindAll("[data-testid=slo-other-bar] i")); // not measured: an empty bar, not a full or a zero one
         Assert.Equal("Latency: 2.4 s, below target", cut.Find("[data-testid=slo-latency-bar]").GetAttribute("aria-label"));
         Assert.Equal("What the bars count.", cut.Find("[data-testid=slo-help-panel]").TextContent);
+    }
+
+    [Fact]
+    public void ServiceLevel_HasThreeRows_InTheOverviewsWords_AndSaysWhyLatencyHasNoValue()
+    {
+        using var ctx = Context();
+        var bars = ServiceLevelPanel.BarsFor(ready: 4, shouldRun: 6, errorBudgetLeft: 1.0, errorBudgetPercent: 2, ttftP95Seconds: null, ttftTargetMs: 1000);
+
+        var cut = ctx.Render<ServiceLevelPanel>(p => p.Add(x => x.Bars, bars).Add(x => x.Help, ServiceLevelPanel.HelpFor(2, 1000)));
+
+        string Text(string id) => cut.Find($"[data-testid={id}]").TextContent.Trim();
+        string Row(string key) => $"{Text($"slo-{key}")} | {Text($"slo-{key}-value")} | {Text($"slo-{key}-word")}";
+        Assert.Equal("Availability · Ready of not Stopped | 4 / 6 | watch", Row("availability"));
+        Assert.Equal("Error budget · target under 2 % failed | 100 % left | on target", Row("errors"));
+        Assert.Equal("Latency · target First token p95 under 1 s | — | no latency samples", Row("latency"));
+        Assert.Equal("Latency: —, no latency samples", cut.Find("[data-testid=slo-latency-bar]").GetAttribute("aria-label"));
+        // "TTFT" no longer appears on the card (common change 19); the card is never stretched to a neighbour (26).
+        Assert.DoesNotContain("TTFT", cut.Markup, StringComparison.Ordinal);
+        Assert.Contains("c-ov-fix", cut.Find("[data-testid=service-level]").ClassList);
+        Assert.Equal("750 ms", ServiceLevelPanel.TargetText(750));
     }
 
     // ---------- the model readout ----------

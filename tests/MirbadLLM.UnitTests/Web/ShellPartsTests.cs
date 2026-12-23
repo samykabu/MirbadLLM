@@ -147,9 +147,19 @@ public sealed partial class ShellPartsTests
         var nav = sub.Find("nav.c-subnav");
         Assert.Contains("c-ui", nav.ClassList);
         Assert.Equal($"{place.Goal.Label} pages", nav.GetAttribute("aria-label"));
-        Assert.Equal(place.Goal.Items.Select(i => i.Label), nav.QuerySelectorAll("a").Select(a => a.TextContent.Trim()));
-        Assert.Equal(place.Goal.Items.Select(i => i.Href), nav.QuerySelectorAll("a").Select(a => a.GetAttribute("href")));
+        Assert.Equal(place.Goal.Items.Select(i => i.Label), nav.QuerySelectorAll(":scope > a").Select(a => a.TextContent.Trim()));
+        Assert.Equal(place.Goal.Items.Select(i => i.Href), nav.QuerySelectorAll(":scope > a").Select(a => a.GetAttribute("href")));
         Assert.Equal([place.Item!.Label], nav.QuerySelectorAll("a[aria-current=page]").Select(a => a.TextContent.Trim()));
+
+        // The Overview's right end holds its controls (phase 9 common change 6); every other page's says where you are.
+        if (place.Goal == NavMap.Overview)
+        {
+            Assert.Null(nav.QuerySelector(".c-here"));
+            Assert.NotNull(nav.QuerySelector("[data-testid=subnav-controls]"));
+            return;
+        }
+
+        Assert.Null(nav.QuerySelector("[data-testid=subnav-controls]"));
 
         // The right end says where you are; an object's page ends with the object (its id when the fleet does not know it).
         var here = nav.QuerySelector(".c-here")!;
@@ -169,7 +179,6 @@ public sealed partial class ShellPartsTests
     }
 
     [Theory]
-    [InlineData("", "Fleet now", "Overview / Fleet now")]
     [InlineData("models", "Models", "Serve / Models")]
     [InlineData("models/coder/logs", "Models", "Serve / Models / example-coder-30b")]
     [InlineData("models/unknown-model/tune", "Models", "Serve / Models / unknown-model")]
