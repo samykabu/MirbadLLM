@@ -1,0 +1,166 @@
+@namespace MirbadLLM.Web.Components.Ui
+@inject NavigationManager Nav
+@* The Overview's verdict row (phase 9 common changes 2 to 5 and 8, r4 fix 1). Three levels: red "Serving interrupted"
+   while a maintenance window is open (its notice is the first line, with its buttons, and the banner is not drawn on
+   the Overview), amber "N need you" while the attention list holds anything, green "All N models Ready". The second
+   line is the count sentence and the node sentence (VerdictWords); green has the short form "2 nodes online · Nothing
+   needs you". Under a node scope a first line says "Showing demo-dgx" with All nodes, and the verdict stays the
+   fleet's. Counts are FleetStatus's; the maintenance windows and the paused and start-blocked models come from the
+   same snapshot. Writes c-ui on its own root, so it looks the same in any page. *@
+@{
+    var level = Level;
+    var (paused, blocked) = VerdictWords.StoppedHeld(Snapshot);
+    var windows = Windows;
+    var models = Snapshot?.Models ?? [];
+}
+<section class="@($"c-ui c-ovv c-ovv--{Slug(level)}")" role="status" aria-label="Fleet verdict" data-testid="@TestId" data-level="@Slug(level)">
+    @if (ScopeName is { } scope)
+    {
+        <div class="c-ovv-scope" data-testid="@($"{TestId}-scope")">
+            <Icon Name="nodes" />
+            <span>@VerdictWords.Showing(scope)</span>
+            <a class="c-btn c-btn--sm c-btn--ghost" href="@AllNodesHref" data-testid="@($"{TestId}-all-nodes")">All nodes</a>
+        </div>
+    }
+    <div class="c-ovv-main">
+        <Icon Name="@IconOf(level)" />
+        <div class="c-ovv-text">
+            @if (level == VerdictLevel.Interrupted)
+            {
+                @for (int i = 0; i < windows.Count; i++)
+                {
+                    var window = windows[i];
+                    <div class="c-ovv-line" data-testid="@($"{TestId}-notice")" data-kind="@MaintenanceNotice.KindOf(window)" @key="window.JobId">
+                        <MaintenanceNotice Window="window" Exempt="MaintenanceNotice.ExemptOf(window, models)" Stopping="_stopping.Contains(window.JobId)"
+                                           OnStop="Ask" WhyId="@($"{TestId}-stopping-{i}")" Lead="@(i == 0 ? Heading(level) : null)" />
+                    </div>
+                }
+            }
+            else
+            {
+                <div class="c-ovv-line">
+                    <span>@Heading(level)@if (level == VerdictLevel.Calm)
+                        {
+                            <span data-testid="@($"{TestId}-calm")">@CalmLine</span>
+                        }</span>
+                </div>
+            }
+            @if (level != VerdictLevel.Calm)
+            {
+                <p class="c-ovv-counts" data-testid="@($"{TestId}-counts")">
+                    @if (ScopeName is not null)
+                    {
+                        <span class="c-tag">whole fleet</span>
+                    }
+                    @if (Fleet.ModelStatesKnown)
+                    {
+                        var parts = VerdictWords.CountParts(Fleet.Models, paused, blocked);
+                        @for (int p = 0; p < parts.Count; p++)
+                        {
+                            var part = parts[p];
+                            @if (p > 0)
+                            {
+                                @(" · ")
+                            }
+                            @if (part.Key == "ready")
+                            {
+                                <b>@part.Text</b>
+                            }
+                            else if (part.Key == "failed")
+                            {
+                                <a class="c-bad-t" href="@FailedHref" data-testid="@($"{TestId}-failed")">@part.Text</a>
+                            }
+                            else
+                            {
+                                @part.Text
+                            }
+                        }
+                        @(" · ")
+                    }
+                    <span class="c-ovv-nodes" data-testid="@($"{TestId}-nodes")">@VerdictWords.NodeLine(Fleet)</span>
+                </p>
+            }
+        </div>
+    </div>
+</section>
+<MaintenanceStopDialog Window="_ask" @bind-Open="_askOpen" OnStopped="@(id => _stopping.Add(id))" />
+
+@code {
+    /// <summary>The fleet's counts, attention list and node rows (<see cref="FleetStatus.ReadAsync"/> or <see cref="FleetStatus.Build"/>). Never scoped.</summary>
+    [Parameter, EditorRequired]
+    public FleetStatus Fleet { get; set; } = FleetStatus.Empty;
+
+    /// <summary>The reading the fleet was built from: its models, their states and the open maintenance windows.</summary>
+    [Parameter]
+    public LiveSnapshot? Snapshot { get; set; }
+
+    /// <summary>The scoped node's name; null for the whole fleet. Adds "Showing …" with All nodes, which drops <c>?node=</c>.</summary>
+    [Parameter]
+    public string? ScopeName { get; set; }
+
+    [Parameter]
+    public string TestId { get; set; } = "overview-verdict";
+
+    /// <summary>Job ids whose Stop went through, until their window closes.</summary>
+    private readonly HashSet<string> _stopping = new(StringComparer.Ordinal);
+    private MaintenanceState? _ask;
+    private bool _askOpen;
+
+    private IReadOnlyList<MaintenanceState> Windows => Snapshot?.Windows ?? [];
+
+    /// <summary>The level, for a caller that waits on green (the tip, common change 9): <see cref="VerdictWords.Level"/>.</summary>
+    public VerdictLevel Level => VerdictWords.Level(Fleet, Windows);
+
+    private string CalmLine => string.Join(" · ", new[]
+    {
+        Fleet.Models.Starting > 0 ? $"{Fleet.Models.Starting} starting" : null,
+        Fleet.Models.Stopping > 0 ? $"{Fleet.Models.Stopping} stopping" : null,
+        Fleet.Models.Stopped > 0 ? $"{Fleet.Models.Stopped} stopped" : null,
+        Fleet.NodesKnown && Fleet.Nodes.Count + Fleet.PendingNodes.Count > 0 ? VerdictWords.NodeLine(Fleet) : null,
+        "Nothing needs you",
+    }.Where(p => p is not null));
+
+    /// <summary>"1 failed" opens the failed model, or the Models list when several failed.</summary>
+    private string FailedHref
+    {
+        get
+        {
+            var failed = Fleet.AttentionOf(AttentionKind.Model).Where(a => a.Reason == "Failed").ToList();
+            return failed.Count == 1 ? failed[0].Href : "models";
+        }
+    }
+
+    private string AllNodesHref => Nav.ToBaseRelativePath(Nav.GetUriWithQueryParameter(NodeSelector.DefaultQueryKey, (string?)null)) is { Length: > 0 } relative ? relative : "./";
+
+    protected override void OnParametersSet() => _stopping.RemoveWhere(id => !Windows.Any(w => w.JobId == id));
+
+    private RenderFragment Heading(VerdictLevel level) =>
+        @<b class="c-ovv-h" data-testid="@($"{TestId}-heading")">@VerdictWords.Heading(level, Fleet)</b>;
+
+    private static string Slug(VerdictLevel level) => level switch
+    {
+        VerdictLevel.Interrupted => "bad",
+        VerdictLevel.NeedsYou => "warn",
+        VerdictLevel.Calm => "ok",
+        _ => "idle",
+    };
+
+    private static string IconOf(VerdictLevel level) => level switch
+    {
+        VerdictLevel.Interrupted => "state-failed",
+        VerdictLevel.NeedsYou => "warning",
+        VerdictLevel.Calm => "state-ready",
+        _ => "info",
+    };
+
+    private void Ask(MaintenanceState window)
+    {
+        if (_stopping.Contains(window.JobId))
+        {
+            return;
+        }
+
+        _ask = window;
+        _askOpen = true;
+    }
+}

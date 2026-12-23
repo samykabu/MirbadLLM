@@ -1,11 +1,14 @@
 @namespace MirbadLLM.Web.Components.Widgets
 @using System.Globalization
+@using MirbadLLM.Orchestration
 @using MirbadLLM.Web.Components.Ui
-@* The Overview's service levels for the page's scope: availability (Ready of the models that should run, which
-   leaves Stopped ones out), the error budget and the latency budget. Each is a bar with its value and a word for
-   where it stands, never colour alone. The streaks that used to be chips are figures that already exist: the
-   zero-error streak is this card's note, crash-free is in Fleet totals, Ready is the first tile. *@
-<Card Span="0" Title="Service level" Note="@Note" TestId="service-level" data-tour="overview-service-level">
+@* The Overview's service levels for the page's scope (phase 9 common changes 19 and 26): three rows, availability
+   (Ready of the models that should run, which leaves Stopped ones out), the error budget and the latency budget, each
+   with its target, value, bar and a word for where it stands, never colour alone. A level with no value names why
+   ("no latency samples"). The card is as tall as its three rows and never stretched to a neighbour (c-ov-fix). The
+   streaks that used to be chips are figures that already exist: the zero-error streak is this card's note, crash-free
+   is in Fleet totals. BarsFor and HelpFor give the page the rows and the help in these words. *@
+<Card Span="0" Title="Service level" Note="@Note" Class="c-ov-fix" TestId="service-level" data-tour="overview-service-level">
     <Actions>
         <HelpTip Topic="Service level" Right="true" TestId="slo-help">@Help</HelpTip>
     </Actions>
@@ -13,7 +16,7 @@
         <div class="c-bars c-ov-slo">
             @foreach (var bar in Bars)
             {
-                var word = Word(bar.Score);
+                var word = Word(bar.Score, bar.NoValue);
                 <span class="c-ov-l" data-testid="@($"slo-{bar.Key}")">@bar.Label<small class="c-muted"> · @bar.Note</small></span>
                 <span class="c-meter" role="img" aria-label="@($"{bar.Label}: {bar.Value}, {word.Text}")" data-testid="@($"slo-{bar.Key}-bar")">
                     @if (bar.Score is double score)
@@ -30,7 +33,41 @@
 
 @code {
     /// <summary>One service level: its 0–1 score (null when not measured) and how it reads.</summary>
-    public sealed record Bar(string Key, string Label, string Note, string Value, double? Score);
+    /// <param name="NoValue">The status word while <paramref name="Score"/> is null; "not measured" when not given.</param>
+    public sealed record Bar(string Key, string Label, string Note, string Value, double? Score, string? NoValue = null);
+
+    /// <summary>
+    /// The three rows in the Overview's words: Availability "Ready of not Stopped", Error budget "target under 2 %
+    /// failed", Latency "target First token p95 under 1 s" ("no latency samples" while nothing finished).
+    /// </summary>
+    /// <param name="ready">Ready models in the scope.</param>
+    /// <param name="shouldRun">Models in the scope that are not Stopped.</param>
+    /// <param name="errorBudgetLeft">The share of the error budget left, 0–1 (<see cref="ServiceLevels.ErrorBudgetLeft"/>); null without traffic.</param>
+    /// <param name="errorBudgetPercent">The allowed failed share, in percent.</param>
+    /// <param name="ttftP95Seconds">The slowest Ready model's first-token p95; null without samples.</param>
+    /// <param name="ttftTargetMs">The first-token target.</param>
+    public static IReadOnlyList<Bar> BarsFor(int ready, int shouldRun, double? errorBudgetLeft, double errorBudgetPercent, double? ttftP95Seconds, double ttftTargetMs) =>
+    [
+        new("availability", "Availability", "Ready of not Stopped",
+            shouldRun > 0 ? $"{ready} / {shouldRun}" : UiFormat.Missing, ServiceLevels.AvailabilityScore(ready, shouldRun)),
+        new("errors", "Error budget", $"target under {UiFormat.Number(errorBudgetPercent)} % failed",
+            errorBudgetLeft is double left ? $"{UiFormat.Whole(left * 100)} % left" : UiFormat.Missing, errorBudgetLeft),
+        new("latency", "Latency", $"target First token p95 under {TargetText(ttftTargetMs)}",
+            UiFormat.LatencyText(ttftP95Seconds), ServiceLevels.LatencyScore(ttftP95Seconds, ttftTargetMs), "no latency samples"),
+    ];
+
+    /// <summary>What the three rows count, behind the (i) button.</summary>
+    public static string HelpFor(double errorBudgetPercent, double ttftTargetMs) =>
+        "Availability counts the Ready models of the models that should run: Ready, Starting and Failed ones; a Stopped model is left out. " +
+        $"The error budget is the share of the allowed {UiFormat.Number(errorBudgetPercent)} % of failed requests that is left, from the router's count since the master started. " +
+        "A request fails when the model's server answers with an error or cannot be reached, or when the client disconnects before the answer ends. " +
+        $"Latency compares the slowest Ready model's first token p95 with the {TargetText(ttftTargetMs)} target. " +
+        "A level reads on target from 80 %, watch from 50 % to below 80 %, and below target under 50 %.";
+
+    /// <summary>The first-token target as people say it: "1 s", "750 ms".</summary>
+    public static string TargetText(double targetMs) => targetMs >= 1000 && targetMs % 1000 == 0
+        ? $"{UiFormat.Whole(targetMs / 1000)} s"
+        : $"{UiFormat.Whole(targetMs)} ms";
 
     [Parameter, EditorRequired]
     public IReadOnlyList<Bar> Bars { get; set; } = [];
@@ -45,9 +82,9 @@
 
     private sealed record Standing(string Text, Tone Tone, string Icon, string? Fill);
 
-    private static Standing Word(double? score) => score switch
+    private static Standing Word(double? score, string? noValue) => score switch
     {
-        null => new("not measured", Tone.Idle, "info", null),
+        null => new(noValue ?? "not measured", Tone.Idle, "info", null),
         >= 0.8 => new("on target", Tone.Ready, "state-ready", "c-ok"),
         >= 0.5 => new("watch", Tone.Busy, "warning", "c-busy"),
         _ => new("below target", Tone.Failed, "state-failed", "c-bad"),

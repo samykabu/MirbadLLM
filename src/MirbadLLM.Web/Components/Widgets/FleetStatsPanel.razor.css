@@ -1,0 +1,6 @@
+/* Fleet totals as one line (phase 9 common change 27): the head and the four figures share a row and wrap when
+   narrow; each figure is label, value and reason on one baseline. Layout only. */
+.c-ovt-row { flex-wrap: wrap; row-gap: 4px; column-gap: 22px; padding-top: 6px; padding-bottom: 6px; border-bottom: 0; }
+.c-ovt-figs { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 22px; row-gap: 4px; min-width: 0; }
+.c-ovt-figs ::deep .c-kpi { flex-direction: row; align-items: baseline; gap: 6px; padding: 0; min-width: 0; }
+.c-ovt-figs ::deep .c-kpi .c-d { white-space: nowrap; }

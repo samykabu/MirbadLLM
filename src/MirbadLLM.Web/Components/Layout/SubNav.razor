@@ -1,15 +1,21 @@
 @implements IAsyncDisposable
 @using MirbadLLM.Orchestration.Benchmarking
+@using MirbadLLM.Orchestration
 @inject IServiceProvider Services
+@inject NavigationManager Nav
 @* The second bar: the pages of the goal the address belongs to, the current one marked, and at the right end where
    you are, with the name of the model, node or job the page is about (redesign changes.md 0.1 and shell item 1;
    review XC-01, SH-02). An interactive island for the counts on Models, Evidence Board, Nodes and API keys, which are
    ShellStatus's and follow the circuit's 5 s refresh. The names come from the same reading (the model list and the
-   node rows); a job's title is read once per address from the saved jobs. No agent is asked for anything. *@
+   node rows); a job's title is read once per address from the saved jobs. No agent is asked for anything.
+   On the Overview the right end holds the page's controls in place of the trail (phase 9 common changes 6 and 7):
+   Scope, Updated, Try a model, Connect a client, Run a model and Add model. Scope changes the address (?node=, All
+   nodes drops it) and the page follows the address; it is a segmented control up to four nodes and a select above
+   (NodeFilter's rule). Every other page's bar is as it was. *@
 @if (_place.Goal is { } goal)
 {
     var trail = NavMap.Trail(_place, SubjectName());
-    <nav class="c-ui c-subnav" aria-label="@($"{goal.Label} pages")" data-testid="subnav">
+    <nav class="@(goal == NavMap.Overview ? "c-ui c-subnav c-subnav--ov" : "c-ui c-subnav")" aria-label="@($"{goal.Label} pages")" data-testid="subnav">
         @foreach (var item in goal.Items)
         {
             var count = _status.CountOf(goal, item);
@@ -19,6 +25,12 @@
                     <span class="@count.Class" title="@count.Meaning" data-testid="@($"subnav-count-{item.Key}")">@count.Value</span>
                 }</a>
         }
+        @if (goal == NavMap.Overview)
+        {
+            @OverviewControls()
+        }
+        else
+        {
         <span class="c-here" aria-label="You are here" title="@string.Join(" / ", trail)" data-testid="subnav-here">
             @for (int i = 0; i < trail.Count; i++)
             {
@@ -32,10 +44,89 @@
                 }
             }
         </span>
+        }
     </nav>
 }
 
 @code {
+    /// <summary>The Overview's controls at the right end of the bar.</summary>
+    private RenderFragment OverviewControls() => __builder =>
+    {
+        var nodes = ScopeNodes();
+        string? selected = SelectedNode(nodes);
+        <div class="c-subnav-ctl" role="group" aria-label="Overview controls" data-testid="subnav-controls">
+            @if (nodes.Count > 1)
+            {
+                <span class="c-subnav-scope">
+                    <span class="c-h3" id="subnav-scope-label">Scope</span>
+                    @if (nodes.Count <= NodeFilter.SegmentedMax)
+                    {
+                        <span class="c-seg" role="group" aria-labelledby="subnav-scope-label" data-testid="subnav-scope">
+                            <button type="button" aria-pressed="@(selected is null ? "true" : "false")" data-testid="subnav-scope-all" @onclick="() => Scope(null)">All nodes · @nodes.Count</button>
+                            @foreach (var node in nodes)
+                            {
+                                var look = StateBadge.NodeLook(node.State, node.Draining);
+                                string? suffix = NodeSelector.StateSuffix(node);
+                                @* Pressing the scoped node again goes back to every node, as the page's own control did. *@
+                                <button type="button" aria-pressed="@(selected == node.Id ? "true" : "false")" data-state="@look.Slug" title="@look.Label" @key="node.Id"
+                                        data-testid="@($"subnav-scope-{node.Id}")" @onclick="() => Scope(selected == node.Id ? null : node.Id)"><Icon Name="@look.Icon" />@node.Name@(suffix is null ? "" : $" · {suffix}")</button>
+                            }
+                        </span>
+                    }
+                    else
+                    {
+                        <select class="c-input c-subnav-sel" aria-labelledby="subnav-scope-label" data-testid="subnav-scope-select" @onchange="OnScopeChanged">
+                            <option value="" selected="@(selected is null)">All nodes · @nodes.Count</option>
+                            @foreach (var node in nodes)
+                            {
+                                <option value="@node.Id" selected="@(selected == node.Id)">@node.Name · @StateBadge.NodeLook(node.State, node.Draining).Label</option>
+                            }
+                        </select>
+                        @if (selected is not null)
+                        {
+                            <button type="button" class="c-btn c-btn--sm c-btn--ghost" data-testid="subnav-scope-reset" @onclick="() => Scope(null)">All nodes</button>
+                        }
+                    }
+                </span>
+            }
+            <LiveStamp At="_status.At == default ? null : _status.At" TestId="subnav-updated" />
+            <span class="c-sep" aria-hidden="true"></span>
+            <a href="chat" data-testid="subnav-chat">Try a model</a>
+            <a href="access" data-testid="subnav-connect">Connect a client</a>
+            <a href="models" data-testid="subnav-run">Run a model</a>
+            <a class="c-btn c-btn--sm c-btn--primary" href="models/new" data-tour="add-model" data-testid="subnav-add-model"><Icon Name="plus" />Add model</a>
+        </div>
+    };
+
+    /// <summary>Every node the Overview can be scoped to, pending ones included, ordered by name (the page's Scope list).</summary>
+    private List<NodeSelector.Option> ScopeNodes() =>
+        [.. _status.Fleet.Nodes.Concat(_status.Fleet.PendingNodes)
+            .OrderBy(n => n.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(n => new NodeSelector.Option(n.Id, n.Name, n.State, n.Draining))];
+
+    /// <summary>
+    /// The scoped node as the page resolves it (Dashboard: ?node=, "all" or none is every node; an unknown id falls back
+    /// to the default node); null for every node.
+    /// </summary>
+    private string? SelectedNode(IReadOnlyList<NodeSelector.Option> nodes)
+    {
+        int q = Address.IndexOf('?', StringComparison.Ordinal);
+        string? requested = q < 0 ? null : Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(Address[q..])
+            .GetValueOrDefault(NodeSelector.DefaultQueryKey).FirstOrDefault();
+        if (string.IsNullOrWhiteSpace(requested) || string.Equals(requested, "all", StringComparison.OrdinalIgnoreCase) || nodes.Count < 2)
+        {
+            return null;
+        }
+
+        string defaultId = Services.GetService<IOptions<RegistryMigrationOptions>>()?.Value.EffectiveBootstrapNodeId ?? RegistryMigrationOptions.DefaultBootstrapNodeId;
+        return NodeSelector.Resolve(nodes, requested, defaultId);
+    }
+
+    private void OnScopeChanged(ChangeEventArgs e) => Scope(e.Value?.ToString() is { Length: > 0 } id ? id : null);
+
+    /// <summary>Scopes the Overview by its address: ?node=id, or no ?node= for every node. The page reads the address.</summary>
+    private void Scope(string? nodeId) => UrlQuery.For(Nav).Replace(NodeSelector.DefaultQueryKey, nodeId);
+
     /// <summary>The page's address, relative to the base, with its query ("models/coder/logs", "backup?tab=restore").</summary>
     [Parameter, EditorRequired]
     public string Address { get; set; } = "";

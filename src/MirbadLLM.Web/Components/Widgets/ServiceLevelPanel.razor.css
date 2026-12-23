@@ -1,0 +1,5 @@
+/* Service level (phase 9 common change 26): each row is its label with the target on a line of its own, then the bar,
+   the value and the status word. Layout only. */
+.c-ov-slo { grid-template-columns: minmax(40px, 1fr) max-content max-content; gap: 2px 10px; }
+.c-ov-slo .c-ov-l { grid-column: 1 / -1; margin-top: 4px; }
+.c-ov-slo .c-ov-l:first-child { margin-top: 0; }
