@@ -75,6 +75,12 @@ public sealed class AgentOperationRunner
     /// </summary>
     public Action<string, AgentException>? AgentErrorObserver { get; set; }
 
+    /// <summary>
+    /// Called after a reference closes, by whichever path closed it (a read, an operation event, a resync). Its failures
+    /// are logged and never fail the close.
+    /// </summary>
+    public Func<AgentOperationReference, Task>? ClosedObserver { get; set; }
+
     internal async Task<(DownloadStartRequest Request, string? Notice)> WithHubEndpointAsync(
         string nodeId, DownloadStartRequest request, CancellationToken ct)
     {
@@ -424,6 +430,17 @@ public sealed class AgentOperationRunner
         // Closing is bookkeeping after the agent acted: not cancelled with the caller's token.
         AgentOperationReference closed = await _store.CloseAsync(reference.OperationId, outcome, error, errorCode, CancellationToken.None).ConfigureAwait(false) ?? reference;
         AgentClientLog.ReferenceClosed(_logger, reference.OperationId, reference.NodeId, outcome);
+        if (ClosedObserver is { } observer && closed.Status == AgentOperationReferenceStatus.Closed)
+        {
+            try
+            {
+                await observer(closed).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                AgentClientLog.ObserveFailed(_logger, reference.OperationId, reference.NodeId, ex.Message);
+            }
+        }
         return closed;
     }
 }

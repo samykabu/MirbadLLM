@@ -45,7 +45,7 @@ public sealed partial class MirbadMcpTools(
     public const string PlanningGuide =
         "Planning a model deployment. Check mirbad_list_recipes first. For a matching recipe, preview its target with mirbad_preview_recipe, then use mirbad_install_recipe. " +
         "(1) Call mirbad_list_node_runtimes first: a node only runs the runtimes it reports, and a node with discrete GPUs needs gpuIndices. " +
-        "(2) Settings depend on the runtime, and mirbad_deploy_model refuses one the runtime would ignore. contextSize (tokens per request) and parallelSlots work on llamacpp, tensorfold and basalt. kvCacheDtype works on vllm, llamacpp, mlx, tensorfold and basalt. shortRead and imageInput work on basalt. enablePrefixCaching works on vllm. " +
+        "(2) Settings depend on the runtime, and mirbad_deploy_model refuses one the runtime would ignore. thinkingOff lowestEffort (what a request that turns thinking off sends) works on vllm, llamacpp, sglang and basalt. contextSize (tokens per request) and parallelSlots work on llamacpp, tensorfold and basalt. kvCacheDtype works on vllm, llamacpp, mlx, tensorfold and basalt. shortRead, imageInput, reasoningEffort and specDepth work on basalt (the last two need Basalt 0.10.0 or later). enablePrefixCaching works on vllm. " +
         "Speculative decoding is available on vllm, sglang, mlx, llamacpp and tensorfold. " +
         "sglang needs a speculativeMethod such as DFLASH, EAGLE3, STANDALONE or NGRAM. llamacpp takes a draft GGUF with draftFolder and draftFile and reads the method from that file. " +
         "tensorfold takes speculativeMethod dflash2 with draftFolder, or dspark for the bundled drafter. TensorFold reads draft depth from the checkpoint. " +
@@ -167,6 +167,7 @@ public sealed partial class MirbadMcpTools(
             automaticQualification = services.GetService<MirbadLLM.Orchestration.Benchmarking.FirstReadyQualifier>()?.StatusFor(modelId) ?? [],
             vision = DeploymentProbeEvidence.OffersVision(current, ModelCapabilities.Vision(model)),
             defaultReasoningEffort = ModelCapabilities.ConfiguredEffort(model),
+            thinkingOff = model.ThinkingOff,
             scenarioEligible = ModelCapabilities.ScenarioChat(model) && probeRefusal is null,
             tuningRefusal = TuningSupport.RefusalFor(model) ?? probeRefusal,
         };
@@ -276,6 +277,9 @@ public sealed partial class MirbadMcpTools(
         [Description("llamacpp, tensorfold and basalt: simultaneous request slots.")] int? parallelSlots = null,
         [Description("basalt: --short-read, the largest fresh prompt part read through decode windows instead of the batched prompt path; 0 sends every part through the batched path. Basalt's default is 64.")] int? shortRead = null,
         [Description("basalt: image input, dynamic (inside the engine) or cpu; off turns it off. Basalt's default is off.")] string? imageInput = null,
+        [Description(EffortHelp)] string? reasoningEffort = null,
+        [Description(ThinkingOffHelp)] string? thinkingOff = null,
+        [Description(SpecDepthHelp)] int? specDepth = null,
         [Description("Hugging Face revision for draftRepoId. Omit to use that repository’s default revision.")] string? draftRevision = null,
         CancellationToken ct = default)
     {
@@ -300,7 +304,7 @@ public sealed partial class MirbadMcpTools(
         if (draftRepoId is not null && (draftFolder is null || !RepoIdRegex().IsMatch(draftRepoId)))
             throw new McpException("draftRepoId must be a Hugging Face owner/repository identifier and needs draftFolder.");
         ValidateSettings(image, imageDigest, extraArgs, kvCacheDtype, speculativeMethod);
-        RefuseIgnoredSettings(runtime, modelFile, image, kvCacheDtype, enablePrefixCaching, speculativeMethod, speculativeTokens, draftFolder, draftFile, contextSize, parallelSlots, shortRead, imageInput);
+        RefuseIgnoredSettings(runtime, modelFile, image, kvCacheDtype, enablePrefixCaching, speculativeMethod, speculativeTokens, draftFolder, draftFile, contextSize, parallelSlots, shortRead, imageInput, reasoningEffort, specDepth);
         if (await models.GetAsync(modelId, ct).ConfigureAwait(false) is not null)
             throw new McpException($"Model '{modelId}' already exists; choose another id.");
 
@@ -322,7 +326,7 @@ public sealed partial class MirbadMcpTools(
             Placement = new ModelPlacement(selected.NodeId, GpuIndices: gpuIndices),
         };
         if (memoryBudgetGiB is { } budget) model = model with { MemoryBudgetGiB = budget };
-        model = model with { StartOnRequest = startOnRequest ?? false, IdleStopMinutes = idleStopMinutes, StopToMakeRoom = stopToMakeRoom ?? false };
+        model = model with { StartOnRequest = startOnRequest ?? false, IdleStopMinutes = idleStopMinutes, StopToMakeRoom = stopToMakeRoom ?? false, ThinkingOff = ThinkingOffOf(runtime, thinkingOff) ?? ThinkingOffMode.Switch };
         SpeculativeDecoding? speculative = runtime is not (RuntimeKind.Vllm or RuntimeKind.Sglang or RuntimeKind.TensorFold) || speculativeMethod is null && speculativeTokens is null && draftFolder is null
             ? null
             : new SpeculativeDecoding(speculativeMethod ?? "", speculativeTokens ?? 0)
@@ -358,6 +362,8 @@ public sealed partial class MirbadMcpTools(
                     Delivery = image is null ? LaunchDelivery.Process : LaunchDelivery.Container,
                     ShortRead = shortRead,
                     Vision = BasaltVision(imageInput, null),
+                    ReasoningEffort = BasaltEffort(reasoningEffort, null),
+                    SpecDepth = specDepth is -1 ? null : specDepth,
                 },
                 Container = image is null ? null : new ContainerRuntimeSettings { Image = image, ImageDigest = digest, ExtraArgs = extraArgs ?? [] },
                 ExtraArgs = extraArgs ?? [],
@@ -415,6 +421,7 @@ public sealed partial class MirbadMcpTools(
             [
                 .. model.Speculative is not null || model.Mlx?.DraftModelFolder is not null || model.LlamaCpp?.DraftModelFile is not null ? [UnprovenSpeculativeNote] : Array.Empty<string>(),
                 .. image is not null ? [UnprovenImageNote] : Array.Empty<string>(),
+                .. await BasaltVersionNotes(model, ct).ConfigureAwait(false),
             ];
             return new { model, folder, nodeId = selected.NodeId, download = state, draftDownload = draft, planningNotes = notes, nextAction = "Poll mirbad_get_download for each folder; when complete, call mirbad_start_model." };
         }
@@ -431,7 +438,7 @@ public sealed partial class MirbadMcpTools(
     public async Task<object> UpdateModel(
         string modelId,
         [Description("Name clients call the model by.")] string? servedName = null,
-        [Description("Container image, pulled at the next start if the node lacks it. Not used by mlx.")] string? image = null,
+        [Description("Container image, pulled at the next start if the node lacks it. Not used by mlx. For a model whose status says Image changed, give its image again to pin the image the node has now.")] string? image = null,
         [Description("sha256 digest of image. Without it, the digest comes from the node's report of that image, or is cleared.")] string? imageDigest = null,
         [Description("GPU indices from mirbad_list_node_runtimes; replaces the selection.")] IReadOnlyList<int>? gpuIndices = null,
         [Description("Memory budget in GiB that start admission checks.")] double? memoryBudgetGiB = null,
@@ -450,6 +457,9 @@ public sealed partial class MirbadMcpTools(
         [Description("llamacpp, tensorfold and basalt: simultaneous request slots. Omit to keep the saved value.")] int? parallelSlots = null,
         [Description("basalt: --short-read, the largest fresh prompt part read through decode windows instead of the batched prompt path; 0 sends every part through the batched path. Basalt's default is 64. Omit to keep the saved value.")] int? shortRead = null,
         [Description("basalt: image input, dynamic (inside the engine) or cpu; off turns it off. Basalt's default is off. Omit to keep the saved value.")] string? imageInput = null,
+        [Description(EffortHelp + " Omit to keep the saved value.")] string? reasoningEffort = null,
+        [Description(ThinkingOffHelp + " Takes effect at once, without a restart. Omit to keep the saved value.")] string? thinkingOff = null,
+        [Description(SpecDepthHelp + " Omit to keep the saved value.")] int? specDepth = null,
         CancellationToken ct = default)
     {
         RequireOperator();
@@ -458,7 +468,7 @@ public sealed partial class MirbadMcpTools(
         if (servedName is not null && (string.IsNullOrWhiteSpace(servedName) || servedName.Length > 200))
             throw new McpException("servedName must be non-empty and at most 200 characters.");
         ValidateSettings(image, imageDigest, extraArgs, kvCacheDtype, speculativeMethod);
-        RefuseIgnoredSettings(before.Runtime, null, image, kvCacheDtype, enablePrefixCaching, speculativeMethod, speculativeTokens, draftFolder, draftFile, contextSize, parallelSlots, shortRead, imageInput);
+        RefuseIgnoredSettings(before.Runtime, null, image, kvCacheDtype, enablePrefixCaching, speculativeMethod, speculativeTokens, draftFolder, draftFile, contextSize, parallelSlots, shortRead, imageInput, reasoningEffort, specDepth);
         if (before.Runtime == RuntimeKind.Basalt && before.Basalt?.Delivery == LaunchDelivery.Process && image is not null)
             throw new McpException("Native Basalt uses its installed executable. Choose a container node in the portal to change delivery.");
         if (speculativeOff && (speculativeMethod is not null || speculativeTokens is not null || draftFolder is not null))
@@ -472,9 +482,10 @@ public sealed partial class MirbadMcpTools(
             throw new McpException($"Model '{modelId}' is not placed on a node, so it has no GPUs to select; no state was changed.");
 
         // A digest belongs to one image, so a new image never keeps the old one's.
-        string? digest = imageDigest;
-        if (image is not null && digest is null && before.Placement is { } placed)
-            digest = (await Capabilities(placed.NodeId, ct).ConfigureAwait(false))?.Images.FirstOrDefault(i => i.Ref == image)?.Digest;
+        ImageInfo? reported = image is not null && before.Placement is { } placed
+            ? (await Capabilities(placed.NodeId, ct).ConfigureAwait(false))?.Images.FirstOrDefault(i => i.Ref == image)
+            : null;
+        string? digest = imageDigest ?? reported?.Digest;
 
         bool speculativeGiven = speculativeMethod is not null || speculativeTokens is not null || draftFolder is not null;
         SpeculativeDecoding? speculative = speculativeOff ? null : !speculativeGiven ? before.Speculative : (before.Speculative ?? new SpeculativeDecoding("", 0)) with
@@ -493,6 +504,7 @@ public sealed partial class MirbadMcpTools(
             StartOnRequest = startOnRequest ?? before.StartOnRequest,
             IdleStopMinutes = idleStopMinutes is null ? before.IdleStopMinutes : idleStopMinutes == 0 ? null : idleStopMinutes,
             StopToMakeRoom = stopToMakeRoom ?? before.StopToMakeRoom,
+            ThinkingOff = ThinkingOffOf(before.Runtime, thinkingOff) ?? before.ThinkingOff,
             Placement = gpuIndices is null ? before.Placement : before.Placement! with { GpuUuids = null, GpuIndices = gpuIndices },
         };
         after = before.Runtime switch
@@ -510,6 +522,8 @@ public sealed partial class MirbadMcpTools(
                 {
                     ShortRead = shortRead ?? before.Basalt.ShortRead,
                     Vision = BasaltVision(imageInput, before.Basalt.Vision),
+                    ReasoningEffort = BasaltEffort(reasoningEffort, before.Basalt.ReasoningEffort),
+                    SpecDepth = specDepth is -1 ? null : specDepth ?? before.Basalt.SpecDepth,
                 },
                 ExtraArgs = extraArgs ?? before.ExtraArgs,
                 MaxModelLen = contextSize ?? before.MaxModelLen,
@@ -519,6 +533,7 @@ public sealed partial class MirbadMcpTools(
                 {
                     Image = image ?? before.Container.Image,
                     ImageDigest = image is null ? before.Container.ImageDigest : digest,
+                    PinnedImageId = Repinned(before.Container, image, reported),
                 },
             },
             RuntimeKind.Sglang or RuntimeKind.Nim or RuntimeKind.TensorFold => after with
@@ -531,6 +546,7 @@ public sealed partial class MirbadMcpTools(
                 {
                     Image = image ?? before.Container.Image,
                     ImageDigest = image is null ? before.Container.ImageDigest : digest,
+                    PinnedImageId = Repinned(before.Container, image, reported),
                     ExtraArgs = extraArgs ?? before.Container.ExtraArgs,
                 },
             },
@@ -562,13 +578,17 @@ public sealed partial class MirbadMcpTools(
         var changes = SettingChanges.AllRestartNeeded(before, stored);
         // The on-demand settings are not launch arguments: they apply at once and are not in the restart list.
         bool onDemandChanged = (before.StartOnRequest, before.IdleStopMinutes, before.StopToMakeRoom) != (stored.StartOnRequest, stored.IdleStopMinutes, stored.StopToMakeRoom);
+        bool repinned = before.Container?.PinnedImageId != stored.Container?.PinnedImageId;
+        // Read by the router per request, so like the on-demand settings it applies at once.
+        bool thinkingOffChanged = before.ThinkingOff != stored.ThinkingOff;
         // Labels only: an argument's value can hold a secret, and the audit log keeps it.
-        if (changes.Count > 0 || onDemandChanged)
-            await Audit(AuditActions.ModelUpdate, modelId, stored.Placement?.NodeId, AuditResults.Succeeded, "MCP updated: " + string.Join(", ", [.. changes.Select(c => c.Label), .. onDemandChanged ? ["On demand"] : Array.Empty<string>()])).ConfigureAwait(false);
+        if (changes.Count > 0 || onDemandChanged || repinned || thinkingOffChanged)
+            await Audit(AuditActions.ModelUpdate, modelId, stored.Placement?.NodeId, AuditResults.Succeeded, "MCP updated: " + string.Join(", ", [.. changes.Select(c => c.Label), .. onDemandChanged ? ["On demand"] : Array.Empty<string>(), .. repinned ? ["Pinned image"] : Array.Empty<string>(), .. thinkingOffChanged ? ["Thinking off sends"] : Array.Empty<string>()])).ConfigureAwait(false);
         string[] notes =
         [
             .. speculativeGiven ? [UnprovenSpeculativeNote] : Array.Empty<string>(),
             .. image is not null ? [UnprovenImageNote] : Array.Empty<string>(),
+            .. reasoningEffort is not null || specDepth is not null ? await BasaltVersionNotes(stored, ct).ConfigureAwait(false) : Array.Empty<string>(),
         ];
         return new
         {
@@ -576,10 +596,15 @@ public sealed partial class MirbadMcpTools(
             changes = changes.Select(c => c.ToString()).ToList(),
             planningNotes = notes,
             nextAction = changes.Count == 0
-                ? onDemandChanged ? "Saved. The on-demand settings apply at once; no restart is needed." : "Nothing changed."
+                ? onDemandChanged || thinkingOffChanged ? "Saved. The changed settings apply at once; no restart is needed."
+                    : repinned ? "Saved. The image the node reports now is pinned; no restart is needed." : "Nothing changed."
                 : "Saved. If the model is running, it keeps its old settings until mirbad_stop_model and then mirbad_start_model; clients get 503 until it is Ready again.",
         };
     }
+
+    // A pinned model given an image, even the same one, pins what the node now reports for it ("pin the new one").
+    private static string? Repinned(ContainerRuntimeSettings container, string? image, ImageInfo? reported) =>
+        image is null || container.PinnedImageId is null ? container.PinnedImageId : reported?.Id;
 
     private static LlamaCppSettings UpdatedLlamaCpp(ModelDefinition model, string? image, string? digest, IReadOnlyList<string>? extraArgs, string? kv, string? draftFolder, string? draftFile, bool speculativeOff)
     {
@@ -678,8 +703,40 @@ public sealed partial class MirbadMcpTools(
         _ => throw new McpException("imageInput must be dynamic, cpu or off; no state was changed."),
     };
 
+    private const string ThinkingOffHelp = "What a request's enable_thinking: false sends: switch passes it through (the default); lowestEffort removes the switch and sets reasoning_effort to low, for a model whose template has no off. A request that names its own reasoning_effort is left alone. Works on vllm, llamacpp, sglang and basalt.";
+
+    // Null keeps the saved mode. A runtime that does not read a top-level reasoning_effort would ignore lowestEffort.
+    private static ThinkingOffMode? ThinkingOffOf(RuntimeKind runtime, string? value) => value switch
+    {
+        null => null,
+        "switch" => ThinkingOffMode.Switch,
+        "lowestEffort" when ReasoningEffort.TakesTopLevelEffort(runtime) => ThinkingOffMode.LowestEffort,
+        "lowestEffort" => throw new McpException($"The {runtime} runtime does not use thinkingOff lowestEffort; no state was changed."),
+        _ => throw new McpException("thinkingOff must be switch or lowestEffort; no state was changed."),
+    };
+
+    private const string EffortHelp = "basalt: --reasoning-effort, the effort for requests that name no effort or thinking switch: none, low, medium, high, xhigh or max; default returns to the template's. Needs Basalt 0.10.0 or later.";
+    private const string SpecDepthHelp = "basalt: --spec, draft depth (verify windows of at most N tokens), 0 to 16; 0 or 1 turns drafting off, -1 returns to the pack's default. Needs Basalt 0.10.0 or later.";
+    private const string UnknownBasaltVersionNote = "The node's Basalt version is unknown, so the start shows whether its image takes reasoning effort and draft depth (Basalt 0.10.0 or later).";
+
+    // "default" clears the effort; null keeps the saved one. BasaltArgs.Problem refuses an unknown level at save time too.
+    private static string? BasaltEffort(string? effort, string? saved) => effort switch
+    {
+        null => saved,
+        "default" => null,
+        _ when BasaltSettings.ReasoningEfforts.Contains(effort) => effort,
+        _ => throw new McpException("reasoningEffort must be none, low, medium, high, xhigh, max or default; no state was changed."),
+    };
+
+    // Older Basalt is refused at save; an unknown version is allowed, and only the start can show whether the image takes the flags.
+    private async Task<string[]> BasaltVersionNotes(ModelDefinition model, CancellationToken ct) =>
+        model.Basalt is { ReasoningEffort: not null } or { SpecDepth: not null } && model.Placement is { } placed &&
+        (await nodes.GetAsync(placed.NodeId, ct).ConfigureAwait(false) is not { } node || BasaltArgs.KnownVersion(model, node) is null)
+            ? [UnknownBasaltVersionNote]
+            : [];
+
     // A runtime would ignore these without a word, and the caller would believe the setting took effect.
-    private static void RefuseIgnoredSettings(RuntimeKind runtime, string? modelFile, string? image, string? kv, bool? prefix, string? method, int? tokens, string? draft, string? draftFile, int? contextSize, int? parallelSlots, int? shortRead = null, string? imageInput = null)
+    private static void RefuseIgnoredSettings(RuntimeKind runtime, string? modelFile, string? image, string? kv, bool? prefix, string? method, int? tokens, string? draft, string? draftFile, int? contextSize, int? parallelSlots, int? shortRead = null, string? imageInput = null, string? reasoningEffort = null, int? specDepth = null)
     {
         var ignored = new (bool Given, bool Applies, string Name)[]
         {
@@ -695,11 +752,15 @@ public sealed partial class MirbadMcpTools(
             (parallelSlots is not null, runtime is RuntimeKind.LlamaCpp or RuntimeKind.TensorFold or RuntimeKind.Basalt, "parallelSlots"),
             (shortRead is not null, runtime == RuntimeKind.Basalt, "shortRead"),
             (imageInput is not null, runtime == RuntimeKind.Basalt, "imageInput"),
+            (reasoningEffort is not null, runtime == RuntimeKind.Basalt, "reasoningEffort"),
+            (specDepth is not null, runtime == RuntimeKind.Basalt, "specDepth"),
         }.Where(s => s.Given && !s.Applies).Select(s => s.Name).ToList();
         if (ignored.Count > 0)
             throw new McpException($"The {runtime} runtime does not use {string.Join(", ", ignored)}; no state was changed.");
         if (shortRead is < 0 or > BasaltSettings.MaxShortRead)
             throw new McpException($"shortRead must be 0 to {BasaltSettings.MaxShortRead}; no state was changed.");
+        if (specDepth is < -1 or > BasaltSettings.MaxSpecDepth)
+            throw new McpException($"specDepth must be 0 to {BasaltSettings.MaxSpecDepth}, or -1 for the pack's default; no state was changed.");
         if (runtime == RuntimeKind.LlamaCpp && (draft is null) != (draftFile is null))
             throw new McpException("The LlamaCpp runtime needs draftFolder and draftFile together; no state was changed.");
     }

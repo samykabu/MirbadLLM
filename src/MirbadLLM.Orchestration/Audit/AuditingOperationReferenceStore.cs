@@ -50,6 +50,16 @@ public static class AuditOwners
         return owner is not null && owner.Length > prefix.Length && owner.StartsWith(prefix, StringComparison.Ordinal);
     }
 
+    /// <summary>The model of a recipe image refresh owner; null for any other owner.</summary>
+    public static string? RecipeRefreshModel(string? owner)
+    {
+        string prefix = RecipeRefreshKind + ":";
+        int slash = owner?.IndexOf('/', StringComparison.Ordinal) ?? -1;
+        return owner is not null && owner.StartsWith(prefix, StringComparison.Ordinal) && slash > prefix.Length && slash < owner.Length - 1
+            ? owner[prefix.Length..slash]
+            : null;
+    }
+
     /// <summary>The actor an owner names: a system actor, the operator of a recipe refresh, or null for a plain action.</summary>
     public static string? ActorOf(string? owner)
     {

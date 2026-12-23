@@ -56,7 +56,8 @@ public sealed class ChatTurn
 }
 
 /// <summary>What a request needs besides the session's own settings: the model, how its runtime takes a reasoning effort, and who explains a failure.</summary>
-public sealed record ChatSend(string Model, RuntimeKind Runtime, string? Effort, Func<Exception, Task<ChatFailure>> Explain);
+public sealed record ChatSend(string Model, RuntimeKind Runtime, string? Effort, Func<Exception, Task<ChatFailure>> Explain,
+    ThinkingOffMode ThinkingOff = ThinkingOffMode.Switch);
 
 /// <summary>
 /// The Playground's conversation and settings for one browser tab (redesign changes.md 2.42, review MO-26). Registered
@@ -181,7 +182,7 @@ public sealed class ChatSession : IDisposable
         Announcement = null;
         Changed?.Invoke();
 
-        var request = new ChatRequest(send.Model, history, Temperature, MaxTokens, Thinking, send.Effort, send.Runtime);
+        var request = new ChatRequest(send.Model, history, Temperature, MaxTokens, Thinking, send.Effort, send.Runtime, send.ThinkingOff);
         var stopwatch = Stopwatch.StartNew();
         var sinceNotify = Stopwatch.StartNew();
         bool noticed = false;

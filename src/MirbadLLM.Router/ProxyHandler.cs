@@ -199,7 +199,9 @@ internal static partial class ProxyHandler
     {
         if (!path.Equals("chat/completions",StringComparison.OrdinalIgnoreCase) || context.RequestServices.GetService<IModelRegistry>() is not { } registry) return body;
         var model=await registry.GetAsync(modelId,ct);
-        return model is not null && ModelCapabilities.ConfiguredEffort(model) is { } effort ? ReasoningEffort.Apply(body,model.Runtime,effort) : body;
+        if (model is null) return body;
+        body=ReasoningEffort.ApplyThinkingOff(body,model.Runtime,model.ThinkingOff);
+        return ModelCapabilities.ConfiguredEffort(model) is { } effort ? ReasoningEffort.Apply(body,model.Runtime,effort) : body;
     }
 
     // ---- Agent path (design §7.1, §7.2, §7.4) ----

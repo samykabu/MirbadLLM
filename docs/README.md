@@ -29,6 +29,7 @@ and work items (MN-nnn) from the project's earlier development history.
 | [multinode/operations.md](multinode/operations.md) | The master and agent split: configuration, enrollment, security, certificates, backups, diagnosis |
 | [multinode/operations-p2.md](multinode/operations-p2.md) | Linux PC nodes, discrete GPUs, placement, moves, per-node jobs, takeover, audit log, CA rotation |
 | [multinode/operations-p3p4.md](multinode/operations-p3p4.md) | Windows nodes, native llama-server processes, GGUF models, per-node admin APIs |
+| [runtime-images.md](runtime-images.md) | The TensorFold, Basalt and vLLM images built on the DGX Spark: IDs, build inputs, which models use them |
 
 ## Architecture and design
 
