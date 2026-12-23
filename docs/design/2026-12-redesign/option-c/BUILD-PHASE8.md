@@ -4,7 +4,7 @@ Branch `redesign/c-phase8`, cut from `redesign/option-c` at b8a2251 (phases 0 to
 #93 merged), pull request into `redesign/option-c`. Read `BUILD-PHASE0.md` to `BUILD-PHASE7.md` first. This phase does
 not switch the live console: the owner's coordinator opens `redesign/option-c` into `main` later.
 
-Status: wave 1 merged; wave 2 running (css, demo).
+Status: waves 1 and 2 merged; wave 3 running (cov-a, cov-b).
 
 ## 1. Plan, packages, file ownership, status
 
@@ -19,9 +19,12 @@ Packages, as in phases 1 to 7: branch `redesign/c-phase8-<name>`, worktree `work
 | Spine | 0 | — | plan | done (this commit) | this file, `tools/ui-check/routes.json`, `wwwroot/c.css`, `Layout/*` except where a package below names it |
 | runtime | 1 | 8092 | 1, 2, 3, 4, 9 | merged (6249fec) | `Pages/ModelEditor*` (the model editor: Add model and Settings), `Components/ModelEditor/*`, `ModelFieldHelp.cs`, `ModelFieldDefaults*`, `PlacementEditing.cs`, `LlamaCppEditing.cs`, the "Image changed" status on `Pages/ModelOverview.razor`, `Ui/ModelHeader.razor`, `Pages/Models.razor` and the attention list (`Ui/FleetStatus*`, `Ui/AttentionItem*`, `Ui/AttentionWords*`: one new item kind), the parity fixtures `tests/.../Web/Fixtures/ModelEditorParity/` and drivers, their tests; a demo state `imagepin` if one can be made (`deploy/demo/*`, small, listed) |
 | parts | 1 | 8093 | 5 | merged (5ca9cec) | `Layout/MainLayout.razor` (old-frame branch), the old branch of each two-way part (`UiKit`) in `Components/Ui/*`, `Components/Layout/*`, `Components/Pages/*` except `ModelEditor*`, `Ui/NodeSelector.razor` (unused markup), `UiKit` itself, their tests. Not the files runtime owns in wave 1 (`Components/ModelEditor/*`, `Pages/ModelEditor*`, `Ui/ModelHeader.razor`, `Pages/ModelOverview.razor`, `Pages/Models.razor`, `Ui/FleetStatus*`, `Ui/Attention*`): css removes their old branches in wave 2 |
-| css | 2 | 8093 | 6, and 5 for the files runtime held | running | `wwwroot/app.css`, Bootstrap's link in the layout (`Components/App.razor` or wherever it is loaded), the old branches left in the files runtime held in wave 1, `UiKit` if it can then go, their tests |
-| demo | 2 | 8092 | 7, 8, 11, 13 | running | `DevSeed.cs` and its move (`deploy/demo/*` or a demo-only class), `Program.cs` (its DevSeed and `/dev/kit` lines), `Pages/KitSample.razor`, `Layout/KitSampleLayout.razor`, the redirects of moved routes (`Layout/NavMap.cs` or the page's own `@page`), `.github/workflows/ci.yml` (the new UI-check job only), `tools/ui-check/*` (what the CI job needs), `tests/.../Deploy/*`, their tests |
-| finish | 3 | 8092 | 10, 12, phase checks | waiting | `phase8/coverage.md`, tests for rows that rest on reading, small fixes that close a "partly" row (each listed), `GO-LIVE.md`, the phase checks |
+| css | 2 | 8093 | 6, and 5 for the files runtime held | merged (0188b7d) | `wwwroot/app.css`, Bootstrap's link in the layout (`Components/App.razor` or wherever it is loaded), the old branches left in the files runtime held in wave 1, `UiKit` if it can then go, their tests |
+| demo | 2 | 8092 | 7, 8, 11, 13 | merged (68cd97d) | `DevSeed.cs` and its move (`deploy/demo/*` or a demo-only class), `Program.cs` (its DevSeed and `/dev/kit` lines), `Pages/KitSample.razor`, `Layout/KitSampleLayout.razor`, the redirects of moved routes (`Layout/NavMap.cs` or the page's own `@page`), `.github/workflows/ci.yml` (the new UI-check job only), `tools/ui-check/*` (what the CI job needs), `tests/.../Deploy/*`, their tests |
+| cov-a | 3 | 8092 | 10 for phases 1 to 3 and the cross findings XC-* | running | `phase1/` to `phase3/` `coverage.md` (rows it closes), `phase8/cov-a.md`, small fixes on the screens of phases 1 to 3 that close a row (each listed), their tests |
+| cov-b | 3 | 8093 | 10 for phases 4 to 7 | running | `phase4/` to `phase7/` `coverage.md` (rows it closes), `phase8/cov-b.md`, small fixes on the screens of phases 4 to 7 that close a row (each listed), their tests |
+| golive | 4 | 8092 | 12, the lead's left-overs of waves 1-2 | waiting | `GO-LIVE.md`, `RebuiltPageAttribute`/`NavPlace.Rebuilt` (if they go), `wwwroot/js/shell.js` (stale `.msg` selector), `PRODUCT.md` (Bootstrap line), `ModelFieldHelp` unused entries |
+| checks | 5 | 8092 | the phase checks | waiting | lead: the whole test project twice, all UI checks on all routes in the full demo state, `phase8/coverage.md` |
 
 Why this split: the editor fields (A) and the two-way parts (B5) touch different files if `Components/ModelEditor/*`
 waits for wave 2. The stylesheet clean-up (B6) can only prove a rule unused once the old branches are gone, so it
@@ -57,3 +60,12 @@ BUILD-PHASE1 to BUILD-PHASE7 section 3 still hold.
   branch outside the runtime files deleted; oldpages.py found no change on 84 of 86 routes (the other two differ only by
   live demo traffic) (`phase8/parts.md`).
 - Finding for the owner: `PUT /api/models/{id}` accepts a client-sent `container.pinnedImageId` (the demo relies on it).
+- Wave 2 integration (lead): css fast-forwarded, demo merged without conflict; build 0 warnings; the whole test
+  project 7,189 tests, 7,174 passed, 15 skipped, 0 failed. Css: `UiKit` and every old branch gone, `app.css` 4,722 to
+  507 lines, Bootstrap removed (its reboot and `.visually-hidden` ported into `app.css`), no computed-style change found
+  (`phase8/css.md`). Demo: `DevSeed` in `Demo/DevSeed.cs`, registered only when configured and in Development, the master
+  refuses to start with a seed setting elsewhere; `/dev/kit` Not found in production (test); main's 34 page routes all
+  answer, five old query addresses redirect (`phase8/demo.md`); job `ui-check` in `ci.yml` on the Windows runner,
+  gated on `WINDOWS_CI` and a new `UI_CHECK_CI`: the runner `mirbadllm-win` (RESALDEV2) has no Docker engine its
+  account can reach (Docker Desktop's service stopped), so the job cannot run there yet. Owner decision.
+- Item 10 is split by phase into cov-a and cov-b (about 130 "partly" lines in seven coverage files).
