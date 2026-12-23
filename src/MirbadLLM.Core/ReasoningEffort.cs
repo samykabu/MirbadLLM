@@ -28,13 +28,20 @@ public static class ReasoningEffort
     }
 
     /// <summary>
+    /// Runtimes that read a request's top-level <c>reasoning_effort</c>. MLX reads it only as a template input; TensorFold and
+    /// NIM are not known to read it.
+    /// </summary>
+    public static bool TakesTopLevelEffort(RuntimeKind runtime) =>
+        runtime is RuntimeKind.Vllm or RuntimeKind.LlamaCpp or RuntimeKind.Sglang or RuntimeKind.Basalt;
+
+    /// <summary>
     /// <see cref="ThinkingOffMode.LowestEffort"/>: a request that turns thinking off (<c>enable_thinking</c> or <c>thinking</c>
     /// false, at the top level or in <c>chat_template_kwargs</c>) loses those switches and gets <c>reasoning_effort</c> at the
-    /// lowest level instead. A request that names its own effort, and MLX (whose effort is a template input), are left alone.
+    /// lowest level instead. A request that names its own effort, and a runtime that does not take <see cref="TakesTopLevelEffort"/>, are left alone.
     /// </summary>
     public static ArraySegment<byte> ApplyThinkingOff(ArraySegment<byte> body, RuntimeKind runtime, ThinkingOffMode mode)
     {
-        if (mode != ThinkingOffMode.LowestEffort || runtime == RuntimeKind.Mlx) return body;
+        if (mode != ThinkingOffMode.LowestEffort || !TakesTopLevelEffort(runtime)) return body;
         JsonObject? obj;
         try { obj=JsonNode.Parse(body.AsSpan()) as JsonObject; }
         catch (JsonException) { return body; }

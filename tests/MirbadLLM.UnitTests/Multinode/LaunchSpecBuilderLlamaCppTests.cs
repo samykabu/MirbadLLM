@@ -888,6 +888,8 @@ public sealed class LaunchSpecBuilderLlamaCppTests
     [InlineData("registry.local/basalt:v0.9.2-cuda", true)]
     [InlineData("basalt:0.10.0", false)]
     [InlineData("basalt:0.10.0-glimmer-high", false)]
+    [InlineData("basalt:0.10", false)]                   // 0.10 is 0.10.0
+    [InlineData("basalt:v0.9", true)]
     [InlineData("basalt:latest", false)]                 // unknown: the start shows it
     [InlineData("basalt@sha256:2414f89ad1ef1e0890dba1df3346b7e488813578b65ce05563ef133cc98ea54a", false)]
     public void BasaltEffortAndDraftDepth_AreRefusedOnlyOnAKnownOlderImage(string image, bool refused)

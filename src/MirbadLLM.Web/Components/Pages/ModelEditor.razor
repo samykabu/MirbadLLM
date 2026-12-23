@@ -3432,8 +3432,8 @@ else
                     ShortRead = _basaltShortRead,
                     Vision = string.IsNullOrEmpty(_basaltVision) ? null : _basaltVision,
                     // Not on this form yet (phase 8): kept as saved.
-                    ReasoningEffort = _original?.Basalt?.ReasoningEffort,
-                    SpecDepth = _original?.Basalt?.SpecDepth,
+                    ReasoningEffort = baseline?.Basalt?.ReasoningEffort,
+                    SpecDepth = baseline?.Basalt?.SpecDepth,
                 } : null,
                 Container = IsBasalt && BasaltDelivery == LaunchDelivery.Process ? null : new ContainerRuntimeSettings
                 {

@@ -45,7 +45,7 @@ public sealed partial class MirbadMcpTools(
     public const string PlanningGuide =
         "Planning a model deployment. Check mirbad_list_recipes first. For a matching recipe, preview its target with mirbad_preview_recipe, then use mirbad_install_recipe. " +
         "(1) Call mirbad_list_node_runtimes first: a node only runs the runtimes it reports, and a node with discrete GPUs needs gpuIndices. " +
-        "(2) Settings depend on the runtime, and mirbad_deploy_model refuses one the runtime would ignore. thinkingOff lowestEffort (what a request that turns thinking off sends) works on every runtime but mlx. contextSize (tokens per request) and parallelSlots work on llamacpp, tensorfold and basalt. kvCacheDtype works on vllm, llamacpp, mlx, tensorfold and basalt. shortRead, imageInput, reasoningEffort and specDepth work on basalt (the last two need Basalt 0.10.0 or later). enablePrefixCaching works on vllm. " +
+        "(2) Settings depend on the runtime, and mirbad_deploy_model refuses one the runtime would ignore. thinkingOff lowestEffort (what a request that turns thinking off sends) works on vllm, llamacpp, sglang and basalt. contextSize (tokens per request) and parallelSlots work on llamacpp, tensorfold and basalt. kvCacheDtype works on vllm, llamacpp, mlx, tensorfold and basalt. shortRead, imageInput, reasoningEffort and specDepth work on basalt (the last two need Basalt 0.10.0 or later). enablePrefixCaching works on vllm. " +
         "Speculative decoding is available on vllm, sglang, mlx, llamacpp and tensorfold. " +
         "sglang needs a speculativeMethod such as DFLASH, EAGLE3, STANDALONE or NGRAM. llamacpp takes a draft GGUF with draftFolder and draftFile and reads the method from that file. " +
         "tensorfold takes speculativeMethod dflash2 with draftFolder, or dspark for the bundled drafter. TensorFold reads draft depth from the checkpoint. " +
@@ -703,15 +703,15 @@ public sealed partial class MirbadMcpTools(
         _ => throw new McpException("imageInput must be dynamic, cpu or off; no state was changed."),
     };
 
-    private const string ThinkingOffHelp = "What a request's enable_thinking: false sends: switch passes it through (the default); lowestEffort removes the switch and sets reasoning_effort to low, for a model whose template has no off. A request that names its own reasoning_effort is left alone. Not used by mlx.";
+    private const string ThinkingOffHelp = "What a request's enable_thinking: false sends: switch passes it through (the default); lowestEffort removes the switch and sets reasoning_effort to low, for a model whose template has no off. A request that names its own reasoning_effort is left alone. Works on vllm, llamacpp, sglang and basalt.";
 
-    // Null keeps the saved mode. MLX takes effort only as a template input, so lowestEffort would be ignored there.
+    // Null keeps the saved mode. A runtime that does not read a top-level reasoning_effort would ignore lowestEffort.
     private static ThinkingOffMode? ThinkingOffOf(RuntimeKind runtime, string? value) => value switch
     {
         null => null,
         "switch" => ThinkingOffMode.Switch,
-        "lowestEffort" when runtime != RuntimeKind.Mlx => ThinkingOffMode.LowestEffort,
-        "lowestEffort" => throw new McpException("The Mlx runtime does not use thinkingOff lowestEffort; no state was changed."),
+        "lowestEffort" when ReasoningEffort.TakesTopLevelEffort(runtime) => ThinkingOffMode.LowestEffort,
+        "lowestEffort" => throw new McpException($"The {runtime} runtime does not use thinkingOff lowestEffort; no state was changed."),
         _ => throw new McpException("thinkingOff must be switch or lowestEffort; no state was changed."),
     };
 

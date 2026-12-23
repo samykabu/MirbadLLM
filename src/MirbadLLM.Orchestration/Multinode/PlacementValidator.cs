@@ -218,6 +218,12 @@ public sealed partial class PlacementValidator : IModelDefinitionValidator
             return proposed;
         }
 
+        // A pin names one node's build of the tag; on another node it would only say "Image changed" about another build.
+        if (newOnNode && proposed.Container is { PinnedImageId: not null } pinned)
+        {
+            proposed = proposed with { Container = pinned with { PinnedImageId = null } };
+        }
+
         return proposed with { Placement = placement with { Generation = NextGeneration(stored, storedPlacement, placement) } };
     }
 

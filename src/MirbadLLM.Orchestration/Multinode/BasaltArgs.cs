@@ -95,7 +95,8 @@ public static class BasaltArgs
             return null;
         }
         string number = tag.TrimStart('v', 'V').Split('-')[0];
-        return number.Contains('.') && Version.TryParse(number, out var version) ? version : null;
+        // 0.10 is 0.10.0: Version(0, 10) would compare below Version(0, 10, 0).
+        return number.Contains('.') && Version.TryParse(number, out var version) ? new Version(version.Major, version.Minor, Math.Max(version.Build, 0)) : null;
     }
 
     private static string? ImageTag(string? image)

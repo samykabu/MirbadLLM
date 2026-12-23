@@ -1,7 +1,7 @@
 # Runtime images on the DGX Spark
 
-Four one-off workflows (PRs #89 to #92) built or checked these images on the DGX Spark. Each ran once, from a push to
-its own branch, never from main. This page keeps the record of how each image was made once those branches are
+Four one-off workflows (PRs #89 to #92) built or checked these images on the DGX Spark. They ran from pushes to their own
+branches, never from main. This page keeps the record of how each image was made once those branches are
 deleted. The image IDs are the ones the DGX reported on 23 December 2026.
 
 "Not pinned" means the workflow names the input by tag or not at all, so a rebuild can produce a different image. An

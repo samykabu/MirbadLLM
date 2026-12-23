@@ -33,11 +33,13 @@ public sealed class ThinkingOffTests
         Assert.Equal(request, Apply(request, ThinkingOffMode.LowestEffort));
 
     [Fact]
-    public void Switch_AndMlx_PassTheSwitchThrough()
+    public void Switch_AndRuntimesWithoutATopLevelEffort_PassTheSwitchThrough()
     {
         const string Off = """{"model":"m","chat_template_kwargs":{"enable_thinking":false}}""";
         Assert.Equal(Off, Apply(Off, ThinkingOffMode.Switch));
         Assert.Equal(Off, Apply(Off, ThinkingOffMode.LowestEffort, RuntimeKind.Mlx));
+        Assert.Equal(Off, Apply(Off, ThinkingOffMode.LowestEffort, RuntimeKind.TensorFold)); // not known to read reasoning_effort
+        Assert.NotEqual(Off, Apply(Off, ThinkingOffMode.LowestEffort, RuntimeKind.Basalt));
     }
 
     [Fact]

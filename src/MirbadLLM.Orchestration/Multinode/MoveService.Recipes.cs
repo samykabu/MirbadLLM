@@ -253,8 +253,9 @@ public sealed partial class MoveService
 
     /// <summary>
     /// Pins the image a finished refresh built (<see cref="ContainerRuntimeSettings.PinnedImageId"/>, from the pull's
-    /// <see cref="ImageInfo"/> result) while the model still names that image on that node, then rereads the node's report
-    /// so the pin is not compared with the image the tag named before the refresh.
+    /// <see cref="ImageInfo"/> result) while the model still names that image on that node and the node's fresh report shows
+    /// the tag on it. The report is read first, so status never compares the new pin with the tag's image before the
+    /// refresh, and reading an older refresh later does not pin its image again.
     /// </summary>
     private async Task PinRefreshedImageAsync(string modelId, AgentOperationReference reference, OperationStatus? status, CancellationToken ct)
     {
@@ -264,18 +265,23 @@ public sealed partial class MoveService
             // The node monitor often closes the reference first, and then the observation carries no status.
             status ??= await client.GetOperationAsync(reference.OperationId, ct).ConfigureAwait(false);
             string? id = status?.ReadResult<ImageInfo>()?.Id;
-            var model = await _models.GetAsync(modelId, ct).ConfigureAwait(false);
-            if (id?.StartsWith("sha256:", StringComparison.Ordinal) != true || model?.Container is not { } container ||
-                container.Image != reference.Target || model.Placement?.NodeId != reference.NodeId || container.PinnedImageId == id)
+            if (id?.StartsWith("sha256:", StringComparison.Ordinal) != true)
                 return;
-            using (ModelWriteScope.ExpectStoredPlacement(model.Placement))
-                await _models.UpsertAsync(model with { Container = container with { PinnedImageId = id } }, ct).ConfigureAwait(false);
 
             var caps = await client.GetCapabilitiesAsync(ct).ConfigureAwait(false);
             if (_cacheIndex?.UpdateCapabilities(reference.NodeId, caps) == true)
                 await _nodes.UpdateAsync(reference.NodeId, r => r.Uid == reference.NodeUid ? r with { LastCapabilities = caps } : r, ct).ConfigureAwait(false);
+            if (caps.Images.FirstOrDefault(i => i.Ref == reference.Target)?.Id != id)
+                return;
+
+            var model = await _models.GetAsync(modelId, ct).ConfigureAwait(false);
+            if (model?.Container is not { } container ||
+                container.Image != reference.Target || model.Placement?.NodeId != reference.NodeId || container.PinnedImageId == id)
+                return;
+            using (ModelWriteScope.ExpectStoredPlacement(model.Placement))
+                await _models.UpsertAsync(model with { Container = container with { PinnedImageId = id } }, ct).ConfigureAwait(false);
         }
-        catch (Exception ex) when (ex is AgentException or AgentUnreachableException or HttpRequestException or ModelBusyException or PlacementConflictException)
+        catch (Exception ex) when (ex is AgentException or AgentUnreachableException or HttpRequestException or ModelBusyException or PlacementConflictException or PlacementValidationException)
         {
             // Not pinned yet: the next read of this refresh tries again, and until then the model behaves as unpinned.
         }

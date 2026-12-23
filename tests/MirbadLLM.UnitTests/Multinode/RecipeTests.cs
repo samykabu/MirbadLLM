@@ -175,6 +175,13 @@ public sealed class RecipeTests
         Assert.Contains("Refresh the recipe image, or pin the new one.", refused.Message, StringComparison.Ordinal);
         Assert.Equal(ErrorCodes.SpecRejected, Assert.IsType<AgentException>(refused.InnerException).Code);
         Assert.Null(await master.Client(MoveCluster.Target).GetRuntimeAsync(placed.Id, Ct));
+
+        // A pin names one node's build of the tag: placed on another node, the model drops it and behaves as unpinned.
+        var stored = (await master.Models.GetAsync(placed.Id, Ct))!;
+        using (ModelWriteScope.ExpectStoredPlacement(stored.Placement))
+            await master.Models.UpsertAsync(stored with { Placement = new ModelPlacement(MoveCluster.Source) }, Ct);
+        Assert.Null((await master.Models.GetAsync(placed.Id, Ct))!.Container!.PinnedImageId);
+        Assert.Null((await runtime.GetStatusAsync(placed.Id, Ct)).ImageChanged);
     }
 
     private static FakeAgentOptions WithTensorFold(FakeAgentOptions o, bool upstreamVision = true)
