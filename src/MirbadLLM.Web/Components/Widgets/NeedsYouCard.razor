@@ -1,61 +1,137 @@
 @namespace MirbadLLM.Web.Components.Widgets
+@using MirbadLLM.Web.Components.Layout
 @using MirbadLLM.Web.Components.Ui
-@* What needs the operator, as a card on the Overview (redesign changes.md Overview item 22): the attention list of
-   FleetStatus, scoped with the page. Each item is said through AttentionWords, so the sentence, the tone and the
-   buttons are the ones the Activity panel prints for the same item. The Activity button opens that panel
-   (data-activity-open; js/shell.js gives it its behaviour). *@
-<Card Span="0" Title="Needs you" Note="@Note" Flush="true" Label="@(NodeName is null ? "Needs you" : $"Needs you on {NodeName}")" TestId="needs-you">
+@* What needs the operator, as a card on the Overview (redesign changes.md Overview item 22; phase 9 common changes 8,
+   10 to 14): the whole fleet's attention list in FleetStatus's harm order. Each item is its title (the object's link
+   and its state words, AttentionWords), the cause's first sentence whole (AttentionWords.Cause: the product's plain
+   sentence where it has one), and its buttons under it; a cause longer than two lines is clamped and ends with "more",
+   which opens Activity (data-activity-open; js/shell.js), where the whole cause is. The last line is In progress
+   (ActivityFeed.InProgress plus the page's downloads): starting models with their clock, running jobs, downloads.
+   Under a scope the list stays the fleet's; the head counts the scoped node's items and each of them is marked.
+   With nothing to show the card is one line. *@
+<Card Span="0" Title="Needs you" Flush="true" Label="Needs you" TestId="needs-you"
+      ChildContent="@(Items.Count > 0 || InProgress.Count > 0 ? List : null)">
     <State>
         <StateBadge Badge="true" Text="@Items.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)" Tone="@CountTone"
                     Icon="@(Items.Count == 0 ? "state-ready" : "warning")" TestId="needs-you-count" />
     </State>
+    <NoteContent>
+        @if (Items.Count == 0)
+        {
+            <b data-testid="needs-you-none" title="Failed or stalled models, jobs to recover and nodes that are not Online show here.">Nothing needs you</b>@(InProgress.Count == 0 ? " · nothing in progress" : "")
+        }
+        else if (NodeId is not null)
+        {
+            <b data-testid="needs-you-scoped">@OnNode.Count on @(NodeName ?? NodeId) · @Items.Count across the fleet</b>
+        }
+        else
+        {
+            <span data-testid="needs-you-note">@(Note is null ? "most harmful first" : $"{Note} · most harmful first")</span>
+        }
+    </NoteContent>
     <Actions>
         <button type="button" class="c-btn c-btn--sm c-btn--ghost" data-activity-open aria-haspopup="dialog" data-testid="needs-you-activity"><Icon Name="activity" />Activity</button>
     </Actions>
-    <ChildContent>
-        <ul class="c-todo" data-testid="needs-you-list">
-            @if (Items.Count == 0)
-            {
-                <li class="c-ok" data-testid="needs-you-none">
-                    <Icon Name="state-ready" />
-                    <span class="c-t">@(NodeName is null ? "Nothing needs you" : $"Nothing on {NodeName} needs you")<small>Failed or stalled models, jobs to recover and nodes that are not Online show here.</small></span>
-                </li>
-            }
-            @foreach (var item in Items)
-            {
-                <li class="@(AttentionWords.ToneOf(item) == Tone.Failed ? "c-bad" : null)" data-testid="@($"needs-you-{Kind(item)}-{item.Id}")" @key="(item.Kind, item.Id)">
-                    <Icon Name="@AttentionWords.IconOf(item)" />
-                    <span class="c-t">
-                        <a href="@item.Href"><b>@item.Name</b></a> @AttentionWords.Phrase(item)
-                        @if (!string.IsNullOrWhiteSpace(item.Detail))
-                        {
-                            <small>@UiFormat.FailureSummary(item.Detail, 120)</small>
-                        }
-                    </span>
-                    <span class="c-btns c-btns--tight">
-                        @foreach (var action in AttentionWords.Actions(item))
-                        {
-                            <ActionButton Small="true" Href="@action.Href">@action.Label</ActionButton>
-                        }
-                    </span>
-                </li>
-            }
-        </ul>
-    </ChildContent>
 </Card>
 
 @code {
-    /// <summary>The attention items of the page's scope, in FleetStatus's order.</summary>
+    /// <summary>The items, then In progress; the card has no body when both are empty.</summary>
+    private RenderFragment List => __builder =>
+    {
+            <ul class="c-todo c-nyc" data-testid="needs-you-list">
+                @foreach (var item in Items)
+                {
+                    string kind = Kind(item);
+                    string? cause = AttentionWords.Cause(item);
+                    bool here = NodeId is not null && OnNode.Contains(item);
+                    <li class="@(AttentionWords.ToneOf(item) == Tone.Failed ? "c-bad" : null)" data-testid="@($"needs-you-{kind}-{item.Id}")" data-here="@(here ? "true" : null)" @key="(item.Kind, item.Id)">
+                        <Icon Name="@AttentionWords.IconOf(item)" />
+                        <span class="c-t">
+                            <a href="@item.Href"><b>@item.Name</b></a> @AttentionWords.Phrase(item)@if (item.Since is { } since)
+                            {
+                                <span class="c-muted"> · since <time datetime="@UiFormat.IsoUtc(since)" data-fmt="hm">@UiFormat.ClockTimeUtc(since)</time></span>
+                            }
+                            @if (here)
+                            {
+                                <span class="c-tag c-tag--on c-nyc-here" data-testid="@($"needs-you-here-{kind}-{item.Id}")">on @(NodeName ?? NodeId)</span>
+                            }
+                            @if (cause is not null)
+                            {
+                                bool clamp = AttentionWords.IsLong(item);
+                                <small class="@(clamp ? "c-nyc-clamp" : null)" data-testid="@($"needs-you-cause-{kind}-{item.Id}")">@cause</small>
+                                @if (clamp)
+                                {
+                                    <a class="c-small" href="#activity" data-activity-open aria-haspopup="dialog" aria-label="@($"More about {item.Name} in Activity")"
+                                       data-testid="@($"needs-you-more-{kind}-{item.Id}")">more</a>
+                                }
+                            }
+                        </span>
+                        <span class="c-btns c-btns--tight">
+                            @foreach (var action in AttentionWords.Actions(item))
+                            {
+                                <ActionButton Small="true" Href="@action.Href">@action.Label</ActionButton>
+                            }
+                        </span>
+                    </li>
+                }
+                @for (int i = 0; i < InProgress.Count; i++)
+                {
+                    var entry = InProgress[i];
+                    <li class="c-run c-nyc-prog" data-testid="@($"needs-you-progress-{entry.Key}")" @key="@($"progress-{entry.Key}")">
+                        <Icon Name="@entry.Icon" />
+                        <span class="c-t">
+                            @if (i == 0)
+                            {
+                                <b data-testid="needs-you-progress">In progress · @InProgress.Count</b>@(" ")
+                            }
+                            @entry.What@if (entry.Since is { } since)
+                            {
+                                <text> · </text><span class="c-num">@UiFormat.ElapsedClock(since, Now ?? DateTimeOffset.UtcNow)</span>
+                            }
+                            @if (entry.Meta is not null)
+                            {
+                                <small>@entry.Meta</small>
+                            }
+                        </span>
+                        @if (entry.Actions.Count > 0)
+                        {
+                            <span class="c-btns c-btns--tight">
+                                @foreach (var action in entry.Actions)
+                                {
+                                    <ActionButton Small="true" Href="@action.Href">@action.Label</ActionButton>
+                                }
+                            </span>
+                        }
+                    </li>
+                }
+            </ul>
+    };
+
+    /// <summary>The whole fleet's attention items, in FleetStatus's harm order (never scoped: a scope marks its items).</summary>
     [Parameter, EditorRequired]
     public IReadOnlyList<AttentionItem> Items { get; set; } = [];
 
-    /// <summary>The scoped node's name; null when the page shows the whole fleet.</summary>
+    /// <summary>The scoped node's id; null when the page shows the whole fleet.</summary>
+    [Parameter]
+    public string? NodeId { get; set; }
+
+    /// <summary>The scoped node's name, for the head and the marks; the id when null.</summary>
     [Parameter]
     public string? NodeName { get; set; }
 
-    /// <summary>"whole fleet", "node-a only"; null on a one-node install, where there is nothing to scope.</summary>
+    /// <summary>"whole fleet" on a fleet of several nodes; null on a one-node install. The head adds "most harmful first".</summary>
     [Parameter]
     public string? Note { get; set; }
+
+    /// <summary>The last line, In progress: <see cref="ActivityFeed.InProgress"/> and the running downloads, in that order.</summary>
+    [Parameter]
+    public IReadOnlyList<ActivityEntry> InProgress { get; set; } = [];
+
+    /// <summary>Clock for the running clocks of In progress.</summary>
+    [Parameter]
+    public DateTimeOffset? Now { get; set; }
+
+    private List<AttentionItem> OnNode => NodeId is null ? [] : [.. AttentionWords.On(Items, NodeId)];
 
     private Tone CountTone => Items.Count == 0 ? Tone.Ready
         : Items.Any(i => AttentionWords.ToneOf(i) == Tone.Failed) ? Tone.Failed : Tone.Busy;

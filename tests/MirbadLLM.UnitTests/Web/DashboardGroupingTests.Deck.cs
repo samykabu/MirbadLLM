@@ -59,9 +59,9 @@ public sealed partial class DashboardGroupingTests
             // Every count follows the scope (review FL-20): Ready, the leaderboard's note, the service level, Needs you.
             Assert.Equal("2", cut.Find("[data-testid=kpi-ready-value]").TextContent);
             Assert.Equal("of 2", cut.Find("[data-testid=kpi-ready-unit]").TextContent);
-            Assert.Equal("Office PC · last 15 min", cut.Find("[data-testid=model-table] .c-note").TextContent);
+            Assert.Equal("2 · Office PC", cut.Find("[data-testid=model-table] .c-note").TextContent);
             Assert.Equal("2 / 2", cut.Find("[data-testid=slo-availability-value]").TextContent);
-            Assert.Equal("Office PC only", cut.Find("[data-testid=needs-you] .c-note").TextContent);
+            Assert.Equal("0 on Office PC · 1 across the fleet", cut.Find("[data-testid=needs-you] .c-note").TextContent.Trim());
             string legend = cut.Find("[data-testid=signal-legend]").TextContent;
             Assert.Contains("coder", legend, StringComparison.Ordinal);
             Assert.DoesNotContain("qwen", legend, StringComparison.Ordinal);

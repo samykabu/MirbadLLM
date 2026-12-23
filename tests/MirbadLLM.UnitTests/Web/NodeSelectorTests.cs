@@ -236,8 +236,9 @@ public sealed class NodeSelectorTests
         cut.Find("[data-testid=node-option-all]").Click();
         cut.WaitForAssertion(() => Assert.Contains("not reported", cut.Find("[data-testid=node-facts-dgx]").TextContent, StringComparison.Ordinal));
         Assert.StartsWith("—", cut.Find("[data-testid=node-facts-dgx]").TextContent.Trim(), StringComparison.Ordinal);
-        Assert.Equal("—no samples", cut.Find("[data-testid=node-peak-pc]").TextContent.Trim());
-        Assert.Contains("no model placed", cut.Find("[data-testid=node-group-summary-pc]").TextContent, StringComparison.Ordinal);
+        // A node that is not serving and sent no figure at all is one line, without dashes (phase 9, common change 24).
+        Assert.Equal("true", cut.Find("[data-testid=node-group-pc]").GetAttribute("data-short"));
+        Assert.DoesNotContain("—", cut.Find("[data-testid=node-group-pc]").TextContent, StringComparison.Ordinal);
     }
 
     [Fact]

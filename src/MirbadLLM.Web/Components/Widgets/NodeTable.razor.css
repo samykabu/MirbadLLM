@@ -1,0 +1,3 @@
+/* The Nodes card (phase 9): layout only, the look is c.css's. A node with no reading is one line: name, state, button. */
+.c-nt-short { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.c-nt-short .c-nt-push { margin-left: auto; }

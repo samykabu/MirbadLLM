@@ -166,6 +166,22 @@ public sealed record ActivityFeed(FleetStatus Status, IReadOnlyList<ActivityEntr
     /// <summary>Nothing read yet.</summary>
     public static readonly ActivityFeed Empty = new(FleetStatus.Empty, [], []);
 
+    /// <summary>
+    /// Needs you's "In progress" line (phase 9, common change 14): <see cref="Running"/> without the lines of a job that is
+    /// already on the attention list (a suite, or the pause of a job that waits for its serving restoration), so a job is
+    /// told once. Starting models keep their clock (<see cref="ActivityEntry.Since"/>).
+    /// </summary>
+    public IReadOnlyList<ActivityEntry> InProgress
+    {
+        get
+        {
+            var told = Status.AttentionOf(AttentionKind.Job)
+                .SelectMany(a => new[] { $"suite-{a.Id}", $"pause-{ModelJobService.ScenarioRecoveryWindowPrefix}{a.Id}" })
+                .ToHashSet(StringComparer.Ordinal);
+            return [.. Running.Where(e => !told.Contains(e.Key))];
+        }
+    }
+
     /// <summary>The count on the Activity button.</summary>
     public int NeedsYou => Status.AttentionCount;
 
@@ -199,7 +215,18 @@ public sealed record ActivityFeed(FleetStatus Status, IReadOnlyList<ActivityEntr
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(snapshot);
-        var status = await FleetStatus.ReadAsync(services, snapshot, ct);
+        return await ReadAsync(services, snapshot, await FleetStatus.ReadAsync(services, snapshot, ct));
+    }
+
+    /// <summary>
+    /// The feed over a status the caller already built (the Overview builds its own from its node rows). Never throws over
+    /// a failed read of the sources (that part is then empty).
+    /// </summary>
+    public static async Task<ActivityFeed> ReadAsync(IServiceProvider services, LiveSnapshot snapshot, FleetStatus status)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(snapshot);
+        ArgumentNullException.ThrowIfNull(status);
         var time = services.GetService<TimeProvider>() ?? TimeProvider.System;
         var local = time.GetLocalNow();
         var today = new DateTimeOffset(local.Date, local.Offset);

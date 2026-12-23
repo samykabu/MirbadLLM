@@ -50,7 +50,9 @@ public sealed partial class DashboardGroupingTests
             // The node that waits for approval is listed, first; then "DGX Spark" < "Office PC". Revoked and "not placed" are no rows.
             Assert.Equal(["node-group-new", "node-group-dgx", "node-group-pc"], GroupIds(cut));
             Assert.Contains("Pending approval", cut.Find("[data-testid=node-group-state-new]").TextContent, StringComparison.Ordinal);
-            Assert.Contains("no reading yet", cut.Find("[data-testid=node-group-no-memory-new]").TextContent, StringComparison.Ordinal);
+            // A node with no reading is one line: its name, its state and Review (phase 9, common change 24).
+            Assert.Equal("true", cut.Find("[data-testid=node-group-new]").GetAttribute("data-short"));
+            Assert.Equal(("Review", "nodes/new"), (cut.Find("[data-testid=node-group-open-new]").TextContent, cut.Find("[data-testid=node-group-open-new]").GetAttribute("href")));
             Assert.Equal("New box · Pending approval", cut.Find("[data-testid=node-option-new]").TextContent);
             Assert.Equal("2 of 3 online · scope a node for its history", cut.Find("[data-testid=node-groups] .c-note").TextContent);
             // The tour points at the first bar: the first node that can hold a model.
@@ -81,16 +83,17 @@ public sealed partial class DashboardGroupingTests
         {
             var cut = ctx.Render<Dashboard>();
 
+            // No reading (phase 9, common change 24): one line, its name, its state and Open node, no dashes and no
+            // "last known" text, not a bar of zeros; its cause is told in Needs you.
             var pc = cut.Find("[data-testid=node-group-pc]");
             Assert.Equal("true", pc.GetAttribute("data-stale"));
-            Assert.Contains("Last seen 1m ", cut.Find("[data-testid=node-group-seen-pc]").TextContent, StringComparison.Ordinal);
-            Assert.Contains("figures are the last known, not live", cut.Find("[data-testid=node-group-seen-pc]").TextContent, StringComparison.Ordinal);
-            Assert.Contains("No contact for 15 s", cut.Find("[data-testid=node-group-reasons-pc]").TextContent, StringComparison.Ordinal);
-            // No reading: a dash and the reason, not a bar of zeros.
-            var none = cut.Find("[data-testid=node-group-no-memory-pc]");
-            Assert.Equal("the node has sent no memory reading", none.TextContent);
-            Assert.Contains("—", none.ParentElement!.TextContent, StringComparison.Ordinal);
+            Assert.Equal("true", pc.GetAttribute("data-short"));
+            Assert.Contains("Offline", cut.Find("[data-testid=node-group-state-pc]").TextContent, StringComparison.Ordinal);
+            Assert.Equal("Open node", cut.Find("[data-testid=node-group-open-pc]").TextContent);
+            Assert.DoesNotContain("—", pc.TextContent, StringComparison.Ordinal);
+            Assert.DoesNotContain("last known", pc.TextContent, StringComparison.Ordinal);
             Assert.Empty(cut.FindAll("[data-testid=node-pc-memory-bar]"));
+            Assert.StartsWith("No contact for 15 s", cut.Find("[data-testid=needs-you-cause-node-pc]").TextContent, StringComparison.Ordinal);
             Assert.Null(cut.Find("[data-testid=node-group-dgx]").GetAttribute("data-stale"));
             // What needs a look comes first, and the offline node is on the Needs you list with its cause.
             Assert.Equal(["node-group-new", "node-group-pc", "node-group-dgx"], GroupIds(cut));
@@ -128,7 +131,7 @@ public sealed partial class DashboardGroupingTests
         Assert.Equal("DGX Spark", card.QuerySelector("h2")!.TextContent);
         Assert.Equal("linux · unified · last 15 min", card.QuerySelector(".c-note")!.TextContent);
         Assert.Contains("Reserve 8.0", cut.Find("[data-testid=node-dgx-memory-legend]").TextContent, StringComparison.Ordinal);
-        Assert.Empty(cut.FindAll("[data-testid=needs-you] .c-note"));
+        Assert.DoesNotContain("whole fleet", cut.Find("[data-testid=needs-you] .c-note").TextContent, StringComparison.Ordinal);
     }
 
     [Fact]

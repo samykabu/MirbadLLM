@@ -1,0 +1,7 @@
+/* The Models card (phase 9): layout only, the look is c.css's. The closed section's button (a ghost c-btn) spans the
+   table's width, its words on the left and Show or Hide on the right. */
+.c-mt-flag { margin-left: 6px; white-space: normal; height: auto; min-height: 20px; }
+.c-mt-pol { margin-left: 8px; }
+.c-mt-moretr > td { padding: 0; }
+.c-mt-more { display: flex; width: 100%; justify-content: flex-start; gap: 8px; min-height: 36px; padding: 4px var(--c-pad); }
+.c-mt-more .c-mt-word { margin-left: auto; }
