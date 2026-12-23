@@ -48,6 +48,13 @@ public sealed class VllmCatalogTests
     }
 
     [Fact]
+    public void MuseGlimmerIsBothAToolAndAReasoningParser()
+    {
+        Assert.Contains("muse_glimmer", VllmOptionsCatalog.ToolCallParsers);
+        Assert.Contains("muse_glimmer", VllmOptionsCatalog.ReasoningParsers);
+    }
+
+    [Fact]
     public void ImagesFilterToVllmAndSkipUntaggedAsRecorded()
     {
         Assert.Equal(
