@@ -413,6 +413,19 @@ main:focus {
 fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 legend { float: none; width: auto; margin: 0; padding: 0; font-size: inherit; }
 
+/* ---------- Form validation ----------
+   Blazor writes both classes itself, so no markup names them: ValidationMessage's line, and "invalid" on an Input*
+   control whose field fails (the model editor's form). */
+.validation-message {
+    margin-top: var(--ss-sp-1);
+    font-size: var(--ss-fs-100);
+    color: var(--ss-failed);
+}
+
+.invalid {
+    border-color: var(--ss-failed) !important;
+}
+
 /* ---------- Narrow screens: a card's inset shrinks ---------- */
 @media (max-width: 767.98px) {
     :root { --ss-card-inset: var(--ss-sp-4); }

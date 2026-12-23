@@ -70,6 +70,11 @@ public sealed partial class CStylesheetTests
         string appSheet = File.ReadAllText(Path.Combine(RepoRoot(), "src", "MirbadLLM.Web", "wwwroot", "app.css"));
         Assert.Contains("button, input, optgroup, select, textarea { margin: 0; font-family: inherit; font-size: inherit; line-height: inherit; }",
             appSheet, StringComparison.Ordinal);
+
+        // Blazor writes these two classes itself (ValidationMessage, an Input* control whose field fails), so no markup
+        // names them and a scan for unused classes cannot see them.
+        Assert.Contains(".validation-message {", appSheet, StringComparison.Ordinal);
+        Assert.Contains(".invalid {", appSheet, StringComparison.Ordinal);
     }
 
     [Fact]
