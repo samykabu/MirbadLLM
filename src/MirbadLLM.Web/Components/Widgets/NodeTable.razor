@@ -5,7 +5,8 @@
    and linked, never folded into "stopped"), the memory a new model can get (one bar for a unified node, one per GPU
    for a discrete one), GPU use with temperature and power, the peak memory of the window, the model disk and a
    running download. A node with no reading (waiting for approval, or not serving with no figure at all) is one line,
-   its name, its state and its one button (Review, Open node); its cause is told in Needs you (phase 9, change 24). A
+   its name, its state and its one button (Review, Open node); its cause is told in Needs you (phase 9, change 24), as
+   is the cause of any node in Needs you (change 12). A
    node that is not serving but has figures says when it was last seen: they are the last known, not live. The
    memory bar fills with what its number says: the memory free for a new model after the reserve (change 23).
    With one row (a scoped node, or a one-node install) the parts of each bar, why a reading is not drawn as given
@@ -110,7 +111,9 @@
                             {
                                 <span class="c-sub" data-testid="@($"node-group-seen-{key}")">@(view.LastContact is { } seen ? $"Last seen {UiFormat.Elapsed(seen, Now)} ago" : "Never seen") · figures are the last known, not live</span>
                             }
-                            @if (view.Reasons.Count > 0)
+                            @* A node that is not Online, or is draining, is an item of Needs you, which tells its cause (FleetStatus);
+                               the row tells it only for a node that is not there (phase 9, change 12). *@
+                            @if (view.Reasons.Count > 0 && view.State == NodeState.Online && !view.Draining)
                             {
                                 <span class="c-sub" data-testid="@($"node-group-reasons-{key}")">@FleetStatus.ReasonsText(view.Reasons)</span>
                             }

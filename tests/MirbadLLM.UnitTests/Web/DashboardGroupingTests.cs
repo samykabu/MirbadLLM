@@ -377,7 +377,9 @@ public sealed partial class DashboardGroupingTests
             var cut = ctx.Render<Dashboard>();
 
             Assert.Equal("degraded", cut.Find("[data-testid=node-group-state-pc]").GetAttribute("data-state"));
-            Assert.Contains("Docker is unreachable.", cut.Find("[data-testid=node-group-reasons-pc]").TextContent, StringComparison.Ordinal);
+            // The cause is told once, in Needs you (phase 9, change 12); the node's row has its state word and link.
+            Assert.Empty(cut.FindAll("[data-testid=node-group-reasons-pc]"));
+            Assert.Equal("Docker is unreachable.", cut.Find("[data-testid=needs-you-cause-node-pc]").TextContent);
             Assert.Equal("draining", cut.Find("[data-testid=node-group-state-dgx]").GetAttribute("data-state"));
             Assert.Null(cut.Find("[data-testid=node-group-pc]").GetAttribute("data-stale"));
             Assert.Null(cut.Find("[data-testid=node-group-dgx]").GetAttribute("data-stale"));
