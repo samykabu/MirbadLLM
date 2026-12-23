@@ -86,7 +86,9 @@
     "/releases?q=agent",
     "/releases?q=zzz",
     "/nodes/demo-bad",
-    "/nodes/demo-dark"
+    "/nodes/demo-dark",
+    "/models/fake-pinned/overview",
+    "/models/fake-pinned/settings"
   ],
   "others": []
 }

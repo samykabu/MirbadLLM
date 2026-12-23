@@ -4,7 +4,7 @@ Branch `redesign/c-phase8`, cut from `redesign/option-c` at b8a2251 (phases 0 to
 #93 merged), pull request into `redesign/option-c`. Read `BUILD-PHASE0.md` to `BUILD-PHASE7.md` first. This phase does
 not switch the live console: the owner's coordinator opens `redesign/option-c` into `main` later.
 
-Status: wave 1 running (runtime, parts).
+Status: wave 1 merged; wave 2 running (css, demo).
 
 ## 1. Plan, packages, file ownership, status
 
@@ -17,10 +17,10 @@ Packages, as in phases 1 to 7: branch `redesign/c-phase8-<name>`, worktree `work
 | Package | Wave | Port | Items | State | Owner of |
 |---|---|---|---|---|---|
 | Spine | 0 | — | plan | done (this commit) | this file, `tools/ui-check/routes.json`, `wwwroot/c.css`, `Layout/*` except where a package below names it |
-| runtime | 1 | 8092 | 1, 2, 3, 4, 9 | starting | `Pages/ModelEditor*` (the model editor: Add model and Settings), `Components/ModelEditor/*`, `ModelFieldHelp.cs`, `ModelFieldDefaults*`, `PlacementEditing.cs`, `LlamaCppEditing.cs`, the "Image changed" status on `Pages/ModelOverview.razor`, `Ui/ModelHeader.razor`, `Pages/Models.razor` and the attention list (`Ui/FleetStatus*`, `Ui/AttentionItem*`, `Ui/AttentionWords*`: one new item kind), the parity fixtures `tests/.../Web/Fixtures/ModelEditorParity/` and drivers, their tests; a demo state `imagepin` if one can be made (`deploy/demo/*`, small, listed) |
-| parts | 1 | 8093 | 5 | starting | `Layout/MainLayout.razor` (old-frame branch), the old branch of each two-way part (`UiKit`) in `Components/Ui/*`, `Components/Layout/*`, `Components/Pages/*` except `ModelEditor*`, `Ui/NodeSelector.razor` (unused markup), `UiKit` itself, their tests. Not the files runtime owns in wave 1 (`Components/ModelEditor/*`, `Pages/ModelEditor*`, `Ui/ModelHeader.razor`, `Pages/ModelOverview.razor`, `Pages/Models.razor`, `Ui/FleetStatus*`, `Ui/Attention*`): css removes their old branches in wave 2 |
-| css | 2 | 8093 | 6, and 5 for the files runtime held | waiting | `wwwroot/app.css`, Bootstrap's link in the layout (`Components/App.razor` or wherever it is loaded), the old branches left in the files runtime held in wave 1, `UiKit` if it can then go, their tests |
-| demo | 2 | 8092 | 7, 8, 11, 13 | waiting | `DevSeed.cs` and its move (`deploy/demo/*` or a demo-only class), `Program.cs` (its DevSeed and `/dev/kit` lines), `Pages/KitSample.razor`, `Layout/KitSampleLayout.razor`, the redirects of moved routes (`Layout/NavMap.cs` or the page's own `@page`), `.github/workflows/ci.yml` (the new UI-check job only), `tools/ui-check/*` (what the CI job needs), `tests/.../Deploy/*`, their tests |
+| runtime | 1 | 8092 | 1, 2, 3, 4, 9 | merged (6249fec) | `Pages/ModelEditor*` (the model editor: Add model and Settings), `Components/ModelEditor/*`, `ModelFieldHelp.cs`, `ModelFieldDefaults*`, `PlacementEditing.cs`, `LlamaCppEditing.cs`, the "Image changed" status on `Pages/ModelOverview.razor`, `Ui/ModelHeader.razor`, `Pages/Models.razor` and the attention list (`Ui/FleetStatus*`, `Ui/AttentionItem*`, `Ui/AttentionWords*`: one new item kind), the parity fixtures `tests/.../Web/Fixtures/ModelEditorParity/` and drivers, their tests; a demo state `imagepin` if one can be made (`deploy/demo/*`, small, listed) |
+| parts | 1 | 8093 | 5 | merged (5ca9cec) | `Layout/MainLayout.razor` (old-frame branch), the old branch of each two-way part (`UiKit`) in `Components/Ui/*`, `Components/Layout/*`, `Components/Pages/*` except `ModelEditor*`, `Ui/NodeSelector.razor` (unused markup), `UiKit` itself, their tests. Not the files runtime owns in wave 1 (`Components/ModelEditor/*`, `Pages/ModelEditor*`, `Ui/ModelHeader.razor`, `Pages/ModelOverview.razor`, `Pages/Models.razor`, `Ui/FleetStatus*`, `Ui/Attention*`): css removes their old branches in wave 2 |
+| css | 2 | 8093 | 6, and 5 for the files runtime held | running | `wwwroot/app.css`, Bootstrap's link in the layout (`Components/App.razor` or wherever it is loaded), the old branches left in the files runtime held in wave 1, `UiKit` if it can then go, their tests |
+| demo | 2 | 8092 | 7, 8, 11, 13 | running | `DevSeed.cs` and its move (`deploy/demo/*` or a demo-only class), `Program.cs` (its DevSeed and `/dev/kit` lines), `Pages/KitSample.razor`, `Layout/KitSampleLayout.razor`, the redirects of moved routes (`Layout/NavMap.cs` or the page's own `@page`), `.github/workflows/ci.yml` (the new UI-check job only), `tools/ui-check/*` (what the CI job needs), `tests/.../Deploy/*`, their tests |
 | finish | 3 | 8092 | 10, 12, phase checks | waiting | `phase8/coverage.md`, tests for rows that rest on reading, small fixes that close a "partly" row (each listed), `GO-LIVE.md`, the phase checks |
 
 Why this split: the editor fields (A) and the two-way parts (B5) touch different files if `Components/ModelEditor/*`
@@ -48,3 +48,12 @@ BUILD-PHASE1 to BUILD-PHASE7 section 3 still hold.
 ## 3. Status log
 
 - Spine: plan written (this commit).
+- Wave 1 integration (lead): both packages merged without conflict; build 0 warnings; the whole test project 7,143
+  tests, 7,128 passed, 15 skipped, 0 failed (base 7,138: runtime added 26, parts removed 21 tests of deleted components,
+  listed in `phase8/parts.md`). `routes.json` gained `/models/fake-pinned/overview` and `/settings` (state `imagepin`).
+  Runtime: Basalt effort and draft depth, Thinking off sends, the pin read-only, "Image changed" on header, Overview
+  (callout with a confirmed "Refresh the recipe image"), Models and Needs you (`AttentionKind.Image`), parity fixtures
+  with the new keys written by hand, item 9, demo state `imagepin` (`phase8/runtime.md`). Parts: old frame and every old
+  branch outside the runtime files deleted; oldpages.py found no change on 84 of 86 routes (the other two differ only by
+  live demo traffic) (`phase8/parts.md`).
+- Finding for the owner: `PUT /api/models/{id}` accepts a client-sent `container.pinnedImageId` (the demo relies on it).
