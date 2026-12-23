@@ -76,8 +76,14 @@ public static class BasaltArgs
         {
             return null;
         }
-        return KnownVersion(model, node) is { } version && version < BasaltSettings.EffortAndSpecSince
-            ? $"Basalt {version} on node '{node.Id}' does not take reasoning effort or draft depth; they need Basalt 0.10.0 or later. Leave them unset, or use a newer Basalt."
+        if (KnownVersion(model, node) is { } version && version < BasaltSettings.EffortAndSpecSince)
+        {
+            return $"Basalt {version} on node '{node.Id}' does not take reasoning effort or draft depth; they need Basalt 0.10.0 or later. Leave them unset, or use a newer Basalt.";
+        }
+        // An older agent's process validator refuses the two flags with a reason that does not name them.
+        return model.Basalt.Delivery == LaunchDelivery.Process && node.LastCapabilities is { } reported &&
+            !reported.Features.Contains(AgentFeatures.BasaltEffortAndSpec, StringComparer.Ordinal)
+            ? $"The agent on node '{node.Id}' is too old for Basalt reasoning effort or draft depth; update the agent, or leave them unset."
             : null;
     }
 

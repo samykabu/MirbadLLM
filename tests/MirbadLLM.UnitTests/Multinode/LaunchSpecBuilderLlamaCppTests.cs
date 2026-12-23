@@ -924,9 +924,22 @@ public sealed class LaunchSpecBuilderLlamaCppTests
             nodeFeatures: [AgentFeatures.RuntimeBasaltProcess, AgentFeatures.GpuSelectionUuids]));
         Assert.Contains("Basalt 0.7.1", ex.Message, StringComparison.Ordinal);
 
+        // A new enough Basalt on an agent whose validator takes the two flags.
         var newer = model with { Basalt = model.Basalt with { ExecutableVersion = "v0.10.0" } };
-        Assert.Equal(["--reasoning-effort", "low"], LaunchSpecBuilder.Build(newer, LlamaCppFixtures.Node(), "unused", 120, false,
+        var updated = LlamaCppFixtures.Node(features: [.. LlamaCppFixtures.Node().LastCapabilities!.Features, AgentFeatures.BasaltEffortAndSpec]);
+        Assert.Equal(["--reasoning-effort", "low"], LaunchSpecBuilder.Build(newer, updated, "unused", 120, false,
             nodeFeatures: [AgentFeatures.RuntimeBasaltProcess, AgentFeatures.GpuSelectionUuids]).Spec.Argv.Skip(15));
+
+        // An older agent would refuse them with a reason that does not name them: refused here, saying why.
+        var oldAgent = Assert.Throws<ArgumentException>(() => LaunchSpecBuilder.Build(newer, LlamaCppFixtures.Node(), "unused", 120, false,
+            nodeFeatures: [AgentFeatures.RuntimeBasaltProcess, AgentFeatures.GpuSelectionUuids]));
+        Assert.Contains("is too old for Basalt reasoning effort or draft depth; update the agent", oldAgent.Message, StringComparison.Ordinal);
+        // Containers need no flag.
+        Assert.Null(BasaltArgs.VersionProblem(newer with
+        {
+            Basalt = newer.Basalt! with { Delivery = LaunchDelivery.Container, ExecutableVersion = null },
+            Container = new ContainerRuntimeSettings { Image = "basalt:0.10.0" },
+        }, LlamaCppFixtures.Node()));
     }
 
     private static ModelDefinition ContainerModel(RuntimeKind runtime) => new()

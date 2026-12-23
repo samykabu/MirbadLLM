@@ -306,6 +306,12 @@ public static class AgentFeatures
 
     public const string RuntimeBasaltProcess = "runtime.basalt.process";
 
+    /// <summary>
+    /// The native Basalt validator accepts <c>--reasoning-effort</c> and <c>--spec</c>. An older agent refuses them, so the
+    /// master refuses those settings on a native Basalt node that does not report this. Containers need no flag.
+    /// </summary>
+    public const string BasaltEffortAndSpec = "runtime.basalt.process.effort-spec";
+
     /// <summary>Hugging Face downloads through the container helper.</summary>
     public const string DownloadsHfContainer = "downloads.hf-container";
 
