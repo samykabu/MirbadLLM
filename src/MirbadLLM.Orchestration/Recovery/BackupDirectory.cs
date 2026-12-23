@@ -248,7 +248,7 @@ public sealed partial class BackupDirectory
     /// Reads one backup file for a restore, through <see cref="Resolve"/> and with the upload's limit
     /// (<see cref="BackupService.MaxFileBytes"/>), so a listed file takes the same checks as an uploaded one.
     /// </summary>
-    /// <exception cref="BackupFormatException">No such backup file, or it is larger than the limit.</exception>
+    /// <exception cref="BackupFormatException">No such backup file, a link, or it is larger than the limit.</exception>
     /// <exception cref="IOException">The file could not be read.</exception>
     public async Task<byte[]> ReadAsync(string? name, CancellationToken ct = default)
     {
@@ -257,12 +257,27 @@ public sealed partial class BackupDirectory
             throw new BackupFormatException($"{name} is not a backup file in {Path}. Choose a file from the list again.");
         }
 
-        if (new FileInfo(path).Length > BackupService.MaxFileBytes)
+        // A link (or reparse point) could lead out of the folder: only a plain file of the folder is read.
+        if (new FileInfo(path).LinkTarget is not null)
         {
-            throw new BackupFormatException($"The file is larger than {BackupService.MaxFileBytes / (1024 * 1024)} MiB; a mirbadllm backup is much smaller.");
+            throw new BackupFormatException($"{name} is a link, not a backup file of {Path}. Copy the file itself into the folder.");
         }
 
-        return await File.ReadAllBytesAsync(path, ct).ConfigureAwait(false);
+        // Read at most one byte over the limit, so a file that grows (or a special file) cannot fill the memory.
+        await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, FileOptions.Asynchronous);
+        using var content = new MemoryStream();
+        var buffer = new byte[81920];
+        int read;
+        while ((read = await stream.ReadAsync(buffer.AsMemory(0, (int)Math.Min(buffer.Length, BackupService.MaxFileBytes + 1 - content.Length)), ct).ConfigureAwait(false)) > 0)
+        {
+            content.Write(buffer, 0, read);
+            if (content.Length > BackupService.MaxFileBytes)
+            {
+                throw new BackupFormatException($"The file is larger than {BackupService.MaxFileBytes / (1024 * 1024)} MiB; a mirbadllm backup is much smaller.");
+            }
+        }
+
+        return content.ToArray();
     }
 
     /// <summary><c>mirbadllm-backup-&lt;host&gt;-&lt;yyyyMMdd-HHmmss&gt;.json</c>, nothing else.</summary>

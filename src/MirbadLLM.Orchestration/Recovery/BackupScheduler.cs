@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -35,6 +36,9 @@ public sealed record BackupScheduleStatus(
 
     /// <summary>True when a schedule saved on the page is in force (else configuration).</summary>
     public bool ScheduleSaved { get; init; }
+
+    /// <summary>What of the saved schedule could not be read (<see cref="BackupScheduleSettings.ReadProblem"/>).</summary>
+    public BackupScheduleReadProblem ScheduleProblem { get; init; }
 }
 
 /// <summary>What deleting one backup file did.</summary>
@@ -56,7 +60,10 @@ public enum BackupDeleteResult
 /// saved on the Backups page (configuration is the default, <see cref="BackupScheduleSettings"/>); a save wakes the daily
 /// loop so the next run follows the new time.</para>
 /// </summary>
-/// <param name="audit">Where a deleted backup file is recorded (<see cref="AuditActions.BackupDelete"/>); null = <see cref="NullAuditLog"/>.</param>
+/// <param name="audit">Where a deleted backup file and a schedule change are recorded (<see cref="AuditActions.BackupDelete"/>,
+/// <see cref="AuditActions.BackupSchedule"/>); null = <see cref="NullAuditLog"/>.</param>
+/// <param name="reauth">The fresh admin login that saving the schedule and deleting a file need, as Save destination does;
+/// null = admin login is off, so both are refused.</param>
 public sealed partial class BackupScheduler(
     BackupService backups,
     BackupDirectory directory,
@@ -65,8 +72,12 @@ public sealed partial class BackupScheduler(
     ILogger<BackupScheduler> logger,
     IBackupDestinationManager? destinations = null,
     BackupScheduleSettings? schedule = null,
-    IAuditLog? audit = null) : BackgroundService
+    IAuditLog? audit = null,
+    IAdminReauthenticator? reauth = null) : BackgroundService
 {
+    public const string LoginDisabledMessage =
+        "Changing the backup schedule or deleting a backup file needs admin login. Set MirbadLLM__AdminPassword (and restart MirbadLLM) first.";
+
     private static readonly TimeOnly DefaultDailyAt = new(3, 0);
 
     private readonly SemaphoreSlim _runGate = new(1, 1);
@@ -98,22 +109,98 @@ public sealed partial class BackupScheduler(
             IncludeCa = o.IncludeCa,
             ScheduleEditable = schedule?.CanSave == true,
             ScheduleSaved = schedule?.Saved == true,
+            ScheduleProblem = schedule?.ReadProblem ?? BackupScheduleReadProblem.None,
         };
     }
 
-    /// <summary>Keeps the schedule saved on the Backups page and moves the next run to its time.</summary>
-    /// <exception cref="ArgumentException">A value is not valid (the message is the page's sentence).</exception>
+    /// <summary>
+    /// Checks the signed-in session (<paramref name="user"/>), keeps the schedule saved on the Backups page, records it in the
+    /// audit log as <paramref name="actor"/> (what changed; for the passphrase only set, changed, removed or unchanged) and
+    /// moves the next run to its time.
+    /// </summary>
+    /// <exception cref="AdminReauthenticationException">Admin login is off, or no signed-in session.</exception>
+    /// <exception cref="ArgumentException">A value is not valid (the message is the page's sentence), or no caller.</exception>
     /// <exception cref="InvalidOperationException">This master cannot keep a schedule.</exception>
-    /// <exception cref="IOException">The file could not be written.</exception>
-    public void SaveSchedule(BackupScheduleChange change)
+    /// <exception cref="IOException">The file could not be written (after its audit line).</exception>
+    public async Task SaveScheduleAsync(BackupScheduleChange change, ClaimsPrincipal? user, string actor, CancellationToken ct = default)
     {
+        ArgumentNullException.ThrowIfNull(change);
+        RequireCaller(user, actor, "schedule save");
         if (schedule is null)
         {
             throw new InvalidOperationException("This master takes its backup schedule from configuration (MirbadLLM:Backup) only.");
         }
 
-        schedule.Save(change);
+        string passphrase = change.RemovePassphrase ? "passphrase removed"
+            : string.IsNullOrEmpty(change.NewPassphrase) ? "passphrase unchanged"
+            : string.IsNullOrEmpty(Current.Passphrase) ? "passphrase set" : "passphrase changed";
+        string detail = $"daily at {change.DailyAt.Trim()}, keep {change.Keep}, name in files {(string.IsNullOrWhiteSpace(change.HostName) ? "the machine name" : change.HostName.Trim())}, " +
+            $"CA {(change.IncludeCa ? "included" : "left out")}, {passphrase}";
+        try
+        {
+            schedule.Save(change);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            await WriteAuditAsync(actor, AuditActions.BackupSchedule, ScheduleTarget, AuditResults.Failed, $"schedule not saved: {ex.GetType().Name}", ct).ConfigureAwait(false);
+            throw;
+        }
+
         Log.ScheduleSaved(logger, change.DailyAt, change.Keep);
+        await WriteAuditAsync(actor, AuditActions.BackupSchedule, ScheduleTarget, AuditResults.Succeeded, detail, ct).ConfigureAwait(false);
+        WakeTheDailyLoop();
+    }
+
+    /// <summary>
+    /// Checks the signed-in session, deletes the schedule saved on the Backups page so configuration applies again ("Use
+    /// configuration again"), records it in the audit log as <paramref name="actor"/> and moves the next run to the configured time.
+    /// </summary>
+    /// <exception cref="AdminReauthenticationException">Admin login is off, or no signed-in session.</exception>
+    /// <exception cref="ArgumentException">No caller.</exception>
+    /// <exception cref="InvalidOperationException">This master cannot keep a schedule.</exception>
+    /// <exception cref="IOException">The file could not be deleted (after its audit line).</exception>
+    public async Task UseConfigurationAsync(ClaimsPrincipal? user, string actor, CancellationToken ct = default)
+    {
+        RequireCaller(user, actor, "schedule reset");
+        if (schedule is null)
+        {
+            throw new InvalidOperationException("This master takes its backup schedule from configuration (MirbadLLM:Backup) only.");
+        }
+
+        try
+        {
+            schedule.Clear();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            await WriteAuditAsync(actor, AuditActions.BackupSchedule, ScheduleTarget, AuditResults.Failed, $"saved schedule not removed: {ex.GetType().Name}", ct).ConfigureAwait(false);
+            throw;
+        }
+
+        var o = Current;
+        Log.ScheduleCleared(logger, o.DailyAt, o.Keep);
+        await WriteAuditAsync(actor, AuditActions.BackupSchedule, ScheduleTarget, AuditResults.Succeeded,
+            $"saved schedule removed: configuration applies (daily at {o.DailyAt}, keep {o.Keep}, {(string.IsNullOrEmpty(o.Passphrase) ? "no passphrase" : "its passphrase")})", ct).ConfigureAwait(false);
+        WakeTheDailyLoop();
+    }
+
+    private const string ScheduleTarget = "backup schedule";
+
+    /// <summary>The fresh admin login (<see cref="BackupDestinationManager.RequireAdmin(IAdminReauthenticator?, ClaimsPrincipal?, ILogger, string, string)"/>) and a known caller for the audit line.</summary>
+    private void RequireCaller(ClaimsPrincipal? user, string actor, string change)
+    {
+        BackupDestinationManager.RequireAdmin(reauth, user, logger, change, LoginDisabledMessage);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actor);
+    }
+
+    private Task WriteAuditAsync(string actor, string action, string target, string result, string detail, CancellationToken ct) =>
+        (audit ?? NullAuditLog.Instance).WriteAsync(new AuditRecord
+        {
+            Time = timeProvider.GetUtcNow(), Actor = actor, Action = action, Target = target, Result = result, Detail = detail,
+        }, ct);
+
+    private void WakeTheDailyLoop()
+    {
         _nextRunAt = null;
         CancellationTokenSource? sleeping;
         lock (_sleepGate)
@@ -132,15 +219,18 @@ public sealed partial class BackupScheduler(
     }
 
     /// <summary>
-    /// Deletes one backup file of the directory (changes.md 7.3), never while a run writes or prunes, and records it in the
-    /// audit log as <paramref name="actor"/>: succeeded, refused (no such file) or failed (the file could not be deleted).
-    /// Only a bare backup file name inside the directory is accepted (<see cref="BackupDirectory.Resolve"/>).
+    /// Checks the signed-in session (<paramref name="user"/>), then deletes one backup file of the directory (changes.md 7.3),
+    /// never while a run writes or prunes, and records it in the audit log as <paramref name="actor"/>: succeeded, refused (no
+    /// such file) or failed (the file could not be deleted). Only a bare backup file name inside the directory is accepted
+    /// (<see cref="BackupDirectory.Resolve"/>).
     /// </summary>
+    /// <exception cref="AdminReauthenticationException">Admin login is off, or no signed-in session.</exception>
+    /// <exception cref="ArgumentException">No caller.</exception>
     /// <exception cref="IOException">The file could not be deleted (after its audit line).</exception>
     /// <exception cref="UnauthorizedAccessException">The directory does not let MirbadLLM delete it (after its audit line).</exception>
-    public async Task<BackupDeleteResult> DeleteFileAsync(string name, string actor, CancellationToken ct = default)
+    public async Task<BackupDeleteResult> DeleteFileAsync(string name, ClaimsPrincipal? user, string actor, CancellationToken ct = default)
     {
-        ArgumentNullException.ThrowIfNull(actor);
+        RequireCaller(user, actor, "file delete");
         await _runGate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
@@ -169,11 +259,8 @@ public sealed partial class BackupScheduler(
             _runGate.Release();
         }
 
-        Task WriteAuditAsync(string result, string detail) => (audit ?? NullAuditLog.Instance).WriteAsync(new AuditRecord
-        {
-            Time = timeProvider.GetUtcNow(), Actor = actor, Action = AuditActions.BackupDelete,
-            Target = BackupDirectory.IsBackupFileName(name) ? name : "(not a backup file name)", Result = result, Detail = detail,
-        }, ct);
+        Task WriteAuditAsync(string result, string detail) =>
+            this.WriteAuditAsync(actor, AuditActions.BackupDelete, BackupDirectory.IsBackupFileName(name) ? name : "(not a backup file name)", result, detail, ct);
     }
 
     /// <summary>Writes a backup to the directory now and prunes. Never throws for an I/O problem: it is in the result.</summary>
@@ -237,16 +324,6 @@ public sealed partial class BackupScheduler(
         {
             try
             {
-                // Read on every turn: the schedule can be saved on the Backups page meanwhile.
-                var at = Current.ParsedDailyAt;
-                if (at is null)
-                {
-                    Log.InvalidDailyAt(logger, Current.DailyAt);
-                }
-
-                var now = timeProvider.GetLocalNow();
-                var next = NextRun(now, at ?? DefaultDailyAt, timeProvider.LocalTimeZone);
-                _nextRunAt = next;
                 using (var sleep = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken))
                 {
                     lock (_sleepGate)
@@ -256,6 +333,16 @@ public sealed partial class BackupScheduler(
 
                     try
                     {
+                        // Read on every turn, after the sleep is stored: a save from now on wakes this wait.
+                        var at = Current.ParsedDailyAt;
+                        if (at is null)
+                        {
+                            Log.InvalidDailyAt(logger, Current.DailyAt);
+                        }
+
+                        var now = timeProvider.GetLocalNow();
+                        var next = NextRun(now, at ?? DefaultDailyAt, timeProvider.LocalTimeZone);
+                        _nextRunAt = next;
                         await Task.Delay(next - now, timeProvider, sleep.Token).ConfigureAwait(false);
                     }
                     catch (OperationCanceledException) when (!stoppingToken.IsCancellationRequested)
@@ -333,6 +420,9 @@ public sealed partial class BackupScheduler(
 
         [LoggerMessage(Level = LogLevel.Information, Message = "Backup: schedule saved on the Backups page: daily at {DailyAt}, keep {Keep}.")]
         public static partial void ScheduleSaved(ILogger logger, string dailyAt, int keep);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Backup: saved schedule removed on the Backups page; configuration applies: daily at {DailyAt}, keep {Keep}.")]
+        public static partial void ScheduleCleared(ILogger logger, string dailyAt, int keep);
 
         [LoggerMessage(Level = LogLevel.Information, Message = "Backup: deleted {FileName} from the backup directory.")]
         public static partial void FileDeleted(ILogger logger, string fileName);

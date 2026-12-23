@@ -65,6 +65,22 @@
         </Callout>
     }
 
+    @* The saved schedule could not be read (fix round item 4): object, cause, next step; configuration fills the gap. *@
+    @if (_schedule.ScheduleProblem == BackupScheduleReadProblem.PassphraseUnreadable)
+    {
+        <Callout Title="The scheduled passphrase could not be read" TestId="schedule-problem">
+            <ChildContent>MirbadLLM's encryption keys changed since it was saved. Until it is set again, scheduled files are written @(_schedule.PassphraseConfigured ? "with the passphrase from configuration (MirbadLLM:Backup:Passphrase)" : "without secrets").</ChildContent>
+            <Actions><ActionButton Small="true" Href="#schedule" TestId="schedule-problem-fix">Set the passphrase again</ActionButton></Actions>
+        </Callout>
+    }
+    else if (_schedule.ScheduleProblem == BackupScheduleReadProblem.DamagedFile)
+    {
+        <Callout Title="The saved schedule could not be read" TestId="schedule-problem">
+            <ChildContent>backup-schedule.json in the data folder is damaged or unreadable, so the schedule comes from configuration (MirbadLLM:Backup).</ChildContent>
+            <Actions><ActionButton Small="true" Href="#schedule" TestId="schedule-problem-fix">Save the schedule again</ActionButton></Actions>
+        </Callout>
+    }
+
     <GridRow>
         @* SCHEDULE (changes.md 7.2): configuration is the default; a save is kept in the data folder. *@
         <Card Span="4" Id="schedule" Title="Schedule" TestId="schedule-card" Note="@(_schedule.Enabled ? _schedule.DirectoryCheck.Ready ? "every day" : "runs fail until Setup is done" : "no backup folder")"
@@ -120,16 +136,20 @@
                         <span class="c-hint" id="schedule-ca-hint">Needs a passphrase.</span>
                     </div>
                 </div>
+                @* Where the schedule comes from (fix round item 5): in the card's free space, so the footer keeps one line. *@
+                <div class="c-row c-small c-muted">
+                    <span data-testid="schedule-source">@(_schedule.ScheduleSaved ? "Set on this page" : "From configuration") · controller time</span>
+                    @if (_schedule.ScheduleSaved)
+                    {
+                        <ActionButton Small="true" Kind="ButtonKind.Ghost" aria-haspopup="dialog" OnClick="() => _useConfigurationOpen = true" TestId="schedule-use-configuration">Use configuration again…</ActionButton>
+                    }
+                </div>
             </ChildContent>
             <Footer>
                 <ResultLine Outcome="_scheduleOutcome" TestId="schedule-result" />
-                @if (_scheduleOutcome is null)
-                {
-                    <span>@(_schedule.ScheduleSaved ? "Saved here. Controller time." : "Controller time.")</span>
-                }
             </Footer>
             <FooterActions>
-                <ActionButton Small="true" DisabledReason="@ScheduleOff" OnClick="SaveSchedule" TestId="schedule-save">Save schedule</ActionButton>
+                <ActionButton Small="true" DisabledReason="@ScheduleOff" OnClick="SaveScheduleAsync" TestId="schedule-save">Save schedule</ActionButton>
             </FooterActions>
         </Card>
 
@@ -280,7 +300,14 @@
         </ul>
     </ConfirmDialog>
 
+    <ConfirmDialog @bind-Open="_useConfigurationOpen" Title="Use the configured schedule again?" ConfirmLabel="Use configuration" CancelLabel="Keep this schedule"
+                   ConfirmDisabled="@(!_loginEnabled)" ConfirmDisabledReason="Needs the admin login" FooterNote="@(_loginEnabled ? NeedsLogin : null)"
+                   Action="UseConfigurationAsync" TestId="schedule-reset-dialog" ConfirmTestId="schedule-reset-confirm">
+        <p data-testid="schedule-reset-plan">Deletes the schedule saved on this page. From the next run, the time, the files kept, the name in files, the CA and the passphrase come from configuration (<code>MirbadLLM:Backup</code>) again.</p>
+    </ConfirmDialog>
+
     <ConfirmDialog @bind-Open="_deleteOpen" Title="@($"Delete {_deleting?.Name}?")" ConfirmLabel="Delete file" CancelLabel="Keep the file" Destructive="true"
+                   ConfirmDisabled="@(!_loginEnabled)" ConfirmDisabledReason="Needs the admin login" FooterNote="@(_loginEnabled ? NeedsLogin : null)"
                    Action="DeleteFileAsync" TestId="delete-file-dialog" ConfirmTestId="delete-file-confirm">
         @if (_deleting is { } file)
         {
@@ -445,7 +472,7 @@
                     {
                         <span>The share stays connected until you disconnect it.</span>
                     }
-                    @if (!_destLoginEnabled)
+                    @if (!_loginEnabled)
                     {
                         <span class="c-small" data-testid="destination-login-hint">Changing the destination needs the admin login: set <code>MirbadLLM__AdminPassword</code> and restart MirbadLLM. <a href="@BackupPages.DocsLink(BackupPages.ConfigurationDoc)" target="_blank" rel="noopener">Docs: configuration.md</a></span>
                     }
@@ -453,7 +480,7 @@
                 <FooterActions>
                     @if (_destination.Kind != BackupDestinationKind.Local && !_destination.ForeignUnit)
                     {
-                        <ActionButton Small="true" Kind="ButtonKind.Ghost" Icon="power" aria-haspopup="dialog" DisabledReason="@(_destLoginEnabled ? null : "Needs the admin login")"
+                        <ActionButton Small="true" Kind="ButtonKind.Ghost" Icon="power" aria-haspopup="dialog" DisabledReason="@(_loginEnabled ? null : "Needs the admin login")"
                                       OnClick="OpenDisconnect" TestId="destination-disconnect">Disconnect the share…</ActionButton>
                     }
                     @if (_destKind != BackupDestinationKind.Local && !_destination.ForeignUnit)
@@ -580,7 +607,7 @@
                 null, _schedule.ScheduleEditable ? "#schedule" : null, "Set it in Schedule", BackupPages.BackupDoc));
         }
 
-        if (_destination is { Kind: BackupDestinationKind.Smb } && !_destPasswordKept)
+        if (ConfiguredPasswordMissing)
         {
             items.Add(new SetupItem("destination-password-not-kept", SetupLevel.Recommended, "Backups don't carry the share's password yet",
                 Fix(@<span>MirbadLLM keeps the NAS password (encrypted) only from the next time the destination is saved. Enter it and save the destination once, so backups with a passphrase can reconnect the share on restore.</span>),

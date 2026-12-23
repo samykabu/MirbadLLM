@@ -56,7 +56,7 @@ public partial class Backup
     protected override async Task OnInitializedAsync()
     {
         _destinations = ServiceProvider.GetService<IBackupDestinationManager>();
-        _destLoginEnabled = ServiceProvider.GetService<IAdminReauthenticator>()?.LoginEnabled ?? false;
+        _loginEnabled = ServiceProvider.GetService<IAdminReauthenticator>()?.LoginEnabled ?? false;
         var caller = await AdminCallers.ResolveAsync(ServiceProvider, AuthenticationState);
         _caller = caller;
         HostNode = await BackupPages.HostNodeAsync(ServiceProvider);
@@ -160,21 +160,34 @@ public partial class Backup
 
     private string? ScheduleOff =>
         !_schedule.ScheduleEditable ? "This master has no data folder, so the schedule comes from configuration (MirbadLLM:Backup)."
+        : !_loginEnabled ? "Needs the admin login"
         : ScheduleChange is not { } change ? $"Keep newest must be a whole number from 1 to {BackupScheduleSettings.MaxKeep}."
         : BackupScheduleSettings.Problem(change) is { } problem ? problem
         : !ScheduleChanged ? "Nothing changed yet."
         : null;
 
-    private void SaveSchedule()
+    /// <summary>Save schedule: the fresh admin login (D2), as Save destination; a refusal is said beside the button.</summary>
+    private async Task SaveScheduleAsync()
     {
         if (ScheduleChange is not { } change)
         {
             return;
         }
 
+        if (_caller is not { } caller)
+        {
+            _scheduleOutcome = Outcome.Fail("Sign in to the portal. Nothing was saved.");
+            return;
+        }
+
         try
         {
-            Scheduler.SaveSchedule(change);
+            await Scheduler.SaveScheduleAsync(change, caller.User, caller.Actor);
+        }
+        catch (AdminReauthenticationException ex)
+        {
+            _scheduleOutcome = Outcome.Fail(FailureText.Show(ex.Message)!);
+            return;
         }
         catch (ArgumentException ex)
         {
@@ -190,6 +203,36 @@ public partial class Backup
         _schedule = Scheduler.GetStatus();
         ResetScheduleForm();
         _scheduleOutcome = Outcome.Ok($"Schedule saved: daily at {_schedule.DailyAt}, keep {_schedule.Keep}{(_schedule.NextRunAt is { } next ? $". Next run {UiFormat.ShortDate(next)}" : "")}.");
+    }
+
+    private bool _useConfigurationOpen;
+
+    /// <summary>"Use configuration again" (fix round item 5): deletes the saved schedule, behind its dialog and the admin login.</summary>
+    private async Task<Outcome?> UseConfigurationAsync()
+    {
+        if (_caller is not { } caller)
+        {
+            return Outcome.Fail("Sign in to the portal. Nothing was changed.");
+        }
+
+        try
+        {
+            await Scheduler.UseConfigurationAsync(caller.User, caller.Actor);
+        }
+        catch (AdminReauthenticationException ex)
+        {
+            return Outcome.Fail(FailureText.Show(ex.Message)!);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException)
+        {
+            return Outcome.Fail($"The saved schedule was not removed. {FailureText.Of(ex)}");
+        }
+
+        _schedule = Scheduler.GetStatus();
+        ResetScheduleForm();
+        _scheduleOutcome = null;
+        Toast(Outcome.Ok($"The schedule comes from configuration again: daily at {_schedule.DailyAt}, keep {_schedule.Keep}."));
+        return null;
     }
 
     // --- Files (changes.md 7.3) ---
@@ -217,10 +260,20 @@ public partial class Backup
             return Outcome.Fail("No file is chosen. Close this and press Delete… on the file again.");
         }
 
+        // The fresh admin login (D2); the actor is the signed-in caller, never a stand-in.
+        if (_caller is not { } caller)
+        {
+            return Outcome.Fail("Sign in to the portal. Nothing was deleted.");
+        }
+
         BackupDeleteResult result;
         try
         {
-            result = await Scheduler.DeleteFileAsync(file.Name, _caller?.Actor ?? AuditActors.ApiCaller("unknown"));
+            result = await Scheduler.DeleteFileAsync(file.Name, caller.User, caller.Actor);
+        }
+        catch (AdminReauthenticationException ex)
+        {
+            return Outcome.Fail(FailureText.Show(ex.Message)!);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

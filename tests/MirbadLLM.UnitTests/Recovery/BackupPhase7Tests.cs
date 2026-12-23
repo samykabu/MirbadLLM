@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using MirbadLLM.Core;
@@ -112,13 +113,66 @@ public sealed class BackupPhase7Tests : IDisposable
     }
 
     [Fact]
-    public void Schedule_ADamagedFile_FallsBackToConfiguration()
+    public void Schedule_ADamagedFile_FallsBackToConfiguration_AndSaysSo()
     {
         Directory.CreateDirectory(Data);
         File.WriteAllText(Path.Combine(Data, BackupScheduleSettings.FileName), "{ not json");
-        var settings = new BackupScheduleSettings(Configured(BackupDir), Data, _protection);
+        var log = new MirbadLLM.UnitTests.HostAgent.CapturingLogger<BackupScheduleSettings>();
+        var settings = new BackupScheduleSettings(Configured(BackupDir), Data, _protection, log);
 
         Assert.Equal(("03:00", 14), (settings.Value.DailyAt, settings.Value.Keep));
+        // The fix round's item 4: never silently.
+        Assert.Equal(BackupScheduleReadProblem.DamagedFile, settings.ReadProblem);
+        Assert.Contains(log.Entries, e => e.Level == LogLevel.Warning && e.Message.Contains(BackupScheduleSettings.FileName, StringComparison.Ordinal));
+        _ = settings.Value;
+        Assert.Single(log.Entries); // once, not on every reading
+    }
+
+    [Fact]
+    public async Task Schedule_APassphraseThatCannotBeDecrypted_IsReportedInTheStatus_AndLoggedWithoutASecret()
+    {
+        // The fix round's item 4: the Data Protection keys changed since the passphrase was saved.
+        new BackupScheduleSettings(Configured(BackupDir), Data, new EphemeralDataProtectionProvider())
+            .Save(new BackupScheduleChange("04:00", 7, null, true, "the lost passphrase"));
+        var log = new MirbadLLM.UnitTests.HostAgent.CapturingLogger<BackupScheduleSettings>();
+        var settings = new BackupScheduleSettings(Configured(BackupDir, "from configuration"), Data, _protection, log);
+
+        Assert.Equal(("04:00", "from configuration"), (settings.Value.DailyAt, settings.Value.Passphrase));
+        Assert.Equal(BackupScheduleReadProblem.PassphraseUnreadable, settings.ReadProblem);
+        var warning = Assert.Single(log.Entries);
+        Assert.Equal(LogLevel.Warning, warning.Level);
+        Assert.DoesNotContain("the lost passphrase", warning.Message, StringComparison.Ordinal);
+
+        Directory.CreateDirectory(BackupDir);
+        var scheduler = new BackupScheduler(new BackupService(new FakeModelRegistry([]), new FakeApiKeyStore(), settings, TimeProvider.System),
+            new BackupDirectory(Configured(BackupDir)), settings, TimeProvider.System, NullLogger<BackupScheduler>.Instance, schedule: settings, reauth: new FakeReauth());
+        Assert.Equal(BackupScheduleReadProblem.PassphraseUnreadable, scheduler.GetStatus().ScheduleProblem);
+
+        // Setting it again clears the problem.
+        await scheduler.SaveScheduleAsync(new BackupScheduleChange("04:00", 7, null, true, "a new passphrase"), TestAdmin.User, "admin:abc123");
+        Assert.Equal(BackupScheduleReadProblem.None, scheduler.GetStatus().ScheduleProblem);
+    }
+
+    [Fact]
+    public async Task UseConfigurationAgain_DeletesTheSavedSchedule_WithTheAdminLogin_AndIsAudited()
+    {
+        // The fix round's item 5: once saved, configuration no longer applies, until the saved schedule is removed.
+        Directory.CreateDirectory(BackupDir);
+        var (scheduler, audit) = CreateScheduler();
+        await scheduler.SaveScheduleAsync(new BackupScheduleChange("04:00", 7, null, true, "a secret passphrase"), TestAdmin.User, "admin:abc123");
+        Assert.True(scheduler.GetStatus().ScheduleSaved);
+
+        await Assert.ThrowsAsync<AdminReauthenticationException>(() => scheduler.UseConfigurationAsync(null, "api:unknown"));
+        Assert.True(scheduler.GetStatus().ScheduleSaved);
+
+        await scheduler.UseConfigurationAsync(TestAdmin.User, "admin:abc123");
+
+        var status = scheduler.GetStatus();
+        Assert.Equal((false, "03:00", 14, false), (status.ScheduleSaved, status.DailyAt, status.Keep, status.PassphraseConfigured));
+        Assert.False(File.Exists(Path.Combine(Data, BackupScheduleSettings.FileName)));
+        var line = audit.Lines[^1];
+        Assert.Equal((AuditActions.BackupSchedule, "admin:abc123", AuditResults.Succeeded), (line.Action, line.Actor, line.Result));
+        Assert.Equal("saved schedule removed: configuration applies (daily at 03:00, keep 14, no passphrase)", line.Detail);
     }
 
     [Fact]
@@ -129,7 +183,7 @@ public sealed class BackupPhase7Tests : IDisposable
         Assert.False(scheduler.GetStatus().PassphraseConfigured);
         Assert.True(scheduler.GetStatus().ScheduleEditable);
 
-        scheduler.SaveSchedule(new BackupScheduleChange("04:15", 1, "rack", true, "scheduled passphrase"));
+        await scheduler.SaveScheduleAsync(new BackupScheduleChange("04:15", 1, "rack", true, "scheduled passphrase"), TestAdmin.User, "admin:abc123");
         var status = scheduler.GetStatus();
         Assert.Equal(("04:15", 1, "rack", true, true, true), (status.DailyAt, status.Keep, status.HostName, status.PassphraseConfigured, status.ScheduleEditable, status.ScheduleSaved));
         Assert.Equal(new TimeOnly(4, 15), TimeOnly.FromDateTime(TimeZoneInfo.ConvertTime(status.NextRunAt!.Value, TimeZoneInfo.Local).DateTime));
@@ -156,7 +210,7 @@ public sealed class BackupPhase7Tests : IDisposable
             var later = TimeOnly.FromDateTime(now.AddHours(2).DateTime);
             string at = later.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture);
 
-            scheduler.SaveSchedule(new BackupScheduleChange(at, 14, null, true));
+            await scheduler.SaveScheduleAsync(new BackupScheduleChange(at, 14, null, true), TestAdmin.User, "admin:abc123");
 
             var expected = BackupScheduler.NextRun(DateTimeOffset.Now, new TimeOnly(later.Hour, later.Minute), TimeProvider.System.LocalTimeZone);
             await WaitUntilAsync(() => scheduler.GetStatus().NextRunAt == expected);
@@ -169,6 +223,60 @@ public sealed class BackupPhase7Tests : IDisposable
         }
     }
 
+    [Fact]
+    public async Task Scheduler_ASaveWhileTheLoopReadsTheClock_StillMovesTheNextRun()
+    {
+        // The fix round's item 6: a save between the loop reading the time and storing its sleep was lost until the old time.
+        Directory.CreateDirectory(BackupDir);
+        var time = new SaveOnFirstNow();
+        var (scheduler, _) = CreateScheduler(time);
+        var later = TimeOnly.FromDateTime(DateTime.Now.AddHours(2));
+        var at = new TimeOnly(later.Hour, later.Minute);
+        time.OnFirstNow = () => scheduler.SaveScheduleAsync(new BackupScheduleChange(at.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture), 14, null, true),
+            TestAdmin.User, "admin:abc123").GetAwaiter().GetResult();
+        using var cts = new CancellationTokenSource();
+        await scheduler.StartAsync(cts.Token);
+        try
+        {
+            await WaitUntilAsync(() => time.Fired); // GetStatus reads the clock too: not before the loop has
+            var expected = BackupScheduler.NextRun(DateTimeOffset.Now, at, TimeZoneInfo.Local);
+            await WaitUntilAsync(() => scheduler.GetStatus().NextRunAt == expected);
+        }
+        finally
+        {
+            await cts.CancelAsync();
+            await scheduler.StopAsync(CancellationToken.None);
+        }
+    }
+
+    [Fact]
+    public async Task ScheduleAndDelete_NeedTheAdminLoginAndAKnownCaller_AndTheScheduleIsAuditedWithoutItsPassphrase()
+    {
+        // D2 and the fix round's items 1 and 2.
+        Directory.CreateDirectory(BackupDir);
+        var (scheduler, audit) = CreateScheduler();
+        var written = await scheduler.RunNowAsync();
+        var change = new BackupScheduleChange("04:00", 7, null, true, "a secret passphrase");
+        var anonymous = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity());
+
+        await Assert.ThrowsAsync<AdminReauthenticationException>(() => scheduler.SaveScheduleAsync(change, anonymous, "api:unknown"));
+        await Assert.ThrowsAsync<AdminReauthenticationException>(() => scheduler.DeleteFileAsync(written.FileName!, null, "api:unknown"));
+        await Assert.ThrowsAsync<ArgumentException>(() => scheduler.DeleteFileAsync(written.FileName!, TestAdmin.User, " "));
+        Assert.False(scheduler.GetStatus().ScheduleSaved);
+        Assert.Single(scheduler.GetStatus().Files);
+        Assert.Empty(audit.Lines);
+
+        await scheduler.SaveScheduleAsync(change, TestAdmin.User, "admin:abc123");
+        await scheduler.SaveScheduleAsync(change with { NewPassphrase = null, RemovePassphrase = true }, TestAdmin.User, "admin:abc123");
+
+        Assert.Equal(
+        [
+            "admin:abc123 backup.schedule succeeded: daily at 04:00, keep 7, name in files the machine name, CA included, passphrase set",
+            "admin:abc123 backup.schedule succeeded: daily at 04:00, keep 7, name in files the machine name, CA included, passphrase removed",
+        ], audit.Lines.Select(l => $"{l.Actor} {l.Action} {l.Result}: {l.Detail}"));
+        Assert.DoesNotContain(audit.Lines, l => (l.Target + l.Detail).Contains("secret", StringComparison.Ordinal));
+    }
+
     // ---------------------------------------------------------------- deleting a file (7.3)
 
     [Fact]
@@ -179,7 +287,7 @@ public sealed class BackupPhase7Tests : IDisposable
         var written = await scheduler.RunNowAsync();
         File.WriteAllText(Path.Combine(BackupDir, "notes.txt"), "not a backup");
 
-        var result = await scheduler.DeleteFileAsync(written.FileName!, "admin:abc123");
+        var result = await scheduler.DeleteFileAsync(written.FileName!, TestAdmin.User, "admin:abc123");
 
         Assert.Equal(BackupDeleteResult.Deleted, result);
         Assert.Empty(scheduler.GetStatus().Files);
@@ -200,7 +308,7 @@ public sealed class BackupPhase7Tests : IDisposable
         File.WriteAllText(Path.Combine(_root, "mirbadllm-backup-dgx-20261001-030000.json"), "{}"); // outside the folder
         var (scheduler, audit) = CreateScheduler();
 
-        Assert.Equal(BackupDeleteResult.NotFound, await scheduler.DeleteFileAsync(name, "admin:abc123"));
+        Assert.Equal(BackupDeleteResult.NotFound, await scheduler.DeleteFileAsync(name, TestAdmin.User, "admin:abc123"));
 
         Assert.True(File.Exists(Path.Combine(BackupDir, "notes.txt")));
         Assert.True(File.Exists(Path.Combine(_root, "mirbadllm-backup-dgx-20261001-030000.json")));
@@ -231,6 +339,32 @@ public sealed class BackupPhase7Tests : IDisposable
 
         var tooLarge = await Assert.ThrowsAsync<BackupFormatException>(() => directory.ReadAsync("mirbadllm-backup-dgx-20261001-030000.json"));
         Assert.Contains("larger than 16 MiB", tooLarge.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ReadAsync_ALinkWithABackupFileName_IsRefused_SoNothingOutsideTheFolderIsRead()
+    {
+        // The fix round's item 3: a symbolic link (or reparse point) in the folder is not a backup file of the folder.
+        Directory.CreateDirectory(BackupDir);
+        var (scheduler, _) = CreateScheduler();
+        var written = await scheduler.RunNowAsync();
+        string outside = Path.Combine(_root, "outside.json");
+        File.Copy(Path.Combine(BackupDir, written.FileName!), outside);
+        const string linkName = "mirbadllm-backup-dgx-20261001-030000.json";
+        try
+        {
+            File.CreateSymbolicLink(Path.Combine(BackupDir, linkName), outside);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Assert.Skip("Creating symbolic links is not permitted for this user.");
+        }
+
+        var directory = new BackupDirectory(Configured(BackupDir));
+
+        var refused = await Assert.ThrowsAsync<BackupFormatException>(() => directory.ReadAsync(linkName));
+        Assert.Contains("is a link", refused.Message, StringComparison.Ordinal);
+        Assert.Single(BackupService.Parse(await directory.ReadAsync(written.FileName)).Models); // a real file still reads
     }
 
     // ---------------------------------------------------------------- the SMB password asked only when it changes (7.8)
@@ -265,6 +399,30 @@ public sealed class BackupPhase7Tests : IDisposable
         {
             Kind = BackupDestinationKind.Smb, Server = "192.0.2.200", Share = "backups", Subfolder = "mirbadllm", Username = "dgx-backup", Password = password,
         };
+    }
+
+    [Theory]
+    [InlineData(BackupDestinationKind.Smb, "192.0.2.200", "backups", "dgx-backup", true)]
+    [InlineData(BackupDestinationKind.Smb, " 192.0.2.200 ", "backups", "dgx-backup", true)]
+    [InlineData(BackupDestinationKind.Smb, "192.0.2.201", "backups", "dgx-backup", false)]
+    [InlineData(BackupDestinationKind.Smb, "192.0.2.200", "other", "dgx-backup", false)]
+    [InlineData(BackupDestinationKind.Smb, "192.0.2.200", "backups", "someone-else", false)]
+    [InlineData(BackupDestinationKind.Nfs, "192.0.2.200", "backups", "dgx-backup", false)]
+    public async Task Destination_HasKeptPassword_AnswersWithTheRuleAnEmptyPasswordUses(BackupDestinationKind kind, string server, string share, string user, bool kept)
+    {
+        // The fix round's item 7: the page asks yes or no, and the answer is the rule Test and Save use, never the password.
+        var client = new FakeBackupMountClient();
+        var manager = new BackupDestinationManager(client, new BackupDirectory(Configured(BackupDir), () => ""),
+            NullLogger<BackupDestinationManager>.Instance, new FakeReauth(), new BackupDestinationSecretStore(Data, _protection));
+        await manager.ApplyAsync(new BackupDestinationRequest
+        {
+            Kind = BackupDestinationKind.Smb, Server = "192.0.2.200", Share = "backups", Username = "dgx-backup", Password = "nas-secret",
+        }, TestAdmin.User, "sid:test");
+        var request = new BackupDestinationRequest { Kind = kind, Server = server, Share = share, Username = user };
+
+        Assert.Equal(kept, manager.HasKeptPassword(request));
+        await manager.TestAsync(request);
+        Assert.Equal(kept, client.Tested[^1].Password == "nas-secret");
     }
 
     // ---------------------------------------------------------------- a restore's summary (7.18)
@@ -331,7 +489,7 @@ public sealed class BackupPhase7Tests : IDisposable
         var service = new BackupService(new FakeModelRegistry([new ModelDefinition { Id = "a", ServedName = "A", ModelPath = "A" }]), new FakeApiKeyStore(), settings, time ?? TimeProvider.System);
         var audit = new RecordingAudit();
         var scheduler = new BackupScheduler(service, new BackupDirectory(configured), settings, time ?? TimeProvider.System,
-            NullLogger<BackupScheduler>.Instance, schedule: settings, audit: audit);
+            NullLogger<BackupScheduler>.Instance, schedule: settings, audit: audit, reauth: new FakeReauth());
         return (scheduler, audit);
     }
 
@@ -342,6 +500,26 @@ public sealed class BackupPhase7Tests : IDisposable
         {
             Assert.True(DateTime.UtcNow < deadline, "Condition not met within 10 s.");
             await Task.Delay(10);
+        }
+    }
+
+    /// <summary>The system clock that runs <see cref="OnFirstNow"/> once, at the first reading after it is set.</summary>
+    private sealed class SaveOnFirstNow : TimeProvider
+    {
+        private int _fired;
+
+        public Action? OnFirstNow { get; set; }
+
+        public bool Fired => Volatile.Read(ref _fired) == 1;
+
+        public override DateTimeOffset GetUtcNow()
+        {
+            if (OnFirstNow is { } action && Interlocked.Exchange(ref _fired, 1) == 0)
+            {
+                action();
+            }
+
+            return base.GetUtcNow();
         }
     }
 

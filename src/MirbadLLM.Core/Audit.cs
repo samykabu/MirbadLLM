@@ -171,6 +171,9 @@ public static class AuditActions
     /// <summary>A backup file deleted from the backup directory on the Backups page (the file name is the target).</summary>
     public const string BackupDelete = "backup.delete";
 
+    /// <summary>The backup schedule saved on the Backups page, or its saved file removed (never a passphrase, only whether it changed).</summary>
+    public const string BackupSchedule = "backup.schedule";
+
     /// <summary>API key created, revoked or deleted.</summary>
     public const string ApiKey = "api-key";
 }
