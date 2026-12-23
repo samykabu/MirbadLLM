@@ -407,6 +407,7 @@ public sealed class RemoteModelRuntime : IModelRuntime, IModelLauncher
             using var admission = _scenarioAdmissions?.BeginStart(node.Id, scenarioAdmissionId);
             RequireServing(node.Id, model.Id, forStart: true);
             var live = _cache.GetNode(node.Id);
+            LaunchSpecBuilder.RequirePinnedImage(model, node, (live?.Capabilities ?? node.LastCapabilities)?.Images);
             status = await LaunchOnNodeAsync(model, node, mode, force, tuning, handleSelfConflict: true, ct, useMemoryReserve).ConfigureAwait(false);
             if (!tuning && live is not null)
             {
@@ -913,13 +914,16 @@ public sealed class RemoteModelRuntime : IModelRuntime, IModelLauncher
 
     private async Task<ModelStatus> MapAsync(string id, ModelDefinition? saved, NodeModelRuntime? runtime, CancellationToken ct)
     {
+        var changed = saved is { Container.PinnedImageId: not null, Placement: { } placed }
+            ? ImageChange.Of(saved, (_cache.GetNode(placed.NodeId)?.Capabilities ?? (await _nodes.GetAsync(placed.NodeId, ct).ConfigureAwait(false))?.LastCapabilities)?.Images)
+            : null;
         if (runtime is null)
         {
-            return new ModelStatus(id, ModelState.Stopped);
+            return new ModelStatus(id, ModelState.Stopped) { ImageChanged = changed };
         }
 
         bool pending = await IsRestartPendingAsync(saved, runtime, ct).ConfigureAwait(false);
-        return new ModelStatus(id, runtime.State, runtime.InstanceId, runtime.HostPort, runtime.Since, runtime.Error, pending);
+        return new ModelStatus(id, runtime.State, runtime.InstanceId, runtime.HostPort, runtime.Since, runtime.Error, pending) { ImageChanged = changed };
     }
 
     /// <summary>

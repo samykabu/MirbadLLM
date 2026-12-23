@@ -49,6 +49,14 @@ public static class BasaltArgs
         {
             return "Basalt image input must be dynamic or cpu. Leave it unset for no image input.";
         }
+        if (settings.ReasoningEffort is not null && !BasaltSettings.ReasoningEfforts.Contains(settings.ReasoningEffort))
+        {
+            return "Basalt reasoning effort must be none, low, medium, high, xhigh or max. Leave it unset for the template's default.";
+        }
+        if (settings.SpecDepth is < 0 or > BasaltSettings.MaxSpecDepth)
+        {
+            return $"Basalt draft depth must be 0 to {BasaltSettings.MaxSpecDepth}. Leave it unset for the pack's default.";
+        }
 
         // shortcut: one GPU per model until per-GPU Basalt placement and admission are supported.
         if (model.Placement?.GpuUuids?.Count > 1 || model.Placement?.GpuIndices?.Count > 1)
@@ -56,6 +64,52 @@ public static class BasaltArgs
             return "Choose one GPU for this Basalt model.";
         }
         return null;
+    }
+
+    /// <summary>
+    /// Refuses reasoning effort and draft depth on <paramref name="node"/> when its Basalt is known to be older than 0.10.0.
+    /// Null when the model sets neither or the version is unknown (then the start shows whether the image takes them).
+    /// </summary>
+    public static string? VersionProblem(ModelDefinition model, NodeRecord node)
+    {
+        if (model.Basalt is not { ReasoningEffort: not null } and not { SpecDepth: not null })
+        {
+            return null;
+        }
+        if (KnownVersion(model, node) is { } version && version < BasaltSettings.EffortAndSpecSince)
+        {
+            return $"Basalt {version} on node '{node.Id}' does not take reasoning effort or draft depth; they need Basalt 0.10.0 or later. Leave them unset, or use a newer Basalt.";
+        }
+        // An older agent's process validator refuses the two flags with a reason that does not name them.
+        return model.Basalt.Delivery == LaunchDelivery.Process && node.LastCapabilities is { } reported &&
+            !reported.Features.Contains(AgentFeatures.BasaltEffortAndSpec, StringComparer.Ordinal)
+            ? $"The agent on node '{node.Id}' is too old for Basalt reasoning effort or draft depth; update the agent, or leave them unset."
+            : null;
+    }
+
+    /// <summary>
+    /// The Basalt version <paramref name="model"/> would run on <paramref name="node"/>: the pinned or default native
+    /// executable, or the image tag (<c>basalt:0.10.0</c>, <c>basalt:v0.10.0-x</c>). Null when neither names a version.
+    /// </summary>
+    public static Version? KnownVersion(ModelDefinition model, NodeRecord node)
+    {
+        string? tag = model.Basalt?.Delivery == LaunchDelivery.Process
+            ? model.Basalt.ExecutableVersion ?? LaunchSpecBuilder.NodeDefaultExecutableVersion(node, RuntimeKind.Basalt)
+            : ImageTag(model.Container?.Image);
+        if (tag is null)
+        {
+            return null;
+        }
+        string number = tag.TrimStart('v', 'V').Split('-')[0];
+        // 0.10 is 0.10.0: Version(0, 10) would compare below Version(0, 10, 0).
+        return number.Contains('.') && Version.TryParse(number, out var version) ? new Version(version.Major, version.Minor, Math.Max(version.Build, 0)) : null;
+    }
+
+    private static string? ImageTag(string? image)
+    {
+        string? name = image?.Split('@')[0];
+        int colon = name?.LastIndexOf(':') ?? -1;
+        return colon > 0 && !name![colon..].Contains('/') ? name[(colon + 1)..] : null;
     }
 
     internal static ModelDefinition Parse(LaunchConfig launch, ModelDefinition model)
@@ -88,6 +142,8 @@ public static class BasaltArgs
                 ExecutableVersion = launch.Kind == LaunchDelivery.Process ? launch.ExecutableVersion : null,
                 ShortRead = int.TryParse(Value("--short-read"), NumberStyles.None, CultureInfo.InvariantCulture, out int shortRead) ? shortRead : null,
                 Vision = Value("--vision"),
+                ReasoningEffort = Value("--reasoning-effort"),
+                SpecDepth = int.TryParse(Value("--spec"), NumberStyles.None, CultureInfo.InvariantCulture, out int spec) ? spec : null,
             },
             Container = launch.Kind == LaunchDelivery.Container
                 ? (model.Container ?? new ContainerRuntimeSettings { Image = "" }) with { Image = launch.Image ?? "", ImageDigest = launch.ImageDigest }
@@ -110,6 +166,8 @@ public static class BasaltArgs
             .. model.KvCacheDtype == "auto" ? Array.Empty<string>() : new[] { "--kv", model.KvCacheDtype },
             .. settings.ShortRead is { } shortRead ? new[] { "--short-read", shortRead.ToString(CultureInfo.InvariantCulture) } : Array.Empty<string>(),
             .. settings.Vision is { } vision ? new[] { "--vision", vision } : Array.Empty<string>(),
+            .. settings.ReasoningEffort is { } effort ? new[] { "--reasoning-effort", effort } : Array.Empty<string>(),
+            .. settings.SpecDepth is { } spec ? new[] { "--spec", spec.ToString(CultureInfo.InvariantCulture) } : Array.Empty<string>(),
             .. container ? new[] { "--allowed-host", "ss-" + model.Id } : Array.Empty<string>()];
     }
 }

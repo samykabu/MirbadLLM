@@ -172,6 +172,23 @@ public static class LaunchSpecBuilder
     }
 
     /// <summary>
+    /// Refuses a launch when <paramref name="images"/> (the node's last report) shows the model's image tag on another
+    /// image than its recipe refresh pinned (<see cref="ImageChange"/>). A model without a pin is never refused here.
+    /// </summary>
+    public static void RequirePinnedImage(ModelDefinition model, NodeRecord node, IReadOnlyList<ImageInfo>? images)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        ArgumentNullException.ThrowIfNull(node);
+        if (ImageChange.Of(model, images) is { } changed)
+        {
+            throw Refusal(node, ErrorCodes.SpecRejected,
+                $"Model '{model.Id}' was not started: its image {model.Container!.Image} changed on node '{node.Id}' " +
+                $"(pinned {changed.Pinned}, now {changed.Current}). Refresh the recipe image, or pin the new one.",
+                new SpecRejectedDetails("image changed"));
+        }
+    }
+
+    /// <summary>
     /// A refusal the master makes from its own view of the node, shaped like the agent's (W8 review MN-128): an
     /// <see cref="ArgumentException"/> over a 422 <see cref="AgentException"/> with <paramref name="code"/>, exactly what
     /// <see cref="Agents.AgentErrorMapper"/> makes of the agent's own <c>gpu_missing</c>/<c>spec_rejected</c>, so the admin
@@ -722,7 +739,7 @@ public static class LaunchSpecBuilder
             throw new ArgumentException(tensorFoldProblem, nameof(model));
         }
 
-        if (model.Runtime == RuntimeKind.Basalt && BasaltArgs.Problem(model) is { } basaltProblem)
+        if (model.Runtime == RuntimeKind.Basalt && (BasaltArgs.Problem(model) ?? BasaltArgs.VersionProblem(model, node)) is { } basaltProblem)
         {
             throw new ArgumentException(basaltProblem, nameof(model));
         }
@@ -951,7 +968,7 @@ public static class LaunchSpecBuilder
 
     internal static BuiltLaunchSpec BuildBasaltProcess(ModelDefinition model, NodeRecord node, IReadOnlyList<string>? nodeFeatures = null)
     {
-        if (BasaltArgs.Problem(model) is { } problem)
+        if ((BasaltArgs.Problem(model) ?? BasaltArgs.VersionProblem(model, node)) is { } problem)
         {
             throw new ArgumentException(problem, nameof(model));
         }
