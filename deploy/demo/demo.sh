@@ -309,6 +309,7 @@ if has backups; then settings+=(MirbadLLM__DevSeed__BackUp=true); fi
 if has access; then
   settings+=(MirbadLLM__DevSeed__Tokens__huggingface=demo-hf-token-not-a-secret-q7Zp MirbadLLM__DevSeed__Tokens__ngc=demo-ngc-key-not-a-secret-W3n8
     MirbadLLM__DevSeed__Tokens__github=demo-ghcr-token-not-a-secret-L5vd MirbadLLM__DevSeed__Tokens__old-hf=demo-old-token-not-a-secret-a1Bc)
+  access_token=MirbadLLM__DevSeed__RestoreToken=huggingface
 fi
 # Every node enrolls once on the enroll listener, all from 127.0.0.1 and within a minute when no jobs or library runs sit
 # between them: demo-dgx, demo-pc and the joiners. The product allows 5 attempts per address a minute; with more nodes
@@ -906,8 +907,9 @@ if has attention || has password || has restoring || has restored; then
   step "Restarting the master${password:+ with the admin password \"demo\"}${restore:+ (it restores $restore)}"
   kill "$MASTER"
   wait "$MASTER" 2>/dev/null || true
+  # With access, the restore picks the saved token huggingface, so Tokens lists the running restore under it.
   start_master "${settings[@]}" ${JOINERS[0]:+MirbadLLM__DevJoinTokens__AutoApprove=false} ${password:+MirbadLLM__AdminPassword=demo} \
-    ${restore:+MirbadLLM__DevSeed__Restore=$restore}
+    ${restore:+MirbadLLM__DevSeed__Restore=$restore} ${restore:+${access_token:-}}
   wait_until 90 "the fake models in /v1/models" served
   ! has attention || wait_until 60 "the master to mark the job" grep -q '"Recovery required"' "$ROOT/master/scenario-jobs/${job//-/}.json"
 fi

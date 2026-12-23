@@ -130,6 +130,13 @@ public sealed record MoveDetails
     /// <summary>True while the stale source instance still has to be stopped after a force-commit.</summary>
     public bool SourceCleanupPending { get; init; }
 
+    /// <summary>
+    /// The saved token's name the move downloads with (never its value), so Tokens lists the active move; null without a
+    /// saved token and in records written before it.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? TokenName { get; init; }
+
     /// <summary>Durable acquisition progress for each required checkpoint folder.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<MoveFolderWork>? Folders { get; init; }
@@ -280,6 +287,10 @@ public sealed record ModelMoveRequest
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? HfToken { get; init; }
+
+    /// <summary>The saved token's name when <see cref="HfToken"/> was picked from one; kept on the move record. Not part of the API body.</summary>
+    [JsonIgnore]
+    public string? HfTokenName { get; init; }
 
     /// <summary>Redacts the password and the token.</summary>
     public override string ToString() =>

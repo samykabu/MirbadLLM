@@ -29,6 +29,9 @@ public sealed class DevSeedOptions
     /// node of the same id here (the operator's target) and nothing else (no keys, Services, history or node settings).
     /// </summary>
     public string? Restore { get; set; }
+
+    /// <summary>A saved token the restore picks, by name, as the Restore page does (Tokens then lists the running restore).</summary>
+    public string? RestoreToken { get; set; }
 }
 
 /// <summary>Registration, guard and the restore request of the development seed.</summary>
@@ -167,6 +170,11 @@ public sealed partial class DevSeedService(
             ? [.. (await registry.ListAsync(ct).ConfigureAwait(false)).Where(n => n.Approved && !n.Revoked).Select(n => n.Id)]
             : [];
         var request = DevSeed.RestoreRequest(backup, nodeIds);
+        if (services.GetService<ITokenStore>() is { } tokens &&
+            (await tokens.ListAsync(ct).ConfigureAwait(false)).FirstOrDefault(t => t.Name == _options.RestoreToken) is { } picked)
+        {
+            request = request with { HuggingFaceToken = await tokens.GetValueAsync(picked.Id, ct).ConfigureAwait(false), HuggingFaceTokenName = picked.Name };
+        }
 
         // A download or start on a node the master has not reached yet would fail: wait until each target node is connected.
         var cache = services.GetService<INodeStatusCache>();

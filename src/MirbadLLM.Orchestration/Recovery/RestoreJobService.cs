@@ -79,6 +79,10 @@ public sealed record RestoreJobSnapshot(
     /// failure leaves in place, since a definition is never taken back. Empty before the definitions are written.
     /// </summary>
     public IReadOnlyList<string> Written { get; init; } = [];
+
+    /// <summary>The saved token's name the restore downloads with (never its value), so Tokens lists the running restore.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? TokenName { get; init; }
 }
 
 /// <summary>What the owner chose on the restore page.</summary>
@@ -114,6 +118,9 @@ public sealed record RestoreRequest(
 {
     /// <summary>The signed-in admin session: managed services and the backup destination are changed only with it, as on their pages.</summary>
     public System.Security.Claims.ClaimsPrincipal? User { get; init; }
+
+    /// <summary>The saved token's name when <see cref="HuggingFaceToken"/> was picked from one; kept on the job.</summary>
+    public string? HuggingFaceTokenName { get; init; }
 
     /// <summary>Redacts the Hugging Face token, the share password and the secrets (records print every member otherwise).</summary>
     public override string ToString() =>
@@ -257,7 +264,10 @@ public sealed partial class RestoreJobService(
                     0, 0, null))
                 .ToList();
 
-            var job = new Job(Guid.NewGuid().ToString("N")[..12], timeProvider.GetUtcNow(), rows);
+            var job = new Job(Guid.NewGuid().ToString("N")[..12], timeProvider.GetUtcNow(), rows)
+            {
+                TokenName = string.IsNullOrWhiteSpace(request.HuggingFaceToken) ? null : request.HuggingFaceTokenName,
+            };
             _job?.Cancellation.Dispose();
             _job = job;
             job.Task = Task.Run(() => RunAsync(job, request, job.Cancellation.Token));
@@ -1119,6 +1129,8 @@ public sealed partial class RestoreJobService(
 
         public DateTimeOffset StartedAt { get; } = startedAt;
 
+        public string? TokenName { get; init; }
+
         public List<RestoreModelProgress> Rows { get; set; } = rows;
 
         public List<string> Notes { get; } = [];
@@ -1142,7 +1154,7 @@ public sealed partial class RestoreJobService(
         /// <summary>Nodes already reported as unavailable (guarded by the service's gate).</summary>
         public HashSet<string> UnavailableNodes { get; } = new(StringComparer.Ordinal);
 
-        public RestoreJobSnapshot Snapshot() => new(Id, State, StartedAt, FinishedAt, [.. Rows], [.. Notes], Error) { Written = [.. Written] };
+        public RestoreJobSnapshot Snapshot() => new(Id, State, StartedAt, FinishedAt, [.. Rows], [.. Notes], Error) { Written = [.. Written], TokenName = TokenName };
     }
 
     private static partial class Log

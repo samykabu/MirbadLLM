@@ -187,7 +187,7 @@ internal sealed class MoveTransferRelay(IAgentClientFactory clients, AgentOperat
         };
         return await runner.SubmitAsync(agent.NodeId, AgentRoutes.MoveTransferOpen, work.Folder, body,
             static (client, request, token) => client.OpenTransferAsync(request, token),
-            StateOf, status => status.Error?.Code, AuditOwners.Move(record.Id), ct).ConfigureAwait(false);
+            StateOf, status => status.Error?.Code, AuditOwners.Move(record.Id), ct: ct).ConfigureAwait(false);
     }
 
     private async Task<MoveTransferStatus> WaitReadyAsync(IAgentClient agent, MoveTransferStatus status, MoveTransferLease lease,
@@ -225,7 +225,7 @@ internal sealed class MoveTransferRelay(IAgentClientFactory clients, AgentOperat
         var lease = await LeaseAsync(agent, id, null, check, ct).ConfigureAwait(false);
         var status = await runner.SubmitAsync(agent.NodeId, AgentRoutes.MoveTransferFinish, id, Action(),
             (client, request, token) => client.FinishTransferAsync(id, request, token),
-            StateOf, value => value.Error?.Code, AuditOwners.Move(record.Id), ct).ConfigureAwait(false);
+            StateOf, value => value.Error?.Code, AuditOwners.Move(record.Id), ct: ct).ConfigureAwait(false);
         status = await WaitReadyAsync(agent, status, lease, check, ct).ConfigureAwait(false);
         if (status.Phase != MoveTransferPhase.Completed)
         {

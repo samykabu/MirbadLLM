@@ -441,9 +441,11 @@ public partial class Restore
         }
 
         string? token;
+        string? tokenName;
         try
         {
             token = await PickedTokenAsync();
+            tokenName = token is not null && ServiceProvider.GetService<ITokenStore>() is { } tokens ? await tokens.NameOfAsync(_hfTokenId) : null;
         }
         catch (InvalidOperationException ex)
         {
@@ -465,7 +467,7 @@ public partial class Restore
                 ApplyNodeSettings: _applyNodeSettings,
                 ImportHistory: _importHistory,
                 ApplyDestination: _applyDestination ? DestinationToApply : null,
-                ClientKey: _caller?.ClientKey ?? AdminCallers.UnknownClient) { User = _caller?.User });
+                ClientKey: _caller?.ClientKey ?? AdminCallers.UnknownClient) { User = _caller?.User, HuggingFaceTokenName = tokenName });
         }
         catch (InvalidOperationException ex)
         {

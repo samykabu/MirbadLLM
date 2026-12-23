@@ -726,6 +726,36 @@ public sealed class MoveTests
     }
 
     /// <summary>
+    /// D4: a move started with a saved token keeps the token's name on its record in ownership.json (never the value), so
+    /// Tokens lists the active move; a record without the field (as written before) reads with no name.
+    /// </summary>
+    [Fact]
+    public async Task Move_WithASavedToken_KeepsItsNameOnTheRecord_NeverTheValue()
+    {
+        const string token = "hf_moveNamedSecret0123456789";
+        await using var cluster = await MoveCluster.StartAsync(MoveCluster.Model("m1", "m1-ckpt"));
+        await using var master = await cluster.StartMasterAsync();
+        await cluster.Pc.SetDownloadsHeldAsync(true);
+
+        var record = await master.Moves.StartMoveAsync("m1",
+            new ModelMoveRequest { TargetNodeId = MoveCluster.Target, HfToken = token, HfTokenName = "hf-team" }, new MoveCaller("admin:test", "test"), Ct);
+
+        Assert.Equal("hf-team", record.Move!.TokenName);
+        Assert.Equal("hf-team", (await master.Ownership.GetForModelAsync("m1", Ct))!.Move!.TokenName);
+        string file = File.ReadAllText(Path.Combine(cluster.DataDir, "ownership.json"));
+        Assert.Contains("hf-team", file, StringComparison.Ordinal);
+        Assert.DoesNotContain(token, file, StringComparison.Ordinal);
+
+        await cluster.Pc.SetDownloadsHeldAsync(false);
+        await master.WaitForMoveEndAsync("m1");
+
+        var old = new MoveDetails { SourceNodeId = "dgx", SourceNodeUid = "u1", TargetNodeId = "pc", TargetNodeUid = "u2" };
+        string json = JsonSerializer.Serialize(old, JsonSerializerOptions.Web);
+        Assert.DoesNotContain("tokenName", json, StringComparison.OrdinalIgnoreCase);
+        Assert.Null(JsonSerializer.Deserialize<MoveDetails>(json, JsonSerializerOptions.Web)!.TokenName);
+    }
+
+    /// <summary>
     /// W8 review (MN-128): a target that refuses the start after the commit (memory admission) ends the move with the
     /// reason, audited as failed, instead of retrying it forever while the record holds the model.
     /// </summary>
