@@ -701,13 +701,15 @@ public sealed partial class NodeStatusCache : INodeStatusCache
         {
             if (_entries.TryGetValue(nodeId, out NodeEntry? entry))
             {
-                string error = Describe(nodeId, failure);
-                if (!string.Equals(entry.LastError, error, StringComparison.Ordinal))
+                // Logged once per distinct raw cause (two causes can read the same in plain words); the record keeps the plain words (XC-05).
+                string raw = failure.GetType().FullName + ": " + failure.Message;
+                if (!string.Equals(entry.LastRawError, raw, StringComparison.Ordinal))
                 {
-                    NodeStatusCacheLog.CallFailed(_logger, nodeId, failure); // the record keeps the plain words (XC-05)
+                    NodeStatusCacheLog.CallFailed(_logger, nodeId, failure);
                 }
 
-                entry.LastError = error;
+                entry.LastRawError = raw;
+                entry.LastError = Describe(nodeId, failure);
                 PublishLocked(entry, _time.GetUtcNow());
             }
         }
@@ -977,6 +979,7 @@ public sealed partial class NodeStatusCache : INodeStatusCache
     {
         entry.LastContact = now;
         entry.LastError = null;
+        entry.LastRawError = null;
     }
 
     /// <summary>Must hold <see cref="_gate"/>.</summary>
@@ -1336,6 +1339,9 @@ public sealed partial class NodeStatusCache : INodeStatusCache
         public long? BlockedAtEpoch { get; set; }
 
         public string? LastError { get; set; }
+
+        /// <summary>The raw cause behind <see cref="LastError"/> (type and message), for the log only.</summary>
+        public string? LastRawError { get; set; }
 
         public DateTimeOffset? LastContact { get; set; }
 

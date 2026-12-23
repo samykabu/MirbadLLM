@@ -49,6 +49,49 @@ public sealed class FailureTextTests
         Assert.Equal(shown, FailureText.Show(shown)); // mapping twice changes nothing
     }
 
+    /// <summary>Hugging Face errors as the agent and the hub client word them (RangeDownloader, AgentDownloadService, HuggingFaceHubClient).</summary>
+    public static TheoryData<string, string> HuggingFaceSamples => new()
+    {
+        { "https://huggingface.co refused model-00001-of-00002.safetensors (HTTP 403): the token is missing, wrong or has no access to this repo.", "Hugging Face refused access" },
+        { "https://huggingface.co refused config.json (HTTP 401): the token is missing, wrong or has no access to this repo. (on node pc)", "Hugging Face refused access" },
+        { "https://huggingface.co has no model.safetensors (HTTP 404).", "Hugging Face did not find the model or the file" },
+        { "https://huggingface.co answered model.safetensors with HTTP 429.", "Hugging Face rate limited this node" },
+        { "https://huggingface.co answered model.safetensors with HTTP 503.", "Hugging Face had a problem of its own" },
+        { "The Hugging Face API answered HTTP 404 for 'org/model'.", "Hugging Face did not find the model or the file" },
+        { "Hugging Face could not be reached from this node: Connection refused (huggingface.co:443)", "Hugging Face could not be reached from this node." },
+        { "Hugging Face could not be reached from this node: No route to host (huggingface.co:443)", "Hugging Face could not be reached from this node." },
+        { "Hugging Face could not be reached from this node: The SSL connection could not be established, see inner exception.", "Hugging Face could not be reached from this node." },
+        { "Hugging Face could not be reached from this node: Response status code does not indicate success: 502 (Bad Gateway).", "Hugging Face had a problem of its own" },
+    };
+
+    [Theory]
+    [MemberData(nameof(HuggingFaceSamples))]
+    public void Show_AHuggingFaceError_SaysHuggingFace_AndNeverAnAgentCause(string raw, string expected)
+    {
+        string shown = FailureText.Show(raw)!;
+
+        Assert.Contains(expected, shown, StringComparison.Ordinal);
+        Assert.Contains("try again", shown, StringComparison.OrdinalIgnoreCase); // a next step
+        foreach (string agentCause in (string[])["agent", "Re-pair", "HTTP/2"])
+        {
+            Assert.DoesNotContain(agentCause, shown, StringComparison.Ordinal);
+        }
+
+        Assert.Equal(shown, FailureText.Show(shown)); // mapping twice changes nothing
+    }
+
+    [Fact]
+    public void Of_AHuggingFaceRefusalFromAMirror_SaysHuggingFace_AndAProductSentencePassesUnchanged()
+    {
+        var mirror = new MirbadLLM.NodeRuntime.HuggingFaceApiException("https://hf-mirror.lan refused config.json (HTTP 403): the token is missing, wrong or has no access to this repo.");
+
+        Assert.StartsWith("Hugging Face refused access", FailureText.Of(mirror), StringComparison.Ordinal);
+
+        const string Gated = "'org/model' looks like a gated or private model. Provide a Hugging Face access token that has been granted access to it.";
+        Assert.Equal(Gated, FailureText.Show(Gated));
+        Assert.Equal(Gated, FailureText.Of(new MirbadLLM.NodeRuntime.HuggingFaceApiException(Gated)));
+    }
+
     [Fact]
     public void Show_NamesTheObjectBeforeARawText_AndLeavesAPlainTextAsItWas()
     {

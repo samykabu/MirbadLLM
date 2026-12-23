@@ -45,6 +45,18 @@ public sealed class JsonNodeRegistryTests : IDisposable
         Labels = ["x64", "rtx"],
     };
 
+    [Fact]
+    public async Task AJoinTokenRefusal_ReadsWithoutTheParameterNameOrTheActualValue()
+    {
+        using var registry = CreateRegistry();
+
+        var lifetime = await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => registry.CreateJoinTokenAsync("pc-office", TimeSpan.FromDays(2), JoinTokenPurpose.Join));
+        var purpose = await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => registry.CreateJoinTokenAsync("pc-office", TimeSpan.FromHours(1), (JoinTokenPurpose)99));
+
+        Assert.Equal("A join token lifetime must be between 10 minutes and 24 hours.", MirbadLLM.Orchestration.FailureText.Of(lifetime));
+        Assert.Equal("Unknown join token purpose.", MirbadLLM.Orchestration.FailureText.Of(purpose));
+    }
+
     // ---- CRUD -------------------------------------------------------------------------------------------------------
 
     [Fact]

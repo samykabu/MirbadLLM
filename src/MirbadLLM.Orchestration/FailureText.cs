@@ -28,10 +28,13 @@ public static partial class FailureText
         ArgumentNullException.ThrowIfNull(exception);
         var messages = new List<string>();
         bool timeout = false;
+        bool huggingFace = false;
         for (Exception? e = exception; e is not null; e = e.InnerException)
         {
             messages.Add(e.Message);
             timeout |= e is TimeoutException;
+            huggingFace |= e is MirbadLLM.NodeRuntime.HuggingFaceApiException
+                || (e is MirbadLLM.Agent.Contracts.AgentException agent && Multinode.RemoteAgentErrors.IsHuggingFaceRefusal(agent));
         }
 
         // An exception type the product defines carries the product's sentence, even when it was never thrown (Task.FromException).
@@ -39,7 +42,8 @@ public static partial class FailureText
             && BenchmarkJobResults.PlainReason(exception.Message) is { Length: > 0 } own
             ? own
             : BenchmarkJobResults.PlainCause(exception);
-        return Rule(string.Join(" | ", messages))
+        string text = string.Join(" | ", messages);
+        return (huggingFace ? HuggingFaceRule(text) : Rule(text))
             ?? (timeout ? NoAnswerInTime : null)
             ?? ParameterName().Replace(fallback, "");
     }
@@ -66,6 +70,13 @@ public static partial class FailureText
     /// <summary>The first rule that knows the raw text, or null.</summary>
     private static string? Rule(string text)
     {
+        // The agent's transport rules below (status, refused, no route, TLS) are about the master's call to the agent; a
+        // Hugging Face error that the agent passed on has its own words.
+        if (HuggingFace().IsMatch(text))
+        {
+            return HuggingFaceRule(text);
+        }
+
         if (CertificateRefused().IsMatch(text))
         {
             return "The node's agent showed a certificate the master does not trust. Re-pair the node, then try again.";
@@ -138,14 +149,45 @@ public static partial class FailureText
         return null;
     }
 
+    /// <summary>A Hugging Face error in words, or null for a product sentence (a gated model, a repo not found) that already says it.</summary>
+    private static string? HuggingFaceRule(string text)
+    {
+        if (Status().Match(text) is { Success: true } status)
+        {
+            return int.Parse(status.Groups["code"].Value, CultureInfo.InvariantCulture) switch
+            {
+                401 or 403 => "Hugging Face refused access: the token is missing, wrong or has no access to this model. Check the token, then try again.",
+                404 or 410 => "Hugging Face did not find the model or the file. Check the repo id and the revision, then try again.",
+                429 => "Hugging Face rate limited this node. Wait a few minutes, then try again.",
+                408 or >= 500 => "Hugging Face had a problem of its own. Wait a few minutes, then try again.",
+                _ => "Hugging Face turned the request down. Check the repo id, the revision and the token, then try again.",
+            };
+        }
+
+        return Unreached().IsMatch(text) || Refused().IsMatch(text) || NoName().IsMatch(text) || NoRoute().IsMatch(text)
+            || Tls().IsMatch(text) || Cut().IsMatch(text) || Slow().IsMatch(text)
+            ? "Hugging Face could not be reached from this node. Check the node's internet access, then try again."
+            : null;
+    }
+
     private static string At(string who, Match match) =>
         match.Groups["addr"].Success ? $"{who} at {match.Groups["addr"].Value}" : who;
 
     private static string Host(string address) => address.Split(':')[0];
 
-    /// <summary>The " (Parameter 'node')" an <see cref="ArgumentException"/> appends to the product's sentence.</summary>
-    [GeneratedRegex(@"\s*\(Parameter '[^']*'\)", RegexOptions.CultureInvariant, 1000)]
+    /// <summary>
+    /// The " (Parameter 'node')" an <see cref="ArgumentException"/> appends to the product's sentence, and the "Actual value
+    /// was …" line an <see cref="ArgumentOutOfRangeException"/> adds.
+    /// </summary>
+    [GeneratedRegex(@"\s*\(Parameter '[^']*'\)|\s*Actual value was [^\r\n]*", RegexOptions.CultureInvariant, 1000)]
     private static partial Regex ParameterName();
+
+    /// <summary>A Hugging Face error: it names Hugging Face, or it is the download's own "{origin} refused / has no / answered … HTTP n".</summary>
+    [GeneratedRegex(@"Hugging ?Face|huggingface\.co|https?://\S+ (?:refused|has no|answered) .*\bHTTP \d{3}", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
+    private static partial Regex HuggingFace();
+
+    [GeneratedRegex(@"could not be reached", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
+    private static partial Regex Unreached();
 
     [GeneratedRegex(@"presented a certificate the master refused|certificate_unknown|bad certificate", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 1000)]
     private static partial Regex CertificateRefused();
