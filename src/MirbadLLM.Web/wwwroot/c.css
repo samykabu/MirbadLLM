@@ -599,16 +599,9 @@ dialog.c-dlg::backdrop { background: var(--ss-overlay); }
 
 /* ---------- the frame of every page (product additions, phase 1; Components/Layout/MainLayout.razor) ---------- */
 /* --c-bars is the height that stays at the top of the window: both bars, the top bar alone on a page outside the
-   goals (Error, Not found), nothing on a phone, where the bars scroll away with the page. A page that is not rebuilt
-   reads it as --ss-statusbar-h for its sticky offsets and window-high panes (set on <body> in Components/App.razor). */
+   goals (Error, Not found), nothing on a phone, where the bars scroll away with the page. */
 :root:has(.c-app--plain) { --c-bars: var(--c-top); }
 @media (max-width: 640px) { :root, :root:has(.c-app--plain) { --c-bars: 0px; } }
-/* A page that is not rebuilt keeps app.css's ".main" padding inside <main>. The room app.css leaves under it for the
-   phone's bottom bar is not needed any more: the goals are in the top bar. */
-@media (max-width: 639.98px) { .c-oldframe { padding-bottom: var(--ss-sp-6); } }
-/* Beside the rail the old page was 1,440 px wide at most. It gets the rail's width at every window width, so on a wide
-   screen the room left at its right is what it was, not a rail wider. */
-.c-oldframe > * { max-width: calc(1440px + var(--ss-sidenav-w)); }
 /* The system messages above the page are in "product additions, phase 1: system messages", at the end of the file. */
 
 /* ---------- top bar and second bar (product additions, phase 1) ---------- */
@@ -661,11 +654,9 @@ dialog.c-dlg::backdrop { background: var(--ss-overlay); }
 /* On a phone the sentence stays beside the icon and the buttons go under it. */
 @media (max-width: 640px) { .c-banner > span { flex: 1 1 0; } .c-banner > .c-btns { flex: 1 0 100%; } }
 /* Above the page a banner runs the full width of the window. A box (What's new; a one-time tip and the tour's
-   waiting note, which js/tour.js puts in the tip slot) keeps the side room of the page under it: that of app.css's ".main"
-   above a page that is not rebuilt, the rebuilt page's own above a rebuilt one. A dialog a notice
+   waiting note, which js/tour.js puts in the tip slot) keeps the side room of the page under it. A dialog a notice
    keeps closed in the page takes no room. */
 .c-notices > .c-callout, .c-notices > :not(.c-ui):not(dialog):not(:empty) { margin: var(--ss-sp-4) var(--ss-sp-4) 0; }
-@media (min-width: 960px) { .c-notices:not(.c-notices--c) > .c-callout, .c-notices:not(.c-notices--c) > :not(.c-ui):not(dialog):not(:empty) { margin-inline: var(--ss-sp-5); max-width: calc(1440px + var(--ss-sidenav-w)); } }
 .c-notices--c > .c-callout, .c-notices--c > :not(.c-ui):not(dialog):not(:empty) { margin-top: var(--c-gap); }
 @media (max-width: 639.98px) { .c-notices--c > .c-callout, .c-notices--c > :not(.c-ui):not(dialog):not(:empty) { margin-inline: 12px; } }
 .c-notices > :not(.c-ui) > .c-callout + .c-callout { margin-top: var(--ss-sp-2); }
