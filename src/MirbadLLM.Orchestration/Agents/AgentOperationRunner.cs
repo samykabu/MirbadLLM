@@ -44,6 +44,9 @@ public sealed class AgentOperationRunner
     // A node's silence counts from no earlier than this: a last contact read back from disk after a restart is stale.
     private readonly DateTimeOffset _startedAt;
 
+    // Per update the master ended on its timeout: the node contact its agent was last asked at (MaxValue: the agent does not know it).
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, DateTimeOffset> _replayTried = new(StringComparer.Ordinal);
+
     public AgentOperationRunner(
         IAgentClientFactory clients,
         IAgentOperationReferenceStore store,
@@ -339,10 +342,10 @@ public sealed class AgentOperationRunner
                 {
                     await SettleOpenAgentUpdateAsync(reference, seen, ct).ConfigureAwait(false);
                 }
-                else if (reference.EndedByMasterTimeout() && seen > reference.ClosedAt
-                    && await _clients.GetClient(reference.NodeId).GetOperationAsync(reference.OperationId, ct).ConfigureAwait(false) is { } status)
+                else if (reference.EndedByMasterTimeout() && seen is { } contact && contact > reference.ClosedAt
+                    && !(_replayTried.TryGetValue(reference.OperationId, out DateTimeOffset tried) && tried >= contact))
                 {
-                    await CloseFromStatusAsync(status, ct).ConfigureAwait(false);
+                    await ReplayMasterTimeoutAsync(reference, contact, ct).ConfigureAwait(false);
                 }
             }
             catch (Exception ex) when (!ct.IsCancellationRequested)
@@ -350,6 +353,34 @@ public sealed class AgentOperationRunner
                 AgentClientLog.SettleFailed(_logger, ex, reference.OperationId, reference.NodeId);
             }
         }
+    }
+
+    /// <summary>
+    /// Asks the agent once per new contact how an update the master ended on its timeout really ended; an agent that does not
+    /// know the operation is not asked again. An unreachable node is only a debug line: it is asked again at its next contact.
+    /// </summary>
+    private async Task ReplayMasterTimeoutAsync(AgentOperationReference reference, DateTimeOffset contact, CancellationToken ct)
+    {
+        _replayTried[reference.OperationId] = contact;
+        OperationStatus? status;
+        try
+        {
+            status = await _clients.GetClient(reference.NodeId).GetOperationAsync(reference.OperationId, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            AgentClientLog.ReplayUnanswered(_logger, reference.OperationId, reference.NodeId, ex.Message);
+            return;
+        }
+
+        if (status is null)
+        {
+            // shortcut: "do not ask again" is kept in memory, so a restarted master asks once more; persist it if that ever matters.
+            _replayTried[reference.OperationId] = DateTimeOffset.MaxValue;
+            return;
+        }
+
+        await CloseFromStatusAsync(status, ct).ConfigureAwait(false);
     }
 
     private async Task SettleOpenAgentUpdateAsync(AgentOperationReference reference, DateTimeOffset? seen, CancellationToken ct)

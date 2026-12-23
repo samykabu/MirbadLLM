@@ -19,6 +19,7 @@ namespace MirbadLLM.UnitTests.Recovery;
 /// </summary>
 public sealed class BackupPhase7Tests : IDisposable
 {
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
     private readonly string _root = Path.Combine(Path.GetTempPath(), "mirbadllm-tests-" + Guid.NewGuid().ToString("N"));
     private readonly EphemeralDataProtectionProvider _protection = new();
 
@@ -365,6 +366,75 @@ public sealed class BackupPhase7Tests : IDisposable
         var refused = await Assert.ThrowsAsync<BackupFormatException>(() => directory.ReadAsync(linkName));
         Assert.Contains("is a link", refused.Message, StringComparison.Ordinal);
         Assert.Single(BackupService.Parse(await directory.ReadAsync(written.FileName)).Models); // a real file still reads
+    }
+
+    [Fact]
+    public async Task ReadCappedAsync_AStreamThatYieldsMoreThanItsLength_IsCutOneByteOverTheLimit()
+    {
+        // A file that reports a small length but grows while it is read: the reader stops at the limit, not at the length.
+        var growing = new GrowingStream(reportedLength: 10, actualLength: BackupService.MaxFileBytes + (4 * 1024 * 1024));
+
+        var refused = await Assert.ThrowsAsync<BackupFormatException>(() => BackupDirectory.ReadCappedAsync(growing, BackupService.MaxFileBytes, Ct));
+
+        Assert.Contains("larger than 16 MiB", refused.Message, StringComparison.Ordinal);
+        Assert.Equal(BackupService.MaxFileBytes + 1, growing.Position);
+    }
+
+    [Fact]
+    public async Task ReadAsync_AnEmptyFile_OrAFifo_IsRefusedWithoutWaiting()
+    {
+        // The fix round's item 3: only a regular file is read; opening a FIFO would wait for a writer.
+        Directory.CreateDirectory(BackupDir);
+        var directory = new BackupDirectory(Configured(BackupDir));
+        const string emptyName = "mirbadllm-backup-dgx-20261001-030000.json";
+        await File.WriteAllBytesAsync(Path.Combine(BackupDir, emptyName), [], Ct);
+        var empty = await Assert.ThrowsAsync<BackupFormatException>(() => directory.ReadAsync(emptyName, Ct));
+        Assert.Contains("not a regular file", empty.Message, StringComparison.Ordinal);
+
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows has no FIFO in a folder.");
+        const string fifoName = "mirbadllm-backup-dgx-20261002-030000.json";
+        using (var mkfifo = System.Diagnostics.Process.Start("mkfifo", Path.Combine(BackupDir, fifoName)))
+        {
+            await mkfifo.WaitForExitAsync(Ct);
+            Assert.SkipUnless(mkfifo.ExitCode == 0, "mkfifo is not available.");
+        }
+
+        var read = directory.ReadAsync(fifoName, Ct);
+        Assert.Same(read, await Task.WhenAny(read, Task.Delay(TimeSpan.FromSeconds(10), Ct))); // it did not wait for a writer
+        var fifo = await Assert.ThrowsAsync<BackupFormatException>(() => read);
+        Assert.Contains("not a regular file", fifo.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>A stream that says it is <c>reportedLength</c> bytes long and yields <c>actualLength</c>.</summary>
+    private sealed class GrowingStream(long reportedLength, long actualLength) : Stream
+    {
+        public override bool CanRead => true;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => false;
+
+        public override long Length => reportedLength;
+
+        public override long Position { get; set; }
+
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            count = (int)Math.Min(count, actualLength - Position);
+            Array.Fill(buffer, (byte)'{', offset, count);
+            Position += count;
+            return count;
+        }
+
+        public override void Flush()
+        {
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 
     // ---------------------------------------------------------------- the SMB password asked only when it changes (7.8)

@@ -147,6 +147,76 @@ public sealed class AgentUpdateSettleTests : IDisposable
     }
 
     [Fact]
+    public async Task AQuietEnd_IsAskedAboutOncePerNewContact_AndNotAgainOnceTheAgentDoesNotKnowIt()
+    {
+        using var store = Store();
+        var runner = Runner(store);
+        await store.AddAsync(Reference(), Ct);
+        _agent.Unreachable = true;
+        DateTimeOffset lastContact = _clock.GetUtcNow();
+        _clock.Advance(AgentOperationRunner.AgentUpdateQuietDeadline + TimeSpan.FromSeconds(1));
+        await runner.SettleAgentUpdatesAsync(_ => lastContact, Ct);
+        Assert.Equal(ErrorCodes.NodeUnreachable, (await store.GetAsync("op-update", Ct))!.ErrorCode);
+        int calls = _agent.Calls;
+
+        // A new contact: asked once (the node still does not answer); the next pass with no newer contact does not ask.
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        lastContact = _clock.GetUtcNow();
+        await runner.SettleAgentUpdatesAsync(_ => lastContact, Ct);
+        Assert.Equal(calls + 1, _agent.Calls);
+        await runner.SettleAgentUpdatesAsync(_ => lastContact, Ct);
+        Assert.Equal(calls + 1, _agent.Calls);
+
+        // The agent answers that it does not know the operation: the record stays Failed and is not asked about again.
+        _agent.Unreachable = false;
+        _agent.Answer = null;
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        lastContact = _clock.GetUtcNow();
+        await runner.SettleAgentUpdatesAsync(_ => lastContact, Ct);
+        Assert.Equal(calls + 2, _agent.Calls);
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        lastContact = _clock.GetUtcNow();
+        await runner.SettleAgentUpdatesAsync(_ => lastContact, Ct);
+        Assert.Equal(calls + 2, _agent.Calls);
+        Assert.Equal(AgentOperationOutcome.Failed, (await store.GetAsync("op-update", Ct))!.Outcome);
+    }
+
+    [Fact]
+    public async Task AnOperationsFileFromBeforeTheFixRound_ReadsUnchanged_AndItsFailedUpdateIsNotAskedAgain()
+    {
+        // Written before ErrorCode and TokenName existed: a Failed update (the master's sentence, no code) and a download.
+        Directory.CreateDirectory(_root);
+        string old = $$"""
+            {"schemaVersion":1,"references":[
+             {"operationId":"op-update","nodeId":"{{NodeId}}","nodeUid":"uid-bad","action":"{{OperationKinds.AgentUpdate}}","target":"aaaaaaaaaaaa",
+              "payloadDigest":"digest","issuedAt":"2026-12-22T10:00:00+00:00","expiresAt":"2026-12-23T10:00:00+00:00",
+              "createdAt":"2026-12-22T10:00:00+00:00","status":"closed","outcome":"failed",
+              "error":"The agent of demo-bad has not answered for more than 10 minutes since the update was sent, so the master ended it.",
+              "closedAt":"2026-12-22T10:11:00+00:00"},
+             {"operationId":"op-download","nodeId":"{{NodeId}}","nodeUid":"uid-bad","action":"{{OperationKinds.Download}}","target":"folder",
+              "payloadDigest":"digest","issuedAt":"2026-12-22T10:00:00+00:00","expiresAt":"2026-12-23T10:00:00+00:00",
+              "createdAt":"2026-12-22T10:00:00+00:00","status":"open"}]}
+            """;
+        await File.WriteAllTextAsync(Path.Combine(_root, AgentOperationReferenceDocument.FileName), old, Ct);
+        using var store = Store();
+
+        var update = (await store.GetAsync("op-update", Ct))!;
+        var download = (await store.GetAsync("op-download", Ct))!;
+        Assert.Equal(AgentOperationOutcome.Failed, update.Outcome);
+        Assert.StartsWith("The agent of demo-bad has not answered", update.Error, StringComparison.Ordinal);
+        Assert.Null(update.ErrorCode);
+        Assert.False(update.EndedByMasterTimeout());
+        Assert.Null(download.TokenName);
+        Assert.Equal(AgentOperationReferenceStatus.Open, download.Status);
+
+        _agent.Answer = Status(OperationState.Succeeded, null);
+        _clock.Advance(TimeSpan.FromMinutes(20));
+        await Runner(store).SettleAgentUpdatesAsync(_ => _clock.GetUtcNow(), Ct);
+        Assert.Equal(0, _agent.Calls);
+        Assert.Equal(AgentOperationOutcome.Failed, (await store.GetAsync("op-update", Ct))!.Outcome);
+    }
+
+    [Fact]
     public async Task AQuietEnd_IsAlsoReplacedByTheAgentsEvent()
     {
         using var store = Store();
@@ -278,9 +348,12 @@ public sealed class AgentUpdateSettleTests : IDisposable
 
         internal HashSet<string> Broken { get; } = [];
 
+        internal int Calls { get; private set; }
+
         protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
         {
             if (targetMethod?.Name != nameof(IAgentClient.GetOperationAsync)) throw new NotSupportedException(targetMethod?.Name);
+            Calls++;
             string id = (string)args![0]!;
             if (Broken.Contains(id))
             {

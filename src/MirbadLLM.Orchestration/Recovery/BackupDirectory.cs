@@ -258,22 +258,39 @@ public sealed partial class BackupDirectory
         }
 
         // A link (or reparse point) could lead out of the folder: only a plain file of the folder is read.
-        if (new FileInfo(path).LinkTarget is not null)
+        var file = new FileInfo(path);
+        if (file.LinkTarget is not null)
         {
             throw new BackupFormatException($"{name} is a link, not a backup file of {Path}. Copy the file itself into the folder.");
         }
 
-        // Read at most one byte over the limit, so a file that grows (or a special file) cannot fill the memory.
+        // A FIFO, device or socket reports a size of 0 on Linux, and opening a FIFO would wait for a writer: never opened.
+        // An empty regular file is no backup either.
+        if (file.Length == 0)
+        {
+            throw new BackupFormatException($"{name} is empty or not a regular file, so it is not a backup. Choose another file.");
+        }
+
         await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, FileOptions.Asynchronous);
+        return await ReadCappedAsync(stream, BackupService.MaxFileBytes, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Reads at most one byte over <paramref name="max"/>, whatever the stream says its length is, so a file that grows (or a
+    /// special file) cannot fill the memory.
+    /// </summary>
+    /// <exception cref="BackupFormatException">The stream holds more than <paramref name="max"/> bytes.</exception>
+    internal static async Task<byte[]> ReadCappedAsync(Stream stream, long max, CancellationToken ct)
+    {
         using var content = new MemoryStream();
         var buffer = new byte[81920];
         int read;
-        while ((read = await stream.ReadAsync(buffer.AsMemory(0, (int)Math.Min(buffer.Length, BackupService.MaxFileBytes + 1 - content.Length)), ct).ConfigureAwait(false)) > 0)
+        while ((read = await stream.ReadAsync(buffer.AsMemory(0, (int)Math.Min(buffer.Length, max + 1 - content.Length)), ct).ConfigureAwait(false)) > 0)
         {
             content.Write(buffer, 0, read);
-            if (content.Length > BackupService.MaxFileBytes)
+            if (content.Length > max)
             {
-                throw new BackupFormatException($"The file is larger than {BackupService.MaxFileBytes / (1024 * 1024)} MiB; a mirbadllm backup is much smaller.");
+                throw new BackupFormatException($"The file is larger than {max / (1024 * 1024)} MiB; a mirbadllm backup is much smaller.");
             }
         }
 
