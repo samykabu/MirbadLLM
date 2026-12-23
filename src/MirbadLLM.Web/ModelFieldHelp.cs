@@ -455,19 +455,6 @@ public static class ModelFieldHelp
              "run's figures noisy; the run records that. The model under test always pauses.",
         Example: "On for a small embedding model that is always in use.");
 
-    public static readonly FieldHelpText MoveTarget = new(
-        What: "The node the model moves to. Only nodes that are online, not draining and run the model's runtime can take it.",
-        Why: "The target checks every checkpoint folder the model needs: it reuses matching files, copies from the current node or " +
-             "downloads the pinned sources. The model keeps serving here until that is done.",
-        Example: "A node with more free memory, to make room here for a larger model.");
-
-    public static readonly FieldHelpText MoveToken = new(
-        What: "A saved Hugging Face access token for a gated or private repo, picked by name (Access, Tokens), for this move's download.",
-        Why: "Its value is read as the move starts, kept in memory until the download ends and passed to the target node; it is " +
-             "never logged or sent to the browser. A move resumed after a master restart has no token: if its download then " +
-             "fails, start the move again.",
-        Example: "Needed for a gated repo; empty for a public one.");
-
     /// <summary>
     /// The help of every field of the editor, by the field's <c>data-testid</c> (the ids <c>phase5/fields.md</c> lists, with
     /// a <c>&lt;…&gt;</c> part for ids that carry a row, a GPU or a node). A field drawn on several runtimes has one entry;

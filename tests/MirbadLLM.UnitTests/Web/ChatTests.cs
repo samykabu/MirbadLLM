@@ -321,6 +321,24 @@ public sealed class ChatTests
     // ---- the conversation ----
 
     [Fact]
+    public void TheShellsChatIsOpenSelector_FindsTheConversationsMessages_AndNothingBeforeTheFirst()
+    {
+        // js/shell.js asks before the n key clears a chat when this selector finds something on the page.
+        string shell = ShortcutsTests.RepoFile("src/MirbadLLM.Web/wwwroot/js/shell.js");
+        string selector = System.Text.RegularExpressions.Regex.Match(shell,
+            @"function chatIsOpen\(\) \{\s*return !!document\.querySelector\('\[data-chat-open\], (?<s>[^']+)'\);").Groups["s"].Value;
+        Assert.StartsWith("#chat-conversation ", selector, StringComparison.Ordinal);
+        var client = new FakeChatClient();
+        client.ChunksToYield.AddRange([new ChatChunk(Content: "Hello"), new ChatChunk(FinishReason: "stop")]);
+        using var ctx = Context(ReadyEndpoints("model-a"), client);
+        var cut = ctx.Render<Chat>();
+
+        Assert.Empty(cut.FindAll(selector));
+        cut = Send(cut, "hi there");
+        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll(selector).Count(e => e.TagName == "DD")), TimeSpan.FromSeconds(10));
+    }
+
+    [Fact]
     public void SendingStreamsTheReplyIntoTheTranscriptWithItsStats_AndCopyAndRegenerate()
     {
         var client = new FakeChatClient();

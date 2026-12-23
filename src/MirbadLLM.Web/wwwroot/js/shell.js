@@ -1078,7 +1078,7 @@
     // conversation has messages (#newchat-dialog); from another page it opens the Playground. A button that asks by
     // itself says so with data-shortcut-asks and is pressed without a second question.
     function chatIsOpen() {
-        return !!document.querySelector('[data-chat-open], #chat-conversation .msg');
+        return !!document.querySelector('[data-chat-open], #chat-conversation [data-testid^="chat-message-"]');
     }
 
     function newChatButton() {
