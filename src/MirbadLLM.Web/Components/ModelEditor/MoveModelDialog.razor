@@ -585,11 +585,16 @@ else
         }
 
         string? hfToken = null;
+        string? hfTokenName = null;
         if (!string.IsNullOrEmpty(_hfTokenId))
         {
             try
             {
-                hfToken = Services.GetService<ITokenStore>() is { } store ? await store.GetValueAsync(_hfTokenId) : null;
+                if (Services.GetService<ITokenStore>() is { } store)
+                {
+                    hfToken = await store.GetValueAsync(_hfTokenId);
+                    hfTokenName = await store.NameOfAsync(_hfTokenId);
+                }
             }
             catch (InvalidOperationException ex)
             {
@@ -610,6 +615,7 @@ else
             TargetNodeId = target.Id,
             GpuUuids = target.Discrete ? [.. _targetGpus] : null,
             HfToken = hfToken,
+            HfTokenName = hfTokenName,
         };
         try
         {

@@ -2690,7 +2690,10 @@ else
                 Revision: string.IsNullOrWhiteSpace(_download.Revision) ? null : _download.Revision.Trim(),
                 Token: await SelectedTokenAsync(),
                 Folder: string.IsNullOrWhiteSpace(_download.Folder) ? null : _download.Folder.Trim(),
-                AllowPatterns: patterns.Length > 0 ? patterns : null);
+                AllowPatterns: patterns.Length > 0 ? patterns : null)
+            {
+                TokenName = Services.GetService<ITokenStore>() is { } tokens ? await tokens.NameOfAsync(_download.TokenId) : null,
+            };
 
             _activeDownloader = NodeDownloader();
             _downloadStatus = await _activeDownloader.StartAsync(request);

@@ -657,6 +657,7 @@ public sealed partial class MoveService : IHostedService, IDisposable
                 TargetNodeUid = target.Uid,
                 TargetGpuUuids = placement.GpuUuids is { Count: > 0 } selected ? [.. selected] : [],
                 WasRunning = running,
+                TokenName = string.IsNullOrWhiteSpace(request.HfToken) ? null : request.HfTokenName,
                 Folders = work,
             },
         };
@@ -921,7 +922,7 @@ public sealed partial class MoveService : IHostedService, IDisposable
                         DownloadState.Failed => OperationState.Failed,
                         DownloadState.Cancelled => OperationState.Cancelled,
                         _ => null,
-                    }, errorOf: null, owner: AuditOwners.Move(record.Id), ct).ConfigureAwait(false);
+                    }, errorOf: null, owner: AuditOwners.Move(record.Id), ct: ct).ConfigureAwait(false);
                 MoveServiceLog.DownloadStarted(_logger, record.ModelId, record.Id, source.RepoId, folder, nodeId);
             }
             catch (AgentException ex) when (ex.Code == ErrorCodes.AlreadyRunning)

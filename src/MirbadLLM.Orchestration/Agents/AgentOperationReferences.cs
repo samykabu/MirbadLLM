@@ -78,6 +78,13 @@ public sealed record AgentOperationReference
     /// <summary>The job, move, restore or edit record that owns it (design §6.7); null for plain actions.</summary>
     public string? Owner { get; init; }
 
+    /// <summary>
+    /// The saved token's name a download was started with (never its value), so Tokens lists the running download; null
+    /// for every other operation, a raw token, and records written before it.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? TokenName { get; init; }
+
     /// <summary>When the reference was written.</summary>
     public DateTimeOffset CreatedAt { get; init; }
 

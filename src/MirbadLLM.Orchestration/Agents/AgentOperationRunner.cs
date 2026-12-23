@@ -112,7 +112,7 @@ public sealed class AgentOperationRunner
         string? owner = null,
         CancellationToken ct = default)
         where TRequest : AgentMutation =>
-        SubmitAsync(nodeId, route, target, request, send, status => status.State, status => status.Error?.Code, owner, ct);
+        SubmitAsync(nodeId, route, target, request, send, status => status.State, status => status.Error?.Code, owner, ct: ct);
 
     /// <summary>
     /// Submits a mutation with any response type (e.g. <c>POST /downloads</c> answers a download status):
@@ -127,6 +127,7 @@ public sealed class AgentOperationRunner
         Func<TResult, OperationState?> stateOf,
         Func<TResult, string?>? errorOf = null,
         string? owner = null,
+        string? tokenName = null,
         CancellationToken ct = default)
         where TRequest : AgentMutation
     {
@@ -161,6 +162,7 @@ public sealed class AgentOperationRunner
             IssuedAt = request.IssuedAt,
             ExpiresAt = request.ExpiresAt,
             Owner = owner,
+            TokenName = tokenName,
             CreatedAt = _time.GetUtcNow(),
         };
         await _store.AddAsync(reference, ct).ConfigureAwait(false);

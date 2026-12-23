@@ -248,6 +248,33 @@ public sealed class RestoreJobServiceTests
         Assert.Empty(h.Runtime.StartAttempts);
     }
 
+    /// <summary>D4: the running job keeps the saved token's name (never its value) for Tokens; a raw token has no name.</summary>
+    [Fact]
+    public async Task ASavedToken_ItsNameIsOnTheJob_NeverItsValue_AndARawTokenHasNoName()
+    {
+        const string Token = "hf_restoreNamedSecret0123456789";
+        var h = Create(options: new RestoreJobOptions { PollInterval = TimeSpan.FromMilliseconds(20) });
+        h.Downloader.PollsToComplete = int.MaxValue;
+        var backup = new BackupDocument { Models = [Model("a", false, new ModelSource("o/A", "A"))] };
+
+        var named = h.Service.Start(new RestoreRequest(backup, null, ["a"], true, false, false, HuggingFaceToken: Token) { HuggingFaceTokenName = "hf-team" });
+        Assert.Equal("hf-team", named.TokenName);
+        string json = System.Text.Json.JsonSerializer.Serialize(h.Service.Current, System.Text.Json.JsonSerializerOptions.Web);
+        Assert.Contains("\"tokenName\":\"hf-team\"", json, StringComparison.Ordinal);
+        Assert.DoesNotContain(Token, json, StringComparison.Ordinal);
+        await h.Service.CancelAsync();
+        h.Service.Clear();
+
+        var raw = h.Service.Start(new RestoreRequest(backup, null, ["a"], true, false, false, HuggingFaceToken: Token));
+        Assert.Null(raw.TokenName);
+        Assert.DoesNotContain("tokenName", System.Text.Json.JsonSerializer.Serialize(raw, System.Text.Json.JsonSerializerOptions.Web), StringComparison.Ordinal);
+        await h.Service.CancelAsync();
+        h.Service.Clear();
+
+        Assert.Null(h.Service.Start(new RestoreRequest(backup, null, ["a"], true, false, false) { HuggingFaceTokenName = "hf-team" }).TokenName);
+        await h.Service.CancelAsync();
+    }
+
     [Fact]
     public async Task Start_RefusesASecondRestoreWhileOneRuns()
     {

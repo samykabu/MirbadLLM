@@ -62,3 +62,14 @@ public interface ITokenStore
 
 /// <summary>Outcome of <see cref="ITokenStore.ImportAsync"/>.</summary>
 public sealed record SavedTokenImportResult(int Added, int Skipped);
+
+/// <summary>Helpers over <see cref="ITokenStore"/>.</summary>
+public static class TokenStoreExtensions
+{
+    /// <summary>The name of saved token <paramref name="id"/> (recorded on a download, move or restore that uses it); null for none or a deleted one.</summary>
+    public static async Task<string?> NameOfAsync(this ITokenStore store, string? id, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(store);
+        return string.IsNullOrEmpty(id) ? null : (await store.ListAsync(ct).ConfigureAwait(false)).FirstOrDefault(t => t.Id == id)?.Name;
+    }
+}

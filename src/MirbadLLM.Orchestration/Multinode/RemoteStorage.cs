@@ -79,7 +79,8 @@ public sealed partial class RemoteHuggingFaceDownloader : IHuggingFaceDownloader
                 s => ToOperationState(s.State),
                 errorOf: null,
                 owner: null,
-                ct).ConfigureAwait(false);
+                tokenName: body.Token is null ? null : request.TokenName,
+                ct: ct).ConfigureAwait(false);
             return status.ToDownloadStatus() with { HubEndpointNotice = notice };
         }
         catch (Exception ex) when (RemoteAgentErrors.IsAgentFailure(ex))
