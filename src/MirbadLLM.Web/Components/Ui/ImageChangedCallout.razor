@@ -15,7 +15,7 @@
 {
     <Callout Tone="Tone.Busy" Icon="warning" Title="@($"Image changed: {Model.ServedName} cannot start until its recipe image is refreshed")" TestId="image-changed">
         <ChildContent>
-            <span data-testid="image-changed-refusal">@LaunchSpecBuilder.ImageChangedRefusal(Model, NodeId, change)</span>
+            <span class="c-ic-refusal" data-testid="image-changed-refusal">@LaunchSpecBuilder.ImageChangedRefusal(Model, NodeId, change)</span>
         </ChildContent>
         <Actions>
             <ActionButton Small="true" Icon="refresh" OnClick="Ask" TestId="image-changed-refresh" aria-haspopup="dialog"
