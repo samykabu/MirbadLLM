@@ -2,7 +2,9 @@
 @rendermode InteractiveServer
 @attribute [RebuiltPage]
 @using MirbadLLM.Orchestration.Benchmarking
+@using MirbadLLM.Orchestration.Agents
 @using MirbadLLM.Orchestration.Multinode
+@using MirbadLLM.Orchestration.Recovery
 @inject ITokenStore TokenStore
 @inject IJSRuntime JS
 @inject IServiceProvider Services
@@ -11,8 +13,9 @@
 
 @* Access › Tokens (option C, screen "tokens"; changes.md 7.37-7.42, AC-03, AC-04, AC-05, D-22): the saved tokens with
    what uses each one, and the places a token is picked. "Used by" is what the master can tell from its own data: the
-   models whose start reads the token by name (ContainerCredentials.UsesOf) and the Model Almanac pairing. A running
-   download holds the token's value, not its name, so it is not listed. Add and Edit are one dialog that keeps what was
+   models whose start reads the token by name (ContainerCredentials.UsesOf), the Model Almanac pairing, and the running
+   downloads, moves and restores that recorded the token's name when they started (one started before that, or with a
+   raw token through the API, has no name and is not listed). Add and Edit are one dialog that keeps what was
    typed when a save is refused; nothing is saved or deleted on load. A token value is never rendered back. *@
 <CPage TestId="tokens-page">
     <PageHeader Title="Tokens">
@@ -55,7 +58,7 @@
                         <tbody>
                             @foreach (var token in _tokens)
                             {
-                                var uses = UsesOf(token);
+                                var uses = AllUsesOf(token);
                                 @* @key: the Edit buttons' references must follow their token when a rename or an add reorders the rows. *@
                                 <tr @key="token.Id" data-testid="token-row-@token.Id">
                                     <td><span class="c-name">@token.Name</span></td>
@@ -64,7 +67,7 @@
                                         @if (uses.Count == 0)
                                         {
                                             <StateBadge Text="Not in use" Tone="Tone.Idle" Icon="state-stopped" />
-                                            <span class="c-sub">no model names it</span>
+                                            <span class="c-sub">no model names it and no download runs with it</span>
                                         }
                                         else
                                         {
@@ -106,7 +109,7 @@
                 </KeyValues>
             </ChildContent>
             <Footer>
-                <span>A form keeps which token was picked, never its value. The value is read on the master when the request is sent, so Used by lists models, not running downloads.</span>
+                <span>A form keeps which token was picked, never its value. The value is read on the master when the request is sent.</span>
             </Footer>
         </Card>
     </GridRow>
@@ -189,7 +192,7 @@
         <p>The value is taken off this master. It cannot be read back; to use it again, paste it into a new token.</p>
         @if (_deleteTarget is { } target)
         {
-            var uses = UsesOf(target);
+            var uses = AllUsesOf(target);
             @if (uses.Count > 0)
             {
                 <Callout Tone="Tone.Busy" Icon="warning" Title="@($"{(uses.Count == 1 ? "1 thing uses" : $"{uses.Count} things use")} {target.Name}")" TestId="delete-token-uses">
@@ -217,6 +220,7 @@
     private List<SavedToken> _tokens = [];
     private IReadOnlyList<ModelDefinition> _models = [];
     private string? _almanacCredential;
+    private List<(string Token, TokenUse Use)> _running = [];
     private readonly Dictionary<string, ElementReference> _editButtons = new(StringComparer.Ordinal);
     private string _name = "";
     private string _value = "";
@@ -295,6 +299,7 @@
         _tokens = [.. await TokenStore.ListAsync()];
         _models = Services.GetService<IModelRegistry>() is { } registry ? await registry.ListAsync() : [];
         _almanacCredential = Services.GetService<AlmanacPublisher>()?.SavedCredentialName;
+        _running = await RunningAsync();
         foreach (string stale in _editButtons.Keys.Where(id => !_tokens.Any(t => t.Id == id)).ToList())
         {
             _editButtons.Remove(stale);
@@ -320,6 +325,65 @@
         }
 
         return uses;
+    }
+
+    private List<TokenUse> AllUsesOf(SavedToken token) =>
+        [.. UsesOf(token), .. _running.Where(r => string.Equals(r.Token, token.Name, StringComparison.OrdinalIgnoreCase)).Select(r => r.Use)];
+
+    /// <summary>
+    /// The running downloads, moves and restores that recorded a saved token's name (never its value). A download is listed
+    /// while its node says it is queued or downloading; a node that does not answer within 3 s is left out, as on Overview.
+    /// </summary>
+    private async Task<List<(string Token, TokenUse Use)>> RunningAsync()
+    {
+        const string Keeps = "keeps going: it already holds the value.";
+        List<(string, TokenUse)> running = [];
+        if (Services.GetService<IAgentOperationReferenceStore>() is { } references && Services.GetService<IRestoreNodeResources>() is { } nodes)
+        {
+            var named = (await references.ListOpenAsync())
+                .Where(r => r.Action == MirbadLLM.Agent.Contracts.OperationKinds.Download && r.TokenName is not null).ToList();
+            var lists = await Task.WhenAll(named.Select(r => r.NodeId).Distinct(StringComparer.Ordinal).Select(async node =>
+            {
+                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+                try
+                {
+                    return (node, list: await nodes.DownloaderFor(node).ListAsync(timeout.Token));
+                }
+                catch (Exception ex) when (ex is not OutOfMemoryException)
+                {
+                    return (node, list: (IReadOnlyList<DownloadStatus>)[]);
+                }
+            }));
+            foreach (var reference in named)
+            {
+                var status = lists.First(l => l.node == reference.NodeId).list.FirstOrDefault(d =>
+                    d.Folder == reference.Target && d.State is DownloadState.Queued or DownloadState.Downloading);
+                if (status is not null)
+                {
+                    string what = status.TotalBytes > 0 ? $"{UiFormat.Bytes(status.BytesDownloaded)} of {UiFormat.Bytes(status.TotalBytes)}" : "running";
+                    running.Add((reference.TokenName!, new TokenUse($"Download of {status.RepoId} on {reference.NodeId}",
+                        ObjectLinks.NodeTab(reference.NodeId, "operations"), what, Keeps)));
+                }
+            }
+        }
+
+        if (Services.GetService<IOwnershipStore>() is { } ownership)
+        {
+            foreach (var record in await ownership.ListAsync())
+            {
+                if (record is { Kind: OwnershipKind.Move, Stage: not (MoveStages.Done or MoveStages.Failed), Move.TokenName: { } name })
+                {
+                    running.Add((name, new TokenUse($"Move of {record.ModelId} to {record.Move.TargetNodeId}", ObjectLinks.ModelPlacement(record.ModelId), "running", Keeps)));
+                }
+            }
+        }
+
+        if (Services.GetService<RestoreJobService>()?.Current is { IsRunning: true, TokenName: { } restoreToken })
+        {
+            running.Add((restoreToken, new TokenUse("Restore job", ObjectLinks.Restore, "running", Keeps)));
+        }
+
+        return running;
     }
 
     private void OpenAdd() => OpenForm(null);

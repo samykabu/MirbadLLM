@@ -2,9 +2,16 @@ using Bunit;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using MirbadLLM.Core;
 using MirbadLLM.Orchestration;
+using MirbadLLM.Orchestration.Agents;
+using MirbadLLM.Orchestration.Multinode;
+using MirbadLLM.Orchestration.Recovery;
+using MirbadLLM.UnitTests.Downloads.Fakes;
+using MirbadLLM.UnitTests.Recovery;
+using FakeApiKeyStore = MirbadLLM.UnitTests.Router.Fakes.FakeApiKeyStore;
 using MirbadLLM.UnitTests.Web.Fakes;
 using MirbadLLM.Web;
 using MirbadLLM.Web.Components.Pages;
@@ -145,6 +152,86 @@ public sealed class TokensPageTests : IDisposable
         cut.Find($"[data-testid=delete-token-{unused.Id}]").Click();
         Assert.Contains("No model names old-hf.", cut.Find("[data-testid=delete-token-unused]").TextContent, StringComparison.Ordinal);
         Assert.Empty(cut.FindAll("[data-testid=delete-token-uses]"));
+    }
+
+    /// <summary>
+    /// D4 (AC-04, 7.37): a running download, move and restore that recorded the token's name are in Used by and in Delete's
+    /// list; one without a name (started before, or with a raw token through the API), and a finished download, are not.
+    /// </summary>
+    [Fact]
+    public async Task UsedBy_ListsTheRunningDownloadMoveAndRestoreThatNamedTheToken_NotOnesWithoutAName()
+    {
+        var used = await _store.AddAsync("huggingface", Value, Ct);
+        var unused = await _store.AddAsync("old-hf", "hf_otherValue000000000000wxyz", Ct);
+        var options = Options.Create(new MirbadLLMOptions { DataPath = _dataDir });
+
+        using var references = new JsonAgentOperationReferenceStore(options, TimeProvider.System);
+        var downloads = new FakeHuggingFaceDownloader();
+        foreach (var (folder, repo, state, name) in new[]
+        {
+            ("named", "org/Named", DownloadState.Downloading, "HuggingFace"),
+            ("raw", "org/Raw", DownloadState.Downloading, null),
+            ("done", "org/Done", DownloadState.Completed, "huggingface"),
+        })
+        {
+            downloads.Seed(new DownloadStatus(folder, repo, null, state, 1_073_741_824, 4_294_967_296, null, null));
+            await references.AddAsync(new AgentOperationReference
+            {
+                OperationId = "op-" + folder, NodeId = "pc", NodeUid = "uid-pc", Action = MirbadLLM.Agent.Contracts.OperationKinds.Download,
+                Target = folder, PayloadDigest = "d", IssuedAt = DateTimeOffset.UtcNow, ExpiresAt = DateTimeOffset.UtcNow.AddHours(1), TokenName = name,
+            }, Ct);
+        }
+
+        using var ownership = new OwnershipStore(options);
+        foreach (var (model, name) in new[] { ("m1", "huggingface"), ("m2", (string?)null) })
+        {
+            await ownership.TryAcquireAsync(new OwnershipRecord
+            {
+                Id = "move-" + model, Kind = OwnershipKind.Move, ModelId = model, Stage = MoveStages.Downloading, StartedAt = DateTimeOffset.UtcNow,
+                Move = new MoveDetails { SourceNodeId = "dgx", SourceNodeUid = "uid-dgx", TargetNodeId = "pc", TargetNodeUid = "uid-pc", TokenName = name },
+            }, Ct);
+        }
+
+        var folders = new FakeCheckpointFolders();
+        var restores = new RestoreJobService(new FakeModelRegistry(), new FakeApiKeyStore(), new FakeModelRuntime(),
+            new SequencedDownloader(folders) { PollsToComplete = int.MaxValue }, folders,
+            new RestoreJobOptions { PollInterval = TimeSpan.FromMilliseconds(5) }, TimeProvider.System, NullLogger<RestoreJobService>.Instance);
+        var backup = new BackupDocument { Models = [new ModelDefinition { Id = "a", ServedName = "a", ModelPath = "A", MemoryBudgetGiB = 1, Sources = [new ModelSource("o/A", "A")] }] };
+        restores.Start(new RestoreRequest(backup, null, ["a"], true, false, false, HuggingFaceToken: Value) { HuggingFaceTokenName = "huggingface" });
+
+        try
+        {
+            using var ctx = Context();
+            ctx.Services.AddSingleton<IAgentOperationReferenceStore>(references);
+            ctx.Services.AddSingleton<IRestoreNodeResources>(new SingleNodeRestoreResources(folders, downloads));
+            ctx.Services.AddSingleton<IOwnershipStore>(ownership);
+            ctx.Services.AddSingleton(restores);
+            var cut = ctx.Render<Tokens>();
+
+            string usedBy = cut.WaitForElement($"[data-testid=used-by-{used.Id}]", Wait).TextContent;
+            Assert.Contains("In use", usedBy, StringComparison.Ordinal);
+            Assert.Contains("Download of org/Named on pc, 1.00 GiB of 4.00 GiB", usedBy, StringComparison.Ordinal);
+            Assert.Contains("Move of m1 to pc, running", usedBy, StringComparison.Ordinal);
+            Assert.Contains("Restore job, running", usedBy, StringComparison.Ordinal);
+            Assert.DoesNotContain("org/Raw", cut.Markup, StringComparison.Ordinal);
+            Assert.DoesNotContain("org/Done", cut.Markup, StringComparison.Ordinal);
+            Assert.DoesNotContain("m2", cut.Markup, StringComparison.Ordinal);
+            Assert.DoesNotContain(Value, cut.Markup, StringComparison.Ordinal);
+            Assert.Equal(["nodes/pc?tab=operations", "models/m1/overview#placement", ObjectLinks.Restore],
+                cut.FindAll($"[data-testid=used-by-{used.Id}] a").Select(a => a.GetAttribute("href")));
+            Assert.Contains("Not in use", cut.Find($"[data-testid=used-by-{unused.Id}]").TextContent, StringComparison.Ordinal);
+
+            cut.Find($"[data-testid=delete-token-{used.Id}]").Click();
+            string uses = cut.Find("[data-testid=delete-token-uses]").TextContent;
+            Assert.Contains("3 things use huggingface", uses, StringComparison.Ordinal);
+            Assert.Contains("Download of org/Named on pc keeps going: it already holds the value.", uses, StringComparison.Ordinal);
+            Assert.Contains("Move of m1 to pc keeps going: it already holds the value.", uses, StringComparison.Ordinal);
+            Assert.Contains("Restore job keeps going: it already holds the value.", uses, StringComparison.Ordinal);
+        }
+        finally
+        {
+            await restores.CancelAsync();
+        }
     }
 
     [Fact]
