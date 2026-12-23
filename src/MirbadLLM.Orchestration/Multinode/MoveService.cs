@@ -268,6 +268,12 @@ public sealed partial class MoveService : IHostedService, IDisposable
         _audit = audit ?? NullAuditLog.Instance;
         _reauth = reauth;
         _cacheIndex = cache as NodeStatusCache;
+        // The pin follows the refresh's completion however it is observed, not only when an operator reads it.
+        runner.ClosedObserver = reference =>
+            reference is { Outcome: AgentOperationOutcome.Succeeded, Action: OperationKinds.ImagePull } &&
+            AuditOwners.RecipeRefreshModel(reference.Owner) is { } refreshed
+                ? PinRefreshedImageAsync(refreshed, reference, null, CancellationToken.None)
+                : Task.CompletedTask;
         // Target checks before anything runs: the registry's own validator over the move's placement, as a create
         // (no stored definition), so it never writes, never sees an ownership record and stamps no generation.
         _dryRun = new PlacementValidator(nodes, ownership: null, migration);
@@ -2012,6 +2018,9 @@ internal static partial class MoveServiceLog
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The stale-instance reconciliation pass failed; it runs again.")]
     public static partial void SweepFailed(ILogger logger, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The recipe image pin of model {ModelId} was cleared: {Reason}")]
+    public static partial void PinCleared(ILogger logger, string modelId, string reason);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Could not write the audit line for {Action}.")]
     public static partial void AuditFailed(ILogger logger, Exception exception, string action);

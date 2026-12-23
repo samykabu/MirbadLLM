@@ -158,6 +158,12 @@ public sealed partial class PlacementValidator : IModelDefinitionValidator
             {
                 problems.Add(new PlacementProblem(PlacementProblemCodes.ContainerSettingsInvalid, basaltProblem));
             }
+            else if (proposed.Runtime == RuntimeKind.Basalt && placement is not null &&
+                await _nodes.GetAsync(placement.NodeId, ct).ConfigureAwait(false) is { } basaltNode &&
+                BasaltArgs.VersionProblem(proposed, basaltNode) is { } versionProblem)
+            {
+                problems.Add(new PlacementProblem(PlacementProblemCodes.ContainerSettingsInvalid, versionProblem));
+            }
             if (proposed.Runtime != RuntimeKind.Basalt && proposed.Basalt is not null)
             {
                 problems.Add(new PlacementProblem(PlacementProblemCodes.ContainerSettingsMismatch, "Basalt settings require the Basalt runtime."));
@@ -210,6 +216,12 @@ public sealed partial class PlacementValidator : IModelDefinitionValidator
         if (placement is null)
         {
             return proposed;
+        }
+
+        // A pin names one node's build of the tag; on another node it would only say "Image changed" about another build.
+        if (newOnNode && proposed.Container is { PinnedImageId: not null } pinned)
+        {
+            proposed = proposed with { Container = pinned with { PinnedImageId = null } };
         }
 
         return proposed with { Placement = placement with { Generation = NextGeneration(stored, storedPlacement, placement) } };

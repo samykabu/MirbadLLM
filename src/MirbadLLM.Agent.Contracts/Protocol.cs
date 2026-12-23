@@ -306,6 +306,12 @@ public static class AgentFeatures
 
     public const string RuntimeBasaltProcess = "runtime.basalt.process";
 
+    /// <summary>
+    /// The native Basalt validator accepts <c>--reasoning-effort</c> and <c>--spec</c>. An older agent refuses them, so the
+    /// master refuses those settings on a native Basalt node that does not report this. Containers need no flag.
+    /// </summary>
+    public const string BasaltEffortAndSpec = "runtime.basalt.process.effort-spec";
+
     /// <summary>Hugging Face downloads through the container helper.</summary>
     public const string DownloadsHfContainer = "downloads.hf-container";
 
@@ -430,7 +436,7 @@ public static class AgentFeatures
 
     /// <summary>Runtimes added by the runtime expansion.</summary>
     public static IReadOnlyList<string> RuntimeExpansion { get; } =
-        [RuntimeSglangContainer, RuntimeNimContainer, RuntimeTensorFoldContainer, RuntimeBasaltContainer, RuntimeBasaltProcess];
+        [RuntimeSglangContainer, RuntimeNimContainer, RuntimeTensorFoldContainer, RuntimeBasaltContainer, RuntimeBasaltProcess, BasaltEffortAndSpec];
 
     /// <summary>
     /// Every flag a P3/P4 agent may report that no P1/P2 agent reports: <see cref="P3"/> plus the three P1 constants first

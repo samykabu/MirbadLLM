@@ -28,7 +28,11 @@ public sealed class MlxRuntimeContributor(IExecutableCatalog catalog, IEnumerabl
 
 /// <summary>Reports installed Basalt versions on a Windows agent.</summary>
 public sealed class BasaltRuntimeContributor(IExecutableCatalog catalog, IEnumerable<IRuntimeDriver> drivers)
-    : ProcessRuntimeContributor(catalog, drivers, RuntimeKind.Basalt, ExecutableNames.Basalt, AgentFeatures.RuntimeBasaltProcess);
+    : ProcessRuntimeContributor(catalog, drivers, RuntimeKind.Basalt, ExecutableNames.Basalt, AgentFeatures.RuntimeBasaltProcess)
+{
+    /// <inheritdoc />
+    protected override IReadOnlyList<string> ExtraFeatures => [AgentFeatures.BasaltEffortAndSpec];
+}
 
 /// <summary>
 /// One native runtime's part of the capability report: its feature flag and a process <see cref="RuntimeCapability"/> with
@@ -55,6 +59,9 @@ public abstract class ProcessRuntimeContributor : ICapabilityContributor
         _executable = executable;
         _feature = feature;
     }
+
+    /// <summary>Flags reported with the runtime's own: what this agent's validator accepts for it.</summary>
+    protected virtual IReadOnlyList<string> ExtraFeatures => [];
 
     /// <inheritdoc />
     public Task<NodeCapabilities> ContributeAsync(NodeCapabilities current, CancellationToken ct = default)
@@ -93,9 +100,7 @@ public abstract class ProcessRuntimeContributor : ICapabilityContributor
             Available = versions.Any(v => v.Verified),
             Versions = versions,
         };
-        var features = current.Features.Contains(_feature, StringComparer.Ordinal)
-            ? current.Features
-            : [.. current.Features, _feature];
+        IReadOnlyList<string> features = [.. current.Features, .. new[] { _feature }.Concat(ExtraFeatures).Where(f => !current.Features.Contains(f, StringComparer.Ordinal))];
         return Task.FromResult(current with
         {
             Features = features,

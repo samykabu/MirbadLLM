@@ -667,7 +667,8 @@
         place.ServedName,
         place.Runtime ?? RuntimeKind.Vllm,
         Session.Thinking && place.DefaultReasoningEffort is { } configured ? (string.IsNullOrEmpty(Session.Effort) ? configured : Session.Effort) : null,
-        error => ChatFailures.ExplainAsync(ServiceProvider, EndpointResolver, place.ServedName, error));
+        error => ChatFailures.ExplainAsync(ServiceProvider, EndpointResolver, place.ServedName, error),
+        place.ThinkingOff);
 
     private async Task SendAsync()
     {

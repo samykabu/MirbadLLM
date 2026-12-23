@@ -41,8 +41,8 @@ public static class VllmOptionsCatalog
     [
         "cohere_command3", "cohere_command4", "deepseek_r1", "deepseek_v3", "deepseek_v4", "ernie45", "gemma4",
         "glm45", "glm47", "granite", "holo2", "hunyuan_a13b", "hy_v3", "inkling", "kimi_k2", "kimi_k3", "ling3",
-        "mimo", "minimax_m2", "minimax_m2_append_think", "minimax_m3", "mistral", "nemotron_v3", "olmo3",
-        "openai_gptoss", "poolside_v1", "qwen3", "seed_oss", "step3", "step3p5",
+        "mimo", "minimax_m2", "minimax_m2_append_think", "minimax_m3", "mistral", "muse_glimmer", "nemotron_v3",
+        "olmo3", "openai_gptoss", "poolside_v1", "qwen3", "seed_oss", "step3", "step3p5",
     ];
 
     public static readonly IReadOnlyList<CatalogOption> Quantizations =

@@ -201,6 +201,14 @@ public sealed partial class MoveService
             LaunchSpecBuilder.ImageToPull(model, node, _options) is not (var pulled, null) || pulled != image)
             throw new MoveRefusedException($"Model '{modelId}' does not use the recipe engine image {recipe.LocalImage}.");
 
+        // The old pin names the build this refresh replaces: drop it now, so a refresh whose end nobody sees never leaves a
+        // stale pin that refuses starts. The finished refresh pins its own build.
+        if (model.Container is { PinnedImageId: not null } pinnedContainer)
+        {
+            using (ModelWriteScope.ExpectStoredPlacement(model.Placement))
+                await _models.UpsertAsync(model with { Container = pinnedContainer with { PinnedImageId = null } }, ct).ConfigureAwait(false);
+        }
+
         var envelope = _runner.CreateEnvelope();
         var pull = new ImagePullRequest
         {
@@ -245,7 +253,65 @@ public sealed partial class MoveService
     {
         var observed = await _runner.ObserveAsync(reference, ct).ConfigureAwait(false);
         var current = observed.Reference;
+        if (current.Outcome == AgentOperationOutcome.Succeeded)
+            await PinRefreshedImageAsync(modelId, current, observed.Status, ct).ConfigureAwait(false);
         return new(modelId, current.OperationId, current.NodeId, current.Target, current.Status, current.Outcome,
             current.Error ?? observed.Failure?.Message, observed.Status);
+    }
+
+    /// <summary>
+    /// Pins the image a finished refresh built (<see cref="ContainerRuntimeSettings.PinnedImageId"/>, from the pull's
+    /// <see cref="ImageInfo"/> result) while the model still names that image on that node and the node's fresh report shows
+    /// the tag on it. The report is read first, so status never compares the new pin with the tag's image before the
+    /// refresh, and reading an older refresh later does not pin its image again.
+    /// </summary>
+    private async Task PinRefreshedImageAsync(string modelId, AgentOperationReference reference, OperationStatus? status, CancellationToken ct)
+    {
+        try
+        {
+            var client = _clients.GetClient(reference.NodeId);
+            // The node monitor often closes the reference first, and then the observation carries no status.
+            status ??= await client.GetOperationAsync(reference.OperationId, ct).ConfigureAwait(false);
+            string? id = status?.ReadResult<ImageInfo>()?.Id;
+            if (id?.StartsWith("sha256:", StringComparison.Ordinal) != true)
+                return;
+
+            var caps = await client.GetCapabilitiesAsync(ct).ConfigureAwait(false);
+            if (_cacheIndex?.UpdateCapabilities(reference.NodeId, caps) == true)
+                await _nodes.UpdateAsync(reference.NodeId, r => r.Uid == reference.NodeUid ? r with { LastCapabilities = caps } : r, ct).ConfigureAwait(false);
+            if (caps.Images.FirstOrDefault(i => i.Ref == reference.Target)?.Id != id)
+                return;
+
+            var model = await _models.GetAsync(modelId, ct).ConfigureAwait(false);
+            if (model?.Container is not { } container ||
+                container.Image != reference.Target || model.Placement?.NodeId != reference.NodeId || container.PinnedImageId == id)
+                return;
+            using (ModelWriteScope.ExpectStoredPlacement(model.Placement))
+                await _models.UpsertAsync(model with { Container = container with { PinnedImageId = id } }, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is AgentException or AgentUnreachableException or HttpRequestException or ModelBusyException or
+            PlacementConflictException or PlacementValidationException || ex is OperationCanceledException && !ct.IsCancellationRequested)
+        {
+            // A pin that could not follow this refresh would name the build before it: clear it, so the model behaves as
+            // unpinned. The next read of this refresh tries again.
+            await ClearPinAsync(modelId, reference, ex.Message).ConfigureAwait(false);
+        }
+    }
+
+    private async Task ClearPinAsync(string modelId, AgentOperationReference reference, string reason)
+    {
+        try
+        {
+            var model = await _models.GetAsync(modelId, CancellationToken.None).ConfigureAwait(false);
+            if (model?.Container is not { PinnedImageId: not null } container || container.Image != reference.Target)
+                return;
+            using (ModelWriteScope.ExpectStoredPlacement(model.Placement))
+                await _models.UpsertAsync(model with { Container = container with { PinnedImageId = null } }, CancellationToken.None).ConfigureAwait(false);
+            MoveServiceLog.PinCleared(_logger, modelId, reason);
+        }
+        catch (Exception ex) when (ex is ArgumentException or ModelBusyException or PlacementConflictException)
+        {
+            MoveServiceLog.PinCleared(_logger, modelId, "not cleared either: " + ex.Message);
+        }
     }
 }

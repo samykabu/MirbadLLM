@@ -32,7 +32,8 @@ public sealed record ModelPlace(
     bool AcceptsImages = false,
     bool Thinks = false,
     bool StartsOnRequest = false, string? DefaultReasoningEffort = null, bool SupportsChat = true,
-    PoolingMode Pooling = PoolingMode.None)
+    PoolingMode Pooling = PoolingMode.None,
+    ThinkingOffMode ThinkingOff = ThinkingOffMode.Switch)
 {
     /// <summary>"vLLM", "llama.cpp", "MLX", or null when unknown.</summary>
     public string? RuntimeName => Runtime is { } kind ? LlamaCppEditing.RuntimeName(kind) : null;
@@ -102,7 +103,8 @@ public static class ModelPlaces
                 bool starts = startsAny || definition?.StartOnRequest == true;
                 return new ModelPlace(e.ModelId, e.ServedName, e.State, nodeId, names.GetValueOrDefault(nodeId, nodeId), definition?.Runtime, context,
                     images, thinks, starts, definition is null || !chat ? null : ModelCapabilities.ConfiguredEffort(definition), chat,
-                    definition is null ? PoolingMode.None : PoolingDetection.Detect(definition));
+                    definition is null ? PoolingMode.None : PoolingDetection.Detect(definition),
+                    definition?.ThinkingOff ?? ThinkingOffMode.Switch);
             }));
         return [.. places.OrderBy(p => p.ServedName, StringComparer.OrdinalIgnoreCase)];
     }

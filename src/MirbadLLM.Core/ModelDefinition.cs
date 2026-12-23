@@ -25,6 +25,13 @@ public sealed record ModelDefinition
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? DefaultReasoningEffort { get; init; }
 
+    /// <summary>
+    /// What a request's <c>enable_thinking: false</c> sends to the runtime (<see cref="ReasoningEffort.ApplyThinkingOff"/>).
+    /// Omitted from JSON at its default, so stored models without it keep today's behaviour.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public ThinkingOffMode ThinkingOff { get; init; }
+
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? AdvertisedContext { get; init; }
 
@@ -259,6 +266,22 @@ public sealed record ModelPlacement(
         (a is null || a.Count == 0) ? (b is null || b.Count == 0) : b is not null && a.SequenceEqual(b);
 }
 
+/// <summary>What the router sends for a request that turns thinking off. Serialized as <c>switch</c> / <c>lowestEffort</c>.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<ThinkingOffMode>))]
+public enum ThinkingOffMode
+{
+    /// <summary>The request's <c>enable_thinking: false</c> passes through (the default).</summary>
+    [JsonStringEnumMemberName("switch")]
+    Switch,
+
+    /// <summary>
+    /// The false thinking switch is removed and <c>reasoning_effort</c> is set to the lowest level, for a model whose template
+    /// has no "off" and misreads the switch.
+    /// </summary>
+    [JsonStringEnumMemberName("lowestEffort")]
+    LowestEffort,
+}
+
 /// <summary>
 /// How a model is served (design §1 glossary, §5.1). Serialized as <c>vllm</c> / <c>llamacpp</c> / <c>mlx</c> by every
 /// serializer (the registry's default options included).
@@ -326,6 +349,30 @@ public sealed record BasaltSettings
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Vision { get; init; }
+
+    /// <summary>The <see cref="ReasoningEffort"/> values Basalt 0.10.0 documents for <c>--reasoning-effort</c>.</summary>
+    public static readonly IReadOnlySet<string> ReasoningEfforts =
+        new HashSet<string>(StringComparer.Ordinal) { "none", "low", "medium", "high", "xhigh", "max" };
+
+    /// <summary>The largest <see cref="SpecDepth"/> accepted: the largest window Basalt 0.10.0 names (Muse Glimmer's default).</summary>
+    public const int MaxSpecDepth = 16;
+
+    /// <summary>The first Basalt release that takes <c>--reasoning-effort</c> and <c>--spec</c>.</summary>
+    public static readonly Version EffortAndSpecSince = new(0, 10, 0);
+
+    /// <summary>
+    /// <c>--reasoning-effort LEVEL</c>: the effort for requests that name no effort, thinking switch or budget. Null = the
+    /// model's template decides. Needs Basalt 0.10.0 or later.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ReasoningEffort { get; init; }
+
+    /// <summary>
+    /// <c>--spec N</c>: draft depth, verify windows of at most N tokens; 0 or 1 turns drafting off. Null = the pack's
+    /// drafter decides. Needs Basalt 0.10.0 or later.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? SpecDepth { get; init; }
 }
 
 /// <summary>Minimal settings shared by the additional container runtimes.</summary>
@@ -352,6 +399,15 @@ public sealed record ContainerRuntimeSettings
     /// <summary>The login for pulling <see cref="Image"/> from a private registry; null for a public image.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContainerRegistryLogin? RegistryLogin { get; init; }
+
+    /// <summary>
+    /// The local image id (<c>sha256:</c>…) <see cref="Image"/> named when the recipe image refresh last finished. A
+    /// locally built image has no repository digest, so this is not sent as <see cref="ImageDigest"/>: the master only
+    /// compares it with the node's report, and refuses a start when the tag has moved (<see cref="ImageChange"/>). Null =
+    /// not pinned.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? PinnedImageId { get; init; }
 }
 
 /// <summary>A private registry login. The password is the saved token <paramref name="TokenName"/>, sent only to <paramref name="Host"/>.</summary>
