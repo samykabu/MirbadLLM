@@ -678,7 +678,7 @@ dialog.c-dlg::backdrop { background: var(--ss-overlay); }
 /* On the Overview the bar's right end holds Scope, Updated and the four links in place of the trail. The bar may wrap
    to a second row; under 1101 px it then scrolls away with the page, so nothing stays fixed under it. */
 .c-subnav--ov { flex-wrap: wrap; height: auto; min-height: var(--c-sub); }
-.c-subnav--ov > a { height: var(--c-sub); }
+.c-subnav--ov > a { height: calc(var(--c-sub) - 1px); } /* the bar's bottom border is inside its 36 px, as on every other page */
 .c-subnav-ctl { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 4px 0 4px 12px; min-width: 0; }
 .c-subnav .c-subnav-ctl a { height: 26px; padding: 3px 9px; border: 1px solid transparent; border-radius: var(--ss-radius); font: 500 var(--ss-fs-100)/1 var(--ss-font-sans); }
 .c-subnav .c-subnav-ctl a:hover { color: var(--ss-text); background: var(--ss-hover); }
