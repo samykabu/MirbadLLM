@@ -136,19 +136,19 @@
                         <span class="c-hint" id="schedule-ca-hint">Needs a passphrase.</span>
                     </div>
                 </div>
+                @* Where the schedule comes from (fix round item 5): in the card's free space, so the footer keeps one line. *@
+                <div class="c-row c-small c-muted">
+                    <span data-testid="schedule-source">@(_schedule.ScheduleSaved ? "Set on this page" : "From configuration") · controller time</span>
+                    @if (_schedule.ScheduleSaved)
+                    {
+                        <ActionButton Small="true" Kind="ButtonKind.Ghost" aria-haspopup="dialog" OnClick="() => _useConfigurationOpen = true" TestId="schedule-use-configuration">Use configuration again…</ActionButton>
+                    }
+                </div>
             </ChildContent>
             <Footer>
                 <ResultLine Outcome="_scheduleOutcome" TestId="schedule-result" />
-                @if (_scheduleOutcome is null)
-                {
-                    <span data-testid="schedule-source">@(_schedule.ScheduleSaved ? "Set on this page" : "From configuration") · controller time</span>
-                }
             </Footer>
             <FooterActions>
-                @if (_schedule.ScheduleSaved)
-                {
-                    <ActionButton Small="true" Kind="ButtonKind.Ghost" aria-haspopup="dialog" OnClick="() => _useConfigurationOpen = true" TestId="schedule-use-configuration">Use configuration again…</ActionButton>
-                }
                 <ActionButton Small="true" DisabledReason="@ScheduleOff" OnClick="SaveScheduleAsync" TestId="schedule-save">Save schedule</ActionButton>
             </FooterActions>
         </Card>
