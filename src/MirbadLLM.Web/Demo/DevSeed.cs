@@ -2,12 +2,13 @@ using Microsoft.Extensions.Options;
 using MirbadLLM.Core;
 using MirbadLLM.Orchestration.Recovery;
 
-namespace MirbadLLM.Web;
+namespace MirbadLLM.Web.Demo;
 
 /// <summary>
-/// Settings of the development seed (section <see cref="SectionName"/>), for the demo image's states that need what only a
-/// page's button does today: saved tokens, a backup run and a restore. Each acts once, when the master starts. Refused
-/// outside the Development environment (the master does not start), like <c>MirbadLLM:DevJoinTokens</c>.
+/// Settings of the demo image's seed (section <see cref="SectionName"/>), for the demo states that need what only a page's
+/// button does: saved tokens, a backup run and a restore. Each acts once, when the master starts. Only deploy/demo/demo.sh
+/// sets it (the demo start): the master registers the seed only then, in the Development environment, and refuses to
+/// start when it is set in any other environment, like <c>MirbadLLM:DevJoinTokens</c>.
 /// <code>
 /// "MirbadLLM": { "DevSeed": { "Tokens": { "huggingface": "demo-…" }, "BackUp": true, "Restore": "mirbadllm-backup-demo-20261221-030000.json" } }
 /// </code>
@@ -37,12 +38,24 @@ public sealed class DevSeedOptions
 /// <summary>Registration, guard and the restore request of the development seed.</summary>
 public static class DevSeed
 {
-    /// <summary>Binds <see cref="DevSeedOptions"/> and adds <see cref="DevSeedService"/>, which does nothing unless configured.</summary>
-    public static IServiceCollection AddMirbadLLMDevSeed(this IServiceCollection services, IConfiguration configuration)
+    /// <summary>
+    /// The demo start: adds <see cref="DevSeedService"/> only when the seed is configured, which only the demo's script does,
+    /// in the Development environment. Configured in any other environment, it throws, so the master does not start; not
+    /// configured, nothing is added and the master's start path has no seed.
+    /// </summary>
+    public static IServiceCollection AddMirbadLLMDevSeed(this IServiceCollection services, IConfiguration configuration, IHostEnvironment environment)
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
-        services.AddOptions<DevSeedOptions>().Bind(configuration.GetSection(DevSeedOptions.SectionName));
+        var section = configuration.GetSection(DevSeedOptions.SectionName);
+        var options = section.Get<DevSeedOptions>() ?? new DevSeedOptions();
+        Validate(options, environment);
+        if (!IsEnabled(options))
+        {
+            return services;
+        }
+
+        services.AddOptions<DevSeedOptions>().Bind(section);
         services.AddHostedService<DevSeedService>();
         return services;
     }
@@ -104,9 +117,9 @@ public static class DevSeed
 }
 
 /// <summary>
-/// The development seed (<see cref="DevSeedOptions"/>): at start, saves the configured tokens, runs one backup, then, once
-/// the restore's target nodes are connected, starts the configured restore. Inert unless configured; refused outside
-/// Development. Never logs a token value.
+/// The demo image's seed (<see cref="DevSeedOptions"/>): at start, saves the configured tokens, runs one backup, then, once
+/// the restore's target nodes are connected, starts the configured restore. Registered only by the demo start
+/// (<see cref="DevSeed.AddMirbadLLMDevSeed"/>), and checks the environment again when it starts. Never logs a token value.
 /// </summary>
 public sealed partial class DevSeedService(
     IServiceProvider services,

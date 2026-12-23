@@ -170,6 +170,35 @@ button inside a form, or one of the hooks of `wwwroot/js/shell.js`. The handler 
 on the element (`_blazorEvents_*`). That is an internal detail of the framework: if a framework update renames it,
 every button will read as dead and `blazorClick` in `check.py` is the one place to change.
 
+## How CI runs the checks
+
+The job "UI checks (demo)" (`ui-check` in `.github/workflows/ci.yml`) runs them on every pull request, on the
+self-hosted Windows runner (label `mirbadllm-win`), never on the DGX runner: no image is built there for a pull
+request, so the checks never compete with a serving model. It runs when the `changes` job says the change is more than
+Markdown, when the repository variable `WINDOWS_CI` is 1, like the Windows tests, and when `UI_CHECK_CI` is 1.
+`UI_CHECK_CI` stays unset until the Windows runner has a Docker engine that runs Linux containers for the runner's
+account: in December 2026 it has Docker's command line only (`//./pipe/docker_engine` does not exist), so the job could
+not start its demo and would fail every pull request. Its steps:
+
+1. Python 3.13.17 from its nuget.org package (version and SHA-256 pinned, unpacked into the job's temp folder; the
+   runner's execution policy stops `actions/setup-python`'s PowerShell script), then `playwright==1.62.0` and its
+   Chromium (kept in the runner user's Playwright cache, so it downloads once). Nothing is installed on the machine by
+   hand.
+2. A check that Docker on the runner runs Linux containers; the job fails here, with that sentence, when it does not.
+3. The demo image built from the checkout with its commit, as `preview.sh` does for `operate`, `releases` and
+   `updatefail`, tagged for the run (`mirbadllm-demo:ci-<run id>-<attempt>`).
+4. `ci-demo.py` starts it on `127.0.0.1:18090` as `mirbadllm-ci-ui-<run id>-<attempt>` with
+   `DEMO_STATES=attention,jobs,library,runtimes,operate,backups,restoring,releases,access,updatefail,imagepin` (every
+   state that goes with the others; `restored` and `unlisted` replace `restoring` and `releases`) and waits until it
+   is healthy (about 5 minutes).
+5. `check.py --no-others`, `contrast.py --no-others`, `keys.py` and `shellwidth.py --routes all --widths 400,1366,1920
+   --no-stress` against it, with the routes of `routes.json`. Each runs even when an earlier one failed, and any failure
+   fails the job.
+6. Whatever happened, the last step prints the container's last lines and removes the container and the image.
+
+To see what CI saw, run the same states with `preview.sh` and the same commands on your port. A route added to
+`routes.json` is checked by CI from the next pull request on.
+
 ## The shell's keys
 
     python tools/ui-check/keys.py --url http://127.0.0.1:8090

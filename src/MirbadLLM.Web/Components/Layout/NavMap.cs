@@ -143,6 +143,7 @@ public static class NavMap
         new("/monitoring", "/", "Overview", "the node and the model in the address"),
         new("/connect", "/access", "Access › Connect"),
         new("/keys", "/access/keys", "Access › API keys"),
+        new("/backup?tab=restore", "/restore", "Operate › Restore"),
     ];
 
     private sealed record Route(string Template, NavGoal? Goal, string? ItemKey, NavFrame Frame = NavFrame.App, NavSubject Subject = NavSubject.None, string? SubjectQuery = null)

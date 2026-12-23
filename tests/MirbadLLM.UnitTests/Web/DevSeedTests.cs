@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -6,16 +8,16 @@ using Microsoft.Extensions.Options;
 using MirbadLLM.Core;
 using MirbadLLM.Orchestration;
 using MirbadLLM.Orchestration.Recovery;
-using MirbadLLM.Web;
+using MirbadLLM.Web.Demo;
 
 namespace MirbadLLM.UnitTests.Web;
 
 #pragma warning disable CA1707 // underscore test names read better for these scenarios.
 
 /// <summary>
-/// The development seed (<c>MirbadLLM:DevSeed</c>) of the demo image: saved tokens, a backup run and a restore at the
-/// master's start. Inert unless configured, refused outside Development, and its restore keeps every model on the node of
-/// the same id and touches nothing else.
+/// The seed of the demo image (<c>MirbadLLM:DevSeed</c>, set only by deploy/demo/demo.sh): saved tokens, a backup run and
+/// a restore at the master's start. Added to the master only when configured in Development, refused (the master does not
+/// start) when configured anywhere else, and its restore keeps every model on the node of the same id and touches nothing else.
 /// </summary>
 public sealed class DevSeedTests : IDisposable
 {
@@ -46,6 +48,66 @@ public sealed class DevSeedTests : IDisposable
 
         Assert.Throws<InvalidOperationException>(() => DevSeed.Validate(new DevSeedOptions { Restore = "../etc/passwd" }, new Environment("Development")));
         Assert.Throws<InvalidOperationException>(() => DevSeed.Validate(new DevSeedOptions { Tokens = new() { ["empty"] = " " } }, new Environment("Development")));
+    }
+
+    [Fact]
+    public void TheDemoStart_AddsTheSeedOnlyWhenConfiguredInDevelopment_AndRefusesItAnywhereElse()
+    {
+        static IServiceCollection Add(string environment, params string[] settings) => new ServiceCollection().AddMirbadLLMDevSeed(
+            new ConfigurationBuilder().AddInMemoryCollection(settings.Select(s => KeyValuePair.Create(s.Split('=')[0], (string?)s.Split('=')[1]))).Build(),
+            new Environment(environment));
+        static bool HasSeed(IServiceCollection services) => services.Any(d => d.ImplementationType == typeof(DevSeedService));
+
+        // The master's normal start, in production or in plain Development: no seed at all.
+        Assert.False(HasSeed(Add("Production")));
+        Assert.False(HasSeed(Add("Development")));
+        Assert.False(HasSeed(Add("Development", "MirbadLLM:DevSeed:BackUp=false")));
+
+        // The demo start: demo.sh sets it, in Development.
+        Assert.True(HasSeed(Add("Development", "MirbadLLM:DevSeed:BackUp=true")));
+        Assert.True(HasSeed(Add("Development", "MirbadLLM:DevSeed:Tokens:huggingface=demo-not-a-secret")));
+
+        // Anywhere else it is refused before the master is built.
+        foreach (string environment in new[] { "Production", "Staging" })
+        {
+            var refused = Assert.Throws<InvalidOperationException>(() => Add(environment, "MirbadLLM:DevSeed:Restore=mirbadllm-backup-demo-20261221-030000.json"));
+            Assert.Contains("development-only", refused.Message, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public async Task TheMaster_DoesNotStart_WhenTheSeedIsSetInProduction()
+    {
+        // The real master process, configured the way a deployment is (its environment): a test host's settings reach
+        // Program.cs only once the host is built, after the seed's check.
+        var start = new ProcessStartInfo("dotnet") { RedirectStandardOutput = true, RedirectStandardError = true, WorkingDirectory = _dir };
+        start.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "MirbadLLM.Web.dll"));
+        start.Environment["ASPNETCORE_ENVIRONMENT"] = "Production";
+        start.Environment["ASPNETCORE_URLS"] = "http://127.0.0.1:0";
+        start.Environment["MirbadLLM__DataPath"] = _dir;
+        start.Environment["MirbadLLM__DevSeed__Tokens__huggingface"] = "demo-hf-not-a-secret";
+        using var master = Process.Start(start)!;
+        var output = master.StandardOutput.ReadToEndAsync(Ct);
+        var errors = master.StandardError.ReadToEndAsync(Ct);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(90));
+        try
+        {
+            await master.WaitForExitAsync(timeout.Token);
+        }
+        finally
+        {
+            if (!master.HasExited)
+            {
+                master.Kill(entireProcessTree: true);
+            }
+        }
+
+        string printed = await output + await errors;
+        Assert.NotEqual(0, master.ExitCode);
+        Assert.Contains("MirbadLLM:DevSeed saves tokens, backs up and restores without an operator; it is a development-only setting", printed, StringComparison.Ordinal);
+        Assert.DoesNotContain("not-a-secret", printed, StringComparison.Ordinal);
+        Assert.False(File.Exists(Path.Combine(_dir, "tokens.json")));
     }
 
     [Fact]

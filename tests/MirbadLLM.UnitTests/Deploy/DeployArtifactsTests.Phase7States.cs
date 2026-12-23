@@ -5,6 +5,7 @@ using MirbadLLM.Agent;
 using MirbadLLM.Core;
 using MirbadLLM.Orchestration.Recovery;
 using MirbadLLM.Web;
+using MirbadLLM.Web.Demo;
 
 namespace MirbadLLM.UnitTests.Deploy;
 

@@ -14,6 +14,7 @@
 #   CI_DOTNET_SDK_IMAGE  container image of the Linux build (default mcr.microsoft.com/dotnet/sdk:10.0)
 #   CI_NUGET_CACHE_DIR   folder on the Linux runner's host mounted as the NuGet cache (default /tmp/mirbadllm-ci-nuget)
 #   WINDOWS_CI           1 = run the Windows leg
+#   UI_CHECK_CI          1 = also run the UI checks on the Windows runner (needs a Docker engine with Linux containers there)
 #   MAC_CI               1 = run the macOS leg
 #   DEPLOY_ENABLED       1 = deploy main to the Linux runner's host after the tests pass
 name: ci
@@ -121,6 +122,75 @@ jobs:
         run: dotnet build MirbadLLM.slnx -c Debug
       - name: Unit tests
         run: dotnet artifacts/bin/MirbadLLM.UnitTests/debug/MirbadLLM.UnitTests.dll
+
+  # The UI checks of the console (tools/ui-check/README.md, "How CI runs the checks"), on the self-hosted Windows runner:
+  # the demo image built there from the checkout, started with every demo state that goes together, then check.py,
+  # contrast.py, keys.py and shellwidth.py against it with the routes of tools/ui-check/routes.json. Never on the DGX
+  # runner: no image is built there for a pull request (see deploy-artifacts), so a PR never competes with a serving
+  # model. Needs a Docker engine with Linux containers on the runner, which it does not have yet (Docker's CLI only,
+  # December 2026): gated on WINDOWS_CI like test-windows and also on UI_CHECK_CI, which stays unset until the engine
+  # runs for the runner's account, so a pull request is not held up meanwhile. Python and Playwright are installed by
+  # the job at pinned versions. A failed check fails the job; the last step removes the container and the image
+  # whatever happened before it.
+  ui-check:
+    name: UI checks (demo)
+    needs: changes
+    if: needs.changes.outputs.code == 'true' && vars.WINDOWS_CI == '1' && vars.UI_CHECK_CI == '1' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: [self-hosted, windows, mirbadllm-win]
+    timeout-minutes: 120
+    # cmd, as in test-windows: a host whose execution policy is Restricted cannot run a PowerShell step.
+    defaults:
+      run:
+        shell: cmd
+    env:
+      # Not 8090 (a developer's preview) and unique per run, so nothing else on the machine is touched.
+      UI_PORT: "18090"
+      UI_NAME: mirbadllm-ci-ui-${{ github.run_id }}-${{ github.run_attempt }}
+      UI_IMAGE: mirbadllm-demo:ci-${{ github.run_id }}-${{ github.run_attempt }}
+      # Every state of deploy/demo/demo.sh that goes with the others (restored and unlisted do not go with restoring and
+      # releases); the set phase 7 checked as "full", with imagepin.
+      DEMO_STATES: attention,jobs,library,runtimes,operate,backups,restoring,releases,access,updatefail,imagepin
+      # The scripts print "·" and "–"; the runner's console code page is not UTF-8.
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Python from its nuget.org package (a folder, no installer: the runner's execution policy stops setup-python's
+      # PowerShell script), the version and the file's SHA-256 pinned, in this job's temp folder. Windows' own curl and
+      # tar (Git's tar cannot read a zip).
+      - name: Python 3.13.17
+        run: |
+          %SystemRoot%\System32\curl.exe -fsSL -o "%RUNNER_TEMP%\python.zip" https://www.nuget.org/api/v2/package/python/3.13.17 || exit /b 1
+          certutil -hashfile "%RUNNER_TEMP%\python.zip" SHA256 | findstr /x /i dce409744b088f94c6e37ba41f8100c384c27e029e843237364c602d30d475e5 || (echo The Python package is not the pinned file. & exit /b 1)
+          mkdir "%RUNNER_TEMP%\python" && %SystemRoot%\System32\tar.exe -xf "%RUNNER_TEMP%\python.zip" -C "%RUNNER_TEMP%\python" || exit /b 1
+          echo %RUNNER_TEMP%\python\tools>> "%GITHUB_PATH%"
+      - name: Playwright and Chromium
+        run: python -m pip install --disable-pip-version-check playwright==1.62.0 && python -m playwright install chromium
+      # Says what is missing when it fails: the contexts the CLI knows and the state of Docker Desktop's service.
+      - name: Docker runs Linux containers here
+        run: docker info --format "{{.OSType}}" | findstr /x linux || (echo This runner has no Docker engine that runs Linux containers. & docker context ls & sc query com.docker.service & exit /b 1)
+      # With the commit: operate, releases and updatefail compare the master's build with the agents' (preview.sh does the same).
+      - name: Build the demo image
+        run: docker build -f deploy/Dockerfile --target demo --build-arg SOURCE_REVISION=%GITHUB_SHA:~0,12% -t %UI_IMAGE% .
+      - name: Start the demo
+        id: demo
+        run: python tools/ui-check/ci-demo.py --name %UI_NAME% --image %UI_IMAGE% --port %UI_PORT%
+      # Each check runs once the demo is up, even after another check failed, so one run reports them all.
+      - name: check.py (layout, clipping, dead controls; 400, 1366, 1920 px, both themes)
+        if: ${{ !cancelled() && steps.demo.outcome == 'success' }}
+        run: python tools/ui-check/check.py --url http://127.0.0.1:%UI_PORT% --no-others --quiet
+      - name: contrast.py (text contrast, both themes)
+        if: ${{ !cancelled() && steps.demo.outcome == 'success' }}
+        run: python tools/ui-check/contrast.py --url http://127.0.0.1:%UI_PORT% --no-others
+      - name: keys.py (the shell's keys)
+        if: ${{ !cancelled() && steps.demo.outcome == 'success' }}
+        run: python tools/ui-check/keys.py --url http://127.0.0.1:%UI_PORT%
+      - name: shellwidth.py (the top bar on every route)
+        if: ${{ !cancelled() && steps.demo.outcome == 'success' }}
+        run: python tools/ui-check/shellwidth.py --url http://127.0.0.1:%UI_PORT% --routes all --widths 400,1366,1920 --no-stress
+      # Plain docker, so it also runs when Python never got installed; it never fails the job by itself.
+      - name: Stop the demo and remove its image
+        if: always()
+        run: docker logs --tail 60 %UI_NAME% & docker rm -f %UI_NAME% & docker rmi %UI_IMAGE% & exit /b 0
 
   # The macOS leg (docs/macos/implementation-plan.md), on a self-hosted Apple Silicon Mac (label mirbadllm-mac).
   # The .NET SDK and uv live in the runner's home (~/.dotnet, ~/.local/bin, on the runner's .path), installed once on
