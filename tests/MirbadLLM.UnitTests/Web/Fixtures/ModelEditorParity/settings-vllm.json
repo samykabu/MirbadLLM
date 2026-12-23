@@ -3,6 +3,7 @@
   "ServedName": "Parity vllm renamed",
   "AlmanacFamily": "Family B",
   "DefaultReasoningEffort": "high",
+  "ThinkingOff": "lowestEffort",
   "AdvertisedContext": 131072,
   "ModelPath": "par-vllm-v2",
   "Quantization": "fp8",

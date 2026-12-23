@@ -3,6 +3,7 @@
   "ServedName": "New sglang",
   "AlmanacFamily": "Family B",
   "DefaultReasoningEffort": "high",
+  "ThinkingOff": "lowestEffort",
   "AdvertisedContext": 131072,
   "ModelPath": "par-sglang-v2",
   "Quantization": null,

@@ -271,12 +271,13 @@ public static class LlamaCppEditing
     public static IReadOnlyList<string> CacheTypes { get; } = ["f16", "bf16", "f32", "q8_0", "q5_1", "q5_0", "q4_1", "q4_0", "iq4_nl"];
 
     /// <summary>
-    /// The node's llama.cpp runtime from its capabilities: the native process one when it reports it (Windows), else a
-    /// container one; null when the node runs no llama.cpp (the runtime option is then not offered).
+    /// The node's available llama.cpp runtime from its capabilities: the native process one when it reports it (Windows),
+    /// else a container one; null when the node runs no llama.cpp, or reports it as not available (the runtime option is
+    /// then not offered).
     /// </summary>
     public static RuntimeCapability? Runtime(NodeCapabilities? capabilities)
     {
-        var all = (capabilities?.Runtimes ?? []).Where(r => r.Kind == RuntimeKind.LlamaCpp).ToList();
+        var all = (capabilities?.Runtimes ?? []).Where(r => r.Kind == RuntimeKind.LlamaCpp && r.Available).ToList();
         return all.FirstOrDefault(r => r.Delivery == LaunchDelivery.Process) ?? all.FirstOrDefault();
     }
 

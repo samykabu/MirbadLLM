@@ -48,10 +48,18 @@ public sealed record PlacementNode(NodeRecord Record, NodeLiveStatus? Live)
     public IReadOnlyList<GpuCapability> Gpus =>
         [.. ((Record.LastCapabilities ?? Live?.Capabilities)?.Gpus ?? []).OrderBy(g => g.Index)];
 
-    /// <summary>The runtime kinds the node reports (vLLM when it reports none).</summary>
+    /// <summary>
+    /// The runtime kinds the node reports as available (vLLM when it reports no runtime at all). A runtime the node
+    /// reports as not available (no image, no binary) is left out: it cannot start a model there.
+    /// </summary>
     public IReadOnlyList<RuntimeKind> RuntimeKinds =>
-        ((Record.LastCapabilities ?? Live?.Capabilities)?.Runtimes ?? []).Select(r => r.Kind).Distinct()
-            .DefaultIfEmpty(RuntimeKind.Vllm).ToList();
+        ((Record.LastCapabilities ?? Live?.Capabilities)?.Runtimes ?? []) is { Count: > 0 } runtimes
+            ? [.. runtimes.Where(r => r.Available).Select(r => r.Kind).Distinct()]
+            : [RuntimeKind.Vllm];
+
+    /// <summary>True when the node reports <paramref name="kind"/> but says it is not available there.</summary>
+    public bool Unavailable(RuntimeKind kind) =>
+        ((Record.LastCapabilities ?? Live?.Capabilities)?.Runtimes ?? []).Any(r => r.Kind == kind) && !RuntimeKinds.Contains(kind);
 }
 
 /// <summary>A message for the editor's callouts: one sentence plus, when there are several causes, one line each.</summary>
@@ -117,6 +125,13 @@ public static partial class PlacementEditing
         ArgumentNullException.ThrowIfNull(node);
         if (runtime is { } kind && !node.RuntimeKinds.Contains(kind))
         {
+            if (node.Unavailable(kind) || node.RuntimeKinds.Count == 0)
+            {
+                string what = node.Unavailable(kind) ? $"{LlamaCppEditing.RuntimeName(kind)} as not available" : "no available runtime";
+                return $"{node.Id} reports {what}, so it cannot run this {LlamaCppEditing.RuntimeName(kind)} model now. " +
+                    "A move keeps the runtime: pick another node, or make the runtime available there first.";
+            }
+
             string runs = string.Join(" and ", node.RuntimeKinds.Select(LlamaCppEditing.RuntimeName));
             return $"{node.Id} runs {runs} only, so it cannot run this {LlamaCppEditing.RuntimeName(kind)} model. " +
                 $"A move keeps the runtime: to serve it on {node.Id}, add a {runs} model for it there.";
@@ -141,7 +156,7 @@ public static partial class PlacementEditing
         ArgumentNullException.ThrowIfNull(node);
         if (runtime is { } kind && !node.RuntimeKinds.Contains(kind))
         {
-            return $"no {LlamaCppEditing.RuntimeName(kind)} runtime";
+            return node.Unavailable(kind) ? $"{LlamaCppEditing.RuntimeName(kind)} not available" : $"no {LlamaCppEditing.RuntimeName(kind)} runtime";
         }
 
         return node.Draining ? "draining" : needsServing && !node.Serving ? "not online" : "not available";

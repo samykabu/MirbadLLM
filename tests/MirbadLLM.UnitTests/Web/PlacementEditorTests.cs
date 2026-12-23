@@ -997,8 +997,8 @@ public sealed class PlacementEditorTests
                 Memory = new NodeMemoryInfo(MemoryModel.Unified, 121), Runtimes = runtimes,
             },
         }, new NodeLiveStatus { NodeId = id, NodeUid = id + "-uid", State = NodeState.Online });
-        var vllm = new RuntimeCapability { Kind = RuntimeKind.Vllm, Delivery = LaunchDelivery.Container };
-        var llama = new RuntimeCapability { Kind = RuntimeKind.LlamaCpp, Delivery = LaunchDelivery.Process };
+        var vllm = new RuntimeCapability { Kind = RuntimeKind.Vllm, Delivery = LaunchDelivery.Container, Available = true };
+        var llama = new RuntimeCapability { Kind = RuntimeKind.LlamaCpp, Delivery = LaunchDelivery.Process, Available = true };
         var dgx = Node("dgx", vllm);
         var pc = Node("devpc", llama);
         var silent = Node("old"); // reports no runtimes: vLLM, as before P3
@@ -1012,6 +1012,50 @@ public sealed class PlacementEditorTests
         Assert.Null(PlacementEditing.PlacementRefusal(silent, needsServing: true, RuntimeKind.Vllm));
         Assert.NotNull(PlacementEditing.PlacementRefusal(silent, needsServing: true, RuntimeKind.LlamaCpp));
         Assert.Null(PlacementEditing.PlacementRefusal(dgx, needsServing: true)); // the editor's callers pass no runtime
+    }
+
+    [Fact]
+    public void RuntimeKinds_LeaveOutWhatTheNodeReportsAsNotAvailable_AndLlamaCppPrefersAnAvailableProcess()
+    {
+        // Phase 8 item 9: a runtime the node reports with Available false (no image, no verified binary) is not offered.
+        PlacementNode Node(string id, params RuntimeCapability[] runtimes) => new(new NodeRecord
+        {
+            Id = id, Uid = id + "-uid", Address = "https://x:9443", Approved = true,
+            LastCapabilities = new NodeCapabilities
+            {
+                Protocol = Protocol.Range, AgentVersion = "1.0.0", Os = new NodeOsInfo("windows", "Windows 11"), Arch = "amd64",
+                Memory = new NodeMemoryInfo(MemoryModel.Discrete, 64), Runtimes = runtimes,
+            },
+        }, new NodeLiveStatus { NodeId = id, NodeUid = id + "-uid", State = NodeState.Online });
+        var vllm = new RuntimeCapability { Kind = RuntimeKind.Vllm, Delivery = LaunchDelivery.Container, Available = true };
+        var sglangOff = new RuntimeCapability { Kind = RuntimeKind.Sglang, Delivery = LaunchDelivery.Container, Available = false };
+        var llamaProcessOff = new RuntimeCapability { Kind = RuntimeKind.LlamaCpp, Delivery = LaunchDelivery.Process, Available = false };
+        var llamaContainer = new RuntimeCapability { Kind = RuntimeKind.LlamaCpp, Delivery = LaunchDelivery.Container, Available = true };
+        var mlxOff = new RuntimeCapability { Kind = RuntimeKind.Mlx, Delivery = LaunchDelivery.Process, Available = false };
+
+        var pc = Node("pc", vllm, sglangOff, llamaProcessOff, llamaContainer, mlxOff);
+        Assert.Equal([RuntimeKind.Vllm, RuntimeKind.LlamaCpp], pc.RuntimeKinds);
+        Assert.True(pc.Unavailable(RuntimeKind.Sglang));
+        Assert.False(pc.Unavailable(RuntimeKind.Nim)); // not reported at all
+        Assert.False(pc.Unavailable(RuntimeKind.LlamaCpp)); // its container one is available
+
+        // llama.cpp: the process runtime is preferred only when it is available; MLX that is not available is none.
+        Assert.Equal(LaunchDelivery.Container, LlamaCppEditing.Runtime(pc)?.Delivery);
+        Assert.Null(LlamaCppEditing.Runtime(Node("off", vllm, llamaProcessOff)));
+        Assert.Equal(LaunchDelivery.Process, LlamaCppEditing.Runtime(Node("both", llamaContainer, llamaProcessOff with { Available = true }))?.Delivery);
+        Assert.Null(MlxEditing.Runtime(pc));
+
+        // A move to it is refused in words that say the runtime is not available, not that the node never runs it.
+        Assert.Equal(
+            "pc reports SGLang as not available, so it cannot run this SGLang model now. A move keeps the runtime: pick another node, or make the runtime available there first.",
+            PlacementEditing.PlacementRefusal(pc, needsServing: true, RuntimeKind.Sglang));
+        Assert.Equal("SGLang not available", PlacementEditing.ShortRefusal(pc, needsServing: true, RuntimeKind.Sglang));
+
+        // Nothing available (Docker down): no runtime at all, not vLLM by default.
+        var down = Node("down", vllm with { Available = false });
+        Assert.Empty(down.RuntimeKinds);
+        Assert.StartsWith("down reports vLLM as not available", PlacementEditing.PlacementRefusal(down, needsServing: true, RuntimeKind.Vllm), StringComparison.Ordinal);
+        Assert.Equal([RuntimeKind.Vllm], Node("silent").RuntimeKinds); // reports none: vLLM, as before P3
     }
 
     [Fact]

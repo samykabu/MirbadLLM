@@ -39,9 +39,14 @@
             <FieldHelp Label="Runtime" For="placement-runtime" ShowLabel="false" Help="@ModelFieldHelp.Runtime" />
             <span class="c-row c-row--wrap">
                 <b data-testid="@($"placement-runtime-{Slug(Runtime)}")">@LlamaCppEditing.RuntimeName(Runtime)</b><span class="c-tag">set when added</span>
+                @if (!OffersC(Node, Runtime))
+                {
+                    @* Item 9 (phase 8): the model's own runtime stays named when its node reports it as not available. *@
+                    <span class="c-tag c-warn-t" data-testid="placement-runtime-unavailable">not available on @Node.Id</span>
+                }
             </span>
             <span class="c-hint" id="placement-runtime-hint" data-testid="placement-runtime-hint">
-                @Loads(Runtime, Node) @(others.Count == 0 ? $"{Node.Id} runs no other runtime." : $"{Node.Id} also runs {UiFormat.JoinNames(others, "and")}.")
+                @Loads(Runtime, Node) @(OffersC(Node, Runtime) ? "" : $"{Node.Id} reports {LlamaCppEditing.RuntimeName(Runtime)} as not available, so the model cannot start there until it is.") @(others.Count == 0 ? $"{Node.Id} runs no other runtime." : $"{Node.Id} also runs {UiFormat.JoinNames(others, "and")}.")
                 To change it, add a new model from the same checkpoint.
             </span>
         </div>
