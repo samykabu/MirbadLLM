@@ -1154,6 +1154,13 @@ public sealed partial class NodeStatusCache : INodeStatusCache
         return reasons;
     }
 
+    /// <summary>The console's one date form ("9 Dec 21:40", the year only when it is not this year), in UTC because pages and the API print the reason as it is (XC-09).</summary>
+    internal static string LastContactText(DateTimeOffset contact, DateTimeOffset now)
+    {
+        var utc = contact.ToUniversalTime();
+        return utc.ToString(utc.Year == now.ToUniversalTime().Year ? "d MMM HH:mm" : "d MMM yyyy HH:mm", CultureInfo.InvariantCulture) + " UTC";
+    }
+
     private List<string> Reasons(NodeEntry entry, NodeState state, DateTimeOffset now)
     {
         switch (state)
@@ -1164,7 +1171,7 @@ public sealed partial class NodeStatusCache : INodeStatusCache
                 List<string> offline =
                 [
                     entry.LastContact is { } contact && now - contact > Options.OfflineAfter
-                        ? string.Create(CultureInfo.InvariantCulture, $"No contact for more than {Options.OfflineAfter.TotalSeconds:0} s (last contact {contact:u}).")
+                        ? string.Create(CultureInfo.InvariantCulture, $"No contact for more than {Options.OfflineAfter.TotalSeconds:0} s (last contact {LastContactText(contact, now)}).")
                         : "Not synchronized since the master started.",
                 ];
                 if (entry.LastError is { } error)

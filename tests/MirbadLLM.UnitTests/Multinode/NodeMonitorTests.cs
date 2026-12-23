@@ -139,11 +139,21 @@ public sealed class NodeMonitorTests
 
         var offline = await env.WaitForAsync(n => n.State == NodeState.Offline, "Offline");
         Assert.Contains(offline.Reasons, r => r.StartsWith("No contact for more than 15 s", StringComparison.Ordinal));
+        // The last contact in the console's date form, not an ISO stamp (XC-09).
+        Assert.Contains(offline.Reasons, r => System.Text.RegularExpressions.Regex.IsMatch(r, @"^No contact for more than 15 s \(last contact \d{1,2} [A-Z][a-z]{2} \d{2}:\d{2} UTC\)\.$"));
         Assert.False(offline.IsServing);
 
         env.Agent.SetPartitioned(false);
         var online = await env.PumpUntilAsync(n => n.State == NodeState.Online, "Online again");
         Assert.Empty(online.Reasons);
+    }
+
+    [Fact]
+    public void TheLastContactIsWrittenInTheConsolesDateFormWithTheYearOnlyWhenItIsNotThisYear()
+    {
+        var now = new DateTimeOffset(2026, 12, 23, 10, 0, 0, TimeSpan.Zero);
+        Assert.Equal("9 Dec 21:40 UTC", NodeStatusCache.LastContactText(new DateTimeOffset(2026, 12, 9, 23, 40, 0, TimeSpan.FromHours(2)), now));
+        Assert.Equal("30 Nov 2025 08:05 UTC", NodeStatusCache.LastContactText(new DateTimeOffset(2025, 11, 30, 8, 5, 0, TimeSpan.Zero), now));
     }
 
     [Fact]
