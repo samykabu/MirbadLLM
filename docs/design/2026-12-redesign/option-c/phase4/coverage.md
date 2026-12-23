@@ -19,7 +19,7 @@ Lead's checks on the merged tree: see BUILD-PHASE4.md section 5.
 
 | Table | Rows | met | partly | not met | not this phase | not listed |
 |---|---|---|---|---|---|---|
-| `_src/cov/40-library.tsv` | 76 | 73 | 3 | 0 | 0 | 0 |
+| `_src/cov/40-library.tsv` | 76 | 76 | 0 | 0 | 0 | 0 |
 | `_src/findings/40-library.tsv` | 11 | 11 | 0 | 0 | 0 | 0 |
 | `_src/findings/00-cross.tsv` | 13 | 0 | 7 | 0 | 6 | 0 |
 | Owner decisions (brief) | 8 | 8 | 0 | 0 | 0 | 0 |
@@ -38,9 +38,10 @@ How to read it:
   library, scenarios and reviews packages checked against. The saved and publishing packages made their states by
   hand on their own containers (a credential in the configuration, an origin on a closed loopback port, ledger files
   written with `docker exec`, a removed model `old-7b` and an unreadable `broken-1b`).
-- The `partly` rows of the coverage table are all of one kind: one package rates its own part `partly` and another
-  package meets the rest (10 and 13: saved's address selects the run, the link is the library's; 76: saved's parts
-  and Saved runs' use of them, Publishing's list is the publishing package's).
+- The coverage table had three `partly` rows, all of one kind: one package rated its own part `partly` and another
+  package met the rest (10 and 13: saved's address selects the run, the link is the library's; 76: saved's parts
+  and Saved runs' use of them, Publishing's list is the publishing package's). Phase 8 (`phase8/cov-b.md`) checked
+  each row whole and marked it met.
 - The cross findings (XC) are about every screen of the console. Phase 4 meets them on its own screens only, so the
   seven that name a screen of this phase and that packages list are `partly`, as in phase 3. XC-09 is also `partly`
   in saved's own words (dates are `UiFormat.RunTime`, not "9 Dec 21:40"). Six name no screen of this phase:
@@ -73,10 +74,10 @@ How to read it:
 | 7 | Model benchmarks: "{n} saved · Latest {title} · {time} · {publication}" | met | library: count and "latest <date>" on the family card; the latest run with its publication is the family's first row; seen. |
 | 8 | Model benchmarks: "Configured contexts · {list} tokens" | met | library: "context(s) … tokens" on the family card; L `EveryRun…` (no family set line); seen. |
 | 9 | Model benchmarks: "Measured tuning run" select | met | library: under Tuning winners, newest preselected, date first; test only, L `TheNewestTuningWinner…` (the demo's tuning runs have no winner). |
-| 10 | Model benchmarks: winner sentence and "See measured profiles" | partly | library: met: the same sentence for every family with a winner, "Open the tuning run" opens it in Saved runs; test only, L `TheNewestTuningWinner…`; the empty line seen. saved: partly (as row 13: its part is the address that selects the run); S `TheRunAddress…` (a tuning run). |
+| 10 | Model benchmarks: winner sentence and "See measured profiles" | met | phase 8 (cov-b): met as a whole: the winner's link is `ObjectLinks.Run(model, run)` (L `TheNewestTuningWinner…`) and that address selects the tuning run in Saved runs (S `TheRunAddress…`, a tuning run); the demo's tuning runs have no winner, so the sentence rests on the tests; the empty line seen in the full demo state. Before: library: met: the same sentence for every family with a winner, "Open the tuning run" opens it in Saved runs; test only, L `TheNewestTuningWinner…`; the empty line seen. saved: partly (as row 13: its part is the address that selects the run); S `TheRunAddress…` (a tuning run). |
 | 11 | Model benchmarks: "Explore deployments and runs (n)" expander and table | met | library: one open table of every family, paged; columns Run, Deployment, Hardware, Result, Headline, Publication; L `EveryRun…`; seen. |
 | 12 | Model benchmarks: Result column | met | library: state word with icon, one line of cause or count; L `EveryRun…`; seen (Completed, Failed, Partial in `attention,jobs,library`). |
-| 13 | Model benchmarks: row link Run | partly | library: met: benchmark and tuning rows open Saved runs with the run selected, scenario rows the job's Trials; L `EveryRun…`; seen (a clicked row opened Saved runs with `?run=20261212T091500Z` selected). saved: partly (its part: the address selects the run; the library's link is the library package's); S `TheRunAddress…`. jobs: not its row; it still opens `jobs?job=…`. |
+| 13 | Model benchmarks: row link Run | met | phase 8 (cov-b): met as a whole, seen in the full demo state at 1366 dark: a Tuning row and a Benchmark row of Results library clicked, each opened Saved runs with that run selected (`c-sel`) and its result open; the scenario rows link to their job's Trials. Before: library: met: benchmark and tuning rows open Saved runs with the run selected, scenario rows the job's Trials; L `EveryRun…`; seen (a clicked row opened Saved runs with `?run=20261212T091500Z` selected). saved: partly (its part: the address selects the run; the library's link is the library package's); S `TheRunAddress…`. jobs: not its row; it still opens `jobs?job=…`. |
 | 14 | Model benchmarks: publication values | met | library: Checking, Published, Not published here, Withdrawn, Not checked with Check again, the dash with Pair in Publishing; L `WithACredential…`, `WithoutACredential…` and 1 more; seen all but Checking (too short in the demo). |
 | 15 | Model benchmarks: empty "No saved benchmarks yet." and "No runs match these filters." | met | library: separate empty and no-match states with next steps; also loading, not read and a model without runs; L `AnEmptyLibrary…`, `NoMatch…` and 2 more; seen no match and `?model=nobody`; loading and not read read in the code and tested (the demo cannot make them). |
 | 16 | Model benchmarks: footer link "Publisher settings" | met | library: Publishing in the sub-menu, and "Pair in Publishing" beside the filter when no credential; L `WithoutACredential…`; seen in `library,unpaired`. publishing: not its row; the sub-menu entry exists. |
@@ -139,7 +140,7 @@ How to read it:
 | 73 | Publisher settings, paired: "This installation has a publisher credential. …" | met | publishing: badge Paired, where the credential lives (saved token named, linked to Tokens; or the configuration), "What publishing does" with links; `Pair_Accepted_ReadsPaired…`, `ACredentialFromTheConfiguration…`; seen at 1366 dark (saved token). |
 | 74 | Publisher settings, not paired: "Single-use invitation" and "Pair installation" | met | publishing: the same field with its length rule, one sentence on pairing, Pair installation primary; `Pair_AnInvitationOutsideTheLengthRule…`; seen at 1366 dark. |
 | 75 | Publisher settings: status message after pairing | met | publishing: "Paired." beside the buttons; refusals at the field in plain words, the invitation stays; tests only, `Pair_ARefusedInvitation_StaysInTheField…`, `Pair_ANetworkFailure…` and 1 more (the container never pairs). |
-| 76 | Shared publish and withdraw parts used by Saved runs and the scenario share panel | partly | saved: partly (its part: the parts and Saved runs' use of them; Publishing's list is the publishing package's); C, S; the job page's share dialog still works (`EvidenceBoardPageTests` pass). publishing: met for its page (the list with Open publication, Check status, Withdraw…); `TheLedger_ListsEveryRecord…`, `Withdraw_AsksFirst…` and 1 more; seen at 1366 dark (list, Withdraw dialog, Not checked). |
+| 76 | Shared publish and withdraw parts used by Saved runs and the scenario share panel | met | phase 8 (cov-b): met as a whole, seen in the full demo state at 1366 dark: Saved runs' Publish tab (public snapshot, "Publish to Model Almanac…" and its dialog, Open publication, "Check publication status", "Withdraw…" and its dialog, each closed with Esc), the trial's "Share this trial…" dialog on `jobs?job=…d4b001` (the same `AlmanacSubmit`: Publish to Model Almanac, Check publication status, Withdraw publication) and Publishing's list (Open publication, Check status, Withdraw…). Before: saved: partly (its part: the parts and Saved runs' use of them; Publishing's list is the publishing package's); C, S; the job page's share dialog still works (`EvidenceBoardPageTests` pass). publishing: met for its page (the list with Open publication, Check status, Withdraw…); `TheLedger_ListsEveryRecord…`, `Withdraw_AsksFirst…` and 1 more; seen at 1366 dark (list, Withdraw dialog, Not checked). |
 
 ## Findings: _src/findings/40-library.tsv
 
