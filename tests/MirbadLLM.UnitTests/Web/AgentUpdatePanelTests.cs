@@ -263,11 +263,16 @@ public sealed class AgentUpdatePanelTests : IAsyncDisposable
     }
 
     [Fact]
-    public void Callout_ListsTheOutdatedAgentsOnArrival_InBothLooks()
+    public void Callout_ListsTheOutdatedAgentsOnArrival_WithOrWithoutAScope()
     {
-        var classic = _ctx.Render<AgentUpdatesCallout>(p => p.Add(x => x.Admin, _admin).Add(x => x.Caller, Caller));
-        Assert.Empty(classic.FindAll("details"));
-        Assert.Contains("can be updated from here", classic.Find("[data-testid=agent-updates-compute-1]").TextContent, StringComparison.Ordinal);
+        // Without a scope the callout draws option C's one "Agents" line too, and nothing else (no second list).
+        var bare = _ctx.Render<AgentUpdatesCallout>(p => p.Add(x => x.Admin, _admin).Add(x => x.Caller, Caller));
+        Assert.Empty(bare.FindAll("details"));
+        var line = Assert.Single(bare.FindAll("[data-testid=agent-updates]"));
+        Assert.Equal("agent-updates-c", line.ClassName);
+        Assert.Single(bare.FindAll("[data-testid=agent-updates-compute-1]"));
+        Assert.Contains("It can be updated from here.", bare.Find("[data-testid=agent-updates-compute-1]").TextContent, StringComparison.Ordinal);
+        Assert.DoesNotContain("else if", bare.Markup, StringComparison.Ordinal);
 
         var c = RenderCallout();
         Assert.Empty(c.FindAll("details"));
