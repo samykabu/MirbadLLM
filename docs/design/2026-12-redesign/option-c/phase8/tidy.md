@@ -117,7 +117,7 @@ is in section 6.
   delete (section 3).
 - `phase8/coverage.md` item 12 waits for the golive package's merge.
 - Files outside this package's row, each small: `Components/Widgets/NodeTable.razor` (one call, item 5),
-  `tests/.../Web/ChatTests.cs`, `ShortcutsTests.cs`, `ModelBenchmarkPageTests.cs`, `ModelTunePageTests.cs`,
+  `tests/.../Web/ChatTests.cs`, `ShortcutsTests.cs`, `ShellPanelsTests.cs`, `ModelBenchmarkPageTests.cs`, `ModelTunePageTests.cs`,
   `PublishingPageTests.cs`, `ScenariosPageTests.cs` (tests that followed items 1 and 2), `Layout/MainLayout.razor` (a
   comment), `README.md` (item 3).
 - No `c.css` rule, no route to move in `routes.json`, no demo state wanted.
@@ -133,7 +133,11 @@ Preview `mirbadllm-demo:p8-tidy` on 8092, `DEMO_STATES=attention,jobs,library,ru
 - Every route of `routes.json` (88) opened at 1366: each draws its `CPage` frame, no page error.
 - Screenshots at 1366 dark: `tidy-nodes-1366.png`, `tidy-overview-needs-you-1366.png`,
   `tidy-playground-new-chat-1366.png`.
-- Build: 0 warnings, 0 errors. Whole test project: see the last line of this section.
+- Build: 0 warnings, 0 errors. Whole test project on the last code commit: 7,196 tests, 7,181 passed, 15 skipped,
+  0 failed (13 min 11 s); base 7,194 (two `NavMapTests` replaced by one, four tests added). The run before it failed
+  `ShellPanelsTests.NeedsYou_NamesEachItemWithItsCauseAndItsButtons`, which asserted the old reason without its full
+  stop (updated to the sentence; the Activity panel prints the same item), and once one more test that passed on the
+  next two runs (its name was not kept).
 
 Not checked: the calm fleet and `attention` alone (the full state includes `attention`); light theme and 400 px by eye
 (contrast and `check.py` cover them); other browsers; a screen reader.
