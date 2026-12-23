@@ -90,8 +90,19 @@ public sealed record AgentOperationReference
     /// <summary>Agent error code or message of a failed, refused or unknown outcome.</summary>
     public string? Error { get; init; }
 
+    /// <summary>The error code when <see cref="Error"/> holds a sentence (an agent update); null in records written before it.</summary>
+    public string? ErrorCode { get; init; }
+
     /// <summary>When it was closed.</summary>
     public DateTimeOffset? ClosedAt { get; init; }
+
+    /// <summary>
+    /// A Failed agent update the master ended on its own timeout (<see cref="ErrorCodes.NodeUnreachable"/>, a code only the
+    /// master writes): a terminal status the agent reports later replaces it. A record without the code is left as it is.
+    /// </summary>
+    public bool EndedByMasterTimeout() =>
+        Status == AgentOperationReferenceStatus.Closed && Outcome == AgentOperationOutcome.Failed
+        && Action == OperationKinds.AgentUpdate && ErrorCode == ErrorCodes.NodeUnreachable;
 }
 
 /// <summary><c>{DataPath}/operations.json</c>.</summary>
@@ -126,10 +137,15 @@ public interface IAgentOperationReferenceStore
     Task<IReadOnlyList<AgentOperationReference>> ListAsync(CancellationToken ct = default);
 
     /// <summary>
-    /// Closes a reference with its outcome (persisted). Idempotent: an already closed reference is returned unchanged.
-    /// Null when the id is unknown.
+    /// Closes a reference with its outcome (persisted). Idempotent: an already closed reference is returned unchanged, except
+    /// one <see cref="AgentOperationReference.EndedByMasterTimeout"/>, which the new outcome replaces. Null when the id is unknown.
     /// </summary>
-    Task<AgentOperationReference?> CloseAsync(string operationId, AgentOperationOutcome outcome, string? errorCode, CancellationToken ct = default);
+    /// <param name="operationId">The operation id.</param>
+    /// <param name="outcome">The outcome.</param>
+    /// <param name="errorText">The error code or sentence (<see cref="AgentOperationReference.Error"/>).</param>
+    /// <param name="errorCode">The error code beside a sentence (<see cref="AgentOperationReference.ErrorCode"/>).</param>
+    /// <param name="ct">Cancellation.</param>
+    Task<AgentOperationReference?> CloseAsync(string operationId, AgentOperationOutcome outcome, string? errorText, string? errorCode = null, CancellationToken ct = default);
 }
 
 /// <summary>
@@ -212,7 +228,7 @@ public sealed class JsonAgentOperationReferenceStore : IAgentOperationReferenceS
         }
     }
 
-    public async Task<AgentOperationReference?> CloseAsync(string operationId, AgentOperationOutcome outcome, string? errorCode, CancellationToken ct = default)
+    public async Task<AgentOperationReference?> CloseAsync(string operationId, AgentOperationOutcome outcome, string? errorText, string? errorCode = null, CancellationToken ct = default)
     {
         ArgumentException.ThrowIfNullOrEmpty(operationId);
         await _lock.WaitAsync(ct).ConfigureAwait(false);
@@ -226,7 +242,7 @@ public sealed class JsonAgentOperationReferenceStore : IAgentOperationReferenceS
             }
 
             AgentOperationReference existing = current[index];
-            if (existing.Status == AgentOperationReferenceStatus.Closed)
+            if (existing.Status == AgentOperationReferenceStatus.Closed && !existing.EndedByMasterTimeout())
             {
                 return existing;
             }
@@ -235,7 +251,8 @@ public sealed class JsonAgentOperationReferenceStore : IAgentOperationReferenceS
             {
                 Status = AgentOperationReferenceStatus.Closed,
                 Outcome = outcome,
-                Error = errorCode,
+                Error = errorText,
+                ErrorCode = errorCode,
                 ClosedAt = _time.GetUtcNow(),
             };
             List<AgentOperationReference> next = [.. current];

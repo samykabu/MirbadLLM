@@ -109,12 +109,12 @@ public sealed class ReleaseNotes
 
     private int IndexOf(string? revision)
     {
-        if (string.IsNullOrWhiteSpace(revision) || revision.Length < 7)
+        string clean = revision?.Split('-')[0] ?? "";
+        if (clean.Length < 7)
         {
             return -1;
         }
 
-        string clean = revision.Split('-')[0];
         for (int i = Entries.Count - 1; i >= 0; i--)
         {
             if (Entries[i].Commit.StartsWith(clean, StringComparison.OrdinalIgnoreCase))
