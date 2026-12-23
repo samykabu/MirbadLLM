@@ -17,12 +17,12 @@ States:
 | Source | Rows | met | partly | not met |
 |---|---|---|---|---|
 | `_src/cov/60-ops-access.tsv` | 120 | 120 | 0 | 0 |
-| `_src/findings/60-ops-access.tsv` | 24 | 23 | 1 | 0 |
+| `_src/findings/60-ops-access.tsv` | 24 | 24 | 0 | 0 |
 | `_src/findings/00-cross.tsv` (XC-01, 03, 04, 05, 06, 08, 09) | 7 | 0 | 7 | 0 |
-| `changes.md` section 7 | 48 | 47 | 1 | 0 |
+| `changes.md` section 7 | 48 | 48 | 0 | 0 |
 | `missed.md` section 7 (items and "Not verified") | 30 | 30 | 0 | 0 |
 | Owner's answers 1 to 3 | 3 | 3 | 0 | 0 |
-| All | 232 | 223 | 9 | 0 |
+| All | 232 | 225 | 7 | 0 |
 
 How the rows were checked (the strongest check a row has, in this order: seen, browser check, test only, code only):
 
@@ -36,10 +36,10 @@ How the rows were checked (the strongest check a row has, in this order: seen, b
 | Owner's answers 1 to 3 | 3 | 2 | 0 | 1 | 0 |
 | All | 232 | 176 | 2 | 52 | 2 |
 
-- No row is not met. The partly rows: AC-04 and changes.md 7.37 (Tokens' "Used by" lists the models and the Model Almanac
-  pairing that name a token; a running download keeps only the token's value, so nothing records which token it used and
-  it cannot be listed), and the seven cross findings, `partly` by the rule of phases 4 to 6: a cross finding met on this
-  phase's screens only (each also names screens of other phases).
+- No row is not met. The partly rows: the seven cross findings, `partly` by the rule of phases 4 to 6: a cross finding met
+  on this phase's screens only (each also names screens of other phases). AC-04 and changes.md 7.37 became met with the
+  owner's decision D4 (fix round): a download, move or restore started with a saved token records the token's name, never
+  its value, and Tokens lists the running ones.
 - Two rows rest on reading the code alone, both "Not verified" lines of `missed.md` about what the product does not have or
   what was read: option B's "API paused while a backup is restored" banner (no such state exists in the product, so nothing
   is drawn) and "the Back up tab was read at its anchors" (the backup package read `Backup.razor` to its end before the
@@ -75,6 +75,7 @@ How the rows were checked (the strongest check a row has, in this order: seen, b
 | missed 14 | "Replace is the default" was read in the code. | RP `AModelAlreadyHere_IsReplacedByDefault_AndKeepingItIsOneChoiceTheConfirmationRepeats`. |
 | cov 103, 7.36 | "Already revoked" was read in the code. | A `ARevokeOfAKeyRevokedMeanwhile_IsRefused_NamingTheKeyAndSayingNothingElseChanged`. "Active again" stays read in the code: no store path makes a revoked key active (the page keeps the refusal for `ApiKeyDeleteResult.StillActive`). |
 | Answer 2, restore job errors | The job's own error (not a row's) was read in the code (errors package). | RP `ARestoreThatStopsOnAnUnexpectedFault_EndsFailed_WithTheCauseInPlainWords`. |
+| AC-04, 7.37 (owner's decision D4, fix round) | partly: a running download kept only the token's value, so it could not be listed. | met: the saved token's name is recorded on the download's operation reference, the move record and the restore job (never the value; old records read with none and are not listed); Used by and Delete list "Download of <repo> on <node>", "Move of <model> to <node>", "Restore job". With `access`, the seeded restore picks `huggingface` (`DevSeed:RestoreToken`), seen in full. |
 | D-04, 7.28, missed 4 | Seen only with models the connect package added by hand. | `runtimes` has `fake-embedding` and `fake-reranker` (vLLM on demo-pc, start on request). DA `DemoRuntimes_AnEmbeddingModelAndAReranker_…`. Seen on Connect (full). |
 
 ## The owner's answers on phase 6
@@ -226,7 +227,7 @@ How the rows were checked (the strongest check a row has, in this order: seen, b
 | 10 | AC-01 New key stays until "I have copied it" | met | Seen. A `CreatingAKey_…`, `Esc_…`. [seen] | keys |
 | 11 | AC-02 Active first, revoked with the date | met | Seen. S `RevokeAsync_StoresWhenTheKeyWasRevoked_…`, A `Table_…`. [seen] | keys |
 | 12 | AC-03 A refused save keeps the form | met | Seen (Deleted meanwhile). T `ARefusedSave_…`, `DeletedMeanwhile_…`. [seen] | keys |
-| 13 | AC-04 Where a token is used; what depends on it | partly | Models and the Almanac pairing listed, with what happens to each; a running download cannot be (it keeps the value only). Seen (`access`). T `UsedBy_…`, U. [seen] | keys |
+| 13 | AC-04 Where a token is used; what depends on it | met | Models, the Almanac pairing, and the running downloads, moves and restores that recorded the token's name (D4), each with what happens to it; one without a name (started before D4, or a raw token through the API or MCP) is not listed. Seen (full: "Restore job" under huggingface, in Used by and in Delete). T `UsedBy_…` (both), U, `RemoteServicesTests.Download_WithASavedToken_…`, `MoveTests.Move_WithASavedToken_…`, `RestoreJobServiceTests.ASavedToken_…`. [seen] | keys, D4 |
 | 14 | AC-05 Focus returns to the edited row | met | Seen. T `Save_…`, `Edit_…`. [seen] | keys |
 | 15 | AC-06 Model in the snippets at every width | met | Seen at 1366 and 400. C `SnippetModel_…`. [seen] | connect |
 | 16 | AC-07 The availability sentence follows the lists | met | C `Availability_…` (three). [test only] | connect |
@@ -291,7 +292,7 @@ How the rows were checked (the strongest check a row has, in this order: seen, b
 | 7.34 Edit scopes says what the client loses | met | Seen. A `EditScopes_…`. [seen] | keys |
 | 7.35 Form errors under their field | met | Seen. A `NoScope_…`, `ADuplicateName_…`. [seen] | keys |
 | 7.36 A refused change names the key, cause, next step | met | A `ARefusedScopeChange_…`, `ARevokeOfAKeyRevokedMeanwhile_…` (finish). [test only] | keys, finish |
-| 7.37 Where a token is used; what depends on it | partly | As AC-04. Backend: `ContainerCredentials.UsesOf`. Seen. [seen] | keys |
+| 7.37 Where a token is used; what depends on it | met | As AC-04. Backend: `ContainerCredentials.UsesOf`; the token's name on `AgentOperationReference.TokenName` (downloads), `MoveDetails.TokenName`, `RestoreJobSnapshot.TokenName`. Seen. [seen] | keys, D4 |
 | 7.38 A refused save keeps name and value | met | T `ARefusedSave_…`. [test only] | keys |
 | 7.39 A new token needs a value | met | T `ANewTokenNeedsAValue`. [test only] | keys |
 | 7.40 Focus returns to the edited row | met | Seen. T `Save_…`, `Edit_…`. [seen] | keys |

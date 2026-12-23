@@ -10,6 +10,15 @@ Branch `redesign/c-phase7-keys`, cut from `redesign/c-phase7` at 8bd5e8c. Files:
   `Web/TokensPageTests.cs` (rewritten, 10), `Multinode/SavedTokenUsesTests.cs` (new, 2), `Auth/JsonApiKeyStoreTests.cs`
   (2 new), `Web/PagerTests.cs` (`ApiKeys_ArePaged` counts key rows, not the group row).
 
+Fix round, owner's decision D4 (branch `redesign/c-phase7-fix-tokens`): `Core/Downloads.cs`, `Core/Ownership.cs`,
+`Core/SavedTokens.cs` (`NameOfAsync`), `Orchestration/Agents/AgentOperationReferences.cs` and `AgentOperationRunner.cs`,
+`Multinode/RemoteStorage.cs`, `MoveService.cs`, `Recovery/RestoreJobService.cs`, the three pages that read a token
+(`ModelEditor.razor`, `MoveModelDialog.razor`, `Restore.razor.cs`), `Pages/Tokens.razor`, `Web/DevSeed.cs` and
+`deploy/demo/demo.sh` (`DevSeed:RestoreToken`). Section 3 "D4" says what is recorded where. Checked: the new tests
+failed before the change and pass; `check.py` and `contrast.py` on `/access/tokens` in the full demo state, 0 problems,
+224 text nodes, 0 under; 768 px at 1366 (1.00x); "Restore job" seen under huggingface at 1366 dark, in Used by and in
+Delete.
+
 ## 1. State
 
 Done. API keys and Tokens are option C pages, the token picker opens Tokens in the same tab, and the two backend items
@@ -97,12 +106,11 @@ neither in plain text; the master logged "API keys: deleted revoked key 'ci-stag
   revoked (`IsActive => RevokedAt is null`). So no revoked key without a date can exist, and the page has no "date not
   kept" wording: it would be code for a record that cannot be written. Two tests pin it: a revoke's date survives a
   reload, and a file of the format before keys held several scopes reads with its revoked date.
-- **"Used by" lists models, and the Model Almanac pairing; not running downloads.** A model names a saved token by its
-  *name* (not its id: `container.secretEnv` and `registryLogin.tokenName`, read by `ContainerCredentials.ResolveAsync`
-  at start). A download, a move and a restore take the token's *value* when they are sent (`TokenPicker` binds the id,
-  the page reads the value, `MoveService` and `RestoreJobService` keep only the value in memory), so nothing records
-  which token a running download used, and the design's "1 download running" row cannot be computed; it is left out and
-  the card's footer says so ("so Used by lists models, not running downloads"). The Almanac publisher's credential is a
+- **"Used by" lists models, the Model Almanac pairing, and the running downloads, moves and restores that use the
+  token.** A model names a saved token by its *name* (not its id: `container.secretEnv` and `registryLogin.tokenName`,
+  read by `ContainerCredentials.ResolveAsync` at start). A download, a move and a restore take the token's *value* when
+  they are sent (`TokenPicker` binds the id, the page reads the value). Owner's decision D4 (fix round): they also record
+  the token's *name*, never the value, so Tokens can list the running ones (see "D4" below). The Almanac publisher's credential is a
   saved token named `Almanac <portal>` (`AlmanacPublisher.SavedCredentialName`; also `… pending` during pairing): the
   page lists it as "Publishing, pairing with Model Almanac" and the delete dialog says publishing stops until paired
   again. No call to the Almanac: only the configured name is read.
@@ -110,8 +118,25 @@ neither in plain text; the master logged "API keys: deleted revoked key 'ci-stag
   dialog says so under the name when the name changes and a model uses the token (`token-rename-warning`).
 - **Delete dialog of a token** lists each model with "names it for its secret variable HF_TOKEN. It keeps running; its
   next start fails until another token is chosen there." (checked in `ContainerCredentials.ResolveAsync`: a missing
-  token refuses the start), and always "Downloads already running keep going: they hold the value. New downloads, moves
-  and restores have to pick another token." (the product's sentence of today).
+  token refuses the start), each running download, move or restore that recorded the token's name with "keeps going: it
+  already holds the value." (D4), and always "Downloads already running keep going: they hold the value. New downloads,
+  moves and restores have to pick another token." (the product's sentence of today; it still covers downloads that
+  recorded no name).
+- **D4: where the token's name is recorded.** Downloads run on the node and their status comes from the agent, but the
+  master already writes an operation reference (`operations.json`) for each download before it is sent, closed by
+  `NodeMonitor` when the agent reports the download ended, and kept across a master restart. The name goes there
+  (`AgentOperationReference.TokenName`, from `DownloadRequest.TokenName`, set by Add model's download only when a token
+  value is sent). No agent or wire change, so old agents need nothing. Echoing it through the agent's `DownloadStatus`
+  was the other choice: it would touch the protocol, three agent downloaders and the agent's own records for the same
+  result. Tokens reads the open download references that carry a name and asks only those nodes for their downloads (3 s,
+  as Overview does; a node that does not answer is left out), listing one while the node says queued or downloading,
+  with its repo and bytes. A move keeps the name on its ownership record (`MoveDetails.TokenName`, `ownership.json`), a
+  restore on its job (`RestoreJobSnapshot.TokenName`, in memory like the job). Each is left out of the JSON when null,
+  so files written before read unchanged, and such records are simply not listed. Not listed either: a download started
+  through the HTTP API or MCP (a raw token has no name), and the downloads a move or a restore starts (the move or the
+  restore is listed instead). The names match ignoring case, as token names do; a token renamed after the start no
+  longer finds them (the record keeps the old name). A move resumed after a master restart keeps its name though it no
+  longer holds the value (`MoveService` keeps the value in memory only).
 - **Add key and the token form are `<dialog class="c-ui c-dlg">` of the page, not `ConfirmDialog`**: the created view
   must refuse Esc until "I have copied it" is ticked, and the forms validate as you type. Esc is refused with
   `@oncancel:preventDefault`; a browser that closes a modal dialog on a second Esc anyway (Chromium's close watcher) fires
@@ -169,7 +194,7 @@ Every item below needed only page work unless it says "backend".
 | cov 112 Tokens intro | met: card note and table footer; "Where a token is picked" card | seen |
 | cov 113 "n saved", Add token | met: stamp "4 saved · times in UTC", primary Add token… | seen; T `Save_…` |
 | cov 114 empty state | met: same text, Add token… and Add model | seen in the calm fleet |
-| cov 115 tokens table + Used by, Updated UTC | met for models and the Almanac pairing; running downloads cannot be listed (section 3) | seen; T `UsedBy_…`, `ThePageIsRebuilt_…`; U both (backend) |
+| cov 115 tokens table + Used by, Updated UTC | met: models, the Almanac pairing, and the running downloads, moves and restores that recorded the token's name (D4, section 3) | seen; T `UsedBy_…` (both), `ThePageIsRebuilt_…`; U both (backend) |
 | cov 116 token form | met: a new token needs a value; a refused save keeps what was typed; Save as a new token | seen; T `ANewTokenNeedsAValue`, `ARefusedSave_KeepsTheNameAndThePastedValue`, `DeletedMeanwhile_…`, `ADuplicateName_…` |
 | cov 117 Delete token dialog | met: the facts plus what depends on the token | seen (in use, not in use); T `UsedBy_…` |
 | cov 118 focus after the dialog | met: the edited row's Edit button, the new row after Add | seen (aria-label of the focused element); T `Save_…`, `Edit_…` |
@@ -178,7 +203,7 @@ Every item below needed only page work unless it says "backend".
 | AC-01 | met | as cov 111 |
 | AC-02 | met (revoked date: no backend change needed, section 3) | as cov 106; S `RevokeAsync_StoresWhenTheKeyWasRevoked_…`, `ARevokedKeyWrittenBeforeSeveralScopes_…` |
 | AC-03, D-22 | met | T `ARefusedSave_…`, `DeletedMeanwhile_…`; seen (Deleted meanwhile) |
-| AC-04 | partly: models and the Almanac pairing are listed with what happens to each; a running download is not (the product does not record which token a download used). Backend: `ContainerCredentials.UsesOf` | T `UsedBy_…`; U; seen |
+| AC-04 | met (D4): models, the Almanac pairing and the running downloads, moves and restores are listed with what happens to each. Backend: `ContainerCredentials.UsesOf`; the name on the operation reference, move record and restore job | T `UsedBy_…` (both); U; `RemoteServicesTests.Download_WithASavedToken_…`, `MoveTests.Move_WithASavedToken_…`, `RestoreJobServiceTests.ASavedToken_…`; seen (Restore job, full) |
 | AC-05 | met | as cov 118 |
 | AC-11 (my two pages) | met for API keys and Tokens; Connect and MCP are the connect package's | seen at 400: the sub-menu shows all four |
 | XC-01 (keys, tokens) | met: each page has its place in the sub-menu and its own title | seen |
@@ -193,7 +218,7 @@ Every item below needed only page work unless it says "backend".
 | changes 7.34 / missed 2, 19 | met | A `EditScopes_SaysWhatTheClientLoses_…` |
 | changes 7.35 / missed 18 (first two) | met | A `NoScope_…`, `ADuplicateName_…` |
 | changes 7.36 / missed 18 (last two) | met (scope refusal tested; "active again" read in code) | A `ARefusedScopeChange_…` |
-| changes 7.37 | partly, as AC-04. Backend | T `UsedBy_…`; U |
+| changes 7.37 | met, as AC-04. Backend | T `UsedBy_…` (both); U; the three D4 record tests |
 | changes 7.38 | met | T `ARefusedSave_…` |
 | changes 7.39 | met | T `ANewTokenNeedsAValue` |
 | changes 7.40 | met | T `Save_…`, `Edit_…`; seen |
@@ -215,7 +240,8 @@ Every item below needed only page work unless it says "backend".
   that exists. The picker on the new Restore page draws option C (`c-input`, `c-hint`) when the page is a `CPage`.
 - **Connect package:** `Ui/AccessHeader.razor` is no longer used by ApiKeys or Tokens; the test
   `ConnectTests.AccessHeader_MarksConnectAsCurrent_…` still renders it on Connect.
-- **Design differences to know** (section 3): Used by lists no running download; the Edit dialog warns about a rename;
+- **Design differences to know** (section 3): Used by lists a running download, move or restore only when it recorded
+  the token's name (D4); the Edit dialog warns about a rename;
   no "date not kept" wording; no backdrop close on the forms.
 - **Demo wish:** none required. A model that names a token that is not saved (`fake-sglang` → `docker-hub` with
   `runtimes`) is not shown on Tokens (it lists saved tokens only); the model page reports it at start.
