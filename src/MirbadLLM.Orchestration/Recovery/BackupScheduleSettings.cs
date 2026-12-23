@@ -2,6 +2,8 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 
 namespace MirbadLLM.Orchestration.Recovery;
@@ -21,6 +23,18 @@ public sealed record BackupScheduleChange(string DailyAt, int Keep, string? Host
         $"NewPassphrase = {(string.IsNullOrEmpty(NewPassphrase) ? "none" : "***")}, RemovePassphrase = {RemovePassphrase} }}";
 }
 
+/// <summary>What could not be read of the saved schedule; configuration fills the gap, and the Backups page says so.</summary>
+public enum BackupScheduleReadProblem
+{
+    None,
+
+    /// <summary><c>backup-schedule.json</c> is damaged or unreadable: configuration applies.</summary>
+    DamagedFile,
+
+    /// <summary>The saved passphrase cannot be decrypted (the Data Protection keys changed): configuration's, or none.</summary>
+    PassphraseUnreadable,
+}
+
 /// <summary>
 /// The schedule of scheduled backups as the Backups page edits it (changes.md 7.2): configuration
 /// (<c>MirbadLLM:Backup</c>) is the default, and what an admin saves on the page is kept in
@@ -28,7 +42,8 @@ public sealed record BackupScheduleChange(string DailyAt, int Keep, string? Host
 /// (<c>agent-updates.json</c>, <c>backup-destination.json</c>). The scheduled passphrase is encrypted with ASP.NET Data
 /// Protection, as the backup share's password is. <see cref="Value"/> is configuration with the saved values on top, so
 /// <see cref="BackupService"/> and <see cref="BackupScheduler"/> read it like the options they had. A master that never
-/// saved (no file, or a file it cannot read) runs on configuration alone.
+/// saved (no file) runs on configuration alone; a file or passphrase it cannot read is logged and reported in
+/// <see cref="ReadProblem"/>, never replaced silently.
 /// </summary>
 public sealed partial class BackupScheduleSettings : IOptions<BackupOptions>
 {
@@ -47,16 +62,20 @@ public sealed partial class BackupScheduleSettings : IOptions<BackupOptions>
     private readonly IOptions<BackupOptions> _configured;
     private readonly string? _path;
     private readonly IDataProtector? _protector;
+    private readonly ILogger _logger;
     private readonly Lock _gate = new();
     private BackupOptions? _effective;
+    private BackupScheduleReadProblem _problem;
 
     /// <param name="configured">The options bound from configuration (the defaults).</param>
     /// <param name="dataPath">The master's data folder; null = nothing can be saved (configuration only).</param>
     /// <param name="protection">Encrypts the passphrase; null = nothing can be saved.</param>
-    public BackupScheduleSettings(IOptions<BackupOptions> configured, string? dataPath, IDataProtectionProvider? protection)
+    /// <param name="logger">Where a saved schedule that cannot be read is reported (never a passphrase).</param>
+    public BackupScheduleSettings(IOptions<BackupOptions> configured, string? dataPath, IDataProtectionProvider? protection, ILogger<BackupScheduleSettings>? logger = null)
     {
         ArgumentNullException.ThrowIfNull(configured);
         _configured = configured;
+        _logger = logger ?? (ILogger)NullLogger.Instance;
         _path = string.IsNullOrEmpty(dataPath) ? null : Path.Combine(dataPath, FileName);
         _protector = protection?.CreateProtector(ProtectionPurpose);
     }
@@ -74,7 +93,7 @@ public sealed partial class BackupScheduleSettings : IOptions<BackupOptions>
         {
             lock (_gate)
             {
-                return Load() is not null;
+                return Load(out _) is not null;
             }
         }
     }
@@ -86,8 +105,36 @@ public sealed partial class BackupScheduleSettings : IOptions<BackupOptions>
         {
             lock (_gate)
             {
-                return _effective ??= Merge(_configured.Value, Load());
+                if (_effective is null)
+                {
+                    // Read once per save: the warning is logged once, not on every reading.
+                    var saved = Load(out bool damaged);
+                    _effective = Merge(_configured.Value, saved, out bool passphraseLost);
+                    _problem = damaged ? BackupScheduleReadProblem.DamagedFile
+                        : passphraseLost ? BackupScheduleReadProblem.PassphraseUnreadable
+                        : BackupScheduleReadProblem.None;
+                    if (damaged)
+                    {
+                        LogDamagedFile(_logger, _path!);
+                    }
+                    else if (passphraseLost)
+                    {
+                        LogPassphraseUnreadable(_logger, _path!);
+                    }
+                }
+
+                return _effective;
             }
+        }
+    }
+
+    /// <summary>What of the saved schedule could not be read (configuration is used in its place); None when all was read.</summary>
+    public BackupScheduleReadProblem ReadProblem
+    {
+        get
+        {
+            _ = Value;
+            return _problem;
         }
     }
 
@@ -110,7 +157,7 @@ public sealed partial class BackupScheduleSettings : IOptions<BackupOptions>
 
         lock (_gate)
         {
-            var before = Load();
+            var before = Load(out _);
             string? protectedPassphrase = change.RemovePassphrase ? null
                 : !string.IsNullOrEmpty(change.NewPassphrase) ? _protector!.Protect(change.NewPassphrase)
                 : before?.ProtectedPassphrase;
@@ -120,6 +167,24 @@ public sealed partial class BackupScheduleSettings : IOptions<BackupOptions>
             string temp = _path + ".tmp";
             File.WriteAllText(temp, JsonSerializer.Serialize(stored, Json));
             File.Move(temp, _path!, overwrite: true);
+            _effective = null;
+        }
+
+        Changed?.Invoke();
+    }
+
+    /// <summary>Deletes the saved schedule: configuration applies again from the next run ("Use configuration again").</summary>
+    /// <exception cref="IOException">The file could not be deleted.</exception>
+    public void Clear()
+    {
+        if (_path is null)
+        {
+            return;
+        }
+
+        lock (_gate)
+        {
+            File.Delete(_path);
             _effective = null;
         }
 
@@ -153,8 +218,9 @@ public sealed partial class BackupScheduleSettings : IOptions<BackupOptions>
         return null;
     }
 
-    private Stored? Load()
+    private Stored? Load(out bool damaged)
     {
+        damaged = false;
         if (_path is null || _protector is null)
         {
             return null;
@@ -166,12 +232,14 @@ public sealed partial class BackupScheduleSettings : IOptions<BackupOptions>
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
-            return null; // a damaged file: configuration applies until the schedule is saved again
+            damaged = true; // configuration applies until the schedule is saved again
+            return null;
         }
     }
 
-    private BackupOptions Merge(BackupOptions configured, Stored? saved)
+    private BackupOptions Merge(BackupOptions configured, Stored? saved, out bool passphraseLost)
     {
+        passphraseLost = false;
         if (saved is null)
         {
             return configured;
@@ -190,7 +258,8 @@ public sealed partial class BackupScheduleSettings : IOptions<BackupOptions>
             }
             catch (CryptographicException)
             {
-                // The Data Protection keys changed: configuration's passphrase (or none) until it is saved again.
+                // The Data Protection keys changed: configuration's passphrase (or none) until it is set again.
+                passphraseLost = true;
             }
         }
 
@@ -204,6 +273,12 @@ public sealed partial class BackupScheduleSettings : IOptions<BackupOptions>
             Passphrase = passphrase,
         };
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Backup: the saved schedule {Path} could not be read; configuration (MirbadLLM:Backup) applies until the schedule is saved again on the Backups page.")]
+    private static partial void LogDamagedFile(ILogger logger, string path);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Backup: the scheduled passphrase saved in {Path} could not be decrypted (the Data Protection keys changed); scheduled files use configuration's passphrase, or none, until it is set again on the Backups page.")]
+    private static partial void LogPassphraseUnreadable(ILogger logger, string path);
 
     [GeneratedRegex(@"^[A-Za-z0-9][A-Za-z0-9.-]{0,63}$")]
     private static partial Regex HostNamePattern();

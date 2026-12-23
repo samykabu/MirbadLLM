@@ -36,6 +36,9 @@ public sealed record BackupScheduleStatus(
 
     /// <summary>True when a schedule saved on the page is in force (else configuration).</summary>
     public bool ScheduleSaved { get; init; }
+
+    /// <summary>What of the saved schedule could not be read (<see cref="BackupScheduleSettings.ReadProblem"/>).</summary>
+    public BackupScheduleReadProblem ScheduleProblem { get; init; }
 }
 
 /// <summary>What deleting one backup file did.</summary>
@@ -106,6 +109,7 @@ public sealed partial class BackupScheduler(
             IncludeCa = o.IncludeCa,
             ScheduleEditable = schedule?.CanSave == true,
             ScheduleSaved = schedule?.Saved == true,
+            ScheduleProblem = schedule?.ReadProblem ?? BackupScheduleReadProblem.None,
         };
     }
 
@@ -144,6 +148,39 @@ public sealed partial class BackupScheduler(
 
         Log.ScheduleSaved(logger, change.DailyAt, change.Keep);
         await WriteAuditAsync(actor, AuditActions.BackupSchedule, ScheduleTarget, AuditResults.Succeeded, detail, ct).ConfigureAwait(false);
+        WakeTheDailyLoop();
+    }
+
+    /// <summary>
+    /// Checks the signed-in session, deletes the schedule saved on the Backups page so configuration applies again ("Use
+    /// configuration again"), records it in the audit log as <paramref name="actor"/> and moves the next run to the configured time.
+    /// </summary>
+    /// <exception cref="AdminReauthenticationException">Admin login is off, or no signed-in session.</exception>
+    /// <exception cref="ArgumentException">No caller.</exception>
+    /// <exception cref="InvalidOperationException">This master cannot keep a schedule.</exception>
+    /// <exception cref="IOException">The file could not be deleted (after its audit line).</exception>
+    public async Task UseConfigurationAsync(ClaimsPrincipal? user, string actor, CancellationToken ct = default)
+    {
+        RequireCaller(user, actor, "schedule reset");
+        if (schedule is null)
+        {
+            throw new InvalidOperationException("This master takes its backup schedule from configuration (MirbadLLM:Backup) only.");
+        }
+
+        try
+        {
+            schedule.Clear();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            await WriteAuditAsync(actor, AuditActions.BackupSchedule, ScheduleTarget, AuditResults.Failed, $"saved schedule not removed: {ex.GetType().Name}", ct).ConfigureAwait(false);
+            throw;
+        }
+
+        var o = Current;
+        Log.ScheduleCleared(logger, o.DailyAt, o.Keep);
+        await WriteAuditAsync(actor, AuditActions.BackupSchedule, ScheduleTarget, AuditResults.Succeeded,
+            $"saved schedule removed: configuration applies (daily at {o.DailyAt}, keep {o.Keep}, {(string.IsNullOrEmpty(o.Passphrase) ? "no passphrase" : "its passphrase")})", ct).ConfigureAwait(false);
         WakeTheDailyLoop();
     }
 
@@ -383,6 +420,9 @@ public sealed partial class BackupScheduler(
 
         [LoggerMessage(Level = LogLevel.Information, Message = "Backup: schedule saved on the Backups page: daily at {DailyAt}, keep {Keep}.")]
         public static partial void ScheduleSaved(ILogger logger, string dailyAt, int keep);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Backup: saved schedule removed on the Backups page; configuration applies: daily at {DailyAt}, keep {Keep}.")]
+        public static partial void ScheduleCleared(ILogger logger, string dailyAt, int keep);
 
         [LoggerMessage(Level = LogLevel.Information, Message = "Backup: deleted {FileName} from the backup directory.")]
         public static partial void FileDeleted(ILogger logger, string fileName);

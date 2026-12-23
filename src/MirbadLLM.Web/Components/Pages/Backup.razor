@@ -65,6 +65,22 @@
         </Callout>
     }
 
+    @* The saved schedule could not be read (fix round item 4): object, cause, next step; configuration fills the gap. *@
+    @if (_schedule.ScheduleProblem == BackupScheduleReadProblem.PassphraseUnreadable)
+    {
+        <Callout Title="The scheduled passphrase could not be read" TestId="schedule-problem">
+            <ChildContent>MirbadLLM's encryption keys changed since it was saved. Until it is set again, scheduled files are written @(_schedule.PassphraseConfigured ? "with the passphrase from configuration (MirbadLLM:Backup:Passphrase)" : "without secrets").</ChildContent>
+            <Actions><ActionButton Small="true" Href="#schedule" TestId="schedule-problem-fix">Set the passphrase again</ActionButton></Actions>
+        </Callout>
+    }
+    else if (_schedule.ScheduleProblem == BackupScheduleReadProblem.DamagedFile)
+    {
+        <Callout Title="The saved schedule could not be read" TestId="schedule-problem">
+            <ChildContent>backup-schedule.json in the data folder is damaged or unreadable, so the schedule comes from configuration (MirbadLLM:Backup).</ChildContent>
+            <Actions><ActionButton Small="true" Href="#schedule" TestId="schedule-problem-fix">Save the schedule again</ActionButton></Actions>
+        </Callout>
+    }
+
     <GridRow>
         @* SCHEDULE (changes.md 7.2): configuration is the default; a save is kept in the data folder. *@
         <Card Span="4" Id="schedule" Title="Schedule" TestId="schedule-card" Note="@(_schedule.Enabled ? _schedule.DirectoryCheck.Ready ? "every day" : "runs fail until Setup is done" : "no backup folder")"
@@ -125,10 +141,14 @@
                 <ResultLine Outcome="_scheduleOutcome" TestId="schedule-result" />
                 @if (_scheduleOutcome is null)
                 {
-                    <span>@(_schedule.ScheduleSaved ? "Saved here. Controller time." : "Controller time.")</span>
+                    <span data-testid="schedule-source">@(_schedule.ScheduleSaved ? "Set on this page" : "From configuration") · controller time</span>
                 }
             </Footer>
             <FooterActions>
+                @if (_schedule.ScheduleSaved)
+                {
+                    <ActionButton Small="true" Kind="ButtonKind.Ghost" aria-haspopup="dialog" OnClick="() => _useConfigurationOpen = true" TestId="schedule-use-configuration">Use configuration again…</ActionButton>
+                }
                 <ActionButton Small="true" DisabledReason="@ScheduleOff" OnClick="SaveScheduleAsync" TestId="schedule-save">Save schedule</ActionButton>
             </FooterActions>
         </Card>
@@ -278,6 +298,12 @@
             <li>Unmounts <code>@(_destination?.Configured?.Source ?? "the share")</code> from <code>@BackupDestinationManager.HostPath</code> on @HostNode and deletes the saved NAS password.</li>
             <li>Future backups go to @(HostNode)'s disk again. The files on the share stay there and leave this list.</li>
         </ul>
+    </ConfirmDialog>
+
+    <ConfirmDialog @bind-Open="_useConfigurationOpen" Title="Use the configured schedule again?" ConfirmLabel="Use configuration" CancelLabel="Keep this schedule"
+                   ConfirmDisabled="@(!_loginEnabled)" ConfirmDisabledReason="Needs the admin login" FooterNote="@(_loginEnabled ? NeedsLogin : null)"
+                   Action="UseConfigurationAsync" TestId="schedule-reset-dialog" ConfirmTestId="schedule-reset-confirm">
+        <p data-testid="schedule-reset-plan">Deletes the schedule saved on this page. From the next run, the time, the files kept, the name in files, the CA and the passphrase come from configuration (<code>MirbadLLM:Backup</code>) again.</p>
     </ConfirmDialog>
 
     <ConfirmDialog @bind-Open="_deleteOpen" Title="@($"Delete {_deleting?.Name}?")" ConfirmLabel="Delete file" CancelLabel="Keep the file" Destructive="true"

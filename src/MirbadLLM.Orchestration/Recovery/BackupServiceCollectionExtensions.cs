@@ -51,7 +51,8 @@ public static class BackupServiceCollectionExtensions
                 : null));
         // The schedule edited on the Backups page (changes.md 7.2): configuration is the default, a save is kept in the data folder.
         services.AddSingleton(sp => new BackupScheduleSettings(
-            sp.GetRequiredService<IOptions<BackupOptions>>(), DataPath(sp), sp.GetService<IDataProtectionProvider>()));
+            sp.GetRequiredService<IOptions<BackupOptions>>(), DataPath(sp), sp.GetService<IDataProtectionProvider>(),
+            sp.GetService<ILogger<BackupScheduleSettings>>()));
         services.AddSingleton(sp => new BackupService(
             sp.GetRequiredService<IModelRegistry>(),
             sp.GetRequiredService<IApiKeyStore>(),

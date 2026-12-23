@@ -205,6 +205,36 @@ public partial class Backup
         _scheduleOutcome = Outcome.Ok($"Schedule saved: daily at {_schedule.DailyAt}, keep {_schedule.Keep}{(_schedule.NextRunAt is { } next ? $". Next run {UiFormat.ShortDate(next)}" : "")}.");
     }
 
+    private bool _useConfigurationOpen;
+
+    /// <summary>"Use configuration again" (fix round item 5): deletes the saved schedule, behind its dialog and the admin login.</summary>
+    private async Task<Outcome?> UseConfigurationAsync()
+    {
+        if (_caller is not { } caller)
+        {
+            return Outcome.Fail("Sign in to the portal. Nothing was changed.");
+        }
+
+        try
+        {
+            await Scheduler.UseConfigurationAsync(caller.User, caller.Actor);
+        }
+        catch (AdminReauthenticationException ex)
+        {
+            return Outcome.Fail(FailureText.Show(ex.Message)!);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException)
+        {
+            return Outcome.Fail($"The saved schedule was not removed. {FailureText.Of(ex)}");
+        }
+
+        _schedule = Scheduler.GetStatus();
+        ResetScheduleForm();
+        _scheduleOutcome = null;
+        Toast(Outcome.Ok($"The schedule comes from configuration again: daily at {_schedule.DailyAt}, keep {_schedule.Keep}."));
+        return null;
+    }
+
     // --- Files (changes.md 7.3) ---
 
     private string FilesFooterText =>

@@ -441,6 +441,52 @@ public sealed class BackupPageTests : IDisposable
     }
 
     [Fact]
+    public void Schedule_APassphraseThatCannotBeRead_IsAFailureOnThePage_WithItsNextStep()
+    {
+        // The fix round's item 4: object, cause, next step (KIT rule 7), never a silent fallback.
+        string data = Path.Combine(_root, "data");
+        new BackupScheduleSettings(Options.Create(new BackupOptions { Directory = ExistingBackupDir() }), data, new EphemeralDataProtectionProvider())
+            .Save(new BackupScheduleChange("04:00", 7, null, true, "the lost passphrase"));
+        var page = Create(backupDirectory: ExistingBackupDir(), dataPath: data); // other Data Protection keys
+        using var ctx = page.Context;
+
+        var cut = ctx.Render<Backup>();
+
+        var callout = cut.Find("[data-testid=schedule-problem]");
+        Assert.Contains("The scheduled passphrase could not be read", callout.TextContent, StringComparison.Ordinal);
+        Assert.Contains("without secrets", callout.TextContent, StringComparison.Ordinal);
+        Assert.Equal("Set the passphrase again", cut.Find("[data-testid=schedule-problem-fix]").TextContent.Trim());
+        Assert.DoesNotContain("the lost passphrase", cut.Markup, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Schedule_SaysWhereItComesFrom_AndUseConfigurationAgainRemovesTheSavedOne()
+    {
+        // The fix round's item 5.
+        string data = Path.Combine(_root, "data");
+        var page = Create(backupDirectory: ExistingBackupDir(), dataPath: data);
+        using var ctx = page.Context;
+        var cut = ctx.Render<Backup>();
+        Assert.Contains("From configuration", cut.Find("[data-testid=schedule-source]").TextContent, StringComparison.Ordinal);
+        Assert.Empty(cut.FindAll("[data-testid=schedule-use-configuration]"));
+
+        cut.Find("[data-testid=schedule-keep]").Input("7");
+        cut.ClickAt("[data-testid=schedule-save]");
+        cut.WaitForAssertion(() => Assert.Contains("Schedule saved", cut.Find("[data-testid=schedule-result]").TextContent, StringComparison.Ordinal));
+        Assert.True(page.Scheduler.GetStatus().ScheduleSaved);
+
+        cut.ClickAt("[data-testid=schedule-use-configuration]");
+        Assert.Equal("true", cut.Find("[data-testid=schedule-reset-dialog]").GetAttribute("data-open"));
+        Assert.True(File.Exists(Path.Combine(data, BackupScheduleSettings.FileName))); // nothing before the confirmation
+        cut.ClickAt("[data-testid=schedule-reset-confirm]");
+
+        cut.WaitForAssertion(() => Assert.Contains("From configuration", cut.Find("[data-testid=schedule-source]").TextContent, StringComparison.Ordinal), TimeSpan.FromSeconds(10));
+        Assert.False(File.Exists(Path.Combine(data, BackupScheduleSettings.FileName)));
+        Assert.Equal("14", cut.Find("[data-testid=schedule-keep]").GetAttribute("value"));
+        Assert.Equal(2, page.Audit.Lines.Count(l => l.Action == AuditActions.BackupSchedule));
+    }
+
+    [Fact]
     public void Schedule_WithoutADataFolder_IsConfigurationOnly_AndSaysSoBesideSave()
     {
         var page = Create(backupDirectory: ExistingBackupDir());

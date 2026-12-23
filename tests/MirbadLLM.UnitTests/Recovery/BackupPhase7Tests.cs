@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using MirbadLLM.Core;
@@ -112,13 +113,66 @@ public sealed class BackupPhase7Tests : IDisposable
     }
 
     [Fact]
-    public void Schedule_ADamagedFile_FallsBackToConfiguration()
+    public void Schedule_ADamagedFile_FallsBackToConfiguration_AndSaysSo()
     {
         Directory.CreateDirectory(Data);
         File.WriteAllText(Path.Combine(Data, BackupScheduleSettings.FileName), "{ not json");
-        var settings = new BackupScheduleSettings(Configured(BackupDir), Data, _protection);
+        var log = new MirbadLLM.UnitTests.HostAgent.CapturingLogger<BackupScheduleSettings>();
+        var settings = new BackupScheduleSettings(Configured(BackupDir), Data, _protection, log);
 
         Assert.Equal(("03:00", 14), (settings.Value.DailyAt, settings.Value.Keep));
+        // The fix round's item 4: never silently.
+        Assert.Equal(BackupScheduleReadProblem.DamagedFile, settings.ReadProblem);
+        Assert.Contains(log.Entries, e => e.Level == LogLevel.Warning && e.Message.Contains(BackupScheduleSettings.FileName, StringComparison.Ordinal));
+        _ = settings.Value;
+        Assert.Single(log.Entries); // once, not on every reading
+    }
+
+    [Fact]
+    public async Task Schedule_APassphraseThatCannotBeDecrypted_IsReportedInTheStatus_AndLoggedWithoutASecret()
+    {
+        // The fix round's item 4: the Data Protection keys changed since the passphrase was saved.
+        new BackupScheduleSettings(Configured(BackupDir), Data, new EphemeralDataProtectionProvider())
+            .Save(new BackupScheduleChange("04:00", 7, null, true, "the lost passphrase"));
+        var log = new MirbadLLM.UnitTests.HostAgent.CapturingLogger<BackupScheduleSettings>();
+        var settings = new BackupScheduleSettings(Configured(BackupDir, "from configuration"), Data, _protection, log);
+
+        Assert.Equal(("04:00", "from configuration"), (settings.Value.DailyAt, settings.Value.Passphrase));
+        Assert.Equal(BackupScheduleReadProblem.PassphraseUnreadable, settings.ReadProblem);
+        var warning = Assert.Single(log.Entries);
+        Assert.Equal(LogLevel.Warning, warning.Level);
+        Assert.DoesNotContain("the lost passphrase", warning.Message, StringComparison.Ordinal);
+
+        Directory.CreateDirectory(BackupDir);
+        var scheduler = new BackupScheduler(new BackupService(new FakeModelRegistry([]), new FakeApiKeyStore(), settings, TimeProvider.System),
+            new BackupDirectory(Configured(BackupDir)), settings, TimeProvider.System, NullLogger<BackupScheduler>.Instance, schedule: settings, reauth: new FakeReauth());
+        Assert.Equal(BackupScheduleReadProblem.PassphraseUnreadable, scheduler.GetStatus().ScheduleProblem);
+
+        // Setting it again clears the problem.
+        await scheduler.SaveScheduleAsync(new BackupScheduleChange("04:00", 7, null, true, "a new passphrase"), TestAdmin.User, "admin:abc123");
+        Assert.Equal(BackupScheduleReadProblem.None, scheduler.GetStatus().ScheduleProblem);
+    }
+
+    [Fact]
+    public async Task UseConfigurationAgain_DeletesTheSavedSchedule_WithTheAdminLogin_AndIsAudited()
+    {
+        // The fix round's item 5: once saved, configuration no longer applies, until the saved schedule is removed.
+        Directory.CreateDirectory(BackupDir);
+        var (scheduler, audit) = CreateScheduler();
+        await scheduler.SaveScheduleAsync(new BackupScheduleChange("04:00", 7, null, true, "a secret passphrase"), TestAdmin.User, "admin:abc123");
+        Assert.True(scheduler.GetStatus().ScheduleSaved);
+
+        await Assert.ThrowsAsync<AdminReauthenticationException>(() => scheduler.UseConfigurationAsync(null, "api:unknown"));
+        Assert.True(scheduler.GetStatus().ScheduleSaved);
+
+        await scheduler.UseConfigurationAsync(TestAdmin.User, "admin:abc123");
+
+        var status = scheduler.GetStatus();
+        Assert.Equal((false, "03:00", 14, false), (status.ScheduleSaved, status.DailyAt, status.Keep, status.PassphraseConfigured));
+        Assert.False(File.Exists(Path.Combine(Data, BackupScheduleSettings.FileName)));
+        var line = audit.Lines[^1];
+        Assert.Equal((AuditActions.BackupSchedule, "admin:abc123", AuditResults.Succeeded), (line.Action, line.Actor, line.Result));
+        Assert.Equal("saved schedule removed: configuration applies (daily at 03:00, keep 14, no passphrase)", line.Detail);
     }
 
     [Fact]
