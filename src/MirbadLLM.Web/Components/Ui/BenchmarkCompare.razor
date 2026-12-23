@@ -6,8 +6,6 @@
    which metrics are better lower (latencies).
    Inside a rebuilt page (CPage) it is option C's Compare part: what changed and whether the runs can be compared in a
    sentence above the table, and the verdict as a state word in its own column. *@
-@if (Kit == UiKit.C)
-{
 <div class="c-stack" data-testid="benchmark-compare">
     <p>
         @if (Changes.Count > 0)
@@ -72,69 +70,8 @@
     </table>
     </div>
 </div>
-}
-else
-{
-<div class="panel compare" data-testid="benchmark-compare">
-    <div class="compare-head">
-        <h3>Compare runs</h3>
-        <span class="muted">A = @UiFormat.ShortDate(A.StartedAt) · B = @UiFormat.ShortDate(B.StartedAt)</span>
-    </div>
-    @if (Changes.Count > 0)
-    {
-        <p class="compare-settings" data-testid="compare-settings">
-            Settings changed: @string.Join("; ", Changes.Select(c => c.ToString()))
-        </p>
-    }
-    else
-    {
-        <p class="compare-settings muted">Same settings in both runs.</p>
-    }
-    @if (BenchmarkComparisons.Label(A.Provenance, B.Provenance, BootstrapNodeId) is { } label)
-    {
-        <p class="compare-noisy" data-testid="compare-hardware"><Icon Name="warning" /> The runs were measured on @label (@Where(A) vs @Where(B)); the numbers are not comparable.</p>
-    }
-    @if (A.Result?.Noise.Noisy == true || B.Result?.Noise.Noisy == true)
-    {
-        <p class="compare-noisy" data-testid="compare-noisy"><Icon Name="warning" /> At least one run is marked noisy; small differences may be noise.</p>
-    }
-    <div class="panel--scroll-x">
-        <table class="data-table data-table--stack" data-testid="compare-table">
-            <caption class="visually-hidden">Benchmark run A compared with run B</caption>
-            <thead>
-                <tr>
-                    <th scope="col">Metric</th>
-                    <th scope="col">A</th>
-                    <th scope="col">B</th>
-                    <th scope="col">Change</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var row in Rows)
-                {
-                    var delta = Delta(row.A, row.B);
-                    var verdict = Verdict(delta, row.HigherIsBetter);
-                    <tr>
-                        <td class="col-primary">@row.Label</td>
-                        <td data-label="A" class="num">@row.Format(row.A)</td>
-                        <td data-label="B" class="num">@row.Format(row.B)</td>
-                        <td data-label="Change" class="num">
-                            <span class="delta delta--@verdict" data-testid="@($"compare-delta-{row.Key}")">
-                                @UiFormat.SignedPercent(delta)@(verdict switch { "better" => " better", "worse" => " worse", _ => "" })
-                            </span>
-                        </td>
-                    </tr>
-                }
-            </tbody>
-        </table>
-    </div>
-</div>
-}
 
 @code {
-    [CascadingParameter]
-    public UiKit Kit { get; set; }
-
     [Parameter, EditorRequired]
     public BenchmarkRun A { get; set; } = null!;
 

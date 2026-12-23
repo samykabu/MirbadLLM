@@ -319,37 +319,6 @@
         next.click();
     }
 
-    // Edge fades on a tab row that scrolls sideways (phones): which ends still have tabs beyond them.
-    function updateTabFades(list) {
-        var bar = list.parentElement;
-        if (!bar) {
-            return;
-        }
-
-        var max = list.scrollWidth - list.clientWidth;
-        bar.classList.toggle('is-scroll-start', list.scrollLeft > 2);
-        bar.classList.toggle('is-scroll-end', max - list.scrollLeft > 2);
-    }
-
-    var fadeFrame = 0;
-    function scheduleTabFades() {
-        if (fadeFrame) {
-            return;
-        }
-
-        fadeFrame = requestAnimationFrame(function () {
-            fadeFrame = 0;
-            document.querySelectorAll('.tabs-list').forEach(updateTabFades);
-        });
-    }
-
-    document.addEventListener('scroll', function (event) {
-        if (event.target instanceof Element && event.target.classList.contains('tabs-list')) {
-            updateTabFades(event.target);
-        }
-    }, true);
-    window.addEventListener('resize', scheduleTabFades);
-
     // ---- "Updated Xs ago" ----
     // Live pages stamp when their data was loaded (data-live-at). The age counts on this browser's clock
     // from the moment a new stamp arrived, so it keeps counting (and turns stale) when the server stops
@@ -409,29 +378,6 @@
         return lastLiveUpdate;
     };
 
-    var counted = new WeakSet();
-    function countUpSummary() {
-        document.querySelectorAll('[data-count-up] .tile-number').forEach(function (el) {
-            if (counted.has(el)) return;
-            counted.add(el);
-            var text = el.textContent;
-            var value = Number(text.replace(/,/g, ''));
-            if (!Number.isFinite(value) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-            var decimals = (text.split('.')[1] || '').length;
-            var started = performance.now();
-            el.setAttribute('aria-label', text);
-            function frame(now) {
-                if (!el.isConnected) return;
-                var progress = Math.min(1, (now - started) / 320);
-                el.textContent = progress === 1 ? text : (value * progress).toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
-                if (progress < 1) requestAnimationFrame(frame);
-                else el.removeAttribute("aria-label");
-            }
-            requestAnimationFrame(frame);
-        });
-    }
-    countUpSummary();
-
     updateStamps();
     setInterval(updateStamps, 1000);
 
@@ -443,13 +389,9 @@
                 }
             }
 
-            countUpSummary();
-            scheduleTabFades();
             syncLayers();
         }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-live-at'] });
     }
-
-    scheduleTabFades();
 
     // ---- Row action menus (Ui/RowMenu.razor) ----
     // A menu button ([data-row-menu-trigger], popovertarget) opens a native popover menu ([data-row-menu],

@@ -7,7 +7,7 @@
 @* Nodes page: the agents from another build than MirbadLLM (docs/multinode/agent-updates.md §3), listed on arrival
    (changes.md 6.4), "Update N nodes" for the ones that can be pushed, and the fleet's automatic updates. Both ask first:
    the confirmation lists the nodes it touches and says each agent restarts. Each node's page has the notes and the
-   manual steps. Inside CPage or CScope it draws option C's "Agents" line; put it in the node table card's Tools. *@
+   manual steps. It draws option C's "Agents" line; put it in the node table card's Tools. *@
 
 @{
     var outdated = Outdated;
@@ -17,46 +17,43 @@
     bool canSwitch = Admin?.UpdateSettings is not null && Caller is not null;
     bool canPush = Caller is not null && Admin is not null && pushable > 0;
 }
-@if (C)
-{
-    <div class="agent-updates-c" aria-label="Agent updates" data-testid="agent-updates">
-        <span class="c-h3">Agents</span>
-        @if (outdated.Count > 0)
-        {
-            <StateBadge Badge="true" Tone="Tone.Busy" Icon="warning" Text="@string.Create(CultureInfo.InvariantCulture, $"{outdated.Count} outdated")" TestId="agent-updates-title" />
-            <span class="c-small" data-testid="agent-updates-list">
-                @foreach (var (node, blocker) in outdated)
-                {
-                    <span data-testid="@($"agent-updates-{node.NodeId}")"><a href="@ObjectLinks.Node(node.NodeId)">@(node.DisplayName ?? node.NodeId)</a>
-                        runs <span class="c-num">@ProductVersion.Display(node.AgentVersion)</span>. @Ended(node) @(blocker ?? "It can be updated from here.")</span>@(" ")
-                }
-                This master is <span class="c-num">@ProductVersion.Display(ProductVersion.Controller)</span>.
-            </span>
-            @if (canPush)
+<div class="agent-updates-c" aria-label="Agent updates" data-testid="agent-updates">
+    <span class="c-h3">Agents</span>
+    @if (outdated.Count > 0)
+    {
+        <StateBadge Badge="true" Tone="Tone.Busy" Icon="warning" Text="@string.Create(CultureInfo.InvariantCulture, $"{outdated.Count} outdated")" TestId="agent-updates-title" />
+        <span class="c-small" data-testid="agent-updates-list">
+            @foreach (var (node, blocker) in outdated)
             {
-                <ActionButton Small="true" Icon="download" aria-haspopup="dialog" TestId="agent-updates-all" OnClick="AskUpdateAll">Update @NodesText(pushable)…</ActionButton>
+                <span data-testid="@($"agent-updates-{node.NodeId}")"><a href="@ObjectLinks.Node(node.NodeId)">@(node.DisplayName ?? node.NodeId)</a>
+                    runs <span class="c-num">@ProductVersion.Display(node.AgentVersion)</span>. @Ended(node) @(blocker ?? "It can be updated from here.")</span>@(" ")
             }
-        }
-        else
+            This master is <span class="c-num">@ProductVersion.Display(ProductVersion.Controller)</span>.
+        </span>
+        @if (canPush)
         {
-            <StateBadge Badge="true" Tone="Tone.Ready" Icon="state-ready" Text="@($"All on {ProductVersion.Display(ProductVersion.Controller)}")" TestId="agent-updates-title" />
+            <ActionButton Small="true" Icon="download" aria-haspopup="dialog" TestId="agent-updates-all" OnClick="AskUpdateAll">Update @NodesText(pushable)…</ActionButton>
         }
-        @if (canSwitch || automatic)
-        {
-            <div class="c-right">
-                <span data-testid="agent-updates-automatic-state">Automatic agent updates: <b>@(automatic ? "On" : "Off")</b></span>
-                @if (canSwitch)
-                {
-                    <ActionButton Small="true" aria-haspopup="dialog" TestId="agent-updates-automatic" OnClick="() => AskAutomatic(!automatic)">@(automatic ? "Turn off…" : "Turn on…")</ActionButton>
-                }
-            </div>
-        }
-        @if (!OnOutcome.HasDelegate)
-        {
-            <ResultLine Outcome="_outcome" TestId="agent-updates-message" />
-        }
-    </div>
-}
+    }
+    else
+    {
+        <StateBadge Badge="true" Tone="Tone.Ready" Icon="state-ready" Text="@($"All on {ProductVersion.Display(ProductVersion.Controller)}")" TestId="agent-updates-title" />
+    }
+    @if (canSwitch || automatic)
+    {
+        <div class="c-right">
+            <span data-testid="agent-updates-automatic-state">Automatic agent updates: <b>@(automatic ? "On" : "Off")</b></span>
+            @if (canSwitch)
+            {
+                <ActionButton Small="true" aria-haspopup="dialog" TestId="agent-updates-automatic" OnClick="() => AskAutomatic(!automatic)">@(automatic ? "Turn off…" : "Turn on…")</ActionButton>
+            }
+        </div>
+    }
+    @if (!OnOutcome.HasDelegate)
+    {
+        <ResultLine Outcome="_outcome" TestId="agent-updates-message" />
+    }
+</div>
 else if (outdated.Count > 0 || automatic || canSwitch)
 {
     <div class="agent-updates" data-testid="agent-updates">
@@ -101,7 +98,7 @@ else if (outdated.Count > 0 || automatic || canSwitch)
         Each agent restarts on this MirbadLLM build (<span class="num">@ProductVersion.Display(ProductVersion.Controller)</span>). The node disconnects
         briefly while its agent restarts. Your signed-in session authorizes the updates; each one writes an audit line.
     </p>
-    <table class="@(C ? "c-tbl" : "table table-sm")" data-testid="agent-updates-confirm-nodes">
+    <table class="c-tbl" data-testid="agent-updates-confirm-nodes">
         <thead><tr><th>Node</th><th>Agent now</th><th>Updated?</th></tr></thead>
         <tbody>
             @foreach (var (node, blocker) in _listed)
@@ -114,7 +111,7 @@ else if (outdated.Count > 0 || automatic || canSwitch)
             }
         </tbody>
     </table>
-    <p class="@(C ? "c-muted c-small" : "muted")">A node that cannot be updated from here is skipped and keeps its agent: not reachable, an update already running, no update helper yet, or no agent bundle for its system on this master.</p>
+    <p class="c-muted c-small">A node that cannot be updated from here is skipped and keeps its agent: not reachable, an update already running, no update helper yet, or no agent bundle for its system on this master.</p>
 </ConfirmDialog>
 
 <ConfirmDialog Open="_askAutomatic" OpenChanged="v => _askAutomatic = v" Title="@(_turnOn ? "Turn automatic agent updates on?" : "Turn automatic agent updates off?")"
@@ -126,7 +123,7 @@ else if (outdated.Count > 0 || automatic || canSwitch)
             The master then updates every outdated agent it can reach, one node at a time, without asking. Each node disconnects briefly while
             its agent restarts. This is a setting of the master: it applies for every admin.
         </p>
-        <p class="@(C ? "c-muted c-small" : "muted")" data-testid="agent-updates-confirm-automatic-now">
+        <p class="c-muted c-small" data-testid="agent-updates-confirm-automatic-now">
             @if (_pushable.Count == 0)
             {
                 <span>Now: no agent would be updated; every agent is current or cannot be updated from here.</span>
@@ -148,12 +145,7 @@ else if (outdated.Count > 0 || automatic || canSwitch)
 </ConfirmDialog>
 
 @code {
-    [CascadingParameter]
-    public UiKit Kit { get; set; }
-
     /// <summary>Option C's look (inside CPage or CScope).</summary>
-    private bool C => Kit == UiKit.C;
-
     [Parameter]
     public NodeAdminService? Admin { get; set; }
 

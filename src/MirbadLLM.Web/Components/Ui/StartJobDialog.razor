@@ -7,11 +7,9 @@
    the single DGX), or only the models on the job's node (a node-scoped window, D83/D101; decided as the job will be),
    and first samples the GPU of the model's node for a few seconds (MN-124): other GPU work (ComfyUI, Ollama, LM Studio)
    cannot be paused by MirbadLLM, so a busy GPU is named before the user decides to run anyway.
-   Inside a rebuilt page (CPage) it draws option C (changes.md 4.2, 4.3): the paused node, the models that answer 503
+   It draws option C (changes.md 4.2, 4.3): the paused node, the models that answer 503
    there and the nodes that keep serving; the GPU check names the node and its Services link opens that node. With
    Action, a refused start is reported in the dialog and the dialog stays open. *@
-@if (Kit == UiKit.C)
-{
 <ConfirmDialog @bind-Open="_open" Title="@Title" ConfirmLabel="@(_reading is { Busy: true } ? $"{ConfirmLabel} anyway" : ConfirmLabel)"
                ConfirmDisabled="_checking" ConfirmDisabledReason="@($"{ConfirmLabel} turns on when the check ends.")"
                Action="@(Action ?? ConfirmCAsync)" OnCancel="CancelCheck" TestId="@TestId" Wide="true">
@@ -49,64 +47,14 @@
     </ChildContent>
     <FooterNote>A refused start is reported in this window and it stays open.</FooterNote>
 </ConfirmDialog>
-}
-else
-{
-<ConfirmDialog @bind-Open="_open" Title="@Title" ConfirmLabel="@ConfirmLabel" ConfirmDisabled="_checking"
-               OnConfirm="ConfirmAsync" OnCancel="CancelCheck" TestId="@TestId">
-    @ChildContent
-    <p data-testid="@($"{TestId}-maintenance")">
-        @if (_scopedNode is { } node)
-        {
-            <span>External API calls to the models on node <strong>@node</strong> will be refused with 503 until it finishes (<span class="num">@Estimate</span>), except models set to keep serving during jobs. Other nodes keep serving; the admin UI keeps working.</span>
-        }
-        else
-        {
-            <span>External API calls will be refused with 503 until it finishes (<span class="num">@Estimate</span>). The admin UI keeps working.</span>
-        }
-    </p>
-    @if (_checking)
-    {
-        <p class="muted" role="status" data-testid="@($"{TestId}-gpu-checking")">
-            <Icon Name="state-starting" Class="icon--spin" /> Checking that the GPU is idle (5 seconds)…
-        </p>
-    }
-    else if (_reading is { Busy: true } busy)
-    {
-        <div class="callout callout--busy" role="alert" data-testid="@($"{TestId}-gpu-busy")">
-            <Icon Name="warning" />
-            <div class="callout-body">
-                <span class="callout-title">Other GPU work is active</span>
-                <span>
-                    The GPU is <span class="num">@UiFormat.Number(busy.AveragePercent)%</span> busy with work outside MirbadLLM
-                    (ComfyUI, Ollama or LM Studio, for example). Results will be marked noisy.
-                    Stop those on the <a href="services">Services</a> page first, or run anyway.
-                </span>
-            </div>
-        </div>
-    }
-    else if (_reading is { AveragePercent: { } idle })
-    {
-        <p class="quiet-note" data-testid="@($"{TestId}-gpu-idle")"><Icon Name="check" /> GPU idle: <span class="num">@UiFormat.Number(idle)%</span> over 5 seconds.</p>
-    }
-    else if (_reading is not null)
-    {
-        <p class="muted" data-testid="@($"{TestId}-gpu-unknown")">No GPU telemetry on this host, so the idle check was skipped.</p>
-    }
-</ConfirmDialog>
-}
 
 @code {
     private bool _open;
     private bool _checking;
     private GpuIdleReading? _reading;
     private CancellationTokenSource? _checkCts;
-    private string? _scopedNode;
     private string? _node;
     private JobPause? _pause;
-
-    [CascadingParameter]
-    public UiKit Kit { get; set; }
 
     /// <summary>The model the job runs on: its node is the one sampled and, with node-scoped windows, the one paused.</summary>
     [Parameter]
@@ -129,7 +77,7 @@ else
     public EventCallback OnConfirm { get; set; }
 
     /// <summary>
-    /// Option C: the start, returning null when it went through (the dialog closes) or the refusal in plain words (the
+    /// The start, returning null when it went through (the dialog closes) or the refusal in plain words (the
     /// dialog stays open and shows it). Without it, <see cref="OnConfirm"/> runs and the dialog closes.
     /// </summary>
     [Parameter]
@@ -141,7 +89,7 @@ else
     /// <summary>The last idle reading (null until a check completed).</summary>
     public GpuIdleReading? Reading => _reading;
 
-    /// <summary>What the job pauses, once read (option C).</summary>
+    /// <summary>What the job pauses, once read.</summary>
     public JobPause? Pause => _pause;
 
     private string NodeName => _node ?? "this host";
@@ -158,7 +106,6 @@ else
         _checkCts?.Cancel();
         _checkCts?.Dispose();
         _checkCts = new CancellationTokenSource();
-        _scopedNode = null;
         _ = CheckAsync(_checkCts.Token);
         StateHasChanged();
     }
@@ -167,19 +114,11 @@ else
     {
         try
         {
-            if (Kit == UiKit.C && ModelId is not null)
+            if (ModelId is not null)
             {
                 _pause = await JobPause.ReadAsync(Services, ModelId, null, ct);
                 _node = await NodeOfAsync(ct);
                 await InvokeAsync(StateHasChanged); // the pause text before the 5 s GPU sample ends
-            }
-            else
-            {
-                _scopedNode = await ScopedNodeAsync(ct);
-                if (_scopedNode is not null)
-                {
-                    await InvokeAsync(StateHasChanged); // the pause text before the 5 s GPU sample ends
-                }
             }
 
             var reading = await Jobs.SampleGpuIdleAsync(ModelId, ct);
@@ -198,25 +137,11 @@ else
         ModelId is not null && Services.GetService<IModelRegistry>() is { } registry && await registry.GetAsync(ModelId, ct) is { } model
             ? Jobs.NodeOf(model) : null;
 
-    /// <summary>The model's node when a job starting now opens a node-scoped window (the job decides the same way); else null.</summary>
-    private async Task<string?> ScopedNodeAsync(CancellationToken ct)
-    {
-        if (ModelId is null || Services.GetService<MirbadLLM.Orchestration.Multinode.NodeScopedMaintenancePolicy>() is not { } policy
-            || !await policy.IsOnAsync(ct))
-        {
-            return null;
-        }
-
-        return Services.GetService<IModelRegistry>() is { } registry ? (await registry.GetAsync(ModelId, ct))?.Placement?.NodeId : null;
-    }
-
     private void CancelCheck()
     {
         _checkCts?.Cancel();
         _checking = false;
     }
-
-    private Task ConfirmAsync() => OnConfirm.InvokeAsync();
 
     private async Task<Outcome?> ConfirmCAsync()
     {

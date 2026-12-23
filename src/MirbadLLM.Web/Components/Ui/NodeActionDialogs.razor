@@ -15,12 +15,12 @@
    the models it unplaces) and withdraw a join token. Every write goes through NodeAdminService (MN-102), the same code
    as /api/nodes, so the audit lines, refusals and session checks are the API's. Dialogs stay open until the server
    confirms, so a refusal renders in place, in plain words; tokens are cleared when the dialog closes.
-   Inside CPage or CScope it draws option C (part node-dialogs of the design); elsewhere the look of before. *@
+   It draws option C (part node-dialogs of the design). *@
 <div class="node-actions">
 <ConfirmDialog Open="@(Request is not null)" OpenChanged="OnOpenChangedAsync" Title="@Title" ConfirmLabel="@ConfirmLabel"
-               CancelLabel="@CancelLabel" Destructive="@Destructive" DangerFill="@(Request?.Action == NodeAction.Revoke)" ConfirmDisabled="@(!CanConfirm)" CloseOnConfirm="false"
-               OnConfirm="ConfirmAsync" TestId="@DialogTestId" Refusal="@(C ? _error : null)" ConfirmDisabledReason="@(C ? OffReason : null)"
-               Wide="@(C && Request?.Action == NodeAction.Rekey)" FooterNote="@FooterNote">
+               CancelLabel="@CancelLabel" Destructive="@Destructive" ConfirmDisabled="@(!CanConfirm)" CloseOnConfirm="false"
+               OnConfirm="ConfirmAsync" TestId="@DialogTestId" Refusal="@_error" ConfirmDisabledReason="@OffReason"
+               Wide="@(Request?.Action == NodeAction.Rekey)" FooterNote="@FooterNote">
     @if (Request is { } request)
     {
         var row = request.Row;
@@ -31,7 +31,7 @@
                 {
                     <p>Approve <strong>@row.Name</strong> so this master starts sending it commands? Check that these details match the machine you are adding.</p>
                     <PendingNodeFacts Record="pending" LiveCapabilities="row.Capabilities" TestId="node-approve-facts" />
-                    <p class="@K("muted", "c-muted c-small")">@(C ? "Compare the fingerprint with the one the installer printed on the machine. " : "")The approval pins this key. If the node enrolled again with another key since this dialog opened, the approval is refused.</p>
+                    <p class="c-muted c-small">Compare the fingerprint with the one the installer printed on the machine. The approval pins this key. If the node enrolled again with another key since this dialog opened, the approval is refused.</p>
                 }
                 else
                 {
@@ -41,83 +41,57 @@
 
             case NodeAction.Reject:
                 <p>
-                    @if (!C)
-                    {
-                        <text>Reject <strong>@row.Name</strong>? </text>
-                    }Its enrollment request@(row.Record?.PendingCertSpkiSha256 is null ? "" : " and pending key") are deleted and its
+                    Its enrollment request@(row.Record?.PendingCertSpkiSha256 is null ? "" : " and pending key") are deleted and its
                     unused join tokens stop working. The agent stays installed but cannot connect until you give it a new join token.
                 </p>
                 break;
 
             case NodeAction.Drain:
                 <p>
-                    @if (!C)
-                    {
-                        <text>Drain <strong>@row.Name</strong>? </text>
-                    }No new model starts or placements go to this node.
+                    No new model starts or placements go to this node.
                     @RunningText(row) keep serving until you stop or move them.
                 </p>
-                @if (C)
-                {
-                    var serving = ServingIds(row);
-                    <dl class="c-kv" data-testid="node-drain-facts">
-                        @if (serving.Count > 0)
-                        {
-                            <dt>Keeps serving</dt>
-                            <dd>@foreach (var id in serving)
-                                {
-                                    <a href="@ObjectLinks.Model(id)">@id</a>@(id == serving[^1] ? "" : ", ")
-                                }</dd>
-                        }
-                        <dt>Undo</dt>
-                        <dd>Undrain, from the same place. Models can then be started and placed here again.</dd>
-                    </dl>
-                }
+                var serving = ServingIds(row);
+                <dl class="c-kv" data-testid="node-drain-facts">
+                    @if (serving.Count > 0)
+                    {
+                        <dt>Keeps serving</dt>
+                        <dd>@foreach (var id in serving)
+                            {
+                                <a href="@ObjectLinks.Model(id)">@id</a>@(id == serving[^1] ? "" : ", ")
+                            }</dd>
+                    }
+                    <dt>Undo</dt>
+                    <dd>Undrain, from the same place. Models can then be started and placed here again.</dd>
+                </dl>
                 break;
 
             case NodeAction.Undrain:
-                @if (C)
-                {
-                    <p>Models can be started on and placed on @row.Name again. Nothing starts by itself.</p>
-                }
-                else
-                {
-                    <p>Undrain <strong>@row.Name</strong>? Models can be started on and placed on this node again.</p>
-                }
+                <p>Models can be started on and placed on @row.Name again. Nothing starts by itself.</p>
                 break;
 
             case NodeAction.RotateCertificate:
                 <p>
-                    @if (!C)
-                    {
-                        <text>Rotate the agent certificate of <strong>@row.Name</strong>? </text>
-                    }The agent makes a new key, this master signs a new certificate for it,
+                    The agent makes a new key, this master signs a new certificate for it,
                     and both switch to it. Models keep serving; it takes a few seconds.
                 </p>
-                @if (C)
-                {
-                    <dl class="c-kv" data-testid="node-rotate-facts">
-                        <dt>Current certificate</dt>
-                        <dd>expires <span class="c-num">@Nodes.CertExpiryText(row.CertNotAfter, _now)</span></dd>
-                        @if (row.Record is { } certRecord && CertificateRotationService.RenewalDue(certRecord) is { } due)
-                        {
-                            <dt>Renewal</dt>
-                            <dd>the master renews it on its own from <span class="c-num">@UiFormat.ShortDate(due, _now)</span></dd>
-                        }
-                        <dt>Key fingerprint</dt>
-                        <dd class="c-mono c-small" data-testid="node-rotate-fingerprint">@PendingNodeFacts.Fingerprint(row.Record?.CertSpkiSha256)</dd>
-                        <dt>Rotate by hand</dt>
-                        <dd>after a suspected key leak. When the key is lost or the certificate has expired, use Re-pair.</dd>
-                    </dl>
-                    <p class="c-muted c-small">A rotation that stops part-way resumes from where it stopped. If the agent abandons it, the node keeps its current certificate and the result says so.</p>
-                }
-                else
-                {
-                    <p class="muted">Current certificate: expires <span class="num">@Nodes.CertExpiryText(row.CertNotAfter, _now)</span>.</p>
-                }
+                <dl class="c-kv" data-testid="node-rotate-facts">
+                    <dt>Current certificate</dt>
+                    <dd>expires <span class="c-num">@Nodes.CertExpiryText(row.CertNotAfter, _now)</span></dd>
+                    @if (row.Record is { } certRecord && CertificateRotationService.RenewalDue(certRecord) is { } due)
+                    {
+                        <dt>Renewal</dt>
+                        <dd>the master renews it on its own from <span class="c-num">@UiFormat.ShortDate(due, _now)</span></dd>
+                    }
+                    <dt>Key fingerprint</dt>
+                    <dd class="c-mono c-small" data-testid="node-rotate-fingerprint">@PendingNodeFacts.Fingerprint(row.Record?.CertSpkiSha256)</dd>
+                    <dt>Rotate by hand</dt>
+                    <dd>after a suspected key leak. When the key is lost or the certificate has expired, use Re-pair.</dd>
+                </dl>
+                <p class="c-muted c-small">A rotation that stops part-way resumes from where it stopped. If the agent abandons it, the node keeps its current certificate and the result says so.</p>
                 @if (_rotating)
                 {
-                    <p class="@K("muted loading-line", "c-muted")" role="status" data-testid="node-rotate-running"><Icon Name="refresh" Class="icon--spin" /> Rotating…</p>
+                    <p class="c-muted" role="status" data-testid="node-rotate-running"><Icon Name="refresh" Class="icon--spin" /> Rotating…</p>
                 }
                 break;
 
@@ -129,12 +103,12 @@
                         deploy checkout: they stop the agent container, re-pair it inside the agent image against its state volume (same node uid, new key),
                         and start it again. The last-but-two line asks for the token. Do not use <code>install-agent.sh</code> there.
                     </p>
-                    <pre class="@K("code-block join-code", "c-log c-log--wrap")" data-testid="node-rekey-container"><code>@ContainerAgentRekey.Script(dgxRecord.Id, dgxRecord.Uid, dgxToken.CaHash)</code></pre>
-                    <div class="@K("join-token-row", "c-field")">
-                        <span class="@K("field-label", "c-lbl")">Re-pair token</span>
-                        <pre class="@K("code-block join-code", "c-secret")" data-testid="node-rekey-container-token"><code>@dgxToken.Token</code></pre>
+                    <pre class="c-log c-log--wrap" data-testid="node-rekey-container"><code>@ContainerAgentRekey.Script(dgxRecord.Id, dgxRecord.Uid, dgxToken.CaHash)</code></pre>
+                    <div class="c-field">
+                        <span class="c-lbl">Re-pair token</span>
+                        <pre class="c-secret" data-testid="node-rekey-container-token"><code>@dgxToken.Token</code></pre>
                     </div>
-                    <p class="@K("muted", "c-muted c-small")">Node uid <code class="num">@dgxRecord.Uid</code> · expires <span class="num">@JoinCommandView.ExpiryText(dgxToken.ExpiresAt, _now)</span>.
+                    <p class="c-muted c-small">Node uid <code class="num">@dgxRecord.Uid</code> · expires <span class="num">@JoinCommandView.ExpiryText(dgxToken.ExpiresAt, _now)</span>.
                         The node keeps its approval and its models; only its key and certificate change.</p>
                 }
                 else if (_rekey is { } issued)
@@ -150,11 +124,11 @@
                     <JoinCommandView Response="issued" NodeUid="@row.Record?.Uid" Now="_now" InitialOs="@NodeOs(row)" TestId="node-rekey-command" />
                     @if (row.Record is { Approved: false })
                     {
-                        <p class="@K("muted", "c-muted c-small")" data-testid="node-rekey-pending-note">This node is still waiting for approval. After it re-pairs it still needs approval here.</p>
+                        <p class="c-muted c-small" data-testid="node-rekey-pending-note">This node is still waiting for approval. After it re-pairs it still needs approval here.</p>
                     }
                     else
                     {
-                        <p class="@K("muted", "c-muted c-small")">The node keeps its approval and its models; only its key and certificate change.</p>
+                        <p class="c-muted c-small">The node keeps its approval and its models; only its key and certificate change.</p>
                     }
                 }
                 else
@@ -163,18 +137,11 @@
                         Re-pair <strong>@row.Name</strong> with a new key, keeping its node uid (<code class="num">@(row.Record?.Uid ?? UiFormat.Missing)</code>), state and models.
                         Use it when the agent lost its key or its certificate expired. This creates a one-time re-pair token.
                     </p>
-                    @if (C)
-                    {
-                        <div class="c-fields" style="--n:2">
-                            @LifetimeField("node-rekey-ttl")
-                            <div class="c-field"><span class="c-lbl">Current certificate</span><span>expires <span class="c-num">@Nodes.CertExpiryText(row.CertNotAfter, _now)</span></span></div>
-                        </div>
-                        <p class="c-muted c-small">The command and the token appear once the token exists@(NodeOs(row) is { } os ? $"; it opens on the node's own system, {OsName(os)}" : "").</p>
-                    }
-                    else
-                    {
+                    <div class="c-fields" style="--n:2">
                         @LifetimeField("node-rekey-ttl")
-                    }
+                        <div class="c-field"><span class="c-lbl">Current certificate</span><span>expires <span class="c-num">@Nodes.CertExpiryText(row.CertNotAfter, _now)</span></span></div>
+                    </div>
+                    <p class="c-muted c-small">The command and the token appear once the token exists@(NodeOs(row) is { } os ? $"; it opens on the node's own system, {OsName(os)}" : "").</p>
                     @LoginRequirement("node-rekey-password")
                 }
                 break;
@@ -182,10 +149,6 @@
             case NodeAction.Revoke:
                 var placed = NodeActionRules.PlacedIds(row.Id, Models);
                 <p data-testid="node-revoke-consequence">
-                    @if (!C)
-                    {
-                        <text>Revoke node <strong>@row.Id</strong>?</text>
-                    }
                     @if (placed.Count == 0)
                     {
                         <span>No models are placed there.</span>
@@ -198,35 +161,17 @@
                 </p>
                 @if (placed.Count > 0)
                 {
-                    @if (C)
-                    {
-                        <label class="c-check">
-                            <input type="checkbox" data-testid="node-revoke-unplace" checked="@_unplace" @onchange="e => _unplace = e.Value is true" />
-                            <span><b>Stop and unplace</b> @string.Join(", ", placed)</span>
-                        </label>
-                    }
-                    else
-                    {
-                        <div class="form-check">
-                            <input id="node-revoke-unplace" type="checkbox" class="form-check-input" data-testid="node-revoke-unplace"
-                                   checked="@_unplace" @onchange="e => _unplace = e.Value is true" />
-                            <label class="form-check-label" for="node-revoke-unplace">Stop and unplace @string.Join(", ", placed)</label>
-                        </div>
-                    }
+                    <label class="c-check">
+                        <input type="checkbox" data-testid="node-revoke-unplace" checked="@_unplace" @onchange="e => _unplace = e.Value is true" />
+                        <span><b>Stop and unplace</b> @string.Join(", ", placed)</span>
+                    </label>
                 }
-                @if (!C)
-                {
-                    <p class="muted">While the revoke runs the node is drained; if it is refused, the drain is lifted again.</p>
-                }
-                <div class="@K("field confirm-field", "c-field")">
-                    <label class="@K("field-label", "")" for="node-revoke-typed">Type <code>@row.Id</code> to confirm</label>
-                    <input id="node-revoke-typed" class="@K("form-control", "c-input c-mono")" autocomplete="off" autocapitalize="off" spellcheck="false"
+                <div class="c-field">
+                    <label for="node-revoke-typed">Type <code>@row.Id</code> to confirm</label>
+                    <input id="node-revoke-typed" class="c-input c-mono" autocomplete="off" autocapitalize="off" spellcheck="false"
                            data-testid="node-revoke-typed" value="@_typed" @oninput="e => _typed = e.Value?.ToString() ?? string.Empty" />
                 </div>
-                @if (C)
-                {
-                    <p class="c-muted c-small">While the revoke runs the node is drained; if it is refused, the drain is lifted again.</p>
-                }
+                <p class="c-muted c-small">While the revoke runs the node is drained; if it is refused, the drain is lifted again.</p>
                 @LoginRequirement("node-revoke-password")
                 break;
 
@@ -234,16 +179,8 @@
                 <p data-testid="node-withdraw-consequence">
                     The join token for <strong>@row.Name</strong> stops working at once. A machine that has not run the command yet can no longer enroll with it.
                 </p>
-                <p class="@K("muted", "c-muted c-small")">If the agent has already enrolled, withdrawing does not remove its request: reject the request instead. To add @row.Id later, create a new token.</p>
+                <p class="c-muted c-small">If the agent has already enrolled, withdrawing does not remove its request: reject the request instead. To add @row.Id later, create a new token.</p>
                 break;
-        }
-
-        @if (_error is not null && !C)
-        {
-            <div class="callout callout--failed" role="alert" data-testid="node-action-error">
-                <Icon Name="state-failed" />
-                <div class="callout-body">@_error</div>
-            </div>
         }
     }
 </ConfirmDialog>
@@ -264,15 +201,6 @@
     private bool _rotating;
     private JoinTokenCreateResponse? _rekey;
     private NodeActionRequest? _shown;
-
-    [CascadingParameter]
-    public UiKit Kit { get; set; }
-
-    /// <summary>Option C's look (inside CPage or CScope).</summary>
-    private bool C => Kit == UiKit.C;
-
-    /// <summary>The class of the look in use.</summary>
-    private string K(string classic, string c) => C ? c : classic;
 
     /// <summary>The action to confirm; null = no dialog.</summary>
     [Parameter]
@@ -382,14 +310,14 @@
 
     private string ConfirmLabel => Request is not { } r ? "OK" : r.Action switch
     {
-        // Option C repeats the object in the button ("Drain node-b"), as the design's dialogs do.
-        NodeAction.Approve => C ? $"Approve {r.Row.Name}" : "Approve",
-        NodeAction.Reject => C ? $"Reject {r.Row.Name}" : "Reject",
-        NodeAction.Drain => C ? $"Drain {r.Row.Name}" : "Drain",
-        NodeAction.Undrain => C ? $"Undrain {r.Row.Name}" : "Undrain",
+        // The button repeats the object ("Drain node-b"), as the design's dialogs do.
+        NodeAction.Approve => $"Approve {r.Row.Name}",
+        NodeAction.Reject => $"Reject {r.Row.Name}",
+        NodeAction.Drain => $"Drain {r.Row.Name}",
+        NodeAction.Undrain => $"Undrain {r.Row.Name}",
         NodeAction.RotateCertificate => "Rotate certificate",
         NodeAction.Rekey => _rekey is null ? "Create re-pair command" : "Done",
-        NodeAction.Revoke => C ? $"Revoke {r.Row.Id}" : "Revoke node",
+        NodeAction.Revoke => $"Revoke {r.Row.Id}",
         NodeAction.WithdrawToken => "Withdraw token",
         _ => "OK",
     };
@@ -397,21 +325,21 @@
     private string CancelLabel => Request?.Action switch
     {
         NodeAction.Rekey when _rekey is not null => "Close",
-        NodeAction.Reject when C => "Keep the request",
+        NodeAction.Reject => "Keep the request",
         NodeAction.WithdrawToken => "Keep the token",
         _ => "Cancel",
     };
 
     private bool Destructive => Request?.Action is NodeAction.Reject or NodeAction.Revoke or NodeAction.WithdrawToken;
 
-    /// <summary>Option C: the footer note of the re-pair dialog once the token exists.</summary>
-    private RenderFragment? FooterNote => C && Request?.Action == NodeAction.Rekey && _rekey is not null
+    /// <summary>The footer note of the re-pair dialog once the token exists.</summary>
+    private RenderFragment? FooterNote => Request?.Action == NodeAction.Rekey && _rekey is not null
         ? @<text>Closing does not cancel the token; it works until it expires.</text>
         : null;
 
     private bool CanConfirm => OffReason is null;
 
-    /// <summary>Why the confirm button is off (null: it is on); option C prints it beside the button (XC-06).</summary>
+    /// <summary>Why the confirm button is off (null: it is on), printed beside the button (XC-06).</summary>
     private string? OffReason
     {
         get
@@ -480,28 +408,18 @@
     {
         @if (!_loginEnabled)
         {
-            @if (C)
-            {
-                <Callout Tone="Tone.Busy" Icon="lock" Title="This action needs admin login" TestId="@($"{id}-disabled")">
-                    Set <code>MirbadLLM__AdminPassword</code> and restart MirbadLLM first.
-                </Callout>
-            }
-            else
-            {
-                <div class="callout callout--busy" data-testid="@($"{id}-disabled")">
-                    <Icon Name="lock" />
-                    <div class="callout-body"><span>This action needs admin login. Set <code>MirbadLLM__AdminPassword</code> and restart MirbadLLM first.</span></div>
-                </div>
-            }
+            <Callout Tone="Tone.Busy" Icon="lock" Title="This action needs admin login" TestId="@($"{id}-disabled")">
+                Set <code>MirbadLLM__AdminPassword</code> and restart MirbadLLM first.
+            </Callout>
         }
 
     };
 
     private RenderFragment LifetimeField(string id) => __builder =>
     {
-        <div class="@K("field", "c-field")">
-            <label class="@K("field-label", "")" for="@id">Token lifetime</label>
-            <select id="@id" class="@K("form-select", "c-input")" data-testid="@id" value="@_ttl.ToString(CultureInfo.InvariantCulture)"
+        <div class="c-field">
+            <label for="@id">Token lifetime</label>
+            <select id="@id" class="c-input" data-testid="@id" value="@_ttl.ToString(CultureInfo.InvariantCulture)"
                     @onchange="e => _ttl = int.TryParse(e.Value?.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int v) ? v : 60">
                 @foreach (int minutes in Lifetimes)
                 {

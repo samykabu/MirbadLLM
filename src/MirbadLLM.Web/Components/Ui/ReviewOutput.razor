@@ -11,7 +11,7 @@
             {
                 @if (Preview == PreviewSize.Off)
                 {
-                    <EmptyState Icon="play" Title="Preview is off" HeadingLevel="3" TestId="@($"{Prefix}-preview-off")">
+                    <EmptyState Icon="play" Title="Preview is off" TestId="@($"{Prefix}-preview-off")">
                         <ChildContent>The response contains @_htmlName. The preview runs its scripts in a sandbox with no network access. Pick Mobile or Desktop to open it.</ChildContent>
                         <Actions>
                             <ActionButton Small="true" Icon="play" OnClick="() => PreviewChanged.InvokeAsync(PreviewSize.Mobile)" TestId="@($"{Prefix}-preview-open")">Open at 390 px</ActionButton>

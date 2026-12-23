@@ -6,10 +6,10 @@
    confirm dialog (NodeActionDialogs); nothing runs from here itself.
    The Nodes list keeps them behind "⋯" (RowMenu), where Approve is not repeated: the row has its own Approve button
    (changes.md 6.5). Node detail shows them as buttons in its bar (Inline), the routine ones together and the
-   destructive one (Revoke, Reject) set apart. Inside CPage or CScope it draws option C: an action that cannot run stays
+   destructive one (Revoke, Reject) set apart. An action that cannot run stays
    in place with its reason (Rotate certificate on a node that is not reachable, changes.md 6.9; Re-pair and Revoke
    without admin login; Approve before the node enrolled), and Revoke carries its condition beside it (6.11). *@
-@if (Inline && C)
+@if (Inline)
 {
     <div class="c-btns" role="group" aria-label="@($"Actions for {Row.Name}")" data-testid="@($"{TestIdPrefix}-actions")">
         @if (Shows(NodeAction.Approve) && NodeActionRules.CanReject(Row))
@@ -49,50 +49,6 @@
         }
     </div>
 }
-else if (Inline)
-{
-    <div class="node-actions" role="group" aria-label="@($"Actions for {Row.Name}")" data-testid="@($"{TestIdPrefix}-actions")">
-        <div class="node-actions-main">
-            @if (NodeActionRules.CanApprove(Row))
-            {
-                <button type="button" class="btn btn-primary" data-testid="@($"{TestIdPrefix}-approve-open")"
-                        @onclick="() => Pick(NodeAction.Approve)"><Icon Name="check" /> Approve…</button>
-            }
-            @if (NodeActionRules.CanDrain(Row))
-            {
-                @if (Row.Draining)
-                {
-                    @Button(NodeAction.Undrain, "play", "Undrain…", "undrain")
-                }
-                else
-                {
-                    @Button(NodeAction.Drain, "pause", "Drain…", "drain")
-                }
-            }
-            @if (CanRotate && NodeActionRules.CanRotate(Row))
-            {
-                @Button(NodeAction.RotateCertificate, "restart", "Rotate certificate…", "rotate")
-            }
-            @if (NodeActionRules.CanRekey(Row))
-            {
-                @Button(NodeAction.Rekey, "key", "Re-pair…", "rekey")
-            }
-        </div>
-        @if (NodeActionRules.CanReject(Row) || (ShowRevoke && NodeActionRules.CanRevoke(Row)))
-        {
-            <div class="node-actions-danger">
-                @if (NodeActionRules.CanReject(Row))
-                {
-                    @Button(NodeAction.Reject, "close", "Reject…", "reject", danger: true)
-                }
-                @if (ShowRevoke && NodeActionRules.CanRevoke(Row))
-                {
-                    @Button(NodeAction.Revoke, "trash", "Revoke…", "revoke", danger: true)
-                }
-            </div>
-        }
-    </div>
-}
 else
 {
     <RowMenu Id="@($"node-{Row.Id}")" Label="@($"More actions for {Row.Name}")" TestId="@($"{TestIdPrefix}-more-{Row.Id}")">
@@ -107,39 +63,32 @@ else
                 @Item(NodeAction.Drain, "pause", "Drain…", "drain")
             }
         }
-        @if (C && NodeActionRules.CanDrain(Row))
+        @if (NodeActionRules.CanDrain(Row))
         {
             @OffItem(NodeAction.RotateCertificate, "restart", "Rotate certificate…", "Rotate certificate", "rotate", NodeActionRules.RotateRefusal(Row, CanRotate))
         }
-        else if (CanRotate && NodeActionRules.CanRotate(Row))
-        {
-            @Item(NodeAction.RotateCertificate, "restart", "Rotate certificate…", "rotate")
-        }
         @if (NodeActionRules.CanRekey(Row))
         {
-            @OffItem(NodeAction.Rekey, "key", "Re-pair…", "Re-pair", "rekey", C ? LoginOffWords : null)
+            @OffItem(NodeAction.Rekey, "key", "Re-pair…", "Re-pair", "rekey", LoginOffWords)
         }
         @if (NodeActionRules.CanDrain(Row))
         {
             @* The node's services and Add model opened on this node (changes.md 6.9, new 14, review MO-16): links, not actions. *@
-            <a href="@ObjectLinks.NodeServices(Row.Id)" class="@(C ? null : "row-menu-item")" role="menuitem" tabindex="-1"
+            <a href="@ObjectLinks.NodeServices(Row.Id)" role="menuitem" tabindex="-1"
                data-testid="@($"{TestIdPrefix}-services-{Row.Id}")"><Icon Name="server" /> Services</a>
-            <a href="@ObjectLinks.AddModelOn(Row.Id)" class="@(C ? null : "row-menu-item")" role="menuitem" tabindex="-1"
+            <a href="@ObjectLinks.AddModelOn(Row.Id)" role="menuitem" tabindex="-1"
                data-testid="@($"{TestIdPrefix}-add-model-{Row.Id}")"><Icon Name="plus" /> Add model on this node</a>
         }
         @if (NodeActionRules.CanReject(Row) || NodeActionRules.CanRevoke(Row))
         {
-            @if (C)
-            {
-                <hr />
-            }
+            <hr />
             @if (NodeActionRules.CanReject(Row))
             {
                 @Item(NodeAction.Reject, "close", "Reject…", "reject", danger: true)
             }
             @if (NodeActionRules.CanRevoke(Row))
             {
-                @OffItem(NodeAction.Revoke, "trash", "Revoke…", "Revoke", "revoke", C ? LoginOffWords : null, danger: true)
+                @OffItem(NodeAction.Revoke, "trash", "Revoke…", "Revoke", "revoke", LoginOffWords, danger: true)
             }
         }
     </RowMenu>
@@ -148,22 +97,14 @@ else
 @code {
     private bool _loginEnabled = true;
 
-    [CascadingParameter]
-    public UiKit Kit { get; set; }
-
     /// <summary>Option C's look (inside CPage or CScope).</summary>
-    private bool C => Kit == UiKit.C;
-
     [Parameter, EditorRequired]
     public Nodes.NodeRow Row { get; set; } = null!;
 
     [Parameter]
     public EventCallback<NodeActionRequest> OnPick { get; set; }
 
-    /// <summary>
-    /// True when certificate rotation runs on this master. The classic look leaves the item out otherwise; option C keeps
-    /// it, off, with the reason.
-    /// </summary>
+    /// <summary>True when certificate rotation runs on this master; otherwise the item stays, off, with the reason.</summary>
     [Parameter]
     public bool CanRotate { get; set; }
 
@@ -181,14 +122,14 @@ else
     public bool ShowRevoke { get; set; } = true;
 
     /// <summary>
-    /// Option C, Inline only: the actions to draw, in their usual order; null draws every action the node offers. The
+    /// Inline only: the actions to draw, in their usual order; null draws every action the node offers. The
     /// certificate card passes Rotate certificate and Re-pair; a pending node's bar Approve and Reject. Drain also covers
     /// Undrain.
     /// </summary>
     [Parameter]
     public IReadOnlyCollection<NodeAction>? Only { get; set; }
 
-    /// <summary>The model list: option C says beside Revoke how many models it unplaces.</summary>
+    /// <summary>The model list: Revoke says beside it how many models it unplaces.</summary>
     [Parameter]
     public IReadOnlyList<ModelDefinition>? Models { get; set; }
 
@@ -213,13 +154,13 @@ else
 
     private RenderFragment Item(NodeAction action, string icon, string label, string key, bool danger = false) => __builder =>
     {
-        <button type="button" class="@(C ? (danger ? "c-danger-item" : null) : "row-menu-item")" role="menuitem" tabindex="-1" data-testid="@($"{TestIdPrefix}-{key}-{Row.Id}")"
+        <button type="button" class="@(danger ? "c-danger-item" : null)" role="menuitem" tabindex="-1" data-testid="@($"{TestIdPrefix}-{key}-{Row.Id}")"
                 @onclick="() => Pick(action)">
             <Icon Name="@icon" /> @label
         </button>
     };
 
-    /// <summary>An item, or (option C) the same item off with its reason: "Rotate certificate: the node must be reachable".</summary>
+    /// <summary>An item, or the same item off with its reason: "Rotate certificate: the node must be reachable".</summary>
     private RenderFragment OffItem(NodeAction action, string icon, string label, string name, string key, string? reason, bool danger = false) => __builder =>
     {
         @if (reason is null)
@@ -230,14 +171,6 @@ else
         {
             <span class="c-off" data-testid="@($"{TestIdPrefix}-{key}-{Row.Id}")" data-off="true"><Icon Name="@icon" />@name: @reason</span>
         }
-    };
-
-    private RenderFragment Button(NodeAction action, string icon, string label, string key, bool danger = false) => __builder =>
-    {
-        <button type="button" class="btn @(danger ? "btn-outline-danger" : "btn-outline-secondary")" data-testid="@($"{TestIdPrefix}-{key}-{Row.Id}")"
-                @onclick="() => Pick(action)">
-            <Icon Name="@icon" /> @label
-        </button>
     };
 
     private RenderFragment CButton(NodeAction action, string icon, string label, string key, string? off, ButtonKind kind = ButtonKind.Default) => __builder =>

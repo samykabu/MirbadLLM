@@ -11,8 +11,7 @@
 @* A node whose agent is from another build than MirbadLLM (docs/multinode/agent-updates.md §3): what updating it brings,
    from the merged PRs between the two builds, and how to update it by hand on its OS. "Update now" asks first
    (changes.md 6.13); "Update by hand" is open when the agent cannot be updated from here; an update that ended is said
-   in words. Inside CPage or CScope it draws option C: the body of the node's "Agent outdated" reason (no heading of
-   its own; node.html, Overview). *@
+   in words. It is the body of the node's "Agent outdated" reason (no heading of its own; node.html, Overview). *@
 
 @if (NeedsUpdate || _latest is not null)
 {
@@ -31,227 +30,96 @@
     bool canPush = NeedsUpdate && !updating && Admin is not null && Caller is not null && blocker is null;
     // The lines to run by hand are open when the agent cannot be updated from here (changes.md 6.13).
     bool byHand = NeedsUpdate && !updating && blocker is not null;
-    @if (C)
-    {
-        <div class="c-stack" data-testid="agent-update">
-            <div class="c-row c-row--wrap">
-                <b>Agent <span class="c-num" data-testid="agent-update-versions">@ProductVersion.Display(Row.AgentVersion) → @ProductVersion.Display(ProductVersion.Controller)</span></b>
-                @if (NeedsUpdate)
-                {
-                    @if (range.Available)
-                    {
-                        <a class="c-small" href="releases" data-testid="agent-update-changes">@(range.Truncated ? "Latest recorded changes" : range.Entries.Count == 1 ? "1 merged change" : $"{range.Entries.Count} merged changes")</a>
-                    }
-                    else
-                    {
-                        <span class="c-small c-muted" data-testid="agent-update-notes-unavailable">This build carries no release notes, so what the update brings can't be listed.</span>
-                    }
-                }
-            </div>
-            @if (confirmed)
-            {
-                @Steps(4, failed: false, done: true)
-                <span class="c-small" role="status" data-testid="agent-update-complete">Agent build verified: the agent reports this MirbadLLM build.
-                    @if (Row.State == NodeState.Degraded)
-                    {
-                        <span data-testid="agent-update-health-remaining">@Row.Name is still Degraded for another reason.
-                            <a href="@($"{ObjectLinks.Node(Row.Id)}#node-attention-title")" @onclick="ShowHealthAsync" @onclick:preventDefault>Health warnings and recovery steps</a></span>
-                    }
-                </span>
-            }
-            else if (updating)
-            {
-                @Steps(stage, failed: false, done: false)
-                <span class="c-small" role="status" data-testid="agent-update-running">
-                    <b>@(stage == 3 ? "Waiting for the agent to reconnect." : StageText(running?.Stage) + ".")</b>
-                    The node disconnects briefly while its agent restarts; progress resumes here after it reconnects.
-                </span>
-            }
-            else if (ended)
-            {
-                <Callout Tone="Tone.Failed" Title="@EndedTitle(_latest!)" TestId="agent-update-result">@EndedText(_latest!)</Callout>
-            }
-            @if (_latest is not null || running is not null)
-            {
-                <span class="c-small c-muted">Operation <span class="c-num">@(running?.OperationId ?? _latest!.OperationId)</span> ·
-                    <a href="@($"{ObjectLinks.Node(Row.Id)}?tab=operations")" data-testid="agent-update-operations"
-                       @onclick="OnViewOperations" @onclick:preventDefault="OnViewOperations.HasDelegate">@(ended ? "Operation and its message" : "View operations")</a></span>
-            }
-            @if (canPush)
-            {
-                <span class="c-small" data-testid="agent-update-push">Update from MirbadLLM: your signed-in session authorizes it and the agent disconnects briefly while it restarts.@(Row.State == NodeState.Degraded ? " Updating does not clear the other health warnings." : "")</span>
-                @* "Update by hand" sits beside the button and takes the full width once opened, so the reason stays short. *@
-                <div class="c-btns agent-update-row">
-                    <ActionButton Kind="ButtonKind.Primary" Small="true" Icon="@(ended ? "refresh" : "download")" aria-haspopup="dialog" TestId="agent-update-start" OnClick="Ask">@(ended ? "Retry update…" : "Update agent…")</ActionButton>
-                    @if (plan is not null)
-                    {
-                        @ByHandDetails(plan)
-                    }
-                </div>
-            }
-            else if (byHand)
-            {
-                <span class="c-small" data-testid="agent-update-blocker">@blocker</span>
-            }
-            <ResultLine Outcome="_outcome" TestId="agent-update-message" />
-            @if (_copyFailed)
-            {
-                <span class="c-small c-muted" role="status">The browser did not allow copying; select the text and copy it by hand.</span>
-            }
-            @if (_progressError is not null)
-            {
-                <Callout Tone="Tone.Failed" Title="@_progressError" Announce="true" TestId="agent-update-progress-error" />
-            }
-            @if (NeedsUpdate && !updating)
-            {
-                @if (plan is null)
-                {
-                    <span class="c-small c-muted" data-testid="agent-update-no-bundle">This master has no agent bundle for this node's system, so there are no lines to run by hand.</span>
-                }
-                else if (byHand)
-                {
-                    <div class="c-stack" data-testid="agent-update-manual" data-open="true">
-                        <span class="c-small">Update by hand in @InShell(plan.Shell), from any folder. The bundle's own installer upgrades the agent, keeps its identity and settings,
-                            and rolls back if the new agent does not come up. SHA-256 <span class="c-mono">@plan.Sha256</span>.</span>
-                        <div class="c-codebox"><pre class="c-log agent-update-cmd" data-testid="agent-update-commands">@plan.Commands</pre>@CopyButton(plan.Commands)</div>
-                        <div class="c-btns"><ActionButton Small="true" Icon="download" DisabledReason="Cannot be updated from here" TestId="agent-update-start-off">Update agent…</ActionButton></div>
-                    </div>
-                }
-                else if (!canPush)
-                {
-                    @ByHandDetails(plan)
-                }
-            }
-        </div>
-    }
-    else
-    {
-    <section class="section agent-update-section" aria-labelledby="agent-update-title" data-testid="agent-update">
-        <div class="section-head">
-            <h2 id="agent-update-title">Agent update</h2>
-            <span class="section-note num" data-testid="agent-update-versions">@ProductVersion.Display(Row.AgentVersion) → @ProductVersion.Display(ProductVersion.Controller)</span>
-        </div>
-        <div class="panel panel-body agent-update">
-            @if (confirmed)
-            {
-                <div class="callout callout--ready" role="status" data-testid="agent-update-complete">
-                    <Icon Name="state-ready" /><div class="callout-body"><strong>Agent build verified.</strong> The agent reports this MirbadLLM build.</div>
-                </div>
-                @if (Row.State == NodeState.Degraded)
-                {
-                    <p data-testid="agent-update-health-remaining">Node health is still Degraded.
-                        <a href="@($"{ObjectLinks.Node(Row.Id)}#node-attention-title")" @onclick="ShowHealthAsync" @onclick:preventDefault>View health warnings and recovery steps</a> to resolve the remaining issues.</p>
-                }
-            }
-            else if (updating)
-            {
-                <div class="callout callout--busy" role="status" data-testid="agent-update-running">
-                    <Icon Name="refresh" Class="icon--spin" />
-                    <div class="callout-body">
-                        <strong>@(stage == 3 ? "Waiting for the agent to reconnect" : StageText(running?.Stage))</strong>
-                        <p>The node briefly disconnects while its agent restarts. Progress resumes here after reconnecting.</p>
-                    </div>
-                </div>
-            }
-            else if (ended)
-            {
-                <div class="callout callout--failed" role="alert" data-testid="agent-update-result">
-                    <Icon Name="state-failed" />
-                    <div class="callout-body">
-                        <strong>@EndedTitle(_latest!)</strong>
-                        <p>@EndedText(_latest!)</p>
-                    </div>
-                </div>
-            }
-            @if (updating || confirmed)
-            {
-                <ol class="agent-update-stages" aria-label="Agent update progress" data-testid="agent-update-progress">
-                    @for (int i = 0; i < Stages.Length; i++)
-                    {
-                        <li class="@(i + 1 < stage || confirmed ? "is-done" : "")" aria-current="@(i + 1 == stage ? "step" : null)">
-                            <span class="agent-update-step" aria-hidden="true">@if (i + 1 < stage || confirmed) { <Icon Name="check" /> } else { <span class="num">@(i + 1)</span> }</span>
-                            @Stages[i]
-                        </li>
-                    }
-                </ol>
-            }
-            @if (_latest is not null || running is not null)
-            {
-                <div class="agent-update-operation">
-                    <span class="muted">Operation <span class="num">@(running?.OperationId ?? _latest!.OperationId)</span></span>
-                    <a href="@($"{ObjectLinks.Node(Row.Id)}?tab=operations")" data-testid="agent-update-operations"
-                       @onclick="OnViewOperations" @onclick:preventDefault="OnViewOperations.HasDelegate">View operations</a>
-                </div>
-            }
-            @if (canPush)
-            {
-                <div class="agent-update-push" data-testid="agent-update-push">
-                    <h3 class="release-group-title">Update from MirbadLLM</h3>
-                    <p class="muted">Install this MirbadLLM build on the node. Your signed-in session authorizes the update; the agent briefly disconnects while it restarts.</p>
-                    @if (Row.State == NodeState.Degraded)
-                    {
-                        <p class="muted" data-testid="agent-update-health-note">This node is reachable and can be updated. Updating the agent does not clear unrelated health warnings, such as low disk space.</p>
-                    }
-                    <div class="agent-update-controls">
-                    <button type="button" class="btn btn-primary btn-sm" aria-haspopup="dialog" data-testid="agent-update-start" @onclick="Ask">
-                        <Icon Name="download" /> @(ended ? "Retry update…" : "Update now…")
-                    </button>
-                    </div>
-                </div>
-            }
-            else if (byHand)
-            {
-                <p class="muted" data-testid="agent-update-blocker">@blocker</p>
-            }
-            @if (_outcome is not null)
-            {
-                <p class="@(_outcome.Tone == Tone.Failed ? "svc-error" : "muted")" role="status" data-testid="agent-update-message">@_outcome.Text</p>
-            }
-            @if (_progressError is not null)
-            {
-                <p class="svc-error" role="alert" data-testid="agent-update-progress-error">@_progressError</p>
-            }
-
+    <div class="c-stack" data-testid="agent-update">
+        <div class="c-row c-row--wrap">
+            <b>Agent <span class="c-num" data-testid="agent-update-versions">@ProductVersion.Display(Row.AgentVersion) → @ProductVersion.Display(ProductVersion.Controller)</span></b>
             @if (NeedsUpdate)
             {
-                <details class="agent-update-details" data-testid="agent-update-changes">
-                    <summary>What changes in this update</summary>
-                    @if (!range.Available)
-                    {
-                        <p class="muted" data-testid="agent-update-notes-unavailable">This build carries no release notes, so what the update brings can't be listed.</p>
-                    }
-                    else
-                    {
-                        <p class="muted">@(range.Truncated ? "Latest recorded changes; the agent's build predates these notes." : $"{range.Entries.Count} merged {(range.Entries.Count == 1 ? "change" : "changes")}.")</p>
-                        <ReleaseSummary Entries="range.Entries" Limit="8" EmptyText="No recorded change between the two builds." TestId="agent-update-notes" />
-                    }
-                </details>
-                @if (plan is null)
+                @if (range.Available)
                 {
-                    <p class="muted" data-testid="agent-update-no-bundle">This master has no agent bundle for this node's OS, so there are no update steps to show.</p>
+                    <a class="c-small" href="releases" data-testid="agent-update-changes">@(range.Truncated ? "Latest recorded changes" : range.Entries.Count == 1 ? "1 merged change" : $"{range.Entries.Count} merged changes")</a>
                 }
                 else
                 {
-                <details class="agent-update-details" data-testid="agent-update-manual" open="@byHand">
-                    <summary>Update by hand</summary>
-                    <p class="muted">
-                        In @plan.Shell, from any folder. The bundle's own installer upgrades the agent, keeps its identity and settings,
-                        and rolls back if the new agent does not come up. SHA-256 <span class="num node-break">@plan.Sha256</span>.
-                    </p>
-                    <pre class="code-block agent-update-commands" data-testid="agent-update-commands"><code>@plan.Commands</code></pre>
-                    <button type="button" class="btn btn-sm btn-outline-secondary" data-testid="agent-update-copy" @onclick="() => CopyAsync(plan.Commands)">
-                        <Icon Name="@(_copied ? "check" : "copy")" /> @(_copied ? "Copied" : "Copy")
-                    </button>
-                    @if (_copyFailed)
-                    {
-                        <p class="muted" role="status">The browser did not allow copying; select the text and copy it by hand.</p>
-                    }
-                </details>
+                    <span class="c-small c-muted" data-testid="agent-update-notes-unavailable">This build carries no release notes, so what the update brings can't be listed.</span>
                 }
             }
         </div>
-    </section>
-    }
+        @if (confirmed)
+        {
+            @Steps(4, failed: false, done: true)
+            <span class="c-small" role="status" data-testid="agent-update-complete">Agent build verified: the agent reports this MirbadLLM build.
+                @if (Row.State == NodeState.Degraded)
+                {
+                    <span data-testid="agent-update-health-remaining">@Row.Name is still Degraded for another reason.
+                        <a href="@($"{ObjectLinks.Node(Row.Id)}#node-attention-title")" @onclick="ShowHealthAsync" @onclick:preventDefault>Health warnings and recovery steps</a></span>
+                }
+            </span>
+        }
+        else if (updating)
+        {
+            @Steps(stage, failed: false, done: false)
+            <span class="c-small" role="status" data-testid="agent-update-running">
+                <b>@(stage == 3 ? "Waiting for the agent to reconnect." : StageText(running?.Stage) + ".")</b>
+                The node disconnects briefly while its agent restarts; progress resumes here after it reconnects.
+            </span>
+        }
+        else if (ended)
+        {
+            <Callout Tone="Tone.Failed" Title="@EndedTitle(_latest!)" TestId="agent-update-result">@EndedText(_latest!)</Callout>
+        }
+        @if (_latest is not null || running is not null)
+        {
+            <span class="c-small c-muted">Operation <span class="c-num">@(running?.OperationId ?? _latest!.OperationId)</span> ·
+                <a href="@($"{ObjectLinks.Node(Row.Id)}?tab=operations")" data-testid="agent-update-operations"
+                   @onclick="OnViewOperations" @onclick:preventDefault="OnViewOperations.HasDelegate">@(ended ? "Operation and its message" : "View operations")</a></span>
+        }
+        @if (canPush)
+        {
+            <span class="c-small" data-testid="agent-update-push">Update from MirbadLLM: your signed-in session authorizes it and the agent disconnects briefly while it restarts.@(Row.State == NodeState.Degraded ? " Updating does not clear the other health warnings." : "")</span>
+            @* "Update by hand" sits beside the button and takes the full width once opened, so the reason stays short. *@
+            <div class="c-btns agent-update-row">
+                <ActionButton Kind="ButtonKind.Primary" Small="true" Icon="@(ended ? "refresh" : "download")" aria-haspopup="dialog" TestId="agent-update-start" OnClick="Ask">@(ended ? "Retry update…" : "Update agent…")</ActionButton>
+                @if (plan is not null)
+                {
+                    @ByHandDetails(plan)
+                }
+            </div>
+        }
+        else if (byHand)
+        {
+            <span class="c-small" data-testid="agent-update-blocker">@blocker</span>
+        }
+        <ResultLine Outcome="_outcome" TestId="agent-update-message" />
+        @if (_copyFailed)
+        {
+            <span class="c-small c-muted" role="status">The browser did not allow copying; select the text and copy it by hand.</span>
+        }
+        @if (_progressError is not null)
+        {
+            <Callout Tone="Tone.Failed" Title="@_progressError" Announce="true" TestId="agent-update-progress-error" />
+        }
+        @if (NeedsUpdate && !updating)
+        {
+            @if (plan is null)
+            {
+                <span class="c-small c-muted" data-testid="agent-update-no-bundle">This master has no agent bundle for this node's system, so there are no lines to run by hand.</span>
+            }
+            else if (byHand)
+            {
+                <div class="c-stack" data-testid="agent-update-manual" data-open="true">
+                    <span class="c-small">Update by hand in @InShell(plan.Shell), from any folder. The bundle's own installer upgrades the agent, keeps its identity and settings,
+                        and rolls back if the new agent does not come up. SHA-256 <span class="c-mono">@plan.Sha256</span>.</span>
+                    <div class="c-codebox"><pre class="c-log agent-update-cmd" data-testid="agent-update-commands">@plan.Commands</pre>@CopyButton(plan.Commands)</div>
+                    <div class="c-btns"><ActionButton Small="true" Icon="download" DisabledReason="Cannot be updated from here" TestId="agent-update-start-off">Update agent…</ActionButton></div>
+                </div>
+            }
+            else if (!canPush)
+            {
+                @ByHandDetails(plan)
+            }
+        }
+    </div>
 
     <ConfirmDialog Open="_asking" OpenChanged="v => _asking = v" Title="@($"Update the agent on {Row.Name} now?")" ConfirmLabel="@($"Update {Row.Name}")"
                    Action="StartAsync" TestId="agent-update-confirm">
@@ -260,7 +128,7 @@
             <span class="num">@ProductVersion.Display(Row.AgentVersion)</span>. Your signed-in session authorizes the update. The agent restarts:
             the node disconnects briefly, and progress shows on this page.
         </p>
-        <dl class="@(C ? "c-kv" : "kv")">
+        <dl class="c-kv">
             <dt>Steps</dt><dd>@string.Join(", ", Stages)</dd>
             <dt>Clears</dt><dd>the warning that the agent is from another build</dd>
             <dt>Does not clear</dt><dd>unrelated health warnings, such as low disk space</dd>
@@ -273,12 +141,6 @@
     private ReleaseNotes Notes => Services.GetService<ReleaseNotes>() ?? Empty;
 
     private static readonly ReleaseNotes Empty = new([], available: false);
-
-    [CascadingParameter]
-    public UiKit Kit { get; set; }
-
-    /// <summary>Option C's look (inside CPage or CScope).</summary>
-    private bool C => Kit == UiKit.C;
 
     [Parameter, EditorRequired]
     public Nodes.NodeRow Row { get; set; } = default!;

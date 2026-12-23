@@ -293,7 +293,7 @@ else
                     }
                     else
                     {
-                        <EmptyState Title="Nothing sent yet" Icon="clock" Inline="true" HeadingLevel="3" TestId="node-pending-empty">
+                        <EmptyState Title="Nothing sent yet" Icon="clock" TestId="node-pending-empty">
                             <ChildContent>A join token was made for @row.Id, and no agent has enrolled with it. The facts and the key fingerprint show here once it does.</ChildContent>
                             <Actions><ActionButton Small="true" Icon="nodes" Href="nodes">All nodes</ActionButton></Actions>
                         </EmptyState>
@@ -483,7 +483,7 @@ else
             <ChildContent>
                 @if (models.Count == 0)
                 {
-                    <EmptyState Title="No model is placed on this node" Icon="layers" Inline="true" HeadingLevel="3" TestId="node-models-empty">
+                    <EmptyState Title="No model is placed on this node" Icon="layers" TestId="node-models-empty">
                         <ChildContent>Add a model on @row.Id, or choose this node in a model's placement.</ChildContent>
                         <Actions><ActionButton Small="true" Icon="plus" Href="@ObjectLinks.AddModelOn(row.Id)">Add model on this node</ActionButton></Actions>
                     </EmptyState>
@@ -555,7 +555,7 @@ else
             <ChildContent>
                 @if (memory is null)
                 {
-                    <EmptyState Title="No memory reading yet" Icon="gauge" Inline="true" HeadingLevel="3" TestId="node-memory-missing">
+                    <EmptyState Title="No memory reading yet" Icon="gauge" TestId="node-memory-missing">
                         <ChildContent>The agent has not reported its memory. A reading arrives with the next status, every 5 s.</ChildContent>
                         <Actions><ActionButton Small="true" Icon="refresh" OnClick="ReloadAsync">Read again</ActionButton></Actions>
                     </EmptyState>
@@ -668,7 +668,7 @@ else
                 <ChildContent>
                     @if (gpus.Count == 0)
                     {
-                        <EmptyState Title="@(row.Capabilities is null ? "No GPU reading yet" : NodeAccelerators.IsCpu(row.Capabilities) ? "No supported GPU" : "No GPU")" Icon="gauge" Inline="true" HeadingLevel="3" TestId="node-gpus-empty-state">
+                        <EmptyState Title="@(row.Capabilities is null ? "No GPU reading yet" : NodeAccelerators.IsCpu(row.Capabilities) ? "No supported GPU" : "No GPU")" Icon="gauge" TestId="node-gpus-empty-state">
                             <ChildContent><span data-testid="node-gpus-empty">@(row.Capabilities is null ? "This node has not reported its GPUs yet." : NodeAccelerators.IsCpu(row.Capabilities) ? "This node has no supported GPU. Its models run on the CPU and use host RAM." : "This node has no GPU.")</span></ChildContent>
                             <Actions><ActionButton Small="true" OnClick="@(() => OpenTabAsync("overview"))">Headroom on Overview</ActionButton></Actions>
                         </EmptyState>
@@ -907,7 +907,7 @@ else
                 }
                 else if (job is null)
                 {
-                    <EmptyState Title="Nothing is running on this node right now." Icon="state-ready" Inline="true" HeadingLevel="3" TestId="node-ops-empty">
+                    <EmptyState Title="Nothing is running on this node right now." Icon="state-ready" TestId="node-ops-empty">
                         <ChildContent>A model start, a download, a move or an agent update shows here while it runs, and a benchmark or tuning job with its phase, running time and expected end.</ChildContent>
                         <Actions><ActionButton Small="true" Icon="refresh" OnClick="ReloadAsync">Read again</ActionButton></Actions>
                     </EmptyState>
@@ -1027,7 +1027,7 @@ else
                 }
                 else if (shown.Count == 0)
                 {
-                    <EmptyState Title="No line matches your filter" NoMatch="true" Inline="true" HeadingLevel="3" TestId="node-history-nomatch">
+                    <EmptyState Title="No line matches your filter" NoMatch="true" TestId="node-history-nomatch">
                         <Actions><ActionButton Small="true" OnClick="ShowAllHistory">Show all @all.Count</ActionButton></Actions>
                     </EmptyState>
                 }
@@ -1094,7 +1094,7 @@ else
         if (row.Record is not { } record)
         {
             <Card Span="7" Title="General" TestId="node-settings">
-                <EmptyState Title="This node has no stored record yet" Icon="info" Inline="true" HeadingLevel="3" TestId="node-settings-unavailable">
+                <EmptyState Title="This node has no stored record yet" Icon="info" TestId="node-settings-unavailable">
                     <ChildContent>The master knows @row.Id from live status only, so there are no settings to edit. The record appears once the node has enrolled and been approved on this master.</ChildContent>
                     <Actions><ActionButton Small="true" Href="@ObjectLinks.AddNode">Add node</ActionButton><ActionButton Small="true" Href="nodes">All nodes</ActionButton></Actions>
                 </EmptyState>
@@ -1105,7 +1105,7 @@ else
         if (_admin is null || _caller is null)
         {
             <Card Span="7" Title="General" TestId="node-settings">
-                <EmptyState Title="Node settings cannot be changed here" Icon="lock" Inline="true" HeadingLevel="3" TestId="node-settings-readonly">
+                <EmptyState Title="Node settings cannot be changed here" Icon="lock" TestId="node-settings-readonly">
                     <ChildContent>The node admin service is not running on this master, so the form is not shown. The certificate facts beside this card still show.</ChildContent>
                     <Actions><ActionButton Small="true" Href="nodes">All nodes</ActionButton></Actions>
                 </EmptyState>

@@ -54,27 +54,29 @@ public sealed class CPartsTests
     }
 
     [Fact]
-    public void WithoutTheScope_ASharedPartKeepsItsOldMarkup()
+    public void WithoutAScope_ASharedPartDrawsOptionC()
     {
+        // Phase 8: the old look is gone, so a part draws option C wherever it is rendered, also outside CPage and CScope.
         using var ctx = NewContext();
         var badge = ctx.Render<StateBadge>(p => p.Add(x => x.State, ModelState.Ready));
-        Assert.NotNull(badge.Find(".state.state--ready"));
-        Assert.Empty(badge.FindAll("[class*=c-]"));
+        Assert.NotNull(badge.Find(".c-st.c-st--ready"));
+        Assert.Empty(badge.FindAll(".state"));
 
-        var empty = ctx.Render<EmptyState>(p => p.Add(x => x.Title, "Nothing").Add(x => x.Actions, "<a class=\"btn\" href=\"models\">Go</a>"));
-        Assert.NotNull(empty.Find(".empty .empty-actions"));
-        Assert.Empty(empty.FindAll(".c-empty"));
+        var empty = ctx.Render<EmptyState>(p => p.Add(x => x.Title, "Nothing").Add(x => x.Actions, "<a class=\"c-btn\" href=\"models\">Go</a>"));
+        Assert.NotNull(empty.Find(".c-empty .c-btns"));
+        Assert.Empty(empty.FindAll(".empty"));
 
-        var tile = ctx.Render<StatTile>(p => p.Add(x => x.Label, "Ready").Add(x => x.Value, "3").Add(x => x.ShowTrend, false));
-        Assert.NotNull(tile.Find(".tile .tile-number"));
-        Assert.Empty(tile.FindAll(".c-kpi"));
+        var tile = ctx.Render<StatTile>(p => p.Add(x => x.Label, "Ready").Add(x => x.Value, "3"));
+        Assert.NotNull(tile.Find(".c-kpi .c-v"));
+        Assert.Empty(tile.FindAll(".tile"));
 
         var head = ctx.Render<PageHeader>(p => p.Add(x => x.Title, "Models"));
-        Assert.NotNull(head.Find("header.page-header"));
+        Assert.NotNull(head.Find(".c-pagehead h1"));
+        Assert.Empty(head.FindAll("header.page-header"));
 
         var dialog = ctx.Render<ConfirmDialog>(p => p.Add(x => x.Open, true).Add(x => x.Title, "Stop a?").Add(x => x.ConfirmLabel, "Stop"));
-        Assert.NotNull(dialog.Find("dialog.ss-dialog"));
-        Assert.Empty(dialog.FindAll(".c-dlg"));
+        Assert.NotNull(dialog.Find("dialog.c-ui.c-dlg"));
+        Assert.Empty(dialog.FindAll(".ss-dialog"));
     }
 
     // ---- card and grid ----
@@ -774,7 +776,7 @@ public sealed class CPartsTests
     public void PageHeader_OptionC_IsOneLine_Title_Stamp_Context_Actions()
     {
         using var ctx = NewContext();
-        var cut = ctx.Render<PageHeader>(p => p.AddCascadingValue(UiKit.C).Add(x => x.Title, "Models").Add(x => x.BackHref, "models")
+        var cut = ctx.Render<PageHeader>(p => p.AddCascadingValue(UiKit.C).Add(x => x.Title, "Models")
             .Add(x => x.Stamp, "6 models · 3 nodes · figures 3 s old")
             .Add(x => x.Subtitle, "whole fleet")
             .Add(x => x.Actions, "<a class=\"c-btn c-btn--primary\" href=\"models/new\">Add model</a>"));

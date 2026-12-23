@@ -48,17 +48,6 @@ public sealed class PagerTests
         Assert.Equal(Enumerable.Range(13, 12), Pager.Slice(items, 2, null, defaultSize: 12));
     }
 
-    [Theory]
-    [InlineData(1, 1, "1")]
-    [InlineData(1, 5, "1 2 3 4 5")]
-    [InlineData(4, 7, "1 2 3 4 5 6 7")]
-    [InlineData(1, 10, "1 2 … 10")]
-    [InlineData(5, 10, "1 … 4 5 6 … 10")]
-    [InlineData(3, 10, "1 2 3 4 … 10")]
-    [InlineData(10, 10, "1 … 9 10")]
-    public void Window_KeepsFirstLastAndNeighbours_WithGaps(int current, int count, string expected) =>
-        Assert.Equal(expected, string.Join(' ', Pager.Window(current, count).Select(n => n?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "…")));
-
     // ---- The rendered component ----
 
     private static BunitContext PagerContext(string? url = null)
@@ -73,15 +62,17 @@ public sealed class PagerTests
     }
 
     [Fact]
-    public void Hidden_WhenEverythingFitsOnOnePage()
+    public void OnOnePage_StillStatesTheRange_AndOffersNoMove()
     {
+        // Option C's pager is the right end of a card's footer and always says how many items there are.
         using var ctx = PagerContext();
 
         var cut = ctx.Render<Pager>(p => p.Add(x => x.Total, 25));
 
-        Assert.Empty(cut.FindAll("nav"));
+        Assert.Equal("1–25 of 25", cut.Find("[data-testid=pager-range]").TextContent);
+        Assert.Empty(cut.FindAll("[data-testid=pager-prev], [data-testid=pager-next]"));
         cut.Render(p => p.Add(x => x.Total, 0));
-        Assert.Empty(cut.FindAll("nav"));
+        Assert.Equal("0–0 of 0", cut.Find("[data-testid=pager-range]").TextContent);
     }
 
     [Fact]
@@ -95,19 +86,14 @@ public sealed class PagerTests
         Assert.Equal("Pagination", nav.GetAttribute("aria-label"));
         Assert.Equal("1–25 of 137 models", cut.Find("[data-testid=pager-range]").TextContent);
         Assert.Equal("polite", cut.Find("[data-testid=pager-range]").GetAttribute("aria-live"));
-        Assert.Equal("page", cut.Find("[data-testid=pager-page-1]").GetAttribute("aria-current"));
-        Assert.Null(cut.Find("[data-testid=pager-page-2]").GetAttribute("aria-current"));
-        Assert.Equal("Page 2", cut.Find("[data-testid=pager-page-2]").GetAttribute("aria-label"));
-        Assert.True(cut.Find("[data-testid=pager-first]").HasAttribute("disabled"));
-        Assert.True(cut.Find("[data-testid=pager-prev]").HasAttribute("disabled"));
-        Assert.False(cut.Find("[data-testid=pager-next]").HasAttribute("disabled"));
+        Assert.Empty(cut.FindAll("[data-testid=pager-prev]")); // the first page has no Previous: a move that cannot be made is not drawn
         Assert.Equal("Next page", cut.Find("[data-testid=pager-next]").GetAttribute("aria-label"));
-        Assert.Equal("Last page", cut.Find("[data-testid=pager-last]").GetAttribute("aria-label"));
+        Assert.Empty(cut.FindAll("nav button[disabled]"));
         Assert.All(cut.FindAll("nav button"), b => Assert.Equal("button", b.GetAttribute("type")));
 
         // The size select is labelled and offers 10 / 25 / 50 / All with 25 chosen.
         var select = cut.Find("[data-testid=pager-size]");
-        Assert.Equal("Rows per page", cut.Find($"label[for={select.Id}]").TextContent);
+        Assert.Equal("Rows per page", select.GetAttribute("aria-label"));
         Assert.Equal(["10", "25", "50", "All"], select.QuerySelectorAll("option").Select(o => o.TextContent));
         Assert.True(select.QuerySelector("option[value='25']")!.HasAttribute("selected"));
     }
@@ -122,16 +108,20 @@ public sealed class PagerTests
         var cut = ctx.Render<Pager>(p => p.Add(x => x.Total, 137)
             .Add(x => x.PageChanged, v => page = v).Add(x => x.SizeChanged, v => size = v));
 
-        cut.Find("[data-testid=pager-page-2]").Click();
+        cut.Find("[data-testid=pager-next]").Click();
         Assert.Equal(2, page);
         Assert.EndsWith("tables?tab=x&page=2", nav.Uri, StringComparison.Ordinal);
         Assert.Equal("26–50 of 137", cut.Find("[data-testid=pager-range]").TextContent);
-        Assert.Equal("page", cut.Find("[data-testid=pager-page-2]").GetAttribute("aria-current"));
+        Assert.NotNull(cut.Find("[data-testid=pager-prev]"));
 
-        cut.Find("[data-testid=pager-last]").Click();
+        for (int i = 0; i < 4; i++)
+        {
+            cut.Find("[data-testid=pager-next]").Click();
+        }
+
         Assert.Equal(6, page);
         Assert.Equal("126–137 of 137", cut.Find("[data-testid=pager-range]").TextContent);
-        Assert.True(cut.Find("[data-testid=pager-next]").HasAttribute("disabled"));
+        Assert.Empty(cut.FindAll("[data-testid=pager-next]")); // the last page has no Next
 
         cut.Find("[data-testid=pager-size]").Change("50");
         Assert.Equal((1, 50), (page, size));
@@ -182,14 +172,16 @@ public sealed class PagerTests
         var nav = ctx.Services.GetRequiredService<NavigationManager>();
         int page = 1;
         var cut = ctx.Render<Pager>(p => p.Add(x => x.Total, 137).Add(x => x.ResetKey, "").Add(x => x.PageChanged, v => page = v));
-        cut.Find("[data-testid=pager-page-3]").Click();
+        cut.Find("[data-testid=pager-next]").Click();
+        cut.Find("[data-testid=pager-next]").Click();
         Assert.Equal(3, page);
 
         cut.Render(p => p.Add(x => x.Total, 60).Add(x => x.Page, page).Add(x => x.ResetKey, "chat"));
 
         Assert.Equal(1, page);
         Assert.DoesNotContain("page=", nav.Uri, StringComparison.Ordinal);
-        Assert.Equal("page", cut.Find("[data-testid=pager-page-1]").GetAttribute("aria-current"));
+        Assert.Equal("1–25 of 60", cut.Find("[data-testid=pager-range]").TextContent);
+        Assert.Empty(cut.FindAll("[data-testid=pager-prev]"));
     }
 
     // ---- Wiring on the pages ----

@@ -208,17 +208,18 @@ public sealed class OverviewWidgetsTests
     }
 
     [Fact]
-    public void LineChart_OnAPageThatIsNotRebuilt_KeepsItsClassicFigure_AndItsHeight()
+    public void LineChart_OutsideAScope_DrawsTheSamePlot()
     {
+        // Phase 8: the classic figure is gone, so a chart rendered with no CPage or CScope around it is option C's too.
         using var ctx = Context();
 
-        var cut = ctx.Render<LineChart>(p => p.Add(x => x.Title, "Throughput").Add(x => x.Unit, "tok/s").Add(x => x.Height, 120).Add(x => x.Series, TwoLines()));
+        var cut = ctx.Render<LineChart>(p => p.Add(x => x.Title, "Throughput").Add(x => x.Unit, "tok/s").Add(x => x.Series, TwoLines()));
 
-        var figure = cut.Find("figure.chart");
-        Assert.Equal("Throughput (tok/s)", figure.QuerySelector(".chart-title")!.TextContent);
-        Assert.Equal("height:120px", figure.QuerySelector("svg")!.GetAttribute("style"));
-        Assert.Contains("chart-line--2", figure.QuerySelectorAll("path.chart-line")[1].ClassList);
-        Assert.Empty(cut.FindAll(".c-plot, .c-legend, .c-help"));
+        var chart = cut.Find("[data-testid=line-chart-throughput]");
+        Assert.Equal("Throughput", chart.QuerySelector("b")!.TextContent);
+        Assert.Contains("tok/s", chart.TextContent, StringComparison.Ordinal);
+        Assert.Equal(2, chart.QuerySelectorAll("svg.c-chart path").Length);
+        Assert.Empty(cut.FindAll("figure.chart, .chart-line"));
     }
 
     // ---------- Fleet totals ----------

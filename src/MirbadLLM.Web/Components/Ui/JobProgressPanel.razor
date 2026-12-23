@@ -4,140 +4,83 @@
 @inject IServiceProvider Services
 @* Live progress of the running benchmark or tuning job: what it is doing now, how far through it is, how long
    it has run and roughly how long is left, with a Cancel that stops it (tuning then restores the saved settings).
-   Inside a rebuilt page (CPage) it is option C's running card (changes.md 4.1, 4.2): it takes the place of the start
+   It is option C's running card (changes.md 4.1, 4.2): it takes the place of the start
    form, names the model by its served name, says which node pauses and which models answer 503, and its Cancel asks
    first and names the job. The page shows it only for its own kind of job; the card cancels nothing else. *@
-@if (Kit == UiKit.C)
-{
-    <Card Span="@Span" Title="@(Title ?? (Tuning ? "Tune" : "Run a benchmark"))" TestId="job-progress">
-        <State><StateBadge Badge="true" Text="@(Job.Cancelling ? "Cancelling" : "Running")" Tone="Tone.Busy" Icon="state-starting" TestId="job-state" /></State>
-        <Actions>
-            @if (OnCancel.HasDelegate && !Job.Cancelling)
+<Card Span="@Span" Title="@(Title ?? (Tuning ? "Tune" : "Run a benchmark"))" TestId="job-progress">
+    <State><StateBadge Badge="true" Text="@(Job.Cancelling ? "Cancelling" : "Running")" Tone="Tone.Busy" Icon="state-starting" TestId="job-state" /></State>
+    <Actions>
+        @if (OnCancel.HasDelegate && !Job.Cancelling)
+        {
+            <ActionButton Small="true" Kind="ButtonKind.Danger" Icon="stop" OnClick="@(() => _asking = true)" aria-haspopup="dialog" TestId="job-cancel">@CancelLabel…</ActionButton>
+        }
+    </Actions>
+    <ChildContent>
+        <div class="c-stack" role="status" aria-live="polite" data-testid="job-live">
+            <p><b>@(Tuning ? "Tuning" : "Benchmarking") @Name</b>@(string.IsNullOrEmpty(Detail) ? "" : $" · {Detail}")</p>
+            <p data-testid="job-phase">Now: @Job.Phase</p>
+            @if (Tuning && Job.CandidateCount > 0)
             {
-                <ActionButton Small="true" Kind="ButtonKind.Danger" Icon="stop" OnClick="@(() => _asking = true)" aria-haspopup="dialog" TestId="job-cancel">@CancelLabel…</ActionButton>
-            }
-        </Actions>
-        <ChildContent>
-            <div class="c-stack" role="status" aria-live="polite" data-testid="job-live">
-                <p><b>@(Tuning ? "Tuning" : "Benchmarking") @Name</b>@(string.IsNullOrEmpty(Detail) ? "" : $" · {Detail}")</p>
-                <p data-testid="job-phase">Now: @Job.Phase</p>
-                @if (Tuning && Job.CandidateCount > 0)
+                <p data-testid="job-candidate">Candidate @Job.CandidateNumber of about @Job.CandidateCount@(Job.CandidateLabel is null ? "" : $": {Job.CandidateLabel}")</p>
+                @if (Job.CandidateDescription is { } why)
                 {
-                    <p data-testid="job-candidate">Candidate @Job.CandidateNumber of about @Job.CandidateCount@(Job.CandidateLabel is null ? "" : $": {Job.CandidateLabel}")</p>
-                    @if (Job.CandidateDescription is { } why)
-                    {
-                        <p class="c-muted c-small" data-testid="job-candidate-description">@why</p>
-                    }
+                    <p class="c-muted c-small" data-testid="job-candidate-description">@why</p>
                 }
+            }
+            @if (Total > 0)
+            {
+                <div class="c-progress" role="progressbar" aria-label="@(Tuning ? "Tuning candidates" : "Benchmark steps")"
+                     aria-valuemin="0" aria-valuemax="@Total" aria-valuenow="@Done" aria-valuetext="@($"{(Tuning ? "Candidate" : "Step")} {Current} of {(Tuning ? "about " : "")}{Total}")">
+                    <i style="width:@((100.0 * Done / Total).ToString("0.#", CultureInfo.InvariantCulture))%"></i>
+                </div>
+            }
+            <div class="c-figs" style="@($"--n:{(Total > 0 ? 3 : 2)}")" role="group" aria-label="Progress">
                 @if (Total > 0)
                 {
-                    <div class="c-progress" role="progressbar" aria-label="@(Tuning ? "Tuning candidates" : "Benchmark steps")"
-                         aria-valuemin="0" aria-valuemax="@Total" aria-valuenow="@Done" aria-valuetext="@($"{(Tuning ? "Candidate" : "Step")} {Current} of {(Tuning ? "about " : "")}{Total}")">
-                        <i style="width:@((100.0 * Done / Total).ToString("0.#", CultureInfo.InvariantCulture))%"></i>
+                    <div class="c-kpi" role="group" aria-label="@(Tuning ? "Candidate" : "Step")" data-testid="job-step">
+                        <span class="c-k">@(Tuning ? "Candidate" : "Step")</span>
+                        <span class="c-v">@Current<small>@(Tuning ? $"of about {Total}" : $"of {Total}")</small></span>
+                        <span class="c-d">@(Tuning ? $"{Job.Candidates.Count} measured" : $"{Done} done")</span>
                     </div>
                 }
-                <div class="c-figs" style="@($"--n:{(Total > 0 ? 3 : 2)}")" role="group" aria-label="Progress">
-                    @if (Total > 0)
-                    {
-                        <div class="c-kpi" role="group" aria-label="@(Tuning ? "Candidate" : "Step")" data-testid="job-step">
-                            <span class="c-k">@(Tuning ? "Candidate" : "Step")</span>
-                            <span class="c-v">@Current<small>@(Tuning ? $"of about {Total}" : $"of {Total}")</small></span>
-                            <span class="c-d">@(Tuning ? $"{Job.Candidates.Count} measured" : $"{Done} done")</span>
-                        </div>
-                    }
-                    <div class="c-kpi" role="group" aria-label="Elapsed">
-                        <span class="c-k">Elapsed</span>
-                        <span class="c-v" data-testid="job-elapsed">@UiFormat.ElapsedClock(Job.StartedAt, Now)<small>@(Now - Job.StartedAt >= TimeSpan.FromHours(1) ? "h" : "min")</small></span>
-                        <span class="c-d">started <time datetime="@UiFormat.IsoUtc(Job.StartedAt)" data-fmt="hm">@UiFormat.ClockTimeUtc(Job.StartedAt)</time></span>
-                    </div>
-                    <div class="c-kpi" role="group" aria-label="Left" data-testid="job-left">
-                        <span class="c-k">Left</span>
-                        @if (Left <= TimeSpan.Zero)
-                        {
-                            <span class="c-v">finishing</span>
-                            <span class="c-d">longer than estimated</span>
-                        }
-                        else
-                        {
-                            <span class="c-v">@LeftValue.Value<small>@LeftValue.Unit</small></span>
-                            <span class="c-d">until ~<time datetime="@UiFormat.IsoUtc(Job.EstimatedEnd)" data-fmt="hm" data-testid="job-left-time">@UiFormat.ClockTimeUtc(Job.EstimatedEnd)</time></span>
-                        }
-                    </div>
+                <div class="c-kpi" role="group" aria-label="Elapsed">
+                    <span class="c-k">Elapsed</span>
+                    <span class="c-v" data-testid="job-elapsed">@UiFormat.ElapsedClock(Job.StartedAt, Now)<small>@(Now - Job.StartedAt >= TimeSpan.FromHours(1) ? "h" : "min")</small></span>
+                    <span class="c-d">started <time datetime="@UiFormat.IsoUtc(Job.StartedAt)" data-fmt="hm">@UiFormat.ClockTimeUtc(Job.StartedAt)</time></span>
                 </div>
-                <Callout Tone="Tone.Busy" Icon="pause" Title="@(_pause?.Headline ?? "The API is paused")" TestId="job-pause">@(_pause?.Clients)</Callout>
+                <div class="c-kpi" role="group" aria-label="Left" data-testid="job-left">
+                    <span class="c-k">Left</span>
+                    @if (Left <= TimeSpan.Zero)
+                    {
+                        <span class="c-v">finishing</span>
+                        <span class="c-d">longer than estimated</span>
+                    }
+                    else
+                    {
+                        <span class="c-v">@LeftValue.Value<small>@LeftValue.Unit</small></span>
+                        <span class="c-d">until ~<time datetime="@UiFormat.IsoUtc(Job.EstimatedEnd)" data-fmt="hm" data-testid="job-left-time">@UiFormat.ClockTimeUtc(Job.EstimatedEnd)</time></span>
+                    }
+                </div>
             </div>
-        </ChildContent>
-        <Footer><span>@(Job.Cancelling ? "Cancelling: the run stops after the current request." : OnCancel.HasDelegate ? $"{CancelLabel} stops this {What} only, after asking." : "")</span></Footer>
-    </Card>
-    <ConfirmDialog @bind-Open="_asking" Title="@($"Cancel the {What} of {Name}?")" ConfirmLabel="@CancelLabel" CancelLabel="Keep it running"
-                   Destructive="true" Action="CancelAsync" TestId="job-cancel-dialog">
-        <p>
-            The run stops@(Total > 0 ? $" at {(Tuning ? "candidate" : "step")} {Current} of {(Tuning ? "about " : "")}{Total}" : "")
-            and the pause@(_pause is { Global: false, NodeId: { } node } ? $" on {node}" : "") ends: its models answer again.
-            @(Tuning ? $"{Name} gets its saved settings back." : $"{Name} keeps running with its settings; nothing restarts.")
-        </p>
-        <p class="c-muted c-small">This cancels the @What of @Name only. @(Tuning ? "A benchmark is cancelled from the model's Benchmark page." : "A tuning run is cancelled from the model's Tune page.")</p>
-    </ConfirmDialog>
-}
-else
-{
-<section class="panel job-progress" aria-labelledby="job-progress-title" aria-live="polite" data-testid="job-progress">
-    <div class="job-progress-head">
-        <h2 id="job-progress-title">
-            <Icon Name="state-starting" Class="icon--spin" />
-            @(Job.Kind == JobKind.Tuning ? "Tuning" : "Benchmarking") @Name
-        </h2>
-        <button type="button" class="btn btn-sm btn-outline-danger" disabled="@Job.Cancelling" data-testid="job-cancel" @onclick="() => OnCancel.InvokeAsync()">
-            <Icon Name="stop" /> @(Job.Cancelling ? "Cancelling…" : Job.Kind == JobKind.Tuning ? "Cancel tuning" : "Cancel benchmark")
-        </button>
-    </div>
-    <p class="job-phase" data-testid="job-phase">@Job.Phase</p>
-    @if (Job.Kind == JobKind.Tuning && Job.CandidateCount > 0)
-    {
-        <p class="job-candidate num" data-testid="job-candidate">
-            Candidate @Job.CandidateNumber of about @Job.CandidateCount@(Job.CandidateLabel is null ? "" : $": {Job.CandidateLabel}")
-        </p>
-        @if (Job.CandidateDescription is { } why)
-        {
-            <p class="muted job-candidate-why" data-testid="job-candidate-description">@why</p>
-        }
-    }
-    @if (Job.TotalSteps > 0)
-    {
-        var pct = Math.Clamp(100.0 * Math.Max(0, Job.Step - 1) / Job.TotalSteps, 0, 100);
-        <div class="progress-track" role="progressbar" aria-label="Benchmark steps"
-             aria-valuemin="0" aria-valuemax="@Job.TotalSteps" aria-valuenow="@Math.Max(0, Job.Step - 1)"
-             aria-valuetext="@($"Step {Job.Step} of {Job.TotalSteps}")">
-            <div class="progress-fill" style="width:@pct.ToString("0.#", CultureInfo.InvariantCulture)%"></div>
+            <Callout Tone="Tone.Busy" Icon="pause" Title="@(_pause?.Headline ?? "The API is paused")" TestId="job-pause">@(_pause?.Clients)</Callout>
         </div>
-    }
-    <dl class="job-times">
-        <div><dt>Elapsed</dt><dd class="num" data-testid="job-elapsed">@UiFormat.Elapsed(Job.StartedAt, Now)</dd></div>
-        <div>
-            <dt>Left</dt>
-            <dd class="num" data-testid="job-left">
-                @if (Left <= TimeSpan.Zero)
-                {
-                    @:finishing, longer than estimated
-                }
-                else
-                {
-                    @UiFormat.About(Left)<text> (until ~</text><time datetime="@UiFormat.IsoUtc(Job.EstimatedEnd)" data-fmt="hm" data-testid="job-left-time">@UiFormat.ClockTimeUtc(Job.EstimatedEnd)</time><text>)</text>
-                }
-            </dd>
-        </div>
-        <div><dt>API</dt><dd>Paused (503) until it finishes</dd></div>
-    </dl>
-</section>
-}
+    </ChildContent>
+    <Footer><span>@(Job.Cancelling ? "Cancelling: the run stops after the current request." : OnCancel.HasDelegate ? $"{CancelLabel} stops this {What} only, after asking." : "")</span></Footer>
+</Card>
+<ConfirmDialog @bind-Open="_asking" Title="@($"Cancel the {What} of {Name}?")" ConfirmLabel="@CancelLabel" CancelLabel="Keep it running"
+               Destructive="true" Action="CancelAsync" TestId="job-cancel-dialog">
+    <p>
+        The run stops@(Total > 0 ? $" at {(Tuning ? "candidate" : "step")} {Current} of {(Tuning ? "about " : "")}{Total}" : "")
+        and the pause@(_pause is { Global: false, NodeId: { } node } ? $" on {node}" : "") ends: its models answer again.
+        @(Tuning ? $"{Name} gets its saved settings back." : $"{Name} keeps running with its settings; nothing restarts.")
+    </p>
+    <p class="c-muted c-small">This cancels the @What of @Name only. @(Tuning ? "A benchmark is cancelled from the model's Benchmark page." : "A tuning run is cancelled from the model's Tune page.")</p>
+</ConfirmDialog>
 
 @code {
     private bool _asking;
     private JobPause? _pause;
     private string? _pauseOf;
-
-    [CascadingParameter]
-    public UiKit Kit { get; set; }
 
     [Parameter, EditorRequired]
     public JobSnapshot Job { get; set; } = null!;
@@ -145,7 +88,7 @@ else
     [Parameter]
     public DateTimeOffset Now { get; set; } = DateTimeOffset.UtcNow;
 
-    /// <summary>Cancels the job. Option C asks first (a ConfirmDialog that names the job); without it the card offers no Cancel.</summary>
+    /// <summary>Cancels the job, after a ConfirmDialog that names the job.</summary>
     [Parameter]
     public EventCallback OnCancel { get; set; }
 
@@ -195,7 +138,7 @@ else
 
     protected override async Task OnParametersSetAsync()
     {
-        if (Kit != UiKit.C || _pauseOf == Job.JobId)
+        if (_pauseOf == Job.JobId)
         {
             return;
         }
