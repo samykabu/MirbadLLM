@@ -9,7 +9,7 @@ pages only.
 Done: six items fixed, each with a test; seen in the browser; notes written.
 
 Base totals (b774147, before any change; its code is 830cb67's): 7,196 tests, 7,181 passed, 15 skipped, 0 failed
-(12 min 17 s). Last full run: see section 6.
+(12 min 17 s). Last full run: 7,200 tests, 7,185 passed, 15 skipped, 0 failed (section 6).
 
 ## 2. The items
 
@@ -143,4 +143,6 @@ Test: `DeployArtifactsTests.UiCheckJob_RunsOnTheWindowsRunner_…` checks both.
 
 ## 6. Test totals
 
-Build: 0 warnings, 0 errors. Last full run: see the final line below.
+Build: 0 warnings, 0 errors. Last full run (308e3ab, the code of this package): 7,200 tests, 7,185 passed, 15 skipped,
+0 failed (12 min 31 s). Against the base: 5 tests added (items 1, 3, 4, 6 and `ReasonText_…`), 1 removed (cov-a's test of
+the removed `LastContactText`), 4 changed (`NodeMonitorTests`, `FleetStatusTests`, `TourScriptTests`, `UiCheckJob_…`).
