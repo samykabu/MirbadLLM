@@ -130,8 +130,8 @@ public sealed class MonitoringTests
 
         Assert.Contains("—", cut.Find("[data-testid=host-gpu-util]").TextContent);
         Assert.Contains("38", cut.Find("[data-testid=host-memory]").TextContent);
-        // A dash never stands alone (missed.md 20): the cell says why there is no figure.
-        Assert.Equal("—not measured", cut.Find("[data-testid=model-ttft-model-a]").TextContent.Trim());
+        // A dash never stands alone (missed.md 20): the cell says why there is no figure (phase 9: in words alone).
+        Assert.Equal("no latency samples", cut.Find("[data-testid=model-ttft-model-a]").TextContent.Trim());
         Assert.Contains("none routed yet", cut.Find("[data-testid=model-req-model-a]").TextContent, StringComparison.Ordinal);
 
         cut.Find("[data-testid=model-row-open-model-a]").Click();
@@ -352,10 +352,10 @@ public sealed class MonitoringTests
         // Sorted by tok/s, highest first: A (55.5) before B (10). The select holds the keys the column headers had.
         Assert.Equal(["model-row-model-a", "model-row-model-b"], Order());
         var sort = cut.Find("[data-testid=model-sort]");
-        Assert.Equal("Sort the leaderboard", sort.GetAttribute("aria-label"));
+        Assert.Equal("Sort the models", sort.GetAttribute("aria-label"));
         Assert.Equal(["tps", "tps-asc", "name", "state", "load", "kv", "ttft", "req", "err"], sort.QuerySelectorAll("option").Select(o => o.GetAttribute("value")));
         Assert.Equal("tps", sort.QuerySelector("option[selected]")!.GetAttribute("value"));
-        Assert.Equal("1", cut.Find("[data-testid=model-rank-model-a]").TextContent);
+        Assert.Empty(cut.FindAll("[data-testid^=model-rank-]")); // phase 9: no rank numbers
 
         // B overtakes A; a refresh (here the window change reloads) updates the figures but not the order.
         history.LatestKpis = new Dictionary<string, ModelKpis>
@@ -372,10 +372,9 @@ public sealed class MonitoringTests
         Assert.Equal(["model-row-model-a", "model-row-model-b"], Order());
         cut.Find("[data-testid=model-sort]").Change("tps");
         Assert.Equal(["model-row-model-b", "model-row-model-a"], Order());
-        Assert.Equal("1", cut.Find("[data-testid=model-rank-model-b]").TextContent);
         cut.Find("[data-testid=model-sort]").Change("name");
         Assert.Equal(["model-row-model-a", "model-row-model-b"], Order());
-        Assert.Contains("rank by name", cut.Find("[data-testid=model-table] thead").TextContent, StringComparison.Ordinal);
+        Assert.Equal("name", cut.Find("[data-testid=model-sort] option[selected]").GetAttribute("value"));
     }
 
     [Fact]
@@ -474,9 +473,9 @@ public sealed class MonitoringTests
             Assert.Equal("true", cut.Find("[data-testid=window-5]").GetAttribute("aria-pressed"));
             Assert.Equal("false", cut.Find("[data-testid=window-15]").GetAttribute("aria-pressed"));
             Assert.EndsWith("last 5 min", cut.Find("[data-testid=node-groups] .c-note").TextContent, StringComparison.Ordinal); // the host's history
-            // The KPI strip and the leaderboard follow the window too.
+            // The KPI strip follows the window too; the Models card's figures count since start, so its head names no window (phase 9).
             Assert.Equal("Figures for this host, last 5 min", cut.Find("[data-testid=kpi-strip] section").GetAttribute("aria-label"));
-            Assert.Contains("last 5 min", cut.Find("[data-testid=model-table] .c-note").TextContent, StringComparison.Ordinal);
+            Assert.EndsWith("· this host", cut.Find("[data-testid=model-table] .c-note").TextContent, StringComparison.Ordinal);
         });
     }
 

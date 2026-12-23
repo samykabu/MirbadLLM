@@ -55,13 +55,14 @@ public sealed partial class DashboardGroupingTests
         Assert.Equal("Nodes, 2 nodes need you", nodes.GetAttribute("aria-label"));
 
         // The whole list is the Activity panel's now (it was the status bar's menu). The shell's reading carries it:
-        // four items, each with the address of its own page (review XC-02: a model opens its Overview).
+        // four items, each with the address of its own page (review XC-02: a model opens its Overview), most harmful first
+        // (phase 9): the job, the failed model, the degraded node, the node waiting for approval.
         var status = await ShellStatus.ReadAsync(ctx.Services, await ctx.Services.GetRequiredService<LiveDataService>().GetAsync(ShellNeeds, Xunit.TestContext.Current.CancellationToken));
         Assert.Equal(4, status.Fleet.AttentionCount);
-        Assert.Equal(["models/vision/overview", "nodes/lab", "nodes/new", $"jobs?job={job:N}"], status.Fleet.Attention.Select(a => a.Href));
-        Assert.Equal(["vision Failed", "Lab Degraded", "New box Pending approval"], status.Fleet.Attention.Take(3).Select(a => $"{a.Name} {a.Reason}"));
-        Assert.StartsWith("Game build suite · ", status.Fleet.Attention[3].Name, StringComparison.Ordinal);
-        Assert.Equal("Needs recovery", status.Fleet.Attention[3].Reason);
+        Assert.Equal([$"jobs?job={job:N}", "models/vision/overview", "nodes/lab", "nodes/new"], status.Fleet.Attention.Select(a => a.Href));
+        Assert.Equal(["vision Failed", "Lab Degraded", "New box Pending approval"], status.Fleet.Attention.Skip(1).Select(a => $"{a.Name} {a.Reason}"));
+        Assert.StartsWith("Game build suite · ", status.Fleet.Attention[0].Name, StringComparison.Ordinal);
+        Assert.Equal("Needs recovery", status.Fleet.Attention[0].Reason);
 
         // The pending node holds no models: the Nodes readout counts the two that do, and its title names the third.
         Assert.Equal("2 / 2", top.Find("[data-testid=status-nodes] b").TextContent);

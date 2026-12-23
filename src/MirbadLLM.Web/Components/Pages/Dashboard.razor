@@ -213,8 +213,8 @@
 
         <GridRow>
             <div class="c-ov-cell c-s4 c-w3">
-                <NeedsYouCard Items="_attention" NodeName="@(Scoped ? SelectedNodeName : null)"
-                              Note="@(Scoped ? $"{SelectedNodeName} only" : MultiNode ? "whole fleet" : null)" />
+                <NeedsYouCard Items="_fleet.Attention" NodeId="@(Scoped ? _nodeId : null)" NodeName="@(Scoped ? SelectedNodeName : null)"
+                              Note="@(MultiNode ? "whole fleet" : null)" InProgress="InProgressLines" Now="_now" />
                 <FleetStatsPanel Requests="_stats?.Requests" TokensToday="TokensToday" CrashFree="CrashFree" CrashedEver="@(_stats?.LastCrashAt is not null)"
                                  CountingSince="_stats?.StartedAt" Routed="_fleetRouted" Failed="_fleetRouterFailed" Now="_now"
                                  Note="@(MultiNode ? "whole fleet · never scoped" : "since counting began")" />
@@ -250,7 +250,7 @@
                 else
                 {
                     <ModelTable @ref="_table" Rows="_tableRows" NotRunning="_off" SelectedId="@_selectedModelId" SelectedIdChanged="OnModelSelected"
-                                OnStart="OpenStartAsync" OnCancelStart="CancelStart" Note="@LeaderboardNote" WindowLabel="@TrendLabel" ShowNode="MultiNode" Now="_now"
+                                OnStart="OpenStartAsync" OnCancelStart="CancelStart" Note="@(Scoped ? SelectedNodeName : MultiNode ? "every node" : "this host")" WindowLabel="@TrendLabel" ShowNode="MultiNode" Now="_now"
                                 EmptyText="@(Scoped ? $"No model is Ready on {SelectedNodeName}." : MultiNode ? "No model is Ready on any node." : "No model is Ready.")" />
                 }
             </div>
@@ -443,7 +443,7 @@
     private List<Row> _rows = [];
     private IReadOnlyList<ModelDefinition> _definitions = [];
     private FleetStatus _fleet = FleetStatus.Empty;
-    private IReadOnlyList<AttentionItem> _attention = [];
+    private IReadOnlyList<ActivityEntry> _inProgress = [];
     private ModelCounts _scopeCounts;
     private int _scopeReady;
     private int _scopeShouldRun;
@@ -930,6 +930,8 @@
 
         // The one reading of the counts and of what needs the operator (the shell reads the same).
         _fleet = FleetStatus.Build(snapshot, _allRows, jobs, _history);
+        // Needs you's In progress line: Activity's "Running" source, without a job Needs you already names.
+        _inProgress = (await ActivityFeed.ReadAsync(ServiceProvider, snapshot, _fleet)).InProgress;
 
         _nodes = NodeSelector.From(_nodeRows);
         _scopeNodes = [.. _allRows.Select(n => new NodeSelector.Option(n.Id, n.Name, n.State, n.Draining))];
@@ -1100,7 +1102,6 @@
         _scopeReady = _scopeCounts.Ready;
         _scopeShouldRun = _scopeCounts.Ready + _scopeCounts.Starting + _scopeCounts.Failed;
         _generationCount = FleetStatus.CountModels(scopeModelRows.Select(r => r.Definition).Where(d => !_poolingIds.Contains(d.Id)), snapshot.Statuses).Ready;
-        _attention = scoped ? [.. AttentionWords.On(_fleet.Attention, _nodeId)] : _fleet.Attention;
         _servedNameById = definitions.ToDictionary(d => d.Id, d => d.ServedName, StringComparer.Ordinal);
         _statusById = new Dictionary<string, ModelStatus>(statuses, StringComparer.Ordinal);
         // Colours over every node's models (and named GPU consumers), so a model keeps its colour when the scope changes.
@@ -1529,6 +1530,20 @@
         _ => 3,
     };
 
+    /// <summary>Needs you's In progress line: <see cref="ActivityFeed.InProgress"/>, then each node's running download.</summary>
+    private List<ActivityEntry> InProgressLines =>
+    [
+        .. _inProgress,
+        .. _downloads.Keys.Order(StringComparer.Ordinal)
+            .Select(id => (id, text: ActiveDownload(id)))
+            .Where(d => d.text is not null)
+            .Select(d => new ActivityEntry($"download-{d.id}", ActivityTone.Run, "download",
+                $"{_allRows.FirstOrDefault(n => n.Id == d.id)?.Name ?? d.id}: {d.text}")
+            {
+                Actions = [new("Open node", ObjectLinks.Node(d.id))],
+            }),
+    ];
+
     /// <summary>A model of the scope that is not on the board: why it is not running, and what its row offers.</summary>
     private ModelTable.Off OffFor(ModelDefinition model)
     {
@@ -1547,16 +1562,20 @@
             _ => string.Join(" · ", new[]
             {
                 status is null ? "no state reported" : null,
-                UiFormat.OnDemandLabel(model.StartOnRequest, model.IdleStopMinutes, model.StopToMakeRoom)?.ToLowerInvariant(),
+                UiFormat.OnDemandLabel(model.StartOnRequest, model.IdleStopMinutes, model.StopToMakeRoom)?.ToLowerInvariant() ?? "Start policy not reported",
                 routed,
             }.Where(p => p is not null)),
         };
+        // A model a window paused explicitly (a job that took it out of service): its clients get 503 until the job puts it back.
+        var pausedBy = _snapshot?.Windows.FirstOrDefault(w => w.PausedModelIds?.Contains(model.Id, StringComparer.Ordinal) == true);
         return new ModelTable.Off(model.Id, model.ServedName, state, WhereFor(model.Id))
         {
             Color = _modelColors.GetValueOrDefault(model.Id, "var(--ss-series-other)"),
             Since = status?.Since,
-            Cause = state == ModelState.Failed ? UiFormat.FailureSummary(status?.Error, 90) : null,
             Detail = string.IsNullOrEmpty(detail) ? null : detail,
+            PausedHref = pausedBy is null ? null : ObjectLinks.Paused(pausedBy),
+            ImageChanged = status?.ImageChanged is not null,
+            StartsOnRequest = model.StartOnRequest,
             StartBlocked = JobFor(model.Id) is null ? null : "A job is measuring it",
             Busy = _lifecycle?.IsBusy(model.Id) == true,
             Queued = _lifecycle?.IsQueued(model.Id) == true,

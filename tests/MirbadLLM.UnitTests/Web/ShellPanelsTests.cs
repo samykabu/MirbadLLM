@@ -201,6 +201,9 @@ public sealed class ShellPanelsTests
         cut.WaitForAssertion(() => Assert.Equal("Needs you · 4", Words(cut.Find("#activity-needs").TextContent)));
         var items = cut.FindAll("[data-testid=activity-needs] .c-act-item");
         Assert.Equal(4, items.Count);
+        // In Needs you's harm order (phase 9): the job, the failed model, the degraded node, the node waiting for approval.
+        Assert.Equal([$"activity-item-job-{GameBuild:N}", "activity-item-model-vision-12b", "activity-item-node-node-b", "activity-item-node-node-d"],
+            items.Select(i => i.GetAttribute("data-testid")!).ToArray());
 
         // A failed model: the sentence of AttentionWords, the cause in one line (never the dump), Fix and Logs.
         var model = cut.Find("[data-testid=activity-item-model-vision-12b]");

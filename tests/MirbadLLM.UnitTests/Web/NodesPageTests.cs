@@ -483,9 +483,10 @@ public sealed class NodesPageTests
         Assert.Equal(
             ["nodes-row-aaa", "nodes-row-pc-office", "nodes-row-dgx"],
             cut.FindAll("[data-testid=nodes-table] tbody > tr").Select(r => r.GetAttribute("data-testid")).ToArray());
-        // "Need you" is the count the top bar uses (FleetStatus), said by why.
+        // "Need you" is the count the top bar uses (FleetStatus), said by why, in its harm order (phase 9, change 10: a
+        // node that cannot serve before one waiting for approval).
         Assert.Equal("2", cut.Find("[data-testid=nodes-summary-need] .c-v").TextContent.Trim());
-        Assert.Equal("1 pending · 1 Degraded", cut.Find("[data-testid=nodes-summary-need] .c-d").TextContent.Trim());
+        Assert.Equal("1 Degraded · 1 pending", cut.Find("[data-testid=nodes-summary-need] .c-d").TextContent.Trim());
         // "Host memory free" is the sum of host memory on the nodes that report (80.5 + 40 GiB), labelled so.
         Assert.Contains("120.5", Text(cut, "nodes-summary-memory"), StringComparison.Ordinal);
         Assert.Contains("sum of the 2 reporting nodes", Text(cut, "nodes-summary-memory"), StringComparison.Ordinal);

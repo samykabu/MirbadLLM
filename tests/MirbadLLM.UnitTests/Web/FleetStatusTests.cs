@@ -63,22 +63,24 @@ public sealed class FleetStatusTests
         Assert.True(status.ModelStatesKnown);
 
         Assert.Equal(4, status.AttentionCount);
+        // In harm order (phase 9): the job whose serving restoration did not finish, the failed model, the degraded node, the
+        // node waiting for approval.
         Assert.Equal(
             [
+                (AttentionKind.Job, GameBuildJob.ToString("N"), $"Game build suite · {UiFormat.ShortDate(Now.AddDays(-1))}", "Needs recovery",
+                    $"jobs?job={GameBuildJob:N}"),
                 (AttentionKind.Model, "vision-12b", "example-vision-12b", "Failed", "models/vision-12b/overview"),
                 (AttentionKind.Node, "node-b", "node-b", "Degraded", "nodes/node-b"),
                 (AttentionKind.Node, "node-d", "node-d", "Pending approval", "nodes/node-d"),
-                (AttentionKind.Job, GameBuildJob.ToString("N"), $"Game build suite · {UiFormat.ShortDate(Now.AddDays(-1))}", "Needs recovery",
-                    $"jobs?job={GameBuildJob:N}"),
             ],
             status.Attention.Select(a => (a.Kind, a.Id, a.Name, a.Reason, a.Href)).ToArray());
 
         // What a later screen prints next to each item: the cause and the node concerned.
-        Assert.Equal("CUDA out of memory on GPU 1", status.Attention[0].Detail);
-        Assert.Equal("node-b", status.Attention[0].NodeId);
-        Assert.Equal("agent outdated (0.9.2, master 0.9.4). GPU 1 used outside MirbadLLM.", status.Attention[1].Detail);
-        Assert.Equal("planner-3b did not return to Ready within 300 s", status.Attention[3].Detail);
-        Assert.Equal("node-a", status.Attention[3].NodeId);
+        Assert.Equal("CUDA out of memory on GPU 1", status.Attention[1].Detail);
+        Assert.Equal("node-b", status.Attention[1].NodeId);
+        Assert.Equal("agent outdated (0.9.2, master 0.9.4). GPU 1 used outside MirbadLLM.", status.Attention[2].Detail);
+        Assert.Equal("planner-3b did not return to Ready within 300 s", status.Attention[0].Detail);
+        Assert.Equal("node-a", status.Attention[0].NodeId);
 
         // The nodes that hold models are apart from the one waiting for approval: 3 of 4 online.
         Assert.Equal(["node-a", "node-b", "node-c"], status.Nodes.Select(n => n.Id).ToArray());
@@ -386,7 +388,7 @@ public sealed class FleetStatusTests
         Assert.Equal(3, status.Models.Ready);
         Assert.Equal(6, status.Models.Total);
         Assert.Equal(4, status.AttentionCount);
-        Assert.Equal(["vision-12b", "node-b", "node-d", GameBuildJob.ToString("N")], status.Attention.Select(a => a.Id).ToArray());
+        Assert.Equal([GameBuildJob.ToString("N"), "vision-12b", "node-b", "node-d"], status.Attention.Select(a => a.Id).ToArray());
         Assert.Equal(["node-a", "node-b", "node-c"], status.Nodes.Select(n => n.Id).ToArray());
 
         // The Overview, the Models list and the node filter still read the nodes without the pending one.

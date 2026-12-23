@@ -4,7 +4,11 @@
 @* The Overview's Nodes card: one row per node with its state as a word, its models by state (a failed one is named
    and linked, never folded into "stopped"), the memory a new model can get (one bar for a unified node, one per GPU
    for a discrete one), GPU use with temperature and power, the peak memory of the window, the model disk and a
-   running download. A node that is not serving says when it was last seen: its figures are the last known, not live.
+   running download. A node with no reading (waiting for approval, or not serving with no figure at all) is one line,
+   its name, its state and its one button (Review, Open node); its cause is told in Needs you (phase 9, change 24), as
+   is the cause of any node in Needs you (change 12). A
+   node that is not serving but has figures says when it was last seen: they are the last known, not live. The
+   memory bar fills with what its number says: the memory free for a new model after the reserve (change 23).
    With one row (a scoped node, or a one-node install) the parts of each bar, why a reading is not drawn as given
    and the runtimes the node offers are printed under the table, at the card's width, and ChildContent, the node's
    history, follows in the same card. *@
@@ -28,6 +32,36 @@
                     var line = Lines[i];
                     var view = line.View;
                     string key = view.Id ?? "host";
+                    @if (NoReading(line))
+                    {
+                        <tr data-testid="@($"node-group-{key}")" data-state="@(view.State is { } st ? StateBadge.NodeLook(st, view.Draining).Slug : "none")"
+                            data-stale="@(view.IsStale ? "true" : null)" data-short="true" @key="key">
+                            <td colspan="5">
+                                <div class="c-nt-short">
+                                    @if (view.Known)
+                                    {
+                                        <a class="c-name" href="@ObjectLinks.Node(view.Id!)" data-testid="@($"node-group-link-{key}")">@view.Name</a>
+                                    }
+                                    else
+                                    {
+                                        <span class="c-name">@view.Name</span>
+                                    }
+                                    @if (view.State is { } shortState)
+                                    {
+                                        <StateBadge Node="shortState" Draining="view.Draining" TestId="@($"node-group-state-{key}")" />
+                                    }
+                                    @if (view.Known)
+                                    {
+                                        <span class="c-nt-push">
+                                            <ActionButton Small="true" Href="@ObjectLinks.Node(view.Id!)" Label="@($"{(line.Pending ? "Review" : "Open")} {view.Name}")"
+                                                          TestId="@($"node-group-open-{key}")">@(line.Pending ? "Review" : "Open node")</ActionButton>
+                                        </span>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                        continue;
+                    }
                     <tr data-testid="@($"node-group-{key}")" data-state="@(view.State is { } s ? StateBadge.NodeLook(s, view.Draining).Slug : "none")"
                         data-stale="@(view.IsStale ? "true" : null)" @key="key">
                         <td>
@@ -77,7 +111,9 @@
                             {
                                 <span class="c-sub" data-testid="@($"node-group-seen-{key}")">@(view.LastContact is { } seen ? $"Last seen {UiFormat.Elapsed(seen, Now)} ago" : "Never seen") · figures are the last known, not live</span>
                             }
-                            @if (view.Reasons.Count > 0)
+                            @* A node that is not Online, or is draining, is an item of Needs you, which tells its cause (FleetStatus);
+                               the row tells it only for a node that is not there (phase 9, change 12). *@
+                            @if (view.Reasons.Count > 0 && view.State == NodeState.Online && !view.Draining)
                             {
                                 <span class="c-sub" data-testid="@($"node-group-reasons-{key}")">@FleetStatus.ReasonsText(view.Reasons)</span>
                             }
@@ -179,16 +215,24 @@
     [Parameter]
     public RenderFragment? ChildContent { get; set; }
 
+    /// <summary>Clock for "last seen" (a node that is not serving, with its last known figures).</summary>
+    [Parameter]
+    public DateTimeOffset Now { get; set; } = DateTimeOffset.UtcNow;
+
     /// <summary>Print the parts of each bar (models, other, free, reserve) under it. For a card with one row.</summary>
     [Parameter]
     public bool Full { get; set; }
 
-    /// <summary>Clock for "last seen".</summary>
-    [Parameter]
-    public DateTimeOffset Now { get; set; } = DateTimeOffset.UtcNow;
+    /// <summary>The row whose memory cell the tour points at: the first node with a reading (a one-line row has no bar).</summary>
+    private int TourRow => Math.Max(0, Lines.ToList().FindIndex(l => !NoReading(l)));
 
-    /// <summary>The row whose memory cell the tour points at: the first node that can hold a model (a pending one has no bar).</summary>
-    private int TourRow => Math.Max(0, Lines.ToList().FindIndex(l => !l.Pending));
+    /// <summary>
+    /// A node with no reading: waiting for approval, or not serving with no figure at all (no memory, GPU, peak or disk
+    /// reading). A node that is not serving but has figures keeps its row, which says they are the last known ones.
+    /// </summary>
+    private static bool NoReading(Line line) => line.Pending || (line.View.IsStale
+        && line.View.TotalGiB is not > 0 && line.View.Gpus.Count == 0 && !UiFormat.HasValue(line.GpuPercent)
+        && !UiFormat.HasValue(line.PeakUsedGiB) && line.DiskTotalBytes is not > 0);
 
     /// <summary>Below this (GiB) two readings count as agreeing: rounding, not a disagreement.</summary>
     private const double Tolerance = 0.05;
@@ -233,7 +277,7 @@
                     <span class="c-meter" role="img" aria-label="@GpuAriaLabel(gpu, bar, known)" data-testid="@($"{gpuId}-track")">
                         @if (known)
                         {
-                            <i style="width:@bar.Pct(bar.ModelsShown)"></i><i class="c-other" style="width:@bar.Pct(bar.Other)"></i>
+                            <i style="width:@bar.Pct(bar.Admittable)"></i>
                         }
                     </span>
                     <b class="@(known && bar.Admittable <= 0 ? "c-num c-warn-t" : "c-num")" data-testid="@($"{gpuId}-admittable")">@(known ? UiFormat.Decimal1(bar.Admittable) : UiFormat.Missing)</b>
@@ -254,7 +298,7 @@
             <div class="c-ov-mem c-small" data-testid="@($"{prefix}memory-bar")">
                 <span class="c-mono">@(view.MemoryModel == MemoryModel.Discrete ? "Host RAM" : "Unified")</span>
                 <span class="c-meter" role="img" aria-label="@AriaLabel(view, bar)" data-testid="@($"{prefix}memory-bar-track")">
-                    <i style="width:@bar.Pct(bar.ModelsShown)"></i><i class="c-other" style="width:@bar.Pct(bar.Other)"></i>
+                    <i style="width:@bar.Pct(bar.Admittable)"></i>
                 </span>
                 <b class="@(bar.Admittable <= 0 ? "c-num c-warn-t" : "c-num")" data-testid="@($"{prefix}memory-admittable")">@UiFormat.Decimal1(bar.Admittable)</b>
             </div>
@@ -271,7 +315,7 @@
         }
     };
 
-    /// <summary>Under the table of one node: what each bar is made of, a reading that is not drawn as given, the runtimes.</summary>
+    /// <summary>Under the table of one node: the bar's figure (its fill) and what the memory is made of, a reading that is not drawn as given, the runtimes.</summary>
     private static RenderFragment Parts(Line line) => __builder =>
     {
         var view = line.View;
@@ -295,7 +339,7 @@
             {
                 var bar = new BarMath(view.TotalGiB.Value, available, view.ModelsGiB, view.ReserveGiB);
                 <div class="c-legend" data-testid="@($"{prefix}memory-legend")">
-                    <span><i></i>Models @ModelsText(view.ModelsGiB, bar)</span><span><i class="c-sw-other"></i>Other @UiFormat.Decimal1(bar.Other)</span><span><i class="c-sw-free"></i>Free @UiFormat.Decimal1(bar.FreeShown)</span><span><i class="c-sw-reserve"></i>Reserve @UiFormat.Decimal1(view.ReserveGiB)</span><span>of @UiFormat.Decimal1(view.TotalGiB) total</span>
+                    <span><i></i>For a new model @UiFormat.Decimal1(bar.Admittable)</span><span>Models @ModelsText(view.ModelsGiB, bar)</span><span>Other @UiFormat.Decimal1(bar.Other)</span><span>Free @UiFormat.Decimal1(bar.FreeShown)</span><span>Reserve @UiFormat.Decimal1(view.ReserveGiB)</span><span>of @UiFormat.Decimal1(view.TotalGiB) total</span>
                 </div>
                 @if (Disagreement(bar, true) is { } note)
                 {

@@ -12,6 +12,9 @@ public static class ImageChangeWords
     /// <summary>The next step, the same words as the start refusal's.</summary>
     public const string NextStep = "Refresh the recipe image";
 
+    /// <summary>What the start refusal means for the operator, in one sentence (the cause Needs you prints).</summary>
+    public const string Refusal = "A start is refused until the recipe image is refreshed.";
+
     /// <summary>An image id cut to its first 12 hex digits ("sha256:0123456789ab…"); an id that is already short stays whole.</summary>
     public static string ShortId(string id)
     {
@@ -24,6 +27,6 @@ public static class ImageChangeWords
     public static string Detail(ImageChange change)
     {
         ArgumentNullException.ThrowIfNull(change);
-        return $"Pinned {ShortId(change.Pinned)}, now {ShortId(change.Current)}. A start is refused until the recipe image is refreshed.";
+        return $"Pinned {ShortId(change.Pinned)}, now {ShortId(change.Current)}. {Refusal}";
     }
 }
