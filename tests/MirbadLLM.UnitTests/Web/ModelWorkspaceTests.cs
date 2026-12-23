@@ -222,13 +222,14 @@ public sealed partial class ModelWorkspaceTests
     }
 
     [Fact]
-    public void Header_OnAPageThatIsNotRebuilt_BringsItsOwnToasts_AndInsideACPageUsesThePages()
+    public void Header_UsesThePagesToasts_SoAModelPageHasOneToastHost()
     {
         using var ctx = MakeContext(new FakeModelRuntime(), Alpha);
 
+        // Every model page is a CPage, which holds the toasts; the header brings none of its own.
         var alone = ctx.Render<ModelHeader>(p => p.Add(x => x.ModelId, "alpha").Add(x => x.Current, "settings"));
-        Assert.Single(alone.FindAll("[data-testid=toasts]"));
-        Assert.Contains("c-mh-alone", alone.Find(".c-ui").ClassList);
+        Assert.Empty(alone.FindAll("[data-testid=toasts]"));
+        Assert.Equal(["c-ui", "c-mh-scope"], [.. alone.Find(".c-ui").ClassList]);
 
         var inPage = ctx.Render<CPage>(p => p.AddChildContent<ModelHeader>(h => h.Add(x => x.ModelId, "alpha").Add(x => x.Current, "overview")));
         Assert.Single(inPage.FindAll("[data-testid=toasts]"));

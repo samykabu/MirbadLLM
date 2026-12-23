@@ -10,13 +10,11 @@
 @* The header of every page of one model (Overview, Settings, Logs, Benchmark, Tune): option C's object bar
    (changes.md 2.26). First line: the served name, which is also the switcher to every other model; the model id; the
    state with what goes with it (a job, a move, a queued start, a pending restart with Apply…); the actions. Second
-   line: the five pages and the key facts. It draws option C on a page that is not rebuilt (its own c-ui root and its
-   own toasts) and needs no change inside a CPage.
+   line: the five pages and the key facts. It has its own c-ui root; the page's CPage holds the toasts.
    Start…, Stop…, Restart…, Apply… and Delete… open the shared dialogs of ModelLifecycle; an action that is off says
    why beside it (ModelControls). The outcome is reported on the page the user is on (changes.md 2.15).
    Data follows the circuit's shared LiveDataService refresh, so the state here and in the top bar always agree. *@
-<CascadingValue Value="UiKit.C" IsFixed="true">
-<div class="@(Kit == UiKit.C ? "c-ui c-mh-scope" : "c-ui c-mh-scope c-mh-alone")">
+<div class="c-ui c-mh-scope">
     <header class="c-obar c-mh" data-testid="model-header">
         <div class="c-o1">
             <div class="c-menu c-mh-name">
@@ -216,12 +214,6 @@
 
     <ModelLifecycle @ref="_lifecycle" Models="_models" ReserveGiB="_reserveGiB" Changed="OnLifecycleChangedAsync" Deleted="OnDeleted" />
 </div>
-@if (Kit != UiKit.C)
-{
-    @* A page that is not rebuilt has no toasts of its own; a rebuilt one (CPage) holds them. *@
-    <ToastHost />
-}
-</CascadingValue>
 
 @code {
     /// <summary>The model's id.</summary>
@@ -235,10 +227,6 @@
     /// <summary>Raised whenever the model's state is (re)read, so the page can follow it (e.g. Delete needs Stopped).</summary>
     [Parameter]
     public EventCallback<ModelStatus> StatusChanged { get; set; }
-
-    /// <summary>C inside a rebuilt page (CPage); elsewhere the header is its own option C island.</summary>
-    [CascadingParameter]
-    public UiKit Kit { get; set; }
 
     private const LiveNeeds Needs = LiveNeeds.Models | LiveNeeds.Statuses;
 

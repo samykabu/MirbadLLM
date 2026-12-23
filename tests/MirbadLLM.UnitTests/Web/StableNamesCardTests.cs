@@ -65,7 +65,7 @@ public sealed class StableNamesCardTests : IDisposable
     }
 
     // Inside a rebuilt page, as on Models: the shared parts draw option C.
-    private IRenderedComponent<StableNamesCard> Render() => _ctx.Render<StableNamesCard>(p => p.Add(c => c.Models, Models).AddCascadingValue(UiKit.C));
+    private IRenderedComponent<StableNamesCard> Render() => _ctx.Render<StableNamesCard>(p => p.Add(c => c.Models, Models));
 
     private static string Text(IRenderedComponent<StableNamesCard> cut, string testId) =>
         string.Join(' ', cut.Find($"[data-testid={testId}]").TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));

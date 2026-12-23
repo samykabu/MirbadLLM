@@ -105,7 +105,7 @@ public sealed class OverviewWidgetsTests
             [new("coder", "var(--ss-cat-2)", [40, 60, null, 62]), new("chat", "var(--ss-cat-1)", [30, 30, 30, 48]), new("gone", "var(--ss-cat-3)", [20, null, null, null])],
             [new("node-a", [10, 85, null, 40])]);
 
-        var cut = ctx.Render<SignalChart>(p => p.AddCascadingValue(UiKit.C).Add(x => x.Data, data).Add(x => x.WindowLabel, "15 min").Add(x => x.ColumnSeconds, 5));
+        var cut = ctx.Render<SignalChart>(p => p.Add(x => x.Data, data).Add(x => x.WindowLabel, "15 min").Add(x => x.ColumnSeconds, 5));
 
         // The axis top is a round number above the highest total (62 + 48 = 110).
         Assert.Equal(200, data.Max);
@@ -133,7 +133,7 @@ public sealed class OverviewWidgetsTests
         using var ctx = Context();
         var data = SignalChart.Build(4, [], [new("node-b · GPU 0", [20, 22, 24, 21])]);
 
-        var cut = ctx.Render<SignalChart>(p => p.AddCascadingValue(UiKit.C).Add(x => x.Data, data)
+        var cut = ctx.Render<SignalChart>(p => p.Add(x => x.Data, data)
             .Add(x => x.EmptyTitle, "No generation to plot").Add(x => x.EmptyText, "The Ready model is an embedding model.")
             .Add(x => x.EmptyAction, "Open Models").Add(x => x.EmptyHref, "models"));
 
@@ -167,7 +167,7 @@ public sealed class OverviewWidgetsTests
     {
         using var ctx = Context();
 
-        var cut = ctx.Render<LineChart>(p => p.AddCascadingValue(UiKit.C)
+        var cut = ctx.Render<LineChart>(p => p
             .Add(x => x.Title, "Running · waiting").Add(x => x.Unit, "requests").Add(x => x.Series, TwoLines())
             .Add(x => x.Help, "Requests the engine holds.").Add(x => x.Note, "From the engine's counters."));
 
@@ -199,7 +199,7 @@ public sealed class OverviewWidgetsTests
     {
         using var ctx = Context();
 
-        var cut = ctx.Render<LineChart>(p => p.AddCascadingValue(UiKit.C)
+        var cut = ctx.Render<LineChart>(p => p
             .Add(x => x.Title, "TTFT p95").Add(x => x.Unit, "s").Add(x => x.Series, [new LineChartSeries("TTFT p95", "red", [])])
             .Add(x => x.EmptyText, "No requests finished in the last 15 min"));
 
@@ -233,7 +233,7 @@ public sealed class OverviewWidgetsTests
         using var ctx = Context();
         var now = new DateTimeOffset(2026, 12, 11, 9, 0, 0, TimeSpan.Zero);
 
-        var cut = ctx.Render<FleetStatsPanel>(p => p.AddCascadingValue(UiKit.C)
+        var cut = ctx.Render<FleetStatsPanel>(p => p
             .Add(x => x.Requests, 1_840_000L).Add(x => x.TokensToday, 9_600_000d).Add(x => x.CrashFree, TimeSpan.FromDays(2.4)).Add(x => x.CrashedEver, true)
             .Add(x => x.CountingSince, Since).Add(x => x.Routed, 133_823L).Add(x => x.Failed, 2_007L).Add(x => x.Now, now));
 
@@ -251,13 +251,13 @@ public sealed class OverviewWidgetsTests
         Assert.Contains("the failed share of the requests routed since the master started", cut.Find(".c-figs").GetAttribute("aria-label"), StringComparison.Ordinal);
 
         // A host that does not count, and a router that has routed nothing: a dash with the reason, never a zero.
-        var none = ctx.Render<FleetStatsPanel>(p => p.AddCascadingValue(UiKit.C).Add(x => x.Now, now));
+        var none = ctx.Render<FleetStatsPanel>(p => p.Add(x => x.Now, now));
         Assert.Equal("—", none.Find("[data-testid=fleet-requests-value]").TextContent);
         Assert.Equal("not counted", none.Find("[data-testid=fleet-requests-detail]").TextContent);
         Assert.False(none.Find("[data-testid=fleet-requests-detail]").HasAttribute("title"));
 
         // Another year: the year shows, in the line and in the tooltip.
-        var lastYear = ctx.Render<FleetStatsPanel>(p => p.AddCascadingValue(UiKit.C).Add(x => x.CountingSince, Since).Add(x => x.Now, now.AddYears(1)));
+        var lastYear = ctx.Render<FleetStatsPanel>(p => p.Add(x => x.CountingSince, Since).Add(x => x.Now, now.AddYears(1)));
         Assert.Equal("since 3 Nov 2026", lastYear.Find("[data-testid=fleet-requests-detail]").TextContent);
         Assert.Equal("—", none.Find("[data-testid=fleet-failed-value]").TextContent);
         Assert.Equal("none routed", none.Find("[data-testid=fleet-failed-detail]").TextContent);
@@ -273,7 +273,7 @@ public sealed class OverviewWidgetsTests
     {
         using var ctx = Context();
 
-        var cut = ctx.Render<FleetStatsPanel>(p => p.AddCascadingValue(UiKit.C).Add(x => x.CrashFree, TimeSpan.FromSeconds(seconds)));
+        var cut = ctx.Render<FleetStatsPanel>(p => p.Add(x => x.CrashFree, TimeSpan.FromSeconds(seconds)));
 
         Assert.Equal(value, cut.Find("[data-testid=fleet-crash-free-value]").TextContent);
         Assert.Equal(unit, cut.Find("[data-testid=fleet-crash-free-unit]").TextContent);
@@ -294,7 +294,7 @@ public sealed class OverviewWidgetsTests
             new("other", "Other", "nothing to measure", "—", null),
         ];
 
-        var cut = ctx.Render<ServiceLevelPanel>(p => p.AddCascadingValue(UiKit.C).Add(x => x.Bars, bars).Add(x => x.Note, "15 min · no failure for 6 min").Add(x => x.Help, "What the bars count."));
+        var cut = ctx.Render<ServiceLevelPanel>(p => p.Add(x => x.Bars, bars).Add(x => x.Note, "15 min · no failure for 6 min").Add(x => x.Help, "What the bars count."));
 
         Assert.Equal("15 min · no failure for 6 min", cut.Find(".c-note").TextContent);
         Assert.Equal(["on target", "watch", "below target", "not measured"], bars.Select(b => cut.Find($"[data-testid=slo-{b.Key}-word]").TextContent));
@@ -328,7 +328,7 @@ public sealed class OverviewWidgetsTests
         var view = new ModelReadout.View("embed-small", "example-embed-small", "var(--ss-cat-5)", "node-b GPU 0 · llama.cpp", "Ready", "state-ready", "ready",
             Pooling: true, Kpis(0, 1840, double.NaN, new LatencyStats(0.012, 0.03)), null, new RouterModelStats("example-embed-small", 1000, 60, 0), null, RestartPending: true);
 
-        var cut = ctx.Render<ModelReadout>(p => p.AddCascadingValue(UiKit.C).Add(x => x.Model, view).Add(x => x.WindowLabel, "15 min"));
+        var cut = ctx.Render<ModelReadout>(p => p.Add(x => x.Model, view).Add(x => x.WindowLabel, "15 min"));
 
         Assert.Equal("example-embed-small", cut.Find("h2").TextContent);
         Assert.Contains("node-b GPU 0 · llama.cpp", cut.Find("[data-testid=model-where-embed-small]").TextContent, StringComparison.Ordinal);
@@ -355,7 +355,7 @@ public sealed class OverviewWidgetsTests
     {
         using var ctx = Context();
 
-        var cut = ctx.Render<ModelReadout>(p => p.AddCascadingValue(UiKit.C).Add(x => x.Model, null));
+        var cut = ctx.Render<ModelReadout>(p => p.Add(x => x.Model, null));
 
         Assert.Equal("true", cut.Find("[data-testid=model-readout]").GetAttribute("aria-hidden"));
         Assert.Empty(cut.FindAll("[data-testid=model-readout] header, [data-testid=model-readout] footer"));

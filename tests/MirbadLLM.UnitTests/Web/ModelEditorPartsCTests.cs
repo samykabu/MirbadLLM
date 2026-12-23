@@ -12,8 +12,7 @@ namespace MirbadLLM.UnitTests.Web;
 #pragma warning disable CA1707 // underscore test names read better for these scenarios.
 
 /// <summary>
-/// Phase 5 "parts": the model editor's own components in their option C form (rendered with the cascading
-/// <see cref="UiKit.C"/>, as CPage and CScope give them) and, where shared code changed, in their old form. The page-level
+/// Phase 5 "parts": the model editor's own components, which draw only option C (phase 8 removed their old form). The page-level
 /// behaviour (save parity, the old editor) stays covered by ModelEditorSaveParityTests and the ModelEditor* suites.
 /// </summary>
 public sealed class ModelEditorPartsCTests
@@ -28,14 +27,9 @@ public sealed class ModelEditorPartsCTests
         return ctx;
     }
 
-    /// <summary>Renders <typeparamref name="T"/> under the cascading option C kit.</summary>
+    /// <summary>Renders <typeparamref name="T"/> alone, with no page around it.</summary>
     private static IRenderedComponent<T> RenderC<T>(BunitContext ctx, Action<ComponentParameterCollectionBuilder<T>> parameters)
-        where T : IComponent =>
-        ctx.Render<T>(p =>
-        {
-            p.AddCascadingValue(UiKit.C);
-            parameters(p);
-        });
+        where T : IComponent => ctx.Render(parameters);
 
     private static RuntimeCapability Rt(RuntimeKind kind, LaunchDelivery delivery = LaunchDelivery.Container) =>
         new() { Kind = kind, Delivery = delivery, Available = true, Versions = [] };
@@ -85,15 +79,17 @@ public sealed class ModelEditorPartsCTests
     }
 
     [Fact]
-    public void FieldHelp_Classic_KeepsItsOldMarkup()
+    public void FieldHelp_ForAControlWithItsOwnText_IsASpanLabel_ThatKeepsTheHelp()
     {
         using var ctx = NewContext();
-        var cut = ctx.Render<FieldHelp>(p => p.Add(x => x.Label, "Context").Add(x => x.For, "f1").Add(x => x.Help, ModelFieldHelp.ContextPerRequest));
+        var cut = ctx.Render<FieldHelp>(p => p.Add(x => x.Label, "Context").Add(x => x.For, "f1").Add(x => x.ShowLabel, false)
+            .Add(x => x.Help, ModelFieldHelp.ContextPerRequest));
 
-        Assert.NotEmpty(cut.FindAll("[data-testid=info-toggle-f1]"));
-        Assert.Empty(cut.FindAll(".c-help, .c-lbl, .c-tip"));
-        Assert.NotNull(cut.Find(".field-head label.field-label[for=f1]"));
-        Assert.NotNull(cut.Find(".help-popover dl.help-panel"));
+        Assert.Empty(cut.FindAll("label"));
+        Assert.Equal("f1-label", cut.Find("span.c-lbl").Id);
+        Assert.Equal("f1-help", cut.Find("[data-testid=info-toggle-f1]").GetAttribute("popovertarget"));
+        Assert.Contains("Why it matters", cut.Find("[data-testid=info-panel-f1]").TextContent, StringComparison.Ordinal);
+        Assert.Empty(cut.FindAll(".field-head, .help-popover"));
     }
 
     [Fact]
@@ -404,13 +400,14 @@ public sealed class ModelEditorPartsCTests
     }
 
     [Fact]
-    public void LlamaCppSection_Classic_EstimateHint_NamesNoInstallation()
+    public void LlamaCppSection_AllCards_EstimateHint_NamesNoInstallation()
     {
         using var ctx = NewContext();
         var estimate = new GgufMemoryEstimate { WeightsGiB = 4, KvGiB = 1, ComputeGiB = 0.5, CudaContextGiB = 0.5, BudgetGiB = 6 };
         var cut = ctx.Render<LlamaCppSection>(p => p.Add(x => x.Estimate, estimate));
 
-        Assert.NotNull(cut.Find("section[data-testid=llamacpp-section]"));
+        Assert.NotNull(cut.Find("[data-testid=llamacpp-estimate]"));
+        Assert.Empty(cut.FindAll("section.form-section"));
         Assert.DoesNotContain("spike", cut.Markup, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("RTX 5060", cut.Markup, StringComparison.Ordinal);
     }

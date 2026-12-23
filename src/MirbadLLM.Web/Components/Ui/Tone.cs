@@ -1,19 +1,5 @@
 namespace MirbadLLM.Web.Components.Ui;
 
-/// <summary>
-/// Which look a shared part draws. A page that is not rebuilt yet has no cascading value, so its parts keep the
-/// look of app.css (<see cref="Classic"/>). <c>CPage</c> and <c>CScope</c> cascade <see cref="C"/>, and inside them the
-/// same parts draw option C's markup with the <c>c-</c> classes of <c>wwwroot/c.css</c>. Phase 8 removes Classic.
-/// </summary>
-public enum UiKit
-{
-    /// <summary>The look of the console before the redesign (Bootstrap and app.css).</summary>
-    Classic,
-
-    /// <summary>Option C "Workbench".</summary>
-    C,
-}
-
 /// <summary>The four tones a state or an outcome is shown in (KIT rule 6); never colour alone, always with a word.</summary>
 public enum Tone
 {

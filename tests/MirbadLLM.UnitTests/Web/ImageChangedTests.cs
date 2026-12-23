@@ -84,7 +84,7 @@ public sealed class ImageChangedTests
         using var ctx = Context(master, audit);
         ImageChangedCallout.PollEvery = TimeSpan.FromMilliseconds(100);
 
-        var cut = ctx.Render<ImageChangedCallout>(p => p.AddCascadingValue(UiKit.C)
+        var cut = ctx.Render<ImageChangedCallout>(p => p
             .Add(x => x.Model, placed).Add(x => x.Change, new ImageChange(Pinned, Current)));
 
         // The start refusal's own words, and nothing sent on load.
@@ -135,7 +135,7 @@ public sealed class ImageChangedTests
         var audit = new ListAuditLog();
         using var ctx = Context(master, audit);
 
-        var cut = ctx.Render<ImageChangedCallout>(p => p.AddCascadingValue(UiKit.C)
+        var cut = ctx.Render<ImageChangedCallout>(p => p
             .Add(x => x.Model, model).Add(x => x.Change, new ImageChange(Pinned, Current)));
         cut.Find("[data-testid=image-changed-refresh]").Click();
         cut.Find("[data-testid=confirm-image-refresh]").Click();
@@ -152,7 +152,7 @@ public sealed class ImageChangedTests
     {
         using var ctx = new BunitContext();
         ctx.JSInterop.Mode = JSRuntimeMode.Loose;
-        var cut = ctx.Render<ImageChangedCallout>(p => p.AddCascadingValue(UiKit.C)
+        var cut = ctx.Render<ImageChangedCallout>(p => p
             .Add(x => x.Model, new ModelDefinition { Id = "m", ServedName = "m", ModelPath = "m" }));
 
         Assert.Empty(cut.FindAll("[data-testid=image-changed]"));

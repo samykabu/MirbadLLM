@@ -465,10 +465,10 @@ public sealed class InstallModelTests
         Assert.Null(await fleet.Master.Ownership.GetForModelAsync(Recipe.Model.Id, Ct));
     }
 
-    // ---- the requirements report on a page that is not rebuilt ----
+    // ---- the requirements report, on Install and in the move dialog ----
 
     [Fact]
-    public void TheReport_KeepsItsList_AndIsATableWhenOptionCIsAskedFor()
+    public void TheReport_IsOptionCsTable_OneRowPerRequirement_WithOrWithoutAScope()
     {
         var preview = new RecipePreview(Recipe.Id, "dgx",
         [
@@ -478,18 +478,13 @@ public sealed class InstallModelTests
         ]);
         using var ctx = new BunitContext();
 
-        var classic = ctx.Render<RecipeTargetReport>(p => p.Add(x => x.Preview, preview));
-        Assert.Equal("Requirements on dgx", classic.Find("[data-testid=recipe-target-report] > strong").TextContent);
-        Assert.Equal(["Platform · Compatible — Requires Linux arm64.", "Runtime · Missing — TensorFold", "Serving memory · Busy — 103 GiB budget."],
-            [.. classic.FindAll("li").Select(li => li.TextContent)]);
-        Assert.Empty(classic.FindAll("table"));
+        // Alone (a test, the move dialog's body) and inside a scope (Install's page) it is the same table.
+        var alone = ctx.Render<RecipeTargetReport>(p => p.Add(x => x.Preview, preview));
+        Assert.Equal("State on dgx", alone.FindAll("[data-testid=recipe-target-report] th")[1].TextContent);
+        Assert.Equal(["Platform", "Runtime", "Serving memory"], [.. alone.FindAll("tbody tr").Select(tr => tr.Children[0].TextContent)]);
+        Assert.Empty(alone.FindAll("li"));
 
-        // Inside a rebuilt page an old caller (the move dialog) still gets the list: the look is asked for, not inherited.
-        var inherited = ctx.Render<CScope>(p => p.AddChildContent<RecipeTargetReport>(r => r.Add(x => x.Preview, preview)));
-        Assert.Empty(inherited.FindAll("table"));
-        Assert.Equal(3, inherited.FindAll("[data-testid=recipe-target-report] li").Count);
-
-        var c = ctx.Render<CScope>(p => p.AddChildContent<RecipeTargetReport>(r => r.Add(x => x.Preview, preview).Add(x => x.Kit, UiKit.C)));
+        var c = ctx.Render<CScope>(p => p.AddChildContent<RecipeTargetReport>(r => r.Add(x => x.Preview, preview)));
         Assert.Equal(3, c.FindAll("table.c-tbl tbody tr").Count);
         Assert.Single(c.FindAll("tr.c-bad"));
         Assert.NotNull(c.Find("[data-testid='requirement-Platform'] .c-st--ready"));

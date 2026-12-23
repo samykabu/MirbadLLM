@@ -384,7 +384,7 @@ public sealed class TokensPageTests : IDisposable
         Assert.Equal(saved.Id, picked);
         Assert.DoesNotContain(Value, picker.Markup, StringComparison.Ordinal);
 
-        var inC = ctx.Render<CascadingValue<UiKit>>(p => p.Add(x => x.Value, UiKit.C)
+        var inC = ctx.Render<CScope>(p => p
             .AddChildContent<TokenPicker>(c => c.Add(x => x.Id, "restore-hf-token").Add(x => x.TestId, "restore-hf-token")));
         Assert.Contains("c-input", inC.Find("select").ClassList);
         Assert.Contains("c-hint", inC.Find("[data-testid=restore-hf-token-manage]").ClassList);

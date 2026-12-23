@@ -163,7 +163,6 @@ public sealed class CPartsTests
     {
         using var ctx = NewContext();
         var cut = ctx.Render<Kpis>(p => p
-            .AddCascadingValue(UiKit.C)
             .Add(x => x.Label, "Model state, whole fleet")
             .AddChildContent<StatTile>(t => t.Add(x => x.Label, "Ready").Add(x => x.Value, "3").Add(x => x.Unit, "of 6")
                 .Add(x => x.Tone, Tone.Ready).Add(x => x.Detail, "answering on /v1 now").Add(x => x.TestId, "ready")));
@@ -183,17 +182,17 @@ public sealed class CPartsTests
     public void StatTile_OptionC_Tones_Link_AndMissingValue()
     {
         using var ctx = NewContext();
-        var failed = ctx.Render<StatTile>(p => p.AddCascadingValue(UiKit.C).Add(x => x.Label, "Failed").Add(x => x.Value, "1").Add(x => x.Tone, Tone.Failed));
+        var failed = ctx.Render<StatTile>(p => p.Add(x => x.Label, "Failed").Add(x => x.Value, "1").Add(x => x.Tone, Tone.Failed));
         Assert.Equal("c-v c-bad", failed.Find(".c-v").ClassName);
         Assert.Empty(failed.FindAll(".c-d"));
 
-        var rate = ctx.Render<StatTile>(p => p.AddCascadingValue(UiKit.C).Add(x => x.Label, "Generation").Add(x => x.Value, "110").Add(x => x.Unit, "tok/s").Add(x => x.Accent, true).Add(x => x.Href, "models"));
+        var rate = ctx.Render<StatTile>(p => p.Add(x => x.Label, "Generation").Add(x => x.Value, "110").Add(x => x.Unit, "tok/s").Add(x => x.Accent, true).Add(x => x.Href, "models"));
         Assert.Equal("A", rate.Find(".c-kpi").TagName);
         Assert.Equal("models", rate.Find(".c-kpi").GetAttribute("href"));
         Assert.Equal("c-v c-amber", rate.Find(".c-v").ClassName);
 
         // A missing value is the dash, and the unit is not printed next to a dash.
-        var missing = ctx.Render<StatTile>(p => p.AddCascadingValue(UiKit.C).Add(x => x.Label, "Speed").Add(x => x.Value, null).Add(x => x.Unit, "tok/s").Add(x => x.TestId, "speed"));
+        var missing = ctx.Render<StatTile>(p => p.Add(x => x.Label, "Speed").Add(x => x.Value, null).Add(x => x.Unit, "tok/s").Add(x => x.TestId, "speed"));
         Assert.Equal(UiFormat.Missing, missing.Find("[data-testid=speed-value]").TextContent);
         Assert.Empty(missing.FindAll("small"));
     }
@@ -202,17 +201,17 @@ public sealed class CPartsTests
     public void StatTile_OptionC_DetailTitle_IsTheDetailsTooltip_AndANameKeepsItsOwnTitle()
     {
         using var ctx = NewContext();
-        var served = ctx.Render<StatTile>(p => p.AddCascadingValue(UiKit.C).Add(x => x.Label, "Served").Add(x => x.Value, "18")
+        var served = ctx.Render<StatTile>(p => p.Add(x => x.Label, "Served").Add(x => x.Value, "18")
             .Add(x => x.Detail, "since 3 Nov").Add(x => x.DetailTitle, "since 3 Nov 05:11").Add(x => x.TestId, "served"));
         var detail = served.Find("[data-testid=served-detail]");
         Assert.Equal("since 3 Nov", detail.TextContent);
         Assert.Equal("since 3 Nov 05:11", detail.GetAttribute("title"));
         Assert.Equal("c-d", detail.ClassName); // a short form, not a name: never cut
 
-        var plain = ctx.Render<StatTile>(p => p.AddCascadingValue(UiKit.C).Add(x => x.Label, "Tokens").Add(x => x.Value, "9").Add(x => x.Detail, "today"));
+        var plain = ctx.Render<StatTile>(p => p.Add(x => x.Label, "Tokens").Add(x => x.Value, "9").Add(x => x.Detail, "today"));
         Assert.False(plain.Find(".c-d").HasAttribute("title"));
 
-        var named = ctx.Render<StatTile>(p => p.AddCascadingValue(UiKit.C).Add(x => x.Label, "GPU use").Add(x => x.Value, "40")
+        var named = ctx.Render<StatTile>(p => p.Add(x => x.Label, "GPU use").Add(x => x.Value, "40")
             .Add(x => x.Detail, "busiest: node-a").Add(x => x.DetailIsName, true).Add(x => x.DetailTitle, "ignored"));
         Assert.Equal("busiest: node-a", named.Find(".c-d").GetAttribute("title"));
     }
@@ -255,7 +254,7 @@ public sealed class CPartsTests
     public void StateBadge_OptionC_IsAnIconPlusAWord_InOneOfFourTones(ModelState state, string tone, string word)
     {
         using var ctx = NewContext();
-        var cut = ctx.Render<StateBadge>(p => p.AddCascadingValue(UiKit.C).Add(x => x.State, state).Add(x => x.TestId, "s"));
+        var cut = ctx.Render<StateBadge>(p => p.Add(x => x.State, state).Add(x => x.TestId, "s"));
 
         var badge = cut.Find("[data-testid=s]");
         Assert.Equal($"c-st c-st--{tone}", badge.ClassName);
@@ -281,23 +280,23 @@ public sealed class CPartsTests
         using var ctx = NewContext();
         var now = new DateTimeOffset(2026, 12, 10, 14, 0, 0, TimeSpan.Zero);
 
-        var header = ctx.Render<StateBadge>(p => p.AddCascadingValue(UiKit.C).Add(x => x.State, ModelState.Ready).Add(x => x.Badge, true));
+        var header = ctx.Render<StateBadge>(p => p.Add(x => x.State, ModelState.Ready).Add(x => x.Badge, true));
         Assert.Equal("c-badge c-badge--ready", header.Find("span").ClassName);
 
-        var starting = ctx.Render<StateBadge>(p => p.AddCascadingValue(UiKit.C).Add(x => x.State, ModelState.Starting)
+        var starting = ctx.Render<StateBadge>(p => p.Add(x => x.State, ModelState.Starting)
             .Add(x => x.Since, now.AddSeconds(-102)).Add(x => x.Now, now).Add(x => x.TestId, "s"));
         Assert.Equal("Starting 1:42", starting.Find("[data-testid=s]").TextContent.Trim());
         Assert.Equal("1:42", starting.Find("[data-testid=s-elapsed]").TextContent);
 
-        var node = ctx.Render<StateBadge>(p => p.AddCascadingValue(UiKit.C).Add(x => x.Node, NodeState.PendingApproval));
+        var node = ctx.Render<StateBadge>(p => p.Add(x => x.Node, NodeState.PendingApproval));
         Assert.Equal("c-st c-st--idle", node.Find("span").ClassName);
         Assert.Equal("Pending approval", node.Find("span").TextContent.Trim());
         Assert.Equal("pending-approval", node.Find("span").GetAttribute("data-state"));
 
-        var degraded = ctx.Render<StateBadge>(p => p.AddCascadingValue(UiKit.C).Add(x => x.Node, NodeState.Degraded));
+        var degraded = ctx.Render<StateBadge>(p => p.Add(x => x.Node, NodeState.Degraded));
         Assert.Equal("c-st c-st--busy", degraded.Find("span").ClassName);
 
-        var job = ctx.Render<StateBadge>(p => p.AddCascadingValue(UiKit.C).Add(x => x.Text, "Needs recovery").Add(x => x.Tone, Tone.Failed).Add(x => x.Badge, true));
+        var job = ctx.Render<StateBadge>(p => p.Add(x => x.Text, "Needs recovery").Add(x => x.Tone, Tone.Failed).Add(x => x.Badge, true));
         Assert.Equal("c-badge c-badge--failed", job.Find("span").ClassName);
         Assert.Equal("Needs recovery", job.Find("span").TextContent.Trim());
         Assert.Equal("needs-recovery", job.Find("span").GetAttribute("data-state"));
@@ -328,7 +327,6 @@ public sealed class CPartsTests
 
     private static IRenderedComponent<ConfirmDialog> StopDialog(BunitContext ctx, Func<Task<Outcome?>>? action = null, Action<bool>? openChanged = null, bool destructive = true) =>
         ctx.Render<ConfirmDialog>(p => p
-            .AddCascadingValue(UiKit.C)
             .Add(x => x.Open, true)
             .Add(x => x.Title, "Stop  example-8b-instruct ?")
             .Add(x => x.ConfirmLabel, "Stop model")
@@ -435,7 +433,7 @@ public sealed class CPartsTests
     public void ConfirmDialog_AConfirmThatIsOff_SaysWhatTurnsItOn()
     {
         using var ctx = NewContext();
-        var cut = ctx.Render<ConfirmDialog>(p => p.AddCascadingValue(UiKit.C).Add(x => x.Open, true).Add(x => x.Title, "Delete example-4b-mlx?")
+        var cut = ctx.Render<ConfirmDialog>(p => p.Add(x => x.Open, true).Add(x => x.Title, "Delete example-4b-mlx?")
             .Add(x => x.ConfirmLabel, "Delete model").Add(x => x.Destructive, true).Add(x => x.ConfirmDisabled, true)
             .Add(x => x.ConfirmDisabledReason, "Type the model id to confirm"));
 
@@ -467,7 +465,7 @@ public sealed class CPartsTests
     public void ConfirmDialog_RefusalParameter_IsShownToo()
     {
         using var ctx = NewContext();
-        var cut = ctx.Render<ConfirmDialog>(p => p.AddCascadingValue(UiKit.C).Add(x => x.Open, true).Add(x => x.Title, "Sign out everyone?")
+        var cut = ctx.Render<ConfirmDialog>(p => p.Add(x => x.Open, true).Add(x => x.Title, "Sign out everyone?")
             .Add(x => x.ConfirmLabel, "Sign out").Add(x => x.CloseOnConfirm, false).Add(x => x.Refusal, "Wrong password."));
 
         Assert.Equal("Wrong password.", cut.Find("[data-testid=confirm-dialog-refusal] .c-ct").TextContent);
@@ -673,7 +671,7 @@ public sealed class CPartsTests
     private static IRenderedComponent<Region> RenderRegion(BunitContext ctx, RegionStatus status, bool withFragments = true) =>
         ctx.Render<Region>(p =>
         {
-            p.AddCascadingValue(UiKit.C).Add(x => x.Status, status).Add(x => x.LoadingLabel, "Reading models and their live state…").Add(x => x.TestId, "region")
+            p.Add(x => x.Status, status).Add(x => x.LoadingLabel, "Reading models and their live state…").Add(x => x.TestId, "region")
                 .AddChildContent("<table class=\"c-tbl\" data-testid=\"content\"></table>");
             if (withFragments)
             {
@@ -729,7 +727,7 @@ public sealed class CPartsTests
     public void EmptyState_OptionC_TeachesAndOffersTheNextStep()
     {
         using var ctx = NewContext();
-        var empty = ctx.Render<EmptyState>(p => p.AddCascadingValue(UiKit.C).Add(x => x.Title, "No models yet").Add(x => x.TestId, "e")
+        var empty = ctx.Render<EmptyState>(p => p.Add(x => x.Title, "No models yet").Add(x => x.TestId, "e")
             .Add(x => x.ChildContent, "A model is a checkpoint plus the settings to serve it on one node.")
             .Add(x => x.Actions, "<a class=\"c-btn c-btn--primary\" href=\"models/new\">Add model</a>"));
 
@@ -740,7 +738,7 @@ public sealed class CPartsTests
         Assert.Equal("No models yet", root.QuerySelector("h3")!.TextContent);
         Assert.Equal("models/new", root.QuerySelector(".c-btns a")!.GetAttribute("href"));
 
-        var noMatch = ctx.Render<EmptyState>(p => p.AddCascadingValue(UiKit.C).Add(x => x.Title, "No model matches").Add(x => x.NoMatch, true)
+        var noMatch = ctx.Render<EmptyState>(p => p.Add(x => x.Title, "No model matches").Add(x => x.NoMatch, true)
             .Add(x => x.Actions, "<button class=\"c-btn\">Clear the find box</button>"));
         Assert.Equal("no-match", noMatch.Find(".c-empty").GetAttribute("data-empty"));
         Assert.Contains("m20 20-3.5-3.5", noMatch.Find(".c-empty svg").InnerHtml, StringComparison.Ordinal); // the search icon
@@ -777,7 +775,7 @@ public sealed class CPartsTests
     public void PageHeader_OptionC_IsOneLine_Title_Stamp_Context_Actions()
     {
         using var ctx = NewContext();
-        var cut = ctx.Render<PageHeader>(p => p.AddCascadingValue(UiKit.C).Add(x => x.Title, "Models")
+        var cut = ctx.Render<PageHeader>(p => p.Add(x => x.Title, "Models")
             .Add(x => x.Stamp, "6 models · 3 nodes · figures 3 s old")
             .Add(x => x.Subtitle, "whole fleet")
             .Add(x => x.Actions, "<a class=\"c-btn c-btn--primary\" href=\"models/new\">Add model</a>"));
@@ -795,14 +793,14 @@ public sealed class CPartsTests
     {
         using var ctx = NewContext();
         int page = 1;
-        var one = ctx.Render<Pager>(p => p.AddCascadingValue(UiKit.C).Add(x => x.Total, 6).Add(x => x.QueryPrefix, "").Add(x => x.TestId, "pg")
+        var one = ctx.Render<Pager>(p => p.Add(x => x.Total, 6).Add(x => x.QueryPrefix, "").Add(x => x.TestId, "pg")
             .AddChildContent("<span>Groups are never split across pages.</span>"));
         Assert.Equal("1–6 of 6", one.Find("[data-testid=pg-range]").TextContent);
         Assert.Equal("Rows per page", one.Find("select.c-input").GetAttribute("aria-label"));
         Assert.Empty(one.FindAll("button"));
         Assert.Contains("Groups are never split", one.Find("nav.c-pager").TextContent, StringComparison.Ordinal);
 
-        var many = ctx.Render<Pager>(p => p.AddCascadingValue(UiKit.C).Add(x => x.Total, 60).Add(x => x.Page, page).Add(x => x.PageChanged, v => page = v)
+        var many = ctx.Render<Pager>(p => p.Add(x => x.Total, 60).Add(x => x.Page, page).Add(x => x.PageChanged, v => page = v)
             .Add(x => x.QueryPrefix, "").Add(x => x.TestId, "pg"));
         Assert.Equal("1–25 of 60", many.Find("[data-testid=pg-range]").TextContent);
         Assert.Empty(many.FindAll("[data-testid=pg-prev]")); // the first page has no Previous, so nothing is disabled
@@ -836,7 +834,7 @@ public sealed class CPartsTests
             new("services", "Services", Count: 11, CountNoun: "services"),
             new("gpus", "GPUs", Disabled: true, DisabledReason: "unified memory: no separate GPUs"),
         ];
-        var cut = ctx.Render<Tabs>(p => p.AddCascadingValue(UiKit.C).Add(x => x.Items, items).Add(x => x.SelectedId, selected)
+        var cut = ctx.Render<Tabs>(p => p.Add(x => x.Items, items).Add(x => x.SelectedId, selected)
             .Add(x => x.SelectedIdChanged, v => selected = v).Add(x => x.AriaLabel, "Node pages").Add(x => x.TestId, "t")
             .Add(x => x.ChildContent, id => $"<p data-testid=\"pane\">{id}</p>"));
 
@@ -860,7 +858,7 @@ public sealed class CPartsTests
         tabs[1].Click();
         Assert.Equal("services", selected);
 
-        var seg = ctx.Render<Tabs>(p => p.AddCascadingValue(UiKit.C).Add(x => x.Items, items).Add(x => x.SelectedId, "overview")
+        var seg = ctx.Render<Tabs>(p => p.Add(x => x.Items, items).Add(x => x.SelectedId, "overview")
             .Add(x => x.AriaLabel, "View").Add(x => x.Variant, TabsVariant.Segmented));
         Assert.Equal("c-seg", seg.Find("[role=tablist]").ClassName);
     }
@@ -869,7 +867,7 @@ public sealed class CPartsTests
     public void RowMenu_OptionC_IsAMenuButtonWithANameAndAPopover()
     {
         using var ctx = NewContext();
-        var cut = ctx.Render<RowMenu>(p => p.AddCascadingValue(UiKit.C).Add(x => x.Id, "kit example-8b").Add(x => x.Label, "More actions for example-8b-instruct")
+        var cut = ctx.Render<RowMenu>(p => p.Add(x => x.Id, "kit example-8b").Add(x => x.Label, "More actions for example-8b-instruct")
             .Add(x => x.TestId, "more").AddChildContent("<a role=\"menuitem\" tabindex=\"-1\" href=\"models/example-8b/logs\">Logs</a>"));
 
         var button = cut.Find("[data-testid=more]");
@@ -890,7 +888,7 @@ public sealed class CPartsTests
     {
         using var ctx = NewContext();
         int closed = 0;
-        var cut = ctx.Render<Drawer>(p => p.AddCascadingValue(UiKit.C).Add(x => x.Open, true).Add(x => x.TitleId, "act-title").Add(x => x.Width, "400px")
+        var cut = ctx.Render<Drawer>(p => p.Add(x => x.Open, true).Add(x => x.TitleId, "act-title").Add(x => x.Width, "400px")
             .Add(x => x.Header, "<h2 id=\"act-title\">Activity</h2>").Add(x => x.Footer, "<a class=\"c-btn\" href=\"jobs\">All jobs</a>")
             .Add(x => x.OnClose, () => closed++).Add(x => x.TestId, "d").AddChildContent("<p>Needs you</p>"));
 

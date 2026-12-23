@@ -170,7 +170,7 @@ else
         <UnplaceModelDialog @ref="_unplace" Model="_original" Running="IsRunning" OnUnplaced="AfterMoveChangedAsync" />
     }
 
-    <ConfirmDialog @bind-Open="_deleteOpen" Title="@($"Delete {_model.ServedName}?")" ConfirmLabel="Delete model" Destructive="true" DangerFill="true"
+    <ConfirmDialog @bind-Open="_deleteOpen" Title="@($"Delete {_model.ServedName}?")" ConfirmLabel="Delete model" Destructive="true"
                    OnConfirm="DeleteAsync" TestId="delete-dialog" ConfirmTestId="confirm-delete">
         <p>
             This removes @_model.ServedName from MirbadLLM and queues the cleanup of its checkpoint folders, including <code>/models/@_model.ModelPath</code>, and of its container image.
@@ -178,7 +178,7 @@ else
         </p>
     </ConfirmDialog>
 
-    <ConfirmDialog @bind-Open="_leaveOpen" TestId="settings-leave" ConfirmTestId="settings-leave-confirm" Destructive="true" DangerFill="true"
+    <ConfirmDialog @bind-Open="_leaveOpen" TestId="settings-leave" ConfirmTestId="settings-leave-confirm" Destructive="true"
                    Title="@($"Leave {_model.ServedName} with {Count(_changes.Count, "unsaved change")}?")"
                    CancelLabel="Stay and keep editing" ConfirmLabel="Discard and leave" Action="LeaveSettingsAsync" OnCancel="() => _guard?.Stay()">
         <p>Not saved: @Names([.. _changes.Select(c => c.Change.Label).Distinct()]). Leaving drops these changes; the model keeps its saved settings.</p>

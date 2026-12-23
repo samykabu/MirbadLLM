@@ -7,259 +7,127 @@
      weights × 1.10 + one CUDA context); the vision projectors (mmproj) are listed separately;
    - a folder on the node (Folder set): its model GGUF (picked from the agent's list when it holds several), its header
      summary (through IAgentClient.InspectGgufAsync, the gguf.inspect route) and the estimate's fit on each GPU. *@
-@if (Kit == UiKit.C)
-{
-    @* Option C: the variants as a c-tbl with a radio per row and the fit per GPU, the projectors as radios, the folder's
-       GGUF file field with Read header and the header summary as key/value pairs. The same testids and callbacks. *@
-    <div class="c-stack" data-testid="gguf-picker">
-        @if (Variants is { } cvariants)
-        {
-            <div class="c-tbl-wrap">
-                <table class="c-tbl" data-testid="gguf-variants">
-                    <caption class="c-sr">GGUF variants of the repo, with their fit on each GPU</caption>
-                    <thead>
-                        <tr>
-                            <th scope="col"><span class="c-sr">Choose</span></th>
-                            <th scope="col">Variant</th>
-                            <th scope="col" class="c-r">Size</th>
-                            <th scope="col" class="c-r">Parts</th>
-                            <th scope="col">Fit</th>
+@* Option C: the variants as a c-tbl with a radio per row and the fit per GPU, the projectors as radios, the folder's
+   GGUF file field with Read header and the header summary as key/value pairs. The same testids and callbacks. *@
+<div class="c-stack" data-testid="gguf-picker">
+    @if (Variants is { } cvariants)
+    {
+        <div class="c-tbl-wrap">
+            <table class="c-tbl" data-testid="gguf-variants">
+                <caption class="c-sr">GGUF variants of the repo, with their fit on each GPU</caption>
+                <thead>
+                    <tr>
+                        <th scope="col"><span class="c-sr">Choose</span></th>
+                        <th scope="col">Variant</th>
+                        <th scope="col" class="c-r">Size</th>
+                        <th scope="col" class="c-r">Parts</th>
+                        <th scope="col">Fit</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var variant in cvariants)
+                    {
+                        string id = "gguf-variant-" + Slug(variant.Name);
+                        bool on = string.Equals(variant.Name, SelectedVariant, StringComparison.Ordinal);
+                        double need = LlamaCppEditing.MinimumNeedGiB(variant.TotalBytes, CpuOnly);
+                        <tr data-testid="@id" aria-selected="@(on ? "true" : null)">
+                            <td>
+                                <input type="radio" name="gguf-variant" id="@id-radio" data-testid="@($"{id}-radio")"
+                                       checked="@on" aria-describedby="@id-fit" @onchange="() => SelectedVariantChanged.InvokeAsync(variant.Name)" />
+                            </td>
+                            <td><label for="@id-radio" class="c-mono">@variant.Name</label></td>
+                            <td class="c-r c-num">@UiFormat.Bytes(variant.TotalBytes)</td>
+                            <td class="c-r c-num">@variant.FileCount.ToString(CultureInfo.InvariantCulture)</td>
+                            <td id="@id-fit" data-testid="@($"{id}-fit")">@FitLinesC(need, atLeast: true)</td>
                         </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var variant in cvariants)
-                        {
-                            string id = "gguf-variant-" + Slug(variant.Name);
-                            bool on = string.Equals(variant.Name, SelectedVariant, StringComparison.Ordinal);
-                            double need = LlamaCppEditing.MinimumNeedGiB(variant.TotalBytes, CpuOnly);
-                            <tr data-testid="@id" aria-selected="@(on ? "true" : null)">
-                                <td>
-                                    <input type="radio" name="gguf-variant" id="@id-radio" data-testid="@($"{id}-radio")"
-                                           checked="@on" aria-describedby="@id-fit" @onchange="() => SelectedVariantChanged.InvokeAsync(variant.Name)" />
-                                </td>
-                                <td><label for="@id-radio" class="c-mono">@variant.Name</label></td>
-                                <td class="c-r c-num">@UiFormat.Bytes(variant.TotalBytes)</td>
-                                <td class="c-r c-num">@variant.FileCount.ToString(CultureInfo.InvariantCulture)</td>
-                                <td id="@id-fit" data-testid="@($"{id}-fit")">@FitLinesC(need, atLeast: true)</td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
-            <span class="c-hint" data-testid="gguf-variants-hint">
-                @if (CpuOnly)
-                {
-                    <span>Before the download only the size is known, so each fit counts the weights alone (× 1.10), all in host RAM: this node has no GPU.</span>
-                }
-                else
-                {
-                    <span>Before the download only the size is known, so each fit counts the weights alone (× 1.10, plus
-                    <span class="c-num">@UiFormat.GiB(MirbadLLM.Orchestration.Multinode.LlamaCppMemoryEstimate.CudaContextGiBPerGpu)</span> CUDA context).</span>
-                }
-                The KV cache and compute buffers are added once the download has read the file's header.
-            </span>
-
-            @if (Projectors.Count > 0)
+                    }
+                </tbody>
+            </table>
+        </div>
+        <span class="c-hint" data-testid="gguf-variants-hint">
+            @if (CpuOnly)
             {
-                <fieldset class="c-field" data-testid="gguf-projectors">
-                    <legend class="c-lbl">Vision projector <small>mmproj</small></legend>
+                <span>Before the download only the size is known, so each fit counts the weights alone (× 1.10), all in host RAM: this node has no GPU.</span>
+            }
+            else
+            {
+                <span>Before the download only the size is known, so each fit counts the weights alone (× 1.10, plus
+                <span class="c-num">@UiFormat.GiB(MirbadLLM.Orchestration.Multinode.LlamaCppMemoryEstimate.CudaContextGiBPerGpu)</span> CUDA context).</span>
+            }
+            The KV cache and compute buffers are added once the download has read the file's header.
+        </span>
+
+        @if (Projectors.Count > 0)
+        {
+            <fieldset class="c-field" data-testid="gguf-projectors">
+                <legend class="c-lbl">Vision projector <small>mmproj</small></legend>
+                <label class="c-check">
+                    <input type="radio" name="gguf-projector" data-testid="gguf-projector-none"
+                           checked="@string.IsNullOrEmpty(SelectedProjector)" @onchange="() => SelectedProjectorChanged.InvokeAsync(string.Empty)" />
+                    <span>None (text or embedding model)</span>
+                </label>
+                @foreach (var projector in Projectors)
+                {
                     <label class="c-check">
-                        <input type="radio" name="gguf-projector" data-testid="gguf-projector-none"
-                               checked="@string.IsNullOrEmpty(SelectedProjector)" @onchange="() => SelectedProjectorChanged.InvokeAsync(string.Empty)" />
-                        <span>None (text or embedding model)</span>
+                        <input type="radio" name="gguf-projector" data-testid="@($"gguf-projector-{Slug(projector.Name)}")"
+                               checked="@string.Equals(projector.Name, SelectedProjector, StringComparison.Ordinal)"
+                               @onchange="() => SelectedProjectorChanged.InvokeAsync(projector.Name)" />
+                        <span><span class="c-mono">@projector.Name</span> · <span class="c-num">@UiFormat.Bytes(projector.Bytes)</span></span>
                     </label>
-                    @foreach (var projector in Projectors)
-                    {
-                        <label class="c-check">
-                            <input type="radio" name="gguf-projector" data-testid="@($"gguf-projector-{Slug(projector.Name)}")"
-                                   checked="@string.Equals(projector.Name, SelectedProjector, StringComparison.Ordinal)"
-                                   @onchange="() => SelectedProjectorChanged.InvokeAsync(projector.Name)" />
-                            <span><span class="c-mono">@projector.Name</span> · <span class="c-num">@UiFormat.Bytes(projector.Bytes)</span></span>
-                        </label>
-                    }
-                </fieldset>
-            }
-        }
-        else if (Folder is not null)
-        {
-            <div class="c-field">
-                <FieldHelp Label="GGUF file" For="field-gguf-file" Help="@LlamaCppFieldHelp.GgufFile" />
-                <div class="c-row">
-                    @if (Candidates.Count > 0)
-                    {
-                        <select class="c-input c-mono" id="field-gguf-file" data-testid="field-gguf-file" value="@File"
-                                @onchange="e => OnFileChosenAsync(e.Value as string)">
-                            <option value="">Choose a GGUF</option>
-                            @foreach (string candidate in Candidates)
-                            {
-                                <option value="@candidate">@candidate</option>
-                            }
-                        </select>
-                    }
-                    else
-                    {
-                        <input class="c-input c-mono" id="field-gguf-file" data-testid="field-gguf-file" value="@File" placeholder="The folder's only GGUF"
-                               autocomplete="off" spellcheck="false" @onchange="e => FileChanged.InvokeAsync(e.Value as string ?? string.Empty)" />
-                    }
-                    <ActionButton Small="true" OnClick="OnRead" TestId="gguf-read-button">Read header</ActionButton>
-                </div>
-                <span class="c-hint">In the model folder. Read header fills layers, context and pooling.</span>
-            </div>
-
-            <div aria-live="polite">
-                @if (Error is not null)
-                {
-                    <Callout Tone="Tone.Failed" Title="The header could not be read" TestId="gguf-error">@Error</Callout>
                 }
-                @if (Summary is { } cs)
-                {
-                    @* One line of the header, as the design writes it; every value keeps its testid. *@
-                    <p class="c-hint" data-testid="gguf-summary">
-                        Header of <span class="c-mono" data-testid="gguf-summary-file">@cs.File@(cs.SplitCount > 1 ? $" (+{cs.SplitCount - 1} parts)" : "")</span>:
-                        <span data-testid="gguf-summary-arch">@cs.Architecture</span> · @(cs.FileType ?? UiFormat.Missing) · <span class="c-num">@UiFormat.Bytes(cs.FileBytes)</span>
-                        · <span class="c-num" data-testid="gguf-summary-layers">@cs.BlockCount.ToString(CultureInfo.InvariantCulture)</span> layers
-                        · trained on <span class="c-num" data-testid="gguf-summary-context">@(cs.ContextLength is { } ctx ? ctx.ToString("N0", CultureInfo.InvariantCulture) + " tokens" : UiFormat.Missing)</span>
-                        · pooling <span data-testid="gguf-summary-pooling">@(cs.PoolingType ?? "none (chat model)")</span>
-                        · @(cs.CausalAttention == false ? "non-causal" : "causal") attention · chat template @(cs.HasChatTemplate ? "in the file" : "not in the file").
-                    </p>
-                    @if (Estimate is { } cestimate)
-                    {
-                        <div data-testid="gguf-fit">@FitLinesC(cestimate.BudgetGiB, atLeast: false)</div>
-                    }
-                }
-            </div>
+            </fieldset>
         }
-    </div>
-}
-else
-{
-    <div class="gguf-picker" data-testid="gguf-picker">
-        @if (Variants is { } variants)
-        {
-            <div class="gguf-table-wrap">
-                <table class="data-table data-table--stack gguf-variants" data-testid="gguf-variants">
-                    <caption class="visually-hidden">GGUF variants of the repo, with their fit on each GPU</caption>
-                    <thead>
-                        <tr>
-                            <th scope="col" class="col-check"><span class="visually-hidden">Choose</span></th>
-                            <th scope="col">Variant</th>
-                            <th scope="col">Size</th>
-                            <th scope="col">Parts</th>
-                            <th scope="col">Fit</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var variant in variants)
+    }
+    else if (Folder is not null)
+    {
+        <div class="c-field">
+            <FieldHelp Label="GGUF file" For="field-gguf-file" Help="@LlamaCppFieldHelp.GgufFile" />
+            <div class="c-row">
+                @if (Candidates.Count > 0)
+                {
+                    <select class="c-input c-mono" id="field-gguf-file" data-testid="field-gguf-file" value="@File"
+                            @onchange="e => OnFileChosenAsync(e.Value as string)">
+                        <option value="">Choose a GGUF</option>
+                        @foreach (string candidate in Candidates)
                         {
-                            string id = "gguf-variant-" + Slug(variant.Name);
-                            bool on = string.Equals(variant.Name, SelectedVariant, StringComparison.Ordinal);
-                            double need = LlamaCppEditing.MinimumNeedGiB(variant.TotalBytes, CpuOnly);
-                            <tr data-testid="@id" class="@(on ? "gguf-row--on" : null)">
-                                <td class="col-check">
-                                    <input type="radio" class="form-check-input" name="gguf-variant" id="@id-radio" data-testid="@($"{id}-radio")"
-                                           checked="@on" aria-describedby="@id-fit" @onchange="() => SelectedVariantChanged.InvokeAsync(variant.Name)" />
-                                </td>
-                                <td class="col-primary"><label for="@id-radio" class="num">@variant.Name</label></td>
-                                <td data-label="Size" class="num">@UiFormat.Bytes(variant.TotalBytes)</td>
-                                <td data-label="Parts" class="num">@variant.FileCount.ToString(CultureInfo.InvariantCulture)</td>
-                                <td data-label="Fit" id="@id-fit" data-testid="@($"{id}-fit")">
-                                    @FitLines(need, atLeast: true)
-                                </td>
-                            </tr>
+                            <option value="@candidate">@candidate</option>
                         }
-                    </tbody>
-                </table>
-            </div>
-            <div class="field-hint" data-testid="gguf-variants-hint">
-                @if (CpuOnly)
-                {
-                    <span>Before the download only the size is known, so each fit counts the weights alone (× 1.10), all of them in host RAM: this node has no GPU.</span>
+                    </select>
                 }
                 else
                 {
-                    <span>Before the download only the size is known, so each fit counts the weights alone (× 1.10, plus
-                    <span class="num">@UiFormat.GiB(MirbadLLM.Orchestration.Multinode.LlamaCppMemoryEstimate.CudaContextGiBPerGpu)</span> CUDA context).</span>
+                    <input class="c-input c-mono" id="field-gguf-file" data-testid="field-gguf-file" value="@File" placeholder="The folder's only GGUF"
+                           autocomplete="off" spellcheck="false" @onchange="e => FileChanged.InvokeAsync(e.Value as string ?? string.Empty)" />
                 }
-                The KV cache and compute buffers are added once the download has read the file's header.
+                <ActionButton Small="true" OnClick="OnRead" TestId="gguf-read-button">Read header</ActionButton>
             </div>
+            <span class="c-hint">In the model folder. Read header fills layers, context and pooling.</span>
+        </div>
 
-            @if (Projectors.Count > 0)
+        <div aria-live="polite">
+            @if (Error is not null)
             {
-                <fieldset class="gguf-projectors" data-testid="gguf-projectors">
-                    <legend class="field-label">Vision projector (mmproj)</legend>
-                    <label class="form-check">
-                        <input type="radio" class="form-check-input" name="gguf-projector" data-testid="gguf-projector-none"
-                               checked="@string.IsNullOrEmpty(SelectedProjector)" @onchange="() => SelectedProjectorChanged.InvokeAsync(string.Empty)" />
-                        <span class="form-check-label">None (text or embedding model)</span>
-                    </label>
-                    @foreach (var projector in Projectors)
-                    {
-                        <label class="form-check">
-                            <input type="radio" class="form-check-input" name="gguf-projector" data-testid="@($"gguf-projector-{Slug(projector.Name)}")"
-                                   checked="@string.Equals(projector.Name, SelectedProjector, StringComparison.Ordinal)"
-                                   @onchange="() => SelectedProjectorChanged.InvokeAsync(projector.Name)" />
-                            <span class="form-check-label"><span class="num">@projector.Name</span> · <span class="num">@UiFormat.Bytes(projector.Bytes)</span></span>
-                        </label>
-                    }
-                </fieldset>
+                <Callout Tone="Tone.Failed" Title="The header could not be read" TestId="gguf-error">@Error</Callout>
             }
-        }
-        else if (Folder is not null)
-        {
-            <div class="field">
-                <FieldHelp Label="GGUF file" For="field-gguf-file" Help="@LlamaCppFieldHelp.GgufFile" />
-                <div class="gguf-file-row">
-                    @if (Candidates.Count > 0)
-                    {
-                        <select class="form-select num" id="field-gguf-file" data-testid="field-gguf-file" value="@File"
-                                @onchange="e => OnFileChosenAsync(e.Value as string)">
-                            <option value="">Choose a GGUF</option>
-                            @foreach (string candidate in Candidates)
-                            {
-                                <option value="@candidate">@candidate</option>
-                            }
-                        </select>
-                    }
-                    else
-                    {
-                        <input class="form-control num" id="field-gguf-file" data-testid="field-gguf-file" value="@File" placeholder="The folder's only GGUF"
-                               autocomplete="off" spellcheck="false" @onchange="e => FileChanged.InvokeAsync(e.Value as string ?? string.Empty)" />
-                    }
-                    <button type="button" class="btn btn-sm btn-outline-secondary" data-testid="gguf-read-button" @onclick="OnRead">Read header</button>
-                </div>
-            </div>
-
-            <div class="field field--wide" aria-live="polite">
-                @if (Error is not null)
+            @if (Summary is { } cs)
+            {
+                @* One line of the header, as the design writes it; every value keeps its testid. *@
+                <p class="c-hint" data-testid="gguf-summary">
+                    Header of <span class="c-mono" data-testid="gguf-summary-file">@cs.File@(cs.SplitCount > 1 ? $" (+{cs.SplitCount - 1} parts)" : "")</span>:
+                    <span data-testid="gguf-summary-arch">@cs.Architecture</span> · @(cs.FileType ?? UiFormat.Missing) · <span class="c-num">@UiFormat.Bytes(cs.FileBytes)</span>
+                    · <span class="c-num" data-testid="gguf-summary-layers">@cs.BlockCount.ToString(CultureInfo.InvariantCulture)</span> layers
+                    · trained on <span class="c-num" data-testid="gguf-summary-context">@(cs.ContextLength is { } ctx ? ctx.ToString("N0", CultureInfo.InvariantCulture) + " tokens" : UiFormat.Missing)</span>
+                    · pooling <span data-testid="gguf-summary-pooling">@(cs.PoolingType ?? "none (chat model)")</span>
+                    · @(cs.CausalAttention == false ? "non-causal" : "causal") attention · chat template @(cs.HasChatTemplate ? "in the file" : "not in the file").
+                </p>
+                @if (Estimate is { } cestimate)
                 {
-                    <div class="callout callout--failed" role="alert" data-testid="gguf-error">
-                        <Icon Name="state-failed" /><div class="callout-body">@Error</div>
-                    </div>
+                    <div data-testid="gguf-fit">@FitLinesC(cestimate.BudgetGiB, atLeast: false)</div>
                 }
-                @if (Summary is { } s)
-                {
-                    <dl class="kv gguf-summary" data-testid="gguf-summary">
-                        <dt>File</dt><dd class="num" data-testid="gguf-summary-file">@s.File@(s.SplitCount > 1 ? $" (+{s.SplitCount - 1} parts)" : "")</dd>
-                        <dt>Architecture</dt><dd data-testid="gguf-summary-arch">@s.Architecture</dd>
-                        <dt>Type</dt><dd>@(s.FileType ?? UiFormat.Missing)</dd>
-                        <dt>Size</dt><dd>@UiFormat.Bytes(s.FileBytes)</dd>
-                        <dt>Layers</dt><dd data-testid="gguf-summary-layers">@s.BlockCount.ToString(CultureInfo.InvariantCulture)</dd>
-                        <dt>Trained context</dt><dd data-testid="gguf-summary-context">@(s.ContextLength is { } ctx ? ctx.ToString("N0", CultureInfo.InvariantCulture) + " tokens" : UiFormat.Missing)</dd>
-                        <dt>Pooling</dt><dd data-testid="gguf-summary-pooling">@(s.PoolingType ?? "none (chat model)")</dd>
-                        <dt>Attention</dt><dd>@(s.CausalAttention == false ? "non-causal" : "causal")</dd>
-                        <dt>Chat template</dt><dd>@(s.HasChatTemplate ? "in the file" : "none in the file")</dd>
-                    </dl>
-                    @if (Estimate is { } estimate)
-                    {
-                        <div class="gguf-fit" data-testid="gguf-fit">
-                            @FitLines(estimate.BudgetGiB, atLeast: false)
-                        </div>
-                    }
-                }
-            </div>
-        }
-    </div>
-}
+            }
+        </div>
+    }
+</div>
 
 @code {
     /// <summary>The repo's GGUF variants (download shape); null for the folder shape.</summary>
@@ -328,8 +196,6 @@ else
     [Parameter]
     public GgufMemoryEstimate? Estimate { get; set; }
 
-    [CascadingParameter]
-    public UiKit Kit { get; set; }
 
     /// <summary>Option C fit lines: one per GPU, the verdict in words and tone.</summary>
     private RenderFragment FitLinesC(double need, bool atLeast) =>
@@ -358,28 +224,6 @@ else
             await OnRead.InvokeAsync();
         }
     }
-
-    /// <summary>
-    /// One line per GPU: "GPU 0: the GGUF estimate needs 8.9 GiB, 10.9 GiB free after the 2.5 GiB reserve", with its
-    /// verdict. The need is named (<see cref="LlamaCppEditing.NeedText"/>, MN-239 item 2) because the placement's verdict
-    /// on the same page measures the model's memory budget instead.
-    /// </summary>
-    private RenderFragment FitLines(double need, bool atLeast) =>
-        @<ul class="plain-list gguf-fit-list">
-            @if (Rooms.Count == 0)
-            {
-                <li class="muted">@LlamaCppEditing.NeedText(need, atLeast); choose the node to see its GPUs.</li>
-            }
-            @foreach (var room in Rooms)
-            {
-                bool? fits = LlamaCppEditing.Fits(need, room);
-                <li class="budget-check @(fits == false ? "budget-check--over" : fits == true ? "budget-check--ok" : null)"
-                    data-fits="@(fits switch { true => "true", false => "false", _ => "unknown" })">
-                    <Icon Name="@(fits == true ? "check" : "warning")" />
-                    <span>@(RoomsBeside ? $"{room.Label.Split(" · ")[0]}: {LlamaCppEditing.NeedText(need, atLeast)}" : LlamaCppEditing.FitText(need, room, atLeast))@(fits switch { true => " · fits", false => " · does not fit", _ => "" })</span>
-                </li>
-            }
-        </ul>;
 
     private static string Slug(string value) =>
         new([.. value.ToLowerInvariant().Select(c => char.IsLetterOrDigit(c) ? c : '-')]);

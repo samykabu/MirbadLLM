@@ -5,208 +5,85 @@
    that would break the equal-capacity rule for tensor parallel is disabled and says why; a selected GPU that is no
    longer on the node is listed so it can be unticked. A llama.cpp model (AllowUnequal, MN-226) may tick GPUs of any size:
    llama.cpp splits the layers by the per-GPU budgets typed here (design-p3p4 §A.1.5), and the tensor split is shown. *@
-@if (Kit == UiKit.C)
-{
-    @* Option C: one row per GPU, the tick and its free memory on the left; on a llama.cpp model with two or more ticked,
-       the GPU's own budget is an input at the end of its row (changes.md new 10). Same ids, testids and rules as before. *@
-    <div class="c-me-gpus" role="group" aria-label="@($"GPUs on {Node}")" aria-describedby="@HintId" data-testid="@TestId">
-        @if (Gpus.Count == 0 && Missing.Count == 0)
-        {
-            <span class="c-hint" data-testid="@($"{TestId}-none")">@Node reports no GPUs yet; a model needs at least one GPU there.</span>
-        }
-        @foreach (var gpu in Gpus)
-        {
-            bool on = Selected.Contains(gpu.Uuid, StringComparer.Ordinal);
-            bool allowed = on || AllowUnequal || PlacementEditing.Compatible(gpu, SelectedCapabilities);
-            var fit = Candidates?.Gpus.FirstOrDefault(g => string.Equals(g.Uuid, gpu.Uuid, StringComparison.Ordinal));
-            string id = $"{TestId}-{gpu.Index.ToString(CultureInfo.InvariantCulture)}";
-            <div class="c-me-gpu" data-testid="@($"{TestId}-option-{gpu.Uuid}")">
-                <label class="c-check">
-                    <input type="checkbox" id="@id" checked="@on" disabled="@(Disabled || !allowed)"
-                           aria-describedby="@(allowed ? $"{id}-meta" : $"{id}-meta {id}-note")"
-                           data-testid="@($"{TestId}-check-{gpu.Uuid}")" @onchange="e => ToggleAsync(gpu.Uuid, e.Value is true)" />
-                    <span>
-                        @PlacementEditing.GpuLabel(gpu)
-                        <span class="c-hint c-me-meta" id="@($"{id}-meta")">
-                            @if (fit?.FreeGiB is { } free)
-                            {
-                                <span class="c-num">@UiFormat.GiB(free)</span><span> free after the </span><span class="c-num">@UiFormat.GiB(fit.ReserveGiB)</span><span> reserve · </span>
-                            }
-                            else
-                            {
-                                <span>Free memory </span><span class="c-num">@UiFormat.Missing</span><span> (no fresh reading) · </span>
-                            }
-                            <span class="c-mono c-nowrap" title="@gpu.Uuid">@ShortUuid(gpu.Uuid)</span>
-                        </span>
-                        @if (!allowed)
+@* Option C: one row per GPU, the tick and its free memory on the left; on a llama.cpp model with two or more ticked,
+   the GPU's own budget is an input at the end of its row (changes.md new 10). Same ids, testids and rules as before. *@
+<div class="c-me-gpus" role="group" aria-label="@($"GPUs on {Node}")" aria-describedby="@HintId" data-testid="@TestId">
+    @if (Gpus.Count == 0 && Missing.Count == 0)
+    {
+        <span class="c-hint" data-testid="@($"{TestId}-none")">@Node reports no GPUs yet; a model needs at least one GPU there.</span>
+    }
+    @foreach (var gpu in Gpus)
+    {
+        bool on = Selected.Contains(gpu.Uuid, StringComparer.Ordinal);
+        bool allowed = on || AllowUnequal || PlacementEditing.Compatible(gpu, SelectedCapabilities);
+        var fit = Candidates?.Gpus.FirstOrDefault(g => string.Equals(g.Uuid, gpu.Uuid, StringComparison.Ordinal));
+        string id = $"{TestId}-{gpu.Index.ToString(CultureInfo.InvariantCulture)}";
+        <div class="c-me-gpu" data-testid="@($"{TestId}-option-{gpu.Uuid}")">
+            <label class="c-check">
+                <input type="checkbox" id="@id" checked="@on" disabled="@(Disabled || !allowed)"
+                       aria-describedby="@(allowed ? $"{id}-meta" : $"{id}-meta {id}-note")"
+                       data-testid="@($"{TestId}-check-{gpu.Uuid}")" @onchange="e => ToggleAsync(gpu.Uuid, e.Value is true)" />
+                <span>
+                    @PlacementEditing.GpuLabel(gpu)
+                    <span class="c-hint c-me-meta" id="@($"{id}-meta")">
+                        @if (fit?.FreeGiB is { } free)
                         {
-                            <span class="c-why-off c-me-meta" id="@($"{id}-note")">Off: tensor parallel needs GPUs of the same model and memory as the ones ticked.</span>
+                            <span class="c-num">@UiFormat.GiB(free)</span><span> free after the </span><span class="c-num">@UiFormat.GiB(fit.ReserveGiB)</span><span> reserve · </span>
                         }
+                        else
+                        {
+                            <span>Free memory </span><span class="c-num">@UiFormat.Missing</span><span> (no fresh reading) · </span>
+                        }
+                        <span class="c-mono c-nowrap" title="@gpu.Uuid">@ShortUuid(gpu.Uuid)</span>
                     </span>
-                </label>
-                @if (ShowBudgets && on)
-                {
-                    @BudgetInput(Selected.ToList().IndexOf(gpu.Uuid), $"GPU {gpu.Index.ToString(CultureInfo.InvariantCulture)}")
-                }
-            </div>
-        }
-        @foreach (string uuid in Missing)
-        {
-            <div class="c-me-gpu" data-testid="@($"{TestId}-missing-{uuid}")">
-                <label class="c-check">
-                    <input type="checkbox" id="@($"{TestId}-missing-{uuid}-check")" checked disabled="@Disabled"
-                           data-testid="@($"{TestId}-check-{uuid}")" @onchange="e => ToggleAsync(uuid, e.Value is true)" />
-                    <span>
-                        <span class="c-warn-t"><Icon Name="warning" /> GPU <span class="c-num">@UiFormat.Missing</span> · no longer on @Node</span>
-                        <span class="c-hint c-me-meta"><span class="c-mono">@uuid</span> was removed or replaced. Untick it and pick another GPU.</span>
-                    </span>
-                </label>
-                @if (ShowBudgets)
-                {
-                    @BudgetInput(Selected.ToList().IndexOf(uuid), uuid)
-                }
-            </div>
-        }
-        @if (ShowBudgets)
-        {
-            <span class="c-hint" id="@($"{TestId}-budgets-hint")" data-testid="@($"{TestId}-budgets")">
-                @if (BudgetProblem is { } problem)
-                {
-                    <span class="c-err" role="alert" data-testid="@($"{TestId}-budgets-error")"><Icon Name="state-failed" />@problem</span>
-                }
-                else if (BudgetsTyped)
-                {
-                    <span>Split over <span class="c-num">@Selected.Count</span> GPUs (<code>--split-mode layer@(TensorSplit is null ? "" : " --tensor-split " + TensorSplit)</code>). The budgets add up to the <span class="c-num">@UiFormat.GiB(TotalBudgetGiB)</span> memory budget and each GPU is checked against its own.</span>
-                }
-                else
-                {
-                    <span>Split over <span class="c-num">@Selected.Count</span> GPUs (<code>--split-mode layer@(TensorSplit is null ? "" : " --tensor-split " + TensorSplit)</code>). Empty budgets: split by each card's memory minus its reserve. Type one per GPU to set the split yourself; they must add up to the <span class="c-num">@UiFormat.GiB(TotalBudgetGiB)</span> memory budget.</span>
-                }
-            </span>
-        }
-        <span class="c-hint" id="@HintId" data-testid="@($"{TestId}-hint")">@CHint</span>
-    </div>
-}
-else
-{
-    <fieldset class="gpu-picker" aria-describedby="@HintId" data-testid="@($"{TestId}")">
-        <legend class="field-label">GPUs</legend>
-        @if (Gpus.Count == 0 && Missing.Count == 0)
-        {
-            <p class="field-hint" data-testid="@($"{TestId}-none")">@Node reports no GPUs yet; a model needs at least one GPU there.</p>
-        }
-        else
-        {
-            <ul class="gpu-list">
-                @foreach (var gpu in Gpus)
-                {
-                    bool on = Selected.Contains(gpu.Uuid, StringComparer.Ordinal);
-                    bool allowed = on || AllowUnequal || PlacementEditing.Compatible(gpu, SelectedCapabilities);
-                    var fit = Candidates?.Gpus.FirstOrDefault(g => string.Equals(g.Uuid, gpu.Uuid, StringComparison.Ordinal));
-                    string id = $"{TestId}-{gpu.Index.ToString(CultureInfo.InvariantCulture)}";
-                    <li class="gpu-option @(on ? "gpu-option--on" : null)" data-testid="@($"{TestId}-option-{gpu.Uuid}")">
-                        <input type="checkbox" class="form-check-input" id="@id" checked="@on" disabled="@(Disabled || !allowed)"
-                               aria-describedby="@(allowed ? $"{id}-meta" : $"{id}-meta {id}-note")"
-                               data-testid="@($"{TestId}-check-{gpu.Uuid}")" @onchange="e => ToggleAsync(gpu.Uuid, e.Value is true)" />
-                        <label class="gpu-text" for="@id">
-                            <span class="gpu-name">@PlacementEditing.GpuLabel(gpu)</span>
-                            <span class="gpu-meta" id="@($"{id}-meta")">
-                                @if (fit?.FreeGiB is { } free)
-                                {
-                                    <span><span class="num">@UiFormat.GiB(free)</span> free after the <span class="num">@UiFormat.GiB(fit.ReserveGiB)</span> reserve</span>
-                                }
-                                else
-                                {
-                                    <span>Free memory <span class="num">@UiFormat.Missing</span> (no fresh reading)</span>
-                                }
-                                <span class="gpu-uuid num">@gpu.Uuid</span>
-                            </span>
-                            @if (!allowed)
-                            {
-                                <span class="gpu-note" id="@($"{id}-note")">Not with the GPUs ticked: tensor parallel needs GPUs of the same model and memory.</span>
-                            }
-                        </label>
-                    </li>
-                }
-                @foreach (string uuid in Missing)
-                {
-                    <li class="gpu-option gpu-option--missing" data-testid="@($"{TestId}-missing-{uuid}")">
-                        <input type="checkbox" class="form-check-input" id="@($"{TestId}-missing-{uuid}-check")" checked disabled="@Disabled"
-                               data-testid="@($"{TestId}-check-{uuid}")" @onchange="e => ToggleAsync(uuid, e.Value is true)" />
-                        <label class="gpu-text" for="@($"{TestId}-missing-{uuid}-check")">
-                            <span class="gpu-name"><Icon Name="warning" /> GPU <span class="num">@UiFormat.Missing</span> · no longer on @Node</span>
-                            <span class="gpu-meta"><span class="gpu-uuid num">@uuid</span> was removed or replaced. Untick it and pick another GPU.</span>
-                        </label>
-                    </li>
-                }
-            </ul>
-        }
-        @if (ShowBudgets)
-        {
-            <div class="gpu-budgets" role="group" aria-labelledby="@($"{TestId}-budgets-label")" data-testid="@($"{TestId}-budgets")">
-                <span class="field-label" id="@($"{TestId}-budgets-label")">Per-GPU budgets (GiB)</span>
-                <div class="gpu-budget-row">
-                    @for (int i = 0; i < Selected.Count; i++)
+                    @if (!allowed)
                     {
-                        int slot = i;
-                        string uuid = Selected[slot];
-                        var gpu = Gpus.FirstOrDefault(g => string.Equals(g.Uuid, uuid, StringComparison.Ordinal));
-                        string inputId = $"{TestId}-budget-{slot.ToString(CultureInfo.InvariantCulture)}";
-                        <div class="field gpu-budget">
-                            <label class="field-label" for="@inputId">@(gpu is null ? uuid : $"GPU {gpu.Index.ToString(CultureInfo.InvariantCulture)}")</label>
-                            <input type="number" class="form-control num" id="@inputId" data-testid="@inputId" min="0.1" step="0.1"
-                                   aria-describedby="@($"{TestId}-budgets-hint")" aria-invalid="@(BudgetProblem is null ? null : "true")"
-                                   value="@BudgetText(slot)" @onchange="e => SetBudgetAsync(slot, e.Value as string)" />
-                        </div>
+                        <span class="c-why-off c-me-meta" id="@($"{id}-note")">Off: tensor parallel needs GPUs of the same model and memory as the ones ticked.</span>
                     }
-                </div>
-                <div class="field-hint" id="@($"{TestId}-budgets-hint")" data-testid="@($"{TestId}-budgets-hint")">
-                    @if (BudgetProblem is { } problem)
-                    {
-                        <span class="validation-message" data-testid="@($"{TestId}-budgets-error")">@problem</span>
-                    }
-                    else if (BudgetsTyped)
-                    {
-                        <span>They add up to the <span class="num">@UiFormat.GiB(TotalBudgetGiB)</span> memory budget; admission checks each GPU against its own.</span>
-                    }
-                    else
-                    {
-                        <span>Empty: the layers are split by each card's memory minus its reserve. Type one per GPU to set the split yourself; they must add up to the <span class="num">@UiFormat.GiB(TotalBudgetGiB)</span> memory budget.</span>
-                    }
-                </div>
-            </div>
-        }
-        <div class="field-hint" id="@HintId" data-testid="@($"{TestId}-hint")">
-            @if (AllowUnequal)
+                </span>
+            </label>
+            @if (ShowBudgets && on)
             {
-                @if (Selected.Count > 1)
-                {
-                    <span>llama.cpp splits the layers across <span class="num">@Selected.Count</span> GPUs (<code>--split-mode layer@(TensorSplit is null ? "" : " --tensor-split " + TensorSplit)</code>); the cards may differ in size.</span>
-                }
-                else
-                {
-                    <span>One GPU (<code>--split-mode none</code>), or several of any size: llama.cpp splits the layers by their budgets. GPUs are saved by their UUID, so the model keeps its card if the indices change.</span>
-                }
+                @BudgetInput(Selected.ToList().IndexOf(gpu.Uuid), $"GPU {gpu.Index.ToString(CultureInfo.InvariantCulture)}")
             }
-            else if (Selected.Count > 1 && Runtime == RuntimeKind.Sglang)
+        </div>
+    }
+    @foreach (string uuid in Missing)
+    {
+        <div class="c-me-gpu" data-testid="@($"{TestId}-missing-{uuid}")">
+            <label class="c-check">
+                <input type="checkbox" id="@($"{TestId}-missing-{uuid}-check")" checked disabled="@Disabled"
+                       data-testid="@($"{TestId}-check-{uuid}")" @onchange="e => ToggleAsync(uuid, e.Value is true)" />
+                <span>
+                    <span class="c-warn-t"><Icon Name="warning" /> GPU <span class="c-num">@UiFormat.Missing</span> · no longer on @Node</span>
+                    <span class="c-hint c-me-meta"><span class="c-mono">@uuid</span> was removed or replaced. Untick it and pick another GPU.</span>
+                </span>
+            </label>
+            @if (ShowBudgets)
             {
-                <span>SGLang runs on <span class="num">@Selected.Count</span> GPUs in tensor parallel (<code>--tp-size @Selected.Count</code>), unless Extra args set it.</span>
+                @BudgetInput(Selected.ToList().IndexOf(uuid), uuid)
             }
-            else if (Selected.Count > 1 && Runtime == RuntimeKind.Nim)
+        </div>
+    }
+    @if (ShowBudgets)
+    {
+        <span class="c-hint" id="@($"{TestId}-budgets-hint")" data-testid="@($"{TestId}-budgets")">
+            @if (BudgetProblem is { } problem)
             {
-                <span>NIM's container sees these <span class="num">@Selected.Count</span> GPUs, and the image decides how to use them.</span>
+                <span class="c-err" role="alert" data-testid="@($"{TestId}-budgets-error")"><Icon Name="state-failed" />@problem</span>
             }
-            else if (Selected.Count > 1)
+            else if (BudgetsTyped)
             {
-                <span>vLLM runs on <span class="num">@Selected.Count</span> GPUs in tensor parallel (<code>--tensor-parallel-size @Selected.Count</code>), the memory budget split evenly across them.</span>
+                <span>Split over <span class="c-num">@Selected.Count</span> GPUs (<code>--split-mode layer@(TensorSplit is null ? "" : " --tensor-split " + TensorSplit)</code>). The budgets add up to the <span class="c-num">@UiFormat.GiB(TotalBudgetGiB)</span> memory budget and each GPU is checked against its own.</span>
             }
             else
             {
-                <span>One GPU, or several of the same model and memory for tensor parallel. GPUs are saved by their UUID, so the model keeps its card if the indices change.</span>
+                <span>Split over <span class="c-num">@Selected.Count</span> GPUs (<code>--split-mode layer@(TensorSplit is null ? "" : " --tensor-split " + TensorSplit)</code>). Empty budgets: split by each card's memory minus its reserve. Type one per GPU to set the split yourself; they must add up to the <span class="c-num">@UiFormat.GiB(TotalBudgetGiB)</span> memory budget.</span>
             }
-        </div>
-    </fieldset>
-}
+        </span>
+    }
+    <span class="c-hint" id="@HintId" data-testid="@($"{TestId}-hint")">@CHint</span>
+</div>
 
 @code {
     /// <summary>Option C: "GPU-4f1c…0a" as the design writes it; the full UUID is the tooltip.</summary>
@@ -269,8 +146,6 @@ else
     [Parameter]
     public string? TensorSplit { get; set; }
 
-    [CascadingParameter]
-    public UiKit Kit { get; set; }
 
     private string HintId => $"{TestId}-hint";
 
