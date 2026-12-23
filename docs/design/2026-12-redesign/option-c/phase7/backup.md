@@ -26,21 +26,27 @@ Backend changes (each with unit tests in `tests/.../Recovery/BackupPhase7Tests.c
   (`agent-updates.json`, `backup-destination.json`); the scheduled passphrase is encrypted with ASP.NET Data Protection
   (purpose `MirbadLLM.BackupSchedule.Passphrase.v1`), never logged (the change record's `ToString` hides it). It implements
   `IOptions<BackupOptions>` and is what `BackupService` and `BackupScheduler` read (DI in
-  `BackupServiceCollectionExtensions`). `BackupScheduler.SaveSchedule(change)` saves and wakes the daily loop, which now
-  reads the time on every turn. Editable: time, keep, name in files, CA, passphrase (set, keep, remove). A master without a
-  file (every master before this phase) runs on configuration; a damaged file falls back to configuration.
-  **Admin login:** not required. The product asks for it to change the backup share (host mounts) and node trust, not for
-  settings (agent-update switch, stable names, node settings); with admin login on, the whole portal is behind sign-in.
+  `BackupServiceCollectionExtensions`). `BackupScheduler.SaveScheduleAsync(change, user, actor)` saves, writes the audit line
+  `backup.schedule` (what changed; the passphrase only as set, changed, removed or unchanged) and wakes the daily loop, which
+  reads the time on every turn (after storing its sleep, so a save is never missed). Editable: time, keep, name in files, CA,
+  passphrase (set, keep, remove). A master without a file (every master before this phase) runs on configuration; a damaged
+  file, or a passphrase the Data Protection keys can no longer decrypt, falls back to configuration with a warning in the log
+  and a failure callout on Backups (`BackupScheduleSettings.ReadProblem`). The card's footer says "Set on this page" or "From
+  configuration"; "Use configuration again…" (`UseConfigurationAsync`) deletes the saved file, audited.
+  **Admin login (fix round, D2):** saving the schedule, Use configuration again and deleting a file need the fresh admin
+  login, through the same `RequireAdmin` as Save destination; without it Save schedule is off with "Needs the admin login",
+  and the confirm of the two dialogs says the same.
 - **7.3 delete a backup file:** `BackupDirectory.Delete(name)` (only through `Resolve`: a bare backup file name inside the
-  folder) and `BackupScheduler.DeleteFileAsync(name, actor)` (under the run lock, so never during a write or prune), with
-  an audit line `backup.delete` (new `AuditActions.BackupDelete`; succeeded, refused for no such file, failed with the
-  exception type). The page asks first; nothing on load. Same rule as Saved runs' Delete: a confirmation and an audit
-  line, no admin re-authentication.
+  folder) and `BackupScheduler.DeleteFileAsync(name, user, actor)` (under the run lock, so never during a write or prune),
+  with an audit line `backup.delete` (new `AuditActions.BackupDelete`; succeeded, refused for no such file, failed with the
+  exception type). The page asks first; nothing on load. The actor is the signed-in caller (never `api:unknown`).
 - **7.8 SMB password only when it changes:** `BackupDestinationManager` fills an empty SMB password with the kept one
   (`BackupDestinationSecretStore`) when the request names the same server, share and user, for Test and Save; any other
-  share needs it typed (the host agent asks for it).
+  share needs it typed (the host agent asks for it). The page asks `HasKeptPassword(request)` (yes or no, the same
+  `KeptPassword` rule) and never loads the password.
 - **7.12 a listed file for a restore:** `BackupDirectory.ReadAsync(name)`: the same `Resolve` check and the 16 MiB limit as
-  an upload, then the same `BackupService.Parse`.
+  an upload (read through a stream capped at the limit + 1 byte; a link or reparse point is refused), then the same
+  `BackupService.Parse`. The development seed's restore uses it too.
 - **7.18 summary by outcome:** `RestoreJobSnapshot.Written` (the definitions the job wrote, in order; an `init` property,
   so a snapshot built without it reads as "none written") and `Recovery/RestoreSummary.cs`: `Word(state)` (the product's
   words, used by the page's table), `ByOutcome(job)` ("6 models: 2 ready, 1 started, 1 skipped, 1 unplaced, 1 failed."),
