@@ -238,7 +238,7 @@ changes that concern this package. "Seen" means seen in the browser at 1366 dark
 |---|---|
 | `dotnet build tests/MirbadLLM.UnitTests` | 0 warnings, 0 errors |
 | `dotnet test tests/MirbadLLM.UnitTests`, base commit b399465 | 7,200 total, 0 failed, 7,185 passed, 15 skipped |
-| `dotnet test tests/MirbadLLM.UnitTests`, this branch | see the report |
+| `dotnet test tests/MirbadLLM.UnitTests`, this branch (742529b) | 7,224 total, 0 failed, 7,209 passed, 15 skipped (the run before it had 1 failure, a top-bar test that still expected the trail on `/`; fixed in 742529b) |
 | `check.py --only /,monitoring --no-others` | calm: 0 problems (951 px at 1366, 1.24x); busy: 0 problems; full state (with models, nodes, backup): 0 problems |
 | `check.py --only models,nodes,backup --no-others` | busy: 0 problems |
 | `contrast.py --only /,monitoring,models,nodes,backup --no-others` | calm 1,886, busy 3,482, full 4,534 text nodes; 0 under the floor |
