@@ -1,212 +1,315 @@
 @page "/access/mcp"
 @rendermode InteractiveServer
+@attribute [RebuiltPage]
 @using MirbadLLM.Web.Mcp
-@inject IJSRuntime JS
 @inject NavigationManager Nav
 @inject IServiceProvider Services
 
 <PageTitle>MCP · Access · MirbadLLM</PageTitle>
 
-<AccessHeader Current="AccessPage.Mcp" />
+@* Access › MCP (option C, screen "mcp"; changes.md 7.43-7.48, AC-09, AC-10): two parts named in the page head and kept
+   in the address (?tab=setup|tools). Setup: the endpoint and the key on the left, one client at a time on the right,
+   the agent prompt as the fourth client; the shell is chosen once in the card head. Tools: the catalog the server
+   publishes (McpToolCatalog, read from the tool attributes), searchable, filtered and paged, with Scope and Risk as two
+   columns. Nothing here acts; no key value is printed, only a key's name, prefix and scope. *@
+<CPage TestId="mcp-page">
+<div class="c-mc">
+    <PageHeader Title="MCP">
+        <Extra>
+            <Tabs Items="PartTabs" SelectedId="@_part" SelectedIdChanged="id => _part = id" QueryKey="tab" AriaLabel="Parts of this page" TestId="mcp-parts" />
+        </Extra>
+    </PageHeader>
 
-<div class="mcp-layout">
-<div class="mcp-column">
-    <section class="panel panel-body" aria-labelledby="mcp-endpoint-title">
-        <h2 id="mcp-endpoint-title" class="panel-label">Endpoint</h2>
-        <dl class="kv kv--wide">
-            <dt>URL</dt>
-            <dd class="copy-row">
-                <code data-testid="mcp-url">@foreach (var part in Connect.WordBreakParts(_mcpUrl)) { @part.Text if (part.BreakAfter) { <wbr /> } }</code>
-                <button type="button" class="btn btn-sm btn-ghost" aria-label="Copy MCP URL" @onclick="@(() => CopyAsync(_mcpUrl, "url"))">
-                    <Icon Name="@(_copied == "url" ? "check" : "copy")" /> @(_copied == "url" ? "Copied" : "Copy")
-                </button>
-            </dd>
-            <dt>Transport</dt>
-            <dd>Streamable HTTP, stateless</dd>
-            <dt>Sign-in</dt>
-            <dd>Send <code>Authorization: Bearer &lt;key&gt;</code> with a key that has an MCP scope. Keys without one and the admin login do not work here.</dd>
-            <dt>Limits</dt>
-            <dd>256 KiB per request, 120 requests per minute, 100 items per page</dd>
-        </dl>
-    </section>
-
-    <section class="panel panel-body" aria-labelledby="mcp-keys-title" data-testid="mcp-scopes">
-        <h2 id="mcp-keys-title" class="panel-label">Key and scope</h2>
-        <p class="mcp-note">Any API key works here once it holds an MCP scope. The same key can also hold Inference and Metrics, so one key can serve a client everywhere.</p>
-        <dl class="kv kv--wide">
-            <dt>MCP Read</dt>
-            <dd>Looks at nodes, models, downloads, jobs and results. Start with this one.</dd>
-            <dt>MCP Operator</dt>
-            <dd>Everything MCP Read does, and also deploys, changes, starts, stops and deletes models, reads model logs, and runs benchmarks and tuning. It can choose any container image, which then runs on the node with GPU access, unless that node only allows approved digests.</dd>
-        </dl>
-        @if (_mcpKeys is not null)
-        {
-            <h3 class="mcp-subhead">Your keys with MCP access</h3>
-            @if (_mcpKeys.Count == 0)
-            {
-                <p class="muted mcp-note" data-testid="mcp-keys-none">None of your active keys holds an MCP scope yet.</p>
-            }
-            else
-            {
-                <ul class="mcp-key-list" data-testid="mcp-keys">
-                    @foreach (var key in _mcpKeys)
+    @if (_part == "tools")
+    {
+        <GridRow Fill="true" role="tabpanel" id="tabpanel-tools" aria-labelledby="tab-tools" TestId="mcp-tools-part">
+            <Card Title="Tools" Table="true" Scroll="true" TestId="mcp-tools-card">
+                <NoteContent><span data-testid="mcp-tool-count">@Tools.Count</span> tools · @Destructive destructive · as the server lists them</NoteContent>
+                <Tools>
+                    <input class="c-input" type="search" placeholder="Search name, description, argument" aria-label="Search tools" data-testid="mcp-tools-search"
+                           @bind="_search" @bind:event="oninput" @bind:after="() => _page = 1" />
+                    <div class="c-seg" role="group" aria-label="Filter tools" data-testid="mcp-tools-filter">
+                        @foreach (var (id, label) in Filters)
+                        {
+                            <button type="button" aria-pressed="@(_filter == id ? "true" : "false")" data-testid="@($"mcp-filter-{id}")" @onclick="() => SetFilter(id)">@label @Tools.Count(t => Matches(t, id))</button>
+                        }
+                    </div>
+                    <div class="c-right">Any key with an MCP scope can list them all, but without MCP Operator an Operator tool returns an error and nothing changes.</div>
+                </Tools>
+                <ChildContent>
+                    @if (Shown.Count == 0)
                     {
-                        <li>
-                            <span>@key.Name</span> <code class="num">ssk_@(key.Prefix)&hellip;</code>
-                            <span class="tag-chip">@(key.Grants(ApiKeyScope.McpOperator) ? "MCP Operator" : "MCP Read")</span>
-                        </li>
+                        <EmptyState NoMatch="true" Title="No tool matches" HeadingLevel="3" TestId="mcp-tools-none">
+                            <ChildContent><p>No tool in this filter has "@_search" in its name, description or arguments.</p></ChildContent>
+                            <Actions><ActionButton Small="true" OnClick="ClearFilters" TestId="mcp-tools-clear">Show all tools</ActionButton></Actions>
+                        </EmptyState>
                     }
-                </ul>
-            }
-        }
-        <p class="field-hint mcp-note">Create a key on <a href="access/keys">API keys</a>, or use <strong>Edit scopes</strong> there to add an MCP scope to a key you have. A key is shown once and can be revoked there.</p>
-    </section>
+                    else
+                    {
+                        <table class="c-tbl c-tbl--fix c-mc-tools" data-testid="mcp-tools">
+                            <caption class="c-sr">MCP tools</caption>
+                            <thead>
+                                <tr>
+                                    <th scope="col">Tool</th>
+                                    <th scope="col">What it does</th>
+                                    <th scope="col">Arguments <small>? = optional</small></th>
+                                    <th scope="col">Scope</th>
+                                    <th scope="col">Risk</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var tool in Pager.Slice(Shown, _page, _size, PageSize))
+                                {
+                                    <tr class="@(tool.Destructive ? "c-bad" : null)" data-testid="@($"mcp-tool-{tool.Name}")">
+                                        <td><span class="c-name c-mono">@ToolName(tool.Name)</span></td>
+                                        <td class="c-small">@tool.Description</td>
+                                        <td class="c-mc-args">
+                                            @if (tool.Arguments.Count == 0)
+                                            {
+                                                <span class="c-muted">None</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="c-mono c-small">@string.Join(", ", tool.Arguments)</span>
+                                            }
+                                        </td>
+                                        <td><span class="@(tool.NeedsOperator ? "c-tag c-tag--warn" : "c-tag")" data-testid="@($"mcp-scope-{tool.Name}")">@ScopeWord(tool)</span></td>
+                                        <td>
+                                            @{ var risk = Risk(tool); }
+                                            <StateBadge Text="@risk.Word" Tone="risk.Tone" Icon="@risk.Icon" TestId="@($"mcp-risk-{tool.Name}")" />
+                                            @if (tool.ReadOnly && tool.NeedsOperator)
+                                            {
+                                                <span class="c-sub">logs can hold prompts</span>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    }
+                </ChildContent>
+                <Footer>
+                    <span>Long work such as a download, start, benchmark or tuning run returns straight away; poll the matching list or get tool for progress.</span>
+                    <Pager Total="Shown.Count" @bind-Page="_page" @bind-Size="_size" DefaultSize="PageSize" Sizes="PageSizes" QueryPrefix="tools"
+                           ResetKey="@($"{_filter}|{_search}")" Noun="tools" TestId="mcp-tools-pager" />
+                </Footer>
+            </Card>
+        </GridRow>
+    }
+    else
+    {
+        <GridRow Fill="true" role="tabpanel" id="tabpanel-setup" aria-labelledby="tab-setup" TestId="mcp-setup-part">
+            <GridCol Span="4" Class="c-col">
+                <Card Title="Endpoint" Note="for remote MCP clients" TestId="mcp-endpoint">
+                    <ChildContent>
+                        <dl class="c-kv">
+                            <dt>URL</dt>
+                            <dd><span class="c-row c-row--wrap"><code data-testid="mcp-url">@Breakable(_mcpUrl)</code><CopyButton Text="@_mcpUrl" AriaLabel="Copy MCP URL" What="the address" TestId="copy-mcp-url" /></span></dd>
+                            <dt>Transport</dt>
+                            <dd>Streamable HTTP, stateless</dd>
+                            <dt>Sign-in</dt>
+                            <dd>Send <code>Authorization: Bearer &lt;key&gt;</code> with a key that has an MCP scope. Keys without one and the admin login do not work here.</dd>
+                            <dt>Limits</dt>
+                            <dd>256 KiB per request, 120 requests per minute, 100 items per page</dd>
+                        </dl>
+                    </ChildContent>
+                    <Footer>
+                        <span data-testid="mcp-http-warning">Plain HTTP exposes MCP keys to anyone who can intercept the traffic. Use it only on a trusted LAN. For wider access, put a TLS reverse proxy in front and use its HTTPS <code>/mcp</code> URL. Never put a key in a URL.</span>
+                    </Footer>
+                </Card>
 
-    <section class="panel panel-body" aria-labelledby="mcp-prompt-title">
-        <h2 id="mcp-prompt-title" class="panel-label">Ask your agent to set it up</h2>
-        <p class="mcp-note">Paste this into Codex, Claude Code or Claude Desktop. For Codex and Claude Code, set <code>MIRBAD_MCP_KEY</code> first. The agent adds the server and checks the connection without seeing your key.</p>
-        @Snippet("prompt", "Setup prompt", PromptText())
-    </section>
+                <Card Title="Key and scope" Scroll="true" TestId="mcp-scopes">
+                    <State>
+                        @if (_mcpKeys is { Count: > 0 } withMcp)
+                        {
+                            <StateBadge Text="@($"{withMcp.Count} {(withMcp.Count == 1 ? "key" : "keys")} with MCP access")" Tone="Tone.Ready" Icon="state-ready" Badge="true" TestId="mcp-keys-state" />
+                        }
+                        else if (_mcpKeys is not null)
+                        {
+                            <StateBadge Text="No key with MCP access" Tone="Tone.Busy" Icon="warning" Badge="true" TestId="mcp-keys-state" />
+                        }
+                    </State>
+                    <Actions>
+                        <a class="c-btn c-btn--sm" href="access/keys" data-testid="mcp-api-keys"><Icon Name="key" />API keys</a>
+                    </Actions>
+                    <ChildContent>
+                        <dl class="c-kv">
+                            <dt>MCP Read</dt>
+                            <dd>Looks at nodes, models, downloads, jobs and results. Start with this one.</dd>
+                            <dt>MCP Operator</dt>
+                            <dd>Everything MCP Read does, and also deploys, changes, starts, stops and deletes models, reads model logs, and runs benchmarks and tuning. It can choose any container image, which then runs on the node with GPU access, unless that node only allows approved digests.</dd>
+                            @if (_mcpKeys is not null)
+                            {
+                                <dt>Your keys</dt>
+                                <dd>
+                                    @if (_mcpKeys.Count == 0)
+                                    {
+                                        <span data-testid="mcp-keys-none">None of your active keys holds an MCP scope yet. <a href="access/keys">Add one on API keys</a></span>
+                                    }
+                                    else
+                                    {
+                                        <ul class="c-mc-keys" data-testid="mcp-keys">
+                                            @foreach (var key in _mcpKeys)
+                                            {
+                                                <li><a href="access/keys">@key.Name</a> <span class="c-mono c-small">ssk_@(key.Prefix)&hellip;</span> @if (key.Grants(ApiKeyScope.McpOperator))
+                                                {
+                                                    <span class="c-tag c-tag--warn">MCP Operator</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="c-tag">MCP Read</span>
+                                                }</li>
+                                            }
+                                        </ul>
+                                    }
+                                </dd>
+                            }
+                        </dl>
+                    </ChildContent>
+                    <Footer>
+                        <span>Any API key works here once it holds an MCP scope; the same key can also hold Inference and Metrics. Create one on <a href="access/keys">API keys</a>, or add a scope there with Edit scopes.</span>
+                    </Footer>
+                </Card>
+            </GridCol>
+
+            <Card Span="8" Title="Set up a client" Note="the key stays in an environment variable" Scroll="true" BodyClass="c-mc-setup" TestId="mcp-clients">
+                <Actions>
+                    <span class="c-small c-muted">Your shell</span>
+                    <div class="c-seg" role="group" aria-label="Your shell" data-testid="mcp-shell">
+                        <button type="button" aria-pressed="@(_powerShell ? "false" : "true")" data-testid="mcp-shell-bash" @onclick="() => _powerShell = false">bash or zsh</button>
+                        <button type="button" aria-pressed="@(_powerShell ? "true" : "false")" data-testid="mcp-shell-powershell" @onclick="() => _powerShell = true">PowerShell</button>
+                    </div>
+                </Actions>
+                <ChildContent>
+                    @* One tab per client (?mcp-client=codex|claude-code|claude-desktop|agent), like the client tabs on Connect. *@
+                    <Tabs Items="ClientTabs" SelectedId="@_client" SelectedIdChanged="id => _client = id" QueryKey="mcp-client"
+                          AriaLabel="MCP client" TestId="mcp-client-tabs">
+                        <ChildContent Context="client">
+                            @switch (client)
+                            {
+                                case "claude-code":
+                                    <ol class="c-mc-steps c-small"><li>Set the environment variable, then open a new terminal.</li></ol>
+                                    @EnvSnippet()
+                                    <ol class="c-mc-steps c-small" start="2"><li>Add the server. The single quotes save a reference to the variable, not your key, and work in bash, zsh and PowerShell.</li></ol>
+                                    @Snippet("claude-code", "Claude Code command", ClaudeCodeText())
+                                    <ol class="c-mc-steps c-small" start="3"><li>Run <code>claude mcp list</code>. <code>mirbad</code> should show as connected. Inside Claude Code, <code>/mcp</code> shows the same status.</li></ol>
+                                    break;
+                                case "claude-desktop":
+                                    <Callout Tone="Tone.Busy" Title="Claude Desktop connectors connect from Anthropic's cloud, not from your computer" TestId="mcp-desktop-warning">
+                                        They cannot reach a private address or a plain HTTP URL, so choose the path that matches your network.
+                                    </Callout>
+                                    <div class="c-seg" role="group" aria-label="Your network" data-testid="mcp-network">
+                                        <button type="button" aria-pressed="@(_publicNetwork ? "false" : "true")" data-testid="mcp-network-private" @onclick="() => _publicNetwork = false">On a private network</button>
+                                        <button type="button" aria-pressed="@(_publicNetwork ? "true" : "false")" data-testid="mcp-network-public" @onclick="() => _publicNetwork = true">On a public HTTPS address</button>
+                                    </div>
+                                    @if (_publicNetwork)
+                                    {
+                                        <div class="c-stack" data-testid="mcp-desktop-public">
+                                            <ol class="c-mc-steps c-small">
+                                                <li>Put a TLS reverse proxy in front of MirbadLLM so <code>/mcp</code> is reachable from the internet.</li>
+                                                <li>Go to <b>Customize → Connectors → Add custom connector</b> and enter the HTTPS <code>/mcp</code> URL. On Team and Enterprise plans, an Owner adds it under <b>Organization settings → Connectors</b>.</li>
+                                                <li>Under <b>Authentication</b>, choose <b>No sign-in</b>.</li>
+                                                <li>Under <b>Request headers</b>, add <code>authorization</code> with the value <code>Bearer &lt;your MCP key&gt;</code>, and mark it Required.</li>
+                                            </ol>
+                                            <p class="c-small c-muted">Request headers are in beta for a limited set of organizations. If you don't see that section, use the private network path. <a href="https://claude.com/docs/connectors/custom" target="_blank" rel="noopener">Connector docs</a></p>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <div class="c-mc-two" data-testid="mcp-desktop-private">
+                                            <div class="c-stack">
+                                                <ol class="c-mc-steps c-small">
+                                                    <li>Install <a href="https://nodejs.org/" target="_blank" rel="noopener">Node.js</a>. Claude Desktop uses it to run <code>mcp-remote</code>, a community bridge not made by Anthropic or MirbadLLM. It runs on your computer and holds your key.</li>
+                                                    <li>In Claude Desktop, open <b>Settings → Developer → Edit Config</b>. The file is <code>~/Library/Application Support/Claude/claude_desktop_config.json</code> on macOS and <code>%APPDATA%\Claude\claude_desktop_config.json</code> on Windows.</li>
+                                                    <li>Add this <code>mirbad</code> entry under <code>mcpServers</code>, keeping any servers already there, and replace the placeholder with your key.</li>
+                                                    <li>Quit Claude Desktop completely and reopen it, then ask a new chat to list the <code>mirbad</code> nodes.</li>
+                                                </ol>
+                                                <p class="c-small c-muted">This file stores the key as plain text. Keep it out of synced folders and version control. With an <code>http://</code> address the entry also carries <code class="c-nowrap">"--allow-http"</code> after the URL.</p>
+                                            </div>
+                                            @Snippet("claude-desktop", "claude_desktop_config.json", DesktopText())
+                                        </div>
+                                    }
+                                    break;
+                                case "agent":
+                                    <p class="c-small c-muted">Paste this into Codex, Claude Code or Claude Desktop. For Codex and Claude Code, set <code>MIRBAD_MCP_KEY</code> first. The agent adds the server and checks the connection without seeing your key.</p>
+                                    @Snippet("prompt", "Setup prompt", PromptText())
+                                    break;
+                                default:
+                                    <ol class="c-mc-steps c-small"><li>Set the environment variable, then open a new terminal.</li></ol>
+                                    @EnvSnippet()
+                                    <ol class="c-mc-steps c-small" start="2"><li>Add this to <code>~/.codex/config.toml</code>. The Codex CLI and IDE extension share this file, and it holds only the variable's name.</li></ol>
+                                    @Snippet("codex", "config.toml", CodexText())
+                                    <ol class="c-mc-steps c-small" start="3"><li>Run <code>codex mcp list</code>. <code>mirbad</code> should be listed. Inside Codex, <code>/mcp</code> shows its tools.</li></ol>
+                                    break;
+                            }
+                        </ChildContent>
+                    </Tabs>
+                </ChildContent>
+            </Card>
+        </GridRow>
+    }
 </div>
-
-<section class="panel panel-body mcp-column" aria-labelledby="mcp-clients-title">
-    <h2 id="mcp-clients-title" class="panel-label">Set up a client</h2>
-    @* One tab per client (?mcp-client=codex|claude-code|claude-desktop), like the client tabs on Connect. *@
-    <Tabs Items="ClientTabs" SelectedId="@_client" SelectedIdChanged="id => _client = id" QueryKey="mcp-client"
-          AriaLabel="MCP client setup" TestId="mcp-client-tabs">
-        <ChildContent Context="client">
-            @switch (client)
-            {
-                case "claude-code":
-                    <ol class="snippet-steps mcp-steps">
-                        <li>Set the environment variable, then open a new terminal.</li>
-                    </ol>
-                    @Snippet("env", "Environment variable", EnvText)
-                    <ol class="snippet-steps mcp-steps" start="2">
-                        <li>Add the server. The single quotes save a reference to the variable, not your key, and work in bash, zsh and PowerShell.</li>
-                    </ol>
-                    @Snippet("claude-code", "Claude Code command", ClaudeCodeText())
-                    <ol class="snippet-steps mcp-steps" start="3">
-                        <li>Run <code>claude mcp list</code>. <code>mirbad</code> should show as connected. Inside Claude Code, <code>/mcp</code> shows the same status.</li>
-                    </ol>
-                    break;
-                case "claude-desktop":
-                    <p class="callout callout--warning mcp-note"><span>Claude Desktop connectors connect from Anthropic's cloud, not from your computer. They cannot reach a private address or a plain HTTP URL, so choose the path that matches your network.</span></p>
-                    <h3 class="mcp-subhead">On a private network</h3>
-                    <ol class="snippet-steps mcp-steps">
-                        <li>Install <a href="https://nodejs.org/" target="_blank" rel="noopener">Node.js</a>. Claude Desktop uses it to run <code>mcp-remote</code>, a community bridge not made by Anthropic or MirbadLLM. It runs on your computer and holds your key.</li>
-                        <li>In Claude Desktop, open <strong>Settings → Developer → Edit Config</strong>. The file is <code>~/Library/Application Support/Claude/claude_desktop_config.json</code> on macOS and <code>%APPDATA%\Claude\claude_desktop_config.json</code> on Windows.</li>
-                        <li>Add this <code>mirbad</code> entry under <code>mcpServers</code>, keeping any servers already there, and replace the placeholder with your key.</li>
-                    </ol>
-                    @Snippet("claude-desktop", "claude_desktop_config.json", DesktopText())
-                    <ol class="snippet-steps mcp-steps" start="4">
-                        <li>Quit Claude Desktop completely and reopen it, then ask a new chat to list the <code>mirbad</code> nodes.</li>
-                    </ol>
-                    <p class="field-hint mcp-note">This file stores the key as plain text. Keep it out of synced folders and version control.</p>
-                    <h3 class="mcp-subhead">On a public HTTPS address</h3>
-                    <ol class="snippet-steps mcp-steps">
-                        <li>Put a TLS reverse proxy in front of MirbadLLM so <code>/mcp</code> is reachable from the internet.</li>
-                        <li>Go to <strong>Customize → Connectors → Add custom connector</strong> and enter the HTTPS <code>/mcp</code> URL. On Team and Enterprise plans, an Owner adds it under <strong>Organization settings → Connectors</strong>.</li>
-                        <li>Under <strong>Authentication</strong>, choose <strong>No sign-in</strong>.</li>
-                        <li>Under <strong>Request headers</strong>, add <code>authorization</code> with the value <code>Bearer &lt;your MCP key&gt;</code>, and mark it Required.</li>
-                    </ol>
-                    <p class="field-hint mcp-note">Request headers are in beta for a limited set of organizations. If you don't see that section, use the private network path. <a href="https://claude.com/docs/connectors/custom" target="_blank" rel="noopener">Connector docs</a></p>
-                    break;
-                default:
-                    <ol class="snippet-steps mcp-steps">
-                        <li>Set the environment variable, then open a new terminal.</li>
-                    </ol>
-                    @Snippet("env", "Environment variable", EnvText)
-                    <ol class="snippet-steps mcp-steps" start="2">
-                        <li>Add this to <code>~/.codex/config.toml</code>. The Codex CLI and IDE extension share this file, and it holds only the variable's name.</li>
-                    </ol>
-                    @Snippet("codex", "config.toml", CodexText())
-                    <ol class="snippet-steps mcp-steps" start="3">
-                        <li>Run <code>codex mcp list</code>. <code>mirbad</code> should be listed. Inside Codex, <code>/mcp</code> shows its tools.</li>
-                    </ol>
-                    break;
-            }
-        </ChildContent>
-    </Tabs>
-    <p class="callout callout--warning mcp-note"><span>Plain HTTP exposes MCP keys to anyone who can intercept the traffic. Use it only on a trusted LAN. For wider access, put a TLS reverse proxy in front and use its HTTPS <code>/mcp</code> URL. Never put a key in a URL.</span></p>
-    <p class="visually-hidden" role="status">@(_copied is null ? "" : "Copied to the clipboard")</p>
-</section>
-</div>
-
-<section class="section" aria-labelledby="mcp-tools-title">
-    <div class="section-head">
-        <h2 id="mcp-tools-title">Tools</h2>
-        <span class="section-note"><span class="num" data-testid="mcp-tool-count">@McpToolCatalog.All.Count</span> tools. Any key with an MCP scope can list them all, but without MCP Operator an Operator tool returns an error and nothing changes.</span>
-    </div>
-    <div class="panel panel--scroll-x">
-        <table class="data-table data-table--stack data-table--stack-wide" data-testid="mcp-tools">
-            <caption class="visually-hidden">MCP tools</caption>
-            <thead>
-                <tr>
-                    <th scope="col">Tool</th>
-                    <th scope="col">What it does</th>
-                    <th scope="col">Arguments</th>
-                    <th scope="col">Scope</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var tool in McpToolCatalog.All)
-                {
-                    <tr data-testid="@($"mcp-tool-{tool.Name}")">
-                        <td class="col-primary"><code class="mcp-tool-name">@tool.Name</code></td>
-                        <td data-label="What it does">@tool.Description</td>
-                        <td data-label="Arguments">
-                            @if (tool.Arguments.Count == 0)
-                            {
-                                <span class="muted">None</span>
-                            }
-                            else
-                            {
-                                <code class="mcp-tool-args">@string.Join(", ", tool.Arguments)</code>
-                            }
-                        </td>
-                        <td data-label="Scope">
-                            <span class="tag-chip">@(tool.NeedsOperator ? "MCP Operator" : "MCP Read")</span>
-                            @if (tool.Destructive)
-                            {
-                                <span class="tag-chip">Destructive</span>
-                            }
-                        </td>
-                    </tr>
-                }
-            </tbody>
-        </table>
-    </div>
-    <p class="field-hint mcp-note">A <code>?</code> marks an optional argument. Long work such as a download, start, benchmark or tuning run returns straight away; poll the matching list or get tool for progress.</p>
-</section>
+</CPage>
 
 @code {
     // Pinned because this package holds the key: a later release should be reviewed before the page offers it.
     private const string McpRemotePackage = "mcp-remote@0.1.38";
 
-    private const string EnvText = """
+    private const string EnvBash = """
         # macOS and Linux: add to ~/.zshrc or ~/.bashrc
         export MIRBAD_MCP_KEY="<your MCP key>"
+        """;
 
+    private const string EnvPowerShell = """
         # Windows PowerShell
         [Environment]::SetEnvironmentVariable("MIRBAD_MCP_KEY", "<your MCP key>", "User")
         """;
+
+    private static readonly IReadOnlyList<McpToolInfo> Tools = McpToolCatalog.All;
+
+    private static readonly int Destructive = Tools.Count(t => t.Destructive);
+
+    private static readonly IReadOnlyList<TabItem> PartTabs =
+    [
+        new("setup", "Setup"),
+        new("tools", "Tools", Count: Tools.Count, CountNoun: "tools", BadgeText: $"{Destructive} destructive", BadgeIcon: "warning", BadgeClass: "failed"),
+    ];
 
     private static readonly IReadOnlyList<TabItem> ClientTabs =
     [
         new("codex", "Codex"),
         new("claude-code", "Claude Code"),
         new("claude-desktop", "Claude Desktop"),
+        new("agent", "Ask your agent"),
     ];
+
+    /// <summary>The six filters of the tools table: by scope and by risk.</summary>
+    public static readonly IReadOnlyList<(string Id, string Label)> Filters =
+    [
+        ("all", "All"),
+        ("read", "MCP Read"),
+        ("operator", "MCP Operator"),
+        ("readonly", "Read only"),
+        ("changes", "Changes state"),
+        ("destructive", "Destructive"),
+    ];
+
+    private static readonly IReadOnlyList<int> PageSizes = [10, 25, 0];
+    private const int PageSize = 10;
 
     [CascadingParameter]
     private HttpContext? HttpContext { get; set; }
 
     private string _mcpUrl = "/mcp";
     private List<ApiKeyRecord>? _mcpKeys;
+    private string _part = "setup";
     private string _client = "codex";
-    private string? _copied;
-    private IJSObjectReference? _module;
+    private bool _powerShell;
+    private bool _publicNetwork;
+    private string _filter = "all";
+    private string _search = "";
+    private int _page = 1;
+    private int? _size;
 
     protected override void OnInitialized()
     {
@@ -227,16 +330,85 @@
         }
     }
 
-    private RenderFragment Snippet(string id, string label, string text) =>
-        @<div class="snippet mcp-snippet">
-            <div class="snippet-head">
-                <h3>@label</h3>
-                <button type="button" class="btn btn-sm btn-outline-secondary" aria-label="@($"Copy {label}")" data-testid="@($"copy-mcp-{id}")" @onclick="@(() => CopyAsync(text, id))">
-                    <Icon Name="@(_copied == id ? "check" : "copy")" /> @(_copied == id ? "Copied" : "Copy")
-                </button>
-            </div>
-            <pre tabindex="0" aria-label="@label" data-testid="@($"mcp-{id}-snippet")">@foreach (var part in Connect.WordBreakParts(text)) { @part.Text if (part.BreakAfter) { <wbr /> } }</pre>
+    /// <summary>The key a tool takes, as the Scope column says it.</summary>
+    public static string ScopeWord(McpToolInfo tool) => tool.NeedsOperator ? "MCP Operator" : "MCP Read";
+
+    /// <summary>What a tool can do to the fleet, from the server's own hints: Read only, Changes state or Destructive.</summary>
+    public static (string Word, Tone Tone, string Icon) Risk(McpToolInfo tool) =>
+        tool.Destructive ? ("Destructive", Tone.Failed, "warning")
+        : tool.ReadOnly ? ("Read only", Tone.Idle, "check")
+        : ("Changes state", Tone.Busy, "edit");
+
+    /// <summary>Whether <paramref name="tool"/> is in the filter <paramref name="filter"/>.</summary>
+    public static bool Matches(McpToolInfo tool, string filter) => filter switch
+    {
+        "read" => !tool.NeedsOperator,
+        "operator" => tool.NeedsOperator,
+        "readonly" => tool.ReadOnly,
+        "changes" => !tool.ReadOnly && !tool.Destructive,
+        "destructive" => tool.Destructive,
+        _ => true,
+    };
+
+    /// <summary>Whether the search text is in the tool's name, description or arguments (any case).</summary>
+    public static bool Found(McpToolInfo tool, string search) =>
+        string.IsNullOrWhiteSpace(search)
+        || tool.Name.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase)
+        || tool.Description.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase)
+        || tool.Arguments.Any(a => a.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    private List<McpToolInfo> Shown => [.. Tools.Where(t => Matches(t, _filter) && Found(t, _search))];
+
+    private void SetFilter(string id)
+    {
+        _filter = id;
+        _page = 1;
+    }
+
+    private void ClearFilters()
+    {
+        _filter = "all";
+        _search = "";
+        _page = 1;
+    }
+
+    private RenderFragment EnvSnippet() => _powerShell
+        ? Snippet("env-powershell", "Environment variable · PowerShell", EnvPowerShell, "environment variable for PowerShell")
+        : Snippet("env-bash", "Environment variable · bash or zsh", EnvBash, "environment variable for bash or zsh");
+
+    private RenderFragment Snippet(string id, string title, string text, string? label = null) =>
+        @<div class="c-stack c-mc-snippet">
+            <div class="c-row"><b class="c-small">@title</b><span class="c-push c-row"><CopyButton Text="@text" AriaLabel="@($"Copy {label ?? title}")" TestId="@($"copy-mcp-{id}")" /></span></div>
+            <pre class="c-log c-log--wrap" tabindex="0" aria-label="@(label ?? title)" data-testid="@($"mcp-{id}-snippet")">@Breakable(text)</pre>
         </div>;
+
+    /// <summary>A tool's name with a break opportunity after each underscore, so a long name wraps inside its column.</summary>
+    private static RenderFragment ToolName(string name) => builder =>
+    {
+        int seq = 0;
+        string[] parts = name.Split('_');
+        for (int i = 0; i < parts.Length; i++)
+        {
+            builder.AddContent(seq++, i < parts.Length - 1 ? parts[i] + "_" : parts[i]);
+            if (i < parts.Length - 1)
+            {
+                builder.AddMarkupContent(seq++, "<wbr>");
+            }
+        }
+    };
+
+    private static RenderFragment Breakable(string text) => builder =>
+    {
+        int seq = 0;
+        foreach (var part in Connect.WordBreakParts(text))
+        {
+            builder.AddContent(seq++, part.Text);
+            if (part.BreakAfter)
+            {
+                builder.AddMarkupContent(seq++, "<wbr>");
+            }
+        }
+    };
 
     private string CodexText() => $"""
         [mcp_servers.mirbad]
@@ -297,21 +469,5 @@
 
             Then test it. Reconnect the server, and tell me if the client must be restarted first. Call only mirbad_list_nodes. Do not call any other mirbad tool, because some of them deploy, stop or delete models. Report whether it connected and which nodes it lists.
             """;
-    }
-
-    private async Task CopyAsync(string text, string target)
-    {
-        _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./interop.js");
-        bool ok = await _module.InvokeAsync<bool>("copyText", text);
-        _copied = ok ? target : null;
-        if (ok)
-        {
-            StateHasChanged();
-            await Task.Delay(TimeSpan.FromSeconds(2));
-            if (_copied == target)
-            {
-                _copied = null;
-            }
-        }
     }
 }

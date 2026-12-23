@@ -136,7 +136,7 @@ JS = r"""(rebuilt) => {
 
 KINDS = ("wide", "align", "clip", "dead")
 SWITCHES = "[role=tab]:visible:not([disabled]), .c-seg button:visible:not([disabled])"  # a switch that is off says why (the dead rule) and cannot be pressed
-OPENERS = "[aria-haspopup=dialog]:visible"
+OPENERS = "[aria-haspopup=dialog]:visible:not([disabled])"  # an opener that is off is checked by "dead" (its reason), not pressed
 OPENED = "dialog[open], .c-drawer.c-open"
 
 

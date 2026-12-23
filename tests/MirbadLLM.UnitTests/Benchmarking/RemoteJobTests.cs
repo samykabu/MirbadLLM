@@ -200,7 +200,7 @@ public sealed class RemoteJobTests
             PayloadDigest = "sha256:x", IssuedAt = now, ExpiresAt = now.AddMinutes(10),
         }, Ct);
         Assert.False(await env.Targets.IsReconciledAsync(Ct));
-        await env.References.CloseAsync("op-3", AgentOperationOutcome.Succeeded, null, Ct);
+        await env.References.CloseAsync("op-3", AgentOperationOutcome.Succeeded, null, ct: Ct);
         Assert.True(await env.Targets.IsReconciledAsync(Ct));
 
         // Offline node.

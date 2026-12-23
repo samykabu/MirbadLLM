@@ -1,0 +1,30 @@
+{
+  "//": "The node demo-bad of the demo's 'updatefail' state (deploy/demo/demo.sh, DEMO_STATES): a fake node with 32 GiB of unified memory whose agent reports another build (Agent:AgentVersion) and claims an update helper (DevFakeRuntime:UpdateHelperMarker), whose update fails: the script answers its update order with the helper's failure, without the agent restarting (nothing is installed). The update is sent by the master's automatic agent updates, which the script turns on and off again. Not a template for a real node.",
+  "Agent": {
+    "NodeId": "demo-bad",
+    "AgentVersion": "1.0.0+3c9d1e07b5a2",
+    "StateDirectory": "/tmp/mirbadllm-demo/demo-bad/state",
+    "ListenAddress": "127.0.0.1",
+    "Port": 9452,
+    "ModelsRoot": "/tmp/mirbadllm-demo/demo-bad/models",
+    "ModelsHostPath": "/tmp/mirbadllm-demo/demo-bad/models",
+    "CacheRoot": "/tmp/mirbadllm-demo/demo-bad/cache",
+    "CacheHostPath": "/tmp/mirbadllm-demo/demo-bad/cache",
+    "UseContainerNetwork": false,
+    "DockerStartupTimeout": "00:00:05",
+    "HostdSocket": "/tmp/mirbadllm-demo/demo-bad/no-hostd.sock",
+    "HostdExpected": false,
+    "ManageSystemdUnits": false,
+    "ManageContainers": false,
+    "ManageBackupMount": false,
+    "AllowTagPulls": true,
+    "PortRangeStart": 18350,
+    "PortRangeEnd": 18399,
+    "ShutdownTimeout": "00:00:10"
+  },
+  "DevFakeRuntime": {
+    "Enabled": true, "Memory": "unified:32", "StartDelay": "00:00:02", "TokenDelay": "00:00:00.02",
+    "UpdateHelperMarker": "/tmp/mirbadllm-demo/demo-bad/update-helper"
+  },
+  "Logging": { "LogLevel": { "Default": "Information", "Microsoft.AspNetCore": "Warning", "System.Net.Http.HttpClient": "Warning" } }
+}

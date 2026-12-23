@@ -30,6 +30,15 @@
     min-width: 14.5rem;
 }
 
+/* Up to 1500 px the reason of a button that is off goes above the button, so a held model ("A restore holds it",
+   "A tuning run is measuring it") does not push the table past its card at 1366 px. */
+@media (max-width: 1500px) {
+    .c-ml-t td.c-act ::deep .c-off-pair {
+        flex-direction: column;
+        align-items: flex-end;
+    }
+}
+
 /* A phone shows Model, State and Actions. The button and the menu stay on one line; the reason of a button that is
    off goes above it and may wrap, so the row never grows wider than its card. */
 @media (max-width: 760px) {

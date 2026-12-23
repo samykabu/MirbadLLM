@@ -136,13 +136,13 @@ public sealed partial class AuditingOperationReferenceStore : IAgentOperationRef
     public Task<IReadOnlyList<AgentOperationReference>> ListAsync(CancellationToken ct = default) => _inner.ListAsync(ct);
 
     /// <inheritdoc />
-    public async Task<AgentOperationReference?> CloseAsync(string operationId, AgentOperationOutcome outcome, string? errorCode, CancellationToken ct = default)
+    public async Task<AgentOperationReference?> CloseAsync(string operationId, AgentOperationOutcome outcome, string? errorText, string? errorCode = null, CancellationToken ct = default)
     {
         AgentOperationReference? before = await _inner.GetAsync(operationId, ct).ConfigureAwait(false);
-        AgentOperationReference? closed = await _inner.CloseAsync(operationId, outcome, errorCode, ct).ConfigureAwait(false);
-        if (closed is null || before is null || before.Status == AgentOperationReferenceStatus.Closed)
+        AgentOperationReference? closed = await _inner.CloseAsync(operationId, outcome, errorText, errorCode, ct).ConfigureAwait(false);
+        if (closed is null || before is null || (before.Status == AgentOperationReferenceStatus.Closed && closed.Equals(before)))
         {
-            return closed; // unknown id, or already closed: no second line
+            return closed; // unknown id, or already closed and unchanged: no second line (a replaced timeout gets one)
         }
 
         string? actor;
@@ -199,7 +199,7 @@ public sealed partial class AuditingOperationReferenceStore : IAgentOperationRef
                 AgentOperationOutcome.Unknown => AuditResults.Unknown,
                 _ => AuditResults.Failed,
             },
-            ErrorCode = isCode ? error : null,
+            ErrorCode = reference.ErrorCode ?? (isCode ? error : null),
             Detail = detail,
         };
     }

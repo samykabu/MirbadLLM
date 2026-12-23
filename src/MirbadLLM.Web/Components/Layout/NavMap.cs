@@ -151,6 +151,7 @@ public static class NavMap
     }
 
     // A sub-menu entry that is a view of another entry's route: it is current when the address carries this query pair.
+    // "/backup?tab=restore" is the old Restore tab: the Backups page sends it on to "/restore".
     private static readonly (string Template, string Key, string Value, string ItemKey)[] QueryItems = [("/backup", "tab", "restore", "restore")];
 
     private static readonly Route[] Routes =
@@ -184,6 +185,7 @@ public static class NavMap
         new("/add-node", Operate, "add"),
         new("/services", Operate, "services"),
         new("/backup", Operate, "backup"),
+        new("/restore", Operate, "restore"),
         new("/releases", Operate, "releases"),
 
         new("/access", Access, "connect"),

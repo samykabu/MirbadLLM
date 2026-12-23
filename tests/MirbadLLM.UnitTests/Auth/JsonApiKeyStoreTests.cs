@@ -423,4 +423,53 @@ public sealed class JsonApiKeyStoreTests : IDisposable
         string migrated = await File.ReadAllTextAsync(legacyPath);
         Assert.Contains("InferenceKeyEverCreated", migrated, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task RevokeAsync_StoresWhenTheKeyWasRevoked_AndTheDateSurvivesAReload()
+    {
+        // changes.md 7.32: API keys lists a revoked key with its revoked date, which the store has kept since the
+        // first release (RevokedAt); a revoked key without a date cannot exist, because RevokedAt is what revokes it.
+        var store = CreateStore();
+        var created = await store.CreateAsync("laptop", ApiKeyScope.Inference);
+        _time.Advance(TimeSpan.FromHours(3));
+        DateTimeOffset revokedAt = _time.GetUtcNow();
+
+        Assert.True(await store.RevokeAsync(created.Record.Id));
+
+        var reloaded = Assert.Single(await CreateStore().ListAsync());
+        Assert.Equal(revokedAt, reloaded.RevokedAt);
+        Assert.False(reloaded.IsActive);
+        Assert.Equal(created.Record.CreatedAt, reloaded.CreatedAt);
+    }
+
+    [Fact]
+    public async Task ARevokedKeyWrittenBeforeSeveralScopes_ReadsWithItsRevokedDate()
+    {
+        // A file of the object format from before keys held several scopes (no ExtraScopes, no EverConfiguredScopes).
+        Directory.CreateDirectory(_dataDir);
+        await File.WriteAllTextAsync(Path.Combine(_dataDir, "apikeys.json"), """
+            {
+              "InferenceKeyEverCreated": true,
+              "MetricsKeyEverCreated": false,
+              "Keys": [
+                {
+                  "Id": "0123456789abcdef0123456789abcdef",
+                  "Name": "old-laptop",
+                  "Scope": "Inference",
+                  "KeyHash": "0000000000000000000000000000000000000000000000000000000000000000",
+                  "Prefix": "Zt6wAbCd",
+                  "CreatedAt": "2026-10-03T10:11:00+00:00",
+                  "LastUsedAt": "2026-11-27T19:45:00+00:00",
+                  "RevokedAt": "2026-11-28T16:20:00+00:00"
+                }
+              ]
+            }
+            """);
+
+        var key = Assert.Single(await CreateStore().ListAsync());
+
+        Assert.Equal(new DateTimeOffset(2026, 11, 28, 16, 20, 0, TimeSpan.Zero), key.RevokedAt);
+        Assert.Equal([ApiKeyScope.Inference], key.Scopes);
+        Assert.False(key.IsActive);
+    }
 }

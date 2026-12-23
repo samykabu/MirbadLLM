@@ -528,6 +528,52 @@ public sealed class NodeApiTests : IAsyncDisposable
         Assert.Contains(_audit.Records, r => r is { Action: AuditActions.NodeReject, Result: AuditResults.Succeeded, NodeId: NodeId });
     }
 
+    [Fact]
+    public async Task ARegistryRefusal_ReadsInPlainWords_AndItsRawExceptionGoesToTheLog()
+    {
+        using JsonNodeRegistry registry = Registry();
+        await registry.UpsertAsync(Record(NodeId, approved: true, pin: Pin()));
+        INodeRegistry nodes = System.Reflection.DispatchProxy.Create<INodeRegistry, RefusingRegistry>();
+        var refusing = (RefusingRegistry)(object)nodes;
+        refusing.Inner = registry;
+        var logs = new MirbadLLM.UnitTests.Agent.CapturedLogs();
+        using var loggers = new LoggerFactory([logs]);
+        var admin = new NodeAdminService(nodes, Models, _ca, Options.Create(new NodeApiOptions()), Options.Create(new EnrollmentOptions()), _time,
+            loggers.CreateLogger<NodeAdminService>(), reauth: new AdminReauthenticator(Options.Create(new AuthOptions { AdminPassword = Password })));
+        var caller = new NodeApiCaller("admin:test", "test-client") { User = TestAdmin.User };
+
+        // Revoked between the read and the locked write (the join token), a registry validation (any audited call), an un-revoke.
+        refusing.Throw = new InvalidOperationException("raw-token-race: node 'pc-lab' was revoked meanwhile.");
+        await Assert.ThrowsAsync<NodeApiException>(() => admin.CreateJoinTokenAsync(new JoinTokenCreateRequest { NodeId = "pc-lab", Password = Password }, caller));
+        refusing.Throw = new ArgumentException("raw-validation: the address is not https.", "node");
+        await Assert.ThrowsAsync<NodeApiException>(() => admin.CreateJoinTokenAsync(new JoinTokenCreateRequest { NodeId = "pc-lab", Password = Password }, caller));
+        refusing.Throw = new InvalidOperationException("raw-unrevoke: a revoked record is not un-revoked.");
+        await Assert.ThrowsAsync<NodeApiException>(() => admin.SetDrainingAsync(NodeId, true, caller));
+
+        foreach (string raw in (string[])["raw-token-race", "raw-validation", "raw-unrevoke"])
+        {
+            Assert.Contains(logs.Messages, m => m.Contains("Exception: " + raw, StringComparison.Ordinal));
+        }
+    }
+
+    /// <summary>Forwards to <see cref="Inner"/>; <c>CreateJoinTokenAsync</c> and <c>UpdateAsync</c> throw <see cref="Throw"/>.</summary>
+    public class RefusingRegistry : System.Reflection.DispatchProxy
+    {
+        internal INodeRegistry? Inner { get; set; }
+
+        internal Exception? Throw { get; set; }
+
+        protected override object? Invoke(System.Reflection.MethodInfo? targetMethod, object?[]? args)
+        {
+            if (Throw is { } error && targetMethod?.Name is nameof(INodeRegistry.CreateJoinTokenAsync) or nameof(INodeRegistry.UpdateAsync))
+            {
+                throw error;
+            }
+
+            return targetMethod!.Invoke(Inner, args);
+        }
+    }
+
     // ---- drain, patch ---------------------------------------------------------------------------------------------
 
     [Fact]
@@ -625,7 +671,12 @@ public sealed class NodeApiTests : IAsyncDisposable
         using HttpResponseMessage response = await client.PatchAsync(new Uri($"/api/nodes/{NodeId}", UriKind.Relative), content);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal(ErrorCodes.InvalidRequest, (await response.Content.ReadFromJsonAsync<JsonElement>(Json)).GetProperty("code").GetString());
+        JsonElement problem = await response.Content.ReadFromJsonAsync<JsonElement>(Json);
+        Assert.Equal(ErrorCodes.InvalidRequest, problem.GetProperty("code").GetString());
+        // XC-05: the refusal is the product's sentence, without the parameter name or exception text an ArgumentException carries.
+        string detail = problem.GetProperty("detail").GetString()!;
+        Assert.DoesNotContain("(Parameter '", detail, StringComparison.Ordinal);
+        Assert.DoesNotContain("Exception", detail, StringComparison.Ordinal);
         NodeRecord after = (await Nodes.GetAsync(NodeId))!;
         Assert.Equal(before.Address, after.Address);
         Assert.Equal(before.MemoryReserveGiB, after.MemoryReserveGiB);

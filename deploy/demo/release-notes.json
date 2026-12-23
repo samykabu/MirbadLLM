@@ -1,0 +1,10 @@
+{
+  "//": "Made-up release notes for the demo's states releases and unlisted (deploy/demo/demo.sh writes them over /app/release-notes.json before the master starts). RUNNING becomes this image's commit; unlisted drops that line, so the running build is in no entry. 3c9d1e0 is the build of demo-bad and demo-dark (updatefail), 4f0c2a9 the build of demo-edge and demo-rack (operate). One entry per line: the script removes a line.",
+  "entries": [
+    { "number": 1180, "title": "Nodes report their disk space", "mergedAt": "2026-12-08T10:12:00Z", "commit": "3c9d1e07b5a2c4e6f8091a2b3c4d5e6f70819a2b", "added": [ "Each node reports the free space of its model and cache folders." ], "fixed": [], "changed": [] },
+    { "number": 1184, "title": "Agent updates one node at a time", "mergedAt": "2026-12-11T15:40:00Z", "commit": "4f0c2a9d81be3f5a7c9e1b2d4f6a8c0e2b4d6f80", "added": [], "fixed": [ "An automatic update no longer starts on a second node while one is running." ], "changed": [ "Automatic agent updates retry a failed node after an hour." ] },
+    { "number": 1187, "title": "Backups keep 14 files", "mergedAt": "2026-12-15T09:05:00Z", "commit": "9a41c6e2d0f7b3a5c7e9d1f3a5b7c9e1d3f5a7b9", "added": [], "fixed": [], "changed": [ "Scheduled backups keep the newest 14 files by default." ] },
+    { "number": 1190, "title": "Models start on request", "mergedAt": "2026-12-18T13:30:00Z", "commit": "RUNNING", "added": [ "A stopped model can start when a request names it." ], "fixed": [ "The model list no longer shows a stopped model as Starting." ], "changed": [] },
+    { "number": 1193, "title": "Restore sums up the models by outcome", "mergedAt": "2026-12-21T11:20:00Z", "commit": "7e2b58c1a9d3e5f7b9d1c3e5a7f9b1d3c5e7a9f1", "added": [ "A finished restore lists how many models were restored, kept, failed and left unplaced." ], "fixed": [], "changed": [] }
+  ]
+}

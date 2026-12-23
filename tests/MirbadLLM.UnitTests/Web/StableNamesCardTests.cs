@@ -369,7 +369,7 @@ public sealed class StableNamesCardTests : IDisposable
         Assert.Contains("now answered by qwen-b", cut.Find("[data-testid=stable-name-home]").TextContent, StringComparison.Ordinal);
         Assert.Contains("nothing Ready behind it; first in line is qwen-a", cut.Find("[data-testid=stable-name-cold]").TextContent, StringComparison.Ordinal);
         var options = cut.Find("[data-testid=snippet-model-select]").QuerySelectorAll("option").Select(o => o.TextContent.Trim()).ToArray();
-        Assert.Contains("home — stable name, now qwen-b", options);
+        Assert.Contains("home · chat · stable name, now qwen-b", options);
         Assert.DoesNotContain(options, o => o.StartsWith("cold", StringComparison.Ordinal)); // nothing behind it can answer
         using var vscode = System.Text.Json.JsonDocument.Parse(cut.Find("[data-testid=vscode-snippet]").TextContent);
         Assert.Contains("home", vscode.RootElement[0].GetProperty("models").EnumerateArray().Select(m => m.GetProperty("id").GetString()));

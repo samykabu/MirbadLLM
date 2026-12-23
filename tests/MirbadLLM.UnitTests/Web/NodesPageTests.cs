@@ -214,6 +214,23 @@ public sealed class NodesPageTests
     // ---------- List ----------
 
     [Fact]
+    public void Merge_ReadsARawRotationErrorStoredBeforeXc05_InPlainWords()
+    {
+        // Owner answer 2 on phase 6: the stored record is not rewritten; the row (alert and its detail) reads it through FailureText.
+        var record = Record("dgx") with
+        {
+            Rotation = new CertificateRotationRecord { RotationId = "r1", NodeUid = "dgx-uid", Stage = CertificateRotationStage.CsrReceived, Error = "Connection refused (127.0.0.1:9447)" },
+        };
+
+        var row = Nodes.Merge(record, live: null, models: null);
+
+        Assert.Equal(
+            "The last certificate rotation failed. The agent at 127.0.0.1:9447 refused the connection. Check that the agent runs on the node, then try again.",
+            row.RotationError);
+        Assert.Equal("agent busy", Nodes.Merge(record with { Rotation = record.Rotation! with { Error = "agent busy" } }, null, null).RotationError);
+    }
+
+    [Fact]
     public async Task List_KeepsStateHeadroomModelsAndAlerts_TheNodeFactsLiveOnItsPage()
     {
         await using var ctx = new BunitContext();

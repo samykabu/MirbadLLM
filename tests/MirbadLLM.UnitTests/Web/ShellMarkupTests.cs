@@ -153,28 +153,6 @@ public sealed partial class ShellMarkupTests
         Assert.NotNull(doc.QuerySelector("#account-menu [data-testid=account-no-session]"));
     }
 
-    [Theory]
-    [InlineData("/backup", "Operate", "Backups", "Operate / Backups")]
-    [InlineData("/backup?tab=restore", "Operate", "Restore", "Operate / Restore")]
-    [InlineData("/access/keys", "Access", "API keys", "Access / API keys")]
-    [InlineData("/keys", "Access", "API keys", "Access / API keys")]
-    public async Task APage_MarksItsGoalAndItsPage_AndKeepsItsOldFrameUntilItIsRebuilt(string path, string goal, string page, string trail)
-    {
-        using var doc = await GetAsync(path, TestContext.Current.CancellationToken);
-
-        AssertPlace(doc, goal, page, trail);
-
-        // None of these pages is rebuilt yet: each sits in the frame it was written for, the padding of app.css's
-        // ".main" and its ".page", and nothing around it puts it inside option C's scope.
-        var old = doc.QuerySelector("main#main > div.main.c-oldframe > div.page");
-        Assert.NotNull(old);
-        Assert.Single(doc.QuerySelector("main#main")!.Children);
-        for (IElement? e = old; e is not null; e = e.ParentElement)
-        {
-            Assert.DoesNotContain("c-ui", e.ClassList);
-        }
-    }
-
     private static void AssertPlace(IHtmlDocument doc, string? goal, string page, string trail)
     {
         Assert.Equal(goal is null ? [] : [goal], doc.QuerySelectorAll("nav.c-goals a[aria-current=page] .c-lbl").Select(l => l.TextContent));
@@ -182,6 +160,40 @@ public sealed partial class ShellMarkupTests
         Assert.Single(current);
         Assert.StartsWith(page, current[0].TextContent.Trim(), StringComparison.Ordinal);
         Assert.Equal(trail, Words(doc.QuerySelector("nav.c-subnav .c-here")!.TextContent));
+    }
+
+    [Theory]
+    [InlineData("/backup", "Backups", "Operate / Backups")]
+    [InlineData("/restore", "Restore", "Operate / Restore")]
+    [InlineData("/releases", "Releases", "Operate / Releases")]
+    public async Task BackupsAndRestore_AreRebuilt_AsTwoPagesOfOperate(string path, string page, string trail)
+    {
+        using var doc = await GetAsync(path, TestContext.Current.CancellationToken);
+
+        // Phase 7 (changes.md 7.1): two pages of Operate in place of two tabs, each in option C's page.
+        AssertPlace(doc, "Operate", page, trail);
+        var main = doc.QuerySelector("main#main")!;
+        Assert.Null(main.QuerySelector(".c-oldframe"));
+        Assert.Contains("c-ui", main.QuerySelector(":scope > .c-page")!.ClassList);
+    }
+
+    [Theory]
+    [InlineData("/access/keys", "API keys", "Access / API keys")]
+    [InlineData("/keys", "API keys", "Access / API keys")]
+    [InlineData("/access/tokens", "Tokens", "Access / Tokens")]
+    [InlineData("/access", "Connect", "Access / Connect")]
+    [InlineData("/connect", "Connect", "Access / Connect")]
+    [InlineData("/access/mcp", "MCP", "Access / MCP")]
+    [InlineData("/access/mcp?tab=tools", "MCP", "Access / MCP")]
+    public async Task AccessPages_AreRebuilt_KeepTheirPlaceUnderAccess_AndLeaveTheOldFrame(string path, string page, string trail)
+    {
+        using var doc = await GetAsync(path, TestContext.Current.CancellationToken);
+
+        // Phase 7 rebuilt the four Access pages (changes.md 7.25-7.48): each keeps its place in Access's second bar.
+        AssertPlace(doc, "Access", page, trail);
+        var main = doc.QuerySelector("main#main")!;
+        Assert.Null(main.QuerySelector(".c-oldframe"));
+        Assert.Contains("c-ui", main.QuerySelector(":scope > .c-page")!.ClassList);
     }
 
     [Fact]

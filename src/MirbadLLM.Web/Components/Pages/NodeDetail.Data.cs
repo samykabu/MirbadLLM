@@ -631,7 +631,7 @@ public partial class NodeDetail
     private string AlertDetail(Nodes.NodeRow row, Nodes.NodeAlert alert) => alert.Key switch
     {
         "cert" => $"The certificate expires {Nodes.CertExpiryText(row.CertNotAfter, _now)}. The master renews it on its own; re-pair the node if it has expired.",
-        "rotation" => $"The last certificate rotation failed: {row.RotationError}",
+        "rotation" => row.RotationError ?? alert.Text, // names the rotation, the cause and the next step (FailureText)
         "agent" => $"It speaks {Nodes.ProtocolText(row)}; this master speaks protocol {Protocol.CurrentVersion}.",
         "build" => $"The agent is {ProductVersion.Display(row.AgentVersion)}, MirbadLLM is {ProductVersion.Display(ProductVersion.Controller)}.",
         _ => alert.Text,

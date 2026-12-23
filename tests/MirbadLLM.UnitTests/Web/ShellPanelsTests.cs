@@ -342,7 +342,7 @@ public sealed class ShellPanelsTests
         }
 
         Assert.Contains(("Serve › Models", "models"), lines);
-        Assert.Contains(("Operate › Restore", "backup?tab=restore"), lines);
+        Assert.Contains(("Operate › Restore", "restore"), lines);
         Assert.DoesNotContain(lines, l => l.Href == "dev/kit");
         Assert.Equal(lines.Count, lines.Select(l => l.Href).Distinct().Count());
         Assert.All(lines, l => Assert.True(NavMap.Find(l.Href).Found, $"{l.Href} is not a route of the product"));
@@ -388,7 +388,7 @@ public sealed class ShellPanelsTests
                 ("Run a scenario suite", "benchmark-jobs", ""),
                 ("Create an API key", "access/keys", ""),
                 ("Back up now", "backup", ""),
-                ("Restore from a backup file", "backup?tab=restore", ""),
+                ("Restore from a backup file", "restore", ""),
                 ("Benchmark example-8b-instruct", "models/example-8b/benchmark", "B"),
                 ("Tune example-8b-instruct", "models/example-8b/tune", "T"),
                 ("Chat with example-8b-instruct", "chat?model=example-8b-instruct", ""),

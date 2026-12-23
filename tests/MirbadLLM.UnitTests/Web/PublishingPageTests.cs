@@ -294,8 +294,9 @@ public sealed class PublishingPageTests : IDisposable
         page.WaitForAssertion(() => Assert.Equal("Published", Text(page, $"almanac-state-{id:N}")), Wait);
 
         page.Find($"[data-testid=almanac-withdraw-{id:N}]").Click();
+        // bUnit's Click returns before the press is handled when the renderer's dispatcher is still busy with the page's own work.
+        page.WaitForAssertion(() => Assert.Equal("true", page.Find("[data-testid=almanac-withdraw-dialog]").GetAttribute("data-open")), Wait);
         var dialog = page.Find("[data-testid=almanac-withdraw-dialog]");
-        Assert.Equal("true", dialog.GetAttribute("data-open"));
         Assert.Contains("This snapshot was withdrawn.", Squash(dialog.TextContent), StringComparison.Ordinal);
         Assert.Contains("can refuse to publish a withdrawn run again", Squash(dialog.TextContent), StringComparison.Ordinal);
         Assert.Empty(_portal.Requests);

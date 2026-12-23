@@ -1,12 +1,5 @@
-/* Saved tokens: a short line on what they are for, then the list; Add token and Edit open the form dialog (as on API keys). */
-.tokens-intro {
-    max-width: 75ch;
-    margin-bottom: var(--ss-sp-4);
-    color: var(--ss-text-muted);
-    text-wrap: pretty;
+/* Tokens (option C, tokens.html): on a phone the row actions wrap, so Delete stays in view. Layout only. */
+@media (max-width: 700px) {
+    .c-tk-tbl td.c-act { white-space: normal; }
+    .c-tk-tbl td.c-act .c-btns { flex-wrap: wrap; }
 }
-
-.tokens-add { margin-left: auto; }
-.token-dialog h2 { margin: 0; font-size: 17px; font-weight: 600; }
-/* ::deep because EditForm renders the <form> itself, so it never carries this page's scope attribute. */
-.token-dialog ::deep .token-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ss-sp-3); }

@@ -68,14 +68,25 @@
     "/services",
     "/services?node=demo-edge",
     "/nodes/demo-rack?tab=services",
-    "/nodes/demo-old?tab=services"
-  ],
-  "others": [
+    "/nodes/demo-old?tab=services",
     "/backup",
-    "/access",
+    "/restore",
+    "/restore?step=1",
+    "/restore?step=2",
+    "/restore?step=3",
     "/access/keys",
     "/access/tokens",
+    "/keys",
+    "/access",
+    "/connect",
     "/access/mcp",
-    "/releases"
-  ]
+    "/access/mcp?tab=tools",
+    "/releases",
+    "/releases?kind=fixed",
+    "/releases?q=agent",
+    "/releases?q=zzz",
+    "/nodes/demo-bad",
+    "/nodes/demo-dark"
+  ],
+  "others": []
 }

@@ -970,9 +970,10 @@ public sealed class CaRotationService : BackgroundService
     private async Task NodeFailedAsync(string nodeId, string step, Exception ex)
     {
         _failedThisPass.Add(nodeId);
-        string error = $"{step}: {ex.Message}";
+        // The record and the audit line keep plain words (XC-05); the exception's own text goes to the log.
+        string error = $"The CA rotation stopped on {nodeId} while {step}. {FailureText.Of(ex)}";
         CaRotationNodeProgress? before = Rotation!.Nodes.FirstOrDefault(n => n.NodeId == nodeId);
-        CaRotationLog.NodeFailed(_logger, Rotation.RotationId, nodeId, error);
+        CaRotationLog.NodeFailed(_logger, Rotation.RotationId, nodeId, $"{step}: {ex.Message}");
         try
         {
             await UpdateNodeAsync(nodeId, p => p with { Error = error }, CancellationToken.None).ConfigureAwait(false);

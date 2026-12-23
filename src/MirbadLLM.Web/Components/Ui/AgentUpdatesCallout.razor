@@ -1,6 +1,7 @@
 @namespace MirbadLLM.Web.Components.Ui
 @using System.Globalization
 @using MirbadLLM.Web.Api
+@using MirbadLLM.Orchestration.Agents
 @inject IServiceProvider Services
 @inject ILogger<AgentUpdatesCallout> Log
 @* Nodes page: the agents from another build than MirbadLLM (docs/multinode/agent-updates.md §3), listed on arrival
@@ -27,7 +28,7 @@
                 @foreach (var (node, blocker) in outdated)
                 {
                     <span data-testid="@($"agent-updates-{node.NodeId}")"><a href="@ObjectLinks.Node(node.NodeId)">@(node.DisplayName ?? node.NodeId)</a>
-                        runs <span class="c-num">@ProductVersion.Display(node.AgentVersion)</span>. @(blocker ?? "It can be updated from here.")</span>@(" ")
+                        runs <span class="c-num">@ProductVersion.Display(node.AgentVersion)</span>. @Ended(node) @(blocker ?? "It can be updated from here.")</span>@(" ")
                 }
                 This master is <span class="c-num">@ProductVersion.Display(ProductVersion.Controller)</span>.
             </span>
@@ -75,7 +76,7 @@ else if (outdated.Count > 0 || automatic || canSwitch)
                     <li data-testid="@($"agent-updates-{node.NodeId}")">
                         <a href="@ObjectLinks.Node(node.NodeId)">@(node.DisplayName ?? node.NodeId)</a>
                         <span class="num muted">@ProductVersion.Display(node.AgentVersion)</span>
-                        <span class="muted">· @(blocker ?? "can be updated from here")</span>
+                        <span class="muted">· @Ended(node) @(blocker ?? "can be updated from here")</span>
                     </li>
                 }
             </ul>
@@ -174,6 +175,34 @@ else if (outdated.Count > 0 || automatic || canSwitch)
     private IReadOnlyList<NodeLiveStatus> _pushable = [];
 
     private IReadOnlyList<(NodeLiveStatus Node, string? Blocker)> Outdated => Admin?.OutdatedAgents() ?? [];
+
+    private IReadOnlyList<AgentOperationReference> _updates = [];
+
+    /// <summary>The saved agent updates: how a node's last one ended is said in its line (owner's answer 1 on phase 6).</summary>
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Services.GetService<IAgentOperationReferenceStore>() is not { } store) return;
+        try
+        {
+            _updates = await store.ListAsync();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or System.Text.Json.JsonException)
+        {
+            // The node's page says the saved progress could not be read; the list keeps its other words.
+            Log.LogWarning(ex, "Reading the saved agent updates failed");
+            _updates = [];
+        }
+    }
+
+    /// <summary>"Update ended: Failed." and its cause for a node whose last update did not succeed; nothing otherwise.</summary>
+    private RenderFragment? Ended(NodeLiveStatus node) =>
+        AgentUpdatePanel.Latest(_updates, node.NodeId, node.NodeUid) is { Status: AgentOperationReferenceStatus.Closed } latest
+            && latest.Outcome != AgentOperationOutcome.Succeeded
+            ? __builder =>
+            {
+                <b data-testid="@($"agent-updates-ended-{node.NodeId}")">@AgentUpdatePanel.EndedTitle(latest).</b>@(" ")@(AgentUpdatePanel.Cause(latest))
+            }
+            : null;
 
     private bool Automatic => Admin?.UpdateSettings?.Automatic == true;
 

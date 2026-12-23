@@ -203,23 +203,23 @@ public sealed class RecoveryExitTests
             Assert.False(File.Exists(Path.Combine(target, NodeRegistryDocument.FileName)));
 
             // The admin password guards the restricted host; the login works there.
-            using (var anonymous = await recovery.Anonymous.GetAsync("/backup", Ct))
+            using (var anonymous = await recovery.Anonymous.GetAsync("/restore", Ct))
             {
                 Assert.Equal(HttpStatusCode.Redirect, anonymous.StatusCode);
                 Assert.Equal("/login", PathOf(anonymous));
             }
 
             await recovery.LoginAsync();
-            string page = await PageAsync(recovery.Admin, "/backup");
+            string page = await PageAsync(recovery.Admin, "/restore");
             Assert.Contains("recovery-mode-banner", page, StringComparison.Ordinal);
             Assert.Contains("restore-mode-fleet", page, StringComparison.Ordinal);
 
-            // The gate's asset rule (W9 review): a page whose id has a dot redirects to /backup, a real asset is served.
+            // The gate's asset rule (W9 review): a page whose id has a dot redirects to Restore (phase 7: its own page), a real asset is served.
             foreach (string path in new[] { "/models/qwen2.5-7b", "/nodes/pc.lan", "/" })
             {
                 using var gated = await recovery.Admin.GetAsync(path, Ct);
                 Assert.True(gated.StatusCode == HttpStatusCode.Redirect, $"{path}: {(int)gated.StatusCode}");
-                Assert.Equal("/backup", gated.Headers.Location?.OriginalString);
+                Assert.Equal("/restore", gated.Headers.Location?.OriginalString);
             }
 
             using (var css = await recovery.Admin.GetAsync("/app.css", Ct))
@@ -235,7 +235,11 @@ public sealed class RecoveryExitTests
             }
 
             // A cookie issued before D81 (no sid claim) is signed out; the same ticket with a sid is accepted (control).
-            await AssertOldCookieSignedOutAsync(recovery, "/backup");
+            await AssertOldCookieSignedOutAsync(recovery, "/restore");
+            using (var backups = await recovery.Admin.GetAsync("/backup", Ct))
+            {
+                Assert.Equal(HttpStatusCode.OK, backups.StatusCode); // Backups is still served in recovery mode
+            }
 
             // The Restore tab's flow: preview (emptiness), the session check, then the install.
             var fleet = recovery.Get<FleetRecovery>();

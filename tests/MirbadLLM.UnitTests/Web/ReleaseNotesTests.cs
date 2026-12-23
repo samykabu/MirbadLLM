@@ -52,6 +52,16 @@ public sealed class ReleaseNotesTests
     }
 
     [Fact]
+    public void ARevisionWhoseCommitPartIsShorterThanSevenMatchesNothing()
+    {
+        var notes = new ReleaseNotes([Pr(160, "abc9f00d1e2f3a4b", 18), Pr(161, "abcdef0123456789", 19)]);
+
+        Assert.Null(notes.Find("abc-1234567")); // 11 characters, but "abc" is all that is compared
+        Assert.True(notes.Between("abc-1234567").Truncated);
+        Assert.Equal(161, notes.Find("abcdef0-dirty")!.Number);
+    }
+
+    [Fact]
     public void ADirtyBuildIsFoundByItsCommit() =>
         Assert.Equal(155, Notes.Find("826bc75fc222-dirty")!.Number);
 

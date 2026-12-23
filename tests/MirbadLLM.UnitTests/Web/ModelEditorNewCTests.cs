@@ -311,10 +311,11 @@ public sealed class ModelEditorNewCTests : IDisposable
     }
 
     [Fact]
-    public void ALlamaCppRecipe_OnANativeLlamaCppNode_ListsAndRefusesTheImage_InThePhase5Pattern()
+    public void ALlamaCppRecipe_OnANativeLlamaCppNode_ListsTheDigestLine_AndRefusesItNeedsAContainer()
     {
         // Owner's answer on phase 5 (missed 3): the image of the recipe's own runtime. A native llama-server has no image,
-        // so its digest can't be checked, even though the node's default llama.cpp image has it.
+        // so its digest can't be checked, even though the node's default llama.cpp image has it. Owner's answer 3 on phase 6:
+        // still refused, in the words "needs llama.cpp in a container"; the line is named "Digest matches".
         string digest = "sha256:" + new string('a', 64);
         var node = ListOnlyNodeRegistry.Node("pc") with
         {
@@ -341,10 +342,47 @@ public sealed class ModelEditorNewCTests : IDisposable
             .UploadFiles(InputFileContent.CreateFromBinary(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(recipe, BenchmarkStore.JsonOptions), "recipe.json"));
 
         cut.WaitForAssertion(() => Assert.Contains("pc runs llama.cpp as a native process", Text(cut, "recipe-need-image"), StringComparison.Ordinal), Wait);
+        Assert.Equal("Digest matches", cut.Find("[data-testid=recipe-need-image] th").TextContent.Trim());
+        Assert.DoesNotContain("Image met", cut.Markup, StringComparison.Ordinal);
         cut.ClickAt("[data-testid=apply-recipe]");
-        cut.WaitForAssertion(() => Assert.StartsWith(
-            "This recipe can't be applied here: pc runs llama.cpp as a native process: there is no image to check the recipe's digest sha256:aaaaaaaaaaaa… against.",
-            Text(cut, "recipe-notice"), StringComparison.Ordinal), Wait);
+        cut.WaitForAssertion(() => Assert.Equal(
+            "This recipe needs llama.cpp in a container; pc runs llama.cpp as a native process.",
+            cut.Find("[data-testid=recipe-notice] .c-ct").TextContent.Trim()), Wait);
+    }
+
+    [Fact]
+    public void ALlamaCppRecipe_OnAContainerNodeWithTheDigest_SaysDigestMatches_AndThatTheNodeChecksApproval()
+    {
+        // Owner's answer 3 on phase 6: the line compares the digest; the node's approved list is checked by the node at start.
+        string digest = "sha256:" + new string('a', 64);
+        var node = ListOnlyNodeRegistry.Node("pc") with
+        {
+            Approved = true,
+            DefaultLlamaCppImage = "ghcr.io/ggml-org/llama.cpp:server",
+            DefaultLlamaCppImageDigest = digest,
+            LastCapabilities = new NodeCapabilities
+            {
+                Protocol = Protocol.Range,
+                AgentVersion = "1.3.0",
+                Os = new NodeOsInfo("linux", "Linux", "6.8"),
+                Arch = "x64",
+                Memory = new NodeMemoryInfo(MemoryModel.Unified, 64),
+                Runtimes = [new RuntimeCapability { Kind = RuntimeKind.LlamaCpp, Delivery = LaunchDelivery.Container, Available = true }],
+            },
+        };
+        using var ctx = Context(new FakeModelRegistry(), nodes: new ListOnlyNodeRegistry(node));
+        var cut = ctx.Render<ModelEditor>();
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=source-recipe-tab]")), Wait);
+        cut.ClickAt("[data-testid=source-recipe-tab]");
+        var recipe = new DeploymentRecipe(1, "Qwen", "org/model-gguf", new string('b', 40), RuntimeKind.LlamaCpp, digest, "model-Q4_K_M.gguf",
+            8192, 4, null, "auto", null, null, null, null, null);
+        cut.FindComponent<Microsoft.AspNetCore.Components.Forms.InputFile>()
+            .UploadFiles(InputFileContent.CreateFromBinary(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(recipe, BenchmarkStore.JsonOptions), "recipe.json"));
+
+        cut.WaitForAssertion(() => Assert.Equal("Digest matches", cut.Find("[data-testid=recipe-need-image] th").TextContent.Trim()), Wait);
+        Assert.Equal("Met", cut.Find("[data-testid=recipe-need-image] td").TextContent.Trim());
+        Assert.Equal("The default image of pc has the recipe's digest. The node checks that the image is approved when the model starts.",
+            cut.Find("[data-testid=recipe-need-image] td.c-small").TextContent.Trim());
     }
 
     [Fact]

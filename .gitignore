@@ -497,3 +497,6 @@ $RECYCLE.BIN/
 .data/
 /.claude/
 .codegraph/
+
+# The demo backup the backups/restoring/restored states copy (Backup*/ above matches backups/ where git ignores case).
+!deploy/demo/backups/

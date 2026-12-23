@@ -43,6 +43,13 @@ public sealed record DownloadRequest(
 
     public bool RequireVerified { get; init; }
 
+    /// <summary>
+    /// The saved token's name when <see cref="Token"/> was picked from one (never the value), so the master's operation
+    /// reference records it and Tokens lists the running download. Not part of the API body: a raw token has no name.
+    /// </summary>
+    [JsonIgnore]
+    public string? TokenName { get; init; }
+
     /// <summary>Installed recipe selecting node-side checkpoint preparation.</summary>
     [JsonIgnore]
     public string? InstallRecipeId { get; init; }

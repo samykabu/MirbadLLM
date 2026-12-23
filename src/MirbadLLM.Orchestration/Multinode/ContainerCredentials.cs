@@ -16,8 +16,7 @@ public static class ContainerCredentials
     public static async Task<ResolvedContainerCredentials> ResolveAsync(ITokenStore? tokens, ModelDefinition model, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(model);
-        if (model.Runtime is not (RuntimeKind.Sglang or RuntimeKind.Nim or RuntimeKind.TensorFold or RuntimeKind.Basalt) || model.Container is not { } settings ||
-            (settings.SecretEnv is not { Count: > 0 } && settings.RegistryLogin is null))
+        if (SettingsNamingTokens(model) is not { } settings)
         {
             return ResolvedContainerCredentials.None;
         }
@@ -42,4 +41,44 @@ public static class ContainerCredentials
             : null;
         return new ResolvedContainerCredentials(new LaunchEnvironment(variables, [.. variables.Keys]), registry);
     }
+
+    /// <summary>
+    /// The models that name the saved token <paramref name="tokenName"/> (ignoring case, as a start reads it) and what each
+    /// reads it for: "secret variable HF_TOKEN" or "registry login for nvcr.io". Only the models whose start would read it
+    /// (<see cref="ResolveAsync"/>), so Access › Tokens says what deleting or renaming the token breaks.
+    /// </summary>
+    public static IReadOnlyList<SavedTokenUse> UsesOf(IEnumerable<ModelDefinition> models, string tokenName)
+    {
+        ArgumentNullException.ThrowIfNull(models);
+        List<SavedTokenUse> uses = [];
+        foreach (var model in models.OrderBy(m => m.Id, StringComparer.OrdinalIgnoreCase))
+        {
+            if (SettingsNamingTokens(model) is not { } settings)
+            {
+                continue;
+            }
+
+            foreach (var (variable, name) in (settings.SecretEnv ?? new Dictionary<string, string>()).OrderBy(e => e.Key, StringComparer.Ordinal))
+            {
+                if (string.Equals(name, tokenName, StringComparison.OrdinalIgnoreCase))
+                {
+                    uses.Add(new SavedTokenUse(model.Id, $"secret variable {variable}"));
+                }
+            }
+
+            if (settings.RegistryLogin is { } login && string.Equals(login.TokenName, tokenName, StringComparison.OrdinalIgnoreCase))
+            {
+                uses.Add(new SavedTokenUse(model.Id, $"registry login for {login.Host}"));
+            }
+        }
+
+        return uses;
+    }
+
+    private static ContainerRuntimeSettings? SettingsNamingTokens(ModelDefinition model) =>
+        model.Runtime is RuntimeKind.Sglang or RuntimeKind.Nim or RuntimeKind.TensorFold or RuntimeKind.Basalt && model.Container is { } settings &&
+        (settings.SecretEnv is { Count: > 0 } || settings.RegistryLogin is not null) ? settings : null;
 }
+
+/// <summary>A model that reads a saved token when it starts, and what for ("secret variable HF_TOKEN").</summary>
+public sealed record SavedTokenUse(string ModelId, string UsedFor);

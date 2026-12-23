@@ -146,7 +146,7 @@ public sealed class AgentUpdatePanelTests : IAsyncDisposable
         Assert.Contains("reconnect", cut.Find("[data-testid=agent-update-running]").TextContent, StringComparison.Ordinal);
         Assert.Contains("op-update", cut.Find("[data-testid=agent-update-operations]").ParentElement!.TextContent, StringComparison.Ordinal);
 
-        await _store.CloseAsync("op-update", AgentOperationOutcome.Succeeded, null, Ct);
+        await _store.CloseAsync("op-update", AgentOperationOutcome.Succeeded, null, ct: Ct);
         _cache.Nodes[NodeId] = _cache.Nodes[NodeId] with { State = NodeState.Degraded };
         cut.Render(p => p.Add(x => x.Row, Row()));
         Assert.Empty(cut.FindAll("[data-testid=agent-update-complete]"));
@@ -172,7 +172,7 @@ public sealed class AgentUpdatePanelTests : IAsyncDisposable
     public async Task FailureShowsItsReasonAndAllowsRetryButOldNodeIdentityDoesNotLeak()
     {
         await _store.AddAsync(Reference(), Ct);
-        await _store.CloseAsync("op-update", AgentOperationOutcome.Failed, "installer rolled back", Ct);
+        await _store.CloseAsync("op-update", AgentOperationOutcome.Failed, "installer rolled back", ct: Ct);
         var cut = Render();
         cut.WaitForAssertion(() => Assert.Contains("installer rolled back", cut.Find("[data-testid=agent-update-result]").TextContent, StringComparison.Ordinal));
         Assert.Contains("Retry update", cut.Find("[data-testid=agent-update-start]").TextContent, StringComparison.Ordinal);
@@ -185,7 +185,7 @@ public sealed class AgentUpdatePanelTests : IAsyncDisposable
     public async Task PreviousBuildsSuccessfulUpdateDoesNotBlockTheNextUpdate()
     {
         await _store.AddAsync(Reference() with { Target = "222222222222" }, Ct);
-        await _store.CloseAsync("op-update", AgentOperationOutcome.Succeeded, null, Ct);
+        await _store.CloseAsync("op-update", AgentOperationOutcome.Succeeded, null, ct: Ct);
         var cut = Render();
         Assert.Empty(cut.FindAll("[data-testid=agent-update-running]"));
         Assert.Contains("Update now", cut.Find("[data-testid=agent-update-start]").TextContent, StringComparison.Ordinal);
@@ -246,16 +246,18 @@ public sealed class AgentUpdatePanelTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task C_AFailedUpdate_IsSaidInWords_NotAsTheRawOutcome()
+    public async Task C_AFailedUpdate_SaysUpdateEndedFailed_WithItsCause_NotTheRawRecord()
     {
         await _store.AddAsync(Reference(), Ct);
-        await _store.CloseAsync("op-update", AgentOperationOutcome.Failed, "installer rolled back", Ct);
+        await _store.CloseAsync("op-update", AgentOperationOutcome.Failed, "installer rolled back", ct: Ct);
         var cut = RenderC();
         cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=agent-update-result]")));
         string text = cut.Find("[data-testid=agent-update-result]").TextContent;
-        Assert.Contains("The agent update failed", text, StringComparison.Ordinal);
+        // Owner's answer 1 on phase 6: the end state is named "Update ended: Failed", then the cause and the next step.
+        Assert.Equal("Update ended: Failed", cut.Find("[data-testid=agent-update-result] .c-ct").TextContent.Trim());
         Assert.Contains("compute-1 still runs agent", text, StringComparison.Ordinal);
-        Assert.DoesNotContain("ended: Failed", text, StringComparison.Ordinal);
+        Assert.Contains("installer rolled back. Check the node's operations before retrying.", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Failed:", text, StringComparison.Ordinal);
         Assert.Contains("Retry update", cut.Find("[data-testid=agent-update-start]").TextContent, StringComparison.Ordinal);
         Assert.Equal("The agent update was cancelled", AgentUpdatePanel.EndedTitle(Reference() with { Outcome = AgentOperationOutcome.Cancelled }));
     }

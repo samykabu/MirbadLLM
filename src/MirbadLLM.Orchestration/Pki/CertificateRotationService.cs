@@ -156,7 +156,7 @@ public sealed class CertificateRotationService : BackgroundService
             return null;
         }
 
-        string why = node.Rotation is { Error: { } error } ? $" Last renewal error: {error}" : "";
+        string why = node.Rotation is { Error: { } error } ? $" Last renewal error: {FailureText.Show(error)}" : "";
         return left <= TimeSpan.Zero
             ? $"The agent certificate expired at {notAfter:O}; re-pair the node (join --rekey).{why}"
             : $"The agent certificate expires at {notAfter:O} and has not been renewed.{why}";
@@ -259,7 +259,8 @@ public sealed class CertificateRotationService : BackgroundService
             }
             catch (Exception ex) when (ex is AgentException or AgentUnreachableException or KeyNotFoundException)
             {
-                await RecordErrorAsync(session, ex.Message).ConfigureAwait(false);
+                RotationLog.StepFailed(_logger, nodeId, rotation.RotationId, rotation.Stage, ex.Message);
+                await RecordErrorAsync(session, $"The certificate rotation of {nodeId} could not be stopped. {FailureText.Of(ex)}").ConfigureAwait(false);
                 throw new CertificateRotationException($"Could not abort rotation {rotation.RotationId} on node {nodeId}: {ex.Message}", ex);
             }
 
@@ -415,7 +416,7 @@ public sealed class CertificateRotationService : BackgroundService
         }
         catch (Exception ex) when (ex is AgentException or AgentUnreachableException or PkiException or KeyNotFoundException or CertificateRotationException)
         {
-            await RecordErrorAsync(session, ex.Message).ConfigureAwait(false);
+            await RecordErrorAsync(session, $"The certificate rotation of {nodeId} stopped. {FailureText.Of(ex)}").ConfigureAwait(false);
             RotationLog.StepFailed(_logger, nodeId, session.Rotation.RotationId, session.Rotation.Stage, ex.Message);
             throw ex as CertificateRotationException
                 ?? new CertificateRotationException($"Rotation {session.Rotation.RotationId} of node {nodeId} stopped at {session.Rotation.Stage}: {ex.Message}", ex);

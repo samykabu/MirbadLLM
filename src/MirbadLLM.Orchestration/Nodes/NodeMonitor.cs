@@ -147,6 +147,8 @@ public sealed partial class NodeMonitor : BackgroundService
             await SyncRegistrySafeAsync(stoppingToken).ConfigureAwait(false);
             using var timer = new PeriodicTimer(_options.LivenessInterval, _time);
             DateTimeOffset lastSync = _time.GetUtcNow();
+            DateTimeOffset lastSettle = lastSync;
+            Task settling = Task.CompletedTask;
             while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false))
             {
                 _cache.EvaluateLiveness();
@@ -155,6 +157,13 @@ public sealed partial class NodeMonitor : BackgroundService
                 {
                     lastSync = now;
                     await SyncRegistrySafeAsync(stoppingToken).ConfigureAwait(false);
+                }
+
+                // Off the loop: asking a silent node can take a connect time-out, and liveness runs every second.
+                if (now - lastSettle >= AgentUpdateSettleInterval && settling.IsCompleted)
+                {
+                    lastSettle = now;
+                    settling = Task.Run(() => SettleAgentUpdatesSafeAsync(stoppingToken), CancellationToken.None);
                 }
             }
         }
@@ -176,6 +185,26 @@ public sealed partial class NodeMonitor : BackgroundService
             {
                 await worker.StopAsync().ConfigureAwait(false);
             }
+        }
+    }
+
+    /// <summary>How often open agent updates are asked for (<see cref="AgentOperationRunner.SettleAgentUpdatesAsync"/>).</summary>
+    public static readonly TimeSpan AgentUpdateSettleInterval = TimeSpan.FromSeconds(30);
+
+    private async Task SettleAgentUpdatesSafeAsync(CancellationToken ct)
+    {
+        if (_runner is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _runner.SettleAgentUpdatesAsync(nodeId => _cache.GetNode(nodeId)?.LastContact, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            NodeMonitorLog.ReferencesFailed(_logger, "agent updates", ex.Message);
         }
     }
 

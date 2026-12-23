@@ -176,6 +176,12 @@ public interface IBackupDestinationManager
     /// only: the SMB password when the master kept it from the last save (null otherwise). Null for the local disk.
     /// </summary>
     Task<BackupDestinationRequest?> ExportForBackupAsync(CancellationToken ct = default) => Task.FromResult<BackupDestinationRequest?>(null);
+
+    /// <summary>
+    /// Yes or no, never the password: whether an SMB request with an empty password would use the kept one (the same
+    /// server, share and user as the kept settings). The same rule Test and Save use, so the page cannot disagree with them.
+    /// </summary>
+    bool HasKeptPassword(BackupDestinationRequest request) => false;
 }
 
 /// <summary>
@@ -222,7 +228,7 @@ public sealed partial class BackupDestinationManager(
         }
         catch (HostAgentUnavailableException ex)
         {
-            return Unavailable(ex.Message.Contains("not installed", StringComparison.Ordinal) ? AgentMissingMessage : $"The host agent did not answer: {ex.Message}", containerMount);
+            return Unavailable(ex.Message.Contains("not installed", StringComparison.Ordinal) ? AgentMissingMessage : $"The host agent did not answer. {FailureText.Of(ex)}", containerMount);
         }
         catch (HostServiceNotFoundException)
         {
@@ -230,14 +236,14 @@ public sealed partial class BackupDestinationManager(
         }
         catch (HostServiceException ex)
         {
-            return Unavailable($"The host agent could not report the backup mount: {ex.Message}", containerMount);
+            return Unavailable($"The host agent could not report the backup mount. {FailureText.Of(ex)}", containerMount);
         }
     }
 
     public async Task<BackupDestinationTestResult> TestAsync(BackupDestinationRequest request, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var body = ToAgentRequest(request);
+        var body = ToAgentRequest(WithKeptPassword(request));
         if (body is null)
         {
             return new BackupDestinationTestResult(true, $"Backups are written to {HostPath} on this DGX's disk; there is nothing to test.");
@@ -259,6 +265,7 @@ public sealed partial class BackupDestinationManager(
     {
         ArgumentNullException.ThrowIfNull(request);
         RequireAdmin(user, clientKey, "apply");
+        request = WithKeptPassword(request);
         var body = ToAgentRequest(request);
         if (body is null)
         {
@@ -382,14 +389,65 @@ public sealed partial class BackupDestinationManager(
         }
     }
 
+    /// <summary>
+    /// The SMB password is asked for only when it changes (changes.md 7.8): an SMB request with an empty password takes the
+    /// kept one when it names the same server, share and user as the kept settings. Any other request is returned as it is
+    /// (the host agent then asks for the password). The caller's object is never changed.
+    /// </summary>
+    private BackupDestinationRequest WithKeptPassword(BackupDestinationRequest request)
+    {
+        if (!string.IsNullOrEmpty(request.Password) || KeptPassword(request) is not { } password)
+        {
+            return request;
+        }
+
+        return new BackupDestinationRequest
+        {
+            Kind = request.Kind,
+            Server = request.Server,
+            Share = request.Share,
+            Subfolder = request.Subfolder,
+            Username = request.Username,
+            Password = password,
+            Domain = request.Domain,
+            SmbVersion = request.SmbVersion,
+            NfsVersion = request.NfsVersion,
+        };
+    }
+
+    public bool HasKeptPassword(BackupDestinationRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return KeptPassword(request) is not null;
+    }
+
+    /// <summary>The one rule of the kept SMB password (<see cref="WithKeptPassword"/>, <see cref="HasKeptPassword"/>): the kept
+    /// one when the request is SMB and names the same server, share and user as the kept settings; otherwise null.</summary>
+    private string? KeptPassword(BackupDestinationRequest request) =>
+        request.Kind == BackupDestinationKind.Smb &&
+        saved?.Load() is { Kind: BackupDestinationKind.Smb, Password: { Length: > 0 } password } kept &&
+        string.Equals(kept.Server.Trim(), request.Server.Trim(), StringComparison.OrdinalIgnoreCase) &&
+        string.Equals(kept.Share.Trim(), request.Share.Trim(), StringComparison.Ordinal) &&
+        string.Equals(kept.Username?.Trim() ?? "", request.Username?.Trim() ?? "", StringComparison.Ordinal)
+            ? password
+            : null;
+
     private IHostAgentBackupMountClient RequireClient() =>
         client ?? throw new HostAgentUnavailableException("The host agent is not installed (no socket).");
 
-    private void RequireAdmin(System.Security.Claims.ClaimsPrincipal? user, string clientKey, string change)
+    private void RequireAdmin(System.Security.Claims.ClaimsPrincipal? user, string clientKey, string change) =>
+        RequireAdmin(reauth, user, logger, "destination " + change, LoginDisabledMessage);
+
+    /// <summary>
+    /// The fresh admin login every change on Backups needs (the destination, the schedule, deleting a file): a signed-in
+    /// portal session, verified by <paramref name="reauth"/>. A refusal is logged and thrown with the page's sentence.
+    /// </summary>
+    /// <exception cref="AdminReauthenticationException">Admin login is off, no signed-in session, or too many attempts.</exception>
+    internal static void RequireAdmin(IAdminReauthenticator? reauth, System.Security.Claims.ClaimsPrincipal? user, ILogger logger, string change, string loginDisabledMessage)
     {
         if (reauth is null || !reauth.LoginEnabled)
         {
-            throw new AdminReauthenticationException(AdminReauthOutcome.LoginDisabled, LoginDisabledMessage);
+            throw new AdminReauthenticationException(AdminReauthOutcome.LoginDisabled, loginDisabledMessage);
         }
 
         var outcome = reauth.Verify(user);
@@ -402,7 +460,7 @@ public sealed partial class BackupDestinationManager(
         throw outcome switch
         {
             AdminReauthOutcome.RateLimited => new AdminReauthenticationException(outcome, "Too many password attempts. Try again in a minute."),
-            AdminReauthOutcome.LoginDisabled => new AdminReauthenticationException(outcome, LoginDisabledMessage),
+            AdminReauthOutcome.LoginDisabled => new AdminReauthenticationException(outcome, loginDisabledMessage),
             _ => new AdminReauthenticationException(outcome, "Sign in to the portal to perform this action. Nothing was changed."),
         };
     }
@@ -435,9 +493,9 @@ public sealed partial class BackupDestinationManager(
 
     private static string Explain(Exception ex) => ex switch
     {
-        HostAgentUnavailableException u => u.Message.Contains("not installed", StringComparison.Ordinal) ? AgentMissingMessage : $"The host agent did not answer: {u.Message}",
+        HostAgentUnavailableException u => u.Message.Contains("not installed", StringComparison.Ordinal) ? AgentMissingMessage : $"The host agent did not answer. {FailureText.Of(u)}",
         HostServiceNotFoundException => AgentOutdatedMessage,
-        _ => ex.Message,
+        _ => FailureText.Of(ex),
     };
 
     private BackupDestinationStatus ToStatus(HostAgentBackupMount mount, BackupDirectoryMount? containerMount)
@@ -476,7 +534,7 @@ public sealed partial class BackupDestinationManager(
     [LoggerMessage(Level = LogLevel.Warning, Message = "Backup destination: {Change} failed: {Reason}")]
     private static partial void LogRefused(ILogger logger, string change, string reason);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Backup destination: {Change} refused, admin re-authentication {Outcome}")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Backups: {Change} refused, admin re-authentication {Outcome}")]
     private static partial void LogReauthRefused(ILogger logger, string change, string outcome);
 }
 

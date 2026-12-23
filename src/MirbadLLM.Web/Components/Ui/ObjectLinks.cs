@@ -12,8 +12,11 @@ namespace MirbadLLM.Web.Components.Ui;
 /// </summary>
 public static class ObjectLinks
 {
-    /// <summary>The Restore tab of Backup &amp; restore, where a running restore shows.</summary>
-    public const string Restore = "backup?tab=restore";
+    /// <summary>The Restore page of Operate, where a running restore shows (<c>backup?tab=restore</c> still leads there).</summary>
+    public const string Restore = "restore";
+
+    /// <summary>The Restore page with a backup file of the controller's backup folder chosen in step 1 (changes.md 7.1, 7.12).</summary>
+    public static string RestoreFile(string fileName) => $"{Restore}?file={Escape(fileName)}";
 
     /// <summary>
     /// The Add node page. Not under <c>nodes/</c>: any id matching the node id pattern ("add", "new") is a node's page.

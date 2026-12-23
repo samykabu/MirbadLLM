@@ -117,6 +117,8 @@ public sealed partial class NavMapTests
     [InlineData("/backup", "operate", "backup")]
     [InlineData("/backup?tab=settings", "operate", "backup")]
     [InlineData("/backup?tab=restore", "operate", "restore")]
+    [InlineData("/restore", "operate", "restore")]
+    [InlineData("/restore?file=mirbadllm-backup-dgx-20261210-030000.json", "operate", "restore")]
     [InlineData("/releases", "operate", "releases")]
     [InlineData("/access", "access", "connect")]
     [InlineData("/connect", "access", "connect")]
