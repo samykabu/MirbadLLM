@@ -67,8 +67,10 @@
                             {
                                 var look = StateBadge.NodeLook(node.State, node.Draining);
                                 string? suffix = NodeSelector.StateSuffix(node);
-                                @* Pressing the scoped node again goes back to every node, as the page's own control did. *@
-                                <button type="button" aria-pressed="@(selected == node.Id ? "true" : "false")" data-state="@look.Slug" title="@look.Label" @key="node.Id"
+                                @* Pressing the scoped node again goes back to every node, as the page's own control did. The word
+                                   prints only for a node that is not Online (NodeSelector's rule), so four nodes fit the bar at
+                                   1366 px; the icon, the title and the accessible name always carry the state. *@
+                                <button type="button" aria-pressed="@(selected == node.Id ? "true" : "false")" data-state="@look.Slug" title="@look.Label" aria-label="@($"{node.Name} · {look.Label}")" @key="node.Id"
                                         data-testid="@($"subnav-scope-{node.Id}")" @onclick="() => Scope(selected == node.Id ? null : node.Id)"><Icon Name="@look.Icon" />@node.Name@(suffix is null ? "" : $" · {suffix}")</button>
                             }
                         </span>
