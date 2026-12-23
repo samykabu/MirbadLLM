@@ -237,16 +237,6 @@ public sealed partial class BackupScheduler(
         {
             try
             {
-                // Read on every turn: the schedule can be saved on the Backups page meanwhile.
-                var at = Current.ParsedDailyAt;
-                if (at is null)
-                {
-                    Log.InvalidDailyAt(logger, Current.DailyAt);
-                }
-
-                var now = timeProvider.GetLocalNow();
-                var next = NextRun(now, at ?? DefaultDailyAt, timeProvider.LocalTimeZone);
-                _nextRunAt = next;
                 using (var sleep = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken))
                 {
                     lock (_sleepGate)
@@ -256,6 +246,16 @@ public sealed partial class BackupScheduler(
 
                     try
                     {
+                        // Read on every turn, after the sleep is stored: a save from now on wakes this wait.
+                        var at = Current.ParsedDailyAt;
+                        if (at is null)
+                        {
+                            Log.InvalidDailyAt(logger, Current.DailyAt);
+                        }
+
+                        var now = timeProvider.GetLocalNow();
+                        var next = NextRun(now, at ?? DefaultDailyAt, timeProvider.LocalTimeZone);
+                        _nextRunAt = next;
                         await Task.Delay(next - now, timeProvider, sleep.Token).ConfigureAwait(false);
                     }
                     catch (OperationCanceledException) when (!stoppingToken.IsCancellationRequested)

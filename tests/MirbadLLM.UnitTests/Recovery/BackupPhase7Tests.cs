@@ -169,6 +169,31 @@ public sealed class BackupPhase7Tests : IDisposable
         }
     }
 
+    [Fact]
+    public async Task Scheduler_ASaveWhileTheLoopReadsTheClock_StillMovesTheNextRun()
+    {
+        // The fix round's item 6: a save between the loop reading the time and storing its sleep was lost until the old time.
+        Directory.CreateDirectory(BackupDir);
+        var time = new SaveOnFirstNow();
+        var (scheduler, _) = CreateScheduler(time);
+        var later = TimeOnly.FromDateTime(DateTime.Now.AddHours(2));
+        var at = new TimeOnly(later.Hour, later.Minute);
+        time.OnFirstNow = () => scheduler.SaveSchedule(new BackupScheduleChange(at.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture), 14, null, true));
+        using var cts = new CancellationTokenSource();
+        await scheduler.StartAsync(cts.Token);
+        try
+        {
+            await WaitUntilAsync(() => time.Fired); // GetStatus reads the clock too: not before the loop has
+            var expected = BackupScheduler.NextRun(DateTimeOffset.Now, at, TimeZoneInfo.Local);
+            await WaitUntilAsync(() => scheduler.GetStatus().NextRunAt == expected);
+        }
+        finally
+        {
+            await cts.CancelAsync();
+            await scheduler.StopAsync(CancellationToken.None);
+        }
+    }
+
     // ---------------------------------------------------------------- deleting a file (7.3)
 
     [Fact]
@@ -342,6 +367,26 @@ public sealed class BackupPhase7Tests : IDisposable
         {
             Assert.True(DateTime.UtcNow < deadline, "Condition not met within 10 s.");
             await Task.Delay(10);
+        }
+    }
+
+    /// <summary>The system clock that runs <see cref="OnFirstNow"/> once, at the first reading after it is set.</summary>
+    private sealed class SaveOnFirstNow : TimeProvider
+    {
+        private int _fired;
+
+        public Action? OnFirstNow { get; set; }
+
+        public bool Fired => Volatile.Read(ref _fired) == 1;
+
+        public override DateTimeOffset GetUtcNow()
+        {
+            if (OnFirstNow is { } action && Interlocked.Exchange(ref _fired, 1) == 0)
+            {
+                action();
+            }
+
+            return base.GetUtcNow();
         }
     }
 
