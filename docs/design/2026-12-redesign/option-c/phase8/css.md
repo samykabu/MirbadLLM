@@ -24,12 +24,21 @@ Checks on the branch image (`mirbadllm-demo:p8-css`, built by `preview.sh` with 
 `mirbadllm-p8-css` on 8093, full state `attention,jobs,library,runtimes,operate,backups,restoring,releases,access,
 updatefail,imagepin`):
 
-CHECKS
+- `check.py --no-others`: 0 problems on 88 rebuilt routes.
+- `contrast.py --no-others`: 28,514 text nodes on 88 routes in two themes, 0 under the floor.
+- `keys.py`: 186 of 186 checks passed.
+- `shellwidth.py`: the top bar fits at every width.
+- A scrollbar probe of my own (`vscroll.py`, every route at 1366 and 400): no table wrapper shows a vertical
+  scrollbar it should not. What scrolls both ways is meant to: `c-scroll` panels, logs, two scenario text areas, and
+  at 400 px a `c-db` body laid out on every route (735 px tall, 1,393 px of content; its rules are `c.css`'s, which
+  this package did not change; I did not look further).
 
-Build: 0 warnings, 0 errors. Whole test project: TESTS (base 87ead0d: 7,143 tests, 7,128 passed, 15 skipped,
-0 failed).
+Build: 0 warnings, 0 errors. Whole test project on 05c83f3: 7,143 tests, 7,128 passed, 15 skipped, 0 failed (base
+87ead0d: the same counts; the old-branch tests were rewritten, none deleted).
 
-Screenshots at 1366 dark in this folder: SHOTS. They show no token or password.
+Screenshots at 1366 dark in this folder: `css-model-overview-1366.png`, `css-model-editor-1366.png`,
+`css-validation-1366.png` (the emptied Served name field, not saved), `css-move-dialog-1366.png`,
+`css-install-model-1366.png`. They show no token or password.
 
 ## 2. What another package may rely on
 
@@ -294,7 +303,8 @@ element's classes, box and computed style) and its compare:
 | Image compare | attention: 1366 dark, light, 358 pages and dialogs | live data only |
 | Image compare | password: sign-in, Error, Not found, redirected pages, both themes | no difference |
 | Validation styles | model editor, emptied Served name, both themes | same as base |
-COVERAGE
+| `check.py`, `contrast.py`, `keys.py`, `shellwidth.py` | branch image, full state | 0 problems, 0 under the floor, 186/186, fits |
+| Scrollbar probe | branch image, full state, 1366 and 400 | none unintended |
 
 Not checked: hover, focus and active styles one by one (the compare captures the resting state; a removed rule only
 ever went with a class no page writes, so a pseudo-class rule on a kept class was not touched); the reconnect dialog
@@ -310,11 +320,10 @@ Chromium; the 1920 width in the compares (only in the DOM pass).
   stylesheets (`app.css` and option C's `c.css`).
 - `js/shell.js` queries `#chat-conversation .msg`, but no markup writes `msg` any more: a stale selector (not mine).
 - `ModelFieldHelp.MoveTarget` and `MoveToken` may have no reader since the old move dialog went; I left them.
-- A wish for `c.css`: the old tables had `overflow-y: hidden` on their scroll wrapper, so a wrapper never showed a
-  vertical bar. `.c-tbl-wrap` has `overflow-x: auto` only. OVERFLOW
 - Demo, for the demo package: in the base image's full state the operate step hung at `wait "$edge"` (the first
   SIGTERM to agent-demo-edge was lost; a second `kill -TERM` inside the container let it finish). The branch image's
   run went through. Also, `preview.sh` builds with the commit only for `operate`, `releases` and `updatefail`; an
   image built for the calm fleet and then started with `updatefail` by `docker run` times out at "demo-bad's update
   to fail", because master and agents are the same build.
-- Images to remove if still there: none (I removed `mirbadllm-demo:p8-css-base` and `mirbadllm-demo:p8-css`).
+- Nothing of mine is left running: my container is stopped and removed, and so are `mirbadllm-demo:p8-css-base` and
+  `mirbadllm-demo:p8-css`.
