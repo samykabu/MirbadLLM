@@ -85,7 +85,7 @@ public sealed class ScenariosPageTests : IDisposable
         using var ctx = Context();
         var page = Render(ctx);
 
-        Assert.True(typeof(Scenarios).IsDefined(typeof(RebuiltPageAttribute), inherit: false));
+        Assert.Equal(["c-ui", "c-page"], page.Find("[data-testid=scenarios]").ClassList.ToArray()); // the CPage root
         Assert.Equal("Scenarios", page.Find("[data-testid=page-title]").TextContent);
         Assert.Equal("2 scenarios · 3 revisions", Text(page, "scenarios-stamp"));
         var rows = page.FindAll(".c-sc-list button");

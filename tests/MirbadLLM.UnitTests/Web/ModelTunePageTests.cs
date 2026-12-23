@@ -122,8 +122,7 @@ public sealed class ModelTunePageTests : IDisposable
         using var h = Create();
         var cut = Render(h);
 
-        Assert.True(typeof(ModelTune).IsDefined(typeof(RebuiltPageAttribute), inherit: false));
-        Assert.Contains("c-ui", cut.Find("[data-testid=model-tune]").ClassName, StringComparison.Ordinal);
+        Assert.Equal(["c-ui", "c-page"], cut.Find("[data-testid=model-tune]").ClassList.ToArray()); // the CPage root
         Assert.NotNull(cut.Find("[data-testid=tune-start]"));
         Assert.Contains("you apply the winner", cut.Find("[data-testid=tune-start]").TextContent, StringComparison.Ordinal);
         cut.WaitForAssertion(() => Assert.Equal("dialog", cut.Find("[data-testid=start-tuning]").GetAttribute("aria-haspopup")), TimeSpan.FromSeconds(5));

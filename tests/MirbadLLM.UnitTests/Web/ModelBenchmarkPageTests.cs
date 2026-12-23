@@ -118,8 +118,7 @@ public sealed class ModelBenchmarkPageTests : IDisposable
         using var h = Create();
         var cut = Render(h);
 
-        Assert.True(typeof(ModelBenchmark).IsDefined(typeof(RebuiltPageAttribute), inherit: false));
-        Assert.Contains("c-ui", cut.Find("[data-testid=model-benchmark]").ClassName, StringComparison.Ordinal);
+        Assert.Equal(["c-ui", "c-page"], cut.Find("[data-testid=model-benchmark]").ClassList.ToArray()); // the CPage root
         Assert.NotNull(cut.Find("[data-testid=benchmark-start]"));
         Assert.NotNull(cut.Find("[data-testid=benchmark-runs]"));
         Assert.Equal("dialog", cut.Find("[data-testid=run-benchmark]").GetAttribute("aria-haspopup"));

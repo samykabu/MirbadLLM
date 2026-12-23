@@ -4,7 +4,7 @@
    top bar with the five goals, the second bar with the goal's pages, the system messages, then the page. Rendered
    statically: what is live is an interactive island of its own (TopBarLive, SubNav, the banners, the panels) and the
    rest is plain markup driven by js/shell.js and js/frame.js.
-   "c-ui" is written on each shell piece; every page is rebuilt (its root is CPage, marked [RebuiltPage]) and is
+   "c-ui" is written on each shell piece; every page is rebuilt (its root is CPage) and is
    rendered straight into <main>, where c.css gives it the window frame. *@
 
 @* js/shell.js moves focus to #main on activation (a plain hash link only scrolls, and Blazor's enhanced

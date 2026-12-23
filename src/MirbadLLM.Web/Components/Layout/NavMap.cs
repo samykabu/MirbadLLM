@@ -1,4 +1,3 @@
-using System.Reflection;
 using Microsoft.AspNetCore.Components;
 using MirbadLLM.Web.Components.Ui;
 
@@ -62,9 +61,7 @@ public sealed record NavAlias(string Old, string Now, string Name, string Keeps 
 /// <param name="Template">The route template that matched ("/models/{Id}/logs"); null when no route matched.</param>
 /// <param name="Subject">The kind of object the page is about.</param>
 /// <param name="SubjectId">That object's id, unescaped; null when <see cref="Subject"/> is None or the address carries no id.</param>
-/// <param name="Rebuilt">True when the page draws option C itself (<see cref="RebuiltPageAttribute"/>): the layout then
-/// gives it the bare frame; false for a page a later phase rebuilds, which the layout wraps in the old page frame.</param>
-public sealed record NavPlace(NavGoal? Goal, NavItem? Item, NavFrame Frame, string? Template, NavSubject Subject, string? SubjectId, bool Rebuilt)
+public sealed record NavPlace(NavGoal? Goal, NavItem? Item, NavFrame Frame, string? Template, NavSubject Subject, string? SubjectId)
 {
     /// <summary>True when a route of the product matched the address.</summary>
     public bool Found => Template is not null;
@@ -204,8 +201,6 @@ public static class NavMap
         new("/not-found", null, null, NavFrame.Plain),
     ];
 
-    private static readonly Lazy<HashSet<string>> RebuiltTemplates = new(() => ReadRebuilt(typeof(NavMap).Assembly));
-
     /// <summary>Every route template the map knows, as written in the pages' <c>@page</c> lines.</summary>
     public static IEnumerable<string> Templates => Routes.Select(r => r.Template);
 
@@ -233,7 +228,7 @@ public static class NavMap
 
         if (best is null)
         {
-            return new NavPlace(null, null, NavFrame.Plain, null, NavSubject.None, null, IsRebuilt("/not-found"));
+            return new NavPlace(null, null, NavFrame.Plain, null, NavSubject.None, null);
         }
 
         string? itemKey = best.ItemKey;
@@ -249,11 +244,8 @@ public static class NavMap
             : best.SubjectQuery is { } key ? QueryValue(query, key)
             : ParameterValue(best.Segments, segments);
         return new NavPlace(best.Goal, best.Goal?.Items.FirstOrDefault(i => i.Key == itemKey), best.Frame, best.Template, best.Subject,
-            string.IsNullOrEmpty(objectId) ? null : objectId, IsRebuilt(best.Template));
+            string.IsNullOrEmpty(objectId) ? null : objectId);
     }
-
-    /// <summary>True when the page of <paramref name="template"/> carries <see cref="RebuiltPageAttribute"/>.</summary>
-    public static bool IsRebuilt(string template) => RebuiltTemplates.Value.Contains(template);
 
     /// <summary>
     /// The words at the right end of the second bar: "Serve / Models", or "Serve / Models / example-8b-instruct" with
@@ -279,28 +271,6 @@ public static class NavMap
         }
 
         return parts;
-    }
-
-    private static HashSet<string> ReadRebuilt(Assembly assembly)
-    {
-        var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var type in assembly.GetTypes())
-        {
-            if (type.GetCustomAttribute<RebuiltPageAttribute>() is not { } mark)
-            {
-                continue;
-            }
-
-            foreach (var route in type.GetCustomAttributes<RouteAttribute>())
-            {
-                if (mark.Templates.Count == 0 || mark.Templates.Contains(route.Template, StringComparer.OrdinalIgnoreCase))
-                {
-                    set.Add(route.Template);
-                }
-            }
-        }
-
-        return set;
     }
 
     private static (string Path, string Query) SplitAddress(string address)

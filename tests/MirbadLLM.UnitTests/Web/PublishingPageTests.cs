@@ -77,11 +77,11 @@ public sealed class PublishingPageTests : IDisposable
     [Fact]
     public void IsARebuiltPage_NamedPublishing()
     {
-        Assert.True(typeof(AlmanacSettings).IsDefined(typeof(RebuiltPageAttribute), inherit: false));
         using var ctx = Context();
         var page = ctx.Render<AlmanacSettings>();
         page.WaitForAssertion(() => Assert.Equal("Not paired", Text(page, "almanac-paired")), Wait);
 
+        Assert.Equal(["c-ui", "c-page"], page.Find("[data-testid=almanac]").ClassList.ToArray()); // the CPage root
         Assert.Equal("Publishing", page.Find("[data-testid=almanac] h1").TextContent.Trim());
         Assert.Contains("Model Almanac at almanac.test · 0 published · 0 withdrawn", Text(page, "almanac-stamp"), StringComparison.Ordinal);
         Assert.Contains("A run is published only when you press Publish on it and confirm.", Text(page, "almanac-what"), StringComparison.Ordinal);
