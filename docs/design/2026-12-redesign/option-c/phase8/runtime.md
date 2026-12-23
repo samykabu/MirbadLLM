@@ -6,8 +6,8 @@ Branch `redesign/c-phase8-runtime`, worktree `work/c-p8-runtime`, preview port 8
 ## 1. State
 
 Done. Base totals (b8a2251 plus the first editor edits, before any test change): 7138 tests, 7123 passed, 15 skipped,
-0 failed. Last full run (1cacd8b): 7164 tests, 7149 passed, 15 skipped, 0 failed; after it only the callout's wrap
-rule changed (its tests and the scoped-CSS tests pass).
+0 failed. Last full run (1f9513b, the package's last code commit): 7164 tests, 7149 passed, 15 skipped, 0 failed;
+build 0 warnings, 0 errors.
 
 - **Item 1, Basalt reasoning effort and draft depth.** Settings and Add model (How it runs › Memory and context, the
   Basalt branch; wizard step Memory). "Basalt reasoning effort" is a select (Template default, none, low, medium, high,
