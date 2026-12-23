@@ -100,13 +100,17 @@ public sealed class OldAddressTests(OldAddressTests.Host host) : IClassFixture<O
     {
         // /dev/kit is the only development-only address; the demo (Development) shows it, a real master does not.
         using var factory = new AuthWebFactory { AdminPassword = null };
-        using var production = factory.WithWebHostBuilder(b => b.UseEnvironment("Production"));
+        // Program reads the data path before the factory's app configuration applies; outside Development it would fall back
+        // to /data (the Data Protection keys), which a CI user cannot create. Host settings reach Program in time.
+        using var production = factory.WithWebHostBuilder(b => b.UseEnvironment("Production").UseSetting("MirbadLLM:DataPath", factory.DataDir));
         using var client = production.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
 
         using var response = await client.GetAsync("/dev/kit", Ct);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.DoesNotContain("data-testid=\"kit-sample\"", await response.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+        // The keys went to the throwaway folder, not to /data (C:\data on Windows).
+        Assert.True(Directory.Exists(Path.Combine(factory.DataDir, "dataprotection-keys")));
         using var development = await host.Client.GetAsync("/dev/kit", Ct);
         Assert.Contains("data-testid=\"kit-sample\"", await development.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
     }
