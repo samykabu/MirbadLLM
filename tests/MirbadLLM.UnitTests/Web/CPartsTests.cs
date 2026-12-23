@@ -54,27 +54,29 @@ public sealed class CPartsTests
     }
 
     [Fact]
-    public void WithoutTheScope_ASharedPartKeepsItsOldMarkup()
+    public void WithoutAScope_ASharedPartDrawsOptionC()
     {
+        // Phase 8: the old look is gone, so a part draws option C wherever it is rendered, also outside CPage and CScope.
         using var ctx = NewContext();
         var badge = ctx.Render<StateBadge>(p => p.Add(x => x.State, ModelState.Ready));
-        Assert.NotNull(badge.Find(".state.state--ready"));
-        Assert.Empty(badge.FindAll("[class*=c-]"));
+        Assert.NotNull(badge.Find(".c-st.c-st--ready"));
+        Assert.Empty(badge.FindAll(".state"));
 
-        var empty = ctx.Render<EmptyState>(p => p.Add(x => x.Title, "Nothing").Add(x => x.Actions, "<a class=\"btn\" href=\"models\">Go</a>"));
-        Assert.NotNull(empty.Find(".empty .empty-actions"));
-        Assert.Empty(empty.FindAll(".c-empty"));
+        var empty = ctx.Render<EmptyState>(p => p.Add(x => x.Title, "Nothing").Add(x => x.Actions, "<a class=\"c-btn\" href=\"models\">Go</a>"));
+        Assert.NotNull(empty.Find(".c-empty .c-btns"));
+        Assert.Empty(empty.FindAll(".empty"));
 
-        var tile = ctx.Render<StatTile>(p => p.Add(x => x.Label, "Ready").Add(x => x.Value, "3").Add(x => x.ShowTrend, false));
-        Assert.NotNull(tile.Find(".tile .tile-number"));
-        Assert.Empty(tile.FindAll(".c-kpi"));
+        var tile = ctx.Render<StatTile>(p => p.Add(x => x.Label, "Ready").Add(x => x.Value, "3"));
+        Assert.NotNull(tile.Find(".c-kpi .c-v"));
+        Assert.Empty(tile.FindAll(".tile"));
 
         var head = ctx.Render<PageHeader>(p => p.Add(x => x.Title, "Models"));
-        Assert.NotNull(head.Find("header.page-header"));
+        Assert.NotNull(head.Find(".c-pagehead h1"));
+        Assert.Empty(head.FindAll("header.page-header"));
 
         var dialog = ctx.Render<ConfirmDialog>(p => p.Add(x => x.Open, true).Add(x => x.Title, "Stop a?").Add(x => x.ConfirmLabel, "Stop"));
-        Assert.NotNull(dialog.Find("dialog.ss-dialog"));
-        Assert.Empty(dialog.FindAll(".c-dlg"));
+        Assert.NotNull(dialog.Find("dialog.c-ui.c-dlg"));
+        Assert.Empty(dialog.FindAll(".ss-dialog"));
     }
 
     // ---- card and grid ----
@@ -302,13 +304,13 @@ public sealed class CPartsTests
     }
 
     [Fact]
-    public void StateBadge_FreeText_OnAPageThatIsNotRebuilt_UsesTheOldStateClasses()
+    public void StateBadge_FreeText_WithoutAScope_DrawsOptionCsStateWord()
     {
         using var ctx = NewContext();
         var cut = ctx.Render<StateBadge>(p => p.Add(x => x.Text, "Running").Add(x => x.Tone, Tone.Busy));
 
-        Assert.Equal("state state--starting", cut.Find("span").ClassName);
-        Assert.Equal("Running", cut.Find("span > span").TextContent);
+        Assert.Equal("c-st c-st--busy", cut.Find("span").ClassName);
+        Assert.Equal("Running", cut.Find("span").TextContent.Trim());
     }
 
     [Theory]
@@ -445,7 +447,7 @@ public sealed class CPartsTests
     }
 
     [Fact]
-    public void ConfirmDialog_OnAPageThatIsNotRebuilt_ShowsARefusalInTheOldDialog()
+    public void ConfirmDialog_WithoutAScope_ShowsARefusalInOptionCsDialog()
     {
         using var ctx = NewContext();
         var cut = ctx.Render<ConfirmDialog>(p => p.Add(x => x.Open, true).Add(x => x.Title, "Stop a?").Add(x => x.ConfirmLabel, "Stop")
@@ -455,9 +457,10 @@ public sealed class CPartsTests
 
         var refusal = cut.Find("[data-testid=confirm-dialog-refusal]");
         Assert.Equal("alert", refusal.GetAttribute("role"));
-        Assert.Contains("callout--failed", refusal.ClassList);
+        Assert.Contains("c-callout--bad", refusal.ClassList);
         Assert.Contains("node-a did not answer", refusal.TextContent, StringComparison.Ordinal);
-        Assert.NotNull(cut.Find("dialog.ss-dialog"));
+        Assert.NotNull(cut.Find("dialog.c-ui.c-dlg"));
+        Assert.Empty(cut.FindAll(".ss-dialog"));
     }
 
     [Fact]
@@ -774,7 +777,7 @@ public sealed class CPartsTests
     public void PageHeader_OptionC_IsOneLine_Title_Stamp_Context_Actions()
     {
         using var ctx = NewContext();
-        var cut = ctx.Render<PageHeader>(p => p.AddCascadingValue(UiKit.C).Add(x => x.Title, "Models").Add(x => x.BackHref, "models")
+        var cut = ctx.Render<PageHeader>(p => p.AddCascadingValue(UiKit.C).Add(x => x.Title, "Models")
             .Add(x => x.Stamp, "6 models · 3 nodes · figures 3 s old")
             .Add(x => x.Subtitle, "whole fleet")
             .Add(x => x.Actions, "<a class=\"c-btn c-btn--primary\" href=\"models/new\">Add model</a>"));
@@ -814,11 +817,12 @@ public sealed class CPartsTests
     }
 
     [Fact]
-    public void Pager_OnAPageThatIsNotRebuilt_StaysHiddenWhileEverythingFits()
+    public void Pager_WithoutAScope_StatesTheRangeEvenWhenEverythingFits()
     {
         using var ctx = NewContext();
         var cut = ctx.Render<Pager>(p => p.Add(x => x.Total, 6).Add(x => x.QueryPrefix, ""));
-        Assert.Empty(cut.FindAll("nav"));
+        Assert.Equal("1–6 of 6", cut.Find("nav.c-pager [aria-live=polite]").TextContent);
+        Assert.Empty(cut.FindAll("nav button"));
     }
 
     [Fact]
@@ -912,12 +916,13 @@ public sealed class CPartsTests
     }
 
     [Fact]
-    public void Drawer_OnAPageThatIsNotRebuilt_KeepsTheSidePanel()
+    public void Drawer_WithoutAScope_IsOptionCsDrawerOverAScrim()
     {
         using var ctx = NewContext();
         var cut = ctx.Render<Drawer>(p => p.Add(x => x.Open, true).Add(x => x.TitleId, "t").AddChildContent("<p>x</p>"));
-        Assert.NotNull(cut.Find("aside.side-panel.side-panel--open"));
-        Assert.Empty(cut.FindAll(".c-drawer, .c-scrim"));
+        Assert.NotNull(cut.Find("aside.c-ui.c-drawer.c-open"));
+        Assert.NotNull(cut.Find(".c-scrim.c-open"));
+        Assert.Empty(cut.FindAll(".side-panel"));
     }
 
     [Fact]

@@ -39,7 +39,7 @@
                 <ChildContent>
                     @if (Shown.Count == 0)
                     {
-                        <EmptyState NoMatch="true" Title="No tool matches" HeadingLevel="3" TestId="mcp-tools-none">
+                        <EmptyState NoMatch="true" Title="No tool matches" TestId="mcp-tools-none">
                             <ChildContent><p>No tool in this filter has "@_search" in its name, description or arguments.</p></ChildContent>
                             <Actions><ActionButton Small="true" OnClick="ClearFilters" TestId="mcp-tools-clear">Show all tools</ActionButton></Actions>
                         </EmptyState>

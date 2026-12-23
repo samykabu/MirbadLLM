@@ -4,10 +4,8 @@
    top bar with the five goals, the second bar with the goal's pages, the system messages, then the page. Rendered
    statically: what is live is an interactive island of its own (TopBarLive, SubNav, the banners, the panels) and the
    rest is plain markup driven by js/shell.js and js/frame.js.
-   "c-ui" is written on each shell piece and never around the page body: a page that is not rebuilt stays outside
-   option C's element rules. A rebuilt page (its root is CPage, marked [RebuiltPage]) is rendered straight into
-   <main>, where c.css gives it the window frame. Any other page keeps the frame it was written for, the padding of
-   app.css's ".main" and its ".page", at the full width of the window, until its phase rebuilds it. *@
+   "c-ui" is written on each shell piece; every page is rebuilt (its root is CPage, marked [RebuiltPage]) and is
+   rendered straight into <main>, where c.css gives it the window frame. *@
 
 @* js/shell.js moves focus to #main on activation (a plain hash link only scrolls, and Blazor's enhanced
    navigation would swallow it). *@
@@ -23,7 +21,7 @@
     @* The system messages, in this order, above every page; each pushes the page down and none covers it. They keep
        the markup they have today until the messages package rebuilds them. One-time tips (js/tour.js) land in the
        slot after them. *@
-    <div class="@(_place.Rebuilt ? "c-notices c-notices--c" : "c-notices")">
+    <div class="c-notices c-notices--c">
         <RecoveryBanner />
         <TakeoverBanner @rendermode="InteractiveServer" />
         <MaintenanceBanner @rendermode="InteractiveServer" />
@@ -32,19 +30,7 @@
     </div>
 
     <main id="main" tabindex="-1">
-        @if (_place.Rebuilt)
-        {
-            @Body
-        }
-        else
-        {
-            @* The old page frame. *@
-            <div class="main c-oldframe">
-                <div class="page">
-                    @Body
-                </div>
-            </div>
-        }
+        @Body
     </main>
 </div>
 

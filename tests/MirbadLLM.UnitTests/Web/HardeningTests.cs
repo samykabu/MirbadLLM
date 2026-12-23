@@ -326,7 +326,7 @@ public sealed partial class HardeningTests
     // ---------- Column help ----------
 
     [Fact]
-    public void BenchmarkResult_ColumnsExplainThemselves_AndALegendFollows()
+    public void BenchmarkResult_ColumnsExplainThemselves_WithTheUnitInEveryHeader()
     {
         using var ctx = new BunitContext();
         ctx.JSInterop.Mode = JSRuntimeMode.Loose;
@@ -336,11 +336,13 @@ public sealed partial class HardeningTests
 
         var cut = ctx.Render<BenchmarkResultView>(p => p.Add(x => x.Result, result).Add(x => x.TestId, "r"));
 
-        var button = cut.Find("[data-testid=colhelp-r-ttft95]");
-        Assert.Equal("About: TTFT p95", button.GetAttribute("aria-label"));
-        Assert.Equal(button.GetAttribute("popovertarget"), cut.Find("[data-testid=colhelp-panel-r-ttft95]").GetAttribute("id"));
-        Assert.Contains("slowest 5 %", cut.Find("[data-testid=colhelp-panel-r-ttft95]").TextContent, StringComparison.Ordinal);
-        Assert.Contains("TTFT = time to first token", cut.Find("[data-testid=r-legend]").TextContent, StringComparison.Ordinal);
+        // Option C (MB-02): each column says in words what it measures and its unit sits in the header, so no
+        // abbreviation needs a legend; the bar column is named for screen readers.
+        var headers = cut.FindAll("[data-testid=r-levels] thead th");
+        Assert.Contains(headers, h => h.TextContent == "First tokenp95 · s" && h.QuerySelector("small")!.TextContent == "p95 · s");
+        Assert.Contains(headers, h => h.TextContent == "Totaltok/s");
+        Assert.Equal("Total as a bar", cut.Find("[data-testid=r-levels] th.c-bm-bar").GetAttribute("aria-label"));
+        Assert.DoesNotContain("TTFT", cut.Markup, StringComparison.Ordinal);
     }
 
     [GeneratedRegex("<a class=\"skip-link\" href=\"#main\" data-skip-link")]

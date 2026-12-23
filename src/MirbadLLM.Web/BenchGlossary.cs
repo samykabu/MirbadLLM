@@ -1,7 +1,7 @@
 namespace MirbadLLM.Web;
 
 /// <summary>
-/// The words behind the benchmark and tuning tables' column headers (shown through <c>ColumnHelp</c>) and
+/// The words behind the benchmark and tuning tables' column headers and
 /// their one-line legends. One place, so Benchmark, Tune and the result view explain a column the same way.
 /// </summary>
 public static class BenchGlossary

@@ -9,8 +9,8 @@
    history, and the installer asks for it; "Token in the command" is the one-line form the master builds. Every value has
    a Copy button that copies the exact, unwrapped text. The token lives only in this component's parameters: it is never
    put in the URL, logged, or kept after the dialog closes. *@
-<div class="@(C ? "join-command c-stack" : "join-command")" data-testid="@TestId">
-    <Tabs Items="OsTabs" @bind-SelectedId="_os" AriaLabel="Operating system" TestId="@($"{TestId}-os")" Variant="@(C ? TabsVariant.Segmented : TabsVariant.Line)">
+<div class="join-command c-stack" data-testid="@TestId">
+    <Tabs Items="OsTabs" @bind-SelectedId="_os" AriaLabel="Operating system" TestId="@($"{TestId}-os")" Variant="TabsVariant.Segmented">
         <ChildContent Context="os">
             @if (os == "linux")
             {
@@ -81,7 +81,7 @@
         <p class="@Muted" data-testid="@($"{TestId}-os-note")">@MissingOsNote</p>
     }
 
-    <dl class="@(C ? "c-kv join-facts" : "kv kv--wide join-facts")">
+    <dl class="c-kv join-facts">
         @if (NodeUid is not null)
         {
             <dt>Node uid</dt>
@@ -95,29 +95,19 @@
         {
             <dt>Agent</dt>
             <dd data-testid="@($"{TestId}-agent")">
-                @if (C)
-                {
-                    @* One line for the bundles; their SHA-256 (the command checks them itself) open on demand, so the card stays in one window. *@
-                    <span data-testid="@($"{TestId}-agent-summary")">@BundleSummary(Response.AgentDownload!.Bundles)</span>
-                    <details class="join-bundles" data-testid="@($"{TestId}-agent-hashes")">
-                        <summary class="c-small">SHA-256 of the @Response.AgentDownload!.Bundles.Count @(Response.AgentDownload!.Bundles.Count == 1 ? "bundle" : "bundles")</summary>
-                        @foreach (AgentBundleLink bundle in Response.AgentDownload!.Bundles)
-                        {
-                            <div class="c-small"><code>@bundle.Rid</code> <code class="join-hash">@bundle.Sha256</code></div>
-                        }
-                    </details>
-                }
-                else
-                {
+                @* One line for the bundles; their SHA-256 (the command checks them itself) open on demand, so the card stays in one window. *@
+                <span data-testid="@($"{TestId}-agent-summary")">@BundleSummary(Response.AgentDownload!.Bundles)</span>
+                <details class="join-bundles" data-testid="@($"{TestId}-agent-hashes")">
+                    <summary class="c-small">SHA-256 of the @Response.AgentDownload!.Bundles.Count @(Response.AgentDownload!.Bundles.Count == 1 ? "bundle" : "bundles")</summary>
                     @foreach (AgentBundleLink bundle in Response.AgentDownload!.Bundles)
                     {
-                        <div><code>@bundle.Rid</code> <span class="num">@bundle.Version</span> · sha256 <code class="join-hash">@bundle.Sha256</code></div>
+                        <div class="c-small"><code>@bundle.Rid</code> <code class="join-hash">@bundle.Sha256</code></div>
                     }
-                }
+                </details>
             </dd>
         }
         <dt>Expires</dt>
-        <dd><span class="@(C ? "c-num" : "num")" data-testid="@($"{TestId}-expires")">@ExpiryText(Response.ExpiresAt, Now)</span></dd>
+        <dd><span class="c-num" data-testid="@($"{TestId}-expires")">@ExpiryText(Response.ExpiresAt, Now)</span></dd>
     </dl>
     @if (_copyFailed)
     {
@@ -186,13 +176,7 @@
 
     private string TokenName => IsRekey ? "Re-pair token" : "Join token";
 
-    [CascadingParameter]
-    public UiKit Kit { get; set; }
-
-    /// <summary>Option C's look (inside CPage or CScope).</summary>
-    private bool C => Kit == UiKit.C;
-
-    private string Muted => C ? "c-muted c-small" : "muted";
+    private const string Muted = "c-muted c-small";
 
     /// <summary>The master's line downloads and checks the agent bundle itself (the master serves bundles).</summary>
     private bool DownloadsAgent => Response.AgentDownload is { Bundles.Count: > 0 } && MirbadLLM.Web.Api.LinuxInstallerLine.Of(Response, NodeUid)?.DownloadsAgent == true;
@@ -256,40 +240,19 @@
 
     private RenderFragment CommandBlock(string text, string key, string label) => __builder =>
     {
-        @if (C)
-        {
-            <div class="c-codebox">
-                <pre class="c-log c-log--wrap join-cmd" data-testid="@($"{TestId}-{key}")"><code>@text</code></pre>
-                @CopyButton(text, key, label)
-            </div>
-            return;
-        }
-        <div class="join-block">
-            <pre class="code-block join-code" data-testid="@($"{TestId}-{key}")"><code>@text</code></pre>
-            <button type="button" class="btn btn-sm btn-outline-secondary join-copy" aria-label="@label" data-testid="@($"{TestId}-{key}-copy")"
-                    @onclick="() => CopyAsync(text, key)">
-                <Icon Name="@(_copied == key ? "check" : "copy")" /> @(_copied == key ? "Copied" : "Copy")
-            </button>
+        <div class="c-codebox">
+            <pre class="c-log c-log--wrap join-cmd" data-testid="@($"{TestId}-{key}")"><code>@text</code></pre>
+            @CopyButton(text, key, label)
         </div>
     };
 
     /// <summary>The token alone, for the prompt forms: "Join token" or "Re-pair token" (one name, changes.md 6.5).</summary>
     private RenderFragment TokenBlock(string key) => __builder =>
     {
-        @if (C)
-        {
-            <div class="c-field">
-                <span class="c-lbl">@TokenName <small>paste it when the installer asks</small></span>
-                <div class="c-secret"><span class="join-secret" data-testid="@($"{TestId}-{key}")">@Response.Token</span>@CopyButton(Response.Token, key, "Copy the token")</div>
-            </div>
-        }
-        else
-        {
-            <div class="join-token-row">
-                <span class="field-label">@TokenName</span>
-                @CommandBlock(Response.Token, key, "Copy the token")
-            </div>
-        }
+        <div class="c-field">
+            <span class="c-lbl">@TokenName <small>paste it when the installer asks</small></span>
+            <div class="c-secret"><span class="join-secret" data-testid="@($"{TestId}-{key}")">@Response.Token</span>@CopyButton(Response.Token, key, "Copy the token")</div>
+        </div>
     };
 
     private RenderFragment CopyButton(string text, string key, string label) => __builder =>
@@ -302,28 +265,10 @@
     /// <summary>How the token travels: at a prompt (the default, MN-126) or in the command.</summary>
     private RenderFragment ModeChoice(string key, bool inline, Action<bool> set) => __builder =>
     {
-        @if (C)
-        {
-            <div class="c-seg" role="group" aria-label="How to pass the token" data-testid="@($"{TestId}-{key}")">
-                <button type="button" aria-pressed="@(inline ? "false" : "true")" data-testid="@($"{TestId}-{key}-prompt")" @onclick="() => set(false)">Paste the token at a prompt</button>
-                <button type="button" aria-pressed="@(inline ? "true" : "false")" data-testid="@($"{TestId}-{key}-inline")" @onclick="() => set(true)">Token in the command</button>
-            </div>
-        }
-        else
-        {
-            <div class="segmented" role="radiogroup" aria-label="How to pass the token" data-testid="@($"{TestId}-{key}")">
-                <label class="segmented-option">
-                    <input type="radio" name="@($"{TestId}-{key}")" checked="@(!inline)" data-testid="@($"{TestId}-{key}-prompt")"
-                           @onchange="() => set(false)" />
-                    <span>Paste the token at a prompt</span>
-                </label>
-                <label class="segmented-option">
-                    <input type="radio" name="@($"{TestId}-{key}")" checked="@inline" data-testid="@($"{TestId}-{key}-inline")"
-                           @onchange="() => set(true)" />
-                    <span>Token in the command</span>
-                </label>
-            </div>
-        }
+        <div class="c-seg" role="group" aria-label="How to pass the token" data-testid="@($"{TestId}-{key}")">
+            <button type="button" aria-pressed="@(inline ? "false" : "true")" data-testid="@($"{TestId}-{key}-prompt")" @onclick="() => set(false)">Paste the token at a prompt</button>
+            <button type="button" aria-pressed="@(inline ? "true" : "false")" data-testid="@($"{TestId}-{key}-inline")" @onclick="() => set(true)">Token in the command</button>
+        </div>
     };
 
     private async Task CopyAsync(string text, string key)

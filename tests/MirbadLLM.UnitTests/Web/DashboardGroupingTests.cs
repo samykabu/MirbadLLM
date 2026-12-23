@@ -284,17 +284,6 @@ public sealed partial class DashboardGroupingTests
     [GeneratedRegex(@"(blazor:on\w+)=""\d+""")]
     private static partial Regex EventHandlerId();
 
-    [Fact]
-    public void SingleNode_KeepsMemoryHeadroom()
-    {
-        // The single node's top bar is in DashboardGroupingTests.Shell.cs (SingleNode_TheTopBarShowsReadyAndNodes).
-        using var ctx = Context([], cache: new FakeNodeStatusCache(Dgx()));
-
-        var bar = ctx.Render<MemoryHeadroom>(p => p
-            .Add(x => x.TotalGiB, 119.7).Add(x => x.AvailableGiB, 80.5).Add(x => x.ModelsGiB, 36).Add(x => x.ReserveGiB, 8));
-        Normalize(bar.Markup).MarkupMatches(Normalize(Fixture("memory-headroom-unified.html")));
-    }
-
     // ---------- Several nodes ----------
 
     [Fact]
@@ -507,30 +496,22 @@ public sealed partial class DashboardGroupingTests
 
     // The shell on this fleet (the top bar's counts and readouts, the second bar): DashboardGroupingTests.Shell.cs.
 
-    // ---------- MemoryHeadroom per-GPU variant ----------
+    // ---------- The memory bar's split (the node page's memory card draws it; NodesPageTests check the card) ----------
 
     [Fact]
-    public void MemoryHeadroom_PerGpu_DrawsOneBarPerGpu_AndDashesWhatIsNotReported()
+    public void MemoryBar_SplitsModelsOtherAndReserve_AndSaysWhenTheReadingsDisagree()
     {
-        using var ctx = new BunitContext();
-        var cut = ctx.Render<MemoryHeadroom>(p => p
-            .Add(x => x.Title, "GPU memory")
-            .Add(x => x.HeadingLevel, 3)
-            .Add(x => x.IdPrefix, "x")
-            .Add(x => x.Gpus, [
-                new GpuHeadroom(0, "GPU-a", "RTX 4060 Ti", 16, 6, 8, 1),
-                new GpuHeadroom(1, "GPU-b", null, null, null, 0, 0),
-            ]));
+        // 8 GiB of models, 10 GiB used, 1 GiB reserve of a 16 GiB GPU (the old per-GPU bar's sample).
+        var gpu = new MemoryHeadroom.BarMath(Total: 16, Available: 6, Models: 8, Reserve: 1);
+        Assert.Equal(["50%", "12.5%", "6.25%"], new[] { gpu.Pct(gpu.ModelsShown), gpu.Pct(gpu.Other), gpu.Pct(gpu.ReserveShown) });
+        Assert.Null(MemoryHeadroom.Disagreement(gpu));
 
-        Assert.Equal("H3", cut.Find("#x-headroom-title").TagName);
-        Assert.Equal("x-headroom-title", cut.Find("[data-testid=x-memory-bar]").GetAttribute("aria-labelledby"));
-        var segments = cut.FindAll("[data-testid=x-memory-gpu-0-track] .headroom-seg");
-        Assert.Equal(["width:50%", "width:12.5%", "width:6.25%"], segments.Select(s => s.GetAttribute("style")).ToArray()); // 8, 10−8, 1 of 16
-
-        Assert.Empty(cut.FindAll("[data-testid=x-memory-gpu-1-track] .headroom-seg"));
-        Assert.Equal("—", cut.Find("[data-testid=x-memory-gpu-1-admittable]").TextContent);
-        Assert.Contains("not reported", cut.Find("[data-testid=x-memory-gpu-1-track]").GetAttribute("aria-label"), StringComparison.Ordinal);
-        Assert.Contains("—", cut.Find("[data-testid=x-memory-gpu-1-legend]").TextContent, StringComparison.Ordinal);
-        Assert.Empty(cut.FindAll("[data-testid=x-memory-host]"));
+        // Budgets above what is measured: the bar draws the measured figure and says so; free above the total is capped.
+        var odd = new MemoryHeadroom.BarMath(Total: 16, Available: 17, Models: 4, Reserve: 0);
+        Assert.Equal(16, odd.FreeShown);
+        Assert.Equal(0, odd.ModelsShown);
+        string note = MemoryHeadroom.Disagreement(odd)!;
+        Assert.Contains("caps free at the total", note, StringComparison.Ordinal);
+        Assert.Contains("draws the measured figure", note, StringComparison.Ordinal);
     }
 }

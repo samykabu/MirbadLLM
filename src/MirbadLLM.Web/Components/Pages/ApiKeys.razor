@@ -35,7 +35,7 @@
         @if (_keys.Count == 0)
         {
             <Card Span="9" Label="No API keys" TestId="keys-empty-card">
-                <EmptyState Icon="key" Title="No API keys yet" HeadingLevel="3" TestId="keys-empty">
+                <EmptyState Icon="key" Title="No API keys yet" TestId="keys-empty">
                     <ChildContent>
                         <p>Until the first Inference key exists, anyone who can reach this host can call <code>/v1</code>. Creating one makes a key required from then on, so every client needs a key after that.</p>
                     </ChildContent>

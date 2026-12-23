@@ -37,19 +37,15 @@ public sealed class BenchmarkResultViewTests
         var rows = table.QuerySelectorAll("tbody tr");
         Assert.Equal(4, rows.Length);
 
-        // Exactly the four data columns the fix calls for (plus the row's own N = concurrency label) —
-        // no more "Aggregate per run" wide column. Each header's visible label is ColumnHelp's own
-        // ".th-help > span" (the <th> itself also holds the popover's hidden-until-opened help text).
-        var headers = table.QuerySelectorAll("thead th .th-help > span").Select(h => h.TextContent.Trim()).ToList();
-        Assert.Equal(["Concurrent", "Per request", "Aggregate", "TTFT p50", "TTFT p95"], headers);
-        Assert.DoesNotContain(table.QuerySelectorAll("thead th").Select(h => h.TextContent), h => h.Contains("per run", StringComparison.OrdinalIgnoreCase));
+        // The four data columns the fix calls for, each with its unit in the header (option C's MB-02), plus the case
+        // and the bar beside Total; no "Aggregate per run" wide column.
+        var headers = table.QuerySelectorAll("thead th").Select(h => h.TextContent.Trim()).ToList();
+        Assert.Equal(["Caseoutput · clients", "Per streamtok/s", "Totaltok/s", "", "First tokenp50 · s", "First tokenp95 · s"], headers);
+        Assert.DoesNotContain(headers, h => h.Contains("per run", StringComparison.OrdinalIgnoreCase));
 
-        var firstRowLabels = rows[0].QuerySelectorAll("td").Select(td => td.GetAttribute("data-label")).ToList();
-        Assert.Equal([null, "Per request", "Aggregate", "TTFT p50", "TTFT p95"], firstRowLabels);
-
-        Assert.Contains("N = 1", rows[0].QuerySelector("td.col-primary")!.TextContent, StringComparison.Ordinal);
-        Assert.Contains("N = 16", rows[3].QuerySelector("td.col-primary")!.TextContent, StringComparison.Ordinal);
-        Assert.Contains("159", rows[3].QuerySelector("[data-label=Aggregate]")!.TextContent, StringComparison.Ordinal);
+        Assert.Contains("N = 1", rows[0].QuerySelectorAll("td")[0].TextContent, StringComparison.Ordinal);
+        Assert.Contains("N = 16", rows[3].QuerySelectorAll("td")[0].TextContent, StringComparison.Ordinal);
+        Assert.Contains("159", rows[3].QuerySelectorAll("td")[2].TextContent, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -61,7 +57,7 @@ public sealed class BenchmarkResultViewTests
         var cut = ctx.Render<BenchmarkResultView>(p => p.Add(x => x.Result, withThinking).Add(x => x.TestId, "bench"));
 
         string text = cut.Find("[data-testid=bench-thinking]").TextContent;
-        Assert.Contains("7 / 8", text, StringComparison.Ordinal);
+        Assert.Contains("7 of 8 correct", text, StringComparison.Ordinal);
         Assert.Contains("212", text, StringComparison.Ordinal);
         Assert.Contains("24.5", text, StringComparison.Ordinal);
         Assert.Contains("still thinking at 4,096 tokens", text, StringComparison.Ordinal);
@@ -71,7 +67,7 @@ public sealed class BenchmarkResultViewTests
     }
 
     [Fact]
-    public void BarListStillRenders_BelowTheTable_NotBesideIt()
+    public void TheBarIsAColumnBesideTotal_InEveryRow()
     {
         using var ctx = new Bunit.BunitContext();
 
@@ -79,8 +75,10 @@ public sealed class BenchmarkResultViewTests
             .Add(x => x.Result, MakeResult())
             .Add(x => x.TestId, "bench"));
 
-        var bars = cut.Find("[data-testid=bench-bars]");
-        Assert.NotNull(bars);
+        // Option C draws the bar in its own column of the same table, so it reads with its row.
+        var rows = cut.FindAll("[data-testid=bench-levels] tbody tr");
+        Assert.All(rows, r => Assert.NotNull(r.QuerySelector("td[aria-hidden=true] .c-meter i")));
+        Assert.Empty(cut.FindAll("[data-testid=bench-bars]"));
 
         // No leftover two-column density-grid wrapper around the table and the bars.
         Assert.Empty(cut.FindAll(".bench-grid"));
@@ -96,8 +94,13 @@ public sealed class BenchmarkResultViewTests
             .Add(x => x.TestId, "bench"));
 
         Assert.Contains("65,443", cut.Find("[data-testid=bench-prefill]").TextContent, StringComparison.Ordinal);
-        Assert.Contains("Valid", cut.Find("[data-testid=bench-tool]").TextContent, StringComparison.Ordinal);
-        Assert.Contains("8 / 8", cut.Find("[data-testid=bench-qa]").TextContent, StringComparison.Ordinal);
+        Assert.Contains("8 of 8 correct", cut.Find("[data-testid=bench-answers]").TextContent, StringComparison.Ordinal);
+
+        // Option C lists the tool call and each answer under the Checks part.
+        var checks = ctx.Render<BenchmarkResultView>(p => p
+            .Add(x => x.Result, MakeResult()).Add(x => x.TestId, "bench").Add(x => x.Part, BenchmarkResultView.ChecksPart));
+        Assert.Contains("Valid", checks.Find("[data-testid=bench-tool]").TextContent, StringComparison.Ordinal);
+        Assert.Equal(MakeResult().Guardrails.Answers.Count, checks.FindAll("[data-testid=bench-qa] tbody tr").Count);
     }
 
     [Fact]
@@ -110,15 +113,16 @@ public sealed class BenchmarkResultViewTests
         var cut = ctx.Render<BenchmarkResultView>(p => p.Add(x => x.Result, result).Add(x => x.TestId, "bench"));
 
         var headers = cut.FindAll("[data-testid=bench-levels] thead th").Select(th => th.TextContent).ToList();
-        Assert.Contains(headers, h => h.Contains("Output", StringComparison.Ordinal));
-        Assert.Contains(headers, h => h.Contains("Errors", StringComparison.Ordinal));
-        Assert.Contains("2 failed", cut.Find("[data-testid=bench-levels]").TextContent, StringComparison.Ordinal);
+        Assert.Contains(headers, h => h.Contains("output · clients", StringComparison.Ordinal));
+        Assert.Contains(headers, h => h == "Errorsfailed");
+        Assert.Contains(cut.FindAll("[data-testid=bench-levels] tbody tr"), r => r.LastElementChild!.TextContent == "2");
         Assert.Contains("Agents & tools", cut.Find("[data-testid=bench-preset]").TextContent, StringComparison.Ordinal);
         Assert.Contains("16,384", cut.Find("[data-testid=bench-long]").TextContent, StringComparison.Ordinal);
         Assert.Contains("65,536", cut.Find("[data-testid=bench-long]").TextContent, StringComparison.Ordinal);
         Assert.Contains("shared prefix (cache reuse observed)", cut.Find("[data-testid=bench-shared]").TextContent, StringComparison.Ordinal);
-        Assert.Contains("2 / 3", cut.Find("[data-testid=bench-tool]").TextContent, StringComparison.Ordinal);
-        Assert.Contains("$.city is required but missing", cut.Find("[data-testid=bench-tool]").TextContent, StringComparison.Ordinal);
+        var checks = ctx.Render<BenchmarkResultView>(p => p.Add(x => x.Result, result).Add(x => x.TestId, "bench").Add(x => x.Part, BenchmarkResultView.ChecksPart));
+        Assert.Contains("2 of 3 valid", checks.Find("[data-testid=bench-tool]").TextContent, StringComparison.Ordinal);
+        Assert.Contains("$.city is required but missing", checks.Find("[data-testid=bench-tool]").TextContent, StringComparison.Ordinal);
         Assert.Empty(cut.FindAll("[data-testid=bench-prefill]")); // the v1 single long prompt row
     }
 

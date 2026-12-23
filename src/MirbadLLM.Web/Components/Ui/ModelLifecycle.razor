@@ -11,8 +11,8 @@
      2.9 to 2.12): the fit check before a start, what a stop costs, the restart with the same fit check, the delete.
      A refusal (a job, a move, memory, no answer from the node) is a state of the dialog, in plain words. The outcome
      is a toast on the page the user is on; Changed fires after every attempt and Deleted after a delete.
-   - StartAsync and StopAsync act at once, with the over-memory "Start anyway?" dialog. Pages that are not rebuilt
-     (Models) and the Overview's own start dialog use them; they read IsBusy, IsQueued and Error.
+   - StartAsync and StopAsync act at once, with the over-memory "Start anyway?" dialog. The Models page and the
+     Overview's own start dialog use them; they read IsBusy, IsQueued and Error.
    Both go through the same held-model guard, per-node start queue and admission refusal. *@
 <ConfirmDialog @bind-Open="_forceOpen" Title="@($"Start {_forceName} anyway?")" ConfirmLabel="Start anyway" Destructive="true"
                OnConfirm="ForceStartAsync" TestId="force-start-dialog">
@@ -28,101 +28,99 @@
 
 @if (_ask != Ask.None && _askModel is { } asked)
 {
-    <CascadingValue Value="UiKit.C" IsFixed="true">
-        <ConfirmDialog @bind-Open="_askOpen" Title="@AskTitle(asked)" ConfirmLabel="@AskConfirm" CancelLabel="@AskCancel"
-                       Destructive="@(_ask != Ask.Start || _noFit is not null)" CloseOnConfirm="false" OnConfirm="ConfirmAskAsync"
-                       TestId="@($"ask-{_ask.ToString().ToLowerInvariant()}-dialog")">
-            @switch (_ask)
-            {
-                case Ask.Start:
-                    @if (_noFit is { } no)
+    <ConfirmDialog @bind-Open="_askOpen" Title="@AskTitle(asked)" ConfirmLabel="@AskConfirm" CancelLabel="@AskCancel"
+                   Destructive="@(_ask != Ask.Start || _noFit is not null)" CloseOnConfirm="false" OnConfirm="ConfirmAskAsync"
+                   TestId="@($"ask-{_ask.ToString().ToLowerInvariant()}-dialog")">
+        @switch (_ask)
+        {
+            case Ask.Start:
+                @if (_noFit is { } no)
+                {
+                    <div class="c-fitcheck c-bad" role="alert" data-testid="ask-start-numbers">
+                        <Icon Name="state-failed" />
+                        <span>
+                            <b>Does not fit.</b> @asked.ServedName needs <span class="c-num">@UiFormat.GiB(no.Need)</span>@(no.Where is null ? "" : $" on {no.Where}");
+                            <span class="c-num">@UiFormat.GiB(no.FreeAfterReserve)</span> is free after the <span class="c-num">@UiFormat.GiB(no.Reserve)</span> reserve
+                            (<span class="c-num">@UiFormat.GiB(no.Free)</span> free in total@(no.HeldByOthers > 0 ? $", {UiFormat.GiB(no.HeldByOthers)} held by other starts" : "")).
+                        </span>
+                    </div>
+                    @if (_room.Count > 0)
                     {
-                        <div class="c-fitcheck c-bad" role="alert" data-testid="ask-start-numbers">
-                            <Icon Name="state-failed" />
-                            <span>
-                                <b>Does not fit.</b> @asked.ServedName needs <span class="c-num">@UiFormat.GiB(no.Need)</span>@(no.Where is null ? "" : $" on {no.Where}");
-                                <span class="c-num">@UiFormat.GiB(no.FreeAfterReserve)</span> is free after the <span class="c-num">@UiFormat.GiB(no.Reserve)</span> reserve
-                                (<span class="c-num">@UiFormat.GiB(no.Free)</span> free in total@(no.HeldByOthers > 0 ? $", {UiFormat.GiB(no.HeldByOthers)} held by other starts" : "")).
-                            </span>
+                        <table class="c-tbl" data-testid="ask-start-room">
+                            <thead><tr><th scope="col">What would make room</th><th scope="col" class="c-num">Frees (its budget)</th></tr></thead>
+                            <tbody>
+                                @foreach (var other in _room)
+                                {
+                                    <tr>
+                                        <td>Stop <a href="@ObjectLinks.Model(other.Id)">@other.ServedName</a></td>
+                                        <td class="c-num">@UiFormat.GiB(other.MemoryBudgetGiB)</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    }
+                    <p>Starting anyway can push other models or programs on this node out of memory, or leave this model failing while it loads.</p>
+                }
+                else
+                {
+                    @if (_fit is { } fit)
+                    {
+                        <div class="@CClass.Join("c-fitcheck", CClass.ToneClass(fit.Tone))" data-testid="ask-start-fit">
+                            <Icon Name="@(fit.Tone == Tone.Ready ? "state-ready" : fit.Tone == Tone.Failed ? "state-failed" : "warning")" />
+                            <span>@fit.Text</span>
                         </div>
-                        @if (_room.Count > 0)
-                        {
-                            <table class="c-tbl" data-testid="ask-start-room">
-                                <thead><tr><th scope="col">What would make room</th><th scope="col" class="c-num">Frees (its budget)</th></tr></thead>
-                                <tbody>
-                                    @foreach (var other in _room)
-                                    {
-                                        <tr>
-                                            <td>Stop <a href="@ObjectLinks.Model(other.Id)">@other.ServedName</a></td>
-                                            <td class="c-num">@UiFormat.GiB(other.MemoryBudgetGiB)</td>
-                                        </tr>
-                                    }
-                                </tbody>
-                            </table>
-                        }
-                        <p>Starting anyway can push other models or programs on this node out of memory, or leave this model failing while it loads.</p>
                     }
-                    else
+                    @if (_startingFirst is { } first)
                     {
-                        @if (_fit is { } fit)
-                        {
-                            <div class="@CClass.Join("c-fitcheck", CClass.ToneClass(fit.Tone))" data-testid="ask-start-fit">
-                                <Icon Name="@(fit.Tone == Tone.Ready ? "state-ready" : fit.Tone == Tone.Failed ? "state-failed" : "warning")" />
-                                <span>@fit.Text</span>
-                            </div>
-                        }
-                        @if (_startingFirst is { } first)
-                        {
-                            <div class="c-fitcheck c-warn" data-testid="ask-start-queue">
-                                <Icon Name="clock" />
-                                <span><b>@first is still starting@(asked.Placement?.NodeId is { } n ? $" on {n}" : "").</b> Two models that load together can both fail, so this start is queued and runs when @first is Ready.</span>
-                            </div>
-                        }
-                        <p class="c-small c-muted" data-testid="ask-start-note">
-                            @(_lastStart is null ? "How long it loads has not been measured yet" : $"Loading takes {ModelLifecycleWords.StartTime(_lastStart)}"); clients that call <code>@asked.ServedName</code> get 503 until it is Ready.
-                            The node checks the memory again when it starts the model; if it refuses, you are asked here before the model starts anyway.
-                        </p>
+                        <div class="c-fitcheck c-warn" data-testid="ask-start-queue">
+                            <Icon Name="clock" />
+                            <span><b>@first is still starting@(asked.Placement?.NodeId is { } n ? $" on {n}" : "").</b> Two models that load together can both fail, so this start is queued and runs when @first is Ready.</span>
+                        </div>
                     }
-                    break;
-                case Ask.Stop:
-                    @if (_askState == ModelState.Starting)
-                    {
-                        <p>The start that is running is cancelled and what it loaded so far is dropped. Clients that call <code>@asked.ServedName</code> keep getting 503.</p>
-                    }
-                    else
-                    {
-                        <p>
-                            Clients that call <code>@asked.ServedName</code> get <b>503</b> until it is started again@(_onDemand ? ", or until the next request starts it" : "").
-                            @if (_inFlight is { } inFlight)
-                            {
-                                <span data-testid="ask-stop-inflight">@(inFlight == 0 ? "No request is in flight now." : inFlight == 1 ? "1 request is in flight now." : $"{inFlight} requests are in flight now.")</span>
-                            }
-                        </p>
-                    }
-                    <KeyValues TestId="ask-stop-facts">
-                        <KeyValue Label="Frees" Numeric="true">@UiFormat.GiB(asked.MemoryBudgetGiB)@(asked.Placement?.NodeId is { } node ? $" on {node}" : "") <span class="c-muted">(its budget)</span></KeyValue>
-                        <KeyValue Label="Start again">@ModelLifecycleWords.StartTime(_lastStart)</KeyValue>
-                        <KeyValue Label="On demand">@(_onDemand ? "On: the next request starts it again" : "Off: it will not start by itself")</KeyValue>
-                    </KeyValues>
-                    break;
-                case Ask.Delete:
-                    <p>
-                        This removes the model from MirbadLLM and queues cleanup of its checkpoint folders, including <code>/models/@asked.ModelPath</code>, and its container image.
-                        Resources shared with another model are kept. It cannot be undone.
+                    <p class="c-small c-muted" data-testid="ask-start-note">
+                        @(_lastStart is null ? "How long it loads has not been measured yet" : $"Loading takes {ModelLifecycleWords.StartTime(_lastStart)}"); clients that call <code>@asked.ServedName</code> get 503 until it is Ready.
+                        The node checks the memory again when it starts the model; if it refuses, you are asked here before the model starts anyway.
                     </p>
-                    <p class="c-small c-muted">Clients that call <code>@asked.ServedName</code> get 404 from then on.</p>
-                    break;
-            }
-            @if (_sent is { } sent)
-            {
-                <Callout Tone="Tone.Idle" Icon="state-starting" Title="@sent" Announce="true" TestId="ask-progress" />
-            }
-            else if (_refusal is { } refusal)
-            {
-                <Callout Tone="Tone.Failed" Title="@refusal" Announce="true" TestId="ask-refusal" />
-            }
-        </ConfirmDialog>
-    </CascadingValue>
+                }
+                break;
+            case Ask.Stop:
+                @if (_askState == ModelState.Starting)
+                {
+                    <p>The start that is running is cancelled and what it loaded so far is dropped. Clients that call <code>@asked.ServedName</code> keep getting 503.</p>
+                }
+                else
+                {
+                    <p>
+                        Clients that call <code>@asked.ServedName</code> get <b>503</b> until it is started again@(_onDemand ? ", or until the next request starts it" : "").
+                        @if (_inFlight is { } inFlight)
+                        {
+                            <span data-testid="ask-stop-inflight">@(inFlight == 0 ? "No request is in flight now." : inFlight == 1 ? "1 request is in flight now." : $"{inFlight} requests are in flight now.")</span>
+                        }
+                    </p>
+                }
+                <KeyValues TestId="ask-stop-facts">
+                    <KeyValue Label="Frees" Numeric="true">@UiFormat.GiB(asked.MemoryBudgetGiB)@(asked.Placement?.NodeId is { } node ? $" on {node}" : "") <span class="c-muted">(its budget)</span></KeyValue>
+                    <KeyValue Label="Start again">@ModelLifecycleWords.StartTime(_lastStart)</KeyValue>
+                    <KeyValue Label="On demand">@(_onDemand ? "On: the next request starts it again" : "Off: it will not start by itself")</KeyValue>
+                </KeyValues>
+                break;
+            case Ask.Delete:
+                <p>
+                    This removes the model from MirbadLLM and queues cleanup of its checkpoint folders, including <code>/models/@asked.ModelPath</code>, and its container image.
+                    Resources shared with another model are kept. It cannot be undone.
+                </p>
+                <p class="c-small c-muted">Clients that call <code>@asked.ServedName</code> get 404 from then on.</p>
+                break;
+        }
+        @if (_sent is { } sent)
+        {
+            <Callout Tone="Tone.Idle" Icon="state-starting" Title="@sent" Announce="true" TestId="ask-progress" />
+        }
+        else if (_refusal is { } refusal)
+        {
+            <Callout Tone="Tone.Failed" Title="@refusal" Announce="true" TestId="ask-refusal" />
+        }
+    </ConfirmDialog>
 }
 
 @if (_applyMounted)

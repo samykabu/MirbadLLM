@@ -225,14 +225,15 @@ public sealed partial class ShortcutsTests
 
         Assert.Contains("closest('[data-tour-start]')", RepoFile("src/MirbadLLM.Web/wwwroot/js/tour.js"), StringComparison.Ordinal);
 
-        // The side rail, its drawer and the phone bar are gone with the old shell.
-        foreach (string gone in new[] { "data-nav-toggle", "data-nav-close", "data-nav-backdrop", "sidenav", "bottomnav", ".jobs-workspace" })
+        // The side rail, its drawer and the phone bar are gone with the old shell; the old tab row's edge fades and the
+        // old figures' count-up are gone with the old look of the parts (phase 8).
+        foreach (string gone in new[] { "data-nav-toggle", "data-nav-close", "data-nav-backdrop", "sidenav", "bottomnav", ".jobs-workspace", ".tabs-list", "[data-count-up]", ".tile-number" })
         {
             Assert.DoesNotContain(gone, shell, StringComparison.Ordinal);
         }
 
         // What the pages still use stays.
-        foreach (string kept in new[] { "[data-theme-toggle]", "[data-skip-link]", "time[data-fmt=\"hm\"]", "[data-roving-tabs]", "[data-row-menu-trigger]", "[data-live-at]", "[data-count-up]" })
+        foreach (string kept in new[] { "[data-theme-toggle]", "[data-skip-link]", "time[data-fmt=\"hm\"]", "[data-roving-tabs]", "[data-row-menu-trigger]", "[data-live-at]" })
         {
             Assert.Contains(kept, shell, StringComparison.Ordinal);
         }

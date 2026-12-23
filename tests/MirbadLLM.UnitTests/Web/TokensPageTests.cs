@@ -375,7 +375,7 @@ public sealed class TokensPageTests : IDisposable
         Assert.Equal("access/tokens", link.GetAttribute("href"));
         Assert.Null(link.GetAttribute("target")); // same tab (changes.md 7.19)
         Assert.Equal("Add a token", link.TextContent.Trim());
-        Assert.Contains("form-select", picker.Find("select").ClassList); // an old page keeps its look
+        Assert.Contains("c-input", picker.Find("select").ClassList); // option C's field on every page
 
         var saved = await _store.AddAsync("hf", Value, Ct);
         picker.Find("select").Focus(); // the list reloads on focus

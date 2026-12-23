@@ -106,9 +106,11 @@ public sealed class ReleaseNotesUiTests : IAsyncDisposable
         var cut = _ctx.Render<AgentUpdatePanel>(p => p.Add(x => x.Row, row));
 
         Assert.Contains("1.0.0 · 2d71c7d", cut.Find("[data-testid=agent-update-versions]").TextContent, StringComparison.Ordinal);
-        Assert.Contains("MLX runtime", cut.Find("[data-testid=agent-update-notes-added]").TextContent, StringComparison.Ordinal);
-        Assert.Contains("install-hostd reads keys back", cut.Find("[data-testid=agent-update-notes-fixed]").TextContent, StringComparison.Ordinal);
-        Assert.Empty(cut.FindAll("[data-testid=agent-update-notes-changed]")); // #150 is the agent's own build: not new to it
+        // Option C names how much the update brings and links to the notes on Releases: #153 and #156, not #150 (the
+        // agent's own build, not new to it).
+        var changes = cut.Find("[data-testid=agent-update-changes]");
+        Assert.Equal("2 merged changes", changes.TextContent);
+        Assert.Equal("releases", changes.GetAttribute("href"));
         Assert.NotNull(cut.Find("[data-testid=agent-update-no-bundle]")); // no bundle catalog in this host
 
         var same = _ctx.Render<AgentUpdatePanel>(p => p.Add(x => x.Row, row with { AgentVersion = "1.0.0+" + controller }));

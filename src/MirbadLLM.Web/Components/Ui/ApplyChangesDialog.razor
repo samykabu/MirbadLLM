@@ -9,106 +9,103 @@
    - sent: what was sent; Later and Restart now are off until the node answers, because the request cannot be taken back;
    - does not fit: the node's numbers, and the confirm button becomes "Restart anyway";
    - refused (a job, a move, a restore, another model still starting, no answer in time): the cause and the next step.
-   It closes only once the restart was accepted. Model settings and Tune, which are not rebuilt, open it too, so it
-   draws option C by itself (the dialog writes c-ui on its own root).
+   It closes only once the restart was accepted.
    OpenBeforeSaveAsync (Tune, changes.md 4.8) asks once before anything is saved: what changes, then "Save, apply at
    next restart" or "Save and restart now" (only "Save settings" when the model is not running). The save runs first;
    a refused save stays in the dialog with nothing changed. Once saved, the dialog is the Apply dialog above. *@
-<CascadingValue Value="UiKit.C" IsFixed="true">
-    <ConfirmDialog @bind-Open="_open" Title="@DialogTitle" ConfirmLabel="@ConfirmText" CancelLabel="@(_plain || _save is not null ? "Cancel" : "Later")"
-                   Destructive="@(_save is null || _running)" CloseOnConfirm="false" OnConfirm="ConfirmAsync" OnCancel="LaterAsync" TestId="@TestId">
-        <ChildContent>
-            @if (_save is not null)
-            {
-                <p>Saves the settings @_what ran with@(_changes.Count == 0 ? ". They match what is saved now, so nothing changes." : ":")</p>
-            }
-            else if (_plain)
-            {
-                <p>The model stops and starts again with its saved settings.@(_changes.Count > 0 ? " The restart also applies the settings that wait:" : "")</p>
-            }
-            else
-            {
-                <p>
-                    <b>@_name</b> is running with other settings than the saved ones.
-                    @(_changes.Count == 0 ? "A restart launches it with the saved settings." : "A restart applies:")
-                </p>
-            }
-            @if (_changes.Count > 0)
-            {
-                <table class="c-tbl" data-testid="apply-changes">
-                    <thead><tr><th>Setting</th><th class="c-r">@(_save is not null && !_running ? "Saved" : "Running")</th><th class="c-r">@(_save is not null ? "After" : "Saved")</th></tr></thead>
-                    <tbody>
-                        @foreach (var change in _changes)
-                        {
-                            <tr><td>@change.Label</td><td class="c-r c-num">@change.Old</td><td class="c-r c-num">@change.New</td></tr>
-                        }
-                    </tbody>
-                </table>
-            }
-            else if (_plain)
-            {
-                <p class="c-small c-muted" data-testid="apply-none">No saved settings are waiting.</p>
-            }
-            @if (_save is not null && !_running)
-            {
-                <p class="c-small c-muted" data-testid="apply-stopped">@_name is not running: the settings apply the next time it starts. Nothing restarts now.</p>
-            }
-            else if (_restarting)
-            {
-                <Callout Tone="Tone.Idle" Icon="state-starting" Announce="true" TestId="apply-progress"
-                         Title="@($"Restart sent. Stopping {_name}, then starting it with the saved settings.")">
-                    This takes up to a minute, then it loads in the background. @(_plain ? "Cancel" : "Later") and Restart now are off: the request
-                    cannot be taken back. The dialog closes when @(_nodeId ?? "the node") accepts it.
-                </Callout>
-            }
-            else if (_noFit)
-            {
-                <div class="c-fitcheck c-bad" role="alert" data-testid="force-restart-numbers">
-                    <Icon Name="state-failed" />
-                    <span>
-                        <b>Does not fit.</b> @_name needs <span class="c-num">@UiFormat.GiB(_need)</span>@(_where is null ? "" : $" on {_where}");
-                        <span class="c-num">@UiFormat.GiB(_freeAfterReserve)</span> is free after the <span class="c-num">@UiFormat.GiB(_reserve)</span> reserve
-                        (<span class="c-num">@UiFormat.GiB(_free)</span> free in total, counting the <span class="c-num">@UiFormat.GiB(_own)</span> the running model releases).
-                        Restarting anyway can push other models or programs on this node out of memory, or leave this model failing while it loads.
-                    </span>
-                </div>
-            }
-            else if (_fit is { } fit)
-            {
-                <div class="@CClass.Join("c-fitcheck", CClass.ToneClass(fit.Tone))" data-testid="apply-fit">
-                    <Icon Name="@(fit.Tone == Tone.Ready ? "state-ready" : fit.Tone == Tone.Failed ? "state-failed" : "warning")" />
-                    <span>@fit.Text</span>
-                </div>
-            }
-            @if (_save is null || _running)
-            {
-                <p class="c-small c-muted" data-testid="apply-estimate">@_estimate</p>
-            }
-            @if (_save is not null && _running)
-            {
-                <p class="c-small c-muted" data-testid="apply-later-note">
-                    "Save, apply at next restart" keeps @_name serving with its current settings until it next restarts. When the node refuses the
-                    restart for memory, this window shows the numbers and offers Restart anyway; the settings are saved by then.
-                </p>
-            }
-            @if (_error is { } error && !_restarting)
-            {
-                <Callout Tone="@error.Tone" Icon="@(error.Tone == Tone.Busy ? "clock" : null)" Title="@error.Text" Announce="true" TestId="apply-error"
-                         Actions="@(error.Href is null ? null : OpenLink(error))" />
-            }
-        </ChildContent>
-        <FooterNote>
-            @if (_save is not null && _running)
-            {
-                <button type="button" class="c-btn" disabled="@_busy" data-testid="@($"{TestId}-save-only")" @onclick="SaveOnlyAsync">Save, apply at next restart</button>
-            }
-            else if (_save is null && !_plain)
-            {
-                <text>Later keeps serving with the old settings; "Restart pending" stays on the model.</text>
-            }
-        </FooterNote>
-    </ConfirmDialog>
-</CascadingValue>
+<ConfirmDialog @bind-Open="_open" Title="@DialogTitle" ConfirmLabel="@ConfirmText" CancelLabel="@(_plain || _save is not null ? "Cancel" : "Later")"
+               Destructive="@(_save is null || _running)" CloseOnConfirm="false" OnConfirm="ConfirmAsync" OnCancel="LaterAsync" TestId="@TestId">
+    <ChildContent>
+        @if (_save is not null)
+        {
+            <p>Saves the settings @_what ran with@(_changes.Count == 0 ? ". They match what is saved now, so nothing changes." : ":")</p>
+        }
+        else if (_plain)
+        {
+            <p>The model stops and starts again with its saved settings.@(_changes.Count > 0 ? " The restart also applies the settings that wait:" : "")</p>
+        }
+        else
+        {
+            <p>
+                <b>@_name</b> is running with other settings than the saved ones.
+                @(_changes.Count == 0 ? "A restart launches it with the saved settings." : "A restart applies:")
+            </p>
+        }
+        @if (_changes.Count > 0)
+        {
+            <table class="c-tbl" data-testid="apply-changes">
+                <thead><tr><th>Setting</th><th class="c-r">@(_save is not null && !_running ? "Saved" : "Running")</th><th class="c-r">@(_save is not null ? "After" : "Saved")</th></tr></thead>
+                <tbody>
+                    @foreach (var change in _changes)
+                    {
+                        <tr><td>@change.Label</td><td class="c-r c-num">@change.Old</td><td class="c-r c-num">@change.New</td></tr>
+                    }
+                </tbody>
+            </table>
+        }
+        else if (_plain)
+        {
+            <p class="c-small c-muted" data-testid="apply-none">No saved settings are waiting.</p>
+        }
+        @if (_save is not null && !_running)
+        {
+            <p class="c-small c-muted" data-testid="apply-stopped">@_name is not running: the settings apply the next time it starts. Nothing restarts now.</p>
+        }
+        else if (_restarting)
+        {
+            <Callout Tone="Tone.Idle" Icon="state-starting" Announce="true" TestId="apply-progress"
+                     Title="@($"Restart sent. Stopping {_name}, then starting it with the saved settings.")">
+                This takes up to a minute, then it loads in the background. @(_plain ? "Cancel" : "Later") and Restart now are off: the request
+                cannot be taken back. The dialog closes when @(_nodeId ?? "the node") accepts it.
+            </Callout>
+        }
+        else if (_noFit)
+        {
+            <div class="c-fitcheck c-bad" role="alert" data-testid="force-restart-numbers">
+                <Icon Name="state-failed" />
+                <span>
+                    <b>Does not fit.</b> @_name needs <span class="c-num">@UiFormat.GiB(_need)</span>@(_where is null ? "" : $" on {_where}");
+                    <span class="c-num">@UiFormat.GiB(_freeAfterReserve)</span> is free after the <span class="c-num">@UiFormat.GiB(_reserve)</span> reserve
+                    (<span class="c-num">@UiFormat.GiB(_free)</span> free in total, counting the <span class="c-num">@UiFormat.GiB(_own)</span> the running model releases).
+                    Restarting anyway can push other models or programs on this node out of memory, or leave this model failing while it loads.
+                </span>
+            </div>
+        }
+        else if (_fit is { } fit)
+        {
+            <div class="@CClass.Join("c-fitcheck", CClass.ToneClass(fit.Tone))" data-testid="apply-fit">
+                <Icon Name="@(fit.Tone == Tone.Ready ? "state-ready" : fit.Tone == Tone.Failed ? "state-failed" : "warning")" />
+                <span>@fit.Text</span>
+            </div>
+        }
+        @if (_save is null || _running)
+        {
+            <p class="c-small c-muted" data-testid="apply-estimate">@_estimate</p>
+        }
+        @if (_save is not null && _running)
+        {
+            <p class="c-small c-muted" data-testid="apply-later-note">
+                "Save, apply at next restart" keeps @_name serving with its current settings until it next restarts. When the node refuses the
+                restart for memory, this window shows the numbers and offers Restart anyway; the settings are saved by then.
+            </p>
+        }
+        @if (_error is { } error && !_restarting)
+        {
+            <Callout Tone="@error.Tone" Icon="@(error.Tone == Tone.Busy ? "clock" : null)" Title="@error.Text" Announce="true" TestId="apply-error"
+                     Actions="@(error.Href is null ? null : OpenLink(error))" />
+        }
+    </ChildContent>
+    <FooterNote>
+        @if (_save is not null && _running)
+        {
+            <button type="button" class="c-btn" disabled="@_busy" data-testid="@($"{TestId}-save-only")" @onclick="SaveOnlyAsync">Save, apply at next restart</button>
+        }
+        else if (_save is null && !_plain)
+        {
+            <text>Later keeps serving with the old settings; "Restart pending" stays on the model.</text>
+        }
+    </FooterNote>
+</ConfirmDialog>
 
 @code {
     private sealed record Refused(Tone Tone, string Text, string? Href = null, string? HrefLabel = null);
