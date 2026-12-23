@@ -6,7 +6,12 @@ repository).
 
 ## 1. State
 
-(Filled at the end.)
+Done. The coverage list is written and checked (223 met, 9 partly: AC-04 and 7.37, a running download's token cannot be
+listed, and the seven cross findings by the rule of phases 4 to 6; none not met). Ten tests pin rows that rested on reading
+the code. The two flaky tests had test-side causes and are fixed (section 5). Backups and Restore's Choose step are within
+1.25x in every state but the full one, where two page-level messages put Backups at 1.32x (section 3). The demo's `runtimes`
+state has an embedding model and a reranker. Every check printed no problem (section 4); the full test project passed twice.
+Container `mirbadllm-p7-finish` stopped; port 8090 not touched.
 
 `phase7/coverage.md` is the coverage list of the phase (tally at its top). This file says what the package changed, the
 checks with their figures and what is left.
@@ -42,11 +47,83 @@ Test fakes: `FakeModelRegistry.ReadFailure`, `FakeBackupMountClient.StatusGate`.
 
 ## 3. Heights at 1366 x 768
 
-(Filled at the end.)
+Measured as `document.scrollHeight` at 1366 x 768, dark: `check.py`'s figure for every route below (logs `run1-check.log`,
+`run2-check.log`, `run3-calm-check.log`), and a Playwright script for Restore's Choose step with the demo's file read (the
+checks open `restore?step=3` with no file, which is an empty state). "Full" is
+`attention,jobs,library,runtimes,operate,backups,restoring,releases,access,updatefail`; "run 2" is
+`attention,operate,backups,restored,unlisted,access,updatefail`.
+
+The two pages of task 4:
+
+| Screen | State | Before | After |
+|---|---|---|---|
+| Backups | calm fleet | 1.26x (backup package) | 843 (1.10x) |
+| Backups | `backups` (the failed run) | 1.37x (backup package) | 891 (1.16x) |
+| Backups | run 2 (failed run, attention banner) | — | 945 (1.23x) |
+| Backups | full (failed run, attention banner, "A restore is running") | 1,118 (1.46x), measured here at ae5fcef | 1,012 (1.32x) |
+| Restore, Choose, the demo's file | full (attention banner) | 1,028 (1.34x), measured here at ae5fcef | 901 (1.17x) |
+| Restore, Choose, the demo's file | `backups` | about 1.27x (backup package) | 848 (1.10x) |
+
+Backups in the full state is over 1.25x by two page-level messages, each a line or two the page must show open: the
+attention banner (two lines, phase 1's shell) and "A restore is running" (the restore of `restoring`). Without the second it is
+1.23x (run 2); without both, 1.16x. Making it shorter would mean folding the failure or the Setup items (KIT rules 1 and 7 say
+no), so it is left there.
+
+Every phase 7 route, as `check.py` measured it:
+
+| Route | Full | Run 2 | Calm |
+|---|---|---|---|
+| `/backup` | 1,012 (1.32x) | 945 (1.23x) | 843 (1.10x) |
+| `/restore` (full: Run, restore running; run 2: Run, finished; calm: File) | 768 | 768 | 768 |
+| `/restore?step=1`, `?step=2`, `?step=3` | 768 each | 768 each | 768 each |
+| `/access/keys`, `/keys`, `/access/tokens` | 768 each | 768 each | 768 each |
+| `/access`, `/connect` | 768 (inner 2,714: the VS Code entry) | 768 (inner 1,001) | 768 (inner 725) |
+| `/access/mcp` | 768 (inner 52) | 768 (inner 52) | 768 (inner 18) |
+| `/access/mcp?tab=tools` | 768 | 768 | 768 |
+| `/releases` and its three filter and search addresses | 768 each | 768 each | 768 each |
+| `/nodes/demo-bad` (Update ended: Failed) | 816 (1.06x) | 816 (1.06x) | — (only with `updatefail`) |
+| `/nodes/demo-dark` | 1,116 (1.45x), ended Failed | 869 (1.13x), still waiting for the agent | — |
+
+`/nodes/demo-dark` once its update ended is 1.45x with the attention banner (the update package measured 1.38x without it):
+a node that cannot be updated from here opens the lines to run by hand (phase 6's rule). It is not one of task 4's pages and
+was not changed (the brief: do not touch other pages' heights). At 1920 x 1080 every route above is 1,080 (1.00x).
 
 ## 4. Checks
 
-(Filled at the end.)
+All on the final tree's product code: the image of 49c8d47 for run 1 and of 9969598 for runs 2 and 3 (the commits after
+49c8d47 change only tests, notes and screenshots). Logs in `work/briefs/p7-checks/`.
+
+| Check | State | Routes | Result | Log |
+|---|---|---|---|---|
+| `check.py --no-others` (400, 1366, 1920, dark and light; tabs and switches pressed, every dialog opened and closed with Esc) | full | the 86 rebuilt routes of `routes.json` (phases 1 to 7) | **0 problems** (23 min 29 s) | `run1-check.log`, `run1-check.json` |
+| `contrast.py --no-others` | full | 86 | **27,700 text nodes in two themes, 0 under the floor** | `run1-contrast.log` |
+| `keys.py` | full | the shell | **186 of 186** | `run1-keys.log` |
+| `shellwidth.py --routes all --widths 400,1366,1920 --no-stress` | full | 86 | every route ok, "the top bar fits at every width" | `run1-shellwidth.log` |
+| `check.py --only <phase 7 routes> --no-others` | run 2 | 18 (`/backup`, `/restore`, `?step=1..3`, `/access/keys`, `/access/tokens`, `/keys`, `/access`, `/connect`, `/access/mcp`, `?tab=tools`, `/releases` and three addresses, `/nodes/demo-bad`, `/nodes/demo-dark`) | **0 problems** | `run2-check.log` |
+| `contrast.py`, the same | run 2 | 18 | **4,680 text nodes, 0 under** | `run2-contrast.log` |
+| `check.py`, the same without the two `updatefail` nodes | calm fleet | 16 | **0 problems** | `run3-calm-check.log` |
+| `contrast.py`, the same | calm fleet | 16 | **2,326 text nodes, 0 under** | `run3-calm-contrast.log` |
+| `dotnet build tests/MirbadLLM.UnitTests` | final tree | | 0 warnings, 0 errors | |
+| `dotnet test tests/MirbadLLM.UnitTests` (whole project), first run (beside a demo build and `check.py`) | final tree | | 7,049 tests, 7,035 passed, 14 skipped, **0 failed** (12 min 13 s) | `test-run1.txt` |
+| the same, second run (beside the calm demo's checks) | final tree | | 7,049 tests, 7,035 passed, 14 skipped, **0 failed** (12 min 18 s) | `test-run2.txt` |
+
+No problem was found, so nothing on an earlier phase's page needed a fix.
+
+Seen at 1366 dark beyond the checks (Playwright, screenshots looked at): Backups in `backups`, in the calm fleet (also light)
+and in the full state; Restore's Choose step with the demo's file in `backups` and in the full state; Restore's step 1 with the
+token picker in option C (`c-input`, "Manage tokens" opening `access/tokens` in the same tab, the four saved tokens); Connect
+with `fake-embedding` and `fake-reranker` (rows "embeddings · /v1/embeddings" and "reranker · /v1/rerank", the select's
+options, curl's `/v1/embeddings` with `input` and `/v1/rerank` with query and documents, Cline's chat-only notice, the VS Code
+line "demo/qwen3-embedding-0.6b, demo/qwen3-reranker-0.6b are left out: this file lists chat models."); `/nodes/demo-bad` with
+"Update ended: Failed", its cause and Retry update….
+
+Screenshots for the pull request (1366 dark, the full state, committed in `phase7/`): `final-backup-1366.png` (the failed
+run, the restore notice, the attention banner), `final-restore-1366.png` (Run, the restore running), `final-releases-1366.png`,
+`final-access-1366.png`, `final-keys-1366.png`, `final-tokens-1366.png`, `final-mcp-1366.png`,
+`final-node-failed-update-1366.png`; key prefixes and token hints are blurred (MCP's "Your keys" is below its card's fold, blurred
+too). The design's seven: `design-backup-1366.png`, `design-restore-run-1366.png`, `design-releases-1366.png`,
+`design-access-1366.png`, `design-keys-1366.png`, `design-tokens-1366.png`, `design-mcp-1366.png` (copied from the lead's
+`_work/shots-c/`).
 
 ## 5. The two flaky tests
 
@@ -87,4 +164,18 @@ Neither is a product fault.
 
 ## 7. What is left
 
-(Filled at the end.)
+- **Backups at 1.32x in the full state** (the attention banner and "A restore is running" on top of the failed run): left,
+  section 3.
+- **`/nodes/demo-dark` at 1.45x** once its update ended (the lines by hand, phase 6's rule, and the banner): not this
+  package's page to change; for the lead.
+- **The unreachable "no CA" branch of Install** and **the agent's route name in Setup's system message**: section 6, for the
+  lead.
+- Rows that rest on tests only are listed in `coverage.md` (52 of 232); most are states the demo cannot produce (no host agent,
+  no recovery mode with a file, no release with a short commit, two admins at once, a restart of the controller).
+- `BUILD-PHASE7.md` is the lead's: not edited here. Its sections 5 (checks of the whole phase) and 6 can take sections 3 and 4
+  of this file and the tally of `coverage.md`.
+
+For the lead: no rule wanted in `c.css`; nothing changed in `tools/ui-check/*.py`, `Layout/*` or `routes.json`.
+`tools/ui-check/README.md`'s demo part names the two new models of `runtimes`. Layout rules added in `Restore.razor.css`
+(`.c-rs-models th`, `.c-rs-choice`). No `data-testid` was renamed or removed; the Backups docs links keep theirs
+(`destination-no-agent-docs`, `destination-off-docs`) and moved to the card footer.
