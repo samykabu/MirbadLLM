@@ -37,7 +37,7 @@ public sealed class BackupPageTests : IDisposable
     }
 
     internal sealed record Page(Bunit.BunitContext Context, FakeModelRegistry Registry, BackupService Backups, BackupScheduler Scheduler, RestoreJobService Restores,
-        Bunit.TestDoubles.BunitAuthorizationContext Auth, Toasts Toasts, RecordingAudit Audit);
+        Bunit.TestDoubles.BunitAuthorizationContext Auth, Toasts Toasts, RecordingAudit Audit, FakeReauth Reauth);
 
     /// <summary>The Backups and Restore pages' services; <paramref name="dataPath"/> lets the schedule be saved.</summary>
     internal static Page Create(string root, string? backupDirectory = null, string? passphrase = null, string? dataPath = null, params ModelDefinition[] models)
@@ -58,7 +58,8 @@ public sealed class BackupPageTests : IDisposable
         var restores = new RestoreJobService(registry, keys, new FakeModelRuntime(), new SequencedDownloader(folders), folders,
             new RestoreJobOptions { PollInterval = TimeSpan.FromMilliseconds(1) }, TimeProvider.System, NullLogger<RestoreJobService>.Instance);
         var audit = new RecordingAudit();
-        var scheduler = new BackupScheduler(backups, directory, schedule, TimeProvider.System, NullLogger<BackupScheduler>.Instance, schedule: schedule, audit: audit);
+        var reauth = new FakeReauth(); // admin login on; the bUnit user is signed in
+        var scheduler = new BackupScheduler(backups, directory, schedule, TimeProvider.System, NullLogger<BackupScheduler>.Instance, schedule: schedule, audit: audit, reauth: reauth);
         var toasts = new Toasts();
 
         ctx.Services.AddSingleton(backups);
@@ -68,7 +69,8 @@ public sealed class BackupPageTests : IDisposable
         ctx.Services.AddSingleton(new RestorePlanner(registry, keys, folders, new FakeHuggingFaceRepoInspector()));
         ctx.Services.AddSingleton(restores);
         ctx.Services.AddSingleton(toasts);
-        return new Page(ctx, registry, backups, scheduler, restores, auth, toasts, audit);
+        ctx.Services.AddSingleton<IAdminReauthenticator>(reauth);
+        return new Page(ctx, registry, backups, scheduler, restores, auth, toasts, audit, reauth);
     }
 
     private Page Create(string? backupDirectory = null, string? passphrase = null, string? dataPath = null, params ModelDefinition[] models) =>
@@ -290,6 +292,43 @@ public sealed class BackupPageTests : IDisposable
     }
 
     [Fact]
+    public async Task DeleteFile_ByACallerWhoIsNotSignedIn_IsRefusedInsideTheDialog_AndNothingIsDeleted()
+    {
+        // D2 and the fix round's item 2: the fresh admin login, and never the "api:unknown" actor.
+        string dir = ExistingBackupDir();
+        var page = Create(backupDirectory: dir, passphrase: "configured");
+        page.Auth.SetNotAuthorized();
+        using var ctx = page.Context;
+        var written = await page.Scheduler.RunNowAsync();
+        var cut = ctx.Render<Backup>();
+
+        cut.ClickAt($"[data-testid='delete-{written.FileName}']");
+        cut.ClickAt("[data-testid=delete-file-confirm]");
+
+        cut.WaitForAssertion(() => Assert.Contains("Sign in to the portal", cut.Find("[data-testid=delete-file-dialog-refusal]").TextContent, StringComparison.Ordinal), TimeSpan.FromSeconds(10));
+        Assert.True(File.Exists(Path.Combine(dir, written.FileName!)));
+        Assert.Empty(page.Audit.Lines);
+    }
+
+    [Fact]
+    public async Task DeleteFile_WithoutAdminLogin_TheDialogSaysWhyDeleteIsOff()
+    {
+        string dir = ExistingBackupDir();
+        var page = Create(backupDirectory: dir, passphrase: "configured");
+        page.Reauth.LoginEnabled = false;
+        using var ctx = page.Context;
+        var written = await page.Scheduler.RunNowAsync();
+        var cut = ctx.Render<Backup>();
+
+        cut.ClickAt($"[data-testid='delete-{written.FileName}']");
+
+        Assert.True(cut.Find("[data-testid=delete-file-confirm]").HasAttribute("disabled"));
+        Assert.Equal("Needs the admin login", cut.Find("[data-testid=delete-file-dialog-why]").TextContent);
+        await Assert.ThrowsAsync<AdminReauthenticationException>(() => page.Scheduler.DeleteFileAsync(written.FileName!, TestAdmin.User, "admin:abc123"));
+        Assert.True(File.Exists(Path.Combine(dir, written.FileName!)));
+    }
+
+    [Fact]
     public async Task DeleteFile_AFileAlreadyGone_IsRefusedInsideTheDialog()
     {
         string dir = ExistingBackupDir();
@@ -374,6 +413,31 @@ public sealed class BackupPageTests : IDisposable
         Assert.Contains("Keys, tokens, CA", cut.Find("[data-testid=secrets-in-files]").TextContent, StringComparison.Ordinal);
         Assert.Contains("daily at 04:30", cut.Find("[data-testid=next-run]").TextContent, StringComparison.Ordinal);
         Assert.Empty(cut.FindAll("[data-testid=scheduled-no-passphrase]"));
+        // The fix round's item 1: one audit line, by the signed-in admin, that says what changed and never the passphrase.
+        var line = Assert.Single(page.Audit.Lines);
+        Assert.Equal((AuditActions.BackupSchedule, AuditResults.Succeeded), (line.Action, line.Result));
+        Assert.StartsWith("admin:", line.Actor, StringComparison.Ordinal);
+        Assert.Contains("daily at 04:30, keep 7", line.Detail, StringComparison.Ordinal);
+        Assert.Contains("passphrase set", line.Detail, StringComparison.Ordinal);
+        Assert.DoesNotContain("the scheduled passphrase", line.Detail + line.Target, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Schedule_WithoutAdminLogin_SaveIsOff_WithTheReason_AndNothingIsSaved()
+    {
+        // D2: saving the schedule needs the fresh admin login, as Save destination does (XC-06: the button says why it is off).
+        var page = Create(backupDirectory: ExistingBackupDir(), dataPath: Path.Combine(_root, "data"));
+        page.Reauth.LoginEnabled = false;
+        using var ctx = page.Context;
+        var cut = ctx.Render<Backup>();
+
+        cut.Find("[data-testid=schedule-keep]").Input("7");
+
+        Assert.True(cut.Find("[data-testid=schedule-save]").HasAttribute("disabled"));
+        Assert.Equal("Needs the admin login", cut.Find("[data-testid=schedule-save-why]").TextContent);
+        Assert.Throws<AdminReauthenticationException>(() =>
+            page.Scheduler.SaveScheduleAsync(new BackupScheduleChange("03:00", 7, null, true), TestAdmin.User, "admin:abc123").GetAwaiter().GetResult());
+        Assert.Equal(14, page.Scheduler.GetStatus().Keep);
     }
 
     [Fact]

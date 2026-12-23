@@ -81,7 +81,8 @@ public static class BackupServiceCollectionExtensions
             sp.GetRequiredService<ILogger<BackupScheduler>>(),
             sp.GetService<IBackupDestinationManager>(),
             sp.GetRequiredService<BackupScheduleSettings>(),
-            sp.GetService<IAuditLog>()));
+            sp.GetService<IAuditLog>(),
+            sp.GetService<IAdminReauthenticator>()));
         services.AddHostedService(sp => sp.GetRequiredService<BackupScheduler>());
 
         // Per-node folders and downloads of a configuration import; the bootstrap node keeps its registered instances.

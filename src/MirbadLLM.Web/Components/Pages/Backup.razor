@@ -129,7 +129,7 @@
                 }
             </Footer>
             <FooterActions>
-                <ActionButton Small="true" DisabledReason="@ScheduleOff" OnClick="SaveSchedule" TestId="schedule-save">Save schedule</ActionButton>
+                <ActionButton Small="true" DisabledReason="@ScheduleOff" OnClick="SaveScheduleAsync" TestId="schedule-save">Save schedule</ActionButton>
             </FooterActions>
         </Card>
 
@@ -281,6 +281,7 @@
     </ConfirmDialog>
 
     <ConfirmDialog @bind-Open="_deleteOpen" Title="@($"Delete {_deleting?.Name}?")" ConfirmLabel="Delete file" CancelLabel="Keep the file" Destructive="true"
+                   ConfirmDisabled="@(!_loginEnabled)" ConfirmDisabledReason="Needs the admin login" FooterNote="@(_loginEnabled ? NeedsLogin : null)"
                    Action="DeleteFileAsync" TestId="delete-file-dialog" ConfirmTestId="delete-file-confirm">
         @if (_deleting is { } file)
         {
@@ -445,7 +446,7 @@
                     {
                         <span>The share stays connected until you disconnect it.</span>
                     }
-                    @if (!_destLoginEnabled)
+                    @if (!_loginEnabled)
                     {
                         <span class="c-small" data-testid="destination-login-hint">Changing the destination needs the admin login: set <code>MirbadLLM__AdminPassword</code> and restart MirbadLLM. <a href="@BackupPages.DocsLink(BackupPages.ConfigurationDoc)" target="_blank" rel="noopener">Docs: configuration.md</a></span>
                     }
@@ -453,7 +454,7 @@
                 <FooterActions>
                     @if (_destination.Kind != BackupDestinationKind.Local && !_destination.ForeignUnit)
                     {
-                        <ActionButton Small="true" Kind="ButtonKind.Ghost" Icon="power" aria-haspopup="dialog" DisabledReason="@(_destLoginEnabled ? null : "Needs the admin login")"
+                        <ActionButton Small="true" Kind="ButtonKind.Ghost" Icon="power" aria-haspopup="dialog" DisabledReason="@(_loginEnabled ? null : "Needs the admin login")"
                                       OnClick="OpenDisconnect" TestId="destination-disconnect">Disconnect the share…</ActionButton>
                     }
                     @if (_destKind != BackupDestinationKind.Local && !_destination.ForeignUnit)

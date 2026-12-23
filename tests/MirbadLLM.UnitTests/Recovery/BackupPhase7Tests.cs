@@ -129,7 +129,7 @@ public sealed class BackupPhase7Tests : IDisposable
         Assert.False(scheduler.GetStatus().PassphraseConfigured);
         Assert.True(scheduler.GetStatus().ScheduleEditable);
 
-        scheduler.SaveSchedule(new BackupScheduleChange("04:15", 1, "rack", true, "scheduled passphrase"));
+        await scheduler.SaveScheduleAsync(new BackupScheduleChange("04:15", 1, "rack", true, "scheduled passphrase"), TestAdmin.User, "admin:abc123");
         var status = scheduler.GetStatus();
         Assert.Equal(("04:15", 1, "rack", true, true, true), (status.DailyAt, status.Keep, status.HostName, status.PassphraseConfigured, status.ScheduleEditable, status.ScheduleSaved));
         Assert.Equal(new TimeOnly(4, 15), TimeOnly.FromDateTime(TimeZoneInfo.ConvertTime(status.NextRunAt!.Value, TimeZoneInfo.Local).DateTime));
@@ -156,7 +156,7 @@ public sealed class BackupPhase7Tests : IDisposable
             var later = TimeOnly.FromDateTime(now.AddHours(2).DateTime);
             string at = later.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture);
 
-            scheduler.SaveSchedule(new BackupScheduleChange(at, 14, null, true));
+            await scheduler.SaveScheduleAsync(new BackupScheduleChange(at, 14, null, true), TestAdmin.User, "admin:abc123");
 
             var expected = BackupScheduler.NextRun(DateTimeOffset.Now, new TimeOnly(later.Hour, later.Minute), TimeProvider.System.LocalTimeZone);
             await WaitUntilAsync(() => scheduler.GetStatus().NextRunAt == expected);
@@ -178,7 +178,8 @@ public sealed class BackupPhase7Tests : IDisposable
         var (scheduler, _) = CreateScheduler(time);
         var later = TimeOnly.FromDateTime(DateTime.Now.AddHours(2));
         var at = new TimeOnly(later.Hour, later.Minute);
-        time.OnFirstNow = () => scheduler.SaveSchedule(new BackupScheduleChange(at.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture), 14, null, true));
+        time.OnFirstNow = () => scheduler.SaveScheduleAsync(new BackupScheduleChange(at.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture), 14, null, true),
+            TestAdmin.User, "admin:abc123").GetAwaiter().GetResult();
         using var cts = new CancellationTokenSource();
         await scheduler.StartAsync(cts.Token);
         try
@@ -194,6 +195,34 @@ public sealed class BackupPhase7Tests : IDisposable
         }
     }
 
+    [Fact]
+    public async Task ScheduleAndDelete_NeedTheAdminLoginAndAKnownCaller_AndTheScheduleIsAuditedWithoutItsPassphrase()
+    {
+        // D2 and the fix round's items 1 and 2.
+        Directory.CreateDirectory(BackupDir);
+        var (scheduler, audit) = CreateScheduler();
+        var written = await scheduler.RunNowAsync();
+        var change = new BackupScheduleChange("04:00", 7, null, true, "a secret passphrase");
+        var anonymous = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity());
+
+        await Assert.ThrowsAsync<AdminReauthenticationException>(() => scheduler.SaveScheduleAsync(change, anonymous, "api:unknown"));
+        await Assert.ThrowsAsync<AdminReauthenticationException>(() => scheduler.DeleteFileAsync(written.FileName!, null, "api:unknown"));
+        await Assert.ThrowsAsync<ArgumentException>(() => scheduler.DeleteFileAsync(written.FileName!, TestAdmin.User, " "));
+        Assert.False(scheduler.GetStatus().ScheduleSaved);
+        Assert.Single(scheduler.GetStatus().Files);
+        Assert.Empty(audit.Lines);
+
+        await scheduler.SaveScheduleAsync(change, TestAdmin.User, "admin:abc123");
+        await scheduler.SaveScheduleAsync(change with { NewPassphrase = null, RemovePassphrase = true }, TestAdmin.User, "admin:abc123");
+
+        Assert.Equal(
+        [
+            "admin:abc123 backup.schedule succeeded: daily at 04:00, keep 7, name in files the machine name, CA included, passphrase set",
+            "admin:abc123 backup.schedule succeeded: daily at 04:00, keep 7, name in files the machine name, CA included, passphrase removed",
+        ], audit.Lines.Select(l => $"{l.Actor} {l.Action} {l.Result}: {l.Detail}"));
+        Assert.DoesNotContain(audit.Lines, l => (l.Target + l.Detail).Contains("secret", StringComparison.Ordinal));
+    }
+
     // ---------------------------------------------------------------- deleting a file (7.3)
 
     [Fact]
@@ -204,7 +233,7 @@ public sealed class BackupPhase7Tests : IDisposable
         var written = await scheduler.RunNowAsync();
         File.WriteAllText(Path.Combine(BackupDir, "notes.txt"), "not a backup");
 
-        var result = await scheduler.DeleteFileAsync(written.FileName!, "admin:abc123");
+        var result = await scheduler.DeleteFileAsync(written.FileName!, TestAdmin.User, "admin:abc123");
 
         Assert.Equal(BackupDeleteResult.Deleted, result);
         Assert.Empty(scheduler.GetStatus().Files);
@@ -225,7 +254,7 @@ public sealed class BackupPhase7Tests : IDisposable
         File.WriteAllText(Path.Combine(_root, "mirbadllm-backup-dgx-20261001-030000.json"), "{}"); // outside the folder
         var (scheduler, audit) = CreateScheduler();
 
-        Assert.Equal(BackupDeleteResult.NotFound, await scheduler.DeleteFileAsync(name, "admin:abc123"));
+        Assert.Equal(BackupDeleteResult.NotFound, await scheduler.DeleteFileAsync(name, TestAdmin.User, "admin:abc123"));
 
         Assert.True(File.Exists(Path.Combine(BackupDir, "notes.txt")));
         Assert.True(File.Exists(Path.Combine(_root, "mirbadllm-backup-dgx-20261001-030000.json")));
@@ -382,7 +411,7 @@ public sealed class BackupPhase7Tests : IDisposable
         var service = new BackupService(new FakeModelRegistry([new ModelDefinition { Id = "a", ServedName = "A", ModelPath = "A" }]), new FakeApiKeyStore(), settings, time ?? TimeProvider.System);
         var audit = new RecordingAudit();
         var scheduler = new BackupScheduler(service, new BackupDirectory(configured), settings, time ?? TimeProvider.System,
-            NullLogger<BackupScheduler>.Instance, schedule: settings, audit: audit);
+            NullLogger<BackupScheduler>.Instance, schedule: settings, audit: audit, reauth: new FakeReauth());
         return (scheduler, audit);
     }
 

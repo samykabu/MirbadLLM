@@ -416,11 +416,19 @@ public sealed partial class BackupDestinationManager(
     private IHostAgentBackupMountClient RequireClient() =>
         client ?? throw new HostAgentUnavailableException("The host agent is not installed (no socket).");
 
-    private void RequireAdmin(System.Security.Claims.ClaimsPrincipal? user, string clientKey, string change)
+    private void RequireAdmin(System.Security.Claims.ClaimsPrincipal? user, string clientKey, string change) =>
+        RequireAdmin(reauth, user, logger, "destination " + change, LoginDisabledMessage);
+
+    /// <summary>
+    /// The fresh admin login every change on Backups needs (the destination, the schedule, deleting a file): a signed-in
+    /// portal session, verified by <paramref name="reauth"/>. A refusal is logged and thrown with the page's sentence.
+    /// </summary>
+    /// <exception cref="AdminReauthenticationException">Admin login is off, no signed-in session, or too many attempts.</exception>
+    internal static void RequireAdmin(IAdminReauthenticator? reauth, System.Security.Claims.ClaimsPrincipal? user, ILogger logger, string change, string loginDisabledMessage)
     {
         if (reauth is null || !reauth.LoginEnabled)
         {
-            throw new AdminReauthenticationException(AdminReauthOutcome.LoginDisabled, LoginDisabledMessage);
+            throw new AdminReauthenticationException(AdminReauthOutcome.LoginDisabled, loginDisabledMessage);
         }
 
         var outcome = reauth.Verify(user);
@@ -433,7 +441,7 @@ public sealed partial class BackupDestinationManager(
         throw outcome switch
         {
             AdminReauthOutcome.RateLimited => new AdminReauthenticationException(outcome, "Too many password attempts. Try again in a minute."),
-            AdminReauthOutcome.LoginDisabled => new AdminReauthenticationException(outcome, LoginDisabledMessage),
+            AdminReauthOutcome.LoginDisabled => new AdminReauthenticationException(outcome, loginDisabledMessage),
             _ => new AdminReauthenticationException(outcome, "Sign in to the portal to perform this action. Nothing was changed."),
         };
     }
@@ -507,7 +515,7 @@ public sealed partial class BackupDestinationManager(
     [LoggerMessage(Level = LogLevel.Warning, Message = "Backup destination: {Change} failed: {Reason}")]
     private static partial void LogRefused(ILogger logger, string change, string reason);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Backup destination: {Change} refused, admin re-authentication {Outcome}")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Backups: {Change} refused, admin re-authentication {Outcome}")]
     private static partial void LogReauthRefused(ILogger logger, string change, string outcome);
 }
 
