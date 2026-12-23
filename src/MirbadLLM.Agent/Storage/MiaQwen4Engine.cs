@@ -18,18 +18,20 @@ internal static class MiaQwen4Engine
 {
     public const string RecipeId = "qwen4-35b-fp8-tensorfold-v1";
     public const string Image = "tensorfold:source";
-    public const string Revision = "0add00a630aededaac78fe730b6e8f410280d7b9";
-    public const string Context = "https://github.com/MiaAI-Lab/Qwen4-35B-FP8-DGX-Spark.git#" + Revision + ":TensorFold";
+    public const string Revision = "9d5ad0d9143afea23876a37e557eddc2b4670fc4";
+    public const string LegacyRevision = "0add00a630aededaac78fe730b6e8f410280d7b9";
+    public static string Context(string revision) => "https://github.com/MiaAI-Lab/Qwen4-35B-FP8-DGX-Spark.git#" + revision + ":TensorFold";
 
     /// <summary>The recipe engine is built for DGX Spark only.</summary>
     public const string Architecture = "arm64";
 
-    /// <summary>Mia's unmodified upstream build, tagged under a name the agent owns so the overlay can start from it.</summary>
+    /// <summary>The new upstream image includes its own pinned JPEG and WebP libraries.</summary>
     public const string UpstreamRepository = "tensorfold";
-    public const string UpstreamTag = "mia-upstream-0add00a630ae";
-    public const string UpstreamImage = UpstreamRepository + ":" + UpstreamTag;
+    public const string UpstreamTag = "mia-upstream-9d5ad0d9143a";
+    public const string LegacyTag = "mia-upstream-0add00a630ae";
+    public const string LegacyImage = UpstreamRepository + ":" + LegacyTag;
 
-    // TensorFold's vision path loads JPEG through libturbojpeg.so.0, which Mia's image does not ship. The official
+    // Only rebuild the old overlays to identify images from previous installations. The official
     // libjpeg-turbo Debian package installs under /opt/libjpeg-turbo, outside the loader's default search path.
     public const string LibjpegTurboVersion = "3.1.4.1";
     public static readonly IReadOnlyDictionary<string, (string Url, string Sha256)> LibjpegTurbo = new Dictionary<string, (string, string)>(StringComparer.Ordinal)
@@ -57,7 +59,7 @@ internal static class MiaQwen4Engine
     private static readonly JsonSerializerOptions ExecForm = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     /// <summary>
-    /// The overlay Dockerfile. It inherits Mia's entrypoint, command, working directory and user and every environment
+    /// The legacy overlay Dockerfile. It inherits Mia's entrypoint, command, working directory and user and every environment
     /// variable except <see cref="LoaderVariable"/>, adds labels and the verified library, registers the library with
     /// ldconfig so LD_LIBRARY_PATH (and CUDA's entries in it) stays exactly as Mia set it, and points
     /// <see cref="LoaderVariable"/> at the verified library.
@@ -81,12 +83,12 @@ internal static class MiaQwen4Engine
         if (user.Any(c => char.IsWhiteSpace(c) || char.IsControl(c)))
             throw new ImagePullFailedException("The upstream image declares an unsupported user.");
         bool switchUser = user is not ("" or "root" or "0" or "0:0" or "root:root");
-        string labels = "LABEL " + RecipeLabel + "=\"" + RecipeId + "\" " + RevisionLabel + "=\"" + Revision + "\" " + OverlayLabel + "=\"" + Overlay + "\" " +
+        string labels = "LABEL " + RecipeLabel + "=\"" + RecipeId + "\" " + RevisionLabel + "=\"" + LegacyRevision + "\" " + OverlayLabel + "=\"" + Overlay + "\" " +
             "io.mirbadllm.libjpeg-turbo.url=\"" + url + "\" io.mirbadllm.libjpeg-turbo.sha256=\"" + sha256 + "\"";
         if (pinLoader) labels += " " + LoaderLabel + "=\"" + LibturbojpegPath + "\"";
         var lines = new List<string>
         {
-            "FROM " + UpstreamImage,
+            "FROM " + LegacyImage,
             labels,
             "ADD " + url + " " + deb,
         };
@@ -130,40 +132,37 @@ public sealed partial class DockerImageClient
     {
         string platform = "platform=linux%2F" + MiaQwen4Engine.Architecture;
 
-        // 1. Mia's unmodified Dockerfile.source from the pinned commit; Docker reuses cached layers.
-        using var empty = new ByteArrayContent([]);
-        string upstreamId = await BuildAsync("build?version=2&" + platform + "&dockerfile=Dockerfile.source&remote=" +
-            Uri.EscapeDataString(MiaQwen4Engine.Context), empty, progress, ct).ConfigureAwait(false);
-        await TagAsync(upstreamId, MiaQwen4Engine.UpstreamRepository, MiaQwen4Engine.UpstreamTag, ct).ConfigureAwait(false);
-        var upstream = await InspectConfigAsync(upstreamId, ct).ConfigureAwait(false) ??
-            throw new ImagePullFailedException("Docker finished the upstream build but its image is not present.");
+        async Task<string> BuildUpstream(string revision, string tag)
+        {
+            using var empty = new ByteArrayContent([]);
+            string id = await BuildAsync("build?version=2&" + platform + "&dockerfile=Dockerfile.source&remote=" +
+                Uri.EscapeDataString(MiaQwen4Engine.Context(revision)), empty, progress, ct).ConfigureAwait(false);
+            await TagAsync(id, MiaQwen4Engine.UpstreamRepository, tag, ct).ConfigureAwait(false);
+            return id;
+        }
 
-        // 2. The pinned libjpeg-turbo overlay, built from a generated single-file context.
-        string? user = upstream.Config?.User;
-        using var context = new ByteArrayContent(OverlayContext(MiaQwen4Engine.OverlayDockerfile(user)));
-        string imageId = await BuildAsync("build?version=2&" + platform + "&dockerfile=Dockerfile", context, progress, ct).ConfigureAwait(false);
-
-        // 3. Assign tensorfold:source to the overlay only when the tag is absent, already names this exact overlay, names
-        //    the exact upstream image this build just produced (an install from before the overlay), or names the exact
-        //    image the first libjpeg-turbo overlay (without the loader variable) produces from that same upstream build.
-        //    That earlier overlay is rebuilt only in the last case, and only its image ID counts. Labels are provenance
-        //    only and never authorise a retag: anyone can build an image that inherits them. Any other image, including
-        //    Mia's build from a different or cache-pruned base, stays tagged and the build fails. Retagging never touches
-        //    a running container, which keeps the image it started with until the next start.
+        string imageId = await BuildUpstream(MiaQwen4Engine.Revision, MiaQwen4Engine.UpstreamTag).ConfigureAwait(false);
         var current = await InspectConfigAsync(MiaQwen4Engine.Image, ct).ConfigureAwait(false);
+        if (current?.Id == imageId) return;
         if (current is not null)
         {
-            if (current.Id == imageId) return;
-            if (current.Id != upstreamId)
+            // Labels can be inherited by custom images. Only an exact rebuild proves ownership of the previous tag.
+            string legacy = await BuildUpstream(MiaQwen4Engine.LegacyRevision, MiaQwen4Engine.LegacyTag).ConfigureAwait(false);
+            if (current.Id != legacy)
             {
-                using var earlier = new ByteArrayContent(OverlayContext(MiaQwen4Engine.OverlayDockerfile(user, pinLoader: false)));
-                string earlierId = await BuildAsync("build?version=2&" + platform + "&dockerfile=Dockerfile", earlier, progress, ct).ConfigureAwait(false);
-                if (current.Id != earlierId)
-                    throw new ImagePullFailedException(
-                        $"tensorfold:source already refers to image {current.Id}, which is neither the upstream build {upstreamId}, " +
-                        $"its earlier {MiaQwen4Engine.Overlay} overlay {earlierId}, nor its current overlay {imageId}. The tag was left unchanged.");
+                var upstream = await InspectConfigAsync(legacy, ct).ConfigureAwait(false) ??
+                    throw new ImagePullFailedException("The previous upstream image is missing.");
+                async Task<string> RebuildOverlay(bool pinLoader)
+                {
+                    using var body = new ByteArrayContent(OverlayContext(MiaQwen4Engine.OverlayDockerfile(upstream.Config?.User, pinLoader: pinLoader)));
+                    return await BuildAsync("build?version=2&" + platform + "&dockerfile=Dockerfile", body, progress, ct).ConfigureAwait(false);
+                }
+                if (current.Id != await RebuildOverlay(true).ConfigureAwait(false) &&
+                    current.Id != await RebuildOverlay(false).ConfigureAwait(false))
+                    throw new ImagePullFailedException($"tensorfold:source refers to an unrecognized image {current.Id}. The tag was left unchanged.");
             }
-            progress(new(0, 0, 0, 0, $"Upgrading tensorfold:source with {MiaQwen4Engine.Overlay} and {MiaQwen4Engine.LoaderVariable}"));
+            if ((await InspectConfigAsync(MiaQwen4Engine.Image, ct).ConfigureAwait(false))?.Id != current.Id)
+                throw new ImagePullFailedException("tensorfold:source changed during verification. The tag was left unchanged.");
         }
         await TagAsync(imageId, "tensorfold", "source", ct).ConfigureAwait(false);
     }

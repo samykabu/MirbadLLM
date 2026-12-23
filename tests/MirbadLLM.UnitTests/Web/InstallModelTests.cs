@@ -602,7 +602,7 @@ public sealed class InstallModelTests
         /// <summary>What a node needs to take the recipe: verified downloads, the recipe's image builder, TensorFold.</summary>
         public static FakeAgentOptions Fits(FakeAgentOptions o) => o with
         {
-            Features = [.. o.Features, AgentFeatures.RuntimeTensorFoldContainer, AgentFeatures.DownloadsHfNative, AgentFeatures.MiaQwen4Build, AgentFeatures.MiaQwen4BuildJpeg, AgentFeatures.MiaQwen4BuildJpegLoader],
+            Features = [.. o.Features, AgentFeatures.RuntimeTensorFoldContainer, AgentFeatures.DownloadsHfNative, .. AgentFeatures.RecipeBuilds],
             ExtraRuntimes = [new RuntimeCapability { Kind = RuntimeKind.TensorFold, Delivery = LaunchDelivery.Container, Available = true }],
             DownloadDuration = TimeSpan.FromMilliseconds(40),
             AvailableMemoryGiB = 120,
