@@ -1,0 +1,79 @@
+@using MirbadLLM.Orchestration.Benchmarking
+@inject IServiceProvider Services
+@* Stop asks first (changes.md 0.3): what is cancelled, what restarts, what is kept. A refusal stays in the dialog.
+   Opened from a MaintenanceNotice's Stop, by the banner and by the Overview's verdict; each keeps it outside its
+   status region. Stops the asked window's job only; jobs on other nodes keep running (MN-126). *@
+<ConfirmDialog Open="Open" OpenChanged="OpenChanged" Title="@AskTitle" ConfirmLabel="@(AskTuning ? "Stop tuning" : "Stop benchmark")"
+               CancelLabel="Keep it running" Destructive="true" Action="StopAsync" TestId="maintenance-stop-dialog">
+    <FooterNote>If the stop is refused, the reason is shown here.</FooterNote>
+    <ChildContent>
+        @if (Window is { } asked)
+        {
+            string scope = asked.NodeId is { } node ? $"the models on {node} serve" : "the API serves";
+            @if (AskTuning)
+            {
+                <p>
+                    The candidate being measured is cancelled and @asked.ModelId restarts with its saved settings.
+                    Clients keep getting 503 until that is done; then @scope again.
+                </p>
+                <dl class="c-kv">
+                    <dt>Kept</dt>
+                    <dd>The candidates measured so far, on the model's Tune page, in a run that reads Cancelled</dd>
+                    <dt>Not applied</dt>
+                    <dd>No candidate's settings; the saved settings stay as they are</dd>
+                </dl>
+            }
+            else
+            {
+                <p>
+                    The measurement in progress is cancelled and is not saved. No model restarts: @asked.ModelId keeps
+                    running as it is. When the job has stopped, @scope again.
+                </p>
+                <dl class="c-kv">
+                    <dt>Kept</dt>
+                    <dd>Earlier runs of @asked.ModelId, on its Benchmark page</dd>
+                    <dt>In a benchmark job</dt>
+                    <dd>If this benchmark is part of one, the job reads Cancelled and puts back what the node served before it; see the Evidence Board</dd>
+                </dl>
+            }
+        }
+    </ChildContent>
+</ConfirmDialog>
+
+@code {
+    /// <summary>The window whose Stop was pressed; null while nothing was asked.</summary>
+    [Parameter]
+    public MaintenanceState? Window { get; set; }
+
+    [Parameter]
+    public bool Open { get; set; }
+
+    [Parameter]
+    public EventCallback<bool> OpenChanged { get; set; }
+
+    /// <summary>The job took the cancellation: its id, so the caller marks the notice Stopping….</summary>
+    [Parameter]
+    public EventCallback<string> OnStopped { get; set; }
+
+    private bool AskTuning => Window?.JobKind == MaintenanceJobKinds.Tuning;
+
+    private string AskTitle => Window is null ? "Stop the job?" : $"Stop the {(AskTuning ? "tuning run" : "benchmark")} on {Window.ModelId}?";
+
+    /// <summary>Null when the job took the cancellation, else the refusal the dialog shows.</summary>
+    private async Task<Outcome?> StopAsync()
+    {
+        if (Window is not { } window)
+        {
+            return null;
+        }
+
+        if (Services.GetService<ModelJobService>()?.CancelJob(window.JobId) == true)
+        {
+            await OnStopped.InvokeAsync(window.JobId);
+            return null;
+        }
+
+        return Outcome.Fail(
+            $"Nothing was stopped: no {(AskTuning ? "tuning run" : "benchmark")} on {window.ModelId} is running any more. The notice goes away when its pause ends.");
+    }
+}

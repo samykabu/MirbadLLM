@@ -46,6 +46,13 @@
         </Actions>
     </PageHeader>
 
+    @* Phase 9 shell package: the verdict, placed at its simplest until the page package lays out V3. It carries the
+       maintenance notice, which the banner no longer draws on this page. *@
+    @if (!Loading)
+    {
+        <OverviewVerdict Fleet="_fleet" Snapshot="_snapshot" ScopeName="@(Scoped ? SelectedNodeName : null)" />
+    }
+
     @if (_readProblem is { } problem)
     {
         <Callout Tone="Tone.Failed" Icon="wifi-off" Announce="true" TestId="dashboard-error"
@@ -523,6 +530,10 @@
     [SupplyParameterFromQuery(Name = "added")]
     public string? AddedQuery { get; set; }
 
+    /// <summary><c>?node=</c>: the Scope control of the second bar (SubNav) changes it, and the page follows.</summary>
+    [SupplyParameterFromQuery(Name = "node")]
+    public string? NodeQuery { get; set; }
+
     // ================================================================ derived
 
     /// <summary>Until the first reading arrives (a failed first reading shows its notice over the same skeleton).</summary>
@@ -697,11 +708,7 @@
         ? $"nothing should run {(Scoped ? "here" : "yet")}"
         : _errorStreak is null ? FormatWindow(_window) : $"{FormatWindow(_window)} · {_errorStreak}";
 
-    private string ServiceHelp =>
-        "Availability counts the Ready models of the models that should run: Ready, Starting and Failed ones; a Stopped model is left out. " +
-        $"The error budget is the share of the allowed {UiFormat.Number(_targets.ErrorBudgetPercent)} % of failed requests that is left, from the router's count since the master started. " +
-        "A request fails when the model's server answers with an error or cannot be reached, or when the client disconnects before the answer ends. " +
-        $"Latency compares the slowest Ready model's TTFT p95 with the {TargetText} target.";
+    private string ServiceHelp => ServiceLevelPanel.HelpFor(_targets.ErrorBudgetPercent, _targets.TtftTargetMs);
 
     private string StartTitle
     {
@@ -791,6 +798,24 @@
                     StateHasChanged();
                 })
                 : Task.CompletedTask);
+    }
+
+    /// <summary>
+    /// The second bar's Scope changed <c>?node=</c> (phase 9): apply it as the page's own control did. Nothing to do
+    /// before the first reading (OnInitializedAsync read the address) or when the address already says the scope.
+    /// </summary>
+    protected override void OnParametersSet()
+    {
+        if (_snapshot is null)
+        {
+            return;
+        }
+
+        string? wanted = string.IsNullOrWhiteSpace(NodeQuery) || string.Equals(NodeQuery, AllScope, StringComparison.OrdinalIgnoreCase) ? null : NodeQuery;
+        if (wanted != (_allScope ? null : _nodeId))
+        {
+            OnScopeSelected(wanted ?? AllScope);
+        }
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -1240,15 +1265,7 @@
     {
         _errorBudgetLeft = ServiceLevels.ErrorBudgetLeft(_errorPct, _targets.ErrorBudgetPercent);
 
-        _serviceBars =
-        [
-            new("availability", "Availability", "Ready of not Stopped",
-                _scopeShouldRun > 0 ? $"{_scopeReady} / {_scopeShouldRun}" : UiFormat.Missing, ServiceLevels.AvailabilityScore(_scopeReady, _scopeShouldRun)),
-            new("errors", "Error budget", $"under {UiFormat.Number(_targets.ErrorBudgetPercent)} % failed",
-                _errorBudgetLeft is double left ? $"{UiFormat.Whole(left * 100)} % left" : UiFormat.Missing, _errorBudgetLeft),
-            new("latency", "Latency", $"TTFT p95 under {TargetText}",
-                UiFormat.LatencyText(_fleetTtft), ServiceLevels.LatencyScore(_fleetTtft, _targets.TtftTargetMs)),
-        ];
+        _serviceBars = [.. ServiceLevelPanel.BarsFor(_scopeReady, _scopeShouldRun, _errorBudgetLeft, _targets.ErrorBudgetPercent, _fleetTtft, _targets.TtftTargetMs)];
 
         // The streaks are figures that already exist (changes.md Overview item 32): the zero-error streak is this card's
         // note, crash-free is in Fleet totals, Ready is the first tile.
