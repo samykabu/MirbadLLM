@@ -94,8 +94,22 @@ No record was found that main cannot read.
 5. Bookmarks to `/evaluate`, `/add-node`, `/restore` and `/models?view=names` stop working on main: the first three go
    to Not found, and the last one opens the plain Models list.
 
-The agent code on this branch changed only in the development fakes and in one registration line
-(`AgentUpdateWatcher`), so a rollback redeploys the same agent behaviour.
+What a rollback takes back outside the pages. The agent changed only in its development fakes and one registration line
+(`AgentUpdateWatcher`), so the agent behaves as on main. The master changed more, and a revert takes all of it back:
+
+- `src/MirbadLLM.Orchestration`: `FailureText` (failure text stored in plain words: node last error, certificate and CA
+  rotation, backup and restore jobs, benchmark job notes), `AgentOperationRunner` and `NodeMonitor` (an agent update that
+  fails or goes quiet ends Failed), `BackupScheduleSettings` and `BackupScheduler` (the schedule edited on the page),
+  `BackupDirectory` and `BackupDestination` (Delete a backup file, the kept SMB password), `RestoreJobService` and
+  `RestoreSummary`, `BenchmarkStore` (Delete a saved run), `AlmanacPublisher` (Pair again, Unpair),
+  `ContainerCredentials` (which work names a token), `ScenarioJobs`, `ScenarioBatches`, `ModelJobService` and
+  `BenchmarkJobResults` (Re-run, recovery holds, plain job causes), `LaunchSpecBuilder` (the "Image changed" start
+  refusal moved into one method, same words), and small lines in `NodeStatusCache`, `MoveService`, `RemoteStorage`,
+  `MoveTransferRelay`, `FleetRecovery`, `LlamaCppTuning` and `BenchmarkSuite`.
+- `src/MirbadLLM.Core`: new record fields and audit action names in `Audit`, `Downloads`, `Ownership` and `SavedTokens`
+  (section 2 checks that main reads them).
+
+`git diff --stat origin/main -- src ':!src/MirbadLLM.Web'` lists the 39 files.
 
 ## 4. What was checked, and what was not
 
@@ -112,8 +126,8 @@ Checked:
 - **Final phase checks (lead to fill):** _tests ×2: … ; UI checks on all routes, full state: … ; CI run: …_
 
 Not checked: a real fleet (only the demo and tests were used), browsers other than Chromium, a screen reader, and the
-CI job `ui-check` on the Windows runner. That runner has no Docker engine its account can reach, so the job is gated
-off with `UI_CHECK_CI`.
+CI job `ui-check` on the Windows runner. That job has never run: the runner has no Docker engine its account can
+reach, so the job is gated off with `UI_CHECK_CI`. The same checks ran on this PC instead.
 
 ## 5. Decisions before going live
 
@@ -124,6 +138,9 @@ off with `UI_CHECK_CI`.
 | Phase 8 (D2) | Is admin login on in the live console? If it is off, the backup schedule, backup Delete and Add node cannot be used there. |
 | Phase 8 (XC-02) | Tune's candidate labels ("Max num seqs 8") come from the planner and are stored in saved tuning runs and published. Renaming them touches stored and published data. |
 | Phase 8 (XC-12) | A screen reader pass by a person. |
+| Phase 8 | A model that has a Basalt reasoning effort or draft depth saved, on a node whose Basalt or agent refuses them, cannot be saved in Settings until both are cleared. The field says why. Keep this, or let a save go through and refuse only at start. |
+| Phase 8 (D3) | The demo seed moved to `src/MirbadLLM.Web/Demo/DevSeed.cs`. It is still in the Web project, not under `deploy/demo/`: it needs the master's token store, backup scheduler and restore jobs. It runs only when configured in Development, and the master refuses to start if the setting is there in any other environment. |
+| Phase 8 | Earlier phases changed text the API and MCP return: `mirbad_update_model`'s result and audit line use the editor's setting names ("Concurrent requests" where main said "Parallel slots"), MCP refusals and a node's last error are plain words (phase 7, answer 2). Keep them, or move them to main separately. |
 | Phase 5 (B 22) | A new model starts from the pinned defaults until a checkpoint is read. Emptying them would change what Add model saves (the parity rule) and the defaults you asked to be written into the hints. |
 | Phase 2, no answer on record | Logs timestamps: off at first, and the master's receive time. A time per line from the node needs the agent to send one. |
 | Phase 2, no answer on record | The Start dialog's "What would make room" lists only the models that could be stopped. The "Wait for X" and "Move" rows are not built. |
