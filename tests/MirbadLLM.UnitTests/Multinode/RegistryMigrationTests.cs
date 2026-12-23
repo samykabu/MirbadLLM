@@ -633,6 +633,36 @@ public sealed class RegistryMigrationTests : IDisposable
     }
 
     [Fact]
+    public void MergeAbsentFields_KeepsThinkingOffTheBasaltSettingsAndTheImagePin_UnlessTheBodyNamesThem()
+    {
+        const string Pin = "sha256:1111111111111111111111111111111111111111111111111111111111111111";
+        var basalt = new BasaltSettings { ModelFile = "p.basalt", Delivery = LaunchDelivery.Container, ReasoningEffort = "high", SpecDepth = 16 };
+        var stored = Placed with
+        {
+            Runtime = RuntimeKind.Basalt, Basalt = basalt, ThinkingOff = ThinkingOffMode.LowestEffort,
+            Container = new ContainerRuntimeSettings { Image = "basalt:0.10.0", PinnedImageId = Pin },
+        };
+        var incoming = new ModelDefinition { Id = "placed", ServedName = "placed", ModelPath = "Placed" };
+        var empty = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        var none = AdminApiEndpoints.MergeAbsentFields(incoming, stored, empty);
+        Assert.Equal((ThinkingOffMode.LowestEffort, basalt, Pin), (none.ThinkingOff, none.Basalt, none.Container!.PinnedImageId));
+
+        // A body's container without the pin keeps it for the same image, and drops it for another.
+        var sameImage = AdminApiEndpoints.MergeAbsentFields(incoming with { Container = new ContainerRuntimeSettings { Image = "basalt:0.10.0" } },
+            stored, new HashSet<string>(["container"], StringComparer.OrdinalIgnoreCase));
+        Assert.Equal(Pin, sameImage.Container!.PinnedImageId);
+        var otherImage = AdminApiEndpoints.MergeAbsentFields(incoming with { Container = new ContainerRuntimeSettings { Image = "basalt:0.11.0" } },
+            stored, new HashSet<string>(["container"], StringComparer.OrdinalIgnoreCase));
+        Assert.Null(otherImage.Container!.PinnedImageId);
+
+        var named = AdminApiEndpoints.MergeAbsentFields(incoming, stored, new HashSet<string>(["thinkingOff", "basalt"], StringComparer.OrdinalIgnoreCase));
+        Assert.Equal((ThinkingOffMode.Switch, (BasaltSettings?)null), (named.ThinkingOff, named.Basalt));
+        // A body that moves the model off Basalt does not keep the Basalt settings.
+        Assert.Null(AdminApiEndpoints.MergeAbsentFields(incoming, stored, new HashSet<string>(["runtime"], StringComparer.OrdinalIgnoreCase)).Basalt);
+    }
+
+    [Fact]
     public void MergeAbsentFields_KeepsRuntimeSettingsAndSpeculativeDecoding_UnlessTheBodyNamesThem()
     {
         var stored = Placed with

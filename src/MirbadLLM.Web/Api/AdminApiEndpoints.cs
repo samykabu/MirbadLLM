@@ -540,7 +540,11 @@ public static class AdminApiEndpoints
             Runtime = present.Contains("runtime") ? model.Runtime : stored.Runtime,
             LlamaCpp = present.Contains("llamaCpp") ? model.LlamaCpp : stored.LlamaCpp,
             Mlx = present.Contains("mlx") ? model.Mlx : stored.Mlx,
-            Container = present.Contains("container") ? model.Container : stored.Container,
+            Container = present.Contains("container") ? KeepPin(model.Container, stored.Container) : stored.Container,
+            // Absent keeps the Basalt settings (reasoning effort and draft depth included) while the model stays on Basalt.
+            Basalt = present.Contains("basalt") ? model.Basalt
+                : (present.Contains("runtime") ? model.Runtime : stored.Runtime) == RuntimeKind.Basalt ? stored.Basalt : null,
+            ThinkingOff = present.Contains("thinkingOff") ? model.ThinkingOff : stored.ThinkingOff,
             // Leaving it out must not silently turn speculative decoding off; send null to do that.
             Speculative = present.Contains("speculative") ? model.Speculative : stored.Speculative,
             HostMemoryBudgetGiB = present.Contains("hostMemoryBudgetGiB") ? model.HostMemoryBudgetGiB : stored.HostMemoryBudgetGiB,
@@ -553,4 +557,10 @@ public static class AdminApiEndpoints
                 ? model.ImageDigest
                 : string.Equals(model.Image, stored.Image, StringComparison.Ordinal) ? stored.ImageDigest : null,
         };
+
+    // The recipe pin is set by the master, never by a client: a body's container keeps it while it names the same image.
+    private static ContainerRuntimeSettings? KeepPin(ContainerRuntimeSettings? sent, ContainerRuntimeSettings? stored) =>
+        sent is { PinnedImageId: null } && stored is { PinnedImageId: { } pin } && string.Equals(sent.Image, stored.Image, StringComparison.Ordinal)
+            ? sent with { PinnedImageId = pin }
+            : sent;
 }
