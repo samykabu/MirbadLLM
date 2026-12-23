@@ -58,6 +58,10 @@ public sealed class BasaltRuntimeTests
                 spec with { Argv = [.. spec.Argv, "--kv", "int8", "--short-read", "0", "--vision", "dynamic"] }, options, catalog).Alias);
             Assert.Equal("test", ProcessLaunchValidator.Validate("basalt-test",
                 spec with { Argv = [.. spec.Argv, "--vision", "cpu"] }, options, catalog).Alias);
+            Assert.Equal("test", ProcessLaunchValidator.Validate("basalt-test",
+                spec with { Argv = [.. spec.Argv, "--kv", "int8", "--short-read", "0", "--vision", "dynamic", "--reasoning-effort", "xhigh", "--spec", "16"] }, options, catalog).Alias);
+            Assert.Equal("test", ProcessLaunchValidator.Validate("basalt-test",
+                spec with { Argv = [.. spec.Argv, "--spec", "0"] }, options, catalog).Alias);
             foreach (string[] tail in new[]
             {
                 new[] { "--vision", "1" },                          // a GPU sidecar is not offered
@@ -66,6 +70,10 @@ public sealed class BasaltRuntimeTests
                 new[] { "--vision", "dynamic", "--short-read", "0" }, // out of order
                 new[] { "--short-read", "0", "--short-read", "0" },   // twice
                 new[] { "--vision-exe", "other.exe" },
+                new[] { "--reasoning-effort", "extreme" },
+                new[] { "--spec", "17" },
+                new[] { "--spec", "-1" },
+                new[] { "--spec", "16", "--reasoning-effort", "high" },  // out of order
             })
             {
                 Assert.Throws<AgentException>(() => ProcessLaunchValidator.Validate("basalt-test",

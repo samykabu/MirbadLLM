@@ -326,6 +326,30 @@ public sealed record BasaltSettings
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Vision { get; init; }
+
+    /// <summary>The <see cref="ReasoningEffort"/> values Basalt 0.10.0 documents for <c>--reasoning-effort</c>.</summary>
+    public static readonly IReadOnlySet<string> ReasoningEfforts =
+        new HashSet<string>(StringComparer.Ordinal) { "none", "low", "medium", "high", "xhigh", "max" };
+
+    /// <summary>The largest <see cref="SpecDepth"/> accepted: the largest window Basalt 0.10.0 names (Muse Glimmer's default).</summary>
+    public const int MaxSpecDepth = 16;
+
+    /// <summary>The first Basalt release that takes <c>--reasoning-effort</c> and <c>--spec</c>.</summary>
+    public static readonly Version EffortAndSpecSince = new(0, 10, 0);
+
+    /// <summary>
+    /// <c>--reasoning-effort LEVEL</c>: the effort for requests that name no effort, thinking switch or budget. Null = the
+    /// model's template decides. Needs Basalt 0.10.0 or later.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ReasoningEffort { get; init; }
+
+    /// <summary>
+    /// <c>--spec N</c>: draft depth, verify windows of at most N tokens; 0 or 1 turns drafting off. Null = the pack's
+    /// drafter decides. Needs Basalt 0.10.0 or later.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? SpecDepth { get; init; }
 }
 
 /// <summary>Minimal settings shared by the additional container runtimes.</summary>

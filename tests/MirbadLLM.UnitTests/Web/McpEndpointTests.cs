@@ -308,6 +308,26 @@ public sealed class McpEndpointTests : IDisposable
         });
         Assert.DoesNotContain("\"isError\":true", updated, StringComparison.Ordinal);
         Assert.Equal(4, (await Models().GetAsync(model.Id))!.MaxNumSeqs);
+
+        // Reasoning effort and draft depth need Basalt 0.10.0: refused on the known older image, saved on a newer one.
+        string older = await CallTool(client, key, "mirbad_update_model", new { modelId = model.Id, reasoningEffort = "high" });
+        Assert.Contains("need Basalt 0.10.0 or later", older, StringComparison.Ordinal);
+        Assert.Null((await Models().GetAsync(model.Id))!.Basalt!.ReasoningEffort);
+        Assert.Contains("specDepth must be 0 to 16", await CallTool(client, key, "mirbad_update_model", new { modelId = model.Id, image = "basalt:0.10.0", specDepth = 17 }), StringComparison.Ordinal);
+
+        string newer = await CallTool(client, key, "mirbad_update_model", new { modelId = model.Id, image = "basalt:0.10.0", reasoningEffort = "xhigh", specDepth = 16 });
+        Assert.DoesNotContain("\"isError\":true", newer, StringComparison.Ordinal);
+        Assert.DoesNotContain("version is unknown", newer, StringComparison.Ordinal);
+        Assert.Contains("Basalt reasoning effort", newer, StringComparison.Ordinal);
+        var saved = (await Models().GetAsync(model.Id))!.Basalt!;
+        Assert.Equal(("xhigh", 16), (saved.ReasoningEffort, saved.SpecDepth));
+
+        // An unknown version is allowed; the start shows whether the image takes them. default and -1 clear them.
+        string unknown = await CallTool(client, key, "mirbad_update_model", new { modelId = model.Id, image = "basalt:latest", specDepth = 8 });
+        Assert.Contains("version is unknown", unknown, StringComparison.Ordinal);
+        await CallTool(client, key, "mirbad_update_model", new { modelId = model.Id, reasoningEffort = "default", specDepth = -1 });
+        saved = (await Models().GetAsync(model.Id))!.Basalt!;
+        Assert.Equal((null, null), (saved.ReasoningEffort, saved.SpecDepth));
     }
 
     [Fact]

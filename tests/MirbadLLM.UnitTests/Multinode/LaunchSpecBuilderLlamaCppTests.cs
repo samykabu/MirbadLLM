@@ -858,6 +858,75 @@ public sealed class LaunchSpecBuilderLlamaCppTests
         Assert.NotNull(BasaltArgs.Problem(model with { Basalt = model.Basalt with { Vision = "1" } }));
     }
 
+    [Fact]
+    public void BasaltLaunch_PassesReasoningEffortAndDraftDepth_AndReadsThemBack()
+    {
+        var model = ContainerModel(RuntimeKind.Basalt) with
+        {
+            Basalt = new BasaltSettings { ModelFile = "pack.basalt", Delivery = LaunchDelivery.Container, Vision = "dynamic", ReasoningEffort = "high", SpecDepth = 16 },
+            Container = new ContainerRuntimeSettings { Image = "basalt:0.10.0" },
+            MaxModelLen = 32768,
+            MaxNumSeqs = 10,
+            KvCacheDtype = "auto",
+        };
+        var spec = LaunchSpecBuilder.Build(model, ContainerNode(), "unused", 120, false, nodeFeatures: [AgentFeatures.RuntimeBasaltContainer]).Spec;
+
+        Assert.Equal(["--vision", "dynamic", "--reasoning-effort", "high", "--spec", "16", "--allowed-host", "ss-runtime-model"], spec.Argv.Skip(15));
+        var read = BasaltArgs.Parse(new LaunchConfig { Kind = LaunchDelivery.Container, Runtime = RuntimeKind.Basalt, Image = "basalt:0.10.0", Argv = spec.Argv }, model);
+        Assert.Equal(("high", 16), (read.Basalt!.ReasoningEffort, read.Basalt.SpecDepth));
+        var plain = BasaltArgs.Parse(new LaunchConfig { Kind = LaunchDelivery.Container, Runtime = RuntimeKind.Basalt, Image = "basalt:0.10.0", Argv = spec.Argv.Take(15).ToList() }, model);
+        Assert.Equal((null, null), (plain.Basalt!.ReasoningEffort, plain.Basalt.SpecDepth));
+
+        Assert.Null(BasaltArgs.Problem(model));
+        Assert.NotNull(BasaltArgs.Problem(model with { Basalt = model.Basalt with { ReasoningEffort = "extreme" } }));
+        Assert.NotNull(BasaltArgs.Problem(model with { Basalt = model.Basalt with { SpecDepth = 17 } }));
+        Assert.NotNull(BasaltArgs.Problem(model with { Basalt = model.Basalt with { SpecDepth = -1 } }));
+    }
+
+    [Theory]
+    [InlineData("basalt:0.7.3", true)]
+    [InlineData("registry.local/basalt:v0.9.2-cuda", true)]
+    [InlineData("basalt:0.10.0", false)]
+    [InlineData("basalt:0.10.0-glimmer-high", false)]
+    [InlineData("basalt:latest", false)]                 // unknown: the start shows it
+    [InlineData("basalt@sha256:2414f89ad1ef1e0890dba1df3346b7e488813578b65ce05563ef133cc98ea54a", false)]
+    public void BasaltEffortAndDraftDepth_AreRefusedOnlyOnAKnownOlderImage(string image, bool refused)
+    {
+        var model = ContainerModel(RuntimeKind.Basalt) with
+        {
+            Basalt = new BasaltSettings { ModelFile = "pack.basalt", Delivery = LaunchDelivery.Container, SpecDepth = 8 },
+            Container = new ContainerRuntimeSettings { Image = image },
+        };
+        Assert.Equal(refused, BasaltArgs.VersionProblem(model, ContainerNode()) is not null);
+        // Without the new settings any version is fine, as today.
+        Assert.Null(BasaltArgs.VersionProblem(model with { Basalt = model.Basalt with { SpecDepth = null } }, ContainerNode()));
+        if (refused)
+        {
+            var ex = Assert.Throws<ArgumentException>(() =>
+                LaunchSpecBuilder.Build(model, ContainerNode(), "unused", 120, false, nodeFeatures: [AgentFeatures.RuntimeBasaltContainer]));
+            Assert.Contains("need Basalt 0.10.0 or later", ex.Message, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void NativeBasalt_OlderPinnedExecutable_RefusesReasoningEffort()
+    {
+        var model = ContainerModel(RuntimeKind.Basalt) with
+        {
+            Basalt = new BasaltSettings { ModelFile = "pack.basalt", Delivery = LaunchDelivery.Process, ExecutableVersion = "v0.7.1", ReasoningEffort = "low" },
+            Container = null,
+            Placement = new ModelPlacement(LlamaCppFixtures.NodeId, [LlamaCppFixtures.Rtx5060Ti]),
+            KvCacheDtype = "auto",
+        };
+        var ex = Assert.Throws<ArgumentException>(() => LaunchSpecBuilder.Build(model, LlamaCppFixtures.Node(), "unused", 120, false,
+            nodeFeatures: [AgentFeatures.RuntimeBasaltProcess, AgentFeatures.GpuSelectionUuids]));
+        Assert.Contains("Basalt 0.7.1", ex.Message, StringComparison.Ordinal);
+
+        var newer = model with { Basalt = model.Basalt with { ExecutableVersion = "v0.10.0" } };
+        Assert.Equal(["--reasoning-effort", "low"], LaunchSpecBuilder.Build(newer, LlamaCppFixtures.Node(), "unused", 120, false,
+            nodeFeatures: [AgentFeatures.RuntimeBasaltProcess, AgentFeatures.GpuSelectionUuids]).Spec.Argv.Skip(15));
+    }
+
     private static ModelDefinition ContainerModel(RuntimeKind runtime) => new()
     {
         Id = "runtime-model",

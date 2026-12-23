@@ -739,7 +739,7 @@ public static class LaunchSpecBuilder
             throw new ArgumentException(tensorFoldProblem, nameof(model));
         }
 
-        if (model.Runtime == RuntimeKind.Basalt && BasaltArgs.Problem(model) is { } basaltProblem)
+        if (model.Runtime == RuntimeKind.Basalt && (BasaltArgs.Problem(model) ?? BasaltArgs.VersionProblem(model, node)) is { } basaltProblem)
         {
             throw new ArgumentException(basaltProblem, nameof(model));
         }
@@ -968,7 +968,7 @@ public static class LaunchSpecBuilder
 
     internal static BuiltLaunchSpec BuildBasaltProcess(ModelDefinition model, NodeRecord node, IReadOnlyList<string>? nodeFeatures = null)
     {
-        if (BasaltArgs.Problem(model) is { } problem)
+        if ((BasaltArgs.Problem(model) ?? BasaltArgs.VersionProblem(model, node)) is { } problem)
         {
             throw new ArgumentException(problem, nameof(model));
         }

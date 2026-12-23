@@ -158,6 +158,12 @@ public sealed partial class PlacementValidator : IModelDefinitionValidator
             {
                 problems.Add(new PlacementProblem(PlacementProblemCodes.ContainerSettingsInvalid, basaltProblem));
             }
+            else if (proposed.Runtime == RuntimeKind.Basalt && placement is not null &&
+                await _nodes.GetAsync(placement.NodeId, ct).ConfigureAwait(false) is { } basaltNode &&
+                BasaltArgs.VersionProblem(proposed, basaltNode) is { } versionProblem)
+            {
+                problems.Add(new PlacementProblem(PlacementProblemCodes.ContainerSettingsInvalid, versionProblem));
+            }
             if (proposed.Runtime != RuntimeKind.Basalt && proposed.Basalt is not null)
             {
                 problems.Add(new PlacementProblem(PlacementProblemCodes.ContainerSettingsMismatch, "Basalt settings require the Basalt runtime."));

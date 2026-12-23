@@ -43,6 +43,8 @@ public static class SettingChanges
         Add("Basalt version", before.Basalt?.ExecutableVersion ?? "default", after.Basalt?.ExecutableVersion ?? "default");
         Add("Basalt short read", before.Basalt?.ShortRead?.ToString(Culture) ?? "default", after.Basalt?.ShortRead?.ToString(Culture) ?? "default");
         Add("Basalt image input", before.Basalt?.Vision ?? "off", after.Basalt?.Vision ?? "off");
+        Add("Basalt reasoning effort", before.Basalt?.ReasoningEffort ?? "default", after.Basalt?.ReasoningEffort ?? "default");
+        Add("Basalt draft depth", before.Basalt?.SpecDepth?.ToString(Culture) ?? "default", after.Basalt?.SpecDepth?.ToString(Culture) ?? "default");
         Add("Memory budget", UiFormat.GiB(before.MemoryBudgetGiB), UiFormat.GiB(after.MemoryBudgetGiB));
         Add("Max model len", Tokens(before.MaxModelLen), Tokens(after.MaxModelLen));
         Add("Max num seqs", before.MaxNumSeqs.ToString(Culture), after.MaxNumSeqs.ToString(Culture));

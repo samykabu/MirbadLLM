@@ -194,10 +194,11 @@ public static partial class ProcessLaunchValidator
     /// </summary>
     internal static string MlxAlias(IReadOnlyList<string> argv, ProcessRuntimeOptions options) => CheckMlxArguments(argv, options).Alias;
 
-    // The optional pairs after --gpu 0, each at most once and in BasaltArgs.Build's order: --kv, --short-read, --vision.
+    // The optional pairs after --gpu 0, each at most once and in BasaltArgs.Build's order: --kv, --short-read, --vision,
+    // --reasoning-effort, --spec.
     private static bool ValidBasaltOptions(IReadOnlyList<string> argv)
     {
-        string[] order = ["--kv", "--short-read", "--vision"];
+        string[] order = ["--kv", "--short-read", "--vision", "--reasoning-effort", "--spec"];
         int next = 0;
         for (int i = 15; i < argv.Count; i += 2)
         {
@@ -209,7 +210,10 @@ public static partial class ProcessLaunchValidator
                 "--kv" => value.All(c => char.IsAsciiLetterOrDigit(c) || c == '_'),
                 "--short-read" => int.TryParse(value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int n) &&
                     n <= BasaltSettings.MaxShortRead,
-                _ => BasaltSettings.VisionModes.Contains(value),
+                "--vision" => BasaltSettings.VisionModes.Contains(value),
+                "--reasoning-effort" => BasaltSettings.ReasoningEfforts.Contains(value),
+                _ => int.TryParse(value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int depth) &&
+                    depth <= BasaltSettings.MaxSpecDepth,
             };
             if (!ok) return false;
             next = at + 1;
@@ -220,7 +224,7 @@ public static partial class ProcessLaunchValidator
     private static (IReadOnlyList<string> Arguments, string Alias) CheckBasaltArguments(IReadOnlyList<string>? argv, ProcessRuntimeOptions options)
     {
         // Only the typed settings may cross the process boundary. Basalt flags can otherwise select a Python or engine binary.
-        if (argv is null || argv.Count < 15 || argv.Count > 21 || argv.Count % 2 == 0 || argv[0] != "serve" ||
+        if (argv is null || argv.Count < 15 || argv.Count > 25 || argv.Count % 2 == 0 || argv[0] != "serve" ||
             argv[1] != "--model" || argv[3] != "--alias" ||
             argv[5] != "--host" || argv[6] != LlamaCppFlags.LoopbackHost ||
             argv[7] != "--port" || argv[8] != ProcessArgvTokens.Port ||
@@ -236,7 +240,7 @@ public static partial class ProcessLaunchValidator
             !int.TryParse(argv[12], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int slots) || slots is < 1 or > 64 ||
             !ValidBasaltOptions(argv))
         {
-            throw Rejected("Basalt needs a .basalt pack, valid context, slots, KV format, short read and image input");
+            throw Rejected("Basalt needs a .basalt pack, valid context, slots, KV format, short read, image input, reasoning effort and draft depth");
         }
 
         var resolved = argv.ToArray();
