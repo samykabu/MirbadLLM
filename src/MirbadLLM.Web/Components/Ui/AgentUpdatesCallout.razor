@@ -54,42 +54,6 @@
         <ResultLine Outcome="_outcome" TestId="agent-updates-message" />
     }
 </div>
-else if (outdated.Count > 0 || automatic || canSwitch)
-{
-    <div class="agent-updates" data-testid="agent-updates">
-        @if (canSwitch)
-        {
-            <button type="button" role="switch" aria-checked="@(automatic ? "true" : "false")" aria-haspopup="dialog" class="btn btn-sm" data-testid="agent-updates-automatic" @onclick="() => AskAutomatic(!automatic)">
-                <span class="switch-track" aria-hidden="true"></span> Auto-update agents
-            </button>
-        }
-        @if (outdated.Count > 0)
-        {
-            @* Shown on arrival, not in a collapsed section (changes.md 6.4). *@
-            <span data-testid="agent-updates-title">@outdated.Count awaiting update:</span>
-            <ul class="agent-updates-list">
-                @foreach (var (node, blocker) in outdated)
-                {
-                    <li data-testid="@($"agent-updates-{node.NodeId}")">
-                        <a href="@ObjectLinks.Node(node.NodeId)">@(node.DisplayName ?? node.NodeId)</a>
-                        <span class="num muted">@ProductVersion.Display(node.AgentVersion)</span>
-                        <span class="muted">· @Ended(node) @(blocker ?? "can be updated from here")</span>
-                    </li>
-                }
-            </ul>
-            @if (canPush)
-            {
-                <button type="button" class="btn btn-sm btn-primary" aria-haspopup="dialog" data-testid="agent-updates-all" @onclick="AskUpdateAll">
-                    <Icon Name="download" /> Update @NodesText(pushable)…
-                </button>
-            }
-        }
-        @if (_outcome is not null && !OnOutcome.HasDelegate)
-        {
-            <small role="@_outcome.Role" data-testid="agent-updates-message">@_outcome.Text</small>
-        }
-    </div>
-}
 
 <ConfirmDialog Open="_askAll" OpenChanged="v => _askAll = v" Title="@($"Update the agent on {NodesText(_pushable.Count)}?")"
                ConfirmLabel="@($"Update {NodesText(_pushable.Count)}")" Action="UpdateAllAsync" TestId="agent-updates-confirm-all"
