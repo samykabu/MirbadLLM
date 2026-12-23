@@ -4,7 +4,7 @@ Branch `redesign/c-phase7`, cut from `redesign/option-c` at a292af2, pull reques
 `BUILD-PHASE0.md` to `BUILD-PHASE6.md` first; this phase follows their style decision, uses their parts and sits inside
 phase 1's frame.
 
-Status: waves 1 to 3 merged; wave 4 (finish: coverage, missing tests, phase checks) running.
+Status: all four waves merged (b6c6771); the phase checks passed (section 5); pull request into `redesign/option-c` open.
 
 ## 1. Plan and where it stands
 
@@ -60,7 +60,7 @@ and 3. Wave 4 is coverage, the tests rows lack, the phase checks.
 | keys | 2 | 8093 | merged | `Pages/ApiKeys.razor` and `.css`, `Pages/Tokens.razor` and `.css`, `Ui/TokenPicker.razor` (and `.css`), the API key store (revoked date), what Tokens needs to say where a token is used, their tests | `phase7/keys.md` |
 | connect | 3 | 8092 | merged | `Pages/Connect.razor` and `.css`, `Pages/McpSetup.razor` and `.css`, `Ui/AccessHeader.razor`, `Ui/AccessPage.cs`, `VsCodeSnippet.cs`, `Mcp/McpToolCatalog.cs` (read-only use; a new property only if Risk needs it), the model's kind (chat or embeddings) where Connect needs it, their tests | `phase7/connect.md` |
 | update | 3 | 8093 | merged | answer 1 (`src/MirbadLLM.Orchestration/Agents/AgentOperationRunner.cs` and what closes an update's record), the words of the node page's update panel only where the new end state needs them (`Ui/AgentUpdatePanel.razor`), answer 3 (`ModelEditor.RecipeImage` and the recipe image line in `Pages/ModelEditor*`), `Pages/Releases.razor` and `.css`, `Ui/ReleaseSummary.razor`, their tests | `phase7/update.md` |
-| finish | 4 | 8092 | running | `phase7/coverage.md` (final), tests for rows that had none, the phase checks | this file |
+| finish | 4 | 8092 | merged (b6c6771) | `phase7/coverage.md` (final), tests for rows that had none, the phase checks | this file |
 
 Integration after wave 1 (lead): merged without conflict; build 0 warnings. The demo package added seven states
 (`phase7/demo.md` section 2): `backups` (three earlier files, then a failed run: the folder is read-only), `restoring`
@@ -152,22 +152,120 @@ BUILD-PHASE1 to BUILD-PHASE6 section 3 still hold (scope, rebuilt pages, hooks, 
 7. **Secrets.** A new API key, a token value, a passphrase, the SMB password and the MCP key are never written to a log,
    a test snapshot, a notes file or a committed screenshot.
 
+Integration after wave 4 (lead): merged without conflict. The finish package wrote `phase7/coverage.md`, added nine
+tests (and extended one) for rows that rested on reading the code, fixed two flaky tests (both test-side: bUnit's dispose
+lost a race with the Logs page's 100 ms refresh; `Click()` returned before the Withdraw press was handled), brought
+Backups and Restore's Choose step under 1.25x except Backups in the full state, added `fake-embedding` and
+`fake-reranker` to the `runtimes` state, and ran the phase checks (section 5).
+
 ## 4. Decisions
 
-(Filled as packages are merged.)
+From the package notes (each note's section 3 has the detail and the reason):
+
+1. **Restore's address is `/restore`** (section 1); `/backup?tab=restore` and recovery mode lead there.
+2. **Backups' schedule is edited on the page** (backup, 7.2): configuration stays the default; a save goes to
+   `{DataPath}/backup-schedule.json`, the scheduled passphrase encrypted with Data Protection and never logged. It does not
+   need admin login, as other portal settings do not (Save destination and Disconnect still do).
+3. **Delete a backup file** (backup, 7.3) asks first, takes only a validated name inside the backup folder, never while a
+   backup is written, writes the audit line `backup.delete`, and does not need admin login (as Saved runs' Delete).
+4. **The SMB password is asked only when it changes** (backup, 7.8): an empty box keeps the saved password, only for the
+   same server, share and user.
+5. **Restore with no model** (backup, D-20): any ticked part counts, except "Start the models that were running", which acts
+   only on ticked models.
+6. **A restore's summary** (backup, 7.18) counts the models by the product's own state words; after a cancel or a failure it
+   says what stays from what the job recorded (the job now records the model definitions it wrote).
+7. **Failure text** (errors, answer 2): one mapping, `FailureText`, built in front of the job cleaners of phase 3; three
+   short sentences (object, cause, step); product sentences pass unchanged; old records are shown through `Show`, never
+   rewritten. Not changed (outside the list): the move service's errors, Docker reading texts on Services (shown through
+   `Show`), fleet-recovery preflight blockers, the fencing API, the host agent's own `LastError`.
+8. **A failed agent update** (update, answer 1): the master asks the agent about each open agent update every 30 s; the
+   agent's failure closes the record with its sentence; 10 minutes of silence from the node (from the update or its last
+   contact, whichever is later) ends it Failed with the master's cause; the reference is on disk, so a restart of the
+   master is covered by the same path. A record from before this phase reads "The agent has not reported the target
+   build."
+9. **The revoked date needed no backend change** (keys): `ApiKeyRecord.RevokedAt` has always been stored and is what marks
+   a key revoked.
+10. **"Used by"** (keys, 7.37, AC-04) lists the models that name a token (by name, as a start reads it) and the Model
+    Almanac pairing credential; it cannot list running downloads, which keep only the value. Renaming a token a model
+    names breaks its next start: the Edit dialog says so (not in the design).
+11. **Add key and the token form are the page's own dialogs**, not `ConfirmDialog`: the created view refuses Esc until "I
+    have copied it" is ticked, and the forms check as you type.
+12. **A model's kind** (connect, D-04) is read from `PoolingDetection.Detect` (no stored data): an embedding model at
+    `/v1/embeddings` with `input`, a reranker at `/v1/rerank` with `query` and `documents`; both left out of the VS Code
+    entry. Ollama keeps its settings for an embedding model (its `/api/embed` route serves it).
+13. **A Failed model that starts on request stays callable** (connect, missed 5): the gateway starts a Stopped or Failed
+    model on request (`ProxyHandler`), so it stays under "Start when a request names them".
+14. **Stable names** stay on Connect as a fourth group of the same table (the design does not draw them; the product lists
+    them today).
+15. **MCP's tool counts are the catalog's**: 30 tools, 4 destructive (the design counted 26 and 3 from an older tree).
+16. **Releases** pages 7, 10, 25 or 50 rows (7 by default); the list is a section index of buttons; `ReleaseNotes.Load` keeps
+    a release with a short or missing commit id (it dropped it).
+17. **Answer 3**: still refused; "This recipe needs llama.cpp in a container; <node> runs llama.cpp as a native process.";
+    the row "Digest matches" with "The node checks that the image is approved when the model starts".
+18. **Lead**: on `/models` up to 1500 px an off button's reason sits above it (a held model pushed the table 9 px past its
+    card at 1366); every routable page is rebuilt, so the old-frame theory of `ShellMarkupTests` is removed.
 
 ## 5. Checks of the whole phase
 
-(Filled by the finish package and the lead.)
+Run by the finish package on the final product code (image of 49c8d47 for the full state, of 9969598 for the other two;
+later commits change tests, notes and screenshots only), port 8092, loopback. Logs: `work/briefs/p7-checks/` (outside the
+repository). "Full" is `DEMO_STATES=attention,jobs,library,runtimes,operate,backups,restoring,releases,access,updatefail`;
+"run 2" is `attention,operate,backups,restored,unlisted,access,updatefail`.
+
+| Check | Result |
+|---|---|
+| `check.py --no-others`, the 86 rebuilt routes of phases 1 to 7, 400/1366/1920, dark and light, full | 0 problems |
+| `contrast.py --no-others`, same routes, full | 27,700 text nodes, 0 under the floor |
+| `keys.py`, full | 186 of 186 |
+| `shellwidth.py --routes all --widths 400,1366,1920 --no-stress`, full | 86 routes; the top bar fits at every width |
+| `check.py` / `contrast.py`, the 18 phase 7 routes, run 2 | 0 problems; 4,680 text nodes, 0 under |
+| `check.py` / `contrast.py`, 16 phase 7 routes, calm fleet | 0 problems; 2,326 text nodes, 0 under |
+| `dotnet build tests/MirbadLLM.UnitTests` | 0 warnings, 0 errors |
+| `dotnet test tests/MirbadLLM.UnitTests`, the whole project, twice on the final tree | 7,049 tests: 7,035 passed, 14 skipped, 0 failed, both runs (6,896 at the start of the phase) |
+| Lead, the merged tree after wave 2 and after wave 3 | 7,003 and 7,040 tests, 0 failed |
+
+Page height at 1366 x 768: every phase 7 route 768 (1.00x) in all three states, except Backups (calm 1.10x, `backups`
+1.16x, run 2 1.23x, full 1.32x: the attention banner and "A restore is running" are page-level messages KIT keeps open),
+Restore's Choose step with the demo's file (1.10x; 1.17x in the full state, measured with the layout applied in the page
+before the image was built), `/nodes/demo-bad` 1.06x, `/nodes/demo-dark` 1.45x once its update ended (phase 6's rule: a
+node that cannot be updated from here opens the lines to run by hand). Every route 1.00x at 1920 x 1080.
 
 ## 6. Coverage and findings
 
-`phase7/coverage.md` (filled by the packages and the finish package).
+`phase7/coverage.md`: 232 rows. `cov/60-ops-access.tsv` 120 of 120 met; `findings/60-ops-access.tsv` 23 met, 1 partly
+(AC-04: a running download's token cannot be listed); the seven cross findings partly (met on this phase's screens, by the
+rule of phases 4 to 6); `changes.md` section 7 47 met, 1 partly (7.37, the same cause as AC-04); `missed.md` section 7 30 of
+30 (24 items and 6 "Not verified" lines); the owner's answers 1 to 3 met. 176 rows seen in the browser, 2 by the check
+scripts only, 52 by tests only (states the demo cannot produce, listed in the file), 2 by reading the code only (two "Not
+verified" lines).
 
 ## 7. Where the build differs from the design
 
-(Filled as packages are merged.)
+- **Height**: Backups 1.32x in the full demo state (two page-level messages); `/nodes/demo-dark` 1.45x once ended.
+- **Not drawn, the product has no data**: the files table's Secrets column (each file would have to be opened), a running
+  download in Tokens' "Used by", "1:42 so far" and "4 min ago" under a model's state on Connect, the "Merged pull requests
+  on GitHub" button on Releases (the product does not know the repository's address).
+- **Words follow the product**: a Failed model that starts on request is listed as callable; MCP counts 30 tools and 4
+  destructive; the restore's job and row words are the product's.
+- **Drawn more than the design**: a reranker on Connect, the stable names group, the rename warning on a token a model
+  names, the empty-name reason on Create key.
+- **Pagers**: Releases 7, 10, 25, 50 (no "Fit the window"); MCP tools 10 rows at every width; Backups' files 5 by default.
+- **Docs links** of Backups' Setup items go to the docs site's home with the page named in the link (the product links no
+  docs page by address today; `BackupPages.DocsLink`, marked `shortcut:`).
+- **Restore's steps** are buttons with `aria-current="step"`, not tabs; the group targets sit in the models card's tool row.
+- **Fleet recovery's "no CA"** is said at the preview step, which already refuses such a file, so Install's own "no CA"
+  reason never shows.
 
 ## 8. What is left
 
-(Filled at the end.)
+- For the owner: Backups' schedule and Delete a backup file do not need admin login (decisions 2 and 3); Tokens cannot say
+  which token a running download uses (decision 10); a failed update is ended after 10 minutes of silence (decision 8).
+- Backups in the full demo state is 1.32x at 1366 (section 5).
+- Backups' Setup "System message" (a collapsed Details, kept from today) prints the host agent's raw message, which can
+  name an internal route ("BackupMountGet").
+- Rows resting on tests only: a configured NAS share (Connected, Not mounted, Disconnect), a Delete that succeeds (the
+  demo's folder is read-only), saving the schedule, fleet recovery, a restore that fails, a refused copy, the controller
+  restarting mid-update, a short or missing commit id, the recipe wording of answer 3 (needs a recipe upload).
+- `MainLayout`'s old-frame branch, `wwwroot/app.css` rules of the old pages, `NodeSelector`'s markup: unused, for phase 8.
+- `src/MirbadLLM.Web/DevSeed.cs` is a Development-only seed for the demo (refused in any other environment); phase 8 may
+  move it next to the demo.
