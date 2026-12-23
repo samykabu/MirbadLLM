@@ -1,0 +1,51 @@
+name: Verify Spark images and select the updated Qwen4 build
+on:
+  push:
+    branches: [codex/tf-147-images]
+    paths: [.github/workflows/prepare-tf-147.yml]
+permissions: {}
+concurrency:
+  group: deploy-dgx-spark
+  cancel-in-progress: false
+jobs:
+  prepare:
+    if: github.repository == 'samykabu/MirbadLLM' && github.actor == 'samykabu'
+    runs-on: [self-hosted, dgx-spark]
+    timeout-minutes: 120
+    steps:
+      - name: Verify images and retain the previous Qwen4 build
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "::add-mask::$(hostname)"
+          previous=sha256:af6e0ebcea0c1c63cdc8355603e13307e52f2546c1c34fa10a16afe8e8f0c767
+          backup=tensorfold:mirbad-0add00a630ae-jpeg
+          qwen=tensorfold:mia-upstream-9d5ad0d9143a
+          ink=tensorfold-inkling2:fa47a7e065de-mirbad
+          image_id() { docker image inspect --format '{{.Id}}' "$1"; }
+          qid=$(image_id "$qwen")
+          test "$qid" = "sha256:10ea8ba94e0a591b5c60b4b70eac9e98727c4a1a9f767ada491e007a641c86a2"
+          test "$(image_id "$ink")" = "sha256:c3b8fca776f659233f0ea77a435babf67c0e4839d57fae6581b1508c9a7eccfd"
+          test "$(image_id tensorfold:1.4.7)" = "sha256:fd9974eec787b1c865bc2235e02e0b5997af74de180830ced5ec8d9c75fcc6e5"
+          test "$(image_id tensorfold:source)" = "$previous" || test "$(image_id tensorfold:source)" = "$qid"
+          if saved=$(image_id "$backup" 2>/dev/null); then test "$saved" = "$previous"; fi
+          docker run --rm --network none --entrypoint sh "$qid" -exc 'test -s "$TENSORFOLD_LIBTURBOJPEG" && test -s "$TENSORFOLD_LIBWEBP" && test -s /opt/tensorfold/native/lib/libtfgrammar.so'
+          docker run --rm --network none --entrypoint sh "$ink" -exc 'test -s /opt/tensorfold/native/lib/libtfgrammar.so && test "$TF_INKLING2_ATTN_FP8" = 1'
+          docker build --platform linux/arm64 --pull=false --progress plain -t tensorfold:1.4.7-vision - <<'DOCKERFILE'
+          FROM tensorfold:mia-upstream-9d5ad0d9143a AS codecs
+          FROM tensorfold:1.4.7
+          COPY --from=codecs /opt/vision-libs /opt/vision-libs
+          ENV TENSORFOLD_LIBTURBOJPEG=/opt/vision-libs/lib/libturbojpeg.so.0 TENSORFOLD_LIBWEBP=/opt/vision-libs/lib/libwebpdecoder.so.3
+          DOCKERFILE
+          docker run --rm --network none --entrypoint sh tensorfold:1.4.7-vision -exc 'test -s "$TENSORFOLD_LIBTURBOJPEG" && test -s "$TENSORFOLD_LIBWEBP" && tensorfold-native --version' 2>&1 | grep -F 1.4.7
+          for image in "$qwen" "$ink" tensorfold:1.4.7-vision; do
+            docker run --rm --network none --entrypoint tensorfold-native "$image" --version
+            docker image inspect --format 'Verified {{.Id}} {{.Architecture}}' "$image"
+          done
+          docker tag "$previous" "$backup"
+          test "$(image_id "$backup")" = "$previous"
+          test "$(image_id tensorfold:source)" = "$previous" || test "$(image_id tensorfold:source)" = "$qid"
+          docker tag "$qid" tensorfold:source
+          test "$(image_id tensorfold:source)" = "$qid"
+          echo "Selected Qwen $qid"
+          echo "Verified Inkling $(image_id "$ink")"
