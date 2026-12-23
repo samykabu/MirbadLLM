@@ -127,7 +127,9 @@ public sealed partial class ShellMarkupTests
         Assert.Equal(["Overview"], bar.QuerySelectorAll("nav.c-goals a[aria-current=page] .c-lbl").Select(l => l.TextContent));
         Assert.Equal("goals", bar.QuerySelector("nav.c-goals")!.GetAttribute("data-tour"));
         Assert.Equal(["Fleet now"], doc.QuerySelectorAll("nav.c-subnav a[aria-current=page]").Select(a => a.TextContent.Trim()));
-        Assert.Equal("Overview / Fleet now", Words(doc.QuerySelector("nav.c-subnav .c-here")!.TextContent));
+        // On the Overview the second bar's right end holds its controls in place of the trail (phase 9).
+        Assert.Null(doc.QuerySelector("nav.c-subnav .c-here"));
+        Assert.Equal("add-model", doc.QuerySelector("nav.c-subnav [data-testid=subnav-controls] [data-testid=subnav-add-model]")?.GetAttribute("data-tour"));
 
         // The tour, the shortcuts, the version with its link to Releases and the documentation were buttons of the
         // status bar and of the rail's foot. They have one entry point now, the Help menu (review SH-07).
