@@ -20,7 +20,7 @@ phase (wave 5) are in `BUILD-PHASE8.md`.
 | 9 | Only available runtimes offered; the model's own unavailable runtime said as such; `LlamaCppEditing.Runtime` checks availability | met | tests (`PlacementNode.RuntimeKinds`, `Unavailable`, `LlamaCppEditing.Runtime`, `MlxEditing.Runtime`) | `runtime.md` 1 |
 | 10 | Every "partly" row of phases 1 to 7 closed where it can be, the rest listed with why | partly | each row checked again: tests, browser (full demo state), code reading; 60 of 88 closed, 29 still partly (below) | `cov-a.md`, `cov-b.md`, `tidy.md` |
 | 11 | UI checks in CI on the Windows self-hosted runner | partly | the job `ui-check` is in `ci.yml` and its steps passed on this PC; it is off (`UI_CHECK_CI`) because the runner `mirbadllm-win` has no Docker engine its account can reach. Owner decision | `demo.md` 1, 3 |
-| 12 | `GO-LIVE.md` for the owner | not checked here | written by the golive package in this wave, at the same time as this file; the lead fills this line when it merges | the golive package's note |
+| 12 | `GO-LIVE.md` for the owner | met | written by golive (89c46cf): moved addresses from `demo.md`, data records checked by writing them with this branch's stores and reading them with main's (temporary worktree of `origin/main`), rollback read from `ci.yml` and `deploy/`; the lead filled the final checks line | `GO-LIVE.md` |
 | 13 | Every old address of main still works (a redirect test per moved route) | met | main's 34 page routes answer, five old query addresses redirect, a test each (`OldAddressTests`) | `demo.md` 3 |
 
 ## Item 10 in numbers

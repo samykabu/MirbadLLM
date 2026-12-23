@@ -4,7 +4,7 @@ Branch `redesign/c-phase8`, cut from `redesign/option-c` at b8a2251 (phases 0 to
 #93 merged), pull request into `redesign/option-c`. Read `BUILD-PHASE0.md` to `BUILD-PHASE7.md` first. This phase does
 not switch the live console: the owner's coordinator opens `redesign/option-c` into `main` later.
 
-Status: waves 1 to 3 merged; wave 4 running (golive, tidy).
+Status: all packages merged (830cb67); phase checks running.
 
 ## 1. Plan, packages, file ownership, status
 
@@ -23,9 +23,9 @@ Packages, as in phases 1 to 7: branch `redesign/c-phase8-<name>`, worktree `work
 | demo | 2 | 8092 | 7, 8, 11, 13 | merged (68cd97d) | `DevSeed.cs` and its move (`deploy/demo/*` or a demo-only class), `Program.cs` (its DevSeed and `/dev/kit` lines), `Pages/KitSample.razor`, `Layout/KitSampleLayout.razor`, the redirects of moved routes (`Layout/NavMap.cs` or the page's own `@page`), `.github/workflows/ci.yml` (the new UI-check job only), `tools/ui-check/*` (what the CI job needs), `tests/.../Deploy/*`, their tests |
 | cov-a | 3 | 8092 | 10 for phases 1 to 3 and the cross findings XC-* | merged (4d9b533) | `phase1/` to `phase3/` `coverage.md` (rows it closes), `phase8/cov-a.md`, small fixes on the screens of phases 1 to 3 that close a row (each listed), their tests |
 | cov-b | 3 | 8093 | 10 for phases 4 to 7 | merged (fdbd826) | `phase4/` to `phase7/` `coverage.md` (rows it closes), `phase8/cov-b.md`, small fixes on the screens of phases 4 to 7 that close a row (each listed), their tests |
-| golive | 4 | — | 12 | running | `GO-LIVE.md` only |
-| tidy | 4 | 8092 | left-overs of waves 1-3 | running | `RebuiltPageAttribute`/`NavPlace.Rebuilt` and the pages' attribute lines, `wwwroot/js/shell.js` (stale `.msg` selector), `PRODUCT.md` (Bootstrap line), unused `ModelFieldHelp` entries, `Ui/FleetStatus.cs` (".;" in Needs you), `Pages/Nodes.razor` counts (XC-10), the tallies of `phase1/` to `phase7/` `coverage.md`, `phase8/coverage.md`, their tests |
-| checks | 5 | 8092 | the phase checks | waiting | lead: the whole test project twice, all UI checks on all routes in the full demo state, `phase8/coverage.md` |
+| golive | 4 | — | 12 | merged (89c46cf) | `GO-LIVE.md` only |
+| tidy | 4 | 8092 | left-overs of waves 1-3 | merged (a5a2218) | `RebuiltPageAttribute`/`NavPlace.Rebuilt` and the pages' attribute lines, `wwwroot/js/shell.js` (stale `.msg` selector), `PRODUCT.md` (Bootstrap line), unused `ModelFieldHelp` entries, `Ui/FleetStatus.cs` (".;" in Needs you), `Pages/Nodes.razor` counts (XC-10), the tallies of `phase1/` to `phase7/` `coverage.md`, `phase8/coverage.md`, their tests |
+| checks | 5 | 8092 | the phase checks | running | lead: the whole test project twice, all UI checks on all routes in the full demo state, `phase8/coverage.md` |
 
 Why this split: the editor fields (A) and the two-way parts (B5) touch different files if `Components/ModelEditor/*`
 waits for wave 2. The stylesheet clean-up (B6) can only prove a rule unused once the old branches are gone, so it
@@ -74,3 +74,10 @@ BUILD-PHASE1 to BUILD-PHASE7 section 3 still hold.
   cov-a: 55 of 82 partly rows closed, 27 stay partly with reasons; fixes: takeover failure and move-dialog Start in plain
   words, an offline node's last contact as "23 Dec 14:27 UTC" (`phase8/cov-a.md`). cov-b: 5 of 6 closed (rows already met
   across two packages or by phase 6), B 22 stays for the owner (`phase8/cov-b.md`).
+- Wave 4 integration (lead): tidy fast-forwarded, golive merged without conflict; build 0 warnings. Tidy:
+  `RebuiltPageAttribute` and `NavPlace.Rebuilt` deleted (a test now checks every routable page has a `CPage` root),
+  `shell.js`'s Playground selector, `PRODUCT.md`/`README.md` no longer name Bootstrap, two unused `ModelFieldHelp`
+  entries, "Needs you" reasons as sentences (`FleetStatus.ReasonsText`), Nodes rows count through
+  `FleetStatus.CountModelsOn` (XC-10 still partly: Node detail), tallies recounted, `phase8/coverage.md`
+  (`phase8/tidy.md`). Golive: `GO-LIVE.md` (sample records written by this branch's stores read back by main's stores
+  in a temporary worktree: no record main cannot read; `backup-schedule.json` is ignored by main).
