@@ -25,6 +25,13 @@ public sealed record ModelDefinition
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? DefaultReasoningEffort { get; init; }
 
+    /// <summary>
+    /// What a request's <c>enable_thinking: false</c> sends to the runtime (<see cref="ReasoningEffort.ApplyThinkingOff"/>).
+    /// Omitted from JSON at its default, so stored models without it keep today's behaviour.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public ThinkingOffMode ThinkingOff { get; init; }
+
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? AdvertisedContext { get; init; }
 
@@ -257,6 +264,22 @@ public sealed record ModelPlacement(
 
     private static bool SequenceEqual<T>(IReadOnlyList<T>? a, IReadOnlyList<T>? b) =>
         (a is null || a.Count == 0) ? (b is null || b.Count == 0) : b is not null && a.SequenceEqual(b);
+}
+
+/// <summary>What the router sends for a request that turns thinking off. Serialized as <c>switch</c> / <c>lowestEffort</c>.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<ThinkingOffMode>))]
+public enum ThinkingOffMode
+{
+    /// <summary>The request's <c>enable_thinking: false</c> passes through (the default).</summary>
+    [JsonStringEnumMemberName("switch")]
+    Switch,
+
+    /// <summary>
+    /// The false thinking switch is removed and <c>reasoning_effort</c> is set to the lowest level, for a model whose template
+    /// has no "off" and misreads the switch.
+    /// </summary>
+    [JsonStringEnumMemberName("lowestEffort")]
+    LowestEffort,
 }
 
 /// <summary>

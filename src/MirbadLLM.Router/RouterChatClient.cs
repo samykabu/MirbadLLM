@@ -266,7 +266,12 @@ public sealed class RouterChatClient(
         stream_options = new { include_usage = true },
         chat_template_kwargs = new { enable_thinking = request.EnableThinking },
     };
-        if (!request.EnableThinking || !ReasoningEffort.Levels.Contains(request.Effort)) return body;
+        if (!request.EnableThinking)
+        {
+            if (request.ThinkingOff == ThinkingOffMode.Switch) return body;
+            return JsonSerializer.Deserialize<JsonElement>(ReasoningEffort.ApplyThinkingOff(JsonSerializer.SerializeToUtf8Bytes(body),request.Runtime,request.ThinkingOff).AsSpan());
+        }
+        if (!ReasoningEffort.Levels.Contains(request.Effort)) return body;
         var bytes=ReasoningEffort.Apply(JsonSerializer.SerializeToUtf8Bytes(body),request.Runtime,request.Effort);
         return JsonSerializer.Deserialize<JsonElement>(bytes.AsSpan());
     }

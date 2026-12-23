@@ -698,6 +698,36 @@ public sealed class OllamaApiTests
     }
 
     [Fact]
+    public async Task V1Chat_LowestEffortModel_SendsTheLowestEffortForThinkingOff_AndLeavesItsOwnEffortAlone()
+    {
+        var registry = Registry().Add(new ModelDefinition
+        {
+            Id = "nemo-1", ServedName = "nemo-model", ModelPath = "n", ToolCallParser = null, ThinkingOff = ThinkingOffMode.LowestEffort,
+        });
+        await using var env = await Env.StartAsync(
+            services: s => s.AddSingleton<IModelRegistry>(registry),
+            setup: e => e.Resolver.Set(new ModelEndpoint("nemo-1", "nemo-model", new Uri("http://upstream-nemo/"), ModelState.Ready)));
+
+        using var off = await env.PostAsync("/v1/chat/completions", """{"model":"nemo-model","messages":[{"role":"user","content":"hi"}],"chat_template_kwargs":{"enable_thinking":false}}""");
+        Assert.Equal(HttpStatusCode.OK, off.StatusCode);
+        var sent = env.Requests[^1].Json;
+        Assert.Equal("low", sent.GetProperty("reasoning_effort").GetString());
+        Assert.False(sent.TryGetProperty("chat_template_kwargs", out _));
+
+        using var own = await env.PostAsync("/v1/chat/completions", """{"model":"nemo-model","messages":[{"role":"user","content":"hi"}],"enable_thinking":false,"reasoning_effort":"high"}""");
+        Assert.Equal(HttpStatusCode.OK, own.StatusCode);
+        sent = env.Requests[^1].Json;
+        Assert.Equal("high", sent.GetProperty("reasoning_effort").GetString());
+        Assert.False(sent.GetProperty("enable_thinking").GetBoolean());
+
+        // A model on the default (switch) passes the switch through, as today.
+        using var plain = await env.PostAsync("/v1/chat/completions", """{"model":"chat-model","messages":[{"role":"user","content":"hi"}],"chat_template_kwargs":{"enable_thinking":false}}""");
+        sent = env.Requests[^1].Json;
+        Assert.False(sent.GetProperty("chat_template_kwargs").GetProperty("enable_thinking").GetBoolean());
+        Assert.False(sent.TryGetProperty("reasoning_effort", out _));
+    }
+
+    [Fact]
     public async Task Tags_ListsTheNamesV1ModelsLists_WithOnlyTheDetailsTheRegistryHas()
     {
         await using var env = await ListEnvAsync();

@@ -26,4 +26,34 @@ public static class ReasoningEffort
         else obj["reasoning_effort"]=effort;
         return JsonSerializer.SerializeToUtf8Bytes(obj);
     }
+
+    /// <summary>
+    /// <see cref="ThinkingOffMode.LowestEffort"/>: a request that turns thinking off (<c>enable_thinking</c> or <c>thinking</c>
+    /// false, at the top level or in <c>chat_template_kwargs</c>) loses those switches and gets <c>reasoning_effort</c> at the
+    /// lowest level instead. A request that names its own effort, and MLX (whose effort is a template input), are left alone.
+    /// </summary>
+    public static ArraySegment<byte> ApplyThinkingOff(ArraySegment<byte> body, RuntimeKind runtime, ThinkingOffMode mode)
+    {
+        if (mode != ThinkingOffMode.LowestEffort || runtime == RuntimeKind.Mlx) return body;
+        JsonObject? obj;
+        try { obj=JsonNode.Parse(body.AsSpan()) as JsonObject; }
+        catch (JsonException) { return body; }
+        var kwargs=obj?["chat_template_kwargs"] as JsonObject;
+        if (obj is null || obj.ContainsKey("reasoning_effort") || kwargs?.ContainsKey("reasoning_effort")==true) return body;
+        string[] switches=["enable_thinking","thinking"];
+        bool off=false;
+        foreach (var holder in new[]{obj,kwargs})
+        {
+            foreach (string name in switches)
+            {
+                if (holder?[name]?.GetValueKind()!=JsonValueKind.False) continue;
+                holder.Remove(name);
+                off=true;
+            }
+        }
+        if (!off) return body;
+        if (kwargs?.Count==0) obj.Remove("chat_template_kwargs");
+        obj["reasoning_effort"]=Levels[0];
+        return JsonSerializer.SerializeToUtf8Bytes(obj);
+    }
 }

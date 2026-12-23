@@ -45,7 +45,7 @@ public sealed partial class MirbadMcpTools(
     public const string PlanningGuide =
         "Planning a model deployment. Check mirbad_list_recipes first. For a matching recipe, preview its target with mirbad_preview_recipe, then use mirbad_install_recipe. " +
         "(1) Call mirbad_list_node_runtimes first: a node only runs the runtimes it reports, and a node with discrete GPUs needs gpuIndices. " +
-        "(2) Settings depend on the runtime, and mirbad_deploy_model refuses one the runtime would ignore. contextSize (tokens per request) and parallelSlots work on llamacpp, tensorfold and basalt. kvCacheDtype works on vllm, llamacpp, mlx, tensorfold and basalt. shortRead, imageInput, reasoningEffort and specDepth work on basalt (the last two need Basalt 0.10.0 or later). enablePrefixCaching works on vllm. " +
+        "(2) Settings depend on the runtime, and mirbad_deploy_model refuses one the runtime would ignore. thinkingOff lowestEffort (what a request that turns thinking off sends) works on every runtime but mlx. contextSize (tokens per request) and parallelSlots work on llamacpp, tensorfold and basalt. kvCacheDtype works on vllm, llamacpp, mlx, tensorfold and basalt. shortRead, imageInput, reasoningEffort and specDepth work on basalt (the last two need Basalt 0.10.0 or later). enablePrefixCaching works on vllm. " +
         "Speculative decoding is available on vllm, sglang, mlx, llamacpp and tensorfold. " +
         "sglang needs a speculativeMethod such as DFLASH, EAGLE3, STANDALONE or NGRAM. llamacpp takes a draft GGUF with draftFolder and draftFile and reads the method from that file. " +
         "tensorfold takes speculativeMethod dflash2 with draftFolder, or dspark for the bundled drafter. TensorFold reads draft depth from the checkpoint. " +
@@ -167,6 +167,7 @@ public sealed partial class MirbadMcpTools(
             automaticQualification = services.GetService<MirbadLLM.Orchestration.Benchmarking.FirstReadyQualifier>()?.StatusFor(modelId) ?? [],
             vision = DeploymentProbeEvidence.OffersVision(current, ModelCapabilities.Vision(model)),
             defaultReasoningEffort = ModelCapabilities.ConfiguredEffort(model),
+            thinkingOff = model.ThinkingOff,
             scenarioEligible = ModelCapabilities.ScenarioChat(model) && probeRefusal is null,
             tuningRefusal = TuningSupport.RefusalFor(model) ?? probeRefusal,
         };
@@ -277,6 +278,7 @@ public sealed partial class MirbadMcpTools(
         [Description("basalt: --short-read, the largest fresh prompt part read through decode windows instead of the batched prompt path; 0 sends every part through the batched path. Basalt's default is 64.")] int? shortRead = null,
         [Description("basalt: image input, dynamic (inside the engine) or cpu; off turns it off. Basalt's default is off.")] string? imageInput = null,
         [Description(EffortHelp)] string? reasoningEffort = null,
+        [Description(ThinkingOffHelp)] string? thinkingOff = null,
         [Description(SpecDepthHelp)] int? specDepth = null,
         [Description("Hugging Face revision for draftRepoId. Omit to use that repository’s default revision.")] string? draftRevision = null,
         CancellationToken ct = default)
@@ -324,7 +326,7 @@ public sealed partial class MirbadMcpTools(
             Placement = new ModelPlacement(selected.NodeId, GpuIndices: gpuIndices),
         };
         if (memoryBudgetGiB is { } budget) model = model with { MemoryBudgetGiB = budget };
-        model = model with { StartOnRequest = startOnRequest ?? false, IdleStopMinutes = idleStopMinutes, StopToMakeRoom = stopToMakeRoom ?? false };
+        model = model with { StartOnRequest = startOnRequest ?? false, IdleStopMinutes = idleStopMinutes, StopToMakeRoom = stopToMakeRoom ?? false, ThinkingOff = ThinkingOffOf(runtime, thinkingOff) ?? ThinkingOffMode.Switch };
         SpeculativeDecoding? speculative = runtime is not (RuntimeKind.Vllm or RuntimeKind.Sglang or RuntimeKind.TensorFold) || speculativeMethod is null && speculativeTokens is null && draftFolder is null
             ? null
             : new SpeculativeDecoding(speculativeMethod ?? "", speculativeTokens ?? 0)
@@ -456,6 +458,7 @@ public sealed partial class MirbadMcpTools(
         [Description("basalt: --short-read, the largest fresh prompt part read through decode windows instead of the batched prompt path; 0 sends every part through the batched path. Basalt's default is 64. Omit to keep the saved value.")] int? shortRead = null,
         [Description("basalt: image input, dynamic (inside the engine) or cpu; off turns it off. Basalt's default is off. Omit to keep the saved value.")] string? imageInput = null,
         [Description(EffortHelp + " Omit to keep the saved value.")] string? reasoningEffort = null,
+        [Description(ThinkingOffHelp + " Takes effect at once, without a restart. Omit to keep the saved value.")] string? thinkingOff = null,
         [Description(SpecDepthHelp + " Omit to keep the saved value.")] int? specDepth = null,
         CancellationToken ct = default)
     {
@@ -501,6 +504,7 @@ public sealed partial class MirbadMcpTools(
             StartOnRequest = startOnRequest ?? before.StartOnRequest,
             IdleStopMinutes = idleStopMinutes is null ? before.IdleStopMinutes : idleStopMinutes == 0 ? null : idleStopMinutes,
             StopToMakeRoom = stopToMakeRoom ?? before.StopToMakeRoom,
+            ThinkingOff = ThinkingOffOf(before.Runtime, thinkingOff) ?? before.ThinkingOff,
             Placement = gpuIndices is null ? before.Placement : before.Placement! with { GpuUuids = null, GpuIndices = gpuIndices },
         };
         after = before.Runtime switch
@@ -575,9 +579,11 @@ public sealed partial class MirbadMcpTools(
         // The on-demand settings are not launch arguments: they apply at once and are not in the restart list.
         bool onDemandChanged = (before.StartOnRequest, before.IdleStopMinutes, before.StopToMakeRoom) != (stored.StartOnRequest, stored.IdleStopMinutes, stored.StopToMakeRoom);
         bool repinned = before.Container?.PinnedImageId != stored.Container?.PinnedImageId;
+        // Read by the router per request, so like the on-demand settings it applies at once.
+        bool thinkingOffChanged = before.ThinkingOff != stored.ThinkingOff;
         // Labels only: an argument's value can hold a secret, and the audit log keeps it.
-        if (changes.Count > 0 || onDemandChanged || repinned)
-            await Audit(AuditActions.ModelUpdate, modelId, stored.Placement?.NodeId, AuditResults.Succeeded, "MCP updated: " + string.Join(", ", [.. changes.Select(c => c.Label), .. onDemandChanged ? ["On demand"] : Array.Empty<string>(), .. repinned ? ["Pinned image"] : Array.Empty<string>()])).ConfigureAwait(false);
+        if (changes.Count > 0 || onDemandChanged || repinned || thinkingOffChanged)
+            await Audit(AuditActions.ModelUpdate, modelId, stored.Placement?.NodeId, AuditResults.Succeeded, "MCP updated: " + string.Join(", ", [.. changes.Select(c => c.Label), .. onDemandChanged ? ["On demand"] : Array.Empty<string>(), .. repinned ? ["Pinned image"] : Array.Empty<string>(), .. thinkingOffChanged ? ["Thinking off sends"] : Array.Empty<string>()])).ConfigureAwait(false);
         string[] notes =
         [
             .. speculativeGiven ? [UnprovenSpeculativeNote] : Array.Empty<string>(),
@@ -590,7 +596,7 @@ public sealed partial class MirbadMcpTools(
             changes = changes.Select(c => c.ToString()).ToList(),
             planningNotes = notes,
             nextAction = changes.Count == 0
-                ? onDemandChanged ? "Saved. The on-demand settings apply at once; no restart is needed."
+                ? onDemandChanged || thinkingOffChanged ? "Saved. The changed settings apply at once; no restart is needed."
                     : repinned ? "Saved. The image the node reports now is pinned; no restart is needed." : "Nothing changed."
                 : "Saved. If the model is running, it keeps its old settings until mirbad_stop_model and then mirbad_start_model; clients get 503 until it is Ready again.",
         };
@@ -695,6 +701,18 @@ public sealed partial class MirbadMcpTools(
         "off" => null,
         _ when BasaltSettings.VisionModes.Contains(imageInput) => imageInput,
         _ => throw new McpException("imageInput must be dynamic, cpu or off; no state was changed."),
+    };
+
+    private const string ThinkingOffHelp = "What a request's enable_thinking: false sends: switch passes it through (the default); lowestEffort removes the switch and sets reasoning_effort to low, for a model whose template has no off. A request that names its own reasoning_effort is left alone. Not used by mlx.";
+
+    // Null keeps the saved mode. MLX takes effort only as a template input, so lowestEffort would be ignored there.
+    private static ThinkingOffMode? ThinkingOffOf(RuntimeKind runtime, string? value) => value switch
+    {
+        null => null,
+        "switch" => ThinkingOffMode.Switch,
+        "lowestEffort" when runtime != RuntimeKind.Mlx => ThinkingOffMode.LowestEffort,
+        "lowestEffort" => throw new McpException("The Mlx runtime does not use thinkingOff lowestEffort; no state was changed."),
+        _ => throw new McpException("thinkingOff must be switch or lowestEffort; no state was changed."),
     };
 
     private const string EffortHelp = "basalt: --reasoning-effort, the effort for requests that name no effort or thinking switch: none, low, medium, high, xhigh or max; default returns to the template's. Needs Basalt 0.10.0 or later.";

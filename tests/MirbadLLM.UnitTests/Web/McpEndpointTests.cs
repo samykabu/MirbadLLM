@@ -241,6 +241,34 @@ public sealed class McpEndpointTests : IDisposable
     }
 
     [Fact]
+    public async Task ThinkingOff_IsSetOnDeploy_ChangedOnUpdateWithoutARestart_AndShownByGetModel()
+    {
+        using var client = Client();
+        string key = await NodeReporting(Capabilities(LlamaCppProcess));
+        string bad = await CallTool(client, key, "mirbad_deploy_model", new
+        {
+            modelId = "nemo", servedName = "nemo", repoId = "org/nemo-GGUF", folder = "nemo",
+            nodeId = "dgx", runtime = "llamacpp", modelFile = "model.gguf", thinkingOff = "off",
+        });
+        Assert.Contains("thinkingOff must be switch or lowestEffort", bad, StringComparison.Ordinal);
+        Assert.Null(await Models().GetAsync("nemo"));
+
+        string deployed = await CallTool(client, key, "mirbad_deploy_model", new
+        {
+            modelId = "nemo", servedName = "nemo", repoId = "org/nemo-GGUF", folder = "nemo",
+            nodeId = "dgx", runtime = "llamacpp", modelFile = "model.gguf", thinkingOff = "lowestEffort",
+        });
+        Assert.DoesNotContain("\"isError\":true", deployed, StringComparison.Ordinal);
+        Assert.Equal(ThinkingOffMode.LowestEffort, (await Models().GetAsync("nemo"))!.ThinkingOff);
+        Assert.Contains("\"thinkingOff\":\"lowestEffort\"", await CallTool(client, key, "mirbad_get_model", new { modelId = "nemo" }), StringComparison.Ordinal);
+
+        string updated = await CallTool(client, key, "mirbad_update_model", new { modelId = "nemo", thinkingOff = "switch" });
+        Assert.Contains("apply at once", updated, StringComparison.Ordinal);
+        Assert.Equal(ThinkingOffMode.Switch, (await Models().GetAsync("nemo"))!.ThinkingOff);
+        Assert.Contains("\"thinkingOff\":\"switch\"", await CallTool(client, key, "mirbad_get_model", new { modelId = "nemo" }), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task TensorFold_DeploysWithAPinnedDraft_AndSwitchesToBundledDrafter()
     {
         using var client = Client();

@@ -464,7 +464,8 @@
         string? effort = _thinkingEnabled && SelectedPlace?.DefaultReasoningEffort is { } configuredEffort
             ? string.IsNullOrEmpty(_effort) ? configuredEffort : _effort
             : null;
-        var request = new ChatRequest(_selectedModel, history, _temperature, _maxTokens, _thinkingEnabled, effort, SelectedPlace?.Runtime ?? RuntimeKind.Vllm);
+        var request = new ChatRequest(_selectedModel, history, _temperature, _maxTokens, _thinkingEnabled, effort, SelectedPlace?.Runtime ?? RuntimeKind.Vllm,
+            SelectedPlace?.ThinkingOff ?? ThinkingOffMode.Switch);
         var stopwatch = Stopwatch.StartNew();
         var lastRender = Stopwatch.StartNew();
         TimeSpan? firstTokenAt = null;
