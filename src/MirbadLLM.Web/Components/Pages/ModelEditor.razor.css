@@ -108,3 +108,9 @@
 @media (max-width: 760px) {
     .c-mn-step > ::deep * { grid-column: span 12; }
 }
+
+/* Phase 8: a pinned image id (sha256:…) wraps inside its card instead of widening it. */
+.c-ms-break {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}

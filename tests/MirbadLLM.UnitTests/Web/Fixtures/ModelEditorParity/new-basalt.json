@@ -2,6 +2,7 @@
   "Id": "new-basalt",
   "ServedName": "New basalt",
   "AlmanacFamily": "Family B",
+  "ThinkingOff": "lowestEffort",
   "AdvertisedContext": 131072,
   "ModelPath": "par-basalt-v2",
   "Quantization": null,
@@ -58,7 +59,9 @@
     "ModelFile": "model-v2.basalt",
     "Delivery": "container",
     "ShortRead": 32,
-    "Vision": "dynamic"
+    "Vision": "dynamic",
+    "ReasoningEffort": "high",
+    "SpecDepth": 8
   },
   "Container": {
     "Image": "ghcr.io/parity/basalt:2",

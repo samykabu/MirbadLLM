@@ -484,6 +484,7 @@ MirbadLLM is released under the [MIT License](LICENSE).
 MirbadLLM orchestrates other people's work: [vLLM](https://github.com/vllm-project/vllm),
 [llama.cpp](https://github.com/ggml-org/llama.cpp), [MLX](https://github.com/ml-explore/mlx) and
 [mlx-lm](https://github.com/ml-explore/mlx-lm), with models from [Hugging Face](https://huggingface.co). It is built
-with [.NET and ASP.NET Core Blazor](https://dotnet.microsoft.com/), [Bootstrap](https://getbootstrap.com/),
-[xUnit](https://xunit.net/) and [bUnit](https://bunit.dev/). The interface uses the Plus Jakarta Sans, Inter and
+with [.NET and ASP.NET Core Blazor](https://dotnet.microsoft.com/), [xUnit](https://xunit.net/) and
+[bUnit](https://bunit.dev/); the console's element base keeps the reboot rules of
+[Bootstrap](https://getbootstrap.com/). The interface uses the Plus Jakarta Sans, Inter and
 Azeret Mono typefaces under the SIL Open Font License.

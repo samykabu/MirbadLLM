@@ -20,10 +20,12 @@ States:
 |---|---|---|---|---|---|---|
 | `_src/cov/25-model-editor.tsv` | 269 | 269 | 0 | 0 | 0 | 0 |
 | `_src/findings/25-model-editor.tsv` | 11 | 11 | 0 | 0 | 0 | 0 |
-| `_src/findings/00-cross.tsv` (XC-02, 04, 05, 08, 09) | 5 | 1 | 4 | 0 | 0 | 0 |
+| `_src/findings/00-cross.tsv` (XC-02, 04, 05, 08, 09) | 5 | 4 | 1 | 0 | 0 | 0 |
 | `changes.md` section 3 | 29 | 28 | 1 | 0 | 0 | 0 |
-| `missed.md` section 3 | 19 | 17 | 1 | 1 | 0 | 0 |
-| All | 333 | 326 | 6 | 1 | 0 | 0 |
+| `missed.md` section 3 | 19 | 19 | 0 | 0 | 0 | 0 |
+| All | 333 | 331 | 2 | 0 | 0 | 0 |
+
+Phase 8 changed rows of this file: cov-a the cross rows, cov-b missed 3 and 4 (`phase8/cov-a.md` section 4, `phase8/cov-b.md` section 4). Phase 8 (tidy) recounted both tables from the rows below, the "All" lines included; XC-02 and XC-05 count as a browser check now (cov-a's text probe of the 88 routes).
 
 How the rows were checked (every row; the strongest check a row has, in this order: seen, browser check, test only,
 code only, no check):
@@ -32,10 +34,10 @@ code only, no check):
 |---|---|---|---|---|---|---|
 | `_src/cov/25-model-editor.tsv` | 269 | 39 | 190 | 40 | 0 | 0 |
 | `_src/findings/25-model-editor.tsv` | 11 | 9 | 0 | 2 | 0 | 0 |
-| `_src/findings/00-cross.tsv` (XC-02, 04, 05, 08, 09) | 5 | 2 | 0 | 3 | 0 | 0 |
+| `_src/findings/00-cross.tsv` (XC-02, 04, 05, 08, 09) | 5 | 2 | 2 | 1 | 0 | 0 |
 | `changes.md` section 3 | 29 | 15 | 1 | 13 | 0 | 0 |
-| `missed.md` section 3 | 19 | 5 | 1 | 12 | 1 | 0 |
-| All | 333 | 70 | 192 | 70 | 1 | 0 |
+| `missed.md` section 3 | 19 | 5 | 1 | 13 | 0 | 0 |
+| All | 333 | 70 | 194 | 69 | 0 | 0 |
 
 - 146 of the cov rows are Settings field rows (108 to 253). Each was found drawn in its tab and card by the browser
   sweep of the `runtimes` demo at 1366 and is saved through the parity tests S/U, except Mamba cache mode (130),
@@ -46,7 +48,8 @@ code only, no check):
   Advanced speculative keys; shown once the switch is on), which rest on tests only.
 - Rows that rest on tests only, besides those eight: 2, 5, 7, 9, 12, 16, 20, 21, 24, 25, 39, 40, 98, 100 to 106,
   28, 257 to 260, 262, 263, 265 to 269; MO-16, D-10; XC-02, XC-04, XC-05; B 16, B 20 to B 22, B 30, D-10, New 4, New 8,
-  New 11, New 14, New 16, New 18, New 19; missed 1, 4 to 6, 9 to 14, 16, 19. On the code only: missed 3.
+  New 11, New 14, New 16, New 18, New 19; missed 1, 3 to 6, 9 to 14, 16, 19. On the code only: none (missed 3 was, until
+  the phase 6 fix; phase 8 updated this file).
   No row is left without a check.
 - "Seen" on an Add model row means `new.md` marks it D (seen in the `runtimes` demo); where a note claimed a test that
   does not hold, the cell says so.
@@ -60,8 +63,9 @@ What is still open. Resolved items of the first form (row numbering, row 269, th
 9, 16, 257, 258, 266, missed 4 and 19, the suggested formula, the off lines, XC-05's check, the `Id` field) are closed
 in their cells.
 
-1. **missed 3** (`RecipeFits` reads the llama.cpp image for every recipe that is not vLLM): recorded as it is by
-   parity and left unchanged by new; open, for the owner. Counted `not met`.
+1. **missed 3** (`RecipeFits` reads the llama.cpp image for every recipe that is not vLLM): closed in phase 6 (owner's
+   answer 1: the recipe's own runtime's image, `ModelEditor.RecipeImage`, `ModelEditorRecipeImageTests`); phase 8
+   (`phase8/cov-b.md`) marked it met here.
 2. **Row 28** (conflicting qualification): closed by finish. It had been placed inside the Reasoning effort field, so
    three runtimes lost it; it now sits under Tags for every runtime, with a test.
 3. **Cross findings.** XC-02, XC-04, XC-05 and XC-08 are met on this phase's screens and counted `partly` by phase 4's
@@ -69,11 +73,13 @@ in their cells.
    candidates ("Max num seqs 32", "KV cache dtype" in `TuningPlanner` and `SearchPlanner`) keep their own names: another
    screen, not this phase.
 4. **B 22** stays `partly`: a new model starts from the defaults the parity fixtures pin until a checkpoint is read.
-5. **missed 4** stays `partly`: limits are stated on their field (tags, budget, idle stop, MLX parallel; tested), the
-   old editor wrote no defaults or limits into hints either, and writing every default into a hint would be new text.
-6. **Height with the `attention` banner**: Add model measures 1.27x on the `attention,runtimes` demo (new.md 4), above
-   the 1.25x the phase uses; 1.08x without the banner.
-7. **Add model gaps from new.md 3**: the Add node dialog's approve now links to Add model too (finish, MO-16); TokenPicker in the Download source has no option C style (fields.md N10).
+   Phase 8 kept it so: the save-parity rule and the owner's answer 3 on phase 5 (each default written into its hint)
+   both rest on those defaults; emptying the budget and the context is for the owner (`phase8/cov-b.md`).
+5. **missed 4**: closed in phase 6 (owner's answer 3: each field's default in its hint, `ModelFieldDefaultsTests`, one
+   test per runtime); phase 8 marked it met here.
+6. **Height with the `attention` banner**: Add model measured 1.27x on the `attention,runtimes` demo (new.md 4); closed
+   in phase 6 (owner's answer 2: 1.17x, `phase6/coverage.md`).
+7. **Add model gaps from new.md 3**: the Add node dialog's approve now links to Add model too (finish, MO-16); TokenPicker in the Download source had no option C style (fields.md N10); it is a `c-input` select now (seen in the code in phase 8).
 8. **Tests named wrongly in the notes** (the claim holds under another test, or no test held it until finish):
    row 29, "single-node contexts in ModelEditorTests", is `PlacementEditorTests.SingleNode_ShowsTheNodeReadOnly_…`;
    row 33, "Fits right now" by `EditingAnExistingModel_AlwaysShowsTheFitCheck`, which only finds `memory-budget-fits`,
@@ -403,10 +409,10 @@ in their cells.
 
 | Id | Row | State | Where | How checked |
 |---|---|---|---|---|
-| XC-02 | One name per setting; failed cause on each page; model name opens its Overview | partly | Settings and Add model | Naming: met on this phase's screens (row 269, decided by finish from the code; two second names fixed). The failed cause: MO-11. Add model: the links come from `ObjectLinks`, Cancel goes to Models (`ModelEditorTests.AddModel_HasItsOwnHeader_…`). The Tune page's tuning candidates keep their names: another screen, not this phase. Counted partly (phase 4's rule: met on this phase's screens only). [test only] |
-| XC-04 | Every action reports its outcome next to the control or in the save bar | partly | Save bar, Delete card | settings: met by test (`TheSaveBar_…`, `ARefusedSave_…`, `Delete_OfAModelHeldByAJob_…`). Counted partly: met on this phase's screens only (phase 4's rule). Add model: the refused Add and the refused start are printed in Review (`ModelEditorNewCTests.ARefusedAdd_…`, `AddAndStart_WhenTheStartIsRefused_…`). [test only] |
-| XC-05 | Failure text: object, plain cause, next step | partly | Settings and Add model calls | settings: met for this page's calls (delete, token list, JS focus and hook, draft errors). A registry write that failed for a reason no field holds escaped the save handler; finish catches it and says it plainly (product change, `ModelEditor.razor` SaveAsync). Tests: Settings save `ModelEditorSettingsTests.ASaveTheRegistryCannotWrite_…`, Settings restart `ARestartThatThrows_IsSaidInTheApplyDialogInPlainWords_…`, Add `ModelEditorNewCTests.AnAddTheRegistryCannotWrite_…`, Add and start `AddAndStart_WhenTheStartIsRefused_…`, the recipe file and `?recipe=` (`Recipe_IsASourceOfItsOwn_…`, `RecipeQuery_ThatCannotBeRead_…`). Each asserts the plain words; the three finish tests also assert the exception's text is absent. Counted partly (phase 4's rule). [test only] |
-| XC-08 | Each figure once; lists paged; page height measured | partly | Heights: integrate.md 3 | settings, integrate: the height part met (measured per runtime and tab). "Each figure once" and paging: no note. Counted partly (phase 4's rule). Add model: each figure once, the fit check held in the Plan card (the parts' fit is off on a fleet of several nodes; code, new D); height on the `runtimes` demo 1.08x, 1.27x with the `attention` banner (new.md 4). Paging: no list of this phase pages. [seen] |
+| XC-02 | One name per setting; failed cause on each page; model name opens its Overview | partly | Settings and Add model | Naming: met on this phase's screens (row 269, decided by finish from the code; two second names fixed). The failed cause: MO-11. Add model: the links come from `ObjectLinks`, Cancel goes to Models (`ModelEditorTests.AddModel_HasItsOwnHeader_…`). The Tune page's tuning candidates keep their names: another screen, not this phase. Counted partly (phase 4's rule: met on this phase's screens only). [test only] Phase 8 (cov-a): every screen: links from `ObjectLinks` (`ObjectLinksUsageTests`); runtime names from one function (`LlamaCppEditing.RuntimeName`), and a text probe of the 88 routes in the full demo state found no other spelling; a failed model's cause on its Overview and Settings (phase 2 row 73, phase 5 MO-11). Still partly: Tune names its candidates and its plan with the planner's words ("Max num seqs 8", "max batched tokens") where the editor says "Concurrent requests"; the labels are stored in each tuning run and published, so renaming them is a change to the planner, not a small fix. [browser check] |
+| XC-04 | Every action reports its outcome next to the control or in the save bar | met | Save bar, Delete card | settings: met by test (`TheSaveBar_…`, `ARefusedSave_…`, `Delete_OfAModelHeldByAJob_…`). Counted partly: met on this phase's screens only (phase 4's rule). Add model: the refused Add and the refused start are printed in Review (`ModelEditorNewCTests.ARefusedAdd_…`, `AddAndStart_WhenTheStartIsRefused_…`). [test only] Phase 8 (cov-a): every screen: each phase met it on its own screens (phases 1 to 7), and every screen now belongs to one of them. |
+| XC-05 | Failure text: object, plain cause, next step | met | Settings and Add model calls | settings: met for this page's calls (delete, token list, JS focus and hook, draft errors). A registry write that failed for a reason no field holds escaped the save handler; finish catches it and says it plainly (product change, `ModelEditor.razor` SaveAsync). Tests: Settings save `ModelEditorSettingsTests.ASaveTheRegistryCannotWrite_…`, Settings restart `ARestartThatThrows_IsSaidInTheApplyDialogInPlainWords_…`, Add `ModelEditorNewCTests.AnAddTheRegistryCannotWrite_…`, Add and start `AddAndStart_WhenTheStartIsRefused_…`, the recipe file and `?recipe=` (`Recipe_IsASourceOfItsOwn_…`, `RecipeQuery_ThatCannotBeRead_…`). Each asserts the plain words; the three finish tests also assert the exception's text is absent. Counted partly (phase 4's rule). [test only] Phase 8 (cov-a): every screen: the two catch-alls left on phase 1 and 2 screens print plain words now (the takeover banner, `FailureText.Of`; the move dialog's Start, `ModelLifecycleWords.Refusal`, which also names an unreachable agent now: before, "The HTTP/2 server reset the stream…" reached the user); tests `TakeoverBannerTests.ATakeoverThatFailsOnTheMasterSaysTheCauseInPlainWordsWithoutTheExceptionsText`, `PlacementEditorTests.MoveDialog_StartWhenTheTargetNoLongerAnswers_SaysSoInPlainWords`, `ModelControlsTests`. Every other exception message a page prints is a product exception's sentence (read in the code, listed in `phase8/cov-a.md`); a text probe of the 88 routes in the full demo state found no exception text. [browser check] |
+| XC-08 | Each figure once; lists paged; page height measured | met | Heights: integrate.md 3 | settings, integrate: the height part met (measured per runtime and tab). "Each figure once" and paging: no note. Counted partly (phase 4's rule). Add model: each figure once, the fit check held in the Plan card (the parts' fit is off on a fleet of several nodes; code, new D); height on the `runtimes` demo 1.08x, 1.27x with the `attention` banner (new.md 4). Paging: no list of this phase pages. [seen] Phase 8 (cov-a): every screen: each figure once in each phase's tests and notes (Settings looked at again in the full state: no figure twice); long lists paged with a stated size (Models, All jobs, Releases, MCP tools: tests of their phases); `check.py` printed the height of all 88 routes at 1366 and 1920 in the full demo state. |
 | XC-09 | One set of components, one stylesheet, one date format | met | Phases 1 to 4; Settings; Add model | answers, fixes: met on every rebuilt page of phases 1 to 4 (owner's answer 3). Settings prints no date: its only time is "Saved 21:40." (`ModelEditorApplyTests` regex `Saved \d\d:\d\d`). Add model prints no date or time (read in the code). parts, new: c.css classes only, layout-only `.razor.css`. [seen] |
 
 ## changes.md section 3
@@ -417,7 +423,7 @@ in their cells.
 | B 19 | Reach any section directly; save error by its field | met | Tabs, save bar | As MO-08, MO-12. [seen] |
 | B 20 | One name per setting on every runtime, the flag as hint | met | Labels; save bar; Apply dialog | As row 269 (decided; two second names fixed). The Tune page's candidates: another screen, not this phase. [test only] |
 | B 21 | A node change that clears the runtime says so | met | Add model › 1 Where | As row 260. [test only] |
-| B 22 | A new model starts from what its checkpoint says | partly | Add model › 2 Checkpoint, then the later steps | new: partly. The defaults the parity fixtures pin stay until a checkpoint is read (context 262,144 for a new vLLM model, for example); a read checkpoint replaces them (`ModelEditorTests.SelectingFolder_…`, finish `AFolderReadFromTheNode_…`). [test only] |
+| B 22 | A new model starts from what its checkpoint says | partly | Add model › 2 Checkpoint, then the later steps | phase 8 (cov-b): stays partly by phase 5's decision (`new.md`, differences on purpose; BUILD-PHASE5 sections 7 and 8): the save-parity fixtures and the owner's answer 3 (each default in its hint) rest on the defaults; emptying budget and context is the owner's call. new: partly. The defaults the parity fixtures pin stay until a checkpoint is read (context 262,144 for a new vLLM model, for example); a read checkpoint replaces them (`ModelEditorTests.SelectingFolder_…`, finish `AFolderReadFromTheNode_…`). [test only] |
 | B 23 | A recipe that does not fit names the mismatch | met | Add model › Recipe source | As row 264. [seen] |
 | B 24 | The recipe file is a checkpoint source | met | Add model › 2 Checkpoint | As row 3. [seen] |
 | B 30 | No wording about one installation | met | Settings markup; help texts; Add model (the same cards) | Settings part: `ModelFieldHelpTests.NoHelpText_NamesOneInstallation`, `ModelEditorPartsCTests.LlamaCppSection_Classic_EstimateHint_NamesNoInstallation`. Add model: the wizard draws the Settings cards, so the catalog's "on GB10" hint is replaced there too; "on the DGX" and "this box" are gone from `ModelEditor.razor` and `Components/ModelEditor/` (searched by finish). [test only] |
@@ -449,8 +455,8 @@ in their cells.
 |---|---|---|---|---|
 | 1 | ?recipe= loads a recipe | met | Add model › Recipe source | As row 265. [test only] |
 | 2 | A recipe's fit rule | met | Add model › Recipe source | As row 264. [seen] |
-| 3 | The recipe check compares the wrong image for five runtimes | not met | `RecipeFits` (Add model) | parity recorded it as it is; new left it unchanged (new.md 3). The owner decides (For the lead). [code only] |
-| 4 | Defaults, limits and messages in the hint or help of each field | partly | Hints, help and messages of the fields | finish read the old editor: it wrote no defaults or limits into hints either; nothing was lost. Stated now: tags in the count line and the help (12, 24), budget 0.1 to 1,000 GiB and idle stop (1 or more minutes) in their messages, MLX parallel 1 to 64 in its save refusal; finish `ModelEditorSettingsTests.Limits_AreStatedOnTheirField_TheTagCountLineAndTheRangeMessages`. The defaults are each field's starting value, not written in a hint (the parity fixtures pin them). Writing them all into hints would be new text: not done. [test only] |
+| 3 | The recipe check compares the wrong image for five runtimes | met | `RecipeFits` (Add model) | phase 8 (cov-b): fixed in phase 6 (owner's answer 1): `ModelEditor.RecipeImage` gives the image of the recipe's own runtime to `RecipeFits` and the "Image" requirement line; `ModelEditorRecipeImageTests` (one case per runtime) and `ModelEditorNewCTests.ALlamaCppRecipe_OnANativeLlamaCppNode_…` pass in phase 8's full run. A real recipe of another runtime cannot be read (`DeploymentRecipe.Parse` takes vLLM and llama.cpp only). [test only] Before: parity recorded it as it is; new left it unchanged (new.md 3). The owner decides (For the lead). [code only] |
+| 4 | Defaults, limits and messages in the hint or help of each field | met | Hints, help and messages of the fields | phase 8 (cov-b): the defaults part was done in phase 6 (owner's answer 3): each field's hint states its default, rebuilt from the code that applies it, or "Empty: {runtime} decides." (`ModelFieldDefaultsTests`, one test per runtime; phase 8's runtime package added the Basalt effort, draft depth and Thinking off defaults the same way); limits as below. [test only] Before: finish read the old editor: it wrote no defaults or limits into hints either; nothing was lost. Stated now: tags in the count line and the help (12, 24), budget 0.1 to 1,000 GiB and idle stop (1 or more minutes) in their messages, MLX parallel 1 to 64 in its save refusal; finish `ModelEditorSettingsTests.Limits_AreStatedOnTheirField_TheTagCountLineAndTheRangeMessages`. The defaults are each field's starting value, not written in a hint (the parity fixtures pin them). Writing them all into hints would be new text: not done. [test only] |
 | 5 | Required and range fields without a message | met | `EditModel` | As new 4. [test only] |
 | 6 | The tag box accepts 40, a tag has 24 | met | Tags | As row 267. [test only] |
 | 7 | An invalid save does nothing on Settings | met | Save bar | As row 261. [seen] |

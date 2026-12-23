@@ -1,6 +1,5 @@
 @page "/models/{Id}/overview"
 @rendermode InteractiveServer
-@attribute [RebuiltPage]
 @implements IAsyncDisposable
 @using MirbadLLM.Orchestration
 @using MirbadLLM.Orchestration.Benchmarking
@@ -58,6 +57,9 @@ else
             <Actions><ActionButton Small="true" OnClick="@(() => _lifecycle?.ClearError())" TestId="overview-error-dismiss">Dismiss</ActionButton></Actions>
         </Callout>
     }
+
+    @* Always mounted: a refresh drops the pin first, and its progress stays here after "Image changed" goes. *@
+    <ImageChangedCallout Model="_model" Change="_status?.ImageChanged" />
 
     @if (FailedForm)
     {

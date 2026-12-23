@@ -375,7 +375,7 @@ public sealed class TokensPageTests : IDisposable
         Assert.Equal("access/tokens", link.GetAttribute("href"));
         Assert.Null(link.GetAttribute("target")); // same tab (changes.md 7.19)
         Assert.Equal("Add a token", link.TextContent.Trim());
-        Assert.Contains("form-select", picker.Find("select").ClassList); // an old page keeps its look
+        Assert.Contains("c-input", picker.Find("select").ClassList); // option C's field on every page
 
         var saved = await _store.AddAsync("hf", Value, Ct);
         picker.Find("select").Focus(); // the list reloads on focus
@@ -384,7 +384,7 @@ public sealed class TokensPageTests : IDisposable
         Assert.Equal(saved.Id, picked);
         Assert.DoesNotContain(Value, picker.Markup, StringComparison.Ordinal);
 
-        var inC = ctx.Render<CascadingValue<UiKit>>(p => p.Add(x => x.Value, UiKit.C)
+        var inC = ctx.Render<CScope>(p => p
             .AddChildContent<TokenPicker>(c => c.Add(x => x.Id, "restore-hf-token").Add(x => x.TestId, "restore-hf-token")));
         Assert.Contains("c-input", inC.Find("select").ClassList);
         Assert.Contains("c-hint", inC.Find("[data-testid=restore-hf-token-manage]").ClassList);

@@ -192,32 +192,24 @@ public sealed partial class HardeningTests
     }
 
     [Fact]
-    public void Tables_StackByContainerWidth_AndScrollWithAVisibleAffordance()
+    public void Tables_ScrollSidewaysInsideTheirCard_AndTheOldBorderTokenStaysGone()
     {
-        string css = RepoFile("src/MirbadLLM.Web/wwwroot/app.css");
-
-        Assert.Contains("container-type: inline-size;", css, StringComparison.Ordinal);
-        Assert.Contains("@container (max-width: 759.98px) {\n    .data-table--stack thead { display: none; }", css.ReplaceLineEndings("\n"), StringComparison.Ordinal);
-        Assert.Contains("@container (max-width: 959.98px) {\n    .data-table--stack-wide thead { display: none; }", css.ReplaceLineEndings("\n"), StringComparison.Ordinal);
-        Assert.DoesNotContain("@media (max-width: 767.98px) {\n    .data-table--stack", css.ReplaceLineEndings("\n"), StringComparison.Ordinal);
-        Assert.Contains("scrollbar-width: thin;", css, StringComparison.Ordinal);
-        Assert.DoesNotContain("--ss-border-strong", css, StringComparison.Ordinal);
+        // Option C's tables keep their columns and scroll inside the card (c.css); the old stacking tables of app.css
+        // went with the last old page in phase 8.
+        string c = RepoFile("src/MirbadLLM.Web/wwwroot/c.css");
+        Assert.Contains(".c-tbl-wrap { overflow-x: auto; }", c, StringComparison.Ordinal);
+        Assert.DoesNotContain("data-table", RepoFile("src/MirbadLLM.Web/wwwroot/app.css"), StringComparison.Ordinal);
+        Assert.DoesNotContain("--ss-border-strong", RepoFile("src/MirbadLLM.Web/wwwroot/app.css"), StringComparison.Ordinal);
     }
 
     [Fact]
-    public void ScrollingTablePanels_NeverShowASpuriousVerticalScrollbar()
+    public void RowMenus_OpenInTheTopLayer_SoATableNeverClipsThem()
     {
-        // overflow-x: auto alone makes overflow-y compute to auto, so a sub-pixel of vertical overflow drew a
-        // vertical scrollbar on every table panel; overflow-y must be pinned to hidden in the same rule.
-        string css = RepoFile("src/MirbadLLM.Web/wwwroot/app.css").ReplaceLineEndings("\n");
-        var rule = Regex.Matches(css, @"\n\.panel--scroll-x \{(?<body>[^}]*)\}")
-            .Single(m => m.Groups["body"].Value.Contains("overflow-x", StringComparison.Ordinal));
-        Assert.Contains("overflow-x: auto;", rule.Groups["body"].Value, StringComparison.Ordinal);
-        Assert.Contains("overflow-y: hidden;", rule.Groups["body"].Value, StringComparison.Ordinal);
-
-        // Anything that pops out of a table opens in the top layer instead of being clipped by that panel.
-        Assert.Contains(".row-menu-list {", css, StringComparison.Ordinal);
-        Assert.Matches(@"@supports \(position-anchor: --a\) \{\s*\.row-menu-list \{\s*position: fixed;", css);
+        // Anything that pops out of a table opens in the top layer instead of being clipped by the table's card:
+        // option C's row menu is a native popover, fixed, anchored to its button where the browser can.
+        string css = RepoFile("src/MirbadLLM.Web/wwwroot/c.css");
+        Assert.Contains(".c-menu > .c-pop[popover] { position: fixed;", css, StringComparison.Ordinal);
+        Assert.Matches(@"@supports \(position-anchor: --a\) \{ \.c-menu > \.c-pop\[popover\] \{ position-area:", css);
     }
 
     [Fact]
@@ -326,7 +318,7 @@ public sealed partial class HardeningTests
     // ---------- Column help ----------
 
     [Fact]
-    public void BenchmarkResult_ColumnsExplainThemselves_AndALegendFollows()
+    public void BenchmarkResult_ColumnsExplainThemselves_WithTheUnitInEveryHeader()
     {
         using var ctx = new BunitContext();
         ctx.JSInterop.Mode = JSRuntimeMode.Loose;
@@ -336,11 +328,13 @@ public sealed partial class HardeningTests
 
         var cut = ctx.Render<BenchmarkResultView>(p => p.Add(x => x.Result, result).Add(x => x.TestId, "r"));
 
-        var button = cut.Find("[data-testid=colhelp-r-ttft95]");
-        Assert.Equal("About: TTFT p95", button.GetAttribute("aria-label"));
-        Assert.Equal(button.GetAttribute("popovertarget"), cut.Find("[data-testid=colhelp-panel-r-ttft95]").GetAttribute("id"));
-        Assert.Contains("slowest 5 %", cut.Find("[data-testid=colhelp-panel-r-ttft95]").TextContent, StringComparison.Ordinal);
-        Assert.Contains("TTFT = time to first token", cut.Find("[data-testid=r-legend]").TextContent, StringComparison.Ordinal);
+        // Option C (MB-02): each column says in words what it measures and its unit sits in the header, so no
+        // abbreviation needs a legend; the bar column is named for screen readers.
+        var headers = cut.FindAll("[data-testid=r-levels] thead th");
+        Assert.Contains(headers, h => h.TextContent == "First tokenp95 · s" && h.QuerySelector("small")!.TextContent == "p95 · s");
+        Assert.Contains(headers, h => h.TextContent == "Totaltok/s");
+        Assert.Equal("Total as a bar", cut.Find("[data-testid=r-levels] th.c-bm-bar").GetAttribute("aria-label"));
+        Assert.DoesNotContain("TTFT", cut.Markup, StringComparison.Ordinal);
     }
 
     [GeneratedRegex("<a class=\"skip-link\" href=\"#main\" data-skip-link")]

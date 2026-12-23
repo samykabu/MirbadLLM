@@ -9,9 +9,7 @@
    A refusal is shown in the dialog and the dialog stays open, so the user reads why next to what they asked for:
    give Action (it returns null when the action went through, or the refusal as an Outcome), or set Refusal yourself
    with CloseOnConfirm="false". While the action runs both buttons are off and the confirm button says so.
-   Inside a rebuilt page (CPage) it draws option C's "c-dlg"; elsewhere the ".ss-dialog" of app.css as before. *@
-@if (Kit == UiKit.C)
-{
+   It draws option C's "c-dlg"; it writes c-ui on its own root, so it looks the same wherever it opens. *@
 <dialog @ref="_dialog" class="@(Wide ? "c-ui c-dlg c-dlg--wide" : "c-ui c-dlg")" aria-labelledby="@TitleId" aria-describedby="@BodyId"
         @oncancel="OnNativeCancelAsync" @oncancel:preventDefault="_confirming" data-testid="@TestId" data-open="@(Open ? "true" : "false")">
     <header>
@@ -43,37 +41,9 @@
         </button>
     </footer>
 </dialog>
-}
-else
-{
-<dialog @ref="_dialog" class="ss-dialog" aria-labelledby="@TitleId" aria-describedby="@BodyId"
-        @oncancel="OnNativeCancelAsync" data-testid="@TestId" data-open="@(Open ? "true" : "false")">
-    <div class="ss-dialog-inner">
-        <h2 id="@TitleId">@TidyTitle(Title)</h2>
-        <div class="ss-dialog-body" id="@BodyId">@ChildContent</div>
-        @if (ShownRefusal is { } refusal)
-        {
-            <div class="callout @(refusal.Tone == Tone.Failed ? "callout--failed" : "callout--busy")" role="alert" data-testid="@($"{TestId}-refusal")">
-                <Icon Name="@refusal.Icon" />
-                <div>@refusal.Text</div>
-            </div>
-        }
-        <div class="ss-dialog-actions">
-            <button type="button" class="btn btn-outline-secondary" autofocus data-testid="@($"{TestId}-cancel")" @onclick="CancelAsync">@CancelLabel</button>
-            <button type="button" class="btn @(Destructive ? (DangerFill ? "btn-danger-fill" : "btn-danger") : "btn-primary")" data-testid="@(ConfirmTestId ?? $"{TestId}-confirm")"
-                    disabled="@(_confirming || ConfirmDisabled)" @onclick="ConfirmAsync">
-                @ConfirmLabel
-            </button>
-        </div>
-    </div>
-</dialog>
-}
 
 @code {
     private Outcome? _refusal;
-
-    [CascadingParameter]
-    public UiKit Kit { get; set; }
 
     /// <summary>
     /// The action, run when the user confirms. It returns null when it went through (the dialog closes) or the refusal
@@ -131,9 +101,6 @@ else
     /// <summary>Red confirm button for irreversible or risky actions.</summary>
     [Parameter]
     public bool Destructive { get; set; }
-
-    [Parameter]
-    public bool DangerFill { get; set; }
 
     /// <summary>Keeps the confirm button disabled, e.g. until a typed confirmation matches.</summary>
     [Parameter]
@@ -237,11 +204,11 @@ else
         await SetOpenAsync(false);
     }
 
-    // Esc: the browser closes the dialog itself; keep the parameter in step. While the action runs (option C) the
-    // close is prevented, so the answer is not lost.
+    // Esc: the browser closes the dialog itself; keep the parameter in step. While the action runs the close is
+    // prevented, so the answer is not lost.
     private async Task OnNativeCancelAsync()
     {
-        if (_confirming && Kit == UiKit.C)
+        if (_confirming)
         {
             return;
         }

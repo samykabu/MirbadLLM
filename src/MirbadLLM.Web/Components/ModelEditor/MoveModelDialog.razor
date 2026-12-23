@@ -15,12 +15,9 @@
    Secrets: the token lives only in this component's fields while the dialog is open; it is cleared as
    soon as they are sent and whenever the dialog closes, are never put in the URL, logged or stored, and the body (with
    its inputs) is not rendered while the dialog is closed.
-   Inside a rebuilt page (CPage; a model's Overview) it draws option C's "c-dlg" with the three steps Target, Progress
-   and Result (findings MO-21 and D-17): Move, Cancel and Close are off until a request is answered, Cancel move is
-   offered only until the stop on the source is confirmed, and a refusal stays in the dialog. On the Settings page
-   (not rebuilt yet) it is the ".ss-dialog" of app.css as before. *@
-@if (C)
-{
+   It is option C's "c-dlg" with the three steps Target, Progress and Result (findings MO-21 and D-17): Move, Cancel
+   and Close are off until a request is answered, Cancel move is offered only until the stop on the source is
+   confirmed, and a refusal stays in the dialog. *@
 <dialog @ref="_dialog" class="c-ui c-dlg c-dlg--wide" aria-labelledby="@TitleId" @oncancel="OnNativeCancelAsync" @oncancel:preventDefault="_busy"
         data-testid="move-dialog" data-open="@(_open ? "true" : "false")" data-phase="@_phase.ToString().ToLowerInvariant()">
     @if (_open)
@@ -112,89 +109,10 @@
         </footer>
     }
 </dialog>
-}
-else
-{
-<dialog @ref="_dialog" class="ss-dialog move-dialog" aria-labelledby="@TitleId" @oncancel="OnNativeCancelAsync"
-        data-testid="move-dialog" data-open="@(_open ? "true" : "false")" data-phase="@_phase.ToString().ToLowerInvariant()">
-    @if (_open)
-    {
-        <div class="ss-dialog-inner">
-            <h2 id="@TitleId" data-testid="move-dialog-title">@ConfirmDialog.TidyTitle(Title)</h2>
-            <div class="ss-dialog-body">
-                @switch (_phase)
-                {
-                    case Phase.Setup:
-                        @SetupBody
-                        break;
-                    case Phase.Progress:
-                        @ProgressBody
-                        break;
-                    default:
-                        @StartAnywayBody
-                        break;
-                }
-
-                @if (_error is not null)
-                {
-                    <div class="callout callout--failed" role="alert" data-testid="move-dialog-error">
-                        <Icon Name="state-failed" />
-                        <div class="callout-body">
-                            <span>@_error.Text</span>
-                            @if (_error.Details.Count > 0)
-                            {
-                                <ul class="plain-list">
-                                    @foreach (string detail in _error.Details)
-                                    {
-                                        <li>@detail</li>
-                                    }
-                                </ul>
-                            }
-                        </div>
-                    </div>
-                }
-            </div>
-            <div class="ss-dialog-actions">
-                @switch (_phase)
-                {
-                    case Phase.Setup:
-                        <button type="button" class="btn btn-outline-secondary" autofocus data-testid="move-dialog-close" @onclick="CloseAsync">Cancel</button>
-                        <button type="button" class="btn btn-primary" data-testid="move-confirm" disabled="@(_busy || !CanSubmit)" @onclick="StartMoveAsync">
-                            @(_targetId is null ? "Move" : $"Move to {_targetId}")
-                        </button>
-                        break;
-                    case Phase.Progress:
-                        @if (_view is { Active: true } active && active.Record.Stage is MoveStages.Downloading or MoveStages.StoppingSource)
-                        {
-                            <button type="button" class="btn btn-outline-danger" data-testid="move-cancel" disabled="@_busy" @onclick="CancelMoveAsync">Cancel move</button>
-                        }
-                        @if (_view is { } view && MoveProgress.DoneWithError(view.Record))
-                        {
-                            <button type="button" class="btn btn-primary" data-testid="move-start" disabled="@_busy" @onclick="() => StartModelAsync(force: false)">
-                                Start @Model.ServedName
-                            </button>
-                        }
-                        <button type="button" class="btn btn-outline-secondary" autofocus data-testid="move-dialog-close" @onclick="CloseAsync">Close</button>
-                        break;
-                    default:
-                        <button type="button" class="btn btn-outline-secondary" autofocus data-testid="move-dialog-close" @onclick="CloseAsync">Cancel</button>
-                        <button type="button" class="btn btn-danger" data-testid="move-start-anyway" disabled="@_busy" @onclick="() => StartModelAsync(force: true)">Start anyway</button>
-                        break;
-                }
-            </div>
-        </div>
-    }
-</dialog>
-}
 
 @code {
     private enum Phase { Setup, Progress, StartAnyway }
 
-    [CascadingParameter]
-    public UiKit Kit { get; set; }
-
-    /// <summary>Option C's markup (a rebuilt page) in place of app.css's.</summary>
-    private bool C => Kit == UiKit.C;
 
     /// <summary>The three steps of the dialog's head: what is done and where the move is.</summary>
     private IEnumerable<(string Name, string Note, bool Done, bool Current)> Stepper
@@ -408,7 +326,7 @@ else
                 <span> The folder on @SourceId stays on disk.</span>
             }
         </text>;
-        if (C && Running && SourceId is not null)
+        if (Running && SourceId is not null)
         {
             <Callout Tone="Tone.Busy" Title="Clients get 503 while it switches" TestId="move-consequence">@consequence</Callout>
         }
@@ -417,16 +335,9 @@ else
             <p data-testid="move-consequence">@consequence</p>
         }
 
-        <div class="@(C ? "c-field" : "field")">
-            @if (C)
-            {
-                <label for="move-target">Target node</label>
-            }
-            else
-            {
-                <FieldHelp Label="Target node" For="move-target" Help="@ModelFieldHelp.MoveTarget" />
-            }
-            <select class="@(C ? "c-input" : "form-select")" id="move-target" data-testid="move-target" value="@(_targetId ?? "")" aria-describedby="move-target-hint"
+        <div class="c-field">
+            <label for="move-target">Target node</label>
+            <select class="c-input" id="move-target" data-testid="move-target" value="@(_targetId ?? "")" aria-describedby="move-target-hint"
                     @onchange="OnTargetChangedAsync">
                 <option value="">Choose a node</option>
                 @foreach (var node in Targets)
@@ -437,7 +348,7 @@ else
                     </option>
                 }
             </select>
-            <div class="@(C ? "c-hint" : "field-hint")" id="move-target-hint" data-testid="move-target-hint">
+            <div class="c-hint" id="move-target-hint" data-testid="move-target-hint">
                 @if (!Targets.Any())
                 {
                     <span>There is no other node to move to.</span>
@@ -460,40 +371,30 @@ else
                     {
                         @if (PlacementEditing.PlacementRefusal(node, needsServing: true, Model.Runtime) is { } why)
                         {
-                            @if (C)
-                            {
-                                <br />
-                            }
-                            <span class="@(C ? null : "d-block")" data-testid="@($"move-target-why-{node.Id}")">@why</span>
+                            <br />
+                            <span data-testid="@($"move-target-why-{node.Id}")">@why</span>
                         }
                     }
                 }
             </div>
         </div>
-        <RecipeTargetReport Preview="_recipePreview" Kit="Kit" />
+        <RecipeTargetReport Preview="_recipePreview" />
         if (Target is { Discrete: true } discrete)
         {
             <GpuPicker Gpus="discrete.Gpus" Selected="_targetGpus" SelectedChanged="OnTargetGpusChangedAsync" Candidates="TargetFit(discrete.Id)"
                        Node="@discrete.Id" TestId="move-gpus" Runtime="Model.Runtime" />
             if (_targetGpus.Count > 0 && _targetFit is { } selection)
             {
-                <div class="@(C ? $"c-fitcheck {(selection.Fits == false ? "c-bad" : selection.Fits == true ? "c-ok" : "c-warn")}" : $"budget-check {(selection.Fits == false ? "budget-check--over" : selection.Fits == true ? "budget-check--ok" : null)}")" data-testid="move-fit">
+                <div class="@($"c-fitcheck {(selection.Fits == false ? "c-bad" : selection.Fits == true ? "c-ok" : "c-warn")}")" data-testid="move-fit">
                     <Icon Name="@(selection.Fits == true ? "check" : "warning")" />
                     <span>@selection.Message</span>
                 </div>
             }
         }
-        <div class="@(C ? "c-field" : "field")">
-            @if (C)
-            {
-                <label for="move-token">Hugging Face token <small>optional</small></label>
-            }
-            else
-            {
-                <FieldHelp Label="Hugging Face token (optional)" For="move-token" Help="@ModelFieldHelp.MoveToken" />
-            }
+        <div class="c-field">
+            <label for="move-token">Hugging Face token <small>optional</small></label>
             <TokenPicker Id="move-token" TestId="move-token" DescribedBy="move-token-hint" @bind-Value="_hfTokenId" />
-            <div class="@(C ? "c-hint" : "field-hint")" id="move-token-hint">Only for a gated or private repo. Its value goes to this move's download only.</div>
+            <div class="c-hint" id="move-token-hint">Only for a gated or private repo. Its value goes to this move's download only.</div>
         </div>
 
     };
@@ -641,145 +542,6 @@ else
     }
 
     // ---------------------------------------------------------------- progress
-
-    private RenderFragment ProgressBody => __builder =>
-    {
-        if (_view?.Record is not { Move: { } move } record)
-        {
-            <p class="muted">No move of @Model.ServedName is recorded.</p>
-            return;
-        }
-
-        <ol class="move-steps" aria-label="Move progress" data-testid="move-steps">
-            @foreach (var step in MoveProgress.Steps(record, _lastActiveStage))
-            {
-                <li class="move-step move-step--@step.State.ToString().ToLowerInvariant()" data-testid="@($"move-step-{step.Stage}")"
-                    data-state="@step.State.ToString().ToLowerInvariant()" aria-current="@(step.State == MoveStepState.Current ? "step" : null)">
-                    <Icon Name="@StepIcon(step.State)" Class="@(step.State == MoveStepState.Current ? "icon--spin" : null)" />
-                    <span>@step.Label</span>
-                    <span class="visually-hidden">(@StepWord(step.State))</span>
-                </li>
-            }
-        </ol>
-
-        if (_view.Downloads.Count > 0)
-        {
-            <ul class="move-downloads" aria-live="polite" data-testid="move-downloads">
-                @foreach (var download in _view.Downloads)
-                {
-                    double pct = MoveProgress.Percent(download);
-                    <li class="download" data-testid="@($"move-download-{download.Folder}")">
-                        <div class="download-head">
-                            <span>
-                                @if (download.RepoId.Length > 0)
-                                {
-                                    <code>@download.RepoId</code><text> → </text>
-                                }
-                                <code>@download.Folder</code>
-                                @switch (download.Route)
-                                {
-                                    case "source":
-                                        <text> from @download.SourceNodeId</text>
-                                        break;
-                                    case "existing":
-                                        <text> verified on target</text>
-                                        break;
-                                    case "mirror":
-                                        <text> via mirror</text>
-                                        break;
-                                    case "hub":
-                                        <text> via Hugging Face</text>
-                                        break;
-                                }
-                            </span>
-                            <span class="num muted" data-testid="move-download-bytes">
-                                @UiFormat.Bytes(download.BytesDownloaded) of @(download.TotalBytes > 0 ? UiFormat.Bytes(download.TotalBytes) : "unknown size")
-                            </span>
-                        </div>
-                        <div class="progress-track" role="progressbar" aria-label="@($"Download of {download.Folder}")" aria-valuemin="0" aria-valuemax="100"
-                             aria-valuenow="@pct.ToString("F0", System.Globalization.CultureInfo.InvariantCulture)">
-                            <div class="progress-fill" style="width:@(pct.ToString("F1", System.Globalization.CultureInfo.InvariantCulture))%"></div>
-                        </div>
-                        <span class="muted">@(download.State?.ToString() ?? "Waiting for the node")@(download.Error is { Length: > 0 } err ? ": " + err : "")</span>
-                    </li>
-                }
-            </ul>
-        }
-
-        if (_view.Active)
-        {
-            if (record.Error is { Length: > 0 } note)
-            {
-                <div class="callout callout--busy" role="status" data-testid="move-note">
-                    <Icon Name="warning" /><div class="callout-body">@note</div>
-                </div>
-            }
-
-            if (_view.CanForceCommit)
-            {
-                <div class="callout callout--failed move-force" role="alert" data-testid="move-paused">
-                    <Icon Name="pause" />
-                    <div class="callout-body">
-                        <span>Paused: @move.SourceNodeId is not reachable, so @Model.ServedName can't be confirmed stopped there. The move waits and
-                            continues by itself when it comes back. If @move.SourceNodeId is gone for good, force-commit the move.</span>
-                        <p class="move-consequence" data-testid="move-force-consequence">@_view.ForceCommitConsequence</p>
-                        <div class="move-force-fields">
-                            <div class="field">
-                                <label class="field-label" for="move-force-confirm">Type <code>@move.SourceNodeId</code> to confirm</label>
-                                <input class="form-control num" id="move-force-confirm" data-testid="move-force-confirm" autocomplete="off" spellcheck="false"
-                                       @bind="_forceConfirm" @bind:event="oninput" />
-                            </div>
-                        </div>
-                        <div>
-                            <button type="button" class="btn btn-danger" data-testid="move-force-commit" @onclick="ForceCommitAsync"
-                                    disabled="@(_busy || !string.Equals(_forceConfirm.Trim(), move.SourceNodeId, StringComparison.Ordinal))">
-                                Force-commit to @move.TargetNodeId
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            }
-            else if (record.Stage == MoveStages.StoppingSource && !_view.SourceServing)
-            {
-                <p class="muted" data-testid="move-waiting-source">Waiting for @move.SourceNodeId to answer.</p>
-            }
-
-            <p class="muted">The move continues if you close this dialog; Placement on the editor shows where it is.</p>
-        }
-        else if (MoveProgress.DoneWithError(record))
-        {
-            <div class="callout callout--failed" role="alert" data-testid="move-done-error">
-                <Icon Name="state-failed" />
-                <div class="callout-body">
-                    <span>@Model.ServedName is now placed on @move.TargetNodeId, but starting it there was refused: @record.Error</span>
-                    <span>Start it now, or change its settings first (a smaller memory budget, other GPUs).</span>
-                </div>
-            </div>
-        }
-        else if (record.Stage == MoveStages.Done)
-        {
-            <div class="callout callout--ready" role="status" data-testid="move-done">
-                <Icon Name="state-ready" />
-                <div class="callout-body">
-                    @Model.ServedName is placed on @move.TargetNodeId@(move.WasRunning ? " and started there" : "").
-                    @if (move.ForceCommittedAt is not null)
-                    {
-                        <span> It was force-committed: if @move.SourceNodeId comes back, MirbadLLM stops the old instance there.</span>
-                    }
-                </div>
-            </div>
-        }
-        else
-        {
-            <div class="callout callout--failed" role="alert" data-testid="move-failed">
-                <Icon Name="state-failed" />
-                <div class="callout-body">
-                    <span>@(record.Error ?? "The move stopped.")</span>
-                    <span>Nothing changed: @Model.ServedName stays @(move.SourceNodeId.Length == 0 ? "unplaced" : $"on {move.SourceNodeId}")@(move.WasRunning ? " and is started there again" : "").</span>
-                </div>
-            </div>
-        }
-    };
 
     /// <summary>The progress in option C's parts: the stages as a timeline, the downloads, and the move's state as a callout.</summary>
     private RenderFragment ProgressBodyC => __builder =>
@@ -1053,7 +815,7 @@ else
             <p data-testid="move-start-numbers">There isn't enough free memory for @Model.ServedName on @(Model.Placement?.NodeId ?? "its node") right now.</p>
         }
 
-        <p class="@(C ? "c-muted c-small" : "muted")">Starting anyway can push other models or programs on that node out of memory, or leave this model failing while it loads.</p>
+        <p class="c-muted c-small">Starting anyway can push other models or programs on that node out of memory, or leave this model failing while it loads.</p>
     };
 
     private async Task StartModelAsync(bool force)
@@ -1081,7 +843,7 @@ else
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _error = EditorMessage.Of($"Couldn't start {Model.ServedName}: {ex.Message}");
+            _error = EditorMessage.Of(ModelLifecycleWords.Refusal(ex, Model.ServedName, "start")); // the start's own words, never the exception's text (XC-05)
         }
         finally
         {
@@ -1110,7 +872,7 @@ else
 
     private Task OnNativeCancelAsync()
     {
-        if (C && _busy)
+        if (_busy)
         {
             return Task.CompletedTask; // the close was prevented: the request is not answered yet
         }

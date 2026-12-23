@@ -1,51 +1,17 @@
 @namespace MirbadLLM.Web.Components.Ui
-@* One fleet or host measurement: label, value with unit (or "—"), an optional trend and a detail line.
-   Inside a rebuilt page (CPage) it is the figure of KIT rule 4, a child of Kpis: label, value with its unit, one line
-   of context; with Href the whole figure is a link to where the number is explained. The trend is not drawn there:
-   option C shows a trend as a column of the table or as the chart the figure belongs to. *@
-@if (Kit == UiKit.C)
+@* One fleet or host measurement, the figure of KIT rule 4 and a child of Kpis: label, value with its unit (or "—"),
+   one line of context; with Href the whole figure is a link to where the number is explained. A trend is a column of
+   the table or the chart the figure belongs to, or the small Spark line inside the value. *@
+@if (Href is null)
 {
-    if (Href is null)
-    {
-        <div class="c-kpi" role="group" aria-labelledby="@LabelId" data-testid="@TestId">@Figure</div>
-    }
-    else
-    {
-        <a class="c-kpi" href="@Href" aria-labelledby="@LabelId" data-testid="@TestId">@Figure</a>
-    }
+    <div class="c-kpi" role="group" aria-labelledby="@LabelId" data-testid="@TestId">@Figure</div>
 }
 else
 {
-<div class="tile" role="group" aria-labelledby="@LabelId" data-testid="@TestId">
-    <div class="tile-label" id="@LabelId">@Label</div>
-    <p class="tile-value">
-        @if (HasValue)
-        {
-            <span class="tile-number num" data-testid="@($"{TestId}-value")">@Value</span>
-            @if (!string.IsNullOrEmpty(Unit))
-            {
-                <span class="tile-unit" data-testid="@($"{TestId}-unit")">@Unit</span>
-            }
-        }
-        else
-        {
-            <span class="tile-number tile-number--empty num" data-testid="@($"{TestId}-value")">@UiFormat.Missing</span>
-        }
-    </p>
-    <div class="tile-foot@(ShowTrend ? "" : " tile-foot--no-trend")">
-        @if (ShowTrend)
-        {
-            <Sparkline Values="Trend ?? []" Label="@($"{Label}, {TrendWindow}")" TestId="@($"{TestId}-trend")" EmptyText="@TrendEmptyText" />
-        }
-        <div class="tile-detail" data-testid="@($"{TestId}-detail")">@Detail</div>
-    </div>
-</div>
+    <a class="c-kpi" href="@Href" aria-labelledby="@LabelId" data-testid="@TestId">@Figure</a>
 }
 
 @code {
-    [CascadingParameter]
-    public UiKit Kit { get; set; }
-
     [Parameter, EditorRequired]
     public string Label { get; set; } = "";
 
@@ -63,7 +29,7 @@ else
 
     /// <summary>
     /// Option C: a small trend line drawn after the value, inside it (the Overview's figures). The line is second
-    /// priority: it is left out on a phone. Classic tiles use <see cref="Trend"/>.
+    /// priority: it is left out on a phone.
     /// </summary>
     [Parameter]
     public RenderFragment? Spark { get; set; }
@@ -102,21 +68,6 @@ else
     /// </summary>
     [Parameter]
     public string? DetailTitle { get; set; }
-
-    /// <summary>Samples for the sparkline; null means this measurement keeps no history (no sparkline).</summary>
-    [Parameter]
-    public IReadOnlyList<double?>? Trend { get; set; }
-
-    [Parameter]
-    public string TrendWindow { get; set; } = "last 15 minutes";
-
-    /// <summary>False when a full chart for the same metric sits right below the tile; removes the trend slot.</summary>
-    [Parameter]
-    public bool ShowTrend { get; set; } = true;
-
-    /// <summary>Shown in the sparkline's slot when <see cref="Trend"/> has fewer than two samples.</summary>
-    [Parameter]
-    public string TrendEmptyText { get; set; } = "Not enough data yet";
 
     [Parameter]
     public string TestId { get; set; } = "tile";

@@ -243,7 +243,7 @@ public sealed partial class DeployArtifactsTests
         string[] states = [.. Regex.Match(script, @"^ +(\w+(?: \| \w+)+ \| \\\n +\w+(?: \| \w+)+)\) ;;$", RegexOptions.Multiline).Groups[1].Value
             .Replace(" | \\\n", " | ", StringComparison.Ordinal).Split(" | ").Select(s => s.Trim())];
         Assert.Equal(["attention", "takeover", "empty", "password", "recovery", "jobs", "running", "library", "unpaired", "noportal", "runtimes", "operate",
-            "backups", "restoring", "restored", "releases", "unlisted", "access", "updatefail"], states);
+            "backups", "restoring", "restored", "releases", "unlisted", "access", "updatefail", "imagepin"], states);
         // Each state is documented where the script is described and where the preview is.
         string readme = File.ReadAllText(RepoFile("tools", "ui-check", "README.md"));
         Assert.All(states, state =>

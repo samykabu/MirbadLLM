@@ -20,7 +20,7 @@ namespace MirbadLLM.UnitTests.Web;
 /// </summary>
 public sealed partial class ShortcutsTests
 {
-    private static string RepoFile(string relative, [CallerFilePath] string here = "")
+    internal static string RepoFile(string relative, [CallerFilePath] string here = "")
     {
         var dir = new DirectoryInfo(Path.GetDirectoryName(here)!);
         while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "MirbadLLM.slnx")))
@@ -205,10 +205,8 @@ public sealed partial class ShortcutsTests
         Assert.Contains("goToKey(event, id);", body, StringComparison.Ordinal); // from another page: the Playground
         Assert.Contains("dialog.id === 'newchat-dialog' && dialog.returnValue === 'confirm'", shell, StringComparison.Ordinal);
 
-        // What "a chat is open" reads is still what the Playground draws (Pages/Chat.razor is not this package's file).
-        Assert.Contains("'[data-chat-open], #chat-conversation .msg'", shell, StringComparison.Ordinal);
+        // What "a chat is open" reads is what the Playground draws: ChatTests.TheShellsChatIsOpenSelector_… renders it.
         string chat = RepoFile("src/MirbadLLM.Web/Components/Pages/Chat.razor");
-        Assert.Contains("id=\"chat-conversation\"", chat, StringComparison.Ordinal);
         // The Playground of option C puts the question itself (its own ConfirmDialog), and says so to the key.
         Assert.Contains("data-shortcut=\"new-chat\" data-shortcut-asks=\"true\"", chat, StringComparison.Ordinal);
     }
@@ -225,14 +223,15 @@ public sealed partial class ShortcutsTests
 
         Assert.Contains("closest('[data-tour-start]')", RepoFile("src/MirbadLLM.Web/wwwroot/js/tour.js"), StringComparison.Ordinal);
 
-        // The side rail, its drawer and the phone bar are gone with the old shell.
-        foreach (string gone in new[] { "data-nav-toggle", "data-nav-close", "data-nav-backdrop", "sidenav", "bottomnav", ".jobs-workspace" })
+        // The side rail, its drawer and the phone bar are gone with the old shell; the old tab row's edge fades and the
+        // old figures' count-up are gone with the old look of the parts (phase 8).
+        foreach (string gone in new[] { "data-nav-toggle", "data-nav-close", "data-nav-backdrop", "sidenav", "bottomnav", ".jobs-workspace", ".tabs-list", "[data-count-up]", ".tile-number" })
         {
             Assert.DoesNotContain(gone, shell, StringComparison.Ordinal);
         }
 
         // What the pages still use stays.
-        foreach (string kept in new[] { "[data-theme-toggle]", "[data-skip-link]", "time[data-fmt=\"hm\"]", "[data-roving-tabs]", "[data-row-menu-trigger]", "[data-live-at]", "[data-count-up]" })
+        foreach (string kept in new[] { "[data-theme-toggle]", "[data-skip-link]", "time[data-fmt=\"hm\"]", "[data-roving-tabs]", "[data-row-menu-trigger]", "[data-live-at]" })
         {
             Assert.Contains(kept, shell, StringComparison.Ordinal);
         }

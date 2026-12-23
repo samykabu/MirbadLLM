@@ -270,6 +270,11 @@ public sealed partial class ModelEditorSaveParityTests : IDisposable
             editor.Set("field-reasoning-effort", "high");
         }
 
+        if (ReasoningEffort.TakesTopLevelEffort(runtime))
+        {
+            editor.Set("field-thinking-off", "lowestEffort"); // phase 8: no old-editor field, the fixture key is written by hand
+        }
+
         editor.Set("field-almanac-family", "Family B");
         editor.Set("field-advertised-context", "131072");
 
@@ -412,6 +417,8 @@ public sealed partial class ModelEditorSaveParityTests : IDisposable
                 editor.Set("field-basalt-kv", "fp8");
                 editor.Set("field-basalt-short-read", "32");
                 editor.Set("field-basalt-vision", "dynamic");
+                editor.Set("field-basalt-reasoning-effort", "high"); // phase 8: written into the fixtures by hand
+                editor.Set("field-basalt-spec-depth", "8");
                 break;
             case RuntimeKind.TensorFold:
                 editor.Set("field-tensorfold-context", "65536");
@@ -562,7 +569,7 @@ public sealed partial class ModelEditorSaveParityTests : IDisposable
     {
         var model = Seed(runtime) with { AutoStart = true, StartOnRequest = true, StopToMakeRoom = true, KeepServingDuringJobs = true,
             InstallRecipeId = "recipe-parity", HostMemoryBudgetGiB = 12 }; // two members with no field: kept from the stored model
-        return runtime switch
+        var full = runtime switch
         {
             RuntimeKind.Vllm => model with
             {
@@ -624,10 +631,21 @@ public sealed partial class ModelEditorSaveParityTests : IDisposable
                 },
             },
             RuntimeKind.TensorFold => model with { Speculative = new SpeculativeDecoding("dflash2", 0) { DraftModel = "/models/tf-draft" } },
-            RuntimeKind.Basalt => model with { Basalt = model.Basalt! with { ShortRead = 32, Vision = "cpu" } },
+            RuntimeKind.Basalt => model with { Basalt = model.Basalt! with { ShortRead = 32, Vision = "cpu", ReasoningEffort = "medium", SpecDepth = 4 } },
             _ => model,
         };
+
+        // Phase 8: what a request that turns thinking off sends, where the runtime takes it, and the recipe refresh's pin on
+        // every container image (never typed; the save keeps it while the image stays).
+        if (ReasoningEffort.TakesTopLevelEffort(runtime))
+        {
+            full = full with { ThinkingOff = ThinkingOffMode.LowestEffort };
+        }
+
+        return full.Container is { } container ? full with { Container = container with { PinnedImageId = PinnedId } } : full;
     }
+
+    private const string PinnedId = "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
 
     private const string CheckpointConfig = """
         {

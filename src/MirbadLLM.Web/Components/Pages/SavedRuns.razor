@@ -1,7 +1,6 @@
 @page "/benchmark-history"
 @page "/benchmark-history/{ModelId}"
 @rendermode InteractiveServer
-@attribute [RebuiltPage]
 @using System.Globalization
 @using Microsoft.AspNetCore.Components.Authorization
 @using MirbadLLM.Orchestration.Benchmarking
@@ -536,7 +535,7 @@
             <ChildContent>
                 @if (shown.Count == 0)
                 {
-                    <EmptyState Title="@($"No {(_kind == "tuning" ? "tuning" : "benchmark")} runs of {model.Name}")" Icon="search" NoMatch="true" Inline="true">
+                    <EmptyState Title="@($"No {(_kind == "tuning" ? "tuning" : "benchmark")} runs of {model.Name}")" Icon="search" NoMatch="true">
                         <ChildContent>The other kind has runs. Show all runs to see them.</ChildContent>
                         <Actions><ActionButton Small="true" OnClick="@(() => _kind = "all")" TestId="saved-runs-kind-clear">Show all runs</ActionButton></Actions>
                     </EmptyState>

@@ -1,10 +1,7 @@
 @namespace MirbadLLM.Web.Components.Ui
-@* The root of a rebuilt region (wwwroot/c.css, header): it writes the class "c-ui", inside which option C's element
-   rules apply, and tells every shared part below it to draw option C's look. A whole page uses CPage; use CScope
-   for a rebuilt piece that sits in a page or a layout that is not rebuilt (a banner, a panel). *@
-<CascadingValue Value="UiKit.C" IsFixed="true">
-    <div class="@CClass.Join("c-ui", Class)" data-testid="@TestId" @attributes="Attributes">@ChildContent</div>
-</CascadingValue>
+@* The root of an option C region (wwwroot/c.css, header): it writes the class "c-ui", inside which option C's element
+   rules apply. A whole page uses CPage; CScope is for a piece outside a page (a banner, a panel). *@
+<div class="@CClass.Join("c-ui", Class)" data-testid="@TestId" @attributes="Attributes">@ChildContent</div>
 
 @code {
     [Parameter]

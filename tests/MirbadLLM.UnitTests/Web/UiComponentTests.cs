@@ -10,8 +10,8 @@ namespace MirbadLLM.UnitTests.Web;
 
 #pragma warning disable CA1707 // underscore test names read better for these scenarios.
 
-/// <summary>bUnit tests for the shared UI components: ConfirmDialog, StateBadge, StatTile, Sparkline, and the
-/// shared number/state formatting in <see cref="UiFormat"/>.</summary>
+/// <summary>bUnit tests for the shared UI components: ConfirmDialog, StateBadge, StatTile, JobProgressPanel, Drawer, and
+/// the shared number/state formatting in <see cref="UiFormat"/>.</summary>
 public sealed class UiComponentTests
 {
     // The rail's counts went with the rail. What they promised (a dash without sources, a count of zero not drawn, one
@@ -41,7 +41,7 @@ public sealed class UiComponentTests
         Assert.Equal("Delete demo?", cut.Find("h2").TextContent);
         Assert.Equal(cut.Find("h2").Id, dialog.GetAttribute("aria-labelledby"));
         Assert.Contains("stays on disk", cut.Find($"#{dialog.GetAttribute("aria-describedby")}").TextContent, StringComparison.Ordinal);
-        Assert.Contains("btn-danger", cut.Find("[data-testid=confirm-dialog-confirm]").GetAttribute("class"), StringComparison.Ordinal);
+        Assert.Contains("c-btn--confirm-danger", cut.Find("[data-testid=confirm-dialog-confirm]").GetAttribute("class"), StringComparison.Ordinal);
         Assert.True(cut.Find("[data-testid=confirm-dialog-cancel]").HasAttribute("autofocus"));
 
         cut.Find("[data-testid=confirm-dialog-confirm]").Click();
@@ -109,11 +109,11 @@ public sealed class UiComponentTests
     // ---- StateBadge ----
 
     [Theory]
-    [InlineData(ModelState.Stopped, "state--stopped", "Stopped")]
-    [InlineData(ModelState.Starting, "state--starting", "Starting")]
-    [InlineData(ModelState.Ready, "state--ready", "Ready")]
-    [InlineData(ModelState.Stopping, "state--stopping", "Stopping")]
-    [InlineData(ModelState.Failed, "state--failed", "Failed")]
+    [InlineData(ModelState.Stopped, "c-st--idle", "Stopped")]
+    [InlineData(ModelState.Starting, "c-st--busy", "Starting")]
+    [InlineData(ModelState.Ready, "c-st--ready", "Ready")]
+    [InlineData(ModelState.Stopping, "c-st--busy", "Stopping")]
+    [InlineData(ModelState.Failed, "c-st--failed", "Failed")]
     public void StateBadge_PairsClassWithTextAndIcon(ModelState state, string cssClass, string text)
     {
         using var ctx = new Bunit.BunitContext();
@@ -144,7 +144,7 @@ public sealed class UiComponentTests
             .Add(x => x.Now, now)
             .Add(x => x.TestId, "r"));
 
-        Assert.Equal("2m 05s", starting.Find("[data-testid=s-elapsed]").TextContent);
+        Assert.Equal("2:05", starting.Find("[data-testid=s-elapsed]").TextContent); // the running clock of KIT rule 11
         Assert.Empty(ready.FindAll("[data-testid=r-elapsed]"));
     }
 
@@ -170,23 +170,10 @@ public sealed class UiComponentTests
     }
 
     [Fact]
-    public void StatTile_ShowTrendFalse_HasNoTrendSlotOrEmptyText()
+    public void StatTile_WithValue_ShowsUnitAndDetail_AndNoTrendSlot()
     {
-        using var ctx = new Bunit.BunitContext();
-
-        var cut = ctx.Render<StatTile>(p => p
-            .Add(x => x.Label, "Memory used")
-            .Add(x => x.Value, "110.5")
-            .Add(x => x.ShowTrend, false)
-            .Add(x => x.TestId, "t"));
-
-        Assert.Empty(cut.FindAll("[data-testid=t-trend]"));
-        Assert.DoesNotContain("Not enough data yet", cut.Markup, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void StatTile_WithValue_ShowsUnitDetailAndTrend()
-    {
+        // A trend is the chart the figure belongs to or a column of the table (phase 0 decision); the tile itself keeps
+        // no empty trend slot, so it never says "Not enough data yet" beside a value.
         using var ctx = new Bunit.BunitContext();
 
         var cut = ctx.Render<StatTile>(p => p
@@ -194,62 +181,14 @@ public sealed class UiComponentTests
             .Add(x => x.Value, "54.2")
             .Add(x => x.Unit, "tok/s")
             .Add(x => x.Detail, "Across 1 Ready model")
-            .Add(x => x.Trend, new List<double?> { 10, null, 30, 54.2 })
             .Add(x => x.TestId, "t"));
 
         Assert.Equal("54.2", cut.Find("[data-testid=t-value]").TextContent);
         Assert.Equal("tok/s", cut.Find("[data-testid=t-unit]").TextContent);
         Assert.Equal("Across 1 Ready model", cut.Find("[data-testid=t-detail]").TextContent);
-        var trend = cut.Find("[data-testid=t-trend]");
-        Assert.Equal("img", trend.GetAttribute("role"));
-        Assert.Contains("latest 54.2", trend.GetAttribute("aria-label"), StringComparison.Ordinal);
-        // The null sample breaks the line into two segments.
-        Assert.Equal(2, cut.Find("path").GetAttribute("d")!.Split(' ').Count(seg => seg.StartsWith('M')));
-    }
-
-    [Fact]
-    public void StatTile_NoTrendParameter_StillRendersTheTrendSlot()
-    {
-        // Every tile keeps the same 28px sparkline slot so trend lines share one baseline, even when
-        // the caller (e.g. a Monitoring host tile) never passes a Trend.
-        using var ctx = new Bunit.BunitContext();
-
-        var cut = ctx.Render<StatTile>(p => p
-            .Add(x => x.Label, "Error rate")
-            .Add(x => x.Value, "0")
-            .Add(x => x.Unit, "%")
-            .Add(x => x.TestId, "t"));
-
-        Assert.Empty(cut.FindAll("svg"));
-        Assert.NotNull(cut.Find("[data-testid=t-trend-empty]"));
-        Assert.Equal("Not enough data yet", cut.Find("[data-testid=t-trend-empty]").TextContent);
-    }
-
-    [Fact]
-    public void StatTile_CustomTrendEmptyText_IsUsedForTheEmptySlot()
-    {
-        using var ctx = new Bunit.BunitContext();
-
-        var cut = ctx.Render<StatTile>(p => p
-            .Add(x => x.Label, "Error rate")
-            .Add(x => x.Value, "—")
-            .Add(x => x.Unit, "%")
-            .Add(x => x.Trend, new List<double?>())
-            .Add(x => x.TrendEmptyText, "No requests yet")
-            .Add(x => x.TestId, "t"));
-
-        Assert.Equal("No requests yet", cut.Find("[data-testid=t-trend-empty]").TextContent);
-    }
-
-    [Fact]
-    public void Sparkline_TooFewPoints_SaysSoInsteadOfDrawing()
-    {
-        using var ctx = new Bunit.BunitContext();
-
-        var cut = ctx.Render<Sparkline>(p => p.Add(x => x.Values, new List<double?> { null, 5 }).Add(x => x.TestId, "sp"));
-
-        Assert.Empty(cut.FindAll("svg"));
-        Assert.Contains("Not enough data", cut.Find("[data-testid=sp-empty]").TextContent, StringComparison.Ordinal);
+        Assert.Equal("t-label", cut.Find("[data-testid=t]").GetAttribute("aria-labelledby"));
+        Assert.Empty(cut.FindAll("[data-testid=t-trend], [data-testid=t-trend-empty], svg"));
+        Assert.DoesNotContain("Not enough data", cut.Markup, StringComparison.Ordinal);
     }
 
     // ---- UiFormat ----
@@ -333,96 +272,17 @@ public sealed class UiComponentTests
 
         var cut = ctx.Render<JobProgressPanel>(p => p.Add(x => x.Job, job).Add(x => x.Now, now));
 
-        Assert.Contains("finishing, longer than estimated", cut.Find("[data-testid=job-left]").TextContent, StringComparison.Ordinal);
+        var left = cut.Find("[data-testid=job-left]");
+        Assert.Equal("finishing", left.QuerySelector(".c-v")!.TextContent);
+        Assert.Equal("longer than estimated", left.QuerySelector(".c-d")!.TextContent);
         Assert.Empty(cut.FindAll("[data-testid=job-left-time]"));
     }
 
-    // ---- RingGauge, LoadPips, NodeCard, Drawer (Monitoring) ----
+    // ---- Drawer ----
 
-    [Fact]
-    public void RingGauge_Null_DrawsOnlyTheTrack_AndReadsADash()
-    {
-        using var ctx = new Bunit.BunitContext();
-
-        var cut = ctx.Render<RingGauge>(p => p.Add(x => x.Percent, null).Add(x => x.Label, "Memory").Add(x => x.ShowValue, true).Add(x => x.TestId, "ring"));
-
-        Assert.Equal("Memory: —", cut.Find("[data-testid=ring]").GetAttribute("aria-label"));
-        Assert.Equal("—", cut.Find(".ring-text").TextContent);
-        Assert.Empty(cut.FindAll("[data-testid=ring-value]"));
-        Assert.Single(cut.FindAll("circle"));
-    }
-
-    [Theory]
-    [InlineData(0.0, "0%", 1.0)]
-    [InlineData(100.0, "100%", 0.0)]
-    [InlineData(50.0, "50%", 0.5)]
-    [InlineData(140.0, "100%", 0.0)] // clamped, never drawn past full
-    public void RingGauge_FillsInProportion_ZeroIsAnEmptyArcNotADash(double percent, string text, double unfilled)
-    {
-        using var ctx = new Bunit.BunitContext();
-
-        var cut = ctx.Render<RingGauge>(p => p.Add(x => x.Percent, percent).Add(x => x.Label, "KV cache").Add(x => x.TestId, "ring"));
-
-        var arc = cut.Find("[data-testid=ring-value]");
-        double circumference = double.Parse(arc.GetAttribute("stroke-dasharray")!, System.Globalization.CultureInfo.InvariantCulture);
-        double offset = double.Parse(arc.GetAttribute("stroke-dashoffset")!, System.Globalization.CultureInfo.InvariantCulture);
-        Assert.Equal(unfilled, offset / circumference, precision: 3);
-        Assert.Equal($"KV cache: {text}", cut.Find("[data-testid=ring]").GetAttribute("aria-label"));
-        Assert.Empty(cut.FindAll(".ring-text")); // without ShowValue the caller prints the number
-    }
-
-    [Fact]
-    public void LoadPips_DrawRunningThenWaiting_CappedAtSixteen_AndAlwaysPrintTheNumbers()
-    {
-        using var ctx = new Bunit.BunitContext();
-
-        var few = ctx.Render<LoadPips>(p => p.Add(x => x.Running, 2).Add(x => x.Waiting, 1));
-        Assert.Equal(2, few.FindAll(".pip--run").Count);
-        Assert.Single(few.FindAll(".pip--wait"));
-        Assert.Equal(8, few.FindAll(".pip").Count); // eight slots at least
-        Assert.Equal("2 · 1", few.Find(".num").TextContent);
-
-        var many = ctx.Render<LoadPips>(p => p.Add(x => x.Running, 12).Add(x => x.Waiting, 30));
-        Assert.Equal(12, many.FindAll(".pip--run").Count);
-        Assert.Equal(LoadPips.MaxPips - 12, many.FindAll(".pip--wait").Count);
-        Assert.Equal("12 · 30", many.Find(".num").TextContent);
-
-        var unknown = ctx.Render<LoadPips>(p => p.Add(x => x.Running, double.NaN).Add(x => x.Waiting, double.NaN));
-        Assert.Empty(unknown.FindAll(".pip--run"));
-        Assert.Equal("— · —", unknown.Find(".num").TextContent);
-    }
-
-    [Fact]
-    public void NodeCard_StateIsIconAndWord_BeadsAreCountedInWords_AndPressedIsAToggle()
-    {
-        using var ctx = new Bunit.BunitContext();
-        int clicks = 0;
-        NodeCard.Bead[] beads = [new("Model-A", "var(--ss-cat-1)", true), new("Model-B", "var(--ss-cat-2)", false)];
-
-        var cut = ctx.Render<NodeCard>(p => p
-            .Add(x => x.Name, "dgx")
-            .Add(x => x.State, NodeState.Offline)
-            .Add(x => x.MemoryPercent, 77)
-            .Add(x => x.Meta, "GPU 96% · 75°C · 46 W")
-            .Add(x => x.Beads, beads)
-            .Add(x => x.Pressed, true)
-            .Add(x => x.OnClick, () => clicks++)
-            .Add(x => x.TestId, "nd"));
-
-        var button = cut.Find("[data-testid=nd]");
-        Assert.Equal("button", button.TagName, ignoreCase: true);
-        Assert.Equal("true", button.GetAttribute("aria-pressed"));
-        Assert.Equal("Offline", cut.Find("[data-testid=nd-state]").TextContent.Trim());
-        Assert.NotNull(cut.Find("[data-testid=nd-state] svg"));
-        Assert.Equal("77%", cut.Find(".ring-text").TextContent);
-        Assert.Equal("1 running · 1 off", cut.Find("[data-testid=nd-count]").TextContent);
-        Assert.Equal("background:var(--ss-cat-1)", cut.Find(".bead--on").GetAttribute("style"));
-        Assert.Null(cut.Find(".bead--off").GetAttribute("style"));
-        Assert.Contains("Model-B · not running", cut.Find(".bead--off").GetAttribute("title"), StringComparison.Ordinal);
-
-        button.Click();
-        Assert.Equal(1, clicks);
-    }
+    // RingGauge, LoadPips and NodeCard drew Monitoring's node cards; Monitoring merged into the Overview, which draws
+    // the same readings as numbers with bars (phase 1 coverage rows 133 and 136, DashboardGroupingTests.Deck.cs), and
+    // phase 8 removed the three unused parts with their tests.
 
     [Fact]
     public async Task Drawer_Closed_RendersNothingInside_Open_EscAndTheButtonClose()
@@ -447,9 +307,9 @@ public sealed class UiComponentTests
         aside = cut.Find("aside");
         Assert.Null(aside.GetAttribute("aria-hidden"));
         Assert.Equal("t", aside.GetAttribute("aria-labelledby"));
-        Assert.Contains("side-panel--open", aside.GetAttribute("class"), StringComparison.Ordinal);
+        Assert.Contains("c-open", aside.GetAttribute("class"), StringComparison.Ordinal);
         Assert.Equal("readout", cut.Find("p").TextContent);
-        Assert.Equal("Close details", cut.Find("[data-testid=drawer-close]").GetAttribute("aria-label"));
+        Assert.Equal("Close", cut.Find("[data-testid=drawer-close]").GetAttribute("aria-label"));
 
         aside.KeyDown(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "Enter" });
         Assert.Equal(0, closes);

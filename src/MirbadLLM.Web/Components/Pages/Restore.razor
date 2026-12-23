@@ -1,6 +1,5 @@
 @page "/restore"
 @rendermode InteractiveServer
-@attribute [RebuiltPage]
 @implements IAsyncDisposable
 @using System.Globalization
 @using Microsoft.AspNetCore.Components.Forms
@@ -145,7 +144,7 @@
             <ChildContent>
                 @if (ListedFiles.Count == 0)
                 {
-                    <EmptyState Title="No backup files on the controller" Icon="archive" Inline="true" TestId="restore-files-empty">
+                    <EmptyState Title="No backup files on the controller" Icon="archive" TestId="restore-files-empty">
                         <ChildContent>@(_listError ?? "The backup folder holds no file yet. Upload a file from elsewhere with the box above.")</ChildContent>
                         <Actions><ActionButton Small="true" Href="backup" TestId="restore-files-empty-backups">Backups</ActionButton></Actions>
                     </EmptyState>
@@ -321,7 +320,7 @@
                 <ChildContent>
                     @if (preview.Nodes.Count == 0)
                     {
-                        <EmptyState Title="No node settings to compare" Icon="server" Inline="true" TestId="preview-nodes-empty">
+                        <EmptyState Title="No node settings to compare" Icon="server" TestId="preview-nodes-empty">
                             <ChildContent>The file has no nodes section to set against this master's nodes (a single-box backup, or nodes this master cannot match).</ChildContent>
                             <Actions><ActionButton Small="true" Href="nodes" TestId="preview-nodes-open">Nodes</ActionButton></Actions>
                         </EmptyState>
@@ -399,7 +398,7 @@
                 <ChildContent>
                     @if (preview.Models.Count == 0)
                     {
-                        <EmptyState Title="The file holds no model" Icon="layers" Inline="true" TestId="preview-models-empty">
+                        <EmptyState Title="The file holds no model" Icon="layers" TestId="preview-models-empty">
                             <ChildContent>Its other parts can still be restored: tick them on the right.</ChildContent>
                             <Actions><ActionButton Small="true" OnClick="() => GoTo(2)" TestId="preview-models-back">Back to step 2</ActionButton></Actions>
                         </EmptyState>

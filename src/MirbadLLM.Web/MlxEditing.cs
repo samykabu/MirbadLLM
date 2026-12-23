@@ -106,9 +106,9 @@ public static class MlxEditing
 {
     private static readonly CultureInfo Culture = CultureInfo.InvariantCulture;
 
-    /// <summary>The node's MLX runtime (always a native process); null when the node runs no MLX.</summary>
+    /// <summary>The node's MLX runtime (always a native process); null when the node runs no MLX or reports it as not available.</summary>
     public static RuntimeCapability? Runtime(NodeCapabilities? capabilities) =>
-        (capabilities?.Runtimes ?? []).FirstOrDefault(r => r.Kind == RuntimeKind.Mlx && r.Delivery == LaunchDelivery.Process);
+        (capabilities?.Runtimes ?? []).FirstOrDefault(r => r.Kind == RuntimeKind.Mlx && r.Delivery == LaunchDelivery.Process && r.Available);
 
     /// <summary>The MLX runtime of an editor node (<see cref="Runtime(NodeCapabilities?)"/>).</summary>
     public static RuntimeCapability? Runtime(PlacementNode? node) =>

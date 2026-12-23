@@ -57,6 +57,7 @@ It is a list of words, separated by commas or spaces. The preview scripts pass i
 | `unlisted` | The same notes without this build's entry: the running build is in no release. Not with `releases`. |
 | `access` | API keys (`/access/keys`): Open WebUI (Inference, used by the generated traffic, so it has a last use), Grafana (Metrics), Claude Code (MCP Operator), and Old laptop (Inference) and CI script (MCP Read) revoked, all through `/api/keys`. From then on `/v1` needs a key: the script's traffic sends the Open WebUI one. Saved tokens (`/access/tokens`): `huggingface`, `ngc`, `github` and `old-hf`, made-up values saved by the seed (`MirbadLLM:DevSeed:Tokens`); `huggingface` is named by a stopped SGLang model `fake-gated` on `demo-dgx` (its HF_TOKEN), and with `runtimes` also by `fake-sglang`, `fake-basalt` and `fake-tensorfold`; `ngc` by `fake-nim` and `github` by `fake-basalt` and `fake-tensorfold` (with `runtimes`); `old-hf` by none. No key or token value is printed or logged. Not with `empty`. |
 | `updatefail` | Two more nodes of another build (3c9d1e0) that can be updated from here: `demo-bad`, whose agent update fails without the agent restarting (the script answers the helper's part with exit code 1), and `demo-dark`, whose agent goes quiet once the update is in its spool (the script stops it: Offline). The master's automatic agent updates send both after its last start (the script turns the setting on, then off again before it reaches `demo-edge`); until the update package's fix the node pages stay on "Waiting for agent progress" and "Waiting for the agent to reconnect". Needs an image that knows its commit. Adds up to about two minutes. Not with `empty` or `password`. |
+| `imagepin` | A stopped SGLang model `fake-pinned` on `demo-dgx` whose recipe image pin names another image than the one `demo-dgx` now reports for its tag (`DevFakeRuntime:Images`): the model page, the Models list and Overview's "Needs you" say "Image changed", and a start is refused. Its "Refresh the recipe image" is refused in the dialog (not installed from a recipe), so nothing changes. Not with `empty`. |
 
 Model Almanac is never called from the demo. In every state the master's portal origin is a fake portal the
 container serves on its own loopback (`deploy/demo/portal.pl`, `http://127.0.0.1:9900`), which answers the status
@@ -168,6 +169,36 @@ A control counts as alive when the page gives it behaviour: a Blazor click handl
 button inside a form, or one of the hooks of `wwwroot/js/shell.js`. The handler test reads a property Blazor keeps
 on the element (`_blazorEvents_*`). That is an internal detail of the framework: if a framework update renames it,
 every button will read as dead and `blazorClick` in `check.py` is the one place to change.
+
+## How CI runs the checks
+
+The job "UI checks (demo)" (`ui-check` in `.github/workflows/ci.yml`) runs them on pull requests only (not on a push
+to main or a manual run), on the self-hosted Windows runner (label `mirbadllm-win`), never on the DGX runner: no image
+is built there for a pull request, so the checks never compete with a serving model. It stops after 60 minutes, so it
+cannot hold the only Windows runner for long. It runs when the `changes` job says the change is more than Markdown, when
+the repository variable `WINDOWS_CI` is 1, like the Windows tests, and when `UI_CHECK_CI` is 1.
+`UI_CHECK_CI` stays unset until the Windows runner has a Docker engine that runs Linux containers for the runner's
+account: in December 2026 it has Docker's command line only (`//./pipe/docker_engine` does not exist), so the job could
+not start its demo and would fail every pull request. Its steps:
+
+1. Python 3.13.17 from its nuget.org package (version and SHA-256 pinned, unpacked into the job's temp folder; the
+   runner's execution policy stops `actions/setup-python`'s PowerShell script), then `playwright==1.62.0` and its
+   Chromium (kept in the runner user's Playwright cache, so it downloads once). Nothing is installed on the machine by
+   hand.
+2. A check that Docker on the runner runs Linux containers; the job fails here, with that sentence, when it does not.
+3. The demo image built from the checkout with its commit, as `preview.sh` does for `operate`, `releases` and
+   `updatefail`, tagged for the run (`mirbadllm-demo:ci-<run id>-<attempt>`).
+4. `ci-demo.py` starts it on `127.0.0.1:18090` as `mirbadllm-ci-ui-<run id>-<attempt>` with
+   `DEMO_STATES=attention,jobs,library,runtimes,operate,backups,restoring,releases,access,updatefail,imagepin` (every
+   state that goes with the others; `restored` and `unlisted` replace `restoring` and `releases`) and waits until it
+   is healthy (about 5 minutes).
+5. `check.py --no-others`, `contrast.py --no-others`, `keys.py` and `shellwidth.py --routes all --widths 400,1366,1920
+   --no-stress` against it, with the routes of `routes.json`. Each runs even when an earlier one failed, and any failure
+   fails the job.
+6. Whatever happened, the last step prints the container's last lines and removes the container and the image.
+
+To see what CI saw, run the same states with `preview.sh` and the same commands on your port. A route added to
+`routes.json` is checked by CI from the next pull request on.
 
 ## The shell's keys
 

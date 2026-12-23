@@ -1,6 +1,5 @@
 @page "/benchmarks"
 @rendermode InteractiveServer
-@attribute [RebuiltPage]
 @implements IDisposable
 @using System.Globalization
 @using MirbadLLM.Orchestration.Benchmarking
@@ -649,14 +648,14 @@
             <ChildContent>
                 @if (Scoped.Count == 0)
                 {
-                    <EmptyState Title="@($"No saved runs of {ModelFilter}")" Icon="gauge" Inline="true" TestId="library-model-empty">
+                    <EmptyState Title="@($"No saved runs of {ModelFilter}")" Icon="gauge" TestId="library-model-empty">
                         <ChildContent>@(_registered.Contains(ModelFilter!) ? "Benchmark or tune this model, or run a suite on it, to start its results." : "No model of that name is registered, and no saved run carries it.")</ChildContent>
                         <Actions>@NextSteps(ModelFilter)</Actions>
                     </EmptyState>
                 }
                 else if (shown.Count == 0)
                 {
-                    <EmptyState Title="No run matches these filters" Icon="search" NoMatch="true" Inline="true" TestId="library-no-match">
+                    <EmptyState Title="No run matches these filters" Icon="search" NoMatch="true" TestId="library-no-match">
                         <ChildContent>Nothing matches @FilterWords(). The filters hide @Count(Scoped.Count, "run")@(ModelFilter is { Length: > 0 } ? $" of {ModelFilter}" : "").</ChildContent>
                         <Actions>
                             @if (_query.Length > 0) { <ActionButton Small="true" OnClick="@(() => _query = "")" TestId="library-clear-find">Clear the find box</ActionButton> }

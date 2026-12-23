@@ -19,10 +19,12 @@ States:
 |---|---|---|---|---|
 | `_src/cov/50-operate.tsv` | 112 | 112 | 0 | 0 |
 | `_src/findings/50-operate.tsv` | 17 | 17 | 0 | 0 |
-| `_src/findings/00-cross.tsv` (XC-01, 03, 05, 06, 07, 09, 10, 11, 12) | 9 | 0 | 9 | 0 |
+| `_src/findings/00-cross.tsv` (XC-01, 03, 05, 06, 07, 09, 10, 11, 12) | 9 | 6 | 3 | 0 |
 | `changes.md` section 6 | 32 | 32 | 0 | 0 |
 | `missed.md` section 6 | 29 | 29 | 0 | 0 |
-| All | 199 | 190 | 9 | 0 |
+| All | 199 | 196 | 3 | 0 |
+
+Phase 8 changed rows of this file: cov-a the cross rows, cov-b no row (it had none partly) (`phase8/cov-a.md` section 4, `phase8/cov-b.md` section 4). Phase 8 (tidy) recounted both tables from the rows below, the "All" lines included; XC-05 counts as a browser check now (cov-a's text probe of the 88 routes).
 
 How the rows were checked (the strongest check a row has, in this order: seen, browser check, test only, code only):
 
@@ -30,10 +32,10 @@ How the rows were checked (the strongest check a row has, in this order: seen, b
 |---|---|---|---|---|---|
 | `_src/cov/50-operate.tsv` | 112 | 80 | 5 | 27 | 0 |
 | `_src/findings/50-operate.tsv` | 17 | 14 | 0 | 3 | 0 |
-| `_src/findings/00-cross.tsv` (XC-01, 03, 05, 06, 07, 09, 10, 11, 12) | 9 | 6 | 2 | 1 | 0 |
+| `_src/findings/00-cross.tsv` (XC-01, 03, 05, 06, 07, 09, 10, 11, 12) | 9 | 6 | 3 | 0 | 0 |
 | `changes.md` section 6 | 32 | 27 | 0 | 5 | 0 |
 | `missed.md` section 6 | 29 | 13 | 0 | 16 | 0 |
-| All | 199 | 140 | 7 | 52 | 0 |
+| All | 199 | 140 | 8 | 51 | 0 |
 
 - No row is left without a check, and none rests on reading the code alone. Parts of rows rest on the code: the job
   chip of rows 14 and 57 (no demo state runs a job on these nodes), the "N merged changes" link of row 66 (a local build
@@ -42,8 +44,8 @@ How the rows were checked (the strongest check a row has, in this order: seen, b
 - Rows that rest on tests only: `_src/cov/50-operate.tsv`: 6, 7, 8, 9, 10, 32, 33, 40, 41, 44, 46, 54, 61, 82, 87, 92, 93, 94, 99, 100, 101, 102, 103, 104, 105, 109, 111; `_src/findings/50-operate.tsv`: FL-16, D-11, D-18; `_src/findings/00-cross.tsv` (XC-01, 03, 05, 06, 07, 09, 10, 11, 12): XC-05; `changes.md` section 6: 6.7, 6.20, 6.22, 6.23, 6.27; `missed.md` section 6: missed 2, missed 3, missed 4, missed 6, missed 7, missed 11, missed 12, missed 14, missed 15, missed 16, missed 19, missed 20, missed 21, missed 22, missed 25, missed 27. Most are states the demo cannot produce: a failed read, an empty or
   unmonitored fleet, a Windows or macOS node, an agent that enrolls from the page, an expired token, a certificate
   close to expiry, a running agent update, a paused download.
-- The nine cross findings are `partly` by the rule of phases 4 and 5: a cross finding met on this phase's screens
-  only. Each is met on the Operate screens; the finding also names screens of other phases.
+- The nine cross findings were `partly` by the rule of phases 4 and 5: a cross finding met on this phase's screens
+  only. Phase 8 checked them on every screen: six are met, three stay partly (XC-07, XC-10, XC-12; see their rows).
 - "Seen" is a package's or this package's own look in the browser at 1366 dark (`DEMO_STATES=attention,operate` unless
   a cell says otherwise). "Browser check": `check.py` drew, pressed or opened it without anyone looking at it.
 - Test names: NPT `NodesPageTests`, NPF `NodesPageFullTests` (and its partial files), NWT `NodesWindowsTests`, NST
@@ -219,15 +221,15 @@ How the rows were checked (the strongest check a row has, in this order: seen, b
 
 | Id | State | Where | How checked |
 |---|---|---|---|
-| XC-01 | partly | Met on these screens: Operate › Nodes, Add node, Services in the second bar | `NavMapTests`; `ShellMarkupTests.Services_IsRebuilt_…`; seen. [seen] |
-| XC-03 | partly | Met on these screens: every node, agent, token, service and cleanup action asks first; nothing acts on load | ACT, NPF, SPT `OpeningAndCancellingEveryDialog_ChangesNothing`; check.py opened every dialog of the Operate routes and closed it with Esc (finish sweep), node flags and service states unchanged (packages). [seen] |
-| XC-05 | partly | Met on these screens: causes in words, exceptions in the log; finish removed the master's code word from the Nodes list ("placed_gpu_missing:") | NPT `List_AFailedRead_…`, `Why_…`; NPF `Detail_AFailedReading_…`, `Detail_AgentStatusUnreadable_…`; SPT `AFaultOfTheMaster_IsSaidInPlainWords_…`. Errors the master's services recorded are shown as recorded (node decision 11). [test only] |
-| XC-06 | partly | Met on these screens: every off control says why beside it | check.py (dead) on every Operate route (finish sweep); SPT `BulkStart_…`, `LoginOff_…`; ACT `C_Revoke_…`, `C_Inline_…`. [browser check] |
-| XC-07 | partly | Met on these screens: reasons, memory in words, outdated agents, certificate expiry beside its actions on arrival; "Update by hand" is folded only when the agent can update itself (the design's state) | seen. [seen] |
-| XC-09 | partly | Met on these screens: the phase 0 parts, one date format (history adds seconds) | read in the code; seen. [seen] |
-| XC-10 | partly | Met on these screens: Nodes' figures and model words from `FleetStatus` / `ModelCounts` | NPT `List_TheNodesThatNeedYouComeFirst_…`; seen. [seen] |
-| XC-11 | partly | Met on these screens: no table scrolls sideways at 1366 and 1920; phone columns `c-p2` | check.py (wide) on every Operate route (finish sweep). [browser check] |
-| XC-12 | partly | Met on these screens (the design rates it partly too): every state an icon and a word, bars with their figures in text | SPT `Renders_KindsStatesMemoryAndUptime`; seen. [seen] |
+| XC-01 | met | Met on these screens: Operate › Nodes, Add node, Services in the second bar | `NavMapTests`; `ShellMarkupTests.Services_IsRebuilt_…`; seen. [seen] Phase 8 (cov-a): every screen: `NavMapTests` and `ShellPartsTests.EveryRoutablePage_IsCoveredByTheTemplatesAbove` (every routable page has a place), `shellwidth.py` on all routes in the full demo state; each phase met it on its own screens. |
+| XC-03 | met | Met on these screens: every node, agent, token, service and cleanup action asks first; nothing acts on load | ACT, NPF, SPT `OpeningAndCancellingEveryDialog_ChangesNothing`; check.py opened every dialog of the Operate routes and closed it with Esc (finish sweep), node flags and service states unchanged (packages). [seen] Phase 8 (cov-a): every screen: each phase met it on its screens; `check.py --no-others` opened every dialog of the 88 routes in the full demo state and closed it with Esc, and afterwards the models and nodes were in the states the state set starts with. |
+| XC-05 | met | Met on these screens: causes in words, exceptions in the log; finish removed the master's code word from the Nodes list ("placed_gpu_missing:") | NPT `List_AFailedRead_…`, `Why_…`; NPF `Detail_AFailedReading_…`, `Detail_AgentStatusUnreadable_…`; SPT `AFaultOfTheMaster_IsSaidInPlainWords_…`. Errors the master's services recorded are shown as recorded (node decision 11). [test only] Phase 8 (cov-a): every screen: the two catch-alls left on phase 1 and 2 screens print plain words now (the takeover banner, `FailureText.Of`; the move dialog's Start, `ModelLifecycleWords.Refusal`, which also names an unreachable agent now: before, "The HTTP/2 server reset the stream…" reached the user); tests `TakeoverBannerTests.ATakeoverThatFailsOnTheMasterSaysTheCauseInPlainWordsWithoutTheExceptionsText`, `PlacementEditorTests.MoveDialog_StartWhenTheTargetNoLongerAnswers_SaysSoInPlainWords`, `ModelControlsTests`. Every other exception message a page prints is a product exception's sentence (read in the code, listed in `phase8/cov-a.md`); a text probe of the 88 routes in the full demo state found no exception text. [browser check] |
+| XC-06 | met | Met on these screens: every off control says why beside it | check.py (dead) on every Operate route (finish sweep); SPT `BulkStart_…`, `LoginOff_…`; ACT `C_Revoke_…`, `C_Inline_…`. [browser check] Phase 8 (cov-a): every screen: `check.py --no-others` (no disabled control without a visible reason) 0 problems on the 88 routes in the full demo state. |
+| XC-07 | partly | Met on these screens: reasons, memory in words, outdated agents, certificate expiry beside its actions on arrival; "Update by hand" is folded only when the agent can update itself (the design's state) | seen. [seen] Phase 8 (cov-a): every screen: a probe of the 88 routes in the full demo state found two folded parts only: Tune's "Full output" and a node's "Update by hand" when its agent can update itself (phase 6, the design's state). Partly, by decision 5 of phase 3 (`phase3/tune.md`). |
+| XC-09 | met | Met on these screens: the phase 0 parts, one date format (history adds seconds) | read in the code; seen. [seen] Phase 8 (cov-a): every screen: one set of parts (`UiKit` and every old branch gone, Bootstrap removed: `phase8/parts.md`, `phase8/css.md`); one date form: a text probe of the 88 routes in the full demo state found one other form, an offline node's "last contact 2026-12-23 14:27:35Z", which the pages now say as "23 Dec 14:27" (phase 8 review: `NodeDetail.ReasonText` shortens the stamp; the master's reason keeps main's text for the API and MCP; `NodeDetailC.ReasonText_SaysTheMastersTimeStampInTheConsolesDateForm`, `FleetStatusTests`), beside two kept on purpose (a log line's own time, phase 2 decision 7; node history adds seconds, phase 6). |
+| XC-10 | partly | Met on these screens: Nodes' figures and model words from `FleetStatus` / `ModelCounts` | NPT `List_TheNodesThatNeedYouComeFirst_…`; seen. [seen] Phase 8 (cov-a): the top bar, Overview, Models, Evaluate and the node scope count through `FleetStatus` / `ModelCounts` (tests of phases 1, 2, 3 and 6). Still partly: the Nodes list counts a node's Ready and Failed models from the agent's own runtime list (`Nodes.razor:829` and `:929`), not `FleetStatus.CountModelsOn`: the same words from another source, so the two can differ while a report is late. A phase 6 screen, left to cov-b or the lead. Phase 8 (tidy): the Nodes list now counts each row's Ready and Failed models with `FleetStatus.CountModelsOn`, the source of the badges beside them and of the KPI (the agent's list only until the model states are read); test `NodesPageTests.ARowsModelCounts_AreThePlacedModelsInTheMastersStates_NotTheAgentsOwnList`, seen on `/nodes` in the full demo state. Still partly: Node detail's Models card counts and badges its models from the agent's own list (that page reads no model states; `phase8/tidy.md` section 5). |
+| XC-11 | met | Met on these screens: no table scrolls sideways at 1366 and 1920; phone columns `c-p2` | check.py (wide) on every Operate route (finish sweep). [browser check] Phase 8 (cov-a): every screen: `check.py --no-others` (nothing scrolls sideways inside a card at 1366 and 1920) 0 problems on the 88 routes in the full demo state. |
+| XC-12 | partly | Met on these screens (the design rates it partly too): every state an icon and a word, bars with their figures in text | SPT `Renders_KindsStatesMemoryAndUptime`; seen. [seen] Phase 8 (cov-a): `contrast.py --no-others` 0 text nodes under the floor on the 88 routes in both themes, full demo state (each route's default state); a state is an icon and a word on every screen (each phase). Still partly, as the design rated it: no screen reader was run, and the states behind tabs, switches and dialogs were not measured for contrast. |
 
 ## `changes.md` section 6
 

@@ -194,6 +194,55 @@ public sealed class ModelEditorLlamaCppTests
     }
 
     [Fact]
+    public async Task Settings_OnANodeWithNoVerifiedLlamaCpp_ListsItsVersionsAsNotVerified_AndKeepsTheModelsRuntimeAndDelivery()
+    {
+        // The agent reports llama.cpp as not available when no version is verified (LlamaCppRuntimeContributor). Add model
+        // leaves it out (phase 8 item 9); Settings keeps the model's runtime, said as not available, and lists the
+        // versions as main's editor did, each said as not verified.
+        string root = Path.Combine(Path.GetTempPath(), "ss-unverified-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            var unverified = WindowsPc() with
+            {
+                Runtimes =
+                [
+                    LlamaRuntime with
+                    {
+                        Available = false,
+                        Versions = [new RuntimeVersion("b11476", "13.4", Verified: false, Default: true), new RuntimeVersion("b11300", "13.4", Verified: false)],
+                    },
+                ],
+            };
+            var model = OnPc(LlamaCppFixtures.Embedder()) with { Id = "emb", LlamaCpp = LlamaCppFixtures.Embedder().LlamaCpp! with { ExecutableVersion = null } };
+            using var ctx = new BunitContext();
+            OneNode(ctx, root, unverified);
+            var registry = (FakeModelRegistry)ctx.Services.GetRequiredService<IModelRegistry>();
+            await registry.UpsertAsync(model, Ct);
+
+            var add = ctx.Render<ModelEditor>(p => Quiet(p));
+            add.WaitForElement("[data-testid=model-form]", Wait);
+            Assert.Empty(add.FindAll("[data-testid=placement-runtime-llamacpp]"));
+
+            var cut = ctx.Render<ModelEditor>(p => Quiet(p.Add(x => x.Id, "emb")));
+            cut.WaitForElement("[data-testid=llamacpp-section]", Wait);
+            Assert.Equal("not available on pc-office", cut.Find("[data-testid=placement-runtime-unavailable]").TextContent.Trim());
+            string versions = cut.Find("[data-testid=field-llama-version]").TextContent;
+            Assert.Contains("b11476 · CUDA 13.4 · node default · not verified", versions, StringComparison.Ordinal);
+            Assert.Contains("b11300 · CUDA 13.4 · not verified", versions, StringComparison.Ordinal);
+            Assert.Contains("Node default (none verified)", versions, StringComparison.Ordinal);
+
+            Submit(cut);
+            cut.WaitForElement("[data-testid=save-saved]", Wait);
+            Assert.Equal(LaunchDelivery.Process, (await registry.GetAsync("emb", Ct))!.LlamaCpp!.Delivery);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
     public void RuntimeOption_StaysHiddenOnAFleetOfOneNodeWithoutLlamaCpp()
     {
         // The DGX's own page is exactly as before: no runtime option where there is no second runtime.

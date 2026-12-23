@@ -509,14 +509,17 @@ public partial class NodeDetail
 
     /// <summary>
     /// A reason as the page says it: without the health code the master puts in front of some ("placed_gpu_missing: …",
-    /// KIT rule 11), and with a model's id unquoted.
+    /// KIT rule 11), and with a model's id unquoted. A time the master writes as "2026-12-23 14:27:35Z" (its reasons keep
+    /// main's text for the API and MCP) reads in the console's date form, "23 Dec 14:27" (XC-09).
     /// </summary>
     public static string ReasonText(string reason)
     {
         ArgumentNullException.ThrowIfNull(reason);
         string text = CodePrefix().Replace(reason, "").Trim();
         // Only a reason that lost its code starts in lower case mid-sentence; "hostd unavailable." keeps its program name.
-        return text.Length > 0 && text.Length < reason.Trim().Length && char.IsLower(text[0]) ? char.ToUpperInvariant(text[0]) + text[1..] : text;
+        text = text.Length > 0 && text.Length < reason.Trim().Length && char.IsLower(text[0]) ? char.ToUpperInvariant(text[0]) + text[1..] : text;
+        return UtcStamp().Replace(text, m =>
+            UiFormat.ShortDate(DateTimeOffset.ParseExact(m.Value, "yyyy-MM-dd HH:mm:ss'Z'", CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal)));
     }
 
     /// <summary>
@@ -549,6 +552,9 @@ public partial class NodeDetail
 
     [GeneratedRegex(@"^([a-z]+_[a-z0-9_]+):\s+", RegexOptions.CultureInvariant)]
     private static partial Regex CodePrefix();
+
+    [GeneratedRegex(@"\b\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}Z", RegexOptions.CultureInvariant)]
+    private static partial Regex UtcStamp();
 
     [GeneratedRegex(@"model '([^']+)' is placed on GPU", RegexOptions.CultureInvariant)]
     private static partial Regex PlacedGpuModel();

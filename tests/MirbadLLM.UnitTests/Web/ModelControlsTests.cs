@@ -102,6 +102,7 @@ public sealed class ModelControlsTests
         Assert.Equal(noAnswer, ModelLifecycleWords.Refusal(new HttpRequestException("Connection refused (10.0.0.7:7443)"), "qwen", "start"));
         Assert.Equal(noAnswer, ModelLifecycleWords.Refusal(new TimeoutException("The operation has timed out."), "qwen", "start"));
         Assert.Equal(noAnswer, ModelLifecycleWords.Refusal(new IOException("Unable to read data from the transport connection"), "qwen", "start"));
+        Assert.Equal(noAnswer, ModelLifecycleWords.Refusal(new MirbadLLM.Agent.Contracts.AgentUnreachableException("pc", "The agent of node pc is unreachable: The HTTP/2 server reset the stream.", null), "qwen", "start"));
         Assert.Equal("Couldn't stop qwen: the request failed before its node answered. Try again.",
             ModelLifecycleWords.Refusal(new NotSupportedException("Specified method is not supported."), "qwen", "stop"));
         Assert.Equal("Couldn't restart qwen: it no longer exists. Go back to Models.",

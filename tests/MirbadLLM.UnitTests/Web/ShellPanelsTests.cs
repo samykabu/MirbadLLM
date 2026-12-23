@@ -214,7 +214,7 @@ public sealed class ShellPanelsTests
         var node = cut.Find("[data-testid=activity-item-node-node-b]");
         Assert.Contains("c-warn", node.ClassList);
         Assert.Equal("node-b is Degraded", node.QuerySelector(".c-what")!.TextContent);
-        Assert.Equal("agent outdated (0.9.2, master 0.9.4)", node.QuerySelector(".c-why")!.TextContent);
+        Assert.Equal("agent outdated (0.9.2, master 0.9.4).", node.QuerySelector(".c-why")!.TextContent);
         Assert.Equal([("Open node", "nodes/node-b")], node.QuerySelectorAll(".c-btns a").Select(a => (a.TextContent, a.GetAttribute("href")!)).ToArray());
 
         // A node waiting for approval.

@@ -76,7 +76,7 @@ public sealed class FleetStatusTests
         // What a later screen prints next to each item: the cause and the node concerned.
         Assert.Equal("CUDA out of memory on GPU 1", status.Attention[0].Detail);
         Assert.Equal("node-b", status.Attention[0].NodeId);
-        Assert.Equal("agent outdated (0.9.2, master 0.9.4); GPU 1 used outside MirbadLLM", status.Attention[1].Detail);
+        Assert.Equal("agent outdated (0.9.2, master 0.9.4). GPU 1 used outside MirbadLLM.", status.Attention[1].Detail);
         Assert.Equal("planner-3b did not return to Ready within 300 s", status.Attention[3].Detail);
         Assert.Equal("node-a", status.Attention[3].NodeId);
 
@@ -228,6 +228,30 @@ public sealed class FleetStatusTests
         Assert.Equal(6, status.AttentionCount);
         Assert.DoesNotContain(status.Nodes, n => n.Id is "gone" or "new");
         Assert.Equal(["new"], status.PendingNodes.Select(n => n.Id).ToArray());
+    }
+
+    [Fact]
+    public void ANodesReasons_ReadAsSentences_WithoutADoubleStop_OrTheMastersCodeWord()
+    {
+        Nodes.NodeRow[] nodes =
+        [
+            Node("off", NodeState.Offline, reasons: ["No contact for more than 30 s (last contact 2026-12-23 15:09:41Z).", "Last error: connection refused"]),
+            Node("deg", NodeState.Degraded, reasons:
+            [
+                "The models volume has 3.3 % free (below 5 %).",
+                "placed_gpu_missing: model 'qwen' is placed on GPU(s) GPU-zz, which the node no longer reports; its start is refused until its GPUs are selected again.",
+            ]),
+        ];
+
+        var status = FleetStatus.Build(Snapshot([], []), nodes, [], history: null);
+
+        var details = status.AttentionOf(AttentionKind.Node).Select(a => a.Detail!).ToArray();
+        // The master writes main's "u" stamp (the API and MCP read it); the page says it in the console's date form (XC-09).
+        string contact = MirbadLLM.Web.UiFormat.ShortDate(new DateTimeOffset(2026, 12, 23, 15, 9, 41, TimeSpan.Zero));
+        Assert.Equal($"No contact for more than 30 s (last contact {contact}). Last error: connection refused.", details[0]);
+        Assert.Equal("The models volume has 3.3 % free (below 5 %). Model 'qwen' is placed on GPU(s) GPU-zz, which the node no longer reports; " +
+            "its start is refused until its GPUs are selected again.", details[1]);
+        Assert.All(details, d => Assert.DoesNotContain(".;", d, StringComparison.Ordinal));
     }
 
     [Fact]

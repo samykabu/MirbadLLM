@@ -77,6 +77,10 @@
 #              agent restarting, and demo-dark's agent goes quiet once its update arrives (the script stops it). The
 #              master's automatic agent updates send them, after its last start (about two minutes); the script turns the
 #              setting on and off again. Needs a master that knows its commit. Not with empty or password.
+#   imagepin   a stopped SGLang model fake-pinned on demo-dgx whose recipe image pin names another image than the one
+#              demo-dgx now reports for its tag (DevFakeRuntime:Images), so it says "Image changed" and a start is
+#              refused. Its "Refresh the recipe image" is refused in words: it was not installed from a recipe. Not with
+#              empty.
 #
 # Model Almanac is never called. In every state the master's portal origin is the fake portal this script starts on the
 # container's loopback (deploy/demo/portal.pl, http://127.0.0.1:9900), which answers the publisher's calls from files.
@@ -102,12 +106,12 @@ has() { [[ "$STATES" == *" $1 "* ]]; }
 for state in $STATES; do
   case "$state" in
     attention | takeover | empty | password | recovery | jobs | running | library | unpaired | noportal | runtimes | operate | \
-      backups | restoring | restored | releases | unlisted | access | updatefail) ;;
-    *) echo "DEMO_STATES: '$state' is not a state. The states are attention, takeover, empty, password, recovery, jobs, running, library, unpaired, noportal, runtimes, operate, backups, restoring, restored, releases, unlisted, access and updatefail." >&2; exit 1 ;;
+      backups | restoring | restored | releases | unlisted | access | updatefail | imagepin) ;;
+    *) echo "DEMO_STATES: '$state' is not a state. The states are attention, takeover, empty, password, recovery, jobs, running, library, unpaired, noportal, runtimes, operate, backups, restoring, restored, releases, unlisted, access, updatefail and imagepin." >&2; exit 1 ;;
   esac
 done
 if has empty; then
-  for other in attention jobs running library runtimes operate restoring restored access updatefail; do
+  for other in attention jobs running library runtimes operate restoring restored access updatefail imagepin; do
     if has "$other"; then echo "DEMO_STATES: 'empty' and '$other' do not go together." >&2; exit 1; fi
   done
   MODELS=""
@@ -329,6 +333,12 @@ if has runtimes; then
     MIRBADLLM_AGENT_DevFakeRuntime__ProcessRuntimes__llamacpp__1=b7050)
 fi
 
+# imagepin: demo-dgx's fake Docker Engine lists the tag of fake-pinned on another image than the model pinned.
+if has imagepin; then
+  dgx_settings+=(MIRBADLLM_AGENT_DevFakeRuntime__Images__0__Ref=lmsysorg/sglang:v0.5.4
+    MIRBADLLM_AGENT_DevFakeRuntime__Images__0__Id=sha256:9f8e7d6c5b4a39281706f5e4d3c2b1a09f8e7d6c5b4a39281706f5e4d3c2b1a0)
+fi
+
 # restoring and restored: downloads on demo-pc are fake (DevFakeRuntime:DownloadTime): nothing is fetched, and fake-big's
 # checkpoint takes three hours (restoring) or 20 seconds (restored).
 if has restoring; then pc_settings+=(MIRBADLLM_AGENT_DevFakeRuntime__DownloadTime=03:00:00); fi
@@ -397,6 +407,14 @@ if has runtimes; then
     wait_until 120 "the node of $pooled to accept it" http POST /api/models "$(cat "$HERE/pooling/$pooled.json")"
     echo "    $pooled"
   done
+fi
+
+if has imagepin; then
+  step "Adding a model whose image changed (DEMO_STATES=imagepin)"
+  # The definition goes through POST /api/models, which drops the pin of a model new on its node, then the same body
+  # through PUT /api/models/<id> (the API's update; the model stays on demo-dgx), which keeps it. Nothing starts it.
+  wait_until 120 "demo-dgx to accept fake-pinned" http POST /api/models "$(cat "$HERE/imagepin/fake-pinned.json")"
+  http PUT /api/models/fake-pinned "$(cat "$HERE/imagepin/fake-pinned.json")" >/dev/null || fail "fake-pinned could not be pinned"
 fi
 
 if has jobs || has library; then

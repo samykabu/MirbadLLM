@@ -18,11 +18,13 @@ States:
 |---|---|---|---|---|
 | `_src/cov/60-ops-access.tsv` | 120 | 120 | 0 | 0 |
 | `_src/findings/60-ops-access.tsv` | 24 | 24 | 0 | 0 |
-| `_src/findings/00-cross.tsv` (XC-01, 03, 04, 05, 06, 08, 09) | 7 | 0 | 7 | 0 |
+| `_src/findings/00-cross.tsv` (XC-01, 03, 04, 05, 06, 08, 09) | 7 | 7 | 0 | 0 |
 | `changes.md` section 7 | 48 | 48 | 0 | 0 |
 | `missed.md` section 7 (items and "Not verified") | 30 | 30 | 0 | 0 |
 | Owner's answers 1 to 3 | 3 | 3 | 0 | 0 |
-| All | 232 | 225 | 7 | 0 |
+| All | 232 | 232 | 0 | 0 |
+
+Phase 8 changed rows of this file: cov-a the cross rows, cov-b no row (it had none partly; AC-04 and 7.37 seen again) (`phase8/cov-a.md` section 4, `phase8/cov-b.md` section 4). Phase 8 (tidy) recounted both tables from the rows below, the "All" lines included.
 
 How the rows were checked (the strongest check a row has, in this order: seen, browser check, test only, code only):
 
@@ -36,8 +38,8 @@ How the rows were checked (the strongest check a row has, in this order: seen, b
 | Owner's answers 1 to 3 | 3 | 2 | 0 | 1 | 0 |
 | All | 232 | 176 | 2 | 52 | 2 |
 
-- No row is not met. The partly rows: the seven cross findings, `partly` by the rule of phases 4 to 6: a cross finding met
-  on this phase's screens only (each also names screens of other phases). AC-04 and changes.md 7.37 became met with the
+- No row is not met, and none is partly since phase 8: the seven cross findings were `partly` by the rule of phases 4
+  to 6 (a cross finding met on this phase's screens only) until phase 8 checked them on every screen. AC-04 and changes.md 7.37 became met with the
   owner's decision D4 (fix round): a download, move or restore started with a saved token records the token's name, never
   its value, and Tokens lists the running ones.
 - Two rows rest on reading the code alone, both "Not verified" lines of `missed.md` about what the product does not have or
@@ -244,13 +246,13 @@ How the rows were checked (the strongest check a row has, in this order: seen, b
 
 | # | Row | State | How checked | Package |
 |---|---|---|---|---|
-| 1 | XC-01 Every screen has one place (access, mcp; keys, tokens) | partly | Met on the four Access pages and Backups, Restore, Releases: their place in the sub-menu, own titles, the trail. Seen. SM. [seen] | connect, keys |
-| 3 | XC-03 Ask first (restore; also backup, keys, tokens) | partly | Delete a file, Disconnect, Save destination, Restore, Cancel restore, Install; Revoke and Delete a key; Delete a token: each asks first. Seen (dialogs), `check.py` opened each and closed it with Esc. BP, RP, RM, A, T tests. [seen] | backup, keys |
-| 4 | XC-04 Every action reports its outcome (backup, keys, access, mcp) | partly | Failed Back up now explained; toasts, result lines, refusals in the dialog; a refused copy said. Seen. [seen] | backup, keys, connect |
-| 5 | XC-05 Failure text in one pattern (answer 2) | partly | Met for the services of answer 2 and the pages of this phase (see the answers). Seen. [seen] | errors |
-| 6 | XC-06 A disabled control has its reason (backup, restore) | partly | `check.py` fails a disabled control without its reason: 0 problems in every run (`finish.md` section 4). [browser check] | backup |
-| 8 | XC-08 Figures once, lists paged, height measured (releases, mcp) | partly | Seen; heights in `finish.md` section 3. RL `TheListIsPaged_…`, M `TheToolsTable_…`. [seen] | update, connect |
-| 9 | XC-09 One set of components (keys, tokens) | partly | `c-dlg` dialogs, one field pattern, StateBadge, EmptyState, `c-tbl`, one date format. Seen; `check.py`. [seen] | keys |
+| 1 | XC-01 Every screen has one place (access, mcp; keys, tokens) | met | Met on the four Access pages and Backups, Restore, Releases: their place in the sub-menu, own titles, the trail. Seen. SM. [seen] | connect, keys Phase 8 (cov-a): every screen: `NavMapTests` and `ShellPartsTests.EveryRoutablePage_IsCoveredByTheTemplatesAbove` (every routable page has a place), `shellwidth.py` on all routes in the full demo state; each phase met it on its own screens. |
+| 3 | XC-03 Ask first (restore; also backup, keys, tokens) | met | Delete a file, Disconnect, Save destination, Restore, Cancel restore, Install; Revoke and Delete a key; Delete a token: each asks first. Seen (dialogs), `check.py` opened each and closed it with Esc. BP, RP, RM, A, T tests. [seen] | backup, keys Phase 8 (cov-a): every screen: each phase met it on its screens; `check.py --no-others` opened every dialog of the 88 routes in the full demo state and closed it with Esc, and afterwards the models and nodes were in the states the state set starts with. |
+| 4 | XC-04 Every action reports its outcome (backup, keys, access, mcp) | met | Failed Back up now explained; toasts, result lines, refusals in the dialog; a refused copy said. Seen. [seen] | backup, keys, connect Phase 8 (cov-a): every screen: each phase met it on its own screens (phases 1 to 7), and every screen now belongs to one of them. |
+| 5 | XC-05 Failure text in one pattern (answer 2) | met | Met for the services of answer 2 and the pages of this phase (see the answers). Seen. [seen] | errors Phase 8 (cov-a): every screen: the two catch-alls left on phase 1 and 2 screens print plain words now (the takeover banner, `FailureText.Of`; the move dialog's Start, `ModelLifecycleWords.Refusal`, which also names an unreachable agent now: before, "The HTTP/2 server reset the stream…" reached the user); tests `TakeoverBannerTests.ATakeoverThatFailsOnTheMasterSaysTheCauseInPlainWordsWithoutTheExceptionsText`, `PlacementEditorTests.MoveDialog_StartWhenTheTargetNoLongerAnswers_SaysSoInPlainWords`, `ModelControlsTests`. Every other exception message a page prints is a product exception's sentence (read in the code, listed in `phase8/cov-a.md`); a text probe of the 88 routes in the full demo state found no exception text. |
+| 6 | XC-06 A disabled control has its reason (backup, restore) | met | `check.py` fails a disabled control without its reason: 0 problems in every run (`finish.md` section 4). [browser check] | backup Phase 8 (cov-a): every screen: `check.py --no-others` (no disabled control without a visible reason) 0 problems on the 88 routes in the full demo state. |
+| 8 | XC-08 Figures once, lists paged, height measured (releases, mcp) | met | Seen; heights in `finish.md` section 3. RL `TheListIsPaged_…`, M `TheToolsTable_…`. [seen] | update, connect Phase 8 (cov-a): every screen: each figure once in each phase's tests and notes (Settings looked at again in the full state: no figure twice); long lists paged with a stated size (Models, All jobs, Releases, MCP tools: tests of their phases); `check.py` printed the height of all 88 routes at 1366 and 1920 in the full demo state. |
+| 9 | XC-09 One set of components (keys, tokens) | met | `c-dlg` dialogs, one field pattern, StateBadge, EmptyState, `c-tbl`, one date format. Seen; `check.py`. [seen] | keys Phase 8 (cov-a): every screen: one set of parts (`UiKit` and every old branch gone, Bootstrap removed: `phase8/parts.md`, `phase8/css.md`); one date form: a text probe of the 88 routes in the full demo state found one other form, an offline node's "last contact 2026-12-23 14:27:35Z", which the pages now say as "23 Dec 14:27" (phase 8 review: `NodeDetail.ReasonText` shortens the stamp; the master's reason keeps main's text for the API and MCP; `NodeDetailC.ReasonText_SaysTheMastersTimeStampInTheConsolesDateForm`, `FleetStatusTests`), beside two kept on purpose (a log line's own time, phase 2 decision 7; node history adds seconds, phase 6). |
 
 ## `changes.md` section 7
 

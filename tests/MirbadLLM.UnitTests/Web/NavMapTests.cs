@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Components;
 using MirbadLLM.Web.Components.Layout;
+using MirbadLLM.Web.Components.Pages;
 using MirbadLLM.Web.Components.Ui;
 
 namespace MirbadLLM.UnitTests.Web;
@@ -205,48 +206,38 @@ public sealed partial class NavMapTests
     }
 
     [Fact]
-    public void TheRebuiltMark_AgreesWithThePagesMarkup()
+    public void EveryRoutablePage_HasACPageRoot_ExceptTheRedirect()
     {
-        // A page whose root is <CPage> draws option C itself and must say so with @attribute [RebuiltPage]; a page
-        // without <CPage> must not, or the layout would take the old page frame away from it.
-        string pages = Path.Combine(RepoRoot(), "src", "MirbadLLM.Web", "Components", "Pages");
+        // Every page draws option C itself: its root is <CPage>, which writes the c-ui scope, the c-page frame and the
+        // toast host. The one exception only redirects and draws nothing (Monitoring, to the Overview).
+        string components = Path.Combine(RepoRoot(), "src", "MirbadLLM.Web", "Components");
+        var sources = Directory.EnumerateFiles(components, "*.razor", SearchOption.AllDirectories)
+            .Select(file => (Name: Path.GetFileNameWithoutExtension(file), Source: File.ReadAllText(file)))
+            .Where(f => f.Source.Contains("@page ", StringComparison.Ordinal))
+            .ToDictionary(f => f.Name, f => f.Source, StringComparer.Ordinal);
         var wrong = new List<string>();
-        foreach (string file in Directory.EnumerateFiles(pages, "*.razor"))
+        foreach (var page in RoutablePages().Select(p => p.Page).Distinct())
         {
-            string source = File.ReadAllText(file);
-            if (!source.Contains("@page ", StringComparison.Ordinal))
+            string? root = sources.TryGetValue(page.Name, out string? source) ? RootElement(source) : "no .razor file";
+            string? expected = page == typeof(Monitoring) ? null : "CPage";
+            if (root != expected)
             {
-                continue;
-            }
-
-            bool usesCPage = source.Contains("<CPage", StringComparison.Ordinal);
-            bool marked = source.Contains("@attribute [RebuiltPage", StringComparison.Ordinal);
-            if (usesCPage != marked)
-            {
-                wrong.Add($"{Path.GetFileName(file)}: <CPage> {(usesCPage ? "used" : "not used")}, [RebuiltPage] {(marked ? "set" : "not set")}");
+                wrong.Add($"{page.Name}: root <{root ?? "none"}>");
             }
         }
 
-        Assert.True(wrong.Count == 0, "Pages whose mark and markup disagree:\n" + string.Join("\n", wrong));
-        Assert.True(NavMap.IsRebuilt("/dev/kit"));
-        Assert.True(NavMap.Find("/dev/kit").Rebuilt);
-        foreach (var (page, template) in RoutablePages())
-        {
-            var mark = page.GetCustomAttribute<RebuiltPageAttribute>();
-            bool rebuilt = mark is not null && (mark.Templates.Count == 0 || mark.Templates.Contains(template, StringComparer.OrdinalIgnoreCase));
-            Assert.Equal(rebuilt, NavMap.Find(Sample(template)).Rebuilt);
-        }
+        Assert.True(wrong.Count == 0, "Pages whose root is not CPage:\n" + string.Join("\n", wrong));
     }
 
-    [Fact]
-    public void TheRebuiltMark_CanNameSomeRoutesOfAPage()
+    /// <summary>The first element of a component's markup: after its directives and comments, before its code, leaving
+    /// out PageTitle and HeadContent (they render into the document's head).</summary>
+    private static string? RootElement(string source)
     {
-        // Model settings and Add model share a page class; the mark names each of its routes (Add model since phase 5 wave 3).
-        Assert.True(NavMap.Find("/models/example-8b/settings").Rebuilt);
-        Assert.True(NavMap.Find("/models/example-8b").Rebuilt);
-        Assert.True(NavMap.Find("/models/new").Rebuilt);
-        Assert.Equal(["/models/{Id}/settings", "/models/{Id}"], new RebuiltPageAttribute("/models/{Id}/settings", "/models/{Id}").Templates);
-        Assert.Empty(new RebuiltPageAttribute().Templates);
+        string markup = Regex.Replace(source, @"@\*.*?\*@", "", RegexOptions.Singleline);
+        markup = Regex.Replace(markup, @"@code\s*\{.*", "", RegexOptions.Singleline);
+        markup = Regex.Replace(markup, @"<(PageTitle|HeadContent)\b.*?</\1>", "", RegexOptions.Singleline);
+        var root = Regex.Match(markup, @"^\s*<(?<tag>[A-Za-z][\w.]*)", RegexOptions.Multiline);
+        return root.Success ? root.Groups["tag"].Value : null;
     }
 
     private static string RepoRoot()

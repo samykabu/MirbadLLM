@@ -7,11 +7,6 @@
     min-width: 0;
 }
 
-/* On a page that is not rebuilt the header keeps the gap the old header had to the page body; a CPage spaces its rows itself. */
-.c-mh-alone {
-    margin-bottom: var(--ss-sp-5);
-}
-
 .c-mh-name,
 .c-mh-name > h1 {
     display: inline-flex;

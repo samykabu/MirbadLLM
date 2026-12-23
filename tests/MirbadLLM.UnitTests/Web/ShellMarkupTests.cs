@@ -57,7 +57,12 @@ public sealed partial class ShellMarkupTests
         string html = await GetDashboardHtmlAsync(TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain("cdn.jsdelivr.net", html, StringComparison.Ordinal);
-        Assert.Matches(BootstrapCss(), html);
+        // Every stylesheet and script comes from the console itself (the box is LAN-only); Bootstrap went in phase 8.
+        var assets = AssetUrl().Matches(html).Select(m => m.Groups[1].Value).ToList();
+        Assert.Contains(assets, a => a.StartsWith("app.", StringComparison.Ordinal) && a.EndsWith(".css", StringComparison.Ordinal));
+        Assert.Contains(assets, a => a.StartsWith("c.", StringComparison.Ordinal) && a.EndsWith(".css", StringComparison.Ordinal));
+        Assert.All(assets, a => Assert.False(a.StartsWith("http", StringComparison.OrdinalIgnoreCase) || a.StartsWith("//", StringComparison.Ordinal), a));
+        Assert.DoesNotContain("bootstrap", html, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -106,7 +111,8 @@ public sealed partial class ShellMarkupTests
         Assert.True(At("#shortcuts-dialog") < At("#tour-root"));
         Assert.True(At("#tour-root") < At("#blazor-error-ui"));
         Assert.True(doc.QuerySelector("#tour-root")!.HasAttribute("data-permanent"));
-        Assert.Equal("--ss-statusbar-h: var(--c-bars)", body.GetAttribute("style"));
+        // The body sets no bar-height token any more: the old frame's rules that read it went in phase 8.
+        Assert.False(body.HasAttribute("style"));
     }
 
     [Fact]
@@ -357,6 +363,6 @@ public sealed partial class ShellMarkupTests
     [GeneratedRegex("<script src=\"[^\"]*js/frame[^\"]*\\.js\"")]
     private static partial Regex FrameScript();
 
-    [GeneratedRegex("href=\"[^\"]*lib/bootstrap/css/bootstrap[^\"]*\\.css\"")]
-    private static partial Regex BootstrapCss();
+    [GeneratedRegex("<(?:link[^>]*href|script[^>]*src)=\"([^\"]*)\"")]
+    private static partial Regex AssetUrl();
 }

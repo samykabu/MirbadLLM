@@ -209,7 +209,7 @@ public static class ModelLifecycleWords
                 "and two models loading together can both fail. Try again once it is Ready.",
             ModelMemoryAdmissionException => $"Couldn't {action} {name}: the node refused it for memory, also when asked to skip the check. Free memory on the node, then try again.",
             KeyNotFoundException => $"Couldn't {action} {name}: it no longer exists. Go back to Models.",
-            TimeoutException or HttpRequestException or IOException or TaskCanceledException =>
+            TimeoutException or HttpRequestException or IOException or TaskCanceledException or MirbadLLM.Agent.Contracts.AgentUnreachableException =>
                 $"Couldn't {action} {name}: its node did not answer. Check the node under Operate, then try again.",
             // The product writes these sentences for the operator (the node is offline or draining, the agent's refusal).
             InvalidOperationException or ArgumentException => $"Couldn't {action} {name}: {ex.Message}",

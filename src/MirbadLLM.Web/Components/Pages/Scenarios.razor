@@ -1,6 +1,5 @@
 @page "/scenarios"
 @rendermode InteractiveServer
-@attribute [RebuiltPage]
 @using System.Globalization
 @using System.Text.Json
 @using System.Text.Json.Nodes
@@ -315,7 +314,7 @@
         </div>
     }
 
-    <ConfirmDialog @bind-Open="_leaveOpen" TestId="scenario-leave-dialog" Destructive="true" DangerFill="true"
+    <ConfirmDialog @bind-Open="_leaveOpen" TestId="scenario-leave-dialog" Destructive="true"
                    Title="@($"\"{_open?.Title ?? "New scenario"}\" has {Plural(Changes.Count, "unsaved change")}")"
                    CancelLabel="Stay and keep editing" ConfirmLabel="@(_leavingPage ? "Discard and leave" : "Discard and open")" Action="DiscardAndGoAsync"
                    OnCancel="() => _guard?.Stay()">
@@ -324,7 +323,7 @@
         <p class="c-small c-muted">This question appears only when the form has unsaved changes.</p>
     </ConfirmDialog>
 
-    <ConfirmDialog @bind-Open="_archiveOpen" TestId="scenario-archive-dialog" Destructive="true" DangerFill="true"
+    <ConfirmDialog @bind-Open="_archiveOpen" TestId="scenario-archive-dialog" Destructive="true"
                    Title="@ArchiveTitle" CancelLabel="Keep the scenario" ConfirmLabel="@ArchiveLabel" Action="ArchiveAsync">
         @if (OpenGroup is { } ag)
         {

@@ -139,6 +139,8 @@ public sealed class NodeMonitorTests
 
         var offline = await env.WaitForAsync(n => n.State == NodeState.Offline, "Offline");
         Assert.Contains(offline.Reasons, r => r.StartsWith("No contact for more than 15 s", StringComparison.Ordinal));
+        // The API and MCP read main's text, the last contact as a "u" stamp; the console's pages shorten it (NodeDetail.ReasonText).
+        Assert.Contains(offline.Reasons, r => System.Text.RegularExpressions.Regex.IsMatch(r, @"^No contact for more than 15 s \(last contact \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}Z\)\.$"));
         Assert.False(offline.IsServing);
 
         env.Agent.SetPartitioned(false);

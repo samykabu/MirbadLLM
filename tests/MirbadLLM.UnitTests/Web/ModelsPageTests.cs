@@ -531,6 +531,29 @@ public sealed class ModelsPageTests
     }
 
     [Fact]
+    public void AChangedImage_IsSaidOnTheRow_WithTheNextStep_AndAStoppedOneNeedsAttention()
+    {
+        // Phase 8, runtime package: the node reports the model's image tag on another image than its recipe refresh pinned.
+        var model = MakeModel("pinned");
+        var running = MakeModel("pinned-ready");
+        var runtime = new FakeModelRuntime();
+        var change = new ImageChange("sha256:" + new string('a', 64), "sha256:" + new string('b', 64));
+        runtime.SetStatus(new ModelStatus(model.Id, ModelState.Stopped) { ImageChanged = change });
+        runtime.SetStatus(new ModelStatus(running.Id, ModelState.Ready) { ImageChanged = change });
+        using var ctx = Context(runtime, models: [model, running]);
+
+        var cut = ctx.Render<Models>();
+
+        Assert.Equal("Image changed · Refresh the recipe image", Text(cut, "models-image-changed-pinned"));
+        Assert.Equal("models/pinned/overview", cut.Find("[data-testid=models-image-changed-pinned] a").GetAttribute("href"));
+        Assert.NotNull(cut.Find("[data-testid=models-image-changed-pinned-ready]"));
+        // A stopped one cannot start, so it is in "Needs attention"; a Ready one still serves and stays under "Running".
+        Assert.Equal("Needs attention · 1", cut.Find("[data-testid=models-attention-group]").TextContent.Trim());
+        Assert.Equal("Running · 1", cut.Find("[data-testid=models-running-group]").TextContent.Trim());
+        Assert.Empty(cut.FindAll("[data-testid=models-stopped-group]"));
+    }
+
+    [Fact]
     public void TokS_IsLiveForReadyModels_AndADashOtherwise_WithTheFleetsGenerationAndKvUse()
     {
         var ready = MakeModel("ready-model");

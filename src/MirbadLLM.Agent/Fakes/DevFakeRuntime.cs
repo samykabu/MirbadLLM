@@ -102,7 +102,7 @@ public static class DevFakeRuntime
 
         // Registered before the packages: AddMirbadLLMAgent then leaves the container driver out.
         services.AddSingleton<IRuntimeDriver>(sp => sp.GetRequiredService<FakeRuntimeDriver>());
-        services.AddSingleton<IHttpMessageHandlerBuilderFilter>(new NoDockerFilter());
+        services.AddSingleton<IHttpMessageHandlerBuilderFilter>(new NoDockerFilter(fake.Images ?? []));
         if (fake.DiskTotalGiB is { } totalGiB && fake.DiskFreeGiB is { } freeGiB)
         {
             services.AddSingleton<IDiskSpaceProbe>(new FakeDiskSpaceProbe(freeGiB, totalGiB));
@@ -177,14 +177,14 @@ public static class DevFakeRuntime
     }
 
     /// <summary>The agent's Docker Engine client gets <see cref="NoDockerHandler"/> as its transport.</summary>
-    private sealed class NoDockerFilter : IHttpMessageHandlerBuilderFilter
+    private sealed class NoDockerFilter(IReadOnlyList<DevFakeImage> images) : IHttpMessageHandlerBuilderFilter
     {
         public Action<HttpMessageHandlerBuilder> Configure(Action<HttpMessageHandlerBuilder> next) => builder =>
         {
             next(builder);
             if (builder.Name == AgentServiceCollectionExtensions.DockerHttpClientName)
             {
-                builder.PrimaryHandler = new NoDockerHandler();
+                builder.PrimaryHandler = new NoDockerHandler(images);
             }
         };
     }
@@ -213,12 +213,12 @@ internal sealed class DevFakeProcessRuntimesContributor(IReadOnlyList<RuntimeCap
 }
 
 /// <summary>
-/// An empty Docker Engine for the fake runtime: listings (containers, images, networks) answer empty, <c>_ping</c> answers
-/// OK, and anything that would change or inspect something (pulls, download helpers, host-service containers) answers 503
+/// An empty Docker Engine for the fake runtime: listings (containers, networks) answer empty, the image list holds
+/// <see cref="DevFakeRuntimeOptions.Images"/> (none by default), <c>_ping</c> answers OK, and anything that would change or inspect something (pulls, download helpers, host-service containers) answers 503
 /// with a message saying the dev setup has no Docker. The agent's Docker probe therefore sees an answering engine and the
 /// node is not Degraded for <c>docker_unreachable</c>.
 /// </summary>
-internal sealed class NoDockerHandler : HttpMessageHandler
+internal sealed class NoDockerHandler(IReadOnlyList<DevFakeImage>? images = null) : HttpMessageHandler
 {
     /// <summary>The message of every refused call.</summary>
     public const string Message = "The development fake runtime has no Docker Engine (DevFakeRuntime is on).";
@@ -227,8 +227,15 @@ internal sealed class NoDockerHandler : HttpMessageHandler
     {
         ArgumentNullException.ThrowIfNull(request);
         string path = request.RequestUri?.AbsolutePath ?? "";
+        if (request.Method == HttpMethod.Get && path.EndsWith("/images/json", StringComparison.Ordinal))
+        {
+            // The images of DevFakeRuntime:Images, in the Engine's summary shape; none by default.
+            var list = (images ?? []).Select(i => new { Id = i.Id, RepoTags = new[] { i.Ref }, RepoDigests = Array.Empty<string>(), Size = 0L });
+            return Task.FromResult(Answer(HttpStatusCode.OK, System.Text.Json.JsonSerializer.Serialize(list)));
+        }
+
         if (request.Method == HttpMethod.Get && (path.EndsWith("/containers/json", StringComparison.Ordinal)
-            || path.EndsWith("/images/json", StringComparison.Ordinal) || path.EndsWith("/networks", StringComparison.Ordinal)))
+            || path.EndsWith("/networks", StringComparison.Ordinal)))
         {
             return Task.FromResult(Answer(HttpStatusCode.OK, "[]"));
         }

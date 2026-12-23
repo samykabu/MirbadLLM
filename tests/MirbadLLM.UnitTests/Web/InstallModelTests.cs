@@ -167,6 +167,39 @@ public sealed class InstallModelTests
         Assert.Equal("dgx", cut.Find("[data-testid=install-target]").GetAttribute("value"));
     }
 
+    /// <summary>
+    /// Changing the recipe re-runs the check (phase 2 coverage row 58): the target and its result belonged to the recipe
+    /// before, so they are cleared, and every approved node is asked again. The catalog holds one recipe, so the test picks
+    /// it again; the page treats every pick in the recipe select as a new recipe.
+    /// </summary>
+    [Fact]
+    public async Task ChangingTheRecipe_ClearsTheTargetAndItsResult_AndAsksEveryNodeAgain()
+    {
+        await using var fleet = await Fleet.StartAsync();
+        using var ctx = fleet.Context();
+        var cut = ctx.Render<InstallModel>();
+
+        await SettledAsync(cut);
+        Assert.Contains("1 of 2 approved nodes can take this recipe now", cut.Find("[data-testid=install-requirements-foot]").TextContent, StringComparison.Ordinal);
+        cut.ChangeAt("[data-testid=install-target]", "dgx");
+        cut.WaitForAssertion(() => Assert.Equal("Can install", cut.Find("[data-testid=install-verdict]").TextContent.Trim()), Wait);
+
+        // dgx goes offline; only a new check of every node can know it.
+        fleet.Cluster.Dgx.SetPartitioned(true);
+        await fleet.Master.WaitForNodeAsync("dgx", n => !n.IsServing, "dgx offline");
+        cut.ChangeAt("[data-testid=install-recipe]", Recipe.Id);
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Equal("", cut.Find("[data-testid=install-target]").GetAttribute("value") ?? "");
+            Assert.Empty(cut.FindAll("[data-testid=recipe-target-report]")); // dgx's result went with the target
+            Assert.Equal("Blocked", cut.Find("[data-testid=install-verdict]").TextContent.Trim()); // the new sweep's word, as when no node fits
+            Assert.Equal("Choose a target node first", cut.Find("[data-testid=install-go-why]").TextContent);
+            Assert.Contains("No node can take this recipe now.", cut.Find("[data-testid=install-requirements-foot]").TextContent, StringComparison.Ordinal);
+        }, Wait);
+        fleet.Cluster.Dgx.SetPartitioned(false);
+    }
+
     [Fact]
     public async Task WhenNoNodeFits_EachNodeIsListedWithItsReason()
     {
@@ -465,10 +498,10 @@ public sealed class InstallModelTests
         Assert.Null(await fleet.Master.Ownership.GetForModelAsync(Recipe.Model.Id, Ct));
     }
 
-    // ---- the requirements report on a page that is not rebuilt ----
+    // ---- the requirements report, on Install and in the move dialog ----
 
     [Fact]
-    public void TheReport_KeepsItsList_AndIsATableWhenOptionCIsAskedFor()
+    public void TheReport_IsOptionCsTable_OneRowPerRequirement_WithOrWithoutAScope()
     {
         var preview = new RecipePreview(Recipe.Id, "dgx",
         [
@@ -478,18 +511,13 @@ public sealed class InstallModelTests
         ]);
         using var ctx = new BunitContext();
 
-        var classic = ctx.Render<RecipeTargetReport>(p => p.Add(x => x.Preview, preview));
-        Assert.Equal("Requirements on dgx", classic.Find("[data-testid=recipe-target-report] > strong").TextContent);
-        Assert.Equal(["Platform · Compatible — Requires Linux arm64.", "Runtime · Missing — TensorFold", "Serving memory · Busy — 103 GiB budget."],
-            [.. classic.FindAll("li").Select(li => li.TextContent)]);
-        Assert.Empty(classic.FindAll("table"));
+        // Alone (a test, the move dialog's body) and inside a scope (Install's page) it is the same table.
+        var alone = ctx.Render<RecipeTargetReport>(p => p.Add(x => x.Preview, preview));
+        Assert.Equal("State on dgx", alone.FindAll("[data-testid=recipe-target-report] th")[1].TextContent);
+        Assert.Equal(["Platform", "Runtime", "Serving memory"], [.. alone.FindAll("tbody tr").Select(tr => tr.Children[0].TextContent)]);
+        Assert.Empty(alone.FindAll("li"));
 
-        // Inside a rebuilt page an old caller (the move dialog) still gets the list: the look is asked for, not inherited.
-        var inherited = ctx.Render<CScope>(p => p.AddChildContent<RecipeTargetReport>(r => r.Add(x => x.Preview, preview)));
-        Assert.Empty(inherited.FindAll("table"));
-        Assert.Equal(3, inherited.FindAll("[data-testid=recipe-target-report] li").Count);
-
-        var c = ctx.Render<CScope>(p => p.AddChildContent<RecipeTargetReport>(r => r.Add(x => x.Preview, preview).Add(x => x.Kit, UiKit.C)));
+        var c = ctx.Render<CScope>(p => p.AddChildContent<RecipeTargetReport>(r => r.Add(x => x.Preview, preview)));
         Assert.Equal(3, c.FindAll("table.c-tbl tbody tr").Count);
         Assert.Single(c.FindAll("tr.c-bad"));
         Assert.NotNull(c.Find("[data-testid='requirement-Platform'] .c-st--ready"));

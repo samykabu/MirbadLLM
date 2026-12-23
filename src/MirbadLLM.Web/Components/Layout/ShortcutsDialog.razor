@@ -1,8 +1,8 @@
 @inject NavigationManager Nav
 @* The keyboard shortcuts list (redesign changes.md shell item 9; review SH-15): 18 keys in four groups, opened with
    "?" and by any element that carries data-shortcuts-open (the Help menu), closed with "?", Esc, its Close button or
-   a press outside. A modal <dialog> in option C's look; it writes "c-ui" on its own root because it opens over pages
-   that are not rebuilt.
+   a press outside. A modal <dialog> in option C's look; it writes "c-ui" on its own root because it is rendered outside
+   the page, where no scope reaches.
    It is rendered statically with every page, and it is also where js/shell.js learns where a key leads: each key
    carries data-key, and data-href with the address from NavMap or ObjectLinks (Shortcuts.cs). On a model's pages "b"
    and "t" carry that model's Benchmark and Tune addresses. The script builds no address itself. *@

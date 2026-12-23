@@ -56,13 +56,25 @@ public sealed partial class CStylesheetTests
     }
 
     [Fact]
-    public void TheFile_IsLoadedAfterBootstrapAndAppCss()
+    public void TheFile_IsLoadedAfterAppCss_AndBootstrapIsGone()
     {
+        // Phase 8 took Bootstrap out: app.css carries the element base (its reboot) that c.css builds on.
         string app = File.ReadAllText(Path.Combine(RepoRoot(), "src", "MirbadLLM.Web", "Components", "App.razor"));
-        int bootstrap = app.IndexOf("bootstrap.min.css", StringComparison.Ordinal);
         int appCss = app.IndexOf("Assets[\"app.css\"]", StringComparison.Ordinal);
         int c = app.IndexOf("Assets[\"c.css\"]", StringComparison.Ordinal);
-        Assert.True(bootstrap >= 0 && appCss > bootstrap && c > appCss, "App.razor must link bootstrap, then app.css, then c.css.");
+        Assert.True(appCss >= 0 && c > appCss, "App.razor must link app.css, then c.css.");
+        Assert.DoesNotContain("bootstrap", app, StringComparison.OrdinalIgnoreCase);
+        Assert.False(Directory.Exists(Path.Combine(RepoRoot(), "src", "MirbadLLM.Web", "wwwroot", "lib", "bootstrap")));
+
+        // What option C relies on from that base: a control never falls back to the system font (BUILD-PHASE0 section 1).
+        string appSheet = File.ReadAllText(Path.Combine(RepoRoot(), "src", "MirbadLLM.Web", "wwwroot", "app.css"));
+        Assert.Contains("button, input, optgroup, select, textarea { margin: 0; font-family: inherit; font-size: inherit; line-height: inherit; }",
+            appSheet, StringComparison.Ordinal);
+
+        // Blazor writes these two classes itself (ValidationMessage, an Input* control whose field fails), so no markup
+        // names them and a scan for unused classes cannot see them.
+        Assert.Contains(".validation-message {", appSheet, StringComparison.Ordinal);
+        Assert.Contains(".invalid {", appSheet, StringComparison.Ordinal);
     }
 
     [Fact]

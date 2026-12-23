@@ -1,6 +1,5 @@
 @page "/releases"
 @rendermode InteractiveServer
-@attribute [RebuiltPage]
 @using System.Globalization
 @using MirbadLLM.Web.Api
 @inject ReleaseNotes Notes
@@ -82,14 +81,14 @@
                     {
                         @if (Searching)
                         {
-                            <EmptyState Title="@($"No release matches \"{_q.Trim()}\"")" Icon="search" NoMatch="true" Inline="true" TestId="releases-no-match">
+                            <EmptyState Title="@($"No release matches \"{_q.Trim()}\"")" Icon="search" NoMatch="true" TestId="releases-no-match">
                                 <ChildContent>The search reads titles and note lines of all @Plural(Notes.Entries.Count, "release")@(_kind == "all" ? ", in every kind of change" : $" with {_kind} changes").</ChildContent>
                                 <Actions><ActionButton Small="true" OnClick="ClearSearch" TestId="releases-clear-search">Clear the search</ActionButton></Actions>
                             </EmptyState>
                         }
                         else
                         {
-                            <EmptyState Title="No changes in this category" Icon="tag" NoMatch="true" Inline="true" TestId="releases-filter-empty">
+                            <EmptyState Title="No changes in this category" Icon="tag" NoMatch="true" TestId="releases-filter-empty">
                                 <ChildContent>No release in these notes records a change of this kind.</ChildContent>
                                 <Actions><ActionButton Small="true" OnClick="@(() => SetKind("all"))" TestId="releases-show-all">Show every kind</ActionButton></Actions>
                             </EmptyState>

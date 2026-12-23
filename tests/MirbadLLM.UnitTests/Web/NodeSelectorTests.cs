@@ -36,44 +36,6 @@ public sealed class NodeSelectorTests
     // ================================================================ selector component
 
     [Fact]
-    public void Selector_IsHidden_WithOneNode()
-    {
-        using var ctx = new BunitContext();
-        var cut = ctx.Render<NodeSelector>(p => p
-            .Add(x => x.Nodes, [new NodeSelector.Option("dgx", "DGX", NodeState.Online)])
-            .Add(x => x.SelectedId, "dgx"));
-
-        Assert.Empty(cut.FindAll("[data-testid=node-selector]"));
-        Assert.Equal("", cut.Markup.Trim());
-    }
-
-    [Fact]
-    public void Selector_IsSegmented_UpToFourNodes_AndASelectAbove()
-    {
-        using var ctx = new BunitContext();
-        var four = Enumerable.Range(1, 4).Select(i => new NodeSelector.Option($"n{i}", $"Node {i}", NodeState.Online)).ToList();
-        var segmented = ctx.Render<NodeSelector>(p => p.Add(x => x.Nodes, four).Add(x => x.SelectedId, "n2"));
-
-        Assert.Equal(4, segmented.FindAll("[data-testid=node-selector-segmented] input[type=radio]").Count);
-        Assert.Empty(segmented.FindAll("[data-testid=node-selector-select]"));
-        Assert.True(segmented.Find("[data-testid=node-option-n2]").HasAttribute("checked"));
-        Assert.False(segmented.Find("[data-testid=node-option-n1]").HasAttribute("checked"));
-        Assert.Equal("radiogroup", segmented.Find("[data-testid=node-selector-segmented]").GetAttribute("role"));
-
-        var five = four.Append(new NodeSelector.Option("n5", "Node 5", NodeState.Offline)).ToList();
-        var select = ctx.Render<NodeSelector>(p => p.Add(x => x.Nodes, five).Add(x => x.SelectedId, "n5"));
-
-        Assert.Empty(select.FindAll("[data-testid=node-selector-segmented]"));
-        var options = select.FindAll("[data-testid=node-selector-select] option");
-        Assert.Equal(["n1", "n2", "n3", "n4", "n5"], options.Select(o => o.GetAttribute("value")));
-        Assert.Equal("Node 5 · Offline", options[4].TextContent);
-        Assert.True(options[4].HasAttribute("selected"));
-        // The select has a label for assistive tech even though it is visually hidden.
-        string id = select.Find("[data-testid=node-selector-select]").Id!;
-        Assert.Equal("Node", select.Find($"label[for={id}]").TextContent);
-    }
-
-    [Fact]
     public void Selector_NamesEveryStateButOnline()
     {
         Assert.Null(NodeSelector.StateSuffix(new("a", "A", NodeState.Online)));
@@ -81,27 +43,6 @@ public sealed class NodeSelectorTests
         Assert.Equal("Degraded", NodeSelector.StateSuffix(new("a", "A", NodeState.Degraded)));
         Assert.Equal("Draining", NodeSelector.StateSuffix(new("a", "A", NodeState.Online, Draining: true)));
         Assert.Equal("Offline, draining", NodeSelector.StateSuffix(new("a", "A", NodeState.Offline, Draining: true)));
-    }
-
-    [Fact]
-    public void Selector_WritesTheChoiceIntoTheUrl_KeepingOtherParameters()
-    {
-        using var ctx = new BunitContext();
-        var nav = ctx.Services.GetRequiredService<NavigationManager>();
-        nav.NavigateTo("http://localhost/?model=m1");
-        string? changed = null;
-        var cut = ctx.Render<NodeSelector>(p => p
-            .Add(x => x.Nodes, [new NodeSelector.Option("dgx", "DGX", NodeState.Online), new NodeSelector.Option("pc", "PC", NodeState.Online)])
-            .Add(x => x.SelectedId, "dgx")
-            .Add(x => x.SelectedIdChanged, id => changed = id));
-
-        cut.ChangeAt("[data-testid=node-option-pc]", true);
-
-        Assert.Equal("pc", changed);
-        var query = new Uri(nav.Uri).Query;
-        Assert.Contains("node=pc", query, StringComparison.Ordinal);
-        Assert.Contains("model=m1", query, StringComparison.Ordinal);
-        Assert.Equal("pc", NodeSelector.FromQuery(nav));
     }
 
     [Fact]
@@ -491,6 +432,36 @@ public sealed class NodeSelectorTests
         Assert.Contains("node=dgx", new Uri(nav.Uri).Query, StringComparison.Ordinal);
         cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=service-row-comfyui]")));
         Assert.Empty(cut.FindAll("[data-testid=service-row-ollama]"));
+    }
+
+    [Fact]
+    public void Services_FiveNodes_OneLabelledSelect_NamesTheState_AndKeepsTheOtherParametersInTheUrl()
+    {
+        // Option C has one node control on Services, a labelled select at any node count (the old segmented control
+        // for up to four nodes is gone); a node that is not online says so in its option, and the choice is written
+        // to ?node= without dropping the rest of the link.
+        var perNode = new FakeNodeHostServices();
+        var nodes = Enumerable.Range(1, 5).Select(i => Node($"n{i}", $"Node {i}", hostServices: true)).ToArray();
+        using var ctx = ServicesContext(new ListManager("comfyui"), perNode, nodes);
+        var nav = ctx.Services.GetRequiredService<NavigationManager>();
+        nav.NavigateTo("http://localhost/services?node=n1&kind=containers");
+
+        var cut = ctx.Render<Services>();
+
+        var select = cut.Find("[data-testid=services-node-selector]");
+        Assert.Equal("Node whose services are shown", select.GetAttribute("aria-label"));
+        Assert.Empty(cut.FindAll("[data-testid=node-selector-segmented], input[type=radio][data-testid^=node-option-]"));
+        var options = cut.FindAll("[data-testid=services-node-selector] option");
+        Assert.Equal(["n1", "n2", "n3", "n4", "n5"], options.Select(o => o.GetAttribute("value")));
+        Assert.True(options[0].HasAttribute("selected"));
+        Assert.All(options, o => Assert.Matches(@"^Node \d( · [A-Z][a-z, ]+)?$", o.TextContent));
+
+        cut.ChangeAt("[data-testid=services-node-selector]", "n5");
+
+        var query = new Uri(nav.Uri).Query;
+        Assert.Contains("node=n5", query, StringComparison.Ordinal);
+        Assert.Contains("kind=containers", query, StringComparison.Ordinal);
+        Assert.Equal("n5", NodeSelector.FromQuery(nav));
     }
 
     [Fact]

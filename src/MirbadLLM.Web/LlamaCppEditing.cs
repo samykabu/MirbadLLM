@@ -271,18 +271,31 @@ public static class LlamaCppEditing
     public static IReadOnlyList<string> CacheTypes { get; } = ["f16", "bf16", "f32", "q8_0", "q5_1", "q5_0", "q4_1", "q4_0", "iq4_nl"];
 
     /// <summary>
-    /// The node's llama.cpp runtime from its capabilities: the native process one when it reports it (Windows), else a
-    /// container one; null when the node runs no llama.cpp (the runtime option is then not offered).
+    /// The node's available llama.cpp runtime from its capabilities: the native process one when it reports it (Windows),
+    /// else a container one; null when the node runs no llama.cpp, or reports it as not available (the runtime option is
+    /// then not offered).
     /// </summary>
-    public static RuntimeCapability? Runtime(NodeCapabilities? capabilities)
+    public static RuntimeCapability? Runtime(NodeCapabilities? capabilities) => Pick(capabilities, onlyAvailable: true);
+
+    /// <summary>
+    /// The node's llama.cpp runtime as main's lookup reads it, available or not: the native process one when it reports it,
+    /// else a container one; null when the node runs no llama.cpp. The MCP tools use this one, so their behaviour stays.
+    /// </summary>
+    public static RuntimeCapability? ReportedRuntime(NodeCapabilities? capabilities) => Pick(capabilities, onlyAvailable: false);
+
+    private static RuntimeCapability? Pick(NodeCapabilities? capabilities, bool onlyAvailable)
     {
-        var all = (capabilities?.Runtimes ?? []).Where(r => r.Kind == RuntimeKind.LlamaCpp).ToList();
+        var all = (capabilities?.Runtimes ?? []).Where(r => r.Kind == RuntimeKind.LlamaCpp && (r.Available || !onlyAvailable)).ToList();
         return all.FirstOrDefault(r => r.Delivery == LaunchDelivery.Process) ?? all.FirstOrDefault();
     }
 
     /// <summary>The llama.cpp runtime of an editor node (<see cref="Runtime(NodeCapabilities?)"/>).</summary>
     public static RuntimeCapability? Runtime(PlacementNode? node) =>
         node is null ? null : Runtime(node.Record.LastCapabilities ?? node.Live?.Capabilities);
+
+    /// <summary>The llama.cpp runtime of an editor node, available or not (<see cref="ReportedRuntime(NodeCapabilities?)"/>).</summary>
+    public static RuntimeCapability? ReportedRuntime(PlacementNode? node) =>
+        node is null ? null : ReportedRuntime(node.Record.LastCapabilities ?? node.Live?.Capabilities);
 
     /// <summary>"b11476 · CUDA 13.4 · node default", "b11400 · not verified".</summary>
     public static string VersionLabel(RuntimeVersion version)

@@ -99,9 +99,8 @@ public sealed class AgentUpdatePanelTests : IAsyncDisposable
         var cut = Render();
         Assert.False(cut.Find("[data-testid=agent-update-start]").HasAttribute("disabled"));
         Assert.Empty(cut.FindAll("input[type=password]"));
-        Assert.Contains("low disk space", cut.Find("[data-testid=agent-update-health-note]").TextContent, StringComparison.Ordinal);
+        Assert.Contains("Updating does not clear the other health warnings.", cut.Find("[data-testid=agent-update-push]").TextContent, StringComparison.Ordinal);
         Assert.False(cut.Find("[data-testid=agent-update-manual]").HasAttribute("open"));
-        Assert.False(cut.Find("[data-testid=agent-update-changes]").HasAttribute("open"));
 
         // Update now asks first (changes.md 6.13): nothing is sent until the confirmation.
         cut.Find("[data-testid=agent-update-start]").Click();
@@ -154,7 +153,7 @@ public sealed class AgentUpdatePanelTests : IAsyncDisposable
         cut.Render(p => p.Add(x => x.Row, Row()));
         cut.WaitForAssertion(() => Assert.Contains("Agent build verified", cut.Find("[data-testid=agent-update-complete]").TextContent, StringComparison.Ordinal));
         Assert.Contains("Build verified", cut.Find("[aria-current=step]").TextContent, StringComparison.Ordinal);
-        Assert.Contains("Node health is still Degraded", cut.Find("[data-testid=agent-update-health-remaining]").TextContent, StringComparison.Ordinal);
+        Assert.Contains("compute-1 is still Degraded for another reason.", cut.Find("[data-testid=agent-update-health-remaining]").TextContent, StringComparison.Ordinal);
         Assert.Equal("nodes/compute-1#node-attention-title", cut.Find("[data-testid=agent-update-health-remaining] a").GetAttribute("href"));
         var module = _ctx.JSInterop.SetupModule("./interop.js");
         module.SetupVoid("showNodeHealth").SetVoidResult();
@@ -188,7 +187,7 @@ public sealed class AgentUpdatePanelTests : IAsyncDisposable
         await _store.CloseAsync("op-update", AgentOperationOutcome.Succeeded, null, ct: Ct);
         var cut = Render();
         Assert.Empty(cut.FindAll("[data-testid=agent-update-running]"));
-        Assert.Contains("Update now", cut.Find("[data-testid=agent-update-start]").TextContent, StringComparison.Ordinal);
+        Assert.Contains("Update agent…", cut.Find("[data-testid=agent-update-start]").TextContent, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -228,7 +227,7 @@ public sealed class AgentUpdatePanelTests : IAsyncDisposable
     }
 
     [Fact]
-    public void C_AndClassic_UpdateByHand_IsOpen_WhenTheAgentCannotBeUpdatedFromHere()
+    public void C_UpdateByHand_IsOpen_WhenTheAgentCannotBeUpdatedFromHere()
     {
         var node = _cache.Nodes[NodeId];
         _cache.Nodes[NodeId] = node with { Capabilities = node.Capabilities! with { Features = [] } };
@@ -240,9 +239,10 @@ public sealed class AgentUpdatePanelTests : IAsyncDisposable
         Assert.Equal("Cannot be updated from here", c.Find("[data-testid=agent-update-start-off-why]").TextContent);
         Assert.Empty(c.FindAll("[data-testid=agent-update-start]"));
 
-        var classic = Render();
-        Assert.True(classic.Find("[data-testid=agent-update-manual]").HasAttribute("open"));
-        Assert.Empty(classic.FindAll("[data-testid=agent-update-start]"));
+        // Without a scope the panel draws the same thing (phase 8 removed the old look).
+        var bare = Render();
+        Assert.Equal("true", bare.Find("[data-testid=agent-update-manual]").GetAttribute("data-open"));
+        Assert.Empty(bare.FindAll("[data-testid=agent-update-start]"));
     }
 
     [Fact]
@@ -263,11 +263,16 @@ public sealed class AgentUpdatePanelTests : IAsyncDisposable
     }
 
     [Fact]
-    public void Callout_ListsTheOutdatedAgentsOnArrival_InBothLooks()
+    public void Callout_ListsTheOutdatedAgentsOnArrival_WithOrWithoutAScope()
     {
-        var classic = _ctx.Render<AgentUpdatesCallout>(p => p.Add(x => x.Admin, _admin).Add(x => x.Caller, Caller));
-        Assert.Empty(classic.FindAll("details"));
-        Assert.Contains("can be updated from here", classic.Find("[data-testid=agent-updates-compute-1]").TextContent, StringComparison.Ordinal);
+        // Without a scope the callout draws option C's one "Agents" line too, and nothing else (no second list).
+        var bare = _ctx.Render<AgentUpdatesCallout>(p => p.Add(x => x.Admin, _admin).Add(x => x.Caller, Caller));
+        Assert.Empty(bare.FindAll("details"));
+        var line = Assert.Single(bare.FindAll("[data-testid=agent-updates]"));
+        Assert.Equal("agent-updates-c", line.ClassName);
+        Assert.Single(bare.FindAll("[data-testid=agent-updates-compute-1]"));
+        Assert.Contains("It can be updated from here.", bare.Find("[data-testid=agent-updates-compute-1]").TextContent, StringComparison.Ordinal);
+        Assert.DoesNotContain("else if", bare.Markup, StringComparison.Ordinal);
 
         var c = RenderCallout();
         Assert.Empty(c.FindAll("details"));
