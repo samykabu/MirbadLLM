@@ -436,7 +436,7 @@ public static class AgentFeatures
 
     /// <summary>Runtimes added by the runtime expansion.</summary>
     public static IReadOnlyList<string> RuntimeExpansion { get; } =
-        [RuntimeSglangContainer, RuntimeNimContainer, RuntimeTensorFoldContainer, RuntimeBasaltContainer, RuntimeBasaltProcess];
+        [RuntimeSglangContainer, RuntimeNimContainer, RuntimeTensorFoldContainer, RuntimeBasaltContainer, RuntimeBasaltProcess, BasaltEffortAndSpec];
 
     /// <summary>
     /// Every flag a P3/P4 agent may report that no P1/P2 agent reports: <see cref="P3"/> plus the three P1 constants first
