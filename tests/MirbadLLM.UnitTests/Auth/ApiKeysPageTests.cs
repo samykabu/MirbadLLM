@@ -446,6 +446,26 @@ public sealed class ApiKeysPageTests
     }
 
     [Fact]
+    public void ARevokeOfAKeyRevokedMeanwhile_IsRefused_NamingTheKeyAndSayingNothingElseChanged()
+    {
+        // cov 103, changes.md 7.36: the "already revoked" refusal (another admin revoked it while the dialog was open).
+        var store = new FakeApiKeyStore();
+        var key = store.AddActiveKey("ssk_twoadmins12345678", ApiKeyScope.Inference, "shared-laptop");
+        using var ctx = MakeContext(store);
+        var cut = ctx.Render<ApiKeys>();
+        cut.Find($"[data-testid=revoke-{key.Id}]").Click();
+        store.Revoke("ssk_twoadmins12345678");
+
+        cut.Find($"[data-testid=confirm-revoke-{key.Id}]").Click();
+
+        cut.WaitForAssertion(() => Assert.Equal("shared-laptop was not revoked: another admin revoked or deleted it meanwhile",
+            cut.Find("[data-testid=keys-error] .c-ct").TextContent), TimeSpan.FromSeconds(5));
+        Assert.Contains("The list shows the key as it is now; nothing else changed.", cut.Find("[data-testid=keys-error]").TextContent, StringComparison.Ordinal);
+        Assert.Contains("Revoked", cut.Find($"[data-testid=status-{key.Id}]").TextContent, StringComparison.Ordinal);
+        Assert.Empty(ctx.Services.GetRequiredService<Toasts>().Entries); // no outcome toast for a change that did not happen
+    }
+
+    [Fact]
     public void ActiveKey_HasNoDeleteAction()
     {
         var store = new FakeApiKeyStore();

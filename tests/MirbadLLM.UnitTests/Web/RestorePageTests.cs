@@ -66,6 +66,34 @@ public sealed class RestorePageTests : IDisposable
     private static string Current(IRenderedComponent<Restore> cut) => cut.Find("[data-testid=restore-steps] [aria-current=step] b").TextContent;
 
     [Fact]
+    public async Task ARestoreThatStopsOnAnUnexpectedFault_EndsFailed_WithTheCauseInPlainWords()
+    {
+        // Owner's answer 2 (XC-05), restore job errors: the job's own error (not a row's) rested on reading the code.
+        var file = await BackupFileAsync(passphrase: null);
+        var page = Create();
+        page.Registry.WriteFailure = new IOException("No space left on device : '/data/models.json.tmp'");
+        using var ctx = page.Context;
+        var cut = Render(ctx);
+        Upload(cut, file.Bytes, file.Name);
+        cut.ClickAt("[data-testid=preview-restore]");
+        cut.WaitForAssertion(() => Assert.Equal("Preview", Current(cut)), TimeSpan.FromSeconds(10));
+        cut.ClickAt("[data-testid=restore-go-choose]");
+        cut.ClickAt("[data-testid=restore-button]");
+        cut.ClickAt("[data-testid=confirm-restore]");
+
+        await page.Restores.Completion.WaitAsync(TimeSpan.FromSeconds(30));
+
+        var job = page.Restores.Current!;
+        Assert.Equal(RestoreJobState.Failed, job.State);
+        Assert.StartsWith("The restore stopped. ", job.Error, StringComparison.Ordinal);
+        Assert.DoesNotContain("models.json.tmp", job.Error, StringComparison.Ordinal);
+        cut.WaitForAssertion(() => Assert.Contains("Failed", cut.Find("[data-testid=restore-job-state]").TextContent, StringComparison.Ordinal), TimeSpan.FromSeconds(10));
+        Assert.Equal(job.Error, cut.Find("[data-testid=restore-job-error]").TextContent.Trim());
+        Assert.StartsWith("The restore stopped", cut.Find("[data-testid=restore-ended] .c-ct").TextContent, StringComparison.Ordinal);
+        Assert.DoesNotContain("models.json.tmp", cut.Markup, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Restore_UploadPreviewConfirm_ShowsProgress_AndTheResultByOutcome()
     {
         var file = await BackupFileAsync(Passphrase);
@@ -189,6 +217,33 @@ public sealed class RestorePageTests : IDisposable
         await page.Restores.Completion.WaitAsync(TimeSpan.FromSeconds(30));
         Assert.NotNull(await page.Registry.GetAsync("alpha"));
         Assert.Equal(1, reauth.Calls);
+    }
+
+    [Fact]
+    public async Task AModelAlreadyHere_IsReplacedByDefault_AndKeepingItIsOneChoiceTheConfirmationRepeats()
+    {
+        // missed.md 7 item 14: "Replace with the backup's" is the default; the choice shows only when a ticked model exists here.
+        var file = await BackupFileAsync(null);
+        var page = Create(models: Alpha);
+        using var ctx = page.Context;
+        var cut = Render(ctx);
+        Upload(cut, file.Bytes, file.Name);
+        cut.ClickAt("[data-testid=preview-restore]");
+        cut.WaitForAssertion(() => Assert.Equal("Preview", Current(cut)), TimeSpan.FromSeconds(10));
+        cut.ClickAt("[data-testid=restore-go-choose]");
+
+        Assert.Equal("true", cut.Find("[data-testid=existing-replace]").GetAttribute("aria-pressed"));
+        Assert.Equal("false", cut.Find("[data-testid=existing-skip]").GetAttribute("aria-pressed"));
+        cut.ClickAt("[data-testid=restore-button]");
+        Assert.Contains("1 replacing the definition here", cut.Find("[data-testid=restore-plan]").TextContent, StringComparison.Ordinal);
+
+        cut.ClickAt("[data-testid=existing-skip]");
+        Assert.Equal("true", cut.Find("[data-testid=existing-skip]").GetAttribute("aria-pressed"));
+        Assert.Contains("1 already here are kept as they are", cut.Find("[data-testid=restore-plan]").TextContent, StringComparison.Ordinal);
+
+        cut.ChangeAt("[data-testid=select-alpha]", false);
+        Assert.Empty(cut.FindAll("[data-testid=existing-mode]")); // nothing ticked exists here: no choice to make
+        Assert.Null(page.Restores.Current); // nothing ran
     }
 
     [Fact]

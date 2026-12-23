@@ -873,6 +873,57 @@ public sealed partial class RestoreModesTests : IDisposable
         await WaitUntilAsync(() => recovery.Restarts() == 1); // the restart is requested right after the Installed stage is shown
     }
 
+    [Fact]
+    public async Task RestoreTab_RecoveryMode_ANonEmptyMaster_KeepsInstallOff_WithItsReasonAndBlockers()
+    {
+        // cov 49, 50, missed 9: "this master is not empty" is its own reason, with the blockers listed; nothing is installed.
+        var fleet = await SourceFleetAsync();
+        byte[] bytes = BackupService.Serialize(await fleet.Service.CreateAsync(Passphrase));
+        string data = Dir("fleet-busy");
+        await Registry(data).UpsertAsync(Model("mine", "dgx"));
+        var recovery = Recovery(data);
+        using var ctx = Page(Import(), recovery.Recovery);
+        var cut = PreviewFleet(ctx, bytes);
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=fleet-preview]")), TimeSpan.FromSeconds(10));
+
+        cut.ClickAt("[data-testid=fleet-go-install]");
+
+        Assert.True(cut.Find("[data-testid=fleet-install]").HasAttribute("disabled"));
+        Assert.Equal("Install is off: this master is not empty.", cut.Find("[data-testid=fleet-install-why]").TextContent);
+        Assert.Contains("Model 'mine'", cut.Find("[data-testid=fleet-not-empty]").TextContent, StringComparison.Ordinal);
+        Assert.Empty(cut.FindAll("[data-testid=fleet-no-ca]"));
+        Assert.Equal("false", cut.Find("[data-testid=fleet-dialog]").GetAttribute("data-open"));
+        Assert.Equal(FleetRecoveryStage.AwaitingBackup, recovery.Recovery.Status.Stage);
+        Assert.Equal(0, recovery.Restarts());
+    }
+
+    [Fact]
+    public async Task RestoreTab_RecoveryMode_ABackupWithoutTheCa_IsRefusedAtThePreview_InTheProductsWords()
+    {
+        // cov 50, changes.md 7.16: a file without the CA never reaches Install (FleetRecovery.ValidateBackup refuses it at
+        // the preview), so the page says why in step 1 and installs nothing.
+        var fleet = await SourceFleetAsync(includeCa: false);
+        byte[] bytes = BackupService.Serialize(await fleet.Service.CreateAsync(Passphrase));
+        var recovery = Recovery();
+        using var ctx = Page(Import(), recovery.Recovery);
+        var cut = PreviewFleet(ctx, bytes);
+
+        cut.WaitForAssertion(() => Assert.Contains("holds no CA", cut.Find("[data-testid=restore-error]").TextContent, StringComparison.Ordinal), TimeSpan.FromSeconds(10));
+        Assert.Empty(cut.FindAll("[data-testid=fleet-preview]"));
+        Assert.Equal(FleetRecoveryStage.AwaitingBackup, recovery.Recovery.Status.Stage);
+        Assert.Equal(0, recovery.Restarts());
+    }
+
+    /// <summary>Restore in recovery mode with the file uploaded, the passphrase typed and Preview pressed.</summary>
+    private static IRenderedComponent<MirbadLLM.Web.Components.Pages.Restore> PreviewFleet(Bunit.BunitContext ctx, byte[] bytes)
+    {
+        var cut = ctx.Render<MirbadLLM.Web.Components.Pages.Restore>();
+        cut.FindComponent<Microsoft.AspNetCore.Components.Forms.InputFile>().UploadFiles(Bunit.InputFileContent.CreateFromBinary(bytes, "backup.json"));
+        cut.Find("[data-testid=restore-passphrase]").Change(Passphrase);
+        cut.Find("[data-testid=preview-restore]").Click();
+        return cut;
+    }
+
     private static async Task WaitUntilAsync(Func<bool> condition)
     {
         var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);

@@ -135,6 +135,32 @@ public sealed partial class DeployArtifactsTests
         }
     }
 
+    [Fact]
+    public void DemoRuntimes_AnEmbeddingModelAndAReranker_ThatTheRegistryAccepts_AndConnectReadsAsTheirKind()
+    {
+        // Connect's wish (phase 7): D-04 seen without adding models by hand. Stopped and start on request, never started here.
+        string script = File.ReadAllText(RepoFile("deploy", "demo", "demo.sh")).ReplaceLineEndings("\n");
+        string readme = File.ReadAllText(RepoFile("tools", "ui-check", "README.md"));
+        Assert.Contains("  for pooled in fake-embedding fake-reranker; do\n", script, StringComparison.Ordinal);
+        Assert.True(script.IndexOf("for pooled in", StringComparison.Ordinal) > script.IndexOf("if has runtimes; then\n  step", StringComparison.Ordinal));
+        var expected = new Dictionary<string, PoolingMode> { ["fake-embedding"] = PoolingMode.Embedding, ["fake-reranker"] = PoolingMode.Reranker };
+        Assert.Equal(expected.Keys.Order(), Directory.GetFiles(RepoFile("deploy", "demo", "pooling")).Select(Path.GetFileNameWithoutExtension).Order());
+        foreach (var (id, kind) in expected)
+        {
+            var model = JsonSerializer.Deserialize<ModelDefinition>(File.ReadAllText(RepoFile("deploy", "demo", "pooling", id + ".json")), DemoJson)!;
+            Assert.Equal(id, model.Id);
+            JsonModelRegistry.Validate(model);
+            Assert.Equal(kind, PoolingDetection.Detect(model));
+            Assert.Equal(QualificationState.Supported, ModelCapabilities.Task(model).State); // the launch and the tags agree
+            Assert.False(model.AutoStart);
+            Assert.True(model.StartOnRequest);
+            Assert.DoesNotContain($"traffic \"{id}\"", script, StringComparison.Ordinal);
+            Assert.Equal("demo-pc", model.Placement!.NodeId);
+            Assert.Contains($"checkpoint demo-pc {model.ModelPath} ", script, StringComparison.Ordinal);
+            Assert.Contains($"`{id}`", readme, StringComparison.Ordinal);
+        }
+    }
+
     private static ModelDefinition Definition(string id) =>
         JsonSerializer.Deserialize<ModelDefinition>(File.ReadAllText(RepoFile("deploy", "demo", "runtimes", id + ".json")), DemoJson)!;
 

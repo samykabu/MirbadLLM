@@ -49,7 +49,8 @@
 #              fake-basalt on demo-pc; fake-sglang, fake-nim (demo-dgx then offers NIM, with that image approved) and
 #              fake-tensorfold on demo-dgx; fake-mlx on a third node demo-mac (MLX as a native process, no Docker). Their
 #              checkpoint folders are small fakes the product's readers accept: config.json, sparse weight files and GGUF
-#              headers without tensor data (gguf.sh). Nothing starts these models. Not with empty.
+#              headers without tensor data (gguf.sh). Also an embedding model (fake-embedding) and a reranker
+#              (fake-reranker), vLLM on demo-pc, for Connect. Nothing starts these models. Not with empty.
 #   operate    what the Operate screens (Nodes, a node, Services) are for, on two more nodes. demo-edge (two GPUs) is
 #              Degraded: its disk is nearly full and GPU 1 was replaced under the model fake-speech; its agent is from
 #              another build and claims an update helper (an update sent to it fails: nothing is installed); it has host
@@ -385,6 +386,15 @@ if has runtimes; then
   for model in fake-vllm fake-llamacpp fake-basalt fake-sglang fake-nim fake-tensorfold fake-mlx; do
     wait_until 120 "the node of $model to accept it" http POST /api/models "$(cat "$HERE/runtimes/$model.json")"
     echo "    $model"
+  done
+  # An embedding model and a reranker (vLLM on demo-pc, stopped, start on request; deploy/demo/pooling/<id>.json), so
+  # Connect shows each kind with its path (/v1/embeddings, /v1/rerank). The fake model server answers /v1/embeddings and
+  # has no /v1/rerank; nothing here starts either of them.
+  checkpoint demo-pc demo-qwen3-embedding-0.6b Qwen3ForCausalLM 28 1024 16 8 1200000000
+  checkpoint demo-pc demo-qwen3-reranker-0.6b Qwen3ForCausalLM 28 1024 16 8 1200000000
+  for pooled in fake-embedding fake-reranker; do
+    wait_until 120 "the node of $pooled to accept it" http POST /api/models "$(cat "$HERE/pooling/$pooled.json")"
+    echo "    $pooled"
   done
 fi
 

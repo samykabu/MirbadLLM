@@ -322,8 +322,18 @@ internal sealed class FakeBackupMountClient : IHostAgentBackupMountClient
 
     public int Removes { get; private set; }
 
-    public Task<HostAgentBackupMount> GetBackupMountAsync(CancellationToken ct = default) =>
-        Unavailable is not null ? Task.FromException<HostAgentBackupMount>(Unavailable) : Task.FromResult(Mount);
+    /// <summary>When set, a status read waits for it (a host agent that is slow to answer).</summary>
+    public Task? StatusGate { get; set; }
+
+    public async Task<HostAgentBackupMount> GetBackupMountAsync(CancellationToken ct = default)
+    {
+        if (StatusGate is { } gate)
+        {
+            await gate.WaitAsync(ct);
+        }
+
+        return Unavailable is not null ? throw Unavailable : Mount;
+    }
 
     public Task<HostAgentBackupMountTest> TestBackupMountAsync(HostAgentBackupMountRequest request, CancellationToken ct = default)
     {

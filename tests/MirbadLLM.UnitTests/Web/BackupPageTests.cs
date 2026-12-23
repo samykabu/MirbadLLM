@@ -139,6 +139,7 @@ public sealed class BackupPageTests : IDisposable
 
         Assert.Equal("Off", cut.Find("[data-testid=schedule-state]").TextContent.Trim());
         Assert.NotNull(cut.Find("[data-testid=destination-off]"));
+        Assert.Equal(["schedule-card:c-s4", "setup-checklist:c-s8"], CardsBeside(cut, "schedule-card"));
         Assert.Contains("no backup folder is configured", cut.Find("[data-testid=backup-now-why]").TextContent, StringComparison.Ordinal);
         Assert.Contains("Nowhere", cut.Find("[data-testid=stored-on]").TextContent, StringComparison.Ordinal);
         Assert.Equal("No backup files", cut.Find("[data-testid=backup-files-empty] h2, [data-testid=backup-files-empty] h3").TextContent.Trim());
@@ -170,6 +171,50 @@ public sealed class BackupPageTests : IDisposable
         cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=download-ready]")), TimeSpan.FromSeconds(10));
         Assert.Matches(@"mirbadllm-backup-dgx-\d{8}-\d{6}\.json", cut.Find("[data-testid=download-ready]").TextContent);
         Assert.Equal("true", cut.Find("[data-testid=download-dialog]").GetAttribute("data-open")); // the outcome is read where it was asked for
+        // The browser did not start the download (no script answered): the one-time link is offered instead (cov 29).
+        var link = cut.Find("[data-testid=download-link]");
+        Assert.StartsWith("api/backup/download/", link.GetAttribute("href"), StringComparison.Ordinal);
+        Assert.Matches(@"^mirbadllm-backup-dgx-\d{8}-\d{6}\.json$", link.GetAttribute("download"));
+        Assert.Contains("The link works once, for two minutes", cut.Find("[data-testid=download-ready]").TextContent, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Download_ABackupThatCannotBeMade_IsSaidInTheDialog_InPlainWords()
+    {
+        // cov 29: the error callout of Download a copy; the cause in words, never the exception's text (XC-05).
+        var page = Create(models: new ModelDefinition { Id = "a", ServedName = "A", ModelPath = "A" });
+        page.Registry.ReadFailure = new IOException("Disk read error (sector 99) at /data/models.json");
+        using var ctx = page.Context;
+        var cut = ctx.Render<Backup>();
+
+        cut.ClickAt("[data-testid=open-download]");
+        cut.ClickAt("[data-testid=download-backup]");
+
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=download-error]")), TimeSpan.FromSeconds(10));
+        var error = cut.Find("[data-testid=download-error]");
+        Assert.Contains("The backup could not be created", error.TextContent, StringComparison.Ordinal);
+        Assert.EndsWith("Nothing changed.", error.TextContent.Trim(), StringComparison.Ordinal);
+        Assert.DoesNotContain("sector 99", cut.Markup, StringComparison.Ordinal);
+        Assert.Empty(cut.FindAll("[data-testid=download-ready]"));
+        Assert.Equal("true", cut.Find("[data-testid=download-dialog]").GetAttribute("data-open"));
+    }
+
+    [Fact]
+    public void Schedule_AConfiguredTimeThatIsNotHHmm_RunsAt0300_AndTheNextRunSaysSo()
+    {
+        // cov 13: the invalid-value note of "Daily at"; the scheduler falls back to 03:00.
+        string dir = ExistingBackupDir();
+        var page = Create(backupDirectory: dir);
+        using var ctx = page.Context;
+        var options = Options.Create(new BackupOptions { Directory = dir, DailyAt = "7pm", HostName = "dgx" });
+        var scheduler = new BackupScheduler(page.Backups, new BackupDirectory(options), options, TimeProvider.System, NullLogger<BackupScheduler>.Instance);
+        ctx.Services.AddSingleton(scheduler);
+
+        var cut = ctx.Render<Backup>();
+
+        var next = scheduler.GetStatus().NextRunAt!.Value;
+        Assert.Equal(new TimeOnly(3, 0), TimeOnly.FromDateTime(next.LocalDateTime));
+        Assert.Contains("7pm is not HH:mm: 03:00 is used", cut.Find("[data-testid=next-run]").TextContent, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -396,6 +441,38 @@ public sealed class BackupPageTests : IDisposable
         Assert.Contains("host-services.md", item.TextContent, StringComparison.Ordinal);
         Assert.Empty(cut.FindAll("[data-testid=destination-kind]"));
         Assert.Empty(cut.FindAll("[data-testid=destination-save]"));
+        // With no form, Destination trades places with Setup, whose items read at full width (KIT rule 1).
+        Assert.Equal(["schedule-card:c-s4", "setup-checklist:c-s8"], CardsBeside(cut, "schedule-card"));
+        Assert.Equal(["backup-files-card:c-s8", "destination-panel:c-s4"], CardsBeside(cut, "backup-files-card"));
+        Assert.Equal("Docs: host-services.md", cut.Find("[data-testid=destination-panel] .c-cf [data-testid=destination-no-agent-docs]").TextContent.Trim());
+    }
+
+    /// <summary>The cards of the grid row that holds the card, in order, each with its span class.</summary>
+    private static string[] CardsBeside(IRenderedComponent<Backup> cut, string testId) =>
+        [.. cut.Find($"[data-testid={testId}]").ParentElement!.Children.Where(c => c.ClassList.Contains("c-card"))
+            .Select(c => $"{c.GetAttribute("data-testid")}:{c.ClassList.Single(k => k.StartsWith("c-s", StringComparison.Ordinal))}")];
+
+    [Fact]
+    public void Destination_WhileTheHostAgentIsAsked_IsABusyCard_ThenTheForm_InTheDrawnLayout()
+    {
+        // cov 14: "Checking where backups go…" while the host agent answers; the cards do not move once it has.
+        var page = Create(backupDirectory: ExistingBackupDir());
+        using var ctx = page.Context;
+        var answer = new TaskCompletionSource();
+        AddDestination(ctx, new FakeBackupMountClient { StatusGate = answer.Task });
+        var cut = ctx.Render<Backup>();
+
+        var card = cut.Find("[data-testid=destination-panel]");
+        Assert.Equal("true", card.GetAttribute("aria-busy"));
+        Assert.Contains("Checking where backups go…", card.QuerySelector(".c-note")!.TextContent, StringComparison.Ordinal);
+        Assert.Empty(cut.FindAll("[data-testid=destination-kind]"));
+        Assert.Equal(["schedule-card:c-s4", "destination-panel:c-s8"], CardsBeside(cut, "schedule-card"));
+
+        answer.SetResult();
+
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=destination-kind]")), TimeSpan.FromSeconds(10));
+        Assert.Null(cut.Find("[data-testid=destination-panel]").GetAttribute("aria-busy"));
+        Assert.Equal(["schedule-card:c-s4", "destination-panel:c-s8"], CardsBeside(cut, "schedule-card"));
     }
 
     [Fact]
@@ -410,6 +487,8 @@ public sealed class BackupPageTests : IDisposable
         Assert.Contains("on dgx's disk", cut.Find("[data-testid=destination-local-note]").TextContent, StringComparison.Ordinal);
         Assert.Empty(cut.FindAll("[data-testid=destination-fields]"));
         Assert.Empty(cut.FindAll("[data-testid=destination-disconnect]")); // nothing to disconnect
+        Assert.Equal(["schedule-card:c-s4", "destination-panel:c-s8"], CardsBeside(cut, "schedule-card")); // the drawn layout, with a form
+        Assert.Equal(["backup-files-card:c-s8", "setup-checklist:c-s4"], CardsBeside(cut, "backup-files-card"));
 
         cut.ClickAt("[data-testid=destination-kind-smb]");
         var server = cut.Find("[data-testid=destination-server]");

@@ -394,7 +394,7 @@
         }
         else
         {
-            <Card Span="8" Title="Models" Table="true" TestId="preview-models" Tools="@(UnmatchedBackupNodes.Any() ? GroupTargets(preview) : null)">
+            <Card Span="9" Title="Models" Table="true" TestId="preview-models" Tools="@(UnmatchedBackupNodes.Any() ? GroupTargets(preview) : null)">
                 <NoteContent><span data-testid="preview-selected"><span class="c-num">@_selected.Count</span> of <span class="c-num">@preview.Models.Count</span> selected</span></NoteContent>
                 <ChildContent>
                     @if (preview.Models.Count == 0)
@@ -406,7 +406,7 @@
                     }
                     else
                     {
-                        <table class="c-tbl" data-testid="preview-table">
+                        <table class="c-tbl c-rs-models" data-testid="preview-table">
                             <caption class="c-sr">Models in the backup</caption>
                             <thead>
                                 <tr>
@@ -504,7 +504,7 @@
                 </Footer>
             </Card>
 
-            <Card Span="4" Title="Other parts" Note="@(Parts.Count == 0 ? "none in this file" : $"{PartsTicked} of {Parts.Count} ticked")" TestId="restore-options">
+            <Card Span="3" Title="Other parts" Note="@(Parts.Count == 0 ? "none in this file" : $"{PartsTicked} of {Parts.Count} ticked")" TestId="restore-options">
                 <ChildContent>
                     <div class="c-rs-opt">
                         @if (SelectedExisting > 0)
@@ -530,7 +530,7 @@
                         }
                     </div>
                 </ChildContent>
-                <Footer><span data-testid="restore-choice">@ChoiceText</span></Footer>
+                <Footer><span class="c-rs-choice" data-testid="restore-choice">@ChoiceText</span></Footer>
                 <FooterActions>
                     <ActionButton Kind="ButtonKind.Primary" aria-haspopup="dialog" DisabledReason="@RestoreOff" OnClick="OpenConfirm" TestId="restore-button">Restore…</ActionButton>
                 </FooterActions>

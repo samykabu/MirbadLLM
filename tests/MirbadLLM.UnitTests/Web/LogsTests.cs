@@ -245,8 +245,12 @@ public sealed class LogsTests
         var cut = Render(ctx);
         WaitForLines(cut, "INFO a\n");
 
-        await ctx.DisposeComponentsAsync();
+        // bUnit queues the removal on the renderer's dispatcher and clears its list of roots at once; while the page's
+        // 100 ms tick holds the dispatcher, the queued removal finds no root and the page is never disposed. Asked from
+        // the dispatcher itself, the removal runs before the list is cleared.
+        await ctx.Renderer.Dispatcher.InvokeAsync(ctx.DisposeComponentsAsync);
 
+        Assert.True(cut.IsDisposed);
         Assert.Equal(1, runtime.Opened);
         // The reader ends on its own task once the page cancels it, which can be just after disposal returns.
         Assert.True(SpinWait.SpinUntil(() => runtime.Closed == 1, Wait), $"closed {runtime.Closed} of 1 stream");
