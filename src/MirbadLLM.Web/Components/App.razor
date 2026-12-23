@@ -21,18 +21,15 @@
             document.documentElement.setAttribute('data-bs-theme', theme);
         })();
     </script>
-    <link rel="stylesheet" href="@Assets["lib/bootstrap/css/bootstrap.min.css"]" />
+    @* app.css: the tokens and the element base; c.css: option C's classes, every one starting with "c-". *@
     <link rel="stylesheet" href="@Assets["app.css"]" />
-    @* Option C. Every class in it starts with "c-", so it changes nothing on a page that is not rebuilt (see the file's header). *@
     <link rel="stylesheet" href="@Assets["c.css"]" />
     <link rel="stylesheet" href="@Assets["MirbadLLM.Web.styles.css"]" />
     <ImportMap />
     <HeadOutlet @rendermode="InteractiveServer" />
 </head>
 
-@* --ss-statusbar-h is what stays at the top of the window. Pages that are not rebuilt use it for their sticky offsets
-   and window-high panes; with the two bars of option C it is --c-bars (wwwroot/c.css), not the 48 px of the old status bar. *@
-<body style="--ss-statusbar-h: var(--c-bars)">
+<body>
     <Routes />
     <ReconnectModal />
     <script src="@Assets["_framework/blazor.web.js"]" autostart="false"></script>

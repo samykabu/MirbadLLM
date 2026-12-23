@@ -192,32 +192,24 @@ public sealed partial class HardeningTests
     }
 
     [Fact]
-    public void Tables_StackByContainerWidth_AndScrollWithAVisibleAffordance()
+    public void Tables_ScrollSidewaysInsideTheirCard_AndTheOldBorderTokenStaysGone()
     {
-        string css = RepoFile("src/MirbadLLM.Web/wwwroot/app.css");
-
-        Assert.Contains("container-type: inline-size;", css, StringComparison.Ordinal);
-        Assert.Contains("@container (max-width: 759.98px) {\n    .data-table--stack thead { display: none; }", css.ReplaceLineEndings("\n"), StringComparison.Ordinal);
-        Assert.Contains("@container (max-width: 959.98px) {\n    .data-table--stack-wide thead { display: none; }", css.ReplaceLineEndings("\n"), StringComparison.Ordinal);
-        Assert.DoesNotContain("@media (max-width: 767.98px) {\n    .data-table--stack", css.ReplaceLineEndings("\n"), StringComparison.Ordinal);
-        Assert.Contains("scrollbar-width: thin;", css, StringComparison.Ordinal);
-        Assert.DoesNotContain("--ss-border-strong", css, StringComparison.Ordinal);
+        // Option C's tables keep their columns and scroll inside the card (c.css); the old stacking tables of app.css
+        // went with the last old page in phase 8.
+        string c = RepoFile("src/MirbadLLM.Web/wwwroot/c.css");
+        Assert.Contains(".c-tbl-wrap { overflow-x: auto; }", c, StringComparison.Ordinal);
+        Assert.DoesNotContain("data-table", RepoFile("src/MirbadLLM.Web/wwwroot/app.css"), StringComparison.Ordinal);
+        Assert.DoesNotContain("--ss-border-strong", RepoFile("src/MirbadLLM.Web/wwwroot/app.css"), StringComparison.Ordinal);
     }
 
     [Fact]
-    public void ScrollingTablePanels_NeverShowASpuriousVerticalScrollbar()
+    public void RowMenus_OpenInTheTopLayer_SoATableNeverClipsThem()
     {
-        // overflow-x: auto alone makes overflow-y compute to auto, so a sub-pixel of vertical overflow drew a
-        // vertical scrollbar on every table panel; overflow-y must be pinned to hidden in the same rule.
-        string css = RepoFile("src/MirbadLLM.Web/wwwroot/app.css").ReplaceLineEndings("\n");
-        var rule = Regex.Matches(css, @"\n\.panel--scroll-x \{(?<body>[^}]*)\}")
-            .Single(m => m.Groups["body"].Value.Contains("overflow-x", StringComparison.Ordinal));
-        Assert.Contains("overflow-x: auto;", rule.Groups["body"].Value, StringComparison.Ordinal);
-        Assert.Contains("overflow-y: hidden;", rule.Groups["body"].Value, StringComparison.Ordinal);
-
-        // Anything that pops out of a table opens in the top layer instead of being clipped by that panel.
-        Assert.Contains(".row-menu-list {", css, StringComparison.Ordinal);
-        Assert.Matches(@"@supports \(position-anchor: --a\) \{\s*\.row-menu-list \{\s*position: fixed;", css);
+        // Anything that pops out of a table opens in the top layer instead of being clipped by the table's card:
+        // option C's row menu is a native popover, fixed, anchored to its button where the browser can.
+        string css = RepoFile("src/MirbadLLM.Web/wwwroot/c.css");
+        Assert.Contains(".c-menu > .c-pop[popover] { position: fixed;", css, StringComparison.Ordinal);
+        Assert.Matches(@"@supports \(position-anchor: --a\) \{ \.c-menu > \.c-pop\[popover\] \{ position-area:", css);
     }
 
     [Fact]
