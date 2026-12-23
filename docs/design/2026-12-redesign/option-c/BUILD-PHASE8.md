@@ -25,7 +25,8 @@ Packages, as in phases 1 to 7: branch `redesign/c-phase8-<name>`, worktree `work
 | cov-b | 3 | 8093 | 10 for phases 4 to 7 | merged (fdbd826) | `phase4/` to `phase7/` `coverage.md` (rows it closes), `phase8/cov-b.md`, small fixes on the screens of phases 4 to 7 that close a row (each listed), their tests |
 | golive | 4 | — | 12 | merged (89c46cf) | `GO-LIVE.md` only |
 | tidy | 4 | 8092 | left-overs of waves 1-3 | merged (a5a2218) | `RebuiltPageAttribute`/`NavPlace.Rebuilt` and the pages' attribute lines, `wwwroot/js/shell.js` (stale `.msg` selector), `PRODUCT.md` (Bootstrap line), unused `ModelFieldHelp` entries, `Ui/FleetStatus.cs` (".;" in Needs you), `Pages/Nodes.razor` counts (XC-10), the tallies of `phase1/` to `phase7/` `coverage.md`, `phase8/coverage.md`, their tests |
-| checks | 5 | 8092 | the phase checks | running | lead: the whole test project twice, all UI checks on all routes in the full demo state, `phase8/coverage.md` |
+| review | 5 | 8093 | the coordinator's review of 23 Dec (7 items) | running | `LlamaCppEditing.cs`, `Mcp/MirbadMcpTools.cs` (its llama.cpp lookup), `NodeStatusCache.cs` (revert the reason's date) and the page that shows it, `ModelEditor.razor` (llama.cpp versions), `PlacementEditing.cs`, `ci.yml` (ui-check job only), `wwwroot/js/tour.js`, `Ui/ImageChangedCallout.razor`, their tests |
+| checks | 6 | 8092 | the phase checks | waiting | lead: the whole test project twice, all UI checks on all routes in the full demo state, `phase8/coverage.md` |
 
 Why this split: the editor fields (A) and the two-way parts (B5) touch different files if `Components/ModelEditor/*`
 waits for wave 2. The stylesheet clean-up (B6) can only prove a rule unused once the old branches are gone, so it
@@ -81,3 +82,10 @@ BUILD-PHASE1 to BUILD-PHASE7 section 3 still hold.
   `FleetStatus.CountModelsOn` (XC-10 still partly: Node detail), tallies recounted, `phase8/coverage.md`
   (`phase8/tidy.md`). Golive: `GO-LIVE.md` (sample records written by this branch's stores read back by main's stores
   in a temporary worktree: no record main cannot read; `backup-schedule.json` is ignored by main).
+- Final run 1 on 830cb67 (with the image build running beside it): 7,196 tests, 3 failed (two Evidence Board tests and
+  one job-results test, untouched by phase 8; a toast read after its 4.2 s and two timeouts); the two classes alone 33 of
+  33. Run 2 alone: 7,196, 1 failed (`FleetExitTests`, "address already in use" on a random port); alone 7 of 7.
+- The coordinator's review of 23 Dec: package `review` fixes items 1-6 (MCP llama.cpp lookup kept as main's, the offline
+  reason's date back to main's format, unverified llama.cpp versions listed, a reason when Docker did not answer, the
+  ui-check job on pull requests only with 60 min, tour.js selectors, the callout's token source); the lead does the
+  GO-LIVE items (6, 7).

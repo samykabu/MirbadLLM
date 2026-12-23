@@ -53,10 +53,10 @@ Disconnect already needed it on main.
 
 Found by diffing `origin/main` against this branch for code that writes under `DataPath`. Main's state files are read
 with `MasterStateJson.Options`: web defaults, string enums, no `UnmappedMemberHandling`. That means an unknown property
-is ignored, and only an unknown enum value would fail. **No stored enum gained a value**: I compared every enum in
+is ignored, and only an unknown enum value would fail. **No stored enum gained a value**: phase 8 compared every enum in
 `src` on both commits, and the new ones are UI-only or never written.
 
-To check the files directly, I wrote records with this branch's own stores (`JsonAgentOperationReferenceStore`,
+To check the files directly, phase 8 wrote records with this branch's own stores (`JsonAgentOperationReferenceStore`,
 `OwnershipStore`, `JsonlAuditLog`) into a temporary data folder, then read them back with main's stores from a
 temporary `git worktree` of `origin/main`. The worktree has since been removed. That check is "Run" in the table.
 
