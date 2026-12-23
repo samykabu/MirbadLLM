@@ -214,6 +214,7 @@
     private NodeActionRequest? _action;
     private IReadOnlyList<ModelDefinition>? _models;
     private IReadOnlyDictionary<string, ModelStatus>? _statuses;
+    private LiveSnapshot? _snapshot;
     private IReadOnlyList<AttentionItem> _needYou = [];
     private Outcome? _outcome;
     private string? _approvedNode;
@@ -253,6 +254,7 @@
     private async Task LoadAsync(LiveSnapshot snapshot)
     {
         _now = _time.GetUtcNow();
+        _snapshot = snapshot;
         _models = snapshot.Models;
         _statuses = snapshot.Statuses;
         try
@@ -374,7 +376,7 @@
     {
         bool acts = _admin is not null && _caller is not null;
         var lines = Why(row, _now);
-        var failed = Alerts(row, _now).FirstOrDefault(a => a.Key == "models");
+        var failed = Alerts(row, _now, failedModels: CountsOn(row)?.Failed).FirstOrDefault(a => a.Key == "models");
         <tr data-testid="@($"nodes-row-{row.Id}")" data-state="@StateBadge.NodeLook(row.State, row.Draining).Slug">
             <td class="c-op-node">
                 <a class="c-name" href="@ObjectLinks.Node(row.Id)" data-testid="@($"nodes-open-{row.Id}")">@row.Id</a>
@@ -570,6 +572,13 @@
         <span class="c-meter" role="img" aria-label="@label" data-testid="@testId"><i style="@string.Create(CultureInfo.InvariantCulture, $"width:{used:0.#}%")"></i></span>
     };
 
+    /// <summary>
+    /// A row's models counted the one way (FleetStatus, XC-10): the models placed on the node, each in the state the
+    /// master reads for it, as the badges beside them and the KPI above. Null until the states were read; the row then
+    /// says what the agent's own list holds.
+    /// </summary>
+    private ModelCounts? CountsOn(NodeRow row) => _snapshot is { Statuses: not null } snapshot ? FleetStatus.CountModelsOn(snapshot, row.Id) : null;
+
     /// <summary>Each placed model as a link with its state as a word (FL-06), then "N Ready of M placed".</summary>
     private RenderFragment ModelsCell(NodeRow row) => __builder =>
     {
@@ -601,7 +610,7 @@
             </div>
         }
 
-        <span class="c-sub" data-testid="@($"nodes-models-count-{row.Id}")"><span class="c-num">@row.ReadyModels</span> Ready of <span class="c-num">@(row.PlacedModels?.ToString(CultureInfo.InvariantCulture) ?? UiFormat.Missing)</span> placed</span>
+        <span class="c-sub" data-testid="@($"nodes-models-count-{row.Id}")"><span class="c-num">@(CountsOn(row)?.Ready ?? row.ReadyModels)</span> Ready of <span class="c-num">@(row.PlacedModels?.ToString(CultureInfo.InvariantCulture) ?? UiFormat.Missing)</span> placed</span>
     };
 
     // ---- What needs you ----
@@ -799,9 +808,10 @@
     /// What needs attention on a node besides its state: an expired or soon-expiring certificate, a failed rotation, an agent
     /// older than this master's protocol or from another build than <paramref name="controllerVersion"/> (default: this
     /// master's), and open operations (MN critique 2026-10-15: the list keeps state, headroom, models
-    /// and alerts; the facts behind them live on the node's page).
+    /// and alerts; the facts behind them live on the node's page). Failed models are <paramref name="failedModels"/> when
+    /// the caller counted them (FleetStatus), else the agent's own list.
     /// </summary>
-    public static List<NodeAlert> Alerts(NodeRow row, DateTimeOffset now, string? controllerVersion = null)
+    public static List<NodeAlert> Alerts(NodeRow row, DateTimeOffset now, string? controllerVersion = null, int? failedModels = null)
     {
         ArgumentNullException.ThrowIfNull(row);
         var alerts = new List<NodeAlert>();
@@ -825,7 +835,7 @@
             }
         }
 
-        int failed = row.Runtimes.Count(r => r.State == ModelState.Failed);
+        int failed = failedModels ?? row.Runtimes.Count(r => r.State == ModelState.Failed);
         if (failed > 0)
         {
             alerts.Add(new("models", failed == 1 ? "1 model failed" : $"{failed} models failed", "state-failed", "failed"));

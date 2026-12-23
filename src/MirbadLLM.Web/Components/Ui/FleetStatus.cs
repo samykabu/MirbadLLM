@@ -214,7 +214,7 @@ public sealed record FleetStatus
         foreach (var node in rows.Where(n => n.State != NodeState.Online || n.Draining))
         {
             attention.Add(new AttentionItem(AttentionKind.Node, node.Id, node.Name, NodeReason(node), ObjectLinks.Node(node.Id),
-                node.Reasons.Count > 0 ? string.Join("; ", node.Reasons) : null, node.Id));
+                node.Reasons.Count > 0 ? ReasonsText(node.Reasons) : null, node.Id));
         }
 
         foreach (var job in jobs)
@@ -231,6 +231,20 @@ public sealed record FleetStatus
             PendingNodes = [.. rows.Where(n => n.State == NodeState.PendingApproval)],
             NodesKnown = true,
         };
+    }
+
+    /// <summary>
+    /// A node's reasons as one line of sentences ("No contact for more than 30 s (…). Last error: …."): each without the
+    /// master's code word (XC-05) and ending in a full stop, so a reason that has one is not followed by "; ".
+    /// </summary>
+    public static string ReasonsText(IEnumerable<string> reasons)
+    {
+        ArgumentNullException.ThrowIfNull(reasons);
+        return string.Join(" ", reasons.Select(reason =>
+        {
+            string text = NodeDetail.ReasonText(reason);
+            return text.EndsWith('.') || text.EndsWith('!') || text.EndsWith('?') ? text : text + ".";
+        }));
     }
 
     /// <summary>

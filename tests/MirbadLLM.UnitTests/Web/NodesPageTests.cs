@@ -231,6 +231,36 @@ public sealed class NodesPageTests
     }
 
     [Fact]
+    public async Task ARowsModelCounts_AreThePlacedModelsInTheMastersStates_NotTheAgentsOwnList()
+    {
+        // XC-10, one count source (FleetStatus): the agent's list still holds a model that moved away ("old", Ready) and
+        // says Stopped for gemma, which the master reads as Failed. The row counts the two models placed here as their
+        // badges say them.
+        await using var ctx = new BunitContext();
+        var live = Dgx() with
+        {
+            Runtimes =
+            [
+                new NodeModelRuntime { ModelId = "qwen", NodeId = "dgx", State = ModelState.Ready },
+                new NodeModelRuntime { ModelId = "old", NodeId = "dgx", State = ModelState.Ready },
+                new NodeModelRuntime { ModelId = "gemma", NodeId = "dgx", State = ModelState.Stopped },
+            ],
+        };
+        Register(ctx, [live], [Record("dgx")], [Placed("qwen", "dgx"), Placed("gemma", "dgx")]);
+        var runtime = new FakeModelRuntime();
+        runtime.SetStatus(new ModelStatus("qwen", ModelState.Ready));
+        runtime.SetStatus(new ModelStatus("gemma", ModelState.Failed));
+        ctx.Services.AddSingleton<IModelRuntime>(runtime);
+
+        var cut = ctx.Render<Nodes>();
+
+        cut.WaitForAssertion(() => Assert.Equal("1 Ready of 2 placed", Squash(Text(cut, "nodes-models-count-dgx"))), TimeSpan.FromSeconds(10));
+        Assert.Equal("1 model failed", Text(cut, "nodes-alert-models-dgx"));
+        Assert.Equal("Failed", Text(cut, "nodes-model-state-dgx-gemma"));
+        Assert.Equal("Ready", Text(cut, "nodes-model-state-dgx-qwen"));
+    }
+
+    [Fact]
     public async Task List_KeepsStateHeadroomModelsAndAlerts_TheNodeFactsLiveOnItsPage()
     {
         await using var ctx = new BunitContext();

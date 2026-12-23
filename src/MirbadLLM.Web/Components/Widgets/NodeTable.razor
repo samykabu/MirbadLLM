@@ -79,7 +79,7 @@
                             }
                             @if (view.Reasons.Count > 0)
                             {
-                                <span class="c-sub" data-testid="@($"node-group-reasons-{key}")">@string.Join("; ", view.Reasons)</span>
+                                <span class="c-sub" data-testid="@($"node-group-reasons-{key}")">@FleetStatus.ReasonsText(view.Reasons)</span>
                             }
                         </td>
                         <td data-tour="@(i == TourRow ? "overview-headroom" : null)">@Memory(line, key)</td>
