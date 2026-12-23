@@ -151,8 +151,6 @@ jobs:
       PYTHONUTF8: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Docker runs Linux containers here
-        run: docker info --format "{{.OSType}}" | findstr /x linux || (echo This runner has no Docker that runs Linux containers. & exit /b 1)
       # Python from its nuget.org package (a folder, no installer: the runner's execution policy stops setup-python's
       # PowerShell script), the version and the file's SHA-256 pinned, in this job's temp folder. Windows' own curl and
       # tar (Git's tar cannot read a zip).
@@ -164,6 +162,9 @@ jobs:
           echo %RUNNER_TEMP%\python\tools>> "%GITHUB_PATH%"
       - name: Playwright and Chromium
         run: python -m pip install --disable-pip-version-check playwright==1.62.0 && python -m playwright install chromium
+      # Says what is missing when it fails: the contexts the CLI knows and the state of Docker Desktop's service.
+      - name: Docker runs Linux containers here
+        run: docker info --format "{{.OSType}}" | findstr /x linux || (echo This runner has no Docker engine that runs Linux containers. & docker context ls & sc query com.docker.service & exit /b 1)
       # With the commit: operate, releases and updatefail compare the master's build with the agents' (preview.sh does the same).
       - name: Build the demo image
         run: docker build -f deploy/Dockerfile --target demo --build-arg SOURCE_REVISION=%GITHUB_SHA:~0,12% -t %UI_IMAGE% .
