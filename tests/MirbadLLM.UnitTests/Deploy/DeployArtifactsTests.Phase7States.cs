@@ -53,6 +53,10 @@ public sealed partial class DeployArtifactsTests
         // The restore is given to the master's last start only, which the restore states force.
         Assert.Contains("${restore:+MirbadLLM__DevSeed__Restore=$restore}", script, StringComparison.Ordinal);
         Assert.Contains("if has attention || has password || has restoring || has restored; then", script, StringComparison.Ordinal);
+
+        // D4: with access, the restore picks the saved token huggingface (by name), so Tokens lists the running restore.
+        Assert.Contains("  access_token=MirbadLLM__DevSeed__RestoreToken=huggingface\n", script, StringComparison.Ordinal);
+        Assert.Contains("${restore:+${access_token:-}}", script, StringComparison.Ordinal);
     }
 
     [Fact]
