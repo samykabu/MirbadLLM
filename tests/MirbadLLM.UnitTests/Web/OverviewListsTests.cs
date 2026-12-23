@@ -180,6 +180,7 @@ public sealed class OverviewListsTests
         var cut = ctx.Render<NeedsYouCard>(p => p.Add(x => x.Items, status.Attention).Add(x => x.NodeId, "demo-dgx").Add(x => x.NodeName, "demo-dgx"));
 
         Assert.Equal("2 on demo-dgx · 5 across the fleet", cut.Find("[data-testid=needs-you-scoped]").TextContent);
+        Assert.Empty(cut.FindAll("[data-testid=needs-you-count]")); // the note says the count; a badge would clip it at 1366 px
         Assert.Equal(5, cut.FindAll("[data-testid=needs-you-list] > li").Count); // the fleet's list stays
         Assert.Equal(["needs-you-model-fake-vision", "needs-you-image-pinned"],
             cut.FindAll("li[data-here=true]").Select(li => li.GetAttribute("data-testid")!).ToArray());
@@ -196,6 +197,7 @@ public sealed class OverviewListsTests
         Assert.Equal("Nothing needs you · nothing in progress", cut.Find(".c-note").TextContent.Trim());
         Assert.Empty(cut.FindAll("[data-testid=needs-you-list]"));
         Assert.Empty(cut.FindAll(".c-cb"));
+        Assert.Empty(cut.FindAll("[data-testid=needs-you-count]")); // no "0" badge: the words say it
         Assert.True(cut.Find("[data-testid=needs-you-activity]").HasAttribute("data-activity-open"));
     }
 

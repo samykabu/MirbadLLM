@@ -7,14 +7,10 @@
    sentence where it has one), and its buttons under it; a cause longer than two lines is clamped and ends with "more",
    which opens Activity (data-activity-open; js/shell.js), where the whole cause is. The last line is In progress
    (ActivityFeed.InProgress plus the page's downloads): starting models with their clock, running jobs, downloads.
-   Under a scope the list stays the fleet's; the head counts the scoped node's items and each of them is marked.
-   With nothing to show the card is one line. *@
+   Under a scope the list stays the fleet's; the head counts the scoped node's items in words (no count badge) and each
+   of them is marked. With nothing to show the card is one line, without a count badge. *@
 <Card Span="0" Title="Needs you" Flush="true" Label="Needs you" TestId="needs-you"
-      ChildContent="@(Items.Count > 0 || InProgress.Count > 0 ? List : null)">
-    <State>
-        <StateBadge Badge="true" Text="@Items.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)" Tone="@CountTone"
-                    Icon="@(Items.Count == 0 ? "state-ready" : "warning")" TestId="needs-you-count" />
-    </State>
+      ChildContent="@(Items.Count > 0 || InProgress.Count > 0 ? List : null)" State="@(Items.Count > 0 && NodeId is null ? Count : null)">
     <NoteContent>
         @if (Items.Count == 0)
         {
@@ -35,6 +31,14 @@
 </Card>
 
 @code {
+    /// <summary>The head's count ("Needs you · 5"). With nothing to show, or under a scope, the note says it ("Nothing needs
+    /// you", "2 on demo-dgx · 5 across the fleet"), so the badge is left out and the note keeps its room at 1366 px.</summary>
+    private RenderFragment Count => __builder =>
+    {
+        <StateBadge Badge="true" Text="@Items.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)" Tone="@CountTone"
+                    Icon="warning" TestId="needs-you-count" />
+    };
+
     /// <summary>The items, then In progress; the card has no body when both are empty.</summary>
     private RenderFragment List => __builder =>
     {
@@ -133,8 +137,7 @@
 
     private List<AttentionItem> OnNode => NodeId is null ? [] : [.. AttentionWords.On(Items, NodeId)];
 
-    private Tone CountTone => Items.Count == 0 ? Tone.Ready
-        : Items.Any(i => AttentionWords.ToneOf(i) == Tone.Failed) ? Tone.Failed : Tone.Busy;
+    private Tone CountTone => Items.Any(i => AttentionWords.ToneOf(i) == Tone.Failed) ? Tone.Failed : Tone.Busy;
 
     private static string Kind(AttentionItem item) => item.Kind.ToString().ToLowerInvariant();
 }

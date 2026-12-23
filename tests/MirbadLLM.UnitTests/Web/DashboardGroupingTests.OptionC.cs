@@ -122,7 +122,7 @@ public sealed partial class DashboardGroupingTests
             Assert.Contains("A pending node cannot take a model", board.TextContent, StringComparison.Ordinal);
             Assert.Equal("nodes/new", board.QuerySelector("a")!.GetAttribute("href"));
             // Needs you is the fleet's list; the head counts the node's items (phase 9, common change 8).
-            Assert.Equal("1", cut.Find("[data-testid=needs-you-count]").TextContent);
+            Assert.Empty(cut.FindAll("[data-testid=needs-you-count]")); // the note says the count; no badge beside it
             Assert.Equal("1 on New box · 1 across the fleet", cut.Find("[data-testid=needs-you] .c-note").TextContent.Trim());
             Assert.Contains("New box waits for approval", Words(cut.Find("[data-testid=needs-you-node-new]").TextContent), StringComparison.Ordinal);
             // Nothing should run there, so no service level is measured.
@@ -206,7 +206,7 @@ public sealed partial class DashboardGroupingTests
         // Scoped (phase 9, common change 8): the list stays the fleet's, the head counts the node's items and they are
         // marked: its model and itself on Lab, the job on the DGX.
         cut.Find("[data-testid=node-option-lab]").Click();
-        Assert.Equal("4", cut.Find("[data-testid=needs-you-count]").TextContent);
+        Assert.Empty(cut.FindAll("[data-testid=needs-you-count]")); // the note says the count
         Assert.Equal("2 on Lab · 4 across the fleet", cut.Find("[data-testid=needs-you] .c-note").TextContent.Trim());
         Assert.Equal(4, cut.FindAll("[data-testid=needs-you-list] > li:not(.c-nyc-prog)").Count);
         Assert.Equal(["needs-you-model-vision", "needs-you-node-lab"], cut.FindAll("[data-testid=needs-you-list] li[data-here=true]").Select(li => li.GetAttribute("data-testid")));
@@ -223,7 +223,7 @@ public sealed partial class DashboardGroupingTests
 
         var cut = ctx.Render<Dashboard>();
 
-        Assert.Equal("0", cut.Find("[data-testid=needs-you-count]").TextContent);
+        Assert.Empty(cut.FindAll("[data-testid=needs-you-count]")); // "Nothing needs you" says it; a "0" badge would clip the line
         // One line (phase 9): the words and what would show there, as the words' title.
         var none = cut.Find("[data-testid=needs-you-none]");
         Assert.Equal("Nothing needs you", none.TextContent);
