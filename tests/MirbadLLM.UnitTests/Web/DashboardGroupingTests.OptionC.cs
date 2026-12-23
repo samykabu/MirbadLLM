@@ -238,7 +238,7 @@ public sealed partial class DashboardGroupingTests
     public void ALongServedName_IsShownWhole_AndNeitherItNorTheStateIsCut()
     {
         // phase 5 fixes: "meta/llama-3.1-8b-instruct" is NIM's own name; with a Starting clock beside it the table
-        // scrolled sideways at 1366. The name cell (c-ov-nmc) lets the whole name wrap (Dashboard.razor.css; the
+        // scrolled sideways at 1366. The name cell (c-mt-nmc) lets the whole name wrap (ModelTable.razor.css; the
         // widths are checked in the browser); nothing in the name or the state is cut with an ellipsis.
         const string nim = "meta/llama-3.1-8b-instruct";
         const string tensorfold = "demo/qwen3-8b-tensorfold";
@@ -255,12 +255,12 @@ public sealed partial class DashboardGroupingTests
 
         foreach (var (row, name) in new[] { ("model-row-ready", nim), ("model-off-loading", tensorfold) })
         {
-            var cell = cut.Find($"tr[data-testid={row}] td.c-ov-nmc");
-            Assert.Equal(name, cell.QuerySelector(".c-ov-nm > a.c-name")!.TextContent.Trim());
+            var cell = cut.Find($"tr[data-testid={row}] td.c-mt-nmc");
+            Assert.Equal(name, cell.QuerySelector(".c-mt-nm > a.c-name")!.TextContent.Trim());
             Assert.Empty(cell.QuerySelectorAll(".c-clip, .c-nowrap"));
         }
 
-        Assert.Equal("vLLM", cut.Find("tr[data-testid=model-row-ready] .c-ov-nm > .c-ov-where").TextContent); // one node: the runtime alone
+        Assert.Equal("vLLM", cut.Find("tr[data-testid=model-row-ready] .c-mt-nm > .c-mt-where").TextContent); // one node: the runtime alone
         Assert.Empty(cut.FindAll("[data-testid=model-off-state-loading] .c-clip, [data-testid=model-row-state-ready] .c-clip"));
         Assert.StartsWith("Starting 13:", Words(cut.Find("[data-testid=model-off-state-loading]").TextContent), StringComparison.Ordinal);
     }

@@ -1,5 +1,12 @@
 /* The Models card (phase 9): layout only, the look is c.css's. The closed section's button (a ghost c-btn) spans the
    table's width, its words on the left and Show or Hide on the right. */
+/* The name with "node · runtime" under it. A long served name ("meta/llama-3.1-8b-instruct") wraps only when the table
+   has no room for it: the minmax(0, …) track keeps the name out of the column's minimum width and still asks for its
+   whole width when there is room. */
+.c-mt-nm { display: grid; grid-template-columns: minmax(0, max-content); align-items: baseline; }
+.c-mt-nm .c-name { white-space: normal; overflow-wrap: break-word; }
+/* Sort, Sort again and All models fold onto a second line when the card is narrower than the three (400 px). */
+.c-mt-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px; }
 .c-mt-flag { margin-left: 6px; white-space: normal; height: auto; min-height: 20px; }
 .c-mt-pol { margin-left: 8px; }
 .c-mt-moretr > td { padding: 0; }

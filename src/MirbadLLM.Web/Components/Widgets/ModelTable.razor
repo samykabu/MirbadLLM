@@ -10,7 +10,7 @@
    opened with one button, each row with its link, its start policy and Start (the page shows the fit check first).
    A colour dot marks only a model drawn in the chart. The Readout button of a row opens the model's readout. *@
 <Card Span="0" Title="@Title" Note="@HeadNote" Table="true" Label="@($"{Title}, {Note}")" TestId="model-table">
-    <Actions>
+    <Actions><span class="c-mt-acts">
         <label class="c-pager">Sort
             <select class="c-input" aria-label="Sort the models" data-testid="model-sort" @onchange="OnSortChanged">
                 @foreach (var sort in Sorts)
@@ -22,7 +22,7 @@
         <ActionButton Small="true" Kind="ButtonKind.Ghost" Icon="refresh" OnClick="SortAgain" TestId="model-sort-again"
                       Title="Rows keep their place between refreshes. Sort again puts them back in the chosen order.">Sort again</ActionButton>
         <ActionButton Small="true" Href="models" Icon="layers" TestId="model-table-all">All models</ActionButton>
-    </Actions>
+    </span></Actions>
     <ChildContent>
         <table class="c-tbl c-ov-lb">
             <caption class="c-sr">Models, @Note</caption>
@@ -49,13 +49,13 @@
                     bool selected = row.Id == SelectedId;
                     bool dot = IsCharted(row);
                     <tr class="@(selected ? "c-sel" : null)" data-testid="@($"model-row-{row.Id}")" @key="row.Id">
-                        <td class="c-ov-nmc">
-                            <span class="c-ov-nm c-mt-nm"><a class="c-name" href="@ObjectLinks.Model(row.Id)">@if (dot)
+                        <td class="c-mt-nmc">
+                            <span class="c-mt-nm"><a class="c-name" href="@ObjectLinks.Model(row.Id)">@if (dot)
                                 {
                                     <span class="c-dot8" style="@($"color:{row.Color}")" data-testid="@($"model-dot-{row.Id}")"></span>@(" ")
                                 }@row.Name</a>@if (row.Where is { } where)
                                 {
-                                    <span class="c-sub c-ov-where">@where</span>
+                                    <span class="c-sub c-mt-where">@where</span>
                                 }</span>
                         </td>
                         <td><StateBadge Text="@row.StateText" Tone="@StateBadge.ToneOf(row.StateTone)" Icon="@row.StateIcon" TestId="@($"model-row-state-{row.Id}")" /></td>
@@ -429,13 +429,13 @@
     {
         bool plain = off.State == ModelState.Stopped;
         <tr class="@(off.State == ModelState.Failed ? "c-bad" : null)" data-testid="@($"model-off-{off.Id}")" @key="@($"off-{off.Id}")">
-            <td class="c-ov-nmc">
-                <span class="c-ov-nm c-mt-nm"><a class="c-name" href="@ObjectLinks.Model(off.Id)">@if (Charted?.Contains(off.Id) == true)
+            <td class="c-mt-nmc">
+                <span class="c-mt-nm"><a class="c-name" href="@ObjectLinks.Model(off.Id)">@if (Charted?.Contains(off.Id) == true)
                     {
                         <span class="c-dot8" style="@($"color:{off.Color}")" data-testid="@($"model-dot-{off.Id}")"></span>@(" ")
                     }@off.Name</a>@if (off.Where is { } where)
                     {
-                        <span class="c-sub c-ov-where">@where</span>
+                        <span class="c-sub c-mt-where">@where</span>
                     }</span>
             </td>
             <td colspan="6" class="c-txt c-wrap">
