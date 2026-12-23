@@ -155,13 +155,14 @@ public sealed partial class DevSeedService(
 
     private async Task RestoreAsync(RestoreJobService restores, string name, CancellationToken ct)
     {
-        if (services.GetService<BackupDirectory>()?.Resolve(name) is not { } path)
+        if (services.GetService<BackupDirectory>() is not { } directory || directory.Resolve(name) is null)
         {
             LogRestoreFileMissing(logger, name);
             return;
         }
 
-        var backup = BackupService.Parse(await File.ReadAllBytesAsync(path, ct).ConfigureAwait(false));
+        // The Restore page's reader: no link, at most BackupService.MaxFileBytes.
+        var backup = BackupService.Parse(await directory.ReadAsync(name, ct).ConfigureAwait(false));
         IReadOnlyList<string> nodeIds = services.GetService<INodeRegistry>() is { } registry
             ? [.. (await registry.ListAsync(ct).ConfigureAwait(false)).Where(n => n.Approved && !n.Revoked).Select(n => n.Id)]
             : [];

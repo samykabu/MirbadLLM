@@ -258,6 +258,32 @@ public sealed class BackupPhase7Tests : IDisposable
         Assert.Contains("larger than 16 MiB", tooLarge.Message, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task ReadAsync_ALinkWithABackupFileName_IsRefused_SoNothingOutsideTheFolderIsRead()
+    {
+        // The fix round's item 3: a symbolic link (or reparse point) in the folder is not a backup file of the folder.
+        Directory.CreateDirectory(BackupDir);
+        var (scheduler, _) = CreateScheduler();
+        var written = await scheduler.RunNowAsync();
+        string outside = Path.Combine(_root, "outside.json");
+        File.Copy(Path.Combine(BackupDir, written.FileName!), outside);
+        const string linkName = "mirbadllm-backup-dgx-20261001-030000.json";
+        try
+        {
+            File.CreateSymbolicLink(Path.Combine(BackupDir, linkName), outside);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Assert.Skip("Creating symbolic links is not permitted for this user.");
+        }
+
+        var directory = new BackupDirectory(Configured(BackupDir));
+
+        var refused = await Assert.ThrowsAsync<BackupFormatException>(() => directory.ReadAsync(linkName));
+        Assert.Contains("is a link", refused.Message, StringComparison.Ordinal);
+        Assert.Single(BackupService.Parse(await directory.ReadAsync(written.FileName)).Models); // a real file still reads
+    }
+
     // ---------------------------------------------------------------- the SMB password asked only when it changes (7.8)
 
     [Fact]
