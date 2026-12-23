@@ -82,6 +82,14 @@ public sealed class DevFakeRuntimeOptions
     /// </summary>
     public TimeSpan? DownloadTime { get; set; }
 
+    /// <summary>
+    /// Images the fake Docker Engine lists (<see cref="NoDockerHandler"/>), each a tag and the image id it names, so the node
+    /// reports them. The demo's <c>imagepin</c> state lists a model's tag on another id than the model pinned, which the
+    /// master shows as "Image changed". Nothing is pulled or run: the fake engine still refuses every other call.
+    /// </summary>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "CA2227:Collection properties should be read only", Justification = "Bound from configuration.")]
+    public List<DevFakeImage>? Images { get; set; }
+
     /// <summary>The runtimes parsed from <see cref="ProcessRuntimes"/> by <see cref="Validate"/> (empty when none).</summary>
     public IReadOnlyList<RuntimeCapability> ProcessRuntimeCapabilities { get; private set; } = [];
 
@@ -121,6 +129,11 @@ public sealed class DevFakeRuntimeOptions
         }
 
         ProcessRuntimeCapabilities = ParseProcessRuntimes();
+        if ((Images ?? []).Any(i => string.IsNullOrWhiteSpace(i.Ref) || i.Id?.StartsWith("sha256:", StringComparison.Ordinal) != true))
+        {
+            throw Invalid($"{SectionName}:Images: each image needs a Ref (a tag) and an Id that starts with sha256:.", nameof(Images));
+        }
+
         if (DiskTotalGiB.HasValue != DiskFreeGiB.HasValue || DiskTotalGiB is not (null or (> 0 and <= 1048576))
             || DiskFreeGiB is not (null or >= 0) || DiskFreeGiB > DiskTotalGiB)
         {
@@ -244,3 +257,13 @@ public sealed class DevFakeRuntimeOptions
 /// <param name="Name">Product name.</param>
 /// <param name="TotalGiB">VRAM total.</param>
 public sealed record DevFakeGpu(int Index, string Uuid, string Name, double TotalGiB);
+
+/// <summary>An image the fake Docker Engine lists (<see cref="DevFakeRuntimeOptions.Images"/>).</summary>
+public sealed class DevFakeImage
+{
+    /// <summary>The tag, e.g. <c>lmsysorg/sglang:v0.5.4</c>.</summary>
+    public string Ref { get; set; } = "";
+
+    /// <summary>The image id it names, <c>sha256:…</c>.</summary>
+    public string Id { get; set; } = "";
+}
