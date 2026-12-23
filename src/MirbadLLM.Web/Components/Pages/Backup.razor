@@ -200,7 +200,8 @@
                                         <ActionButton Small="true" Icon="download" Href="@($"api/backup/files/{Uri.EscapeDataString(file.Name)}")" download="@file.Name"
                                                       Label="@($"Download {file.Name}")" TestId="@($"download-{file.Name}")">Download</ActionButton>
                                         <ActionButton Small="true" Href="@ObjectLinks.RestoreFile(file.Name)" Label="@($"Restore {file.Name}…")" TestId="@($"restore-{file.Name}")">Restore…</ActionButton>
-                                        <ActionButton Small="true" Kind="ButtonKind.Danger" aria-haspopup="dialog" Label="@($"Delete {file.Name}…")" OnClick="() => AskDelete(file)" TestId="@($"delete-{file.Name}")">Delete…</ActionButton>
+                                        <ActionButton Small="true" Kind="ButtonKind.Danger" aria-haspopup="dialog" Label="@($"Delete {file.Name}…")" OnClick="() => AskDelete(file)" TestId="@($"delete-{file.Name}")"
+                                                      DisabledReason="@(_loginEnabled ? null : "Needs the admin login")" ReasonShownAt="backup-files-delete-off">Delete…</ActionButton>
                                     </div>
                                 </td>
                             </tr>
@@ -210,6 +211,11 @@
                 </ChildContent>
                 <Footer>
                     <span data-testid="backup-files-note">@FilesFooterText</span>
+                    @if (!_loginEnabled)
+                    {
+                        @* One reason for the column of Delete… buttons (XC-06); a copy per row does not fit at 1366. *@
+                        <span class="c-why-off" id="backup-files-delete-off" data-testid="backup-files-delete-off">Delete needs the admin login</span>
+                    }
                     <Pager Total="_schedule.Files.Count" @bind-Page="_filesPage" @bind-Size="_filesSize" DefaultSize="FilesPageSize" Sizes="FilesPageSizes"
                            QueryPrefix="files" Noun="files" TestId="backup-files-pager" />
                 </Footer>

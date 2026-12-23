@@ -35,7 +35,8 @@ Backend changes (each with unit tests in `tests/.../Recovery/BackupPhase7Tests.c
   configuration"; "Use configuration again…" (`UseConfigurationAsync`) deletes the saved file, audited.
   **Admin login (fix round, D2):** saving the schedule, Use configuration again and deleting a file need the fresh admin
   login, through the same `RequireAdmin` as Save destination; without it Save schedule is off with "Needs the admin login",
-  and the confirm of the two dialogs says the same.
+  and the confirm of the two dialogs says the same. Each row's Delete… is off too and points (aria-describedby) to one
+  reason in the files table's footer, "Delete needs the admin login" (`ActionButton.ReasonShownAt`).
 - **7.3 delete a backup file:** `BackupDirectory.Delete(name)` (only through `Resolve`: a bare backup file name inside the
   folder) and `BackupScheduler.DeleteFileAsync(name, user, actor)` (under the run lock, so never during a write or prune),
   with an audit line `backup.delete` (new `AuditActions.BackupDelete`; succeeded, refused for no such file, failed with the

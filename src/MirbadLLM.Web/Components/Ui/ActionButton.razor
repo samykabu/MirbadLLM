@@ -4,7 +4,11 @@
    without saying what turns it on. One Primary per view; Danger (dashed red) is for destruction only and opens a
    ConfirmDialog; ConfirmDanger is the button inside that dialog. With Href it is a link drawn as a button; a link
    that is off becomes text with the reason. *@
-@if (Off)
+@if (Off && ReasonShownAt is not null)
+{
+    <button type="@Type" class="@Css" disabled aria-describedby="@ReasonShownAt" aria-label="@Label" title="@Title" data-testid="@TestId" @attributes="Attributes">@Content</button>
+}
+else if (Off)
 {
     @* A pair, so the reason and its control never part onto two lines. *@
     <span class="c-off-pair">
@@ -47,6 +51,13 @@ else
     /// <summary>Why the control is off and what turns it on, in a few words ("Needs a state reading"). Null or empty: the control is on.</summary>
     [Parameter]
     public string? DisabledReason { get; set; }
+
+    /// <summary>
+    /// The id of an element that already prints <see cref="DisabledReason"/> (one reason for a column of buttons): the
+    /// off button points to it with aria-describedby instead of printing its own copy.
+    /// </summary>
+    [Parameter]
+    public string? ReasonShownAt { get; set; }
 
     [Parameter]
     public EventCallback<MouseEventArgs> OnClick { get; set; }

@@ -311,8 +311,9 @@ public sealed class BackupPageTests : IDisposable
     }
 
     [Fact]
-    public async Task DeleteFile_WithoutAdminLogin_TheDialogSaysWhyDeleteIsOff()
+    public async Task DeleteFile_WithoutAdminLogin_EachDeleteButtonIsOff_AndPointsToOneReason()
     {
+        // XC-06: the button says why it is off, like Save destination; one reason for the column, as a copy per row does not fit.
         string dir = ExistingBackupDir();
         var page = Create(backupDirectory: dir, passphrase: "configured");
         page.Reauth.LoginEnabled = false;
@@ -320,10 +321,10 @@ public sealed class BackupPageTests : IDisposable
         var written = await page.Scheduler.RunNowAsync();
         var cut = ctx.Render<Backup>();
 
-        cut.ClickAt($"[data-testid='delete-{written.FileName}']");
-
-        Assert.True(cut.Find("[data-testid=delete-file-confirm]").HasAttribute("disabled"));
-        Assert.Equal("Needs the admin login", cut.Find("[data-testid=delete-file-dialog-why]").TextContent);
+        var delete = cut.Find($"[data-testid='delete-{written.FileName}']");
+        Assert.True(delete.HasAttribute("disabled"));
+        Assert.Equal("backup-files-delete-off", delete.GetAttribute("aria-describedby"));
+        Assert.Equal("Delete needs the admin login", cut.Find("#backup-files-delete-off").TextContent);
         await Assert.ThrowsAsync<AdminReauthenticationException>(() => page.Scheduler.DeleteFileAsync(written.FileName!, TestAdmin.User, "admin:abc123"));
         Assert.True(File.Exists(Path.Combine(dir, written.FileName!)));
     }

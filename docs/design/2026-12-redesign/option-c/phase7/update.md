@@ -70,7 +70,9 @@ Answer 1:
    left to the agent (it fails the update itself after 20 minutes without a helper report). A quiet agent that comes back on the
    new build shows "Agent build verified" (the panel checks the running build first), so an early end does no harm.
 3. **The controller restart** is covered by the same path: the reference is on disk (`operations.json`), the monitor's settle runs
-   after the restart and the node's last contact is read back from `nodes.json`, so the quiet time spans the restart.
+   after the restart. Fix round: the silence counts from no earlier than this controller's start, because a last contact read
+   back from `nodes.json` is stale; and a terminal status the agent reports later replaces a Failed the master set on its own
+   timeout (`ErrorCode` `node_unreachable`), never a Failed the agent reported.
 4. **The cause on the node page** is the agent's sentence (or the master's), then "Check the node's operations before retrying.";
    the prefix "The agent reported:" of phase 6 is gone, because the master's own cause would read wrong after it. A record stored
    before this phase holds only the code (`internal_error`): it reads "The agent has not reported the target build." The next

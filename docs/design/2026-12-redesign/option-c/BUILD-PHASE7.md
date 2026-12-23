@@ -164,10 +164,11 @@ From the package notes (each note's section 3 has the detail and the reason):
 
 1. **Restore's address is `/restore`** (section 1); `/backup?tab=restore` and recovery mode lead there.
 2. **Backups' schedule is edited on the page** (backup, 7.2): configuration stays the default; a save goes to
-   `{DataPath}/backup-schedule.json`, the scheduled passphrase encrypted with Data Protection and never logged. It does not
-   need admin login, as other portal settings do not (Save destination and Disconnect still do).
+   `{DataPath}/backup-schedule.json`, the scheduled passphrase encrypted with Data Protection and never logged. Fix round
+   (owner's D2): it needs the fresh admin login, as Save destination does, and is audited (`backup.schedule`, no secret).
 3. **Delete a backup file** (backup, 7.3) asks first, takes only a validated name inside the backup folder, never while a
-   backup is written, writes the audit line `backup.delete`, and does not need admin login (as Saved runs' Delete).
+   backup is written, writes the audit line `backup.delete`. Fix round (D2): it needs the fresh admin login; without it each
+   Delete… is off and points to one reason in the table's footer ("Delete needs the admin login").
 4. **The SMB password is asked only when it changes** (backup, 7.8): an empty box keeps the saved password, only for the
    same server, share and user.
 5. **Restore with no model** (backup, D-20): any ticked part counts, except "Start the models that were running", which acts
@@ -180,13 +181,15 @@ From the package notes (each note's section 3 has the detail and the reason):
    `Show`), fleet-recovery preflight blockers, the fencing API, the host agent's own `LastError`.
 8. **A failed agent update** (update, answer 1): the master asks the agent about each open agent update every 30 s; the
    agent's failure closes the record with its sentence; 10 minutes of silence from the node (from the update or its last
-   contact, whichever is later) ends it Failed with the master's cause; the reference is on disk, so a restart of the
-   master is covered by the same path. A record from before this phase reads "The agent has not reported the target
+   contact or this master's start, whichever is later) ends it Failed with the master's cause (`ErrorCode`
+   `node_unreachable`); a terminal status the agent reports later replaces only that end (fix round); the reference is on
+   disk, so a restart of the master is covered by the same path. A record from before this phase reads "The agent has not reported the target
    build."
 9. **The revoked date needed no backend change** (keys): `ApiKeyRecord.RevokedAt` has always been stored and is what marks
    a key revoked.
 10. **"Used by"** (keys, 7.37, AC-04) lists the models that name a token (by name, as a start reads it) and the Model
-    Almanac pairing credential; it cannot list running downloads, which keep only the value. Renaming a token a model
+    Almanac pairing credential, and (fix round, D4) the running downloads, moves and restores started with the token: they
+    record its name, never its value; old records without a name are not listed. Renaming a token a model
     names breaks its next start: the Edit dialog says so (not in the design).
 11. **Add key and the token form are the page's own dialogs**, not `ConfirmDialog`: the created view refuses Esc until "I
     have copied it" is ticked, and the forms check as you type.
@@ -258,8 +261,9 @@ verified" lines).
 
 ## 8. What is left
 
-- For the owner: Backups' schedule and Delete a backup file do not need admin login (decisions 2 and 3); Tokens cannot say
-  which token a running download uses (decision 10); a failed update is ended after 10 minutes of silence (decision 8).
+- The owner's decisions of 23 Dec were built in the fix round (`work/briefs/phase7-fix.md`, report
+  `work/briefs/phase7-fix-report.md`): admin login for the schedule and Delete, token names on running work, 16 review items.
+  The demo seed stays for phase 8 (D3).
 - Backups in the full demo state is 1.32x at 1366 (section 5).
 - Backups' Setup "System message" (a collapsed Details, kept from today) prints the host agent's raw message, which can
   name an internal route ("BackupMountGet").
