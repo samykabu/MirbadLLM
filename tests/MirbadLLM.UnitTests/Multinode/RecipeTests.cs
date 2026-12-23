@@ -184,6 +184,54 @@ public sealed class RecipeTests
         Assert.Null((await runtime.GetStatusAsync(placed.Id, Ct)).ImageChanged);
     }
 
+    [Fact]
+    public async Task ASecondRefreshNobodyReadsThroughMcpLeavesNoStalePinAndItsCloseElsewherePinsTheNewBuild()
+    {
+        var recipe = InstallRecipe.Find("qwen4-35b-fp8-tensorfold-v1");
+        var placed = recipe.Model with { InstallRecipeId = recipe.Id, Placement = new ModelPlacement(MoveCluster.Target) };
+        await using var cluster = await MoveCluster.StartAsync(o => WithTensorFold(o), o => WithTensorFold(o), [], placed);
+        cluster.Pc.AddImage(recipe.LocalImage);
+        await using var master = await cluster.StartMasterAsync();
+        var runtime = master.Get<IModelRuntime>();
+        var runner = master.Get<AgentOperationRunner>();
+        var cache = master.Get<MirbadLLM.Orchestration.Nodes.NodeStatusCache>();
+        cache.UpdateCapabilities(MoveCluster.Target, await master.Client(MoveCluster.Target).GetCapabilitiesAsync(Ct));
+
+        async Task<AgentOperationReference> RefreshAsync()
+        {
+            var refresh = await master.Moves.RefreshRecipeImageAsync(placed.Id, Operator, Ct);
+            AgentOperationReference reference = (await runner.GetReferenceAsync(refresh.OperationId, Ct))!;
+            // Not the MCP read: the runner's own observation, as the node monitor and a master restart use it.
+            for (int i = 0; i < 300 && reference.Status == AgentOperationReferenceStatus.Open; i++)
+            {
+                await Task.Delay(100, Ct);
+                reference = (await runner.ObserveAsync(reference, Ct)).Reference;
+            }
+            Assert.Equal(AgentOperationOutcome.Succeeded, reference.Outcome);
+            return reference;
+        }
+
+        await RefreshAsync();
+        string first = (await master.Models.GetAsync(placed.Id, Ct))!.Container!.PinnedImageId!;
+        Assert.NotNull(first);
+
+        // The second refresh drops the first pin when it is submitted, and its close pins the new build.
+        var second = await master.Moves.RefreshRecipeImageAsync(placed.Id, Operator, Ct);
+        Assert.Null((await master.Models.GetAsync(placed.Id, Ct))!.Container!.PinnedImageId);
+        AgentOperationReference reference = (await runner.GetReferenceAsync(second.OperationId, Ct))!;
+        for (int i = 0; i < 300 && reference.Status == AgentOperationReferenceStatus.Open; i++)
+        {
+            await Task.Delay(100, Ct);
+            reference = (await runner.ObserveAsync(reference, Ct)).Reference;
+        }
+        string built = (await master.Client(MoveCluster.Target).ListImagesAsync(Ct)).Single(i => i.Ref == recipe.LocalImage).Id!;
+        Assert.NotEqual(first, built);
+        Assert.Equal(built, (await master.Models.GetAsync(placed.Id, Ct))!.Container!.PinnedImageId);
+        Assert.Null((await runtime.GetStatusAsync(placed.Id, Ct)).ImageChanged);
+        LaunchSpecBuilder.RequirePinnedImage((await master.Models.GetAsync(placed.Id, Ct))!, (await master.Get<INodeRegistry>().GetAsync(MoveCluster.Target, Ct))!,
+            cache.GetNode(MoveCluster.Target)!.Capabilities!.Images); // a start is not refused
+    }
+
     private static FakeAgentOptions WithTensorFold(FakeAgentOptions o, bool upstreamVision = true)
     {
         string[] recipeBuilds = upstreamVision
