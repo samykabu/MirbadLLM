@@ -91,7 +91,7 @@
                     }
                 </span>
             }
-            <span class="c-subnav-stamp"><LiveStamp At="_status.At == default ? null : _status.At" TestId="subnav-updated" /></span>
+            <span class="c-subnav-stamp"><LiveStamp At="_goodAt" TestId="subnav-updated" /></span>
             <span class="c-sep" aria-hidden="true"></span>
             <a href="chat" data-testid="subnav-chat">Try a model</a>
             <a href="access" data-testid="subnav-connect">Connect a client</a>
@@ -139,6 +139,20 @@
     private bool _ownsLive;
     private IDisposable? _subscription;
     private ShellStatus _status = ShellStatus.Empty;
+
+    /// <summary>
+    /// When the last whole reading was taken: Updated counts from it, so a failed reading lets the stamp age and turn
+    /// stale (common change 33) rather than say "Updated 2s ago" over figures the page keeps from before.
+    /// </summary>
+    private DateTimeOffset? _goodAt;
+
+    private void Stamp(LiveSnapshot snapshot)
+    {
+        if (snapshot.Error is null)
+        {
+            _goodAt = snapshot.At;
+        }
+    }
     private NavPlace _place = NavMap.Find("");
     private string? _readFor;
     private string? _jobTitle;
@@ -146,9 +160,12 @@
     protected override async Task OnInitializedAsync()
     {
         _live = LiveDataService.Resolve(Services, out _ownsLive);
-        _status = await ShellStatus.ReadAsync(Services, await _live.GetAsync(Needs));
+        var first = await _live.GetAsync(Needs);
+        Stamp(first);
+        _status = await ShellStatus.ReadAsync(Services, first);
         _subscription = _live.Subscribe(Needs, snapshot => InvokeAsync(async () =>
         {
+            Stamp(snapshot);
             _status = await ShellStatus.ReadAsync(Services, snapshot);
             StateHasChanged();
         }));
