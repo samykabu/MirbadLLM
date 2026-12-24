@@ -62,14 +62,16 @@ it as the SMTP password: Gmail refuses the account's own one.
 
 ## A forgotten password
 
-- **With mail**: **Forgot password?** on the sign-in page sends a link that works once, for 30 minutes. The answer is
+- **With mail**: **Forgot password?** on the sign-in page sends a link that works once, for 30 minutes. A second
+  request within 10 minutes sends nothing, and neither does one from somebody whose invite is still open. The answer is
   the same whether or not the user exists.
 - **Without mail**: another Admin presses **Send reset link…** on **Access › Users** and passes the link on.
 - **No Admin can sign in**: set `MIRBADLLM_ADMIN_PASSWORD` in `deploy/.env`, restart the master and sign in as the
   first Admin (`admin`, unless they chose another name on the first visit) with it. If the password was once changed in
   the console, `admin-password.hash` in the data folder counts instead of the setting; delete that file first.
 - **`users.json` is damaged**: MirbadLLM leaves the file as it is, logs an error and lets the admin password in, with
-  any user name, as an emergency Admin. Put the file back from a backup and restart.
+  any user name, as an emergency Admin. Put the file back from a backup and restart. Do not just delete it: on a
+  master with no users and no admin password, the next visitor becomes the Admin. Set `MIRBADLLM_ADMIN_PASSWORD` first.
 
 ## Where users are kept
 

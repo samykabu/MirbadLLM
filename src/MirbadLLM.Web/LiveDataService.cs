@@ -245,6 +245,11 @@ public sealed class LiveDataService : IAsyncDisposable
         {
             while (await timer.WaitForNextTickAsync(ct).ConfigureAwait(false))
             {
+                if (!_services.Can(UserRole.Viewer))
+                {
+                    continue; // the session ended: this circuit gets nothing more
+                }
+
                 tick++;
                 if (tick % TicksPerRefresh == 0)
                 {
@@ -261,7 +266,7 @@ public sealed class LiveDataService : IAsyncDisposable
                 await PublishClockAsync(_time.GetUtcNow()).ConfigureAwait(false);
             }
         }
-        catch (OperationCanceledException)
+        catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
         {
             // Last subscriber left, or the circuit closed.
         }
@@ -313,7 +318,7 @@ public sealed class LiveDataService : IAsyncDisposable
         try
         {
             // Before the first load there is nothing to update; the load reads the history itself.
-            if (Current is not { } current || _history is not { } history)
+            if (Current is not { } current || _history is not { } history || !_services.Can(UserRole.Viewer))
             {
                 return;
             }

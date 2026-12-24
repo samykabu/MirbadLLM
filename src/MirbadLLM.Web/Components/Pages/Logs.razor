@@ -416,6 +416,11 @@ else if (_servedName is not null)
         {
             await foreach (var line in Runtime.StreamLogsAsync(id, tail: Tail, follow: true, ct))
             {
+                if (!Services.Can(UserRole.Viewer))
+                {
+                    return; // the session ended while the log ran
+                }
+
                 lock (_pendingLock)
                 {
                     _pending.Add((line, Clock.GetUtcNow()));

@@ -673,7 +673,7 @@
 
     private async Task SendAsync()
     {
-        if (SendBlockedReason is not null || Session.Sending || Chosen is not { } place)
+        if (!ServiceProvider.Can(UserRole.Viewer) || SendBlockedReason is not null || Session.Sending || Chosen is not { } place)
         {
             return;
         }
@@ -687,7 +687,7 @@
 
     private async Task AskAgainAsync(ChatTurn reply)
     {
-        if (ModelBlockedReason is not null || Session.Sending || Chosen is not { } place)
+        if (!ServiceProvider.Can(UserRole.Viewer) || ModelBlockedReason is not null || Session.Sending || Chosen is not { } place)
         {
             return;
         }

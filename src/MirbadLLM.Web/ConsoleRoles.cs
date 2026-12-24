@@ -275,15 +275,15 @@ public static class ConsoleRolesExtensions
             }
             catch (RoleRequiredException ex) when (!http.Response.HasStarted && http.Request.Path.StartsWithSegments("/api"))
             {
-                await ForbiddenAsync(http, ex.Needed);
+                await ForbiddenAsync(http, ex.Needed, ex.Message);
             }
         });
     }
 
     /// <summary>The 403 of <c>/api</c>, next to its 401.</summary>
-    public static Task ForbiddenAsync(HttpContext http, UserRole needed)
+    public static Task ForbiddenAsync(HttpContext http, UserRole needed, string? detail = null)
     {
         http.Response.StatusCode = StatusCodes.Status403Forbidden;
-        return http.Response.WriteAsJsonAsync(new { error = "forbidden", needs = needed.ToString(), detail = RoleGate.Reason(needed) + "." });
+        return http.Response.WriteAsJsonAsync(new { error = "forbidden", needs = needed.ToString(), detail = detail ?? RoleGate.Reason(needed) + "." });
     }
 }

@@ -242,7 +242,7 @@ public sealed class UserAccountsTests : IDisposable
         Assert.Empty(_mail.Sent);
 
         await _accounts.RequestResetAsync("OMAR@example.test");
-        await _accounts.RequestResetAsync("omar"); // within the minute: the form cannot fill a mailbox
+        await _accounts.RequestResetAsync("omar"); // within the pause: the form cannot fill a mailbox
         Assert.Single(_mail.Sent);
         string token = _mail.LastToken;
         Assert.NotNull(await _accounts.SignInAsync("omar", NewPassword, Ct)); // asking changes nothing yet
@@ -253,6 +253,23 @@ public sealed class UserAccountsTests : IDisposable
         Assert.Equal(2, _mail.Sent.Count);
         Assert.NotNull(await _accounts.SetPasswordAsync(_mail.LastToken, "yet-another-password", Ct));
         Assert.Null(await _accounts.SignInAsync("omar", NewPassword, Ct));
+    }
+
+    [Fact]
+    public async Task ForgotPassword_LeavesAnOpenInviteAsItIs()
+    {
+        var admin = await AdminAsync();
+        await _accounts.AddAsync(admin, "omar", "omar@example.test", UserRole.Viewer, Ct);
+        string invite = _mail.LastToken;
+        _time.Advance(TimeSpan.FromHours(1));
+
+        await _accounts.RequestResetAsync("omar");
+        Assert.Single(_mail.Sent);
+        Assert.NotNull(_accounts.FindLink(invite));
+
+        _time.Advance(UserAccounts.InviteLife); // an invite that ended no longer stands in the way
+        await _accounts.RequestResetAsync("omar");
+        Assert.Equal(2, _mail.Sent.Count);
     }
 
     // ---------- changes by an Admin ----------

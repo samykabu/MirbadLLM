@@ -117,12 +117,36 @@ public sealed partial class JsonModelRegistry : IModelRegistry, IDisposable
                 model = validated;
             }
 
+            DemandTokenRole(stored, model);
             var updated = models.Where(m => m.Id != model.Id).Append(model).ToList();
             await WriteAllUnlockedAsync(updated, ct).ConfigureAwait(false);
         }
         finally
         {
             _lock.Release();
+        }
+    }
+
+    // Saved tokens are an Admin's. A model that names one hands its value to the image it runs or the registry it pulls from,
+    // so whoever chooses those could read it. Everything else about such a model stays an Operator's.
+    private static void DemandTokenRole(ModelDefinition? stored, ModelDefinition model)
+    {
+        if (model.Container is not ({ SecretEnv.Count: > 0 } or { RegistryLogin: not null }))
+        {
+            return;
+        }
+
+        static string What(ModelDefinition m) => JsonSerializer.Serialize(new
+        {
+            m.Runtime,
+            m.ModelPath,
+            m.ExtraArgs,
+            m.Speculative?.DraftModel,
+            Container = m.Container is null ? null : m.Container with { PinnedImageId = null }, // read from the node, not chosen
+        });
+        if (stored is null || What(stored) != What(model))
+        {
+            RoleGate.Demand(UserRole.Admin, "This model uses a saved token, so changing its image, folder, arguments or variables");
         }
     }
 

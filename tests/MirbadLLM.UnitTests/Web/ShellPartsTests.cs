@@ -64,6 +64,20 @@ public sealed partial class ShellPartsTests
     }
 
     [Fact]
+    public void AnOpenPage_GoesToSignIn_WhenItsSessionEnds()
+    {
+        using var ctx = Context();
+        var auth = ctx.SignIn();
+        var cut = ctx.Render<TopBarLive>(p => p.Add(x => x.Goal, "operate"));
+        var nav = ctx.Services.GetRequiredService<NavigationManager>();
+        Assert.Equal(nav.BaseUri, nav.Uri);
+
+        auth.SetNotAuthorized();
+
+        cut.WaitForAssertion(() => Assert.Equal(nav.BaseUri + "login", nav.Uri));
+    }
+
+    [Fact]
     public void APageOutsideTheFiveGoals_MarksNoGoal()
     {
         using var ctx = Context();

@@ -208,15 +208,15 @@ public sealed class TakeoverBannerTests
     }
 
     [Fact]
-    public async Task AnAnonymousSessionCannotTakeOverEvenWithTheTypedPrecondition()
+    public async Task AnEndedSessionCannotTakeOverEvenWithTheTypedPrecondition()
     {
         await using var env = await Env.CreateAsync();
         env.Agent(Dgx).AcceptedEpoch = 9;
         await env.SyncAsync(Dgx);
-        env.Auth.SetNotAuthorized();
         var cut = env.Render();
         cut.ClickAt("[data-testid=takeover-open]");
         InputAt(cut, "[data-testid=takeover-confirm-input]", TakeoverConfirmations.PreviousMasterStopped);
+        Assert.True(await env.Accounts.ChangePasswordAsync(TestAdmin.Session(UserRole.Admin, SessionId), TestAdmin.Password, "a-new-long-password", Ct)); // ends the session, with the dialog open
         cut.ClickAt("[data-testid=takeover-confirm]");
         Assert.Contains("Sign in to the portal", cut.Find("[data-testid=takeover-error]").TextContent, StringComparison.Ordinal);
         Assert.Equal(1, env.Identity.Epoch);
@@ -573,6 +573,8 @@ public sealed class TakeoverBannerTests
 
         public Bunit.TestDoubles.BunitAuthorizationContext Auth { get; private init; } = null!;
 
+        public UserAccounts Accounts { get; private init; } = null!;
+
         public static Task<Env> CreateAsync(
             TakeoverRecord? marked = null, string? pcName = null, UserRole role = UserRole.Admin, FencingOptions? fencing = null)
         {
@@ -604,10 +606,11 @@ public sealed class TakeoverBannerTests
             ctx.Services.AddSingleton<IAuditLog>(audit);
             ctx.Services.AddSingleton(options);
             ctx.Services.AddSingleton(Options.Create(fencing));
-            ctx.Services.AddSingleton<IAdminReauthenticator>(TestAdmin.Reauth());
+            var accounts = TestAdmin.Accounts();
+            ctx.Services.AddSingleton<IAdminReauthenticator>(new AdminReauthenticator(accounts));
             var auth = ctx.SignIn(role);
             auth.SetClaims([.. TestAdmin.Session(role, SessionId).Claims]);
-            return Task.FromResult(new Env(ctx, identity, agents, cache, service, audit) { Auth = auth });
+            return Task.FromResult(new Env(ctx, identity, agents, cache, service, audit) { Auth = auth, Accounts = accounts });
         }
 
         public FakeAgent Agent(string nodeId) => _agents[nodeId];

@@ -118,6 +118,52 @@ public sealed class RoleGateTests
         });
     }
 
+    // Whoever picks the image or folder of a model with a saved token could read the token there.
+    [Fact]
+    public async Task AModelWithASavedToken_IsChangedByAnAdminOnly_ButStillMovedByAnOperator()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var data = Directory.CreateTempSubdirectory("mirbadllm-token-model-");
+        try
+        {
+            var registry = new JsonModelRegistry(Microsoft.Extensions.Options.Options.Create(new MirbadLLMOptions { DataPath = data.FullName }));
+            var plain = new ModelDefinition
+            {
+                Id = "gated", ModelPath = "/models/gated", ServedName = "gated", MemoryBudgetGiB = 16,
+                Runtime = RuntimeKind.Sglang, Container = new ContainerRuntimeSettings { Image = "lmsysorg/sglang:latest" },
+            };
+            var secret = plain with { Container = plain.Container with { SecretEnv = new Dictionary<string, string> { ["HF_TOKEN"] = "hf" } } };
+            using (RoleGate.Enter(O))
+            {
+                await registry.UpsertAsync(plain, ct);
+                await Refused(secret);
+                await Refused(plain with { Container = plain.Container with { RegistryLogin = new("ghcr.io", "me", "hf") } });
+                await Refused(secret with { Id = "copy", ServedName = "copy" });
+            }
+
+            using (RoleGate.Enter(A))
+            {
+                await registry.UpsertAsync(secret, ct);
+            }
+
+            using (RoleGate.Enter(O))
+            {
+                await Refused(secret with { ModelPath = "/models/other" });
+                await Refused(secret with { Container = secret.Container! with { Image = "evil/image:1" } });
+                await Refused(secret with { Container = secret.Container! with { Env = new Dictionary<string, string> { ["HF_ENDPOINT"] = "http://evil.test" } } });
+                await registry.UpsertAsync(secret with { MemoryBudgetGiB = 20, Placement = null }, ct);
+                await registry.UpsertAsync(secret with { Container = null }, ct); // without the token there is nothing to read
+            }
+
+            async Task Refused(ModelDefinition model) =>
+                Assert.Contains("saved token", (await Assert.ThrowsAsync<RoleRequiredException>(() => registry.UpsertAsync(model, ct))).Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            data.Delete(recursive: true);
+        }
+    }
+
     [Fact]
     public async Task TheScope_FollowsTheWorkOfAnAction_AndEndsWithIt()
     {

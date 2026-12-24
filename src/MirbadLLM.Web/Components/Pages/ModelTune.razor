@@ -1410,6 +1410,10 @@ else
         {
             return Outcome.Fail($"Couldn't apply {candidate.Label}: the run or the model no longer exists. Nothing was saved.");
         }
+        catch (RoleRequiredException ex)
+        {
+            return Outcome.Fail($"Couldn't apply {candidate.Label}: {ex.Message}");
+        }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             return Outcome.Fail($"Couldn't apply {candidate.Label}: the settings could not be saved. Nothing changed; try again.");

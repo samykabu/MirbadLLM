@@ -46,7 +46,7 @@ public sealed partial class UserAccounts(
     public static readonly TimeSpan ResetLife = TimeSpan.FromMinutes(30);
 
     /// <summary>A second "forgot password" within this time sends nothing, so the form cannot fill a mailbox.</summary>
-    public static readonly TimeSpan ResetPause = TimeSpan.FromMinutes(1);
+    public static readonly TimeSpan ResetPause = TimeSpan.FromMinutes(10);
 
     private static readonly PasswordHasher<string> Hasher = new();
 
@@ -264,7 +264,8 @@ public sealed partial class UserAccounts(
         try
         {
             if (!MailReady || store.Find(nameOrEmail) is not { Enabled: true, Email: not null } user ||
-                (user.Link is { Kind: UserLinkKind.Reset } open && time.GetUtcNow() - open.CreatedAt < ResetPause))
+                // Anyone can ask: an open invite is kept, and a mailed link stays good for a while before another replaces it.
+                (user.Link is { } open && time.GetUtcNow() is var now && (open.Kind == UserLinkKind.Invite ? now < open.ExpiresAt : now - open.CreatedAt < ResetPause)))
             {
                 return;
             }
@@ -391,6 +392,7 @@ public sealed partial class UserAccounts(
         adminStamp = null;
         bool usable = user is { Enabled: true };
         bool own = Hasher.VerifyHashedPassword("", usable ? user!.PasswordHash ?? NoUserHash : NoUserHash, password) != PasswordVerificationResult.Failed;
+        string? admin = credential.Authenticate(password); // always, so the time says nothing about who the first Admin is
         if (!usable)
         {
             return false;
@@ -401,7 +403,7 @@ public sealed partial class UserAccounts(
             return true;
         }
 
-        adminStamp = user is { First: true, Role: UserRole.Admin } ? credential.Authenticate(password) : null;
+        adminStamp = user is { First: true, Role: UserRole.Admin } ? admin : null;
         return adminStamp is not null;
     }
 

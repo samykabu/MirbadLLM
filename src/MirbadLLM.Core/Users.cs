@@ -73,7 +73,8 @@ public static class ConsoleClaims
 }
 
 /// <summary>A console user asked for something their role does not allow.</summary>
-public sealed class RoleRequiredException(UserRole needed) : UnauthorizedAccessException(RoleGate.Reason(needed) + ". Nothing was changed.")
+public sealed class RoleRequiredException(UserRole needed, string? what = null)
+    : UnauthorizedAccessException((what is null ? RoleGate.Reason(needed) : $"{what} needs the {needed} role") + ". Nothing was changed.")
 {
     public UserRole Needed { get; } = needed;
 }
@@ -100,12 +101,13 @@ public static class RoleGate
 
     public static bool Allows(UserRole needed) => Ambient.Value is not { } caller || caller.Role >= needed;
 
+    /// <param name="what">What needs the role, when it is less than the whole action ("Changing the image").</param>
     /// <exception cref="RoleRequiredException">The console user of this action does not have the role.</exception>
-    public static void Demand(UserRole needed)
+    public static void Demand(UserRole needed, string? what = null)
     {
         if (!Allows(needed))
         {
-            throw new RoleRequiredException(needed);
+            throw new RoleRequiredException(needed, what);
         }
     }
 

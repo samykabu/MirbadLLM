@@ -401,7 +401,7 @@ public sealed class ShellPanelsTests
 
         // On another page the model's actions are gone; the layout keeps the component, so it follows the address.
         ctx.Services.GetRequiredService<NavigationManager>().NavigateTo("nodes");
-        cut.WaitForAssertion(() => Assert.Equal(6, cut.FindAll("[data-find-in=actions] [role=option]").Count));
+        cut.WaitForAssertion(() => Assert.Equal(7, cut.FindAll("[data-find-in=actions] [role=option]").Count));
     }
 
     [Fact]

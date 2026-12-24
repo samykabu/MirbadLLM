@@ -144,15 +144,18 @@ public sealed partial class JsonUserStore : IDisposable
     {
         Directory.CreateDirectory(Path.GetDirectoryName(_filePath)!);
         string temp = _filePath + ".tmp";
-        await using (var stream = File.Create(temp))
+        // Only the owner reads the hashes, from the first byte. A file left by a crash would keep its own mode.
+        File.Delete(temp);
+        var create = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
+        if (!OperatingSystem.IsWindows())
+        {
+            create.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        }
+
+        await using (var stream = new FileStream(temp, create))
         {
             await JsonSerializer.SerializeAsync(stream, new StoredFile { Users = users }, JsonOptions, ct).ConfigureAwait(false);
             stream.Flush(flushToDisk: true);
-        }
-
-        if (!OperatingSystem.IsWindows())
-        {
-            File.SetUnixFileMode(temp, UnixFileMode.UserRead | UnixFileMode.UserWrite);
         }
 
         // On Windows a reader or scanner briefly holding the target makes the replace fail; retry (as JsonApiKeyStore does).
@@ -178,6 +181,6 @@ public sealed partial class JsonUserStore : IDisposable
         public List<ConsoleUser> Users { get; set; } = [];
     }
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "The console users ({Path}) cannot be read: {Cause}. The file is left as it is. Only the admin password signs in until the file is repaired, or removed, and MirbadLLM is restarted.")]
+    [LoggerMessage(Level = LogLevel.Error, Message = "The console users ({Path}) cannot be read: {Cause}. The file is left as it is. Only the admin password signs in until the file is repaired and MirbadLLM is restarted. Before you remove the file, set MirbadLLM__AdminPassword: on a master with no users and no admin password, the next visitor becomes the Admin.")]
     private static partial void LogUnreadable(ILogger logger, string path, string cause);
 }
