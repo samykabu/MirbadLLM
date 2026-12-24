@@ -706,3 +706,15 @@ dialog.c-dlg::backdrop { background: var(--ss-overlay); }
 .c-ovv-counts { color: var(--ss-text-muted); }
 .c-ovv-counts b { color: var(--ss-text); font: 600 var(--ss-fs-200)/1 var(--ss-font-mono); font-feature-settings: "tnum" 1; }
 .c-ovv-counts .c-ovv-nodes { color: var(--ss-text); }
+
+/* ---------- Phase 9: the Models card on a phone (Components/Widgets/ModelTable.razor; layout in its .razor.css) ---------- */
+/* Each row is a two-line item there, so the separator, the hover and the selected or failed tint sit on the row. */
+@media (max-width: 760px) {
+  .c-mt-tbl tbody tr { border-bottom: 1px solid var(--ss-border); }
+  .c-mt-tbl tbody tr:last-child { border-bottom: 0; }
+  .c-mt-tbl tbody tr:hover { background: var(--ss-hover); }
+  .c-mt-tbl tbody tr.c-sel { background: var(--ss-accent-subtle); box-shadow: inset 3px 0 0 var(--ss-accent); }
+  .c-mt-tbl tbody tr.c-sel td:first-child { box-shadow: none; }
+  .c-mt-tbl tbody tr.c-bad { background: color-mix(in srgb, var(--ss-failed-subtle) 55%, transparent); }
+  .c-mt-tbl tbody tr.c-group { background: var(--ss-sunken); }
+}

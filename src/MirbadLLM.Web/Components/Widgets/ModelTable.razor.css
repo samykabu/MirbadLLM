@@ -16,3 +16,17 @@
 .c-mt-moretr > td { padding: 0; }
 .c-mt-more { display: flex; width: 100%; justify-content: flex-start; gap: 8px; min-height: 36px; padding: 4px var(--c-pad); }
 .c-mt-more .c-mt-word { margin-left: auto; }
+/* Phone (common change 32): a model is a two-line item, its name and its action on the first line, the state and the
+   figures under them, so the action is in view without scrolling the table sideways. The column heads stay for screen
+   readers only; each figure keeps its unit in its cell. */
+@media (max-width: 760px) {
+  .c-mt-tbl, .c-mt-tbl tbody { display: block; width: 100%; }
+  .c-mt-tbl thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .c-mt-tbl tbody tr { display: flex; flex-wrap: wrap; align-items: center; }
+  .c-mt-tbl tbody tr::after { content: ""; flex-basis: 100%; height: 0; order: 2; }
+  .c-mt-tbl tbody td { order: 3; border-bottom: 0; height: auto; }
+  .c-mt-tbl tbody td.c-mt-nmc { order: 0; flex: 1 1 0; min-width: 0; }
+  .c-mt-tbl tbody td.c-act { order: 1; margin-left: auto; width: auto; }
+  .c-mt-tbl tbody td[colspan] { flex: 1 1 100%; }
+  .c-mt-tbl tbody td.c-mt-nmc ~ td[colspan] { flex: 1 1 100%; text-align: left; white-space: normal; }
+}
