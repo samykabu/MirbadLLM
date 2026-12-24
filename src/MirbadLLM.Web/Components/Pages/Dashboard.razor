@@ -24,9 +24,11 @@
        technology; it takes the focus when a notice is dismissed (FocusHeadAsync). *@
     <h1 class="c-sr" tabindex="-1" @ref="_head" data-testid="overview-title">Overview</h1>
 
-    @if (!Loading)
+    @* The maintenance banner is not drawn here (its notice is the verdict's first line), so while the page loads, or
+       after a failed first reading, the verdict still tells an open window. *@
+    @if (!Loading || VerdictSnapshot?.Windows.Count > 0)
     {
-        <OverviewVerdict Fleet="_fleet" Snapshot="_snapshot" ScopeName="@(Scoped ? SelectedNodeName : null)" Short="true" />
+        <OverviewVerdict Fleet="_fleet" Snapshot="VerdictSnapshot" ScopeName="@(Scoped ? SelectedNodeName : null)" Short="true" />
     }
 
     @if (_readProblem is { } problem)
@@ -87,8 +89,9 @@
     {
         @* Until the first reading: V3's shape, with nothing invented in it. *@
         <div class="c-ov-v3" data-testid="overview-v3">
-            <div class="c-ov-stack c-ov-l">
-                <Card Span="0" Title="Load" Flush="true" Busy="true" Class="c-ov-o2">
+            <div class="c-ov-o1"><Card Span="0" Title="Needs you" Note="reading…" Flush="true" Busy="true"><Region Status="RegionStatus.Loading" LoadingLines="4" LoadingLabel="Reading what needs you…" /></Card></div>
+            <div class="c-ov-o2">
+                <Card Span="0" Title="Load" Flush="true" Busy="true">
                     <NoteContent><span data-testid="overview-reading">reading…</span></NoteContent>
                     <ChildContent>
                         <Kpis Inline="true" Columns="6" Label="Figures, reading" Class="c-ov-loadfigs" TestId="overview-loading">
@@ -101,18 +104,11 @@
                     </ChildContent>
                 </Card>
             </div>
-            <div class="c-ov-stack c-ov-r">
-                <Card Span="0" Title="Needs you" Note="reading…" Flush="true" Busy="true" Class="c-ov-o1"><Region Status="RegionStatus.Loading" LoadingLines="4" LoadingLabel="Reading what needs you…" /></Card>
-            </div>
-            <div class="c-ov-full c-ov-o3">
+            <div class="c-ov-o3">
                 <Card Span="0" Title="Models" Note="reading models and their live state…" Flush="true" Busy="true"><Region Status="RegionStatus.Loading" LoadingLines="8" LoadingLabel="Reading models and their live state…" /></Card>
             </div>
-            <div class="c-ov-stack c-ov-l">
-                <Card Span="0" Title="Nodes" Note="reading…" Flush="true" Busy="true" Class="c-ov-o4"><Region Status="RegionStatus.Loading" LoadingLines="4" LoadingLabel="Reading the nodes…" /></Card>
-            </div>
-            <div class="c-ov-stack c-ov-r">
-                <Card Span="0" Title="Service level" Note="reading…" Flush="true" Busy="true" Class="c-ov-o5"><Region Status="RegionStatus.Loading" LoadingLines="3" LoadingLabel="Reading the service levels…" /></Card>
-            </div>
+            <div class="c-ov-o4"><Card Span="0" Title="Nodes" Note="reading…" Flush="true" Busy="true"><Region Status="RegionStatus.Loading" LoadingLines="4" LoadingLabel="Reading the nodes…" /></Card></div>
+            <div class="c-ov-o5"><Card Span="0" Title="Service level" Note="reading…" Flush="true" Busy="true"><Region Status="RegionStatus.Loading" LoadingLines="3" LoadingLabel="Reading the service levels…" /></Card></div>
         </div>
     }
     else if (FirstRun)
@@ -161,35 +157,18 @@
     else
     {
         bool calm = Calm;
+        @* The cards in reading order, which is the phone's order (Needs you, Load, Models, Nodes, Service level, Fleet
+           totals); Dashboard.razor.css places them in the desktop columns, so Tab and a screen reader follow this order. *@
         <div class="@CClass.Join("c-ov-v3", calm ? "c-ov-v3--calm" : null)" data-testid="overview-v3" data-layout="@(calm ? "calm" : "busy")">
-            <div class="c-ov-stack c-ov-l">
-                <div class="c-ov-o2">@LoadCard()</div>
+            <div class="c-ov-o1">
+                <NeedsYouCard Items="_fleet.Attention" NodeId="@(Scoped ? _nodeId : null)" NodeName="@(Scoped ? SelectedNodeName : null)"
+                              Note="@(MultiNode ? "whole fleet" : null)" InProgress="InProgressLines" Now="_now" />
             </div>
-            <div class="c-ov-stack c-ov-r">
-                <div class="c-ov-o1">
-                    <NeedsYouCard Items="_fleet.Attention" NodeId="@(Scoped ? _nodeId : null)" NodeName="@(Scoped ? SelectedNodeName : null)"
-                                  Note="@(MultiNode ? "whole fleet" : null)" InProgress="InProgressLines" Now="_now" />
-                </div>
-                @if (calm)
-                {
-                    <div class="c-ov-o5"><ServiceLevelPanel Bars="_serviceBars" Note="@ServiceNote" Help="@ServiceHelp" /></div>
-                }
-            </div>
-            <div class="c-ov-full c-ov-o3">@ModelsCard()</div>
-            @if (calm)
-            {
-                <div class="c-ov-full c-ov-o4">@NodesCard()</div>
-            }
-            else
-            {
-                <div class="c-ov-stack c-ov-l">
-                    <div class="c-ov-o4">@NodesCard()</div>
-                </div>
-                <div class="c-ov-stack c-ov-r">
-                    <div class="c-ov-o5"><ServiceLevelPanel Bars="_serviceBars" Note="@ServiceNote" Help="@ServiceHelp" /></div>
-                </div>
-            }
-            <div class="c-ov-full c-ov-o6">
+            <div class="c-ov-o2">@LoadCard()</div>
+            <div class="c-ov-o3">@ModelsCard()</div>
+            <div class="c-ov-o4">@NodesCard()</div>
+            <div class="c-ov-o5"><ServiceLevelPanel Bars="_serviceBars" Note="@ServiceNote" Help="@ServiceHelp" /></div>
+            <div class="c-ov-o6">
                 <FleetStatsPanel Requests="_stats?.Requests" TokensToday="TokensToday" CrashFree="CrashFree" CrashedEver="@(_stats?.LastCrashAt is not null)"
                                  CountingSince="_stats?.StartedAt" Routed="_fleetRouted" Failed="_fleetRouterFailed" Now="_now"
                                  Note="@(MultiNode ? "whole fleet · never scoped" : "since counting began")" />
@@ -209,7 +188,7 @@
         </Charts>
     </ModelReadout>
 
-    <ConfirmDialog @bind-Open="_startOpen" Title="@StartTitle" ConfirmLabel="Start" Action="StartConfirmedAsync" TestId="start-dialog">
+    <ConfirmDialog @bind-Open="_startOpen" Title="@StartTitle" ConfirmLabel="Start" Action="StartConfirmedAsync" Closed="FocusStartedRowAsync" TestId="start-dialog">
         <ChildContent>
             @if (_startFit is { } fit)
             {
@@ -323,9 +302,14 @@
     /// <summary>The last reading that came back whole; a failed reading keeps showing it.</summary>
     private LiveSnapshot? _good;
 
+    /// <summary>Before the first reading: the open maintenance windows alone (the router holds them in memory), for the verdict.</summary>
+    private LiveSnapshot? _windowsOnly;
+
+    /// <summary>What the verdict reads: the page's reading, or before it the open windows alone.</summary>
+    private LiveSnapshot? VerdictSnapshot => _snapshot ?? _windowsOnly;
+
     /// <summary>What the last reading could not read, in plain words ("the model list"); null when it was whole.</summary>
     private string? _readProblem;
-    private DateTimeOffset? _loadedAt;
     private DateTimeOffset _now = DateTimeOffset.UtcNow;
     private TimeSpan _window = Windows[1];
 
@@ -421,6 +405,9 @@
     private bool _startInDialog;
     private string? _startRefusal;
 
+    /// <summary>The model whose start was just confirmed: its row takes the focus once the dialog has closed.</summary>
+    private string? _focusStartId;
+
     /// <summary>
     /// How long the start dialog waits for the answer. A start can wait minutes behind another start on its node, so
     /// past this the dialog closes, the row says Queued or Start sent, and the outcome follows as a toast and a notice.
@@ -485,21 +472,15 @@
     private bool TipMayShow => VerdictWords.Level(_fleet, _snapshot?.Windows ?? []) == VerdictLevel.Calm;
 
     /// <summary>
-    /// Anything served in the window: tokens, requests or finished requests (errors count). The router's totals run since
-    /// the master started, so they do not count as traffic in the window.
+    /// Anything served at the latest reading: tokens, requests or finished requests (errors count). The Now group reads
+    /// the latest reading only, so the window (5, 15, 60 min) never swaps its tiles; the window's figures are the other
+    /// group's. The router's totals run since the master started, so they do not count as traffic now.
     /// </summary>
-    private bool HasTraffic =>
-        _fleetGen is > 0
-        || _fleetReq is > 0
-        || _measuredErrorPct is not null
-        || _pulse.Finished > 0
-        || _errTrend.Any(v => v is not null)
-        || _genTrend.Any(v => v is > 0)
-        || _reqTrend.Any(v => v is > 0);
+    private bool HasTraffic => _fleetGen is > 0 || _fleetReq is > 0 || _measuredErrorPct is not null;
 
     private string NoTrafficDetail => _scopeReady == 0
         ? $"No model is Ready{OnScope}, so there is no generation or request rate to show."
-        : $"{_scopeReady} Ready {(_scopeReady == 1 ? "model has" : "models have")} served nothing in the last {FormatWindow(_window)}; generation and requests show once requests arrive.";
+        : $"{_scopeReady} Ready {(_scopeReady == 1 ? "model has" : "models have")} served nothing at the latest reading; generation and requests show once requests arrive.";
 
     private string GenerationDetail => _scopeReady == 0
         ? "no model is Ready"
@@ -593,7 +574,8 @@
                     Consider(Admittable(gpu.TotalGiB!.Value, gpu.AvailableGiB!.Value, gpu.ReserveGiB), $"{node.Name} GPU {gpu.Index}");
                 }
             }
-            else if (node.TotalGiB is > 0 && node.AvailableGiB is { } available)
+            // A discrete node's total is host RAM, where no model lives: with no GPU reported it offers nothing here.
+            else if (node.MemoryModel != MemoryModel.Discrete && node.TotalGiB is > 0 && node.AvailableGiB is { } available)
             {
                 Consider(Admittable(node.TotalGiB.Value, available, node.ReserveGiB), node.Name);
             }
@@ -709,6 +691,11 @@
         }
 
         _selectedModelId = NodeSelector.FromQuery(Nav, ModelQueryKey);
+
+        if (ServiceProvider.GetService<IMaintenanceMode>()?.Active is { Count: > 0 } windows)
+        {
+            _windowsOnly = new LiveSnapshot(DateTimeOffset.UtcNow, default, null, null, null, new Dictionary<string, ModelKpis>(), null, windows[0], null, windows);
+        }
 
         _cts = new CancellationTokenSource();
         _live = LiveDataService.Resolve(ServiceProvider, out _ownsLive);
@@ -844,7 +831,6 @@
 
         _nodeRows = [.. _allRows.Where(n => n.State != NodeState.PendingApproval)];
         _readProblem = problem;
-        _loadedAt = problem is null ? snapshot.At : _good?.At;
 
         IReadOnlyList<JobRecovery> jobs = [];
         try
@@ -862,7 +848,7 @@
         // The one reading of the counts and of what needs the operator (the shell reads the same).
         _fleet = FleetStatus.Build(snapshot, _allRows, jobs, _history);
         // Needs you's In progress line: Activity's "Running" source, without a job Needs you already names.
-        _inProgress = (await ActivityFeed.ReadAsync(ServiceProvider, snapshot, _fleet)).InProgress;
+        _inProgress = (await ActivityFeed.ReadAsync(ServiceProvider, snapshot, _fleet, ct)).InProgress;
 
         _nodes = NodeSelector.From(_nodeRows);
         _scopeNodes = [.. _allRows.Select(n => new NodeSelector.Option(n.Id, n.Name, n.State, n.Draining))];
@@ -1384,7 +1370,30 @@
             return Outcome.Fail(refused);
         }
 
+        _focusStartId = id;
         return null;
+    }
+
+    /// <summary>
+    /// The dialog of a confirmed start has closed: the Start button it was opened from left with its row (the row moves
+    /// out of the closed Stopped section), so the focus goes to the row where it is now, not to the page's body.
+    /// </summary>
+    private async Task FocusStartedRowAsync()
+    {
+        if (_focusStartId is not { } id || _table is null)
+        {
+            return;
+        }
+
+        _focusStartId = null;
+        try
+        {
+            await _table.FocusStartedAsync(id);
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException or TaskCanceledException)
+        {
+            // A dropped circuit: focus is a nicety.
+        }
     }
 
     private void CancelStart(string id)
@@ -1512,8 +1521,8 @@
                 routed,
             }.Where(p => p is not null)),
         };
-        // A stopped model an open window pauses: its clients get 503 until the job ends or puts it back. The verdict counts
-        // "paused" with the same rule (VerdictWords.PausedBy).
+        // A stopped model a job paused (its window lists it): its clients get 503 until the job puts it back. The verdict
+        // counts "paused" with the same rule (VerdictWords.PausedBy). Any other stopped model stays ordinary during a window.
         var pausedBy = state == ModelState.Stopped ? VerdictWords.PausedBy(_snapshot?.Windows ?? [], model) : null;
         return new ModelTable.Off(model.Id, model.ServedName, state, WhereFor(model.Id))
         {
@@ -1522,6 +1531,7 @@
             Detail = string.IsNullOrEmpty(detail) ? null : detail,
             PausedHref = pausedBy is null ? null : ObjectLinks.Paused(pausedBy),
             ImageChanged = status?.ImageChanged is not null,
+            NotReported = status is null,
             StartsOnRequest = model.StartOnRequest,
             StartBlocked = JobFor(model.Id) is null ? null : "A job is measuring it",
             Busy = _lifecycle?.IsBusy(model.Id) == true,
@@ -2057,7 +2067,7 @@
             // The one node sentence and the telemetry label (common change 4), as the verdict words them.
             ? $"{VerdictWords.NodeSentence(_fleet)} · {VerdictWords.MemoryCoverage(_fleetMemoryNodes, _scopeNodeCount)} · scope a node for its history"
             : string.Join(" · ", new[] { platform, FirstRun && !Scoped ? null : $"last {FormatWindow(_window)}" }.Where(p => !string.IsNullOrEmpty(p)));
-        <NodeTable Lines="_lines" Title="@title" Note="@note" Label="@(one ? $"{title} and its history" : "Nodes")" Full="one" Now="_now">
+        <NodeTable Lines="_lines" Title="@title" Note="@note" Label="@(one ? $"{title} and its history" : "Nodes")" Full="one" Now="_now" NeedsYouShown="!FirstRun">
             <Actions>
                 @if (!one)
                 {

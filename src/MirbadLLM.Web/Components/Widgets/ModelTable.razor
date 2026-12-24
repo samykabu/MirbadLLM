@@ -202,7 +202,7 @@
     /// <summary>A registered model in the scope that is not Ready: its state, and what to do about it.</summary>
     /// <param name="Id">Model id.</param>
     /// <param name="Name">Served name.</param>
-    /// <param name="State">Its state (a model with no reading is drawn Stopped).</param>
+    /// <param name="State">Its state (a model with no reading is drawn Stopped, and <see cref="NotReported"/> says so).</param>
     /// <param name="Where">"dgx · vLLM".</param>
     public sealed record Off(string Id, string Name, ModelState State, string? Where)
     {
@@ -231,6 +231,12 @@
         /// "Refresh the recipe image" (the model's Overview, where the refresh is confirmed) in place of Start.
         /// </summary>
         public bool ImageChanged { get; init; }
+
+        /// <summary>
+        /// The runtime reported no state for it (the verdict counts it "not reported", not stopped): it is drawn Stopped,
+        /// with Start, as before, but always shown with its "no state reported" words, never in the closed section.
+        /// </summary>
+        public bool NotReported { get; init; }
 
         /// <summary>A request to it starts it (counted in the closed section's "M start on request").</summary>
         public bool StartsOnRequest { get; init; }
@@ -316,6 +322,7 @@
     public DateTimeOffset? Now { get; set; }
 
     private readonly Dictionary<string, ElementReference> _rowButtons = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ElementReference> _offActions = new(StringComparer.Ordinal);
     private List<string>? _order;
     private string _sortKey = "tps";
     private bool _stoppedOpen;
@@ -331,13 +338,14 @@
     /// <summary>The Not running rows always shown: failed, starting, stopping, paused, start-blocked, and a start on its way.</summary>
     private List<Off> Shown => [.. NotRunning.Where(o => !Ordinary(o)).OrderBy(ShownRank)];
 
-    /// <summary>Failed, then on their way (starting, stopping), then paused (its clients get errors), then start-blocked, then a start sent.</summary>
+    /// <summary>Failed, then on their way (starting, stopping), then paused (its clients get errors), then start-blocked, then a start sent, then no state reported.</summary>
     private static int ShownRank(Off off) => off.State switch
     {
         ModelState.Failed => 0,
         ModelState.Starting or ModelState.Stopping => 1,
         _ when off.PausedHref is not null => 2,
         _ when off.ImageChanged => 3,
+        _ when off.NotReported => 5,
         _ => 4,
     };
 
@@ -355,7 +363,7 @@
     }
 
     private static bool Ordinary(Off off) =>
-        off.State == ModelState.Stopped && off.PausedHref is null && !off.ImageChanged && !off.Busy && !off.Queued;
+        off.State == ModelState.Stopped && off.PausedHref is null && !off.ImageChanged && !off.Busy && !off.Queued && !off.NotReported;
 
     private bool IsCharted(Row row) => Charted?.Contains(row.Id) ?? row.Trend.Any(v => v is not null);
 
@@ -366,6 +374,23 @@
         {
             await button.FocusAsync(preventScroll: true);
         }
+    }
+
+    /// <summary>
+    /// After a start: moves focus to the model's row where it is now (the Start button it was pressed on is gone when the
+    /// row left the closed section): the Readout button once it is Ready, else its action cell (Queued and Cancel, Start
+    /// sent, Logs while Starting). False when the model has no row.
+    /// </summary>
+    public async Task<bool> FocusStartedAsync(string id)
+    {
+        // The dictionaries keep the last element of every row it ever drew; ask the one of the group the row is in now.
+        if ((Rows.Any(r => r.Id == id) ? _rowButtons : NotRunning.Any(o => o.Id == id) ? _offActions : null)?.TryGetValue(id, out var target) == true)
+        {
+            await target.FocusAsync(preventScroll: false);
+            return true;
+        }
+
+        return false;
     }
 
     protected override void OnParametersSet()
@@ -448,13 +473,15 @@
                 {
                     <span class="c-tag c-tag--warn c-mt-flag" data-testid="@($"model-off-why-{off.Id}")">start blocked, image refresh required</span>
                 }
-                else if (Ordinary(off) && off.Detail is not null)
+                else if ((Ordinary(off) || (plain && off.NotReported)) && off.Detail is not null)
                 {
                     <span class="c-small c-muted c-mt-pol" data-testid="@($"model-off-why-{off.Id}")">@off.Detail</span>
                 }
             </td>
             <td class="c-act">
-                <div class="c-btns">
+                @* tabindex -1: a start confirmed from the closed section moves the row, so the page focuses this cell
+                   (FocusStartedAsync): it says Queued with Cancel, Start sent, or Logs once the model starts. *@
+                <div class="c-btns" tabindex="-1" @ref="_offActions[off.Id]" data-testid="@($"model-off-act-{off.Id}")">
                     @if (off.State == ModelState.Failed)
                     {
                         <ActionButton Small="true" Href="@ObjectLinks.Model(off.Id)" Label="@($"Fix {off.Name}")" TestId="@($"model-off-fix-{off.Id}")">Fix</ActionButton>
