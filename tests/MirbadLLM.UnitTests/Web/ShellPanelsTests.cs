@@ -423,8 +423,8 @@ public sealed class ShellPanelsTests
         var snapshot = new LiveSnapshot(Now, LiveNeeds.Models | LiveNeeds.Statuses, [], new Dictionary<string, ModelStatus>(), null,
             new Dictionary<string, ModelKpis>(), null, null, null);
 
-        var production = FindIndex.Build(FleetStatus.Empty, snapshot, NavMap.Find("/"), development: false);
-        var development = FindIndex.Build(FleetStatus.Empty, snapshot, NavMap.Find("/"), development: true);
+        var production = FindIndex.Build(FleetStatus.Empty, snapshot, NavMap.Find("/"), development: false, _ => true);
+        var development = FindIndex.Build(FleetStatus.Empty, snapshot, NavMap.Find("/"), development: true, _ => true);
 
         Assert.DoesNotContain(production.Single(g => g.Key == "go").Items, i => i.Href == "dev/kit");
         Assert.Contains(development.Single(g => g.Key == "go").Items, i => i.Href == "dev/kit");

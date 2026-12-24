@@ -539,7 +539,7 @@ public sealed class NodeApiTests : IAsyncDisposable
         var logs = new MirbadLLM.UnitTests.Agent.CapturedLogs();
         using var loggers = new LoggerFactory([logs]);
         var admin = new NodeAdminService(nodes, Models, _ca, Options.Create(new NodeApiOptions()), Options.Create(new EnrollmentOptions()), _time,
-            loggers.CreateLogger<NodeAdminService>(), reauth: new AdminReauthenticator(Options.Create(new AuthOptions { AdminPassword = Password })));
+            loggers.CreateLogger<NodeAdminService>(), reauth: TestAdmin.Reauth());
         var caller = new NodeApiCaller("admin:test", "test-client") { User = TestAdmin.User };
 
         // Revoked between the read and the locked write (the join token), a registry validation (any audited call), an un-revoke.

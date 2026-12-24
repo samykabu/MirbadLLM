@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.TestHost;
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
@@ -814,6 +815,7 @@ public sealed class P2CompositionTests
                 builder.UseSetting("MirbadLLM:Recovery:Mode", mode);
             }
 
+            builder.ConfigureTestServices(services => services.AddTestSignIn());
             builder.ConfigureLogging(logging => logging.SetMinimumLevel(LogLevel.Warning));
             builder.ConfigureAppConfiguration((_, config) =>
             {
@@ -821,7 +823,7 @@ public sealed class P2CompositionTests
                 {
                     ["urls"] = "http://127.0.0.1:0",
                     ["MirbadLLM:DataPath"] = dataDir,
-                    ["MirbadLLM:AdminPassword"] = null,
+                    ["MirbadLLM:AdminPassword"] = TestAdmin.Password,
                     ["MirbadLLM:DockerEndpoint"] = "unix:///nonexistent/mirbadllm-tests/docker.sock",
                     ["MirbadLLM:HostAgentSocket"] = Path.Combine(dataDir, "no-hostd.sock"),
                     ["MirbadLLM:Backup:Directory"] = Path.Combine(dataDir, "backups"),

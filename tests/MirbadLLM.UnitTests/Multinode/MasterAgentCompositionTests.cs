@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.TestHost;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -179,6 +180,7 @@ public sealed class MasterAgentCompositionTests
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.UseSetting("urls", "http://127.0.0.1:0");
+            builder.ConfigureTestServices(services => services.AddTestSignIn());
             builder.ConfigureLogging(logging => logging.SetMinimumLevel(LogLevel.Warning));
             builder.ConfigureAppConfiguration((_, config) =>
             {
@@ -186,7 +188,7 @@ public sealed class MasterAgentCompositionTests
                 {
                     ["urls"] = "http://127.0.0.1:0",
                     ["MirbadLLM:DataPath"] = dataDir,
-                    ["MirbadLLM:AdminPassword"] = null,
+                    ["MirbadLLM:AdminPassword"] = TestAdmin.Password,
                     ["MirbadLLM:DockerEndpoint"] = "unix:///nonexistent/mirbadllm-tests/docker.sock",
                     ["MirbadLLM:HostAgentSocket"] = Path.Combine(dataDir, "no-hostd.sock"),
                     ["MirbadLLM:Backup:Directory"] = Path.Combine(dataDir, "backups"),

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.TestHost;
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
@@ -501,13 +502,14 @@ public sealed class DevMultinodeSmokeTests
         {
             builder.UseEnvironment(environment);
             builder.UseSetting("urls", "http://127.0.0.1:0");
+            builder.ConfigureTestServices(services => services.AddTestSignIn());
             builder.ConfigureLogging(logging => logging.SetMinimumLevel(LogLevel.Warning));
             builder.ConfigureAppConfiguration((_, config) =>
             {
                 var all = new Dictionary<string, string?>(settings)
                 {
                     ["urls"] = "http://127.0.0.1:0",
-                    ["MirbadLLM:AdminPassword"] = null,
+                    ["MirbadLLM:AdminPassword"] = TestAdmin.Password,
                     ["Logging:LogLevel:Default"] = "Warning", // appsettings.Development.json says Information
                 };
                 config.AddInMemoryCollection(all);

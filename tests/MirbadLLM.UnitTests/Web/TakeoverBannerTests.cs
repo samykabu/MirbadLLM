@@ -255,7 +255,7 @@ public sealed class TakeoverBannerTests
         env.Agent(Dgx).AcceptedEpoch = 9;
         await env.SyncAsync(Dgx);
         const string otherSession = "session-id-2";
-        env.Auth.SetClaims(new Claim(ClaimTypes.Sid, otherSession));
+        env.Auth.SetClaims([.. TestAdmin.Session(UserRole.Admin, otherSession).Claims]);
         var cut = env.Render();
         cut.ClickAt("[data-testid=takeover-open]");
         InputAt(cut, "[data-testid=takeover-confirm-input]", TakeoverConfirmations.PreviousMasterStopped);
@@ -604,11 +604,10 @@ public sealed class TakeoverBannerTests
             ctx.Services.AddSingleton<IAuditLog>(audit);
             ctx.Services.AddSingleton(options);
             ctx.Services.AddSingleton(Options.Create(fencing));
-            ctx.Services.AddSingleton<IAdminReauthenticator>(new AdminReauthenticator(
-                Options.Create(new AuthOptions { AdminPassword = adminPassword })));
+            ctx.Services.AddSingleton<IAdminReauthenticator>(TestAdmin.Reauth(adminPassword));
             var auth = ctx.AddAuthorization();
             auth.SetAuthorized("admin");
-            auth.SetClaims(new Claim(ClaimTypes.Sid, SessionId));
+            auth.SetClaims([.. TestAdmin.Session(UserRole.Admin, SessionId).Claims]);
             return Task.FromResult(new Env(ctx, identity, agents, cache, service, audit) { Auth = auth });
         }
 

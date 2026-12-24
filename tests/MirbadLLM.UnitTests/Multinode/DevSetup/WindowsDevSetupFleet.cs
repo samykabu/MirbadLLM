@@ -605,13 +605,14 @@ internal sealed class WindowsDevSetupFleet : IAsyncDisposable
             builder.UseEnvironment(Environments.Development);
             builder.UseSetting("urls", "http://127.0.0.1:0");
             builder.UseSetting("MirbadLLM:DataPath", settings["MirbadLLM:DataPath"]);
+            builder.ConfigureTestServices(services => services.AddTestSignIn());
             builder.ConfigureLogging(logging => logging.SetMinimumLevel(LogLevel.Warning));
             builder.ConfigureAppConfiguration((_, config) =>
             {
                 var all = new Dictionary<string, string?>(settings)
                 {
                     ["urls"] = "http://127.0.0.1:0",
-                    ["MirbadLLM:AdminPassword"] = null,
+                    ["MirbadLLM:AdminPassword"] = TestAdmin.Password,
                     ["Logging:LogLevel:Default"] = "Warning", // appsettings.Development.json says Information
                 };
                 config.AddInMemoryCollection(all);

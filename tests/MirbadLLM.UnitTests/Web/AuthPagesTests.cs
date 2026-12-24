@@ -230,7 +230,7 @@ public sealed class AuthPagesTests
     public async Task Error_InTheRealApp_AnswersAFailedRequest_WithItsAddress_AndTheWaysOut()
     {
         // Outside Development, where Program.cs hands a failed request to this page.
-        using var factory = new AuthWebFactory { AdminPassword = null };
+        using var factory = new AuthWebFactory { SignedInAs = UserRole.Admin };
         using var client = factory.WithWebHostBuilder(b => b.UseEnvironment("Production")
             .ConfigureTestServices(services => services.AddSingleton<IStartupFilter>(new FailingAddress()))).CreateClient();
         using var request = new HttpRequestMessage(HttpMethod.Get, "/fails/%3Cb%3Ehere?lines=200");
@@ -393,7 +393,7 @@ public sealed class AuthPagesTests
     [Fact]
     public async Task NotFound_InTheRealApp_Answers404_AndPrintsTheAddressAsText()
     {
-        using var factory = new AuthWebFactory { AdminPassword = null };
+        using var factory = new AuthWebFactory { SignedInAs = UserRole.Admin };
         using var client = factory.CreateClient();
 
         using var response = await client.GetAsync("/nodes/dgxx/%3Cimg%20src=x%20onerror=alert(1)%3E?x=%22%3E%3Cscript%3Ealert(2)%3C/script%3E", Ct);

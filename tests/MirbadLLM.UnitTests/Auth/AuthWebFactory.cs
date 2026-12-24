@@ -53,6 +53,12 @@ public sealed class AuthWebFactory : WebApplicationFactory<Program>
     /// <summary>The agent registered as the bootstrap node <c>dgx</c> (started when the host is built).</summary>
     internal FakeAgent Agent => _agent ?? throw new InvalidOperationException("The host has not been built yet.");
 
+    /// <summary>Signs every request without a session in as the seeded user of this role (tests that are not about sign-in).</summary>
+    internal UserRole? SignedInAs { get; init; }
+
+    /// <summary>False: a new master without the three users of <see cref="TestAdmin.Seed"/>.</summary>
+    public bool SeedUsers { get; init; } = true;
+
     /// <summary>Extra configuration applied after the defaults.</summary>
     public Dictionary<string, string?> Settings { get; } = [];
 
@@ -87,6 +93,11 @@ public sealed class AuthWebFactory : WebApplicationFactory<Program>
             config.AddInMemoryCollection(settings);
         });
 
+        if (SignedInAs is { } role)
+        {
+            builder.ConfigureTestServices(services => services.AddTestSignIn(role));
+        }
+
         if (KeepBackgroundServices)
         {
             return;
@@ -118,6 +129,11 @@ public sealed class AuthWebFactory : WebApplicationFactory<Program>
         if (!_ownsDataDir)
         {
             return;
+        }
+
+        if (SeedUsers)
+        {
+            TestAdmin.Seed(DataDir);
         }
 
         using var registry = new JsonNodeRegistry(Options.Create(new MirbadLLMOptions { DataPath = DataDir }), TimeProvider.System);

@@ -1,3 +1,4 @@
+using MirbadLLM.Core;
 using System.Net;
 using System.Text.RegularExpressions;
 using AngleSharp.Dom;
@@ -22,7 +23,7 @@ public sealed partial class ShellMarkupTests
 {
     private static async Task<string> GetHtmlAsync(string path, CancellationToken ct)
     {
-        using var factory = new AuthWebFactory { AdminPassword = null };
+        using var factory = new AuthWebFactory { SignedInAs = UserRole.Admin };
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         return await client.GetStringAsync(path, ct);
     }
@@ -310,7 +311,7 @@ public sealed partial class ShellMarkupTests
     [Fact]
     public async Task AnUnknownAddress_HasTheTopBarOnly()
     {
-        using var factory = new AuthWebFactory { AdminPassword = null };
+        using var factory = new AuthWebFactory { SignedInAs = UserRole.Admin };
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         using var response = await client.GetAsync(new Uri("/no-such-page", UriKind.Relative), TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
@@ -338,7 +339,7 @@ public sealed partial class ShellMarkupTests
     [Fact]
     public async Task BenchmarkPagesShowTheBuiltInScenariosOnFirstVisit()
     {
-        using var factory = new AuthWebFactory { AdminPassword = null };
+        using var factory = new AuthWebFactory { SignedInAs = UserRole.Admin };
         using var client = factory.CreateClient();
         var ct = TestContext.Current.CancellationToken;
         string jobs = await client.GetStringAsync("/benchmark-jobs", ct);

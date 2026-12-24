@@ -125,9 +125,9 @@ public sealed class BackupDestinationTests : IDisposable
         Assert.Empty(setup.Client.Sent);
         Assert.Equal(0, setup.Client.Removes);
 
-        setup.Reauth.LoginEnabled = false;
+        setup.Reauth.IsAdmin = false;
         var disabled = await Assert.ThrowsAsync<AdminReauthenticationException>(() => setup.Manager.ApplyAsync(SmbRequest(), TestAdmin.User, "1.2.3.4"));
-        Assert.Equal(AdminReauthOutcome.LoginDisabled, disabled.Outcome);
+        Assert.Equal(AdminReauthOutcome.RoleRequired, disabled.Outcome);
         Assert.Empty(setup.Client.Sent);
     }
 

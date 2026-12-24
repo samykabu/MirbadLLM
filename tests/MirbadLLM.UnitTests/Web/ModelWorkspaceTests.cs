@@ -183,7 +183,6 @@ public sealed partial class ModelWorkspaceTests
 
     private sealed class ProbeAdmin : IAdminReauthenticator
     {
-        public bool LoginEnabled => true;
         public AdminReauthOutcome Outcome { get; set; } = AdminReauthOutcome.LoginRequired;
         public AdminReauthOutcome Verify(System.Security.Claims.ClaimsPrincipal? user) => Outcome;
     }

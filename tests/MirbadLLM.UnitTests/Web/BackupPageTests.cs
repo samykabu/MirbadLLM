@@ -316,7 +316,7 @@ public sealed class BackupPageTests : IDisposable
         // XC-06: the button says why it is off, like Save destination; one reason for the column, as a copy per row does not fit.
         string dir = ExistingBackupDir();
         var page = Create(backupDirectory: dir, passphrase: "configured");
-        page.Reauth.LoginEnabled = false;
+        page.Reauth.IsAdmin = false;
         using var ctx = page.Context;
         var written = await page.Scheduler.RunNowAsync();
         var cut = ctx.Render<Backup>();
@@ -428,7 +428,7 @@ public sealed class BackupPageTests : IDisposable
     {
         // D2: saving the schedule needs the fresh admin login, as Save destination does (XC-06: the button says why it is off).
         var page = Create(backupDirectory: ExistingBackupDir(), dataPath: Path.Combine(_root, "data"));
-        page.Reauth.LoginEnabled = false;
+        page.Reauth.IsAdmin = false;
         using var ctx = page.Context;
         var cut = ctx.Render<Backup>();
 
@@ -792,7 +792,7 @@ public sealed class BackupPageTests : IDisposable
         var page = Create(backupDirectory: ExistingBackupDir());
         using var ctx = page.Context;
         AddDestination(ctx, new FakeBackupMountClient { Mount = FakeBackupMountClient.Configured(mounted: true) });
-        ctx.Services.AddSingleton<IAdminReauthenticator>(new FakeReauth { LoginEnabled = false });
+        ctx.Services.AddSingleton<IAdminReauthenticator>(new FakeReauth { IsAdmin = false });
         var cut = ctx.Render<Backup>();
 
         Assert.True(cut.Find("[data-testid=destination-save]").HasAttribute("disabled"));

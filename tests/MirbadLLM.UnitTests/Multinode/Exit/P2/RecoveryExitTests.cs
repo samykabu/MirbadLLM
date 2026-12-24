@@ -247,9 +247,8 @@ public sealed class RecoveryExitTests
             FleetRecovery.ValidateBackup(backup, secrets);
             Assert.True((await fleet.CheckEmptinessAsync(Ct)).IsEmpty);
             var reauth = recovery.Get<IAdminReauthenticator>();
-            Assert.True(reauth.LoginEnabled);
             Assert.Equal(AdminReauthOutcome.LoginRequired, reauth.Verify(null));
-            Assert.Equal(AdminReauthOutcome.Verified, reauth.Verify(TestAdmin.User));
+            Assert.Equal(AdminReauthOutcome.Verified, reauth.Verify(TestAdmin.SessionOn(recovery.Services)));
             var lifetime = recovery.Get<IHostApplicationLifetime>();
             Assert.False(lifetime.ApplicationStopping.IsCancellationRequested);
             FleetRecoveryResult result = await fleet.InstallAsync(backup, secrets, ct: Ct);

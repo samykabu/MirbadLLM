@@ -60,7 +60,7 @@ public sealed class AgentUpdatePanelTests : IAsyncDisposable
         _runner = new AgentOperationRunner(new LocalFoldersAgentClients(client), _store, _nodes, TimeProvider.System);
         _admin = new NodeAdminService(_nodes, new FakeModelRegistry(), Ca, Options.Create(new NodeApiOptions()),
             Options.Create(new MirbadLLM.Web.Enrollment.EnrollmentOptions()), TimeProvider.System, NullLogger<NodeAdminService>.Instance,
-            reauth: new AdminReauthenticator(Options.Create(new AuthOptions { AdminPassword = Password })),
+            reauth: TestAdmin.Reauth(),
             cache: _cache, agentBundles: bundles)
         { UpdateSettings = new AgentUpdateSettingsStore(Path.Combine(_root, "updates.json")) };
         _ctx.Services.AddSingleton<INodeStatusCache>(_cache);

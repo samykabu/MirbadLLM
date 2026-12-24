@@ -1,3 +1,4 @@
+using MirbadLLM.Core;
 using System.Net;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -19,7 +20,7 @@ public sealed class OldAddressTests(OldAddressTests.Host host) : IClassFixture<O
     /// <summary>One master for every address (Development, no password), as the shell tests use.</summary>
     public sealed class Host : IDisposable
     {
-        private readonly AuthWebFactory _factory = new() { AdminPassword = null };
+        private readonly AuthWebFactory _factory = new() { SignedInAs = UserRole.Admin };
 
         public HttpClient Client { get; }
 
@@ -99,7 +100,7 @@ public sealed class OldAddressTests(OldAddressTests.Host host) : IClassFixture<O
     public async Task TheDevelopmentSample_IsNotFound_InProduction()
     {
         // /dev/kit is the only development-only address; the demo (Development) shows it, a real master does not.
-        using var factory = new AuthWebFactory { AdminPassword = null };
+        using var factory = new AuthWebFactory { SignedInAs = UserRole.Admin };
         // Program reads the data path before the factory's app configuration applies; outside Development it would fall back
         // to /data (the Data Protection keys), which a CI user cannot create. Host settings reach Program in time.
         using var production = factory.WithWebHostBuilder(b => b.UseEnvironment("Production").UseSetting("MirbadLLM:DataPath", factory.DataDir));

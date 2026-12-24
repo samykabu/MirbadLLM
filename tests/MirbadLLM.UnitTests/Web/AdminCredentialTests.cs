@@ -1,13 +1,14 @@
 using Microsoft.Extensions.Options;
 using MirbadLLM.Core;
-using MirbadLLM.Web;
+using Microsoft.AspNetCore.Identity;
+using MirbadLLM.Orchestration;
 
 namespace MirbadLLM.UnitTests.Web;
 
 public sealed class AdminCredentialTests
 {
     [Fact]
-    public void RotationPersistsAndInvalidatesEarlierCredentials()
+    public void APasswordChangedOnTheMasterReplacesTheConfiguredOneAndEndsItsSessions()
     {
         var data = Directory.CreateTempSubdirectory();
         try
@@ -17,8 +18,9 @@ public sealed class AdminCredentialTests
             var credentials = Open();
             var stamp = credentials.Authenticate("bootstrap");
             Assert.NotNull(stamp);
-            Assert.False(credentials.Change("incorrect", "new-test-password"));
-            Assert.True(credentials.Change("bootstrap", "new-test-password"));
+            Assert.True(credentials.IsCurrent(stamp));
+            Assert.Null(credentials.Authenticate("incorrect"));
+            File.WriteAllText(Path.Combine(data.FullName, AdminCredential.FileName), new PasswordHasher<string>().HashPassword("admin", "new-test-password"));
             Assert.False(Open().IsCurrent(stamp));
             Assert.Null(Open().Authenticate("bootstrap"));
             Assert.NotNull(Open().Authenticate("new-test-password"));

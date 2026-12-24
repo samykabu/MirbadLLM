@@ -495,20 +495,19 @@ public sealed partial class ShellPartsTests
     }
 
     [Fact]
-    public void TheChips_AreDrawnInOneOrder_LoginThenV1ThenPaused()
+    public void TheChips_AreDrawnInOneOrder_V1ThenPaused()
     {
         var status = new ShellStatus
         {
-            LoginOff = true,
             V1Open = true,
             Windows = [new MaintenanceState("job-1", MaintenanceJobKinds.Benchmark, "qwen", Now, Now.AddMinutes(18))],
         };
 
         var chips = status.Chips(Now);
 
-        Assert.Equal(["login", "v1", "paused"], chips.Select(c => c.Key));
-        Assert.Equal(["Admin login is off", "/v1 open: no API key", "API paused · 18 min"], chips.Select(c => c.Text));
-        Assert.Equal(["profile", "access/keys", "models/qwen/benchmark"], chips.Select(c => c.Href));
+        Assert.Equal(["v1", "paused"], chips.Select(c => c.Key));
+        Assert.Equal(["/v1 open: no API key", "API paused · 18 min"], chips.Select(c => c.Text));
+        Assert.Equal(["access/keys", "models/qwen/benchmark"], chips.Select(c => c.Href));
         Assert.Empty(ShellStatus.Empty.Chips(Now));
     }
 
