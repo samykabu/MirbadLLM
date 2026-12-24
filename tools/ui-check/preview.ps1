@@ -3,7 +3,8 @@
   Builds the demo image from this checkout and starts it on 127.0.0.1:8090, in place of a running preview.
 .DESCRIPTION
   The same steps as preview.sh, for PowerShell. The demo (deploy/Dockerfile, target "demo") is a master and two fake
-  nodes in one container, no GPU. It runs in the Development environment with no admin password: keep it on loopback.
+  nodes in one container, no GPU. It runs in the Development environment with users whose password is public (signin.py): keep it on
+  loopback.
 .EXAMPLE
   tools/ui-check/preview.ps1
   tools/ui-check/preview.ps1 -Stop

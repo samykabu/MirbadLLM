@@ -261,33 +261,30 @@ public sealed partial class NodesPageFullTests : IAsyncDisposable
     }
 
     [Fact]
-    public void AddNode_WithoutAdminLogin_SaysSoUpFront_AndCannotCreateAToken()
+    public void AddNode_AsAnOperator_SaysSoUpFront_AndCannotCreateAToken()
     {
-        Setup(loginEnabled: false);
+        Setup(UserRole.Operator);
         var cut = RenderAddNode();
         InputAt(cut, "[data-testid=add-node-id]", "pc-office");
 
-        Assert.NotNull(cut.Find("[data-testid=add-node-login-disabled]"));
-        Assert.Empty(cut.FindAll("[data-testid=add-node-password]"));
+        Assert.NotNull(cut.Find("[data-testid=add-node-needs-admin]"));
         Assert.True(cut.Find("[data-testid=add-node-confirm]").HasAttribute("disabled"));
-        Assert.Equal("Admin login: off", Text(cut, "add-node-confirm-why"));
+        Assert.Equal("Needs the Admin role", Text(cut, "add-node-confirm-why"));
 
         // Nodes says it before the page opens (changes.md 6.8): Add node is off with the reason beside it.
         var list = RenderList();
         Assert.True(list.Find("[data-testid=nodes-add]").HasAttribute("disabled"));
-        Assert.Equal("Needs admin login: off", Text(list, "nodes-add-why"));
-        Assert.NotNull(list.Find("[data-testid=nodes-login-off]"));
+        Assert.Equal("Needs the Admin role", Text(list, "nodes-add-why"));
     }
 
     [Fact]
-    public void Nodes_AddNode_IsALinkToItsPage_WithTheLoginRequirementBesideIt()
+    public void Nodes_AddNode_IsALinkToItsPage_ForAnAdmin()
     {
         Setup();
         var list = RenderList();
 
         Assert.Equal("add-node", list.Find("[data-testid=nodes-add]").GetAttribute("href"));
-        Assert.Equal("Needs admin login: on", Text(list, "nodes-add-login"));
-        Assert.Empty(list.FindAll("[data-testid=nodes-login-off]"));
+        Assert.Empty(list.FindAll("[data-testid=nodes-add-why]"));
     }
 
     [Fact]
@@ -1273,16 +1270,15 @@ public sealed partial class NodesPageFullTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task Caller_FromTheSignedInCircuitUser_UsesTheSessionHashOfItsSid()
+    public async Task Caller_FromTheSignedInCircuitUser_IsNamedByItsUserId()
     {
         Setup();
         var auth = _auth!;
-        auth.SetAuthorized("admin");
-        auth.SetClaims(new Claim(ClaimTypes.Sid, "sid-123"));
+        auth.SetClaims([.. TestAdmin.Session(UserRole.Operator).Claims]);
 
         NodeApiCaller caller = await NodeActionDialogs.ResolveCallerAsync(_ctx.Services, "spark.lan");
 
-        Assert.Equal(AuditActors.Admin(AuditActorResolver.SessionHash("sid-123")), caller.Actor);
+        Assert.Equal("user:operator", caller.Actor);
         Assert.Equal("spark.lan", caller.RequestHost);
     }
 
@@ -1308,12 +1304,10 @@ public sealed partial class NodesPageFullTests : IAsyncDisposable
 
     // ---------- Harness ----------
 
-    private void Setup(bool loginEnabled = true)
+    private void Setup(UserRole role = UserRole.Admin)
     {
         _ctx.JSInterop.Mode = JSRuntimeMode.Loose;
-        _auth = _ctx.AddAuthorization();
-        _auth.SetAuthorized("admin");
-        _auth.SetClaims(TestAdmin.User.Claims.ToArray()); // a circuit without a signed-in user unless a test signs one in
+        _auth = _ctx.SignIn(role);
         _module = _ctx.JSInterop.SetupModule("./interop.js");
         _module.Setup<bool>("copyText", _ => true).SetResult(true);
         var services = _ctx.Services;
@@ -1327,7 +1321,7 @@ public sealed partial class NodesPageFullTests : IAsyncDisposable
         services.AddSingleton(_ca);
         services.AddSingleton<INodeStatusCache>(_cache);
         services.AddSingleton<IMetricsHistory>(_history);
-        services.AddOptions<AuthOptions>().Configure(o => o.AdminPassword = loginEnabled ? Password : null);
+        services.AddOptions<AuthOptions>().Configure(o => o.AdminPassword = Password);
         services.AddMirbadLLMAdminReauth();
         services.AddMirbadLLMNodeApi(new ConfigurationBuilder().Build());
     }

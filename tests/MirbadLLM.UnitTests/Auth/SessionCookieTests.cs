@@ -25,18 +25,18 @@ public sealed class SessionCookieTests
         using var factory = new AuthWebFactory { AdminPassword = "correct-password" };
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = false });
 
-        using var legacy = await GetAsync(client, Cookie(factory, [new Claim(ClaimTypes.Name, "admin")]), ct);
+        using var legacy = await GetAsync(client, Cookie(factory, TestAdmin.User.Claims.Where(c => c.Type != ClaimTypes.Sid)), ct);
         Assert.Equal(HttpStatusCode.Unauthorized, legacy.StatusCode);
         Assert.Contains(legacy.Headers.TryGetValues("Set-Cookie", out var cleared) ? cleared : [],
             c => c.StartsWith(CookieName + "=;", StringComparison.Ordinal)); // the browser drops it and logs in again
 
-        using var current = await GetAsync(client, Cookie(factory, [new Claim(ClaimTypes.Name, "admin"), new Claim(ClaimTypes.Sid, "0123456789abcdef0123456789abcdef")]), ct);
+        using var current = await GetAsync(client, Cookie(factory, TestAdmin.User.Claims), ct);
         Assert.Equal(HttpStatusCode.OK, current.StatusCode);
     }
 
     private const string CookieName = ".AspNetCore.Cookies";
 
-    private static string Cookie(AuthWebFactory factory, Claim[] claims)
+    private static string Cookie(AuthWebFactory factory, IEnumerable<Claim> claims)
     {
         var options = factory.Services.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>().Get(CookieAuthenticationDefaults.AuthenticationScheme);
         var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme));

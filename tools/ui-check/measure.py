@@ -16,6 +16,8 @@ import json
 import pathlib
 import sys
 
+from signin import sign_in
+
 REPO = pathlib.Path(__file__).resolve().parents[2]
 DESIGN = REPO / "docs" / "design" / "2026-12-redesign" / "option-c"
 
@@ -91,6 +93,7 @@ def main(argv):
                 if shots:
                     shots.mkdir(parents=True, exist_ok=True)
                     page.screenshot(path=str(shots / f"design-{w}-{theme}.png"), full_page=True)
+                sign_in(ctx, url.rstrip("/"))
                 page.goto(url.rstrip("/") + route)
                 page.wait_for_load_state("networkidle")
                 page.wait_for_timeout(1200)

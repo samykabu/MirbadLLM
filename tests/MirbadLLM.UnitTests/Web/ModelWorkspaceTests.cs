@@ -90,7 +90,7 @@ public sealed partial class ModelWorkspaceTests
     /// not be saved. Each is said in the panel in plain words and sends nothing to the model.
     /// </summary>
     [Fact]
-    public async Task Overview_CapabilityCheck_WithAdminLoginOff_AndOneThatCannotBeSaved_SayWhyInPlainWords()
+    public async Task Overview_CapabilityCheck_WithoutTheAdminRole_AndOneThatCannotBeSaved_SayWhyInPlainWords()
     {
         var path = Directory.CreateTempSubdirectory("mirbad-qualification-ui-");
         try
@@ -103,13 +103,13 @@ public sealed partial class ModelWorkspaceTests
             using var http = new HttpClient(handler, disposeHandler: false);
             var store = new BenchmarkStore(Options.Create(new MirbadLLMOptions { DataPath = path.FullName }));
 
-            // No reauthenticator: admin login is off, so no check can be run, and the panel says how to turn it on.
+            // No reauthenticator: nobody can be confirmed as an Admin, so no check is run and the panel says what it needs.
             using (var ctx = MakeContext(runtime, Alpha))
             {
                 ctx.Services.AddSingleton(new DeploymentQualificationService(new FakeModelRegistry([Alpha]), cluster, cluster, new ProbeTargets(http), store, new MaintenanceModeService(), TimeProvider.System));
                 var cut = ctx.Render<ModelOverview>(p => p.Add(x => x.Id, Alpha.Id));
                 await cut.Find("[data-testid=check-chat-support]").ClickAsync(new MouseEventArgs());
-                Assert.Equal("Enable admin login to run a capability check.", cut.Find("[data-testid=capability-error]").TextContent.Trim());
+                Assert.Equal("A capability check needs the Admin role.", cut.Find("[data-testid=capability-error]").TextContent.Trim());
                 Assert.Equal("Not checked", cut.Find("[data-testid=capability-chat-state]").TextContent.Trim());
                 Assert.Equal(0, handler.Requests);
             }

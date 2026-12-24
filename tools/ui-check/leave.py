@@ -23,6 +23,8 @@ import sys
 
 from playwright.sync_api import sync_playwright
 
+from signin import sign_in
+
 OPEN = "t => !!document.querySelector(`[data-testid=${t}][data-open=true]`)"
 PATH = "p => location.pathname === p"
 
@@ -50,6 +52,7 @@ def main():
     with sync_playwright() as p:
         browser = p.chromium.launch()
         page = browser.new_page(viewport={"width": 1366, "height": 768}, color_scheme="dark")
+        sign_in(page.context, base)
         page.on("dialog", lambda d: (asked.append(d.type), d.dismiss()))
 
         def at(path, timeout=10000):

@@ -29,6 +29,8 @@ import sys
 
 from playwright.sync_api import sync_playwright
 
+from signin import sign_in
+
 import contrast
 
 SIZES = [(1366, 768), (1920, 1080), (400, 800)]
@@ -122,6 +124,7 @@ class Run:
 
 def new_page(run, browser, w=1366, h=768, theme="dark", storage=True):
     ctx = browser.new_context(viewport={"width": w, "height": h}, color_scheme=theme)
+    sign_in(ctx, run.opt["url"])
     if storage:
         # A returning operator: the theme is chosen and the one-time tips were dismissed.
         ctx.add_init_script(f"try{{localStorage.setItem('mirbadllm-theme','{theme}');"

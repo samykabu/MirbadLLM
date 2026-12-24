@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Server;
 using Microsoft.AspNetCore.Components.Server.Circuits;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using MirbadLLM.Core;
 using MirbadLLM.Orchestration;
 
@@ -240,7 +241,7 @@ public static class ConsoleRolesExtensions
     public static IServiceCollection AddConsoleUsers(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddOptions<MailOptions>().Bind(configuration.GetSection(MailOptions.SectionName));
-        services.AddSingleton<IMailSender, SmtpMailSender>();
+        services.TryAddSingleton<IMailSender, SmtpMailSender>(); // the demo's seed adds its own first
         services.AddSingleton<UserAccounts>();
         services.AddSingleton<IAuthorizationHandler, ConsoleRequirementHandler>();
         services.AddScoped<AuthenticationStateProvider, ConsoleAuthenticationStateProvider>();

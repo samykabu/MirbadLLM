@@ -313,6 +313,7 @@ internal sealed partial class P2Master(string dataDir, IReadOnlyDictionary<strin
         using var form = new FormUrlEncodedContent(new Dictionary<string, string>
         {
             ["__RequestVerificationToken"] = match.Groups[1].Value,
+            ["username"] = "admin",
             ["password"] = password,
             ["returnUrl"] = "",
         });

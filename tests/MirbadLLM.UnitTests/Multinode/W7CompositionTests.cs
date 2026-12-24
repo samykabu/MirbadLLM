@@ -116,6 +116,7 @@ public sealed class W7CompositionTests
         using var form = new FormUrlEncodedContent(new Dictionary<string, string>
         {
             ["__RequestVerificationToken"] = match.Groups[1].Value,
+            ["username"] = "admin",
             ["password"] = "correct-password",
             ["returnUrl"] = "",
         });

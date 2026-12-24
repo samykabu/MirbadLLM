@@ -377,7 +377,7 @@ public sealed class RecoveryExitTests
     }
 
     /// <summary>
-    /// An admin cookie as the pre-P2 login issued it (name only, no <see cref="ClaimTypes.Sid"/>), protected with the
+    /// An admin cookie as an old login issued it (no <see cref="ClaimTypes.Sid"/>), protected with the
     /// master's own data-protection keys and cookie format: the request is signed out (redirect to the login, the cookie
     /// cleared). The same ticket with a sid is accepted, so the cookie itself is valid.
     /// </summary>
@@ -386,12 +386,12 @@ public sealed class RecoveryExitTests
         var options = master.Get<IOptionsMonitor<CookieAuthenticationOptions>>().Get(CookieAuthenticationDefaults.AuthenticationScheme);
         string name = options.Cookie.Name!;
 
-        using (var withSid = await GetWithCookieAsync(master, path, name, Protect(options, withSid: true)))
+        using (var withSid = await GetWithCookieAsync(master, path, name, Protect(master, options, withSid: true)))
         {
             Assert.True(withSid.StatusCode == HttpStatusCode.OK, $"a cookie with a sid: {(int)withSid.StatusCode} {withSid.Headers.Location}");
         }
 
-        using var old = await GetWithCookieAsync(master, path, name, Protect(options, withSid: false));
+        using var old = await GetWithCookieAsync(master, path, name, Protect(master, options, withSid: false));
         Assert.Equal(HttpStatusCode.Redirect, old.StatusCode);
         Assert.Equal("/login", PathOf(old));
         string cleared = string.Join("\n", old.Headers.TryGetValues("Set-Cookie", out var values) ? values : []);
@@ -406,13 +406,9 @@ public sealed class RecoveryExitTests
         return location.IsAbsoluteUri ? location.AbsolutePath : location.OriginalString.Split('?')[0];
     }
 
-    private static string Protect(CookieAuthenticationOptions options, bool withSid)
+    private static string Protect(P2Master master, CookieAuthenticationOptions options, bool withSid)
     {
-        List<Claim> claims = [new(ClaimTypes.Name, "admin")];
-        if (withSid)
-        {
-            claims.Add(new Claim(ClaimTypes.Sid, "0123456789abcdef0123456789abcdef"));
-        }
+        var claims = TestAdmin.SessionOn(master.Services).Claims.Where(c => withSid || c.Type != ClaimTypes.Sid);
 
         var now = DateTimeOffset.UtcNow;
         var ticket = new AuthenticationTicket(

@@ -478,6 +478,7 @@ public sealed partial class TakeoverTests
         using var form = new FormUrlEncodedContent(new Dictionary<string, string>
         {
             ["__RequestVerificationToken"] = token.Groups[1].Value,
+            ["username"] = "admin",
             ["password"] = AdminPassword,
             ["returnUrl"] = "",
         });

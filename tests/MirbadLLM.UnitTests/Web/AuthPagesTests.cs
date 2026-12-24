@@ -39,26 +39,21 @@ public sealed class AuthPagesTests
     // ---------- Sign in: the reset steps ----------
 
     [Fact]
-    public async Task SignIn_HasTheResetSteps_InADialogItsButtonOpens()
+    public async Task ForgotPassword_WithoutMail_HasTheStepsForTheMaster_AndNoForm()
     {
         using var factory = new AuthWebFactory();
         using var client = factory.CreateClient();
 
-        string html = await client.GetStringAsync("/login", Ct);
+        var cut = new BunitContext().Render(builder => builder.AddMarkupContent(0, client.GetStringAsync("/login", Ct).GetAwaiter().GetResult()));
+        Assert.Equal("forgot-password", cut.Find("[data-testid=login-forgot]").GetAttribute("href"));
 
-        // The button opens the dialog through the browser's own invoker command, so it works with no circuit.
-        var cut = new BunitContext().Render(builder => builder.AddMarkupContent(0, html));
-        var opener = cut.Find("[data-testid=login-forgot]");
-        Assert.Equal("login-reset", opener.GetAttribute("commandfor"));
-        Assert.Equal("show-modal", opener.GetAttribute("command"));
-        Assert.Equal("dialog", opener.GetAttribute("aria-haspopup"));
-        var dialog = cut.Find("dialog#login-reset");
-        Assert.Equal("login-reset-title", dialog.GetAttribute("aria-labelledby"));
-        Assert.Equal("Reset a forgotten admin password", cut.Find("#login-reset-title").TextContent);
-        Assert.Equal(4, dialog.QuerySelectorAll("[data-testid=reset-steps] li").Length);
-        Assert.Contains("admin-password.hash", dialog.TextContent, StringComparison.Ordinal);
-        Assert.All(dialog.QuerySelectorAll("button"), b => Assert.Equal("close", b.GetAttribute("command")));
-        // No shell around Sign in: no top bar, no menu.
+        string html = await client.GetStringAsync("/forgot-password", Ct);
+        cut = new BunitContext().Render(builder => builder.AddMarkupContent(0, html));
+        Assert.NotNull(cut.Find("[data-testid=forgot-no-mail]"));
+        Assert.Equal(4, cut.FindAll("[data-testid=reset-steps] li").Count);
+        Assert.Contains("admin-password.hash", cut.Find("[data-testid=reset-steps]").TextContent, StringComparison.Ordinal);
+        Assert.Empty(cut.FindAll("form"));
+        // No shell around the pages before sign-in: no top bar, no menu.
         Assert.Empty(cut.FindAll("[data-testid=activity-button]"));
         Assert.Single(cut.FindAll("main.c-bare"));
     }
@@ -95,8 +90,8 @@ public sealed class AuthPagesTests
         var dialog = cut.Find("[data-testid=profile-confirm]");
         Assert.Equal("true", dialog.GetAttribute("data-open"));
         Assert.Equal("c-ui c-dlg", dialog.ClassName);
-        Assert.Equal("Change the admin password?", dialog.QuerySelector("h2")!.TextContent);
-        Assert.Contains("Every signed-in session ends, this one too.", dialog.TextContent, StringComparison.Ordinal);
+        Assert.Equal("Change your password?", dialog.QuerySelector("h2")!.TextContent);
+        Assert.Contains("You are signed out everywhere, here too.", dialog.TextContent, StringComparison.Ordinal);
         ctx.JSInterop.VerifyNotInvoke("mirbadAuth.send");
 
         // Cancel sends nothing.

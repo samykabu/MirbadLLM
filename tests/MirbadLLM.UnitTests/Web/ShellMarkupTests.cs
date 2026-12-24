@@ -150,16 +150,13 @@ public sealed partial class ShellMarkupTests
     }
 
     [Fact]
-    public async Task WithNoAdminPassword_TheChipIsALinkToAdminProfile_AndTheAccountMenuHasNoSignOut()
+    public async Task TheV1Chip_IsALinkToApiKeys_AndTheAccountMenuHasSignOut()
     {
         using var doc = await GetAsync("/", TestContext.Current.CancellationToken);
 
-        var chip = doc.QuerySelector("header.c-topbar [data-testid=auth-disabled-banner]")!;
-        Assert.Equal(("a", "profile", "Admin login is off"), (chip.LocalName, chip.GetAttribute("href"), chip.TextContent.Trim()));
         // No inference key exists on a new data folder and none is required: /v1 is open, and the chip leads to API keys.
         Assert.Equal("access/keys", doc.QuerySelector("header.c-topbar a[data-testid=v1-open-banner]")?.GetAttribute("href"));
-        Assert.Null(doc.QuerySelector("[data-testid=logout]"));
-        Assert.NotNull(doc.QuerySelector("#account-menu [data-testid=account-no-session]"));
+        Assert.NotNull(doc.QuerySelector("[data-testid=logout]"));
     }
 
     private static void AssertPlace(IHtmlDocument doc, string? goal, string page, string trail)
@@ -223,7 +220,7 @@ public sealed partial class ShellMarkupTests
         using var doc = await GetAsync("/profile", TestContext.Current.CancellationToken);
 
         // No goal of the five is marked: the page is reached from the account menu.
-        AssertPlace(doc, null, "Admin profile", "Account / Admin profile");
+        AssertPlace(doc, null, "Profile", "Account / Profile");
         var main = doc.QuerySelector("main#main")!;
         Assert.Null(main.QuerySelector(".c-oldframe"));
         Assert.Contains("c-ui", main.QuerySelector(":scope > .c-page")!.ClassList);

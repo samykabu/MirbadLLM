@@ -189,7 +189,7 @@ public sealed partial class ShellPartsTests
     [InlineData("backup", "Backups", "Operate / Backups")]
     [InlineData("backup?tab=restore", "Restore", "Operate / Restore")]
     [InlineData("keys", "API keys", "Access / API keys")]
-    [InlineData("profile", "Admin profile", "Account / Admin profile")]
+    [InlineData("profile", "Profile", "Account / Profile")]
     public void TheSecondBar_SaysWhereYouAre_WithTheServedNameOfTheModel(string address, string current, string trail)
     {
         using var ctx = Context([Model("coder", "example-coder-30b")]);
@@ -331,9 +331,8 @@ public sealed partial class ShellPartsTests
         Assert.Equal(UiFormat.Missing, cut.Find("[data-testid=status-nodes] b").TextContent);
         Assert.Empty(cut.FindAll("[data-testid=status-generation]"));
         Assert.Empty(cut.FindAll(".c-count"));
-        // No key store and no window: nothing is claimed about /v1 or a pause. With no admin password configured the
-        // console asks for no sign-in, which is the one chip.
-        Assert.Equal(["auth-disabled-banner"], cut.FindAll(".c-chips a").Select(a => a.GetAttribute("data-testid")));
+        // No key store and no window: nothing is claimed about /v1 or a pause.
+        Assert.Empty(cut.FindAll(".c-chips a"));
     }
 
     // ---------- readouts ----------
@@ -358,24 +357,6 @@ public sealed partial class ShellPartsTests
     }
 
     // ---------- chips ----------
-
-    [Fact]
-    public void AdminLoginOff_IsALinkToAdminProfile_AndThereIsNoChipWithAPassword()
-    {
-        using var off = Context(auth: new AuthOptions { AdminPassword = null });
-        var chip = off.Render<TopBarLive>().Find("[data-testid=auth-disabled-banner]");
-        Assert.Equal("a", chip.LocalName);
-        Assert.Equal("profile", chip.GetAttribute("href"));
-        Assert.Equal("Admin login is off", chip.TextContent.Trim());
-        Assert.Equal("Admin login is off", chip.GetAttribute("aria-label"));
-        Assert.Contains("c-badge--failed", chip.ClassList);
-        Assert.NotNull(chip.QuerySelector("svg"));
-        Assert.Contains("Admin profile", chip.GetAttribute("title"), StringComparison.Ordinal);
-
-        using var on = Context();
-        Assert.Empty(on.Render<TopBarLive>().FindAll("[data-testid=auth-disabled-banner]"));
-        Assert.Empty(on.Render<TopBarLive>().FindAll(".c-chips"));
-    }
 
     [Fact]
     public async Task V1Open_IsALinkToApiKeys_AndGoesWhenTheFirstKeyIsCreated_WithoutAReload()
@@ -565,16 +546,17 @@ public sealed partial class ShellPartsTests
     }
 
     [Fact]
-    public void TheAccountMenu_IsNamed_AndHoldsAdminProfileAndSignOut()
+    public void TheAccountMenu_IsNamedAfterTheUser_AndHoldsProfileAndSignOut()
     {
         using var ctx = new BunitContext();
-        ctx.Services.AddSingleton(Options.Create(new AuthOptions { AdminPassword = "a-long-enough-password" }));
+        ctx.SignIn(UserRole.Operator);
 
         var cut = ctx.Render<AccountMenu>();
 
         var button = cut.Find("[data-testid=account-toggle]");
-        Assert.Equal("Account: admin", button.GetAttribute("aria-label"));
-        Assert.Equal("admin", button.QuerySelector(".c-lbl")!.TextContent);
+        Assert.Equal("Account: operator", button.GetAttribute("aria-label"));
+        Assert.Equal("operator, Operator", button.GetAttribute("title"));
+        Assert.Equal("operator", button.QuerySelector(".c-lbl")!.TextContent);
         Assert.Contains("c-acctbtn", button.ClassList);
         Assert.Equal("account-menu", button.GetAttribute("popovertarget"));
         Assert.True(button.HasAttribute("data-row-menu-trigger"));
@@ -582,29 +564,13 @@ public sealed partial class ShellPartsTests
         var menu = cut.Find("#account-menu");
         Assert.True(menu.HasAttribute("data-row-menu"));
         var profile = menu.QuerySelector("a[role=menuitem]")!;
-        Assert.Equal(("profile", "Admin profile and password"), (profile.GetAttribute("href"), profile.TextContent.Trim()));
+        Assert.Equal(("profile", "Profile and password"), (profile.GetAttribute("href"), profile.TextContent.Trim()));
 
         // Sign out is today's POST to /logout.
         var form = menu.QuerySelector("form")!;
         Assert.Equal(("post", "logout"), (form.GetAttribute("method"), form.GetAttribute("action")));
         var signOut = form.QuerySelector("button[data-testid=logout]")!;
         Assert.Equal(("submit", "menuitem", "Sign out"), (signOut.GetAttribute("type"), signOut.GetAttribute("role"), signOut.TextContent.Trim()));
-        Assert.Empty(menu.QuerySelectorAll("[data-testid=account-no-session]"));
-    }
-
-    [Fact]
-    public void WithAdminLoginOff_TheAccountMenuHasNoSignOut_AndSaysWhy()
-    {
-        using var ctx = new BunitContext();
-        ctx.Services.AddSingleton(Options.Create(new AuthOptions { AdminPassword = "" }));
-
-        var cut = ctx.Render<AccountMenu>();
-
-        Assert.Equal("Account: admin", cut.Find("[data-testid=account-toggle]").GetAttribute("aria-label"));
-        Assert.Empty(cut.FindAll("form"));
-        Assert.Empty(cut.FindAll("[data-testid=logout]"));
-        Assert.Equal("No sign-out: admin login is off", cut.Find("[data-testid=account-no-session]").TextContent.Trim());
-        Assert.Equal("profile", cut.Find("a[role=menuitem]").GetAttribute("href")); // Admin profile says what to set
     }
 
     [GeneratedRegex(@"\{[^}]+\}")]

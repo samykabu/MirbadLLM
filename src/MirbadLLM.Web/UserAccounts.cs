@@ -487,7 +487,7 @@ public sealed partial class UserAccounts(
 
     private static string NewStamp() => Guid.NewGuid().ToString("N");
 
-    private static string Hash(string password) => Hasher.HashPassword("", password);
+    internal static string Hash(string password) => Hasher.HashPassword("", password);
 
     private static string TokenHash(string token) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 

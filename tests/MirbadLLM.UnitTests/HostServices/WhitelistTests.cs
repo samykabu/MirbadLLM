@@ -243,7 +243,7 @@ public sealed class WhitelistTests
     }
 
     [Fact]
-    public async Task WhitelistChanges_AreRefusedWhenAdminLoginIsDisabled()
+    public async Task WhitelistChanges_NeedTheAdminRole()
     {
         var reauth = new FakeReauth() { IsAdmin = false };
         var (manager, docker, _, file) = ServicesTestSetup.Create(reauth: reauth);
@@ -253,14 +253,17 @@ public sealed class WhitelistTests
         {
             var add = await Assert.ThrowsAsync<AdminReauthenticationException>(() =>
                 manager.AddToWhitelistAsync(new(HostServiceKind.Container, "grafana", null, false, "grafana", Password, "ip") { User = TestAdmin.User }, ct));
-            var remove = await Assert.ThrowsAsync<AdminReauthenticationException>(() => manager.RemoveFromWhitelistAsync("comfyui", ct));
+            using (RoleGate.Enter(UserRole.Operator))
+            {
+                await Assert.ThrowsAsync<RoleRequiredException>(() => manager.RemoveFromWhitelistAsync("comfyui", ct));
+            }
 
-            Assert.Contains("MirbadLLM__AdminPassword", add.Message, StringComparison.Ordinal);
-            Assert.Equal(AdminReauthOutcome.RoleRequired, remove.Outcome);
+            Assert.Equal(AdminReauthOutcome.RoleRequired, add.Outcome);
 
             // No reauthenticator registered at all behaves the same.
             var (bare, _, _, bareFile) = ServicesTestSetup.Create();
-            await Assert.ThrowsAsync<AdminReauthenticationException>(() => bare.RemoveFromWhitelistAsync("comfyui", ct));
+            await Assert.ThrowsAsync<AdminReauthenticationException>(() =>
+                bare.AddToWhitelistAsync(new(HostServiceKind.Container, "grafana", null, false, "grafana", Password, "ip") { User = TestAdmin.User }, ct));
             File.Delete(bareFile);
         }
         finally

@@ -94,7 +94,7 @@ public sealed class JobApiTests : IAsyncDisposable
             Directory.CreateDirectory(_dataPath);
             builder.Services.Configure<AuthOptions>(auth => auth.AdminPassword = adminPassword);
             builder.Services.AddSingleton(options);
-            builder.Services.AddSingleton<AdminCredential>();
+            builder.Services.AddSingleton(TestAdmin.Accounts(adminPassword));
             builder.Services.AddMirbadLLMAdminReauth();
             builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie();
             builder.Services.AddSingleton<IAuditLog, PerNodeApiTests.RecordingAuditLog>();
@@ -116,12 +116,7 @@ public sealed class JobApiTests : IAsyncDisposable
         var client = _app.GetTestClient();
         if (probeClient is not null && adminPassword is not null)
         {
-            var scheme = CookieAuthenticationDefaults.AuthenticationScheme;
-            var cookie = _app.Services.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>().Get(scheme);
-            var stamp = _app.Services.GetRequiredService<AdminCredential>().Authenticate(adminPassword)!;
-            var identity = new ClaimsIdentity([new("admin-credential", stamp), new(ClaimTypes.Name, "admin"), new(ClaimTypes.Sid, Guid.NewGuid().ToString("N"))], scheme);
-            string encoded = cookie.TicketDataFormat.Protect(new AuthenticationTicket(new ClaimsPrincipal(identity), scheme));
-            client.DefaultRequestHeaders.Add("Cookie", $"{cookie.Cookie.Name}={encoded}");
+            client.DefaultRequestHeaders.Add("Cookie", TestAdmin.CookieHeader(_app.Services, TestAdmin.User));
         }
         return (client, cluster, suite, jobs, maintenance);
     }

@@ -390,6 +390,7 @@ public sealed class ShellPanelsTests
                 ("Install a model from a recipe", "models/install", ""),
                 ("Run a scenario suite", "benchmark-jobs", ""),
                 ("Create an API key", "access/keys", ""),
+                ("Add a user", "access/users", ""),
                 ("Back up now", "backup", ""),
                 ("Restore from a backup file", "restore", ""),
                 ("Benchmark example-8b-instruct", "models/example-8b/benchmark", "B"),

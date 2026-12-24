@@ -242,7 +242,7 @@ public sealed partial class DeployArtifactsTests
         string root = Regex.Match(script, @"^ROOT=(\S+)$", RegexOptions.Multiline).Groups[1].Value;
         string[] states = [.. Regex.Match(script, @"^ +(\w+(?: \| \w+)+ \| \\\n +\w+(?: \| \w+)+)\) ;;$", RegexOptions.Multiline).Groups[1].Value
             .Replace(" | \\\n", " | ", StringComparison.Ordinal).Split(" | ").Select(s => s.Trim())];
-        Assert.Equal(["attention", "takeover", "empty", "password", "recovery", "jobs", "running", "library", "unpaired", "noportal", "runtimes", "operate",
+        Assert.Equal(["attention", "takeover", "empty", "firstrun", "recovery", "jobs", "running", "library", "unpaired", "noportal", "runtimes", "operate",
             "backups", "restoring", "restored", "releases", "unlisted", "access", "updatefail", "imagepin"], states);
         // Each state is documented where the script is described and where the preview is.
         string readme = File.ReadAllText(RepoFile("tools", "ui-check", "README.md"));
@@ -307,8 +307,14 @@ public sealed partial class DeployArtifactsTests
         Assert.All(runIds.Append("20261211T143000Z").Concat(libraryJobs.Select(id => id.Replace("-", "", StringComparison.Ordinal))),
             id => Assert.Contains(id, readme, StringComparison.Ordinal));
 
-        // The password and recovery states are the product's own settings, given to the master's process and nowhere else.
-        Assert.Contains("${password:+MirbadLLM__AdminPassword=demo}", script, StringComparison.Ordinal);
+        // The demo's users are the Development seed's, with a password that is public: the UI checks sign in with the same one.
+        // firstrun starts a master without them.
+        string password = Regex.Match(script, @"^DEMO_PASSWORD=(\S+)$", RegexOptions.Multiline).Groups[1].Value;
+        Assert.Contains($"PASSWORD = \"{password}\"", File.ReadAllText(RepoFile("tools", "ui-check", "signin.py")), StringComparison.Ordinal);
+        Assert.Contains("MirbadLLM__DevSeed__UserPassword=\"$users\"", script, StringComparison.Ordinal);
+        Assert.Contains("! has firstrun || users=\"\"", script, StringComparison.Ordinal);
+        Assert.DoesNotContain("MirbadLLM__AdminPassword=", script, StringComparison.Ordinal);
+        // The recovery state is the product's own setting, given to the master's process and nowhere else.
         Assert.Contains("start_master MirbadLLM__Recovery__Mode=FleetRestore", script, StringComparison.Ordinal);
 
         if (ReleaseBash() is not { } bash)
@@ -319,7 +325,7 @@ public sealed partial class DeployArtifactsTests
 
         // A refusal comes before the script touches anything (it would clear its state folder and start a master next).
         foreach (string bad in new[] { "calm", "attention,bogus", "empty attention", "jobs,empty", "empty running", "library empty", "runtimes,empty", "operate,empty",
-            "restoring,empty", "restored empty", "access,empty", "updatefail,empty", "restoring,restored", "releases unlisted", "updatefail,password" })
+            "restoring,empty", "restored empty", "access,empty", "updatefail,empty", "restoring,restored", "releases unlisted" })
         {
             var refused = await RunAsync(bash, ["deploy/demo/demo.sh"], new() { ["DEMO_STATES"] = bad });
             Assert.Equal(1, refused.Exit);

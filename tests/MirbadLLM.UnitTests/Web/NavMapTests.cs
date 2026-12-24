@@ -83,8 +83,8 @@ public sealed partial class NavMapTests
         Assert.Equal(["Models", "Add model", "Install from recipe", "Playground"], NavMap.Serve.Items.Select(i => i.Label));
         Assert.Equal(["Summary", "Run a suite", "Evidence Board", "Results library", "Scenarios", "Reviews", "Saved runs", "Publishing"], NavMap.Evaluate.Items.Select(i => i.Label));
         Assert.Equal(["Nodes", "Add node", "Services", "Backups", "Restore", "Releases"], NavMap.Operate.Items.Select(i => i.Label));
-        Assert.Equal(["Connect", "API keys", "Tokens", "MCP"], NavMap.Access.Items.Select(i => i.Label));
-        Assert.Equal(["Admin profile"], NavMap.Account.Items.Select(i => i.Label));
+        Assert.Equal(["Connect", "API keys", "Tokens", "MCP", "Users"], NavMap.Access.Items.Select(i => i.Label));
+        Assert.Equal(["Profile"], NavMap.Account.Items.Select(i => i.Label));
     }
 
     [Theory]
@@ -201,7 +201,7 @@ public sealed partial class NavMapTests
         Assert.Equal(["Serve", "Models"], NavMap.Trail(NavMap.Find("/models")));
         Assert.Equal(["Serve", "Models", "example-8b-instruct"], NavMap.Trail(NavMap.Find("/models/example-8b/overview"), "example-8b-instruct"));
         Assert.Equal(["Overview", "Fleet now"], NavMap.Trail(NavMap.Find("/")));
-        Assert.Equal(["Account", "Admin profile"], NavMap.Trail(NavMap.Find("/profile")));
+        Assert.Equal(["Account", "Profile"], NavMap.Trail(NavMap.Find("/profile")));
         Assert.Empty(NavMap.Trail(NavMap.Find("/not-found")));
     }
 
@@ -209,7 +209,8 @@ public sealed partial class NavMapTests
     public void EveryRoutablePage_HasACPageRoot_ExceptTheRedirect()
     {
         // Every page draws option C itself: its root is <CPage>, which writes the c-ui scope, the c-page frame and the
-        // toast host. The one exception only redirects and draws nothing (Monitoring, to the Overview).
+        // toast host. Monitoring only redirects (to the
+        // Overview) and draws nothing; the pages before sign-in share <SignInFrame>.
         string components = Path.Combine(RepoRoot(), "src", "MirbadLLM.Web", "Components");
         var sources = Directory.EnumerateFiles(components, "*.razor", SearchOption.AllDirectories)
             .Select(file => (Name: Path.GetFileNameWithoutExtension(file), Source: File.ReadAllText(file)))
@@ -219,7 +220,7 @@ public sealed partial class NavMapTests
         foreach (var page in RoutablePages().Select(p => p.Page).Distinct())
         {
             string? root = sources.TryGetValue(page.Name, out string? source) ? RootElement(source) : "no .razor file";
-            string? expected = page == typeof(Monitoring) ? null : "CPage";
+            string? expected = page == typeof(Monitoring) ? null : NavMap.Find(page.GetCustomAttributes<RouteAttribute>().First().Template).Frame == NavFrame.Bare ? "SignInFrame" : "CPage";
             if (root != expected)
             {
                 wrong.Add($"{page.Name}: root <{root ?? "none"}>");

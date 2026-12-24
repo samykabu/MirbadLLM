@@ -21,6 +21,8 @@ import json
 import pathlib
 import sys
 
+from signin import session_for
+
 AUTO = ("margin-left", "margin-right")
 ROUTES = ["/models", "/nodes/demo-dgx", "/backup", "/models/fake-coder/settings", "/jobs"]
 
@@ -72,6 +74,7 @@ def capture(out, url, routes, root=None):
         ctx.add_init_script("try{localStorage.setItem('mirbadllm-theme','dark');localStorage.setItem('mirbadllm-tour-seen','1')}catch(e){}")
         page = ctx.new_page()
         for route in routes:
+            session_for(ctx, url.rstrip("/"), route)
             page.goto(url.rstrip("/") + route)
             page.wait_for_load_state("networkidle")
             page.wait_for_timeout(2500)  # the circuit's first live reading

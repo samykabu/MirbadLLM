@@ -65,9 +65,8 @@ public sealed partial class DeployArtifactsTests
         Assert.All(apart, pair => Assert.False(states.Contains(pair[0]) && states.Contains(pair[1]), $"{pair[0]} and {pair[1]}"));
         Assert.DoesNotContain("empty", states);
 
-        // The full set: every state except the ones that replace the fleet (empty, recovery), the password (check.py would
-        // be sent to Sign in), the extras phase 7 left out of its full run, and the second of each pair above.
-        string[] outside = ["takeover", "empty", "password", "recovery", "running", "unpaired", "noportal", "restored", "unlisted"];
+        // The full set: every state except the ones that replace the fleet (empty, firstrun, recovery), the extras phase 7 left out of its full run, and the second of each pair above.
+        string[] outside = ["takeover", "empty", "firstrun", "recovery", "running", "unpaired", "noportal", "restored", "unlisted"];
         Assert.Equal(known.Except(outside).Order(StringComparer.Ordinal), states.Order(StringComparer.Ordinal));
     }
 

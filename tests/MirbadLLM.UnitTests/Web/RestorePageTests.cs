@@ -38,7 +38,7 @@ public sealed class RestorePageTests : IDisposable
     }
 
     private BackupPageTests.Page Create(string? backupDirectory = null, params ModelDefinition[] models) =>
-        BackupPageTests.Create(_root, backupDirectory, null, null, models);
+        BackupPageTests.Create(_root, backupDirectory, null, null, models: models);
 
     private static ModelDefinition Alpha => new()
     {

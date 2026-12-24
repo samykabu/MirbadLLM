@@ -59,7 +59,7 @@ public sealed class MoveTests
         Assert.False(view.GetProperty("active").GetBoolean());
 
         var audit = await master.AuditAsync("m1");
-        Assert.Contains(audit, l => l.Action == AuditActions.ModelMove && l.Result == AuditResults.Accepted && l.Actor.StartsWith("admin:", StringComparison.Ordinal));
+        Assert.Contains(audit, l => l.Action == AuditActions.ModelMove && l.Result == AuditResults.Accepted && l.Actor.StartsWith("user:", StringComparison.Ordinal));
         Assert.Contains(audit, l => l.Action == AuditActions.ModelMove && l.Result == AuditResults.Succeeded && l.Actor == AuditActors.SystemMove);
         // The agent operations of the move are attributed to system:move (owner move:{id}) with their operation ids.
         Assert.Contains(audit, l => l.Actor == AuditActors.SystemMove && l.OperationId is not null && l.NodeId == MoveCluster.Source);
@@ -1010,6 +1010,7 @@ internal sealed partial class MoveMaster(ExitMaster master) : IAsyncDisposable
         using var form = new FormUrlEncodedContent(new Dictionary<string, string>
         {
             ["__RequestVerificationToken"] = match.Groups[1].Value,
+            ["username"] = "admin",
             ["password"] = MoveCluster.Password,
             ["returnUrl"] = "",
         });

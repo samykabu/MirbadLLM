@@ -59,6 +59,9 @@ public sealed class AuthWebFactory : WebApplicationFactory<Program>
     /// <summary>False: a new master without the three users of <see cref="TestAdmin.Seed"/>.</summary>
     public bool SeedUsers { get; init; } = true;
 
+    /// <summary>With it, mail is set up and lands here.</summary>
+    internal RecordingMail? Mail { get; init; }
+
     /// <summary>Extra configuration applied after the defaults.</summary>
     public Dictionary<string, string?> Settings { get; } = [];
 
@@ -85,6 +88,13 @@ public sealed class AuthWebFactory : WebApplicationFactory<Program>
                 ["MirbadLLM:Pki:CaKeyPem"] = _ca.ExportPrivateKeyPem(),
                 ["MirbadLLM:Enrollment:BootstrapDirectory"] = Path.Combine(DataDir, "bootstrap"),
             };
+            if (Mail is not null)
+            {
+                settings["MirbadLLM:Mail:Host"] = "mail.example.test";
+                settings["MirbadLLM:Mail:From"] = "mirbad@example.test";
+                settings["MirbadLLM:Mail:PublicUrl"] = "https://mirbad.example.test";
+            }
+
             foreach ((string key, string? value) in Settings)
             {
                 settings[key] = value;
@@ -92,6 +102,11 @@ public sealed class AuthWebFactory : WebApplicationFactory<Program>
 
             config.AddInMemoryCollection(settings);
         });
+
+        if (Mail is not null)
+        {
+            builder.ConfigureTestServices(services => services.AddSingleton<MirbadLLM.Web.IMailSender>(Mail));
+        }
 
         if (SignedInAs is { } role)
         {

@@ -14,6 +14,8 @@ import json
 import pathlib
 import sys
 
+from signin import session_for
+
 REPO = pathlib.Path(__file__).resolve().parents[2]
 
 JS = r"""() => {
@@ -86,6 +88,7 @@ def main(argv):
             page = ctx.new_page()
             for route in rebuilt + others:
                 try:
+                    session_for(ctx, url, route)
                     page.goto(url + route)
                     page.wait_for_load_state("networkidle")
                     page.wait_for_timeout(900)

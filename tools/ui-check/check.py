@@ -28,6 +28,8 @@ import json
 import pathlib
 import sys
 
+from signin import session_for
+
 REPO = pathlib.Path(__file__).resolve().parents[2]
 SIZES = [(1366, 768), (1920, 1080), (400, 800)]
 
@@ -182,6 +184,7 @@ def name_of(route):
 
 
 def open_route(page, url, route):
+    session_for(page.context, url, route)
     page.goto(url + route)
     page.wait_for_load_state("networkidle")
     page.wait_for_timeout(900)  # the circuit attaches its handlers and the first live reading arrives
@@ -213,8 +216,8 @@ def main(argv):
                 for route in rebuilt:
                     errs.clear()
                     open_route(page, opt["url"], route)
-                    if page.url.rstrip("/").endswith("/login") and not route.startswith("/login"):
-                        note(route, key, "error", ["the application asks for a sign-in: run the check against the demo image, which has none"])
+                    if "/login" in page.url and not route.startswith("/login"):
+                        note(route, key, "error", ["the application asks for a sign-in: run the check against the demo image, whose users signin.py knows"])
                         continue
                     r = page.evaluate(JS, True)
                     if r["kit"] == 0:

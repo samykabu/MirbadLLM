@@ -862,6 +862,7 @@ public sealed class NodeApiTests : IAsyncDisposable
         builder.Services.AddSingleton<IModelRuntime>(_runtime);
         builder.Services.AddOptions<AuthOptions>().Configure(o => o.AdminPassword = Password);
         builder.Services.AddMirbadLLMAdminReauth();
+        builder.Services.AddSingleton(TestAdmin.Accounts(Password));
         builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
         builder.Services.AddMirbadLLMNodeApi(builder.Configuration);
         if (configure is not null)
