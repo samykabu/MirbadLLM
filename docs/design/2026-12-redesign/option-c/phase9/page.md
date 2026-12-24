@@ -43,6 +43,8 @@ Measured (Playwright, `document.documentElement.scrollHeight`):
 | busy, 400 dark | 3,677 px, no sideways scroll | 3,675 px |
 | calm, 1366 dark | 1,438 px (with the one-time tip) | 1,473 px |
 | scoped `?node=demo-dgx`, 1366 | 1,770 px | not drawn |
+| full state, 1366 dark | 2,449 px (seven Needs you items, three in progress, ten nodes) | not drawn |
+| first run (`empty`), 1366 | 768 px | not drawn |
 
 The first 768 px at 1366 (busy) hold the verdict, all six figures, the whole plot with both GPU strips and its
 legend's first lines, and all five Needs you items with In progress starting at 728 px.
@@ -193,6 +195,8 @@ Overview findings (`_src/findings/10-shell-overview.tsv`):
   - `Widgets/ModelReadout.razor`: the words "Running · queued" and "First token".
   - `tests/.../DashboardGroupingTests.SubNavScope.cs` (shell's test): the page's scope is read from the verdict.
   - `_src/cov/10-shell-overview.tsv`, `phase1/coverage.md`: the "moved" words.
+  - `tools/ui-check/check.py` (lead's): the "clip" check skips `.c-sr` elements. The Overview's H1 is visually hidden
+    (a 1 px box by design) and was reported as cut text on `/` and `/monitoring`; nothing drawn on screen is skipped.
 - **Deleted, and how it was proved unused**: in `Dashboard.razor` the fragments and members `ScopeRow`,
   `ReadyDetail`, `MemoryFreeValue`, `MemoryDetail`, `LeaderboardNote` (renamed `ModelsNote`); in
   `Dashboard.razor.css` the rules for `.c-ov-scope`, `.c-ov-nodes` (flex-wrap, from the old scope buttons),
@@ -202,10 +206,53 @@ Overview findings (`_src/findings/10-shell-overview.tsv`):
   no other page can use them; and a browser pass over every route of `routes.json` in the full state found no element
   with any of these classes (section 5, "Checks").
 - **Wanted in `c.css`**: none.
+- **For the lists package**: in the Nodes card at 1366 the memory figure "120.0" touches the end of its bar on a
+  unified node in the first-run layout (`page-first-run-1366.png`); the busy and calm layouts are fine.
 - **Demo**: no change to `deploy/demo` or `DevSeed.cs`.
 - **`shellwidth.py` on `/`**: the page is no longer wider than the window at 1,101 and 1,200 px (the old Leaderboard
   was). The second bar's "rows" problem at 700 and 1,000 px is the shell's wrap below 1,101 px (shell.md section 5).
 
 ### Checks
 
-(Filled in below.)
+All on the preview at 127.0.0.1:8092 (container `mirbadllm-p9-page`, stopped at the end).
+
+| Check | State | Result |
+|---|---|---|
+| `check.py`, every route of `routes.json` (88) | full | 2 problems before the `.c-sr` change: `h1.c-sr "Overview"` clipped on `/` and `/monitoring`; after it, `/monitoring` (the same page) re-run: ok |
+| `check.py --only /` | calm, first run | ok, ok |
+| `contrast.py`, every route, two themes | full | 28,056 text nodes, 0 under the floor |
+| `contrast.py --only /`, two themes | calm | 534 text nodes, 0 under the floor |
+| `keys.py` | full | 184 of 184; it notes the Overview has no tip host (the verdict is red there: by design) |
+| `keys.py` | calm | 186 of 186 (the tip shows and stays dismissed) |
+| `shellwidth.py --routes all --widths 400,1366,1920` | full | every route ok, as it is and stressed |
+| `shellwidth.py` on `/`, 1,050 to 1,260 px by 10, and 1,101, 1,200 | calm, busy | ok: the page is not wider than the window |
+| `shellwidth.py` on `/` at 700 and 1,000 px | calm | "rows": the second bar wraps below 1,101 px (the shell's, by design) |
+| removed classes, every route (Playwright: `.c-ov-scope, .c-ov-nextl, .c-ov-kwrap, .c-ov-k, .c-ov-rank, .c-ov-nm, .c-ov-where`, `scope-row`, `overview-next`) | full | 88 routes, none found |
+
+Seen in the browser (Playwright screenshots, compared side by side with `shots/v3-*.png`):
+
+- busy at 1366 dark and light, 1920 dark, 400 dark; calm at 1366 dark and light, 400 dark; full at 1366 dark.
+- `?node=demo-dgx`: "Showing demo-dgx · All nodes", the counts tagged "whole fleet", Needs you "2 on demo-dgx · 5
+  across the fleet", the Load card tagged demo-dgx, "Figures now, demo-dgx", Models "8 · demo-dgx", the Nodes card
+  the node with its history.
+- Window 5 and 60: the group head reads "Last 5 min" / "Last 60 min", Failed requests and the chart's axis follow
+  ("−60 min").
+- Sort again re-orders the rows (they had kept their places while the speeds changed).
+- The closed Stopped section opens with Show.
+- Readout opens the side panel with "Running · queued" and "First token"; Esc closes it.
+- Start of a stopped model opens the fit-check dialog; Esc closes it, the focus goes back to the Start button, nothing
+  was sent.
+- `/?added=fake-coder`: the notice under the verdict with Go to Models, Tune it, Benchmark.
+- First run (`DEMO_STATES=empty`) at 1366 and 400.
+- Keyboard at 1366: after the bars, Tab reaches the verdict's link and buttons, the Load card's (i), the three window
+  buttons, then Needs you, in that order; every stop has a visible focus ring.
+
+Not seen in a browser (the demo cannot produce them), by test only: the loading state, a failed read (red notice),
+no monitoring history, a start error, a stopped model under test.
+
+Screenshots in this folder: `page-busy-1366.png`, `page-busy-light-1366.png`, `page-busy-1920.png`,
+`page-busy-400.png`, `page-calm-1366.png`, `page-calm-light-1366.png`, `page-calm-400.png`, `page-full-1366.png`,
+`page-scoped-1366.png`, `page-window-60-1366.png`, `page-stopped-open-1366.png`, `page-readout-1366.png`,
+`page-start-dialog-1366.png`, `page-added-1366.png`, `page-first-run-1366.png`, `page-first-run-400.png`.
+The busy, scoped, window, stopped and start-dialog shots were taken before the last two code changes (the readout's
+words and Service level's "no failure in the window" from the router); the calm, readout and first-run shots after.
