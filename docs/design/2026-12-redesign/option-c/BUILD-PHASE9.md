@@ -4,7 +4,7 @@ Branch `redesign/c-phase9`, cut from `redesign/option-c` at 88e20cb (phases 0 to
 pull request into `redesign/option-c`. Read `BUILD-PHASE0.md` to `BUILD-PHASE8.md` first (BUILD-PHASE1 built the
 Overview). This phase does not switch the live console.
 
-Status: wave 1 merged; wave 2 (page) running.
+Status: all packages merged; review fixes (package fix) running, then the phase checks.
 
 ## 1. Plan, packages, file ownership, status
 
@@ -26,8 +26,9 @@ Packages, as in phases 1 to 8: branch `redesign/c-phase9-<name>`, worktree `work
 | Spine | 0 | — | plan, design record, FL-04 | done | this file, `phase9/` design record, `tools/ui-check/routes.json` |
 | shell | 1 | 8092 | 2, 3, 4, 5, 6, 7, 8 (the strip's "Showing …"), 19 (Service level), 26, 27 | merged | `Layout/SubNav.razor` (+ `.razor.css`), `Layout/MaintenanceBanner.razor` and any reader extracted from it, `Layout/NavMap.cs` if needed, new `Ui/OverviewVerdict.razor` (+ `.razor.css`) and `Ui/VerdictWords.cs`, `Widgets/ServiceLevelPanel.razor`, `Widgets/FleetStatsPanel.razor`, `wwwroot/c.css` (rules for the sub-menu controls and the verdict only, marked "Phase 9"), their tests |
 | lists | 1 | 8093 | 8 (Needs you's scoped count), 10, 11, 12, 13, 14, 15, 16, 17, 18, 19 (rows), 23, 24, 29 (rows), 30 (Models), 31 (card head), plain causes (brief item 4) | merged | `Widgets/ModelTable.razor`, `Widgets/NodeTable.razor`, `Widgets/NeedsYouCard.razor` (+ their `.razor.css`), `Ui/FleetStatus.cs`, `Ui/AttentionWords.cs`, `Ui/AttentionItem*`, `Layout/ActivityPanel.razor`, `Layout/ActivityFeed.cs` (order, whole cause, the In progress source), their tests |
-| page | 2 | 8092 | 1, 9, 20, 21, 22, 25, 28, 30 (Load), 32, 33, the V3 layout, calm/loading/first-run/no-history/stale in V3, scoped figures, demo | running | `Pages/Dashboard.razor` (+ `.razor.css`), `Widgets/SignalChart.razor`, `LineChart.razor`, `TrendLine.razor`, `ModelReadout.razor`, `HelpTip.razor`, any new `Widgets/Load*.razor`, `deploy/demo/*` (seed for the busy and calm Overview only), the Overview tests not owned above |
-| checks | 3 | 8090 | — | waiting | lead: the whole test project twice, all UI checks on all routes in the full demo state and Overview calm, `phase9/built/` screenshots, coverage, report |
+| page | 2 | 8092 | 1, 9, 20, 21, 22, 25, 28, 30 (Load), 32, 33, the V3 layout, calm/loading/first-run/no-history/stale in V3, scoped figures, demo | merged | `Pages/Dashboard.razor` (+ `.razor.css`), `Widgets/SignalChart.razor`, `LineChart.razor`, `TrendLine.razor`, `ModelReadout.razor`, `HelpTip.razor`, any new `Widgets/Load*.razor`, `deploy/demo/*` (seed for the busy and calm Overview only), the Overview tests not owned above |
+| fix | 3 | 8092 | the coordinator's review of 24 Dec (14 items) | running | the files of the 14 items (any wave-1/2 file they name), their tests |
+| checks | 4 | 8092, then 8090 | — | waiting | lead: the whole test project twice, all UI checks on all routes in the full demo state and Overview calm, `phase9/built/` screenshots, coverage, report |
 
 Why this split: the three cards below the chart (Models, Nodes, Needs you) and the attention order are one set of
 files that the shell does not touch; the shell's sub-menu bar, maintenance notice and verdict are Layout files and new
@@ -84,3 +85,10 @@ BUILD-PHASE1 to BUILD-PHASE8 section 2/3 still hold.
   Left for the page package: the page's own scope row, Add model and Next links (now in the bar), the verdict's place,
   a short first line for the verdict (the shell kept the banner's long sentence), one "paused" rule for the verdict's
   count and the Models row, `Charted`, the Nodes note, the "Leaderboard" leftovers, dead `.c-ov-*` rules.
+- Wave 2 (lead): page (`phase9/page.md`) merged without conflict; final run 1 on the merged tree: build 0 warnings,
+  7,254 tests, 7,239 passed, 15 skipped, 0 failed. The UI-check pass in the full state was started and stopped when
+  the coordinator's review (14 items, read-only review of 8079a9b) arrived; it is re-run after the fixes.
+- Package fix: the 14 review items (paused rule back to the models a job lists; verdict while loading; stale
+  Updated; markup order below 1100 px; last-known test; node reasons in the first run; Now group from the latest
+  reading; discrete nodes in For a new model; single-box node words; not-reported models; GPU legend swatch; sticky bar
+  641-1100 px; focus after Start; cancellation token).
