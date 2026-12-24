@@ -72,7 +72,7 @@ public sealed class BackupUsersTests : IDisposable
         using var recovery = new FleetRecovery(At(data), Options.Create(new RecoveryOptions()), Options.Create(new MasterPkiOptions()),
             TimeProvider.System, NullLogger<FleetRecovery>.Instance, bootstrapNodeId: "dgx");
 
-        var result = await recovery.InstallAsync(backup with { Master = new BackupMasterInfo(Guid.NewGuid().ToString("N"), 1) }, BackupService.DecryptSecrets(backup, Passphrase));
+        var result = await recovery.InstallAsync(backup with { Nodes = [], Master = new BackupMasterInfo(Guid.NewGuid().ToString("N"), 1) }, BackupService.DecryptSecrets(backup, Passphrase));
 
         Assert.Contains(result.Notes, n => n.StartsWith("Console users restored: 3.", StringComparison.Ordinal));
         var accounts = TestAdmin.Accounts(adminPassword: null, data); // this master has no admin password

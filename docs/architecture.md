@@ -242,7 +242,7 @@ The container, memory, metrics and endpoint contracts in this section run on the
   `X-MirbadLLM-Model`. `GET /v1/models`, `/api/tags` and `/api/show` know the names; `/api/ps` does not list them.
   The Playground (`RouterChatClient`) places a stable name the same way, without the second try.
 - Ollama-compatible routes (`OllamaApi`, mapped by `MapMirbadLLMRouter`): exact paths under `/api`, next to the admin
-  API and anonymous to the admin login like `/v1`, behind the same maintenance gate and API-key filter (same key, same
+  API and without a console user like `/v1`, behind the same maintenance gate and API-key filter (same key, same
   scope). No catch-all is mapped, so no admin route is shadowed.
   - `POST /api/chat`, `/api/generate`, `/api/embed`, `/api/embeddings`: `ProxyHandler` reads the body (64 MiB limit,
     upload budget), `OllamaRequestTranslator` turns it into the `/v1/chat/completions`, `/v1/completions` (`raw`) or
@@ -366,11 +366,10 @@ launch argument: changing one needs no restart and does not change the config ha
      from `MirbadLLM:ManagedContainers` (or the built-in defaults), and refuses start/stop/restart/autostart for
      any container not in it; a corrupt file fails closed instead of re-seeding.
   4. **Admin session authorization** (master, `HostServiceManager` + `Web/AdminReauthentication.cs`): adding a
-     service to the whitelist or unprotecting one uses the signed-in session and typed service name. The server
+     service to the whitelist or unprotecting one needs the session of an Admin and the typed service name. The server
      resolves the principal from the HTTP request or Blazor authentication state; request JSON cannot supply it.
      Password fields in a request are ignored. Login still uses constant-time password comparison and its 5-per-minute
-     rate limit; portal actions do not spend login attempts. With admin login disabled, whitelist changes remain
-     refused. Protected-service confirmations and the agent's deny list remain enforced.
+     rate limit; portal actions do not spend login attempts. Protected-service confirmations and the agent's deny list remain enforced.
   5. **Protected services**: stop/restart/autostart-off need `confirm=<name>` (typed in the dialog), checked on the
      master and again in hostd (403 `code: confirm`).
 - **Actions**: `--no-block` (the page polls status); every call has a timeout (15 s queries, 60 s actions, 10 s

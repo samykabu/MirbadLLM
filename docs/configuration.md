@@ -57,7 +57,8 @@ these variables:
 | `MIRBADLLM_VLLM_IMAGE` | a locally built image name | vLLM image for models without their own image; the agent's Hugging Face download helper runs in it too. Set it to an image the machine has |
 | `MIRBADLLM_API_KEY` | empty | Optional static bearer key for `/v1`. Prefer keys created on the **Access** page |
 | `MIRBADLLM_REQUIRE_API_KEY` | `false` | `true` = `/v1` requires a key even before the first key exists |
-| `MIRBADLLM_ADMIN_PASSWORD` | empty | Admin password for the UI and `/api`. Empty disables the login, and every page shows a warning |
+| `MIRBADLLM_ADMIN_PASSWORD` | empty | Password of the first Admin, user name `admin`, and the emergency way in after that. Empty on a new installation: the first visitor makes the first Admin ([users.md](users.md)) |
+| `MIRBADLLM_MAIL_HOST`, `_PORT`, `_STARTTLS`, `_USER`, `_PASSWORD`, `_FROM`, and `MIRBADLLM_PUBLIC_URL` | empty: no mail | Mail for invites and forgotten passwords ([users.md](users.md#mail)) |
 | `MIRBADLLM_BACKUP_PASSPHRASE` | empty | Encrypts the secrets section of scheduled backups. Empty = scheduled backups carry no secrets. Keep a copy elsewhere: a restore needs it |
 | `MIRBADLLM_BACKUP_HOSTNAME` | `dgx-spark` | Host name written into backup file names |
 | `MIRBADLLM_VERSION` | `latest` | Release of the published images that `compose.release.yaml` runs: `1.2.0`, or `1.2` for the newest 1.2.x. The compose files that build ignore it |
@@ -71,7 +72,8 @@ property.
 |---|---|---|
 | `MirbadLLM:VllmImage` | `vllm/vllm-openai:v0.34.0` | Default vLLM image (see `MIRBADLLM_VLLM_IMAGE`) |
 | `MirbadLLM:MemoryReserveGiB` | `8` | Seed for each node's memory reserve on first boot |
-| `MirbadLLM:AdminPassword` | empty | Admin login password |
+| `MirbadLLM:AdminPassword` | empty | The first Admin's password and the emergency way in ([users.md](users.md)) |
+| `MirbadLLM:Mail:*` | empty | Mail for invites and forgotten passwords ([users.md](users.md#mail)) |
 | `MirbadLLM:RequireApiKey` | `false` | Require an API key on `/v1` from the start |
 | `MirbadLLM:AutoStartOnRequest` | `false` | Start any stopped model when a request names it; the request waits until the model is ready or times out. A model's own **Start when a request names it** switch does the same for that model alone (see [Swap on demand](#swap-on-demand-per-model)) |
 | `MirbadLLM:StartupTimeout` | `00:10:00` | How long a start may take before the model is marked Failed |
@@ -195,7 +197,7 @@ is not checked the way a save is: if it gives a stable name the served name of a
 **API and MCP.** `GET /api/stable-names` lists them with what each does right now, `GET /api/stable-names/{name}`
 returns one, `PUT /api/stable-names/{name}` creates or replaces one
 (`{"models": ["qwen-a"], "mode": "balance", "balancing": "roundRobin", "keepConversation": false}`), and
-`DELETE /api/stable-names/{name}` removes it. They sit behind the admin login like the rest of `/api`. The MCP tools
+`DELETE /api/stable-names/{name}` removes it. They need a signed-in user like the rest of `/api`, and a change needs the Operator role. The MCP tools
 are `mirbad_list_stable_names`, `mirbad_get_stable_name`, `mirbad_set_stable_name` and `mirbad_delete_stable_name`;
 the last two need an **MCP Operator** key.
 

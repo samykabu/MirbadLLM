@@ -105,6 +105,10 @@ internal static class TestAdmin
         return $"{options.Cookie.Name}={options.TicketDataFormat.Protect(ticket)}";
     }
 
+    /// <summary>A request that <see cref="AddTestSignIn"/> leaves alone: its session cookie is no session.</summary>
+    internal static HttpRequestMessage Anonymous(HttpMethod method, string path) =>
+        new(method, path) { Headers = { { "Cookie", ".AspNetCore.Cookies=none" } } };
+
     /// <summary>Signs every request without a session in as the host's first user of the role: for tests that are not about sign-in.</summary>
     internal static void AddTestSignIn(this IServiceCollection services, UserRole role = UserRole.Admin) =>
         services.AddSingleton<IStartupFilter>(new SignInFilter(role));

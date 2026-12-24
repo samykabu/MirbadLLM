@@ -68,7 +68,7 @@ To build the images yourself, see [Build from source](#build-from-source).
    | Variable | Value |
    |---|---|
    | `DOCKER_GID` | the number printed above |
-   | `MIRBADLLM_ADMIN_PASSWORD` | a password for the UI |
+   | `MIRBADLLM_ADMIN_PASSWORD` | a password for the first Admin |
    | `MIRBADLLM_BACKUP_PASSPHRASE` | a passphrase for encrypted backups (keep a copy elsewhere) |
    | `MIRBADLLM_NODE_ID` | a short name for this machine, for example `tower`: lower-case letters, digits and `-`. Set it before the first start, because a later change makes a different node. Left unset, the node is called `dgx` |
 
@@ -87,7 +87,8 @@ To build the images yourself, see [Build from source](#build-from-source).
    The master writes a bootstrap bundle on first start, and the agent enrolls from it as node `dgx`, already
    approved.
 
-5. Open `http://<host>:8080/` and sign in with the admin password.
+5. Open `http://<host>:8080/` and sign in as `admin` with that password. [Users and roles](users.md) says how to
+   add other people.
 
 The installation is complete when the **Nodes** page shows the node as **Online** and the Overview shows its memory.
 `docker ps` lists two containers, `mirbadllm` (the master) and `mirbadllm-agent`.
@@ -263,7 +264,7 @@ files and no settings.
 docker run --rm -p 127.0.0.1:8080:8080 ghcr.io/samykabu/mirbadllm-demo
 ```
 
-Open `http://127.0.0.1:8080/` when the log prints `Up`. Once the image is pulled, that takes about 20 seconds
+Open `http://127.0.0.1:8080/` when the log prints `Up`, and sign in as `admin` with the password `demo-password`. Once the image is pulled, that takes about 20 seconds
 (measured on an x86_64 PC). Add `:1.2.0` to the image name for a specific release. Stop the demo with Ctrl+C.
 
 The container runs the master and two node agents, the same processes as the
@@ -286,8 +287,11 @@ What is real and what is fake:
 
 The demo is not a deployment. Its access rules are those of a development machine:
 
-- It has no admin password and no API key. Anyone who can reach the published port can change everything in it and
-  call `/v1`. The header shows **Admin login disabled** and **/v1 open: no API keys** for that reason.
+- It has three users, `admin`, `operator` and `viewer`, one per [role](users.md). Their password, `demo-password`, is
+  public, and there is no API key. Anyone who can reach the published port can change everything in it and call `/v1`.
+  The header shows **/v1 open: no API key** for that reason.
+- Mail goes nowhere. Invites and reset links are written to a log inside the container:
+  `docker exec <container> grep -A 9 "Demo mail" /tmp/mirbadllm-demo/logs/master.log`.
 - The command above publishes the port on `127.0.0.1` only. Keep it there, and do not publish it on a LAN or the
   internet.
 - The master runs in the ASP.NET Core `Development` environment, because the fake runtime and the join-token helper

@@ -25,15 +25,36 @@ Delete this file in the last commit, once the report holds everything.
   model, force-commit, unplace of a running model, capability check).
 - Stable names: Operator (nearest row: Models).
 
+- `/models/new` and `/models/install` need Operator; `/access/keys`, `/access/tokens`, `/access/users` and `/almanac-publisher` need Admin.
+- `/api/audit`, backup downloads, backup test/preview, storage cleanup and agent updates need Admin; `/api/downloads/inspect` Operator;
+  `POST /api/nodes/{id}/fit` Viewer (a calculation).
+- The "/v1 open" chip shows to Admins only: it leads to API keys.
+
 ## Status
 
-- [ ] Core: roles, gate, store, accounts, mail
-- [ ] Sign-in, forgot, set password, first run
-- [ ] /api table, service gates
-- [ ] Screens: Users, Profile, gating per page
-- [ ] Backups, demo, ui-check, docs
-- [ ] Tests, review, PR, report
+- [x] Core, sign-in pages, `/api` table, service gates, Users, Profile, gating per page, backups
+- [x] Demo (one user per role, `demo-password`; mail to the log; state `firstrun`), ui-check signs in (`UI_USER`), docs (`docs/users.md`)
+- [ ] Tests twice green, ui-check per role, screenshots, security review, PR, report
 
-## Mutating actions
+## Mutating actions (the method checks the role; `Auth/RoleGateTests.cs` walks this list, `Auth/ApiRoleTests.cs` every `/api` route)
 
-Filled in while the gates are added.
+**Operator**: `JsonModelRegistry` Upsert, Delete; `ModelArtifactCleanup.DeleteModel`; `StableNameSettings` Save, Delete;
+`RemoteModelRuntime` Start, Restart, Launch, Stop; `RemoteHuggingFaceDownloader` Start, Cancel; `RemoteModelFolders.Delete`;
+`MoveService` StartMove, Cancel, Unplace (a running model: Admin); `AgentOperationRunner.Submit`; `ModelJobService` StartBenchmark,
+StartTuning, Cancel, CancelOnNode, CancelJob, ApplyTuningCandidate, QueueScenarioPlan, CancelScenarioPlan, RetryScenarioRecovery;
+`BenchmarkStore` DeleteBenchmark, DeleteTuning, ArchiveScenario, SaveReviewedRevision, SaveSuite, RecordReview;
+`ModelStartService` Start, Cancel.
+
+**Admin**: `MoveService.ForceCommit`; `DeploymentQualificationService.Probe`; `AlmanacPublisher` Pair, PairAgain, Unpair, Withdraw,
+Publish; `JsonTokenStore` Add, Update, Delete, Export, Import; `JsonApiKeyStore` Create, Revoke, UpdateScopes, Delete, Import;
+`HostServiceManager` AddToWhitelist, RemoveFromWhitelist, UpdateWhitelist, Run, SetAutostart; `AgentUpdateSettingsStore.SetAutomatic`;
+`CertificateRotationService` Rotate, Abort; `CaRotationService` Start, CloseEarly; `TakeoverService` TakeOver, Continue;
+`BackupScheduler` SaveSchedule, UseConfiguration, DeleteFile, RunNow; `BackupService.Create`; `BackupDownloadTokens.Issue`;
+`BackupDestinationManager` Test, Apply, Disconnect; `RestoreJobService` Start, Cancel, Clear; `FleetRecovery.Install`;
+`NodeAdminService` CreateJoinToken, ExpireJoinTokens, Approve, Reject, SetDraining, Patch, Revoke, StartAgentUpdate, PushAgentUpdate,
+UpdateOutdatedAgents, SetAutomaticAgentUpdates; the Restore page's preview; storage cleanup (`IAdminReauthenticator`);
+`UserAccounts` List, Add, SetRole, SetEnabled, SendLink.
+
+**Everyone, for themselves**: `UserAccounts` ChangePassword, ChangeEmail; the Playground's chat with a Ready model.
+
+Not checked there on purpose: `JsonNodeRegistry` (the monitor writes it), `PublicationLedger`, `JsonUserStore`; their callers above are.

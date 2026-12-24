@@ -29,7 +29,8 @@
     }
 </div>
 @{
-    var chips = _status.Chips(DateTimeOffset.UtcNow);
+    // The /v1 chip leads to API keys, which only an Admin opens.
+    var chips = _status.Chips(DateTimeOffset.UtcNow).Where(c => c.Key != "v1" || Services.Can(UserRole.Admin)).ToList();
 }
 @if (chips.Count > 0)
 {
@@ -59,7 +60,6 @@
     // The test ids of the old status bar's chips are kept: the same warnings, now links.
     private static string TestId(ShellChip chip) => chip.Key switch
     {
-        "login" => "auth-disabled-banner",
         "v1" => "v1-open-banner",
         _ => "status-maintenance",
     };

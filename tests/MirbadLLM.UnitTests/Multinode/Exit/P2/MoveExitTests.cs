@@ -395,7 +395,7 @@ public sealed partial class MoveExitTests
         Assert.Equal(dgxServed, await ServedAsync(fleet.Dgx));
 
         var audit = await fleet.AuditAsync(new AuditQuery { ModelId = "m1", Max = 500 });
-        Assert.Single(audit, l => l.Action == AuditActions.ModelMove && l.Result == AuditResults.Accepted && l.Actor.StartsWith("admin:", StringComparison.Ordinal) && l.NodeId == "pc");
+        Assert.Single(audit, l => l.Action == AuditActions.ModelMove && l.Result == AuditResults.Accepted && l.Actor.StartsWith("user:", StringComparison.Ordinal) && l.NodeId == "pc");
         var done = Assert.Single(audit, l => l.Action == AuditActions.ModelMove && l.Result == AuditResults.Succeeded);
         Assert.Equal(AuditActors.SystemMove, done.Actor);
         Assert.Contains("moved from dgx to pc", done.Detail, StringComparison.Ordinal);

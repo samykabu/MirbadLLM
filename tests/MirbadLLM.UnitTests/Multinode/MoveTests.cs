@@ -179,10 +179,11 @@ public sealed class MoveTests
             Assert.Equal(HttpStatusCode.Conflict, delete.StatusCode);
         }
 
-        using var anonymous = master.Factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         foreach (string path in new[] { "/api/models/m1/move", "/api/models/m1/move/force-commit", "/api/models/m1/move/cancel", "/api/models/m1/unplace" })
         {
-            using var response = await anonymous.PostAsJsonAsync(path, new { }, Ct);
+            using var request = TestAdmin.Anonymous(HttpMethod.Post, path);
+            request.Content = JsonContent.Create(new { });
+            using var response = await master.Http.SendAsync(request, Ct);
             Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         }
 

@@ -159,7 +159,7 @@ restarts the agent. The agent then reports `services.launchd`. `upgrade` upgrade
 
 On the Services tab, **Discovered** lists every job with a plist in `/Library/LaunchDaemons` (System) and in the
 named users' `~/Library/LaunchAgents` and `/Library/LaunchAgents` (User, in that user's login session). Add a job to
-**Managed** (admin password) to control it:
+**Managed** (as an Admin) to control it:
 
 - **Start** loads the job if it is not loaded (`launchctl bootstrap`), then starts it (`kickstart`).
 - **Stop** unloads it (`bootout`), so `KeepAlive` cannot restart it straight away.
@@ -202,7 +202,7 @@ master's address, use a `pf` rule; nothing else needs to be open, because the ag
 ## Updates from the master
 
 Every install, upgrade and rekey also sets up the **update helper**. This lets the portal update
-the agent: **Update now** on the node's page, after the admin password.
+the agent: **Update now** on the node's page, as an Admin.
 
 - The agent downloads its bundle from the master and checks its SHA-256.
 - The root helper (the LaunchDaemon `com.mirbadllm.agent-updater`) checks the order

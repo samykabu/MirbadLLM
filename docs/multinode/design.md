@@ -1446,7 +1446,7 @@ node. Fleet DR therefore starts the master in **recovery mode** (`MirbadLLM__Rec
   connections;
 - serves only the login page, the Restore tab and `/healthz` (`/readyz` reports not ready, `/v1` answers 503
   `maintenance` with "restoring");
-- requires the local admin password (`MirbadLLM__AdminPassword`) — the normal login, nothing new;
+- requires a signed-in Admin (docs/users.md; it was the single admin login when this was written);
 - installs the backup **before** normal registry and PKI initialization: it writes `master.json` (backup instance id,
   epoch from the backup), `pki/` (CA from the backup), `nodes.json`, `models.json` (v2), `apikeys.json`,
   `host-services.json`, then removes the marker and restarts into normal mode, where the takeover (step 4) runs.

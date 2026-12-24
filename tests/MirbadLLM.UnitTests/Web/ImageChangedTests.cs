@@ -112,7 +112,7 @@ public sealed class ImageChangedTests
         var line = Assert.Single(audit.Records);
         Assert.Equal(("agent." + OperationKinds.ImagePull, placed.Id, MoveCluster.Target, AuditResults.Accepted),
             (line.Action, line.ModelId, line.NodeId, line.Result));
-        Assert.StartsWith("admin:", line.Actor, StringComparison.Ordinal);
+        Assert.StartsWith("user:", line.Actor, StringComparison.Ordinal);
         Assert.StartsWith("Console recipe image refresh ", line.Detail, StringComparison.Ordinal);
         string operationId = line.Detail!["Console recipe image refresh ".Length..].Split(' ')[0];
         var reference = await runner.GetReferenceAsync(operationId, Ct);

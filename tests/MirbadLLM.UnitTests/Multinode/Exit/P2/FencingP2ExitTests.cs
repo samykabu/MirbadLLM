@@ -79,7 +79,7 @@ public sealed class FencingP2ExitTests
             Assert.Equal(live - 1, record.PreviousEpoch);
             Assert.Equal(["dgx", "pc"], record.Answered.Select(a => a.NodeId).Order(StringComparer.Ordinal));
             Assert.Empty(record.Unreachable);
-            Assert.StartsWith("admin:", record.Operator, StringComparison.Ordinal);
+            Assert.StartsWith("user:", record.Operator, StringComparison.Ordinal);
 
             // The banner is gone, both nodes are Online and take commands at the new epoch.
             await master.WaitForNodeAsync("dgx", n => n.State == NodeState.Online, "dgx Online after the takeover");

@@ -13,6 +13,8 @@ source, so the file stays small.
 | With a passphrase, encrypted: API key records (SHA-256 hashes and metadata), saved access tokens, the backup share's password, and recoverable private scenario history | Active scenario jobs and recovery instructions |
 | Where scheduled backups go (the share's server, share, user and version) | |
 
+The [console users](users.md) are in the encrypted part too, with password hashes and without open links.
+
 - **Format:** `mirbadllm-backup-<host>-<yyyyMMdd-HHmmss>.json` (UTC), with the creation time, app version and
   host name. The single controller writes `schemaVersion: 1`. The multi-node master writes `schemaVersion: 2`, which
   adds the master's fencing identity, the node records (no secrets) and, in the encrypted section, the CA
@@ -93,11 +95,11 @@ lost with a reinstall, so point it at a NAS share from the page. You don't need 
    `/volume1/backups`), optional subfolder, NFS version (`4.1` default, `3`). On a Synology, give MirbadLLM its own
    user with write access to this one share. For NFS, allow the host's address in the share's NFS permissions and make
    the folder writable by uid 1654.
-3. **Test connection** (no admin password needed, nothing changes). The agent mounts the share in a private test
+3. **Test connection** (nothing changes). The agent mounts the share in a private test
    directory inside its own mount namespace, writes, reads back and deletes a file *as uid 1654* (the controller's
    user), and unmounts again. The result appears inline, e.g. `mount error(13): Permission denied — check the
    username and password`.
-4. **Save destination** uses the signed-in admin session and states exactly what happens. The agent runs the same
+4. **Save destination** needs the Admin role and states exactly what happens. The agent runs the same
    test again. Only after it passes does it write the credentials file and a systemd unit, and systemd mounts the
    share at `/srv/mirbadllm/backups` (also at every boot, `nofail`, so a missing NAS never blocks the boot).
    Future backups go there. Backups already on the local disk stay underneath, hidden while the share is mounted.

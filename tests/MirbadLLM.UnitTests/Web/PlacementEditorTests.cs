@@ -1291,7 +1291,7 @@ public sealed class PlacementEditorTests
             ctx.JSInterop.Mode = JSRuntimeMode.Loose;
             var auth = ctx.AddAuthorization();
             auth.SetAuthorized("admin");
-            auth.SetClaims(TestAdmin.User.Claims.ToArray());
+            auth.SetClaims([.. TestAdmin.SessionOn(Master.Factory.Services).Claims]);
             if (!signedIn) auth.SetNotAuthorized();
             var master = Master.Factory.Services;
             void Copy<T>()

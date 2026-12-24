@@ -189,10 +189,10 @@ public sealed partial class NodesPageFullTests : IAsyncDisposable
     public async Task AddNode_AnonymousSession_IsRefusedInPlace()
     {
         Setup();
-        _auth!.SetNotAuthorized();
         var cut = RenderAddNode();
         InputAt(cut, "[data-testid=add-node-id]", "pc-office");
 
+        _auth!.SetNotAuthorized();
         cut.ClickAt("[data-testid=add-node-confirm]");
 
         cut.WaitForAssertion(() => Assert.Contains("Sign in to the portal", Text(cut, "add-node-error"), StringComparison.Ordinal), Wait);

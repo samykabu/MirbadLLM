@@ -214,7 +214,7 @@ public sealed class NodeApiTests : IAsyncDisposable
 
         AuditRecord line = Assert.Single(_audit.Records);
         Assert.Equal((AuditActions.NodeJoinToken, NodeId, AuditResults.Succeeded), (line.Action, line.NodeId, line.Result));
-        Assert.StartsWith("admin:", line.Actor, StringComparison.Ordinal);
+        Assert.StartsWith("user:", line.Actor, StringComparison.Ordinal);
         Assert.DoesNotContain(body.Token, _audit.AllText(), StringComparison.Ordinal);
         Assert.DoesNotContain(Password, _audit.AllText(), StringComparison.Ordinal);
     }

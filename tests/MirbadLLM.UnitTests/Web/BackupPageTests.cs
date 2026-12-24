@@ -295,12 +295,12 @@ public sealed class BackupPageTests : IDisposable
         // D2 and the fix round's item 2: the fresh admin login, and never the "api:unknown" actor.
         string dir = ExistingBackupDir();
         var page = Create(backupDirectory: dir, passphrase: "configured");
-        page.Auth.SetNotAuthorized();
         using var ctx = page.Context;
         var written = await page.Scheduler.RunNowAsync();
         var cut = ctx.Render<Backup>();
 
         cut.ClickAt($"[data-testid='delete-{written.FileName}']");
+        page.Auth.SetNotAuthorized(); // the session ends with the dialog open
         cut.ClickAt("[data-testid=delete-file-confirm]");
 
         cut.WaitForAssertion(() => Assert.Contains("Sign in to the portal", cut.Find("[data-testid=delete-file-dialog-refusal]").TextContent, StringComparison.Ordinal), TimeSpan.FromSeconds(10));
@@ -651,7 +651,6 @@ public sealed class BackupPageTests : IDisposable
     public void Destination_Save_UsesTheSession_AndAnonymousChangesNothing(bool signedIn)
     {
         var page = Create(backupDirectory: ExistingBackupDir());
-        if (!signedIn) page.Auth.SetNotAuthorized();
         using var ctx = page.Context;
         var (_, client, reauth) = AddDestination(ctx);
         var cut = ctx.Render<Backup>();
@@ -663,6 +662,7 @@ public sealed class BackupPageTests : IDisposable
         Assert.Contains("mounts //192.0.2.200/backups/mirbadllm at /srv/mirbadllm/backups on dgx", plan, StringComparison.Ordinal);
         Assert.Contains("Existing local backups stay on the local disk underneath", plan, StringComparison.Ordinal);
         Assert.False(cut.Find("[data-testid=destination-save-confirm]").HasAttribute("disabled"));
+        if (!signedIn) page.Auth.SetNotAuthorized(); // the session ends with the dialog open
         cut.ClickAt("[data-testid=destination-save-confirm]");
         if (!signedIn)
         {
@@ -795,7 +795,7 @@ public sealed class BackupPageTests : IDisposable
         Assert.True(cut.Find("[data-testid=destination-disconnect]").HasAttribute("disabled"));
         Assert.Contains("needs the Admin role", cut.Find("[data-testid=destination-login-hint]").TextContent, StringComparison.Ordinal);
         cut.Find("[data-testid=destination-password]").Input("nas-secret");
-        Assert.False(cut.Find("[data-testid=destination-test]").HasAttribute("disabled")); // Test still works
+        Assert.True(cut.Find("[data-testid=destination-test]").HasAttribute("disabled")); // it sends a password to a server of the caller's choice
     }
 
     [Fact]

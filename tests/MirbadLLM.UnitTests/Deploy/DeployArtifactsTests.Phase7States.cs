@@ -145,7 +145,7 @@ public sealed partial class DeployArtifactsTests
         Assert.Equal(2, Regex.Count(block, @"http POST ""/api/keys/\$\(new_key [^)]+\)/revoke"""));
         Assert.Contains("V1_KEY=\"$created\"", block, StringComparison.Ordinal);
         Assert.DoesNotMatch(new Regex(@"(echo|printf|step)[^\n]*\$(V1_KEY|created|\{V1_KEY)"), script);
-        Assert.Contains("[[ -z \"$V1_KEY\" || \"$2\" != /v1/* ]] || auth=", script, StringComparison.Ordinal);
+        Assert.Contains("if [[ \"$2\" == /v1/* ]]; then [[ -z \"$V1_KEY\" ]] || auth=", script, StringComparison.Ordinal);
     }
 
     [Fact]
