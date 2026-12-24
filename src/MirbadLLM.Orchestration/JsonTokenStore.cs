@@ -36,6 +36,7 @@ public sealed class JsonTokenStore : ITokenStore, IDisposable
 
     public async Task<SavedToken> AddAsync(string name, string value, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Admin);
         string trimmedName = RequireName(name);
         string trimmedValue = string.IsNullOrWhiteSpace(value) ? throw new ArgumentException("Paste the token.", nameof(value)) : value.Trim();
         return await LockedAsync(async tokens =>
@@ -59,6 +60,7 @@ public sealed class JsonTokenStore : ITokenStore, IDisposable
 
     public async Task<SavedToken?> UpdateAsync(string id, string name, string? value, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Admin);
         string trimmedName = RequireName(name);
         return await LockedAsync(async tokens =>
         {
@@ -83,8 +85,10 @@ public sealed class JsonTokenStore : ITokenStore, IDisposable
         }, ct).ConfigureAwait(false);
     }
 
-    public Task<bool> DeleteAsync(string id, CancellationToken ct = default) =>
-        LockedAsync(async tokens =>
+    public Task<bool> DeleteAsync(string id, CancellationToken ct = default)
+    {
+        RoleGate.Demand(UserRole.Admin);
+        return LockedAsync(async tokens =>
         {
             if (tokens.RemoveAll(t => t.Id == id) == 0)
             {
@@ -94,17 +98,23 @@ public sealed class JsonTokenStore : ITokenStore, IDisposable
             await FlushAsync(tokens, ct).ConfigureAwait(false);
             return true;
         }, ct);
+    }
 
     public Task<string?> GetValueAsync(string id, CancellationToken ct = default) =>
         LockedAsync(tokens => tokens.Find(t => t.Id == id) is { } token ? Unprotect(token) : null, ct);
 
-    public Task<IReadOnlyList<SavedTokenSecret>> ExportAsync(CancellationToken ct = default) =>
-        LockedAsync<IReadOnlyList<SavedTokenSecret>>(tokens => tokens
+    public Task<IReadOnlyList<SavedTokenSecret>> ExportAsync(CancellationToken ct = default)
+    {
+        RoleGate.Demand(UserRole.Admin);
+        return LockedAsync<IReadOnlyList<SavedTokenSecret>>(tokens => tokens
             .Select(t => new SavedTokenSecret { Id = t.Id, Name = t.Name, Value = Unprotect(t), CreatedAt = t.CreatedAt })
             .ToList(), ct);
+    }
 
-    public Task<SavedTokenImportResult> ImportAsync(IReadOnlyList<SavedTokenSecret> tokens, CancellationToken ct = default) =>
-        LockedAsync(async stored =>
+    public Task<SavedTokenImportResult> ImportAsync(IReadOnlyList<SavedTokenSecret> tokens, CancellationToken ct = default)
+    {
+        RoleGate.Demand(UserRole.Admin);
+        return LockedAsync(async stored =>
         {
             int added = 0;
             foreach (var secret in tokens)
@@ -135,6 +145,7 @@ public sealed class JsonTokenStore : ITokenStore, IDisposable
 
             return new SavedTokenImportResult(added, tokens.Count - added);
         }, ct);
+    }
 
     /// <summary>The last four characters, enough to tell tokens apart without revealing them.</summary>
     internal static string HintOf(string value) => value.Length <= 8 ? "" : value[^4..];

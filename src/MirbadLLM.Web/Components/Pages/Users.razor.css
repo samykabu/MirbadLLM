@@ -1,0 +1,2 @@
+/* A link to copy by hand: it breaks inside the card instead of running out of it. */
+::deep .c-us-link { overflow-wrap: anywhere; user-select: all; }

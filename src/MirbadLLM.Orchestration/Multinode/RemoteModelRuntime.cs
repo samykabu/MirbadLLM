@@ -155,6 +155,7 @@ public sealed class RemoteModelRuntime : IModelRuntime, IModelLauncher
     /// <inheritdoc />
     public async Task<ModelStatus> StartAsync(string id, bool force = false, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Operator);
         ArgumentException.ThrowIfNullOrEmpty(id);
         var model = await _registry.GetAsync(id, ct).ConfigureAwait(false)
             ?? throw new KeyNotFoundException($"Unknown model '{id}'.");
@@ -164,6 +165,7 @@ public sealed class RemoteModelRuntime : IModelRuntime, IModelLauncher
     /// <inheritdoc />
     public async Task<ModelStatus> RestartAsync(string id, bool force = false, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Operator);
         ArgumentException.ThrowIfNullOrEmpty(id);
         var model = await _registry.GetAsync(id, ct).ConfigureAwait(false)
             ?? throw new KeyNotFoundException($"Unknown model '{id}'.");
@@ -173,6 +175,7 @@ public sealed class RemoteModelRuntime : IModelRuntime, IModelLauncher
     /// <inheritdoc />
     public Task<ModelStatus> LaunchAsync(ModelDefinition definition, LaunchOptions options, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Operator);
         ArgumentNullException.ThrowIfNull(definition);
         ArgumentNullException.ThrowIfNull(options);
         return LaunchLockedAsync(definition, LaunchMode.Replace, options.Force, options.Tuning, ct, options.ScenarioAdmissionId, options.UseMemoryReserve);
@@ -181,6 +184,7 @@ public sealed class RemoteModelRuntime : IModelRuntime, IModelLauncher
     /// <inheritdoc />
     public async Task StopAsync(string id, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Operator);
         ArgumentException.ThrowIfNullOrEmpty(id);
         var saved = await _registry.GetAsync(id, ct).ConfigureAwait(false);
         string? nodeId = NodeOf(id, saved);

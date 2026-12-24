@@ -47,10 +47,18 @@ public sealed partial class BenchmarkStore(IOptions<MirbadLLMOptions> options)
     /// The publication ledger is left as it is. Throws <see cref="IOException"/> or <see cref="UnauthorizedAccessException"/>
     /// when the file is there and cannot be deleted.
     /// </summary>
-    public bool DeleteBenchmark(string modelId, string runId) => DeleteRun("benchmarks", modelId, runId);
+    public bool DeleteBenchmark(string modelId, string runId)
+    {
+        RoleGate.Demand(UserRole.Operator);
+        return DeleteRun("benchmarks", modelId, runId);
+    }
 
     /// <summary>As <see cref="DeleteBenchmark"/> for a saved tuning run (its file holds every candidate and the baseline).</summary>
-    public bool DeleteTuning(string modelId, string runId) => DeleteRun("tuning", modelId, runId);
+    public bool DeleteTuning(string modelId, string runId)
+    {
+        RoleGate.Demand(UserRole.Operator);
+        return DeleteRun("tuning", modelId, runId);
+    }
 
     private bool DeleteRun(string kind, string modelId, string runId)
     {

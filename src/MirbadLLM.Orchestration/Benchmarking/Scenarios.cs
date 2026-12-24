@@ -54,6 +54,7 @@ public sealed partial class BenchmarkStore
 
     public void ArchiveScenario(Guid id)
     {
+        RoleGate.Demand(UserRole.Operator);
         var directory = Directory.CreateDirectory(Path.Combine(_root, "scenario-archive"));
         using var marker = File.Open(Path.Combine(directory.FullName, id.ToString("N")), FileMode.OpenOrCreate, FileAccess.Write, FileShare.ReadWrite);
     }
@@ -69,6 +70,7 @@ public sealed partial class BenchmarkStore
     public async Task<ScenarioRevision> SaveReviewedRevisionAsync(Guid? id, string title, string description, string prompt, IReadOnlyList<ScenarioInput>? inputs,
         string? expected, IReadOnlyDictionary<Guid,ScenarioInputData>? pending, IReadOnlyList<ReviewCriterion>? rubric, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Operator);
         ValidateRubric(rubric);
         ArgumentException.ThrowIfNullOrWhiteSpace(title);
         ArgumentException.ThrowIfNullOrWhiteSpace(description);

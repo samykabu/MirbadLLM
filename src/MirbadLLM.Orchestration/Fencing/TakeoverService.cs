@@ -127,6 +127,7 @@ public sealed partial class TakeoverService : BackgroundService, IFencingCoordin
     /// <inheritdoc />
     public async Task<TakeoverRecord> TakeOverAsync(string actor, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Admin);
         ArgumentException.ThrowIfNullOrWhiteSpace(actor);
         await _gate.WaitAsync(ct).ConfigureAwait(false);
         try
@@ -200,6 +201,7 @@ public sealed partial class TakeoverService : BackgroundService, IFencingCoordin
     public async Task<TakeoverRecord> ContinueAsync(
         string nodeId, string takeoverId, long agentEpoch, string actor, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Admin);
         ArgumentException.ThrowIfNullOrWhiteSpace(nodeId);
         ArgumentException.ThrowIfNullOrWhiteSpace(takeoverId);
         ArgumentException.ThrowIfNullOrWhiteSpace(actor);

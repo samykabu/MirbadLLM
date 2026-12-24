@@ -246,6 +246,7 @@ public sealed partial class RestoreJobService(
     /// <exception cref="InvalidOperationException">A restore is already running.</exception>
     public RestoreJobSnapshot Start(RestoreRequest request)
     {
+        RoleGate.Demand(UserRole.Admin);
         ArgumentNullException.ThrowIfNull(request);
         request = request with { Backup = request.Backup.WithDefaultPlacement(_bootstrapNodeId) };
         lock (_gate)
@@ -279,6 +280,7 @@ public sealed partial class RestoreJobService(
     /// <summary>Stops the running job: the download in flight is cancelled and models not reached yet are marked Cancelled.</summary>
     public async Task CancelAsync()
     {
+        RoleGate.Demand(UserRole.Admin);
         Job? job;
         lock (_gate)
         {
@@ -304,6 +306,7 @@ public sealed partial class RestoreJobService(
     /// <summary>Forgets a finished job so the page offers a new restore. A running job is kept.</summary>
     public void Clear()
     {
+        RoleGate.Demand(UserRole.Admin);
         lock (_gate)
         {
             if (_job is { State: not RestoreJobState.Running })

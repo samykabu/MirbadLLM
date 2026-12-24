@@ -241,6 +241,7 @@ public sealed partial class BackupDestinationManager(
 
     public async Task<BackupDestinationTestResult> TestAsync(BackupDestinationRequest request, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Admin);
         ArgumentNullException.ThrowIfNull(request);
         var body = ToAgentRequest(WithKeptPassword(request));
         if (body is null)
@@ -262,6 +263,7 @@ public sealed partial class BackupDestinationManager(
 
     public async Task<BackupDestinationStatus> ApplyAsync(BackupDestinationRequest request, System.Security.Claims.ClaimsPrincipal? user, string clientKey, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Admin);
         ArgumentNullException.ThrowIfNull(request);
         RequireAdmin(user, clientKey, "apply");
         request = WithKeptPassword(request);
@@ -287,6 +289,7 @@ public sealed partial class BackupDestinationManager(
 
     public async Task<BackupDestinationStatus> DisconnectAsync(System.Security.Claims.ClaimsPrincipal? user, string clientKey, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Admin);
         RequireAdmin(user, clientKey, "disconnect");
         return await DisconnectVerifiedAsync(ct).ConfigureAwait(false);
     }

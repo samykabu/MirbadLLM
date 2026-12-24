@@ -121,6 +121,17 @@ public static class ApiRoles
     public static string Normal(string? pattern) => "/" + (pattern ?? "").Trim('/');
 }
 
+/// <summary>What a role may do, in the words of the Users and Profile pages.</summary>
+public static class RoleText
+{
+    public static string Of(UserRole role) => role switch
+    {
+        UserRole.Viewer => "sees everything but keys and users, and chats with models that are Ready",
+        UserRole.Operator => "also adds, changes, starts, stops, benchmarks and tunes models",
+        _ => "also manages nodes, services, backups, keys, publishing and users",
+    };
+}
+
 /// <summary>A page only users with this role may open; anyone else gets "Needs the … role" in its place (Routes.razor).</summary>
 [AttributeUsage(AttributeTargets.Class)]
 public sealed class NeedsRoleAttribute(UserRole role) : Attribute

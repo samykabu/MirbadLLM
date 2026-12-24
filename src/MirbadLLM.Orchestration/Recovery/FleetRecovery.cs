@@ -394,6 +394,7 @@ public sealed partial class FleetRecovery : IDisposable
     /// <exception cref="FleetRecoveryException">Refused; nothing in the data directory changed.</exception>
     public async Task<FleetRecoveryResult> InstallAsync(BackupDocument backup, BackupSecrets? secrets, string? actor = null, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Admin);
         ArgumentNullException.ThrowIfNull(backup);
         if (!await _gate.WaitAsync(0, ct).ConfigureAwait(false))
         {

@@ -40,6 +40,7 @@ public sealed class ModelStartService(
     /// </summary>
     public bool Cancel(string id)
     {
+        RoleGate.Demand(UserRole.Operator);
         operatorStops?.Record(id);
         lock (_gate)
         {
@@ -55,6 +56,7 @@ public sealed class ModelStartService(
 
     public async Task<ModelStatus> StartAsync(string id, bool force = false, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Operator);
         var model = await registry.GetAsync(id, ct).ConfigureAwait(false)
             ?? throw new KeyNotFoundException($"Unknown model '{id}'.");
         await HeldModelGuard.EnsureNotHeldAsync(ownership, id, ct).ConfigureAwait(false);

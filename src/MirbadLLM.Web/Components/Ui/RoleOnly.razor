@@ -1,0 +1,22 @@
+@inject IServiceProvider Services
+@* Controls only a role may use, for those that are not an ActionButton (which has Needs of its own). For anyone else they
+   are left out; with Why, the reason stands in their place. The service behind them checks the role again. *@
+@if (Services.Can(Needs))
+{
+    @ChildContent
+}
+else if (Why)
+{
+    <span class="c-why-off" data-testid="needs-role-why">@RoleGate.Reason(Needs)</span>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public UserRole Needs { get; set; }
+
+    [Parameter]
+    public bool Why { get; set; }
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+}

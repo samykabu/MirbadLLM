@@ -1,3 +1,4 @@
+using MirbadLLM.Core;
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
 
@@ -16,6 +17,7 @@ public sealed class BackupDownloadTokens(TimeProvider timeProvider)
 
     public string Issue(byte[] content, string fileName)
     {
+        RoleGate.Demand(UserRole.Admin);
         ArgumentNullException.ThrowIfNull(content);
         ArgumentException.ThrowIfNullOrEmpty(fileName);
 

@@ -1,3 +1,4 @@
+using MirbadLLM.Core;
 using System.Text.Json;
 
 namespace MirbadLLM.Orchestration.Agents;
@@ -39,6 +40,7 @@ public sealed class AgentUpdateSettingsStore(string? path)
     /// <exception cref="InvalidOperationException">No data folder (<see cref="CanPersist"/> is false).</exception>
     public void SetAutomatic(bool automatic)
     {
+        RoleGate.Demand(UserRole.Admin);
         if (path is null)
         {
             throw new InvalidOperationException("This master has no data folder to keep the setting in.");

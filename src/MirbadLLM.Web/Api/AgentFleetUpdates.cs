@@ -36,6 +36,7 @@ public sealed partial class NodeAdminService
     /// <summary>"Update all": every outdated node that can be pushed now (signed-in session; one audit line per node).</summary>
     public async Task<AgentFleetUpdateResult> UpdateOutdatedAgentsAsync(AgentUpdateStartRequest request, NodeApiCaller caller, AgentOperationRunner runner, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Admin);
         ArgumentNullException.ThrowIfNull(request);
         Reauthenticate(caller);
         var started = new List<AgentUpdateStartResult>();
@@ -68,6 +69,7 @@ public sealed partial class NodeAdminService
     /// <summary>Turns the fleet's automatic agent updates on or off under the portal's access policy; audited.</summary>
     public Task<bool> SetAutomaticAgentUpdatesAsync(bool automatic, NodeApiCaller caller, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Admin);
         ArgumentNullException.ThrowIfNull(caller);
         return AuditedAsync(AuditActions.AgentUpdateSettings, null, caller, () =>
         {

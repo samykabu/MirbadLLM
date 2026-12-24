@@ -16,7 +16,7 @@
 {
     var trail = NavMap.Trail(_place, SubjectName());
     <nav class="@(goal == NavMap.Overview ? "c-ui c-subnav c-subnav--ov" : "c-ui c-subnav")" aria-label="@($"{goal.Label} pages")" data-testid="subnav">
-        @foreach (var item in goal.Items)
+        @foreach (var item in goal.Items.Where(i => Services.Can(i.Needs)))
         {
             var count = _status.CountOf(goal, item);
             <a href="@item.Href" aria-current="@(item == _place.Item ? "page" : null)" aria-label="@(count is null ? null : ShellStatus.LinkName(item.Label, count))"

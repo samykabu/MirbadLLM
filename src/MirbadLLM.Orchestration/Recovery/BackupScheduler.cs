@@ -123,6 +123,7 @@ public sealed partial class BackupScheduler(
     /// <exception cref="IOException">The file could not be written (after its audit line).</exception>
     public async Task SaveScheduleAsync(BackupScheduleChange change, ClaimsPrincipal? user, string actor, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Admin);
         ArgumentNullException.ThrowIfNull(change);
         RequireCaller(user, actor, "schedule save");
         if (schedule is null)
@@ -160,6 +161,7 @@ public sealed partial class BackupScheduler(
     /// <exception cref="IOException">The file could not be deleted (after its audit line).</exception>
     public async Task UseConfigurationAsync(ClaimsPrincipal? user, string actor, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Admin);
         RequireCaller(user, actor, "schedule reset");
         if (schedule is null)
         {
@@ -229,6 +231,7 @@ public sealed partial class BackupScheduler(
     /// <exception cref="UnauthorizedAccessException">The directory does not let MirbadLLM delete it (after its audit line).</exception>
     public async Task<BackupDeleteResult> DeleteFileAsync(string name, ClaimsPrincipal? user, string actor, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Admin);
         RequireCaller(user, actor, "file delete");
         await _runGate.WaitAsync(ct).ConfigureAwait(false);
         try
@@ -265,6 +268,7 @@ public sealed partial class BackupScheduler(
     /// <summary>Writes a backup to the directory now and prunes. Never throws for an I/O problem: it is in the result.</summary>
     public async Task<BackupRunResult> RunNowAsync(CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Admin);
         await _runGate.WaitAsync(ct).ConfigureAwait(false);
         try
         {

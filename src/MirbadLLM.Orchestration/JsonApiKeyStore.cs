@@ -69,6 +69,7 @@ public sealed class JsonApiKeyStore : IApiKeyStore, IDisposable
 
     public async Task<ApiKeyCreated> CreateAsync(string name, IReadOnlyCollection<ApiKeyScope> scopes, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Admin);
         if (string.IsNullOrWhiteSpace(name))
         {
             throw new ArgumentException("Name must not be empty.", nameof(name));
@@ -104,6 +105,7 @@ public sealed class JsonApiKeyStore : IApiKeyStore, IDisposable
 
     public async Task<bool> RevokeAsync(string id, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Admin);
         await _lock.WaitAsync(ct).ConfigureAwait(false);
         try
         {
@@ -126,6 +128,7 @@ public sealed class JsonApiKeyStore : IApiKeyStore, IDisposable
 
     public async Task<ApiKeyRecord?> UpdateScopesAsync(string id, IReadOnlyCollection<ApiKeyScope> scopes, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Admin);
         await _lock.WaitAsync(ct).ConfigureAwait(false);
         try
         {
@@ -151,6 +154,7 @@ public sealed class JsonApiKeyStore : IApiKeyStore, IDisposable
 
     public async Task<ApiKeyDeleteResult> DeleteAsync(string id, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Admin);
         await _lock.WaitAsync(ct).ConfigureAwait(false);
         try
         {
@@ -258,6 +262,7 @@ public sealed class JsonApiKeyStore : IApiKeyStore, IDisposable
 
     public async Task<ApiKeyImportResult> ImportAsync(IReadOnlyList<ApiKeyRecord> records, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Admin);
         ArgumentNullException.ThrowIfNull(records);
         foreach (var record in records)
         {

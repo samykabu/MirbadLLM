@@ -140,6 +140,7 @@ public sealed class AgentOperationRunner
         CancellationToken ct = default)
         where TRequest : AgentMutation
     {
+        RoleGate.Demand(UserRole.Operator);
         ArgumentException.ThrowIfNullOrEmpty(nodeId);
         ArgumentNullException.ThrowIfNull(route);
         ArgumentException.ThrowIfNullOrEmpty(target);

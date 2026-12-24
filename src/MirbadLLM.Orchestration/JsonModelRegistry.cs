@@ -86,6 +86,7 @@ public sealed partial class JsonModelRegistry : IModelRegistry, IDisposable
 
     public async Task UpsertAsync(ModelDefinition model, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Operator);
         ArgumentNullException.ThrowIfNull(model);
         model = NormalizeForSave(model);
         Validate(model);
@@ -125,7 +126,11 @@ public sealed partial class JsonModelRegistry : IModelRegistry, IDisposable
         }
     }
 
-    public Task<bool> DeleteAsync(string id, CancellationToken ct = default) => DeleteAsync(id, null, ct);
+    public Task<bool> DeleteAsync(string id, CancellationToken ct = default)
+    {
+        RoleGate.Demand(UserRole.Operator);
+        return DeleteAsync(id, null, ct);
+    }
 
     internal async Task<bool> DeleteAsync(string id, Func<ModelDefinition, CancellationToken, Task>? beforeCommit, CancellationToken ct)
     {

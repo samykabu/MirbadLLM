@@ -395,6 +395,7 @@ public sealed class HostServiceManager(
 
     public async Task<HostServiceStatus> AddToWhitelistAsync(HostServiceWhitelistAdd request, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Admin);
         ArgumentNullException.ThrowIfNull(request);
         string target = request.Unit.Trim();
         if (target.Length == 0)
@@ -463,6 +464,7 @@ public sealed class HostServiceManager(
     public async Task RemoveFromWhitelistAsync(string name, CancellationToken ct = default)
     {
         RoleGate.Demand(UserRole.Admin);
+        RoleGate.Demand(UserRole.Admin);
         var container = await FindContainerConfigAsync(name, ct).ConfigureAwait(false);
         if (container is null)
         {
@@ -478,6 +480,7 @@ public sealed class HostServiceManager(
 
     public async Task<HostServiceStatus> UpdateWhitelistAsync(string name, HostServiceWhitelistUpdate request, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Admin);
         ArgumentNullException.ThrowIfNull(request);
         RoleGate.Demand(UserRole.Admin);
         var container = await FindContainerConfigAsync(name, ct).ConfigureAwait(false);
@@ -524,6 +527,7 @@ public sealed class HostServiceManager(
 
     public async Task<HostServiceStatus> RunAsync(string name, HostServiceAction action, string? confirm = null, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Admin);
         var container = await FindContainerConfigAsync(name, ct).ConfigureAwait(false);
         if (container is null)
         {
@@ -568,6 +572,7 @@ public sealed class HostServiceManager(
 
     public async Task<HostServiceStatus> SetAutostartAsync(string name, bool enabled, string? confirm = null, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Admin);
         var container = await FindContainerConfigAsync(name, ct).ConfigureAwait(false);
         if (container is null)
         {

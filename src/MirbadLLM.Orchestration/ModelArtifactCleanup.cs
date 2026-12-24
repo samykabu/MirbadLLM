@@ -19,8 +19,11 @@ public sealed partial class ModelArtifactCleanup(
 
     private sealed record Ticket(string ModelId, string NodeId, string NodeUid, string[] Folders, string[] Images);
 
-    public Task<bool> DeleteModelAsync(string modelId, CancellationToken ct = default) =>
-        registry is JsonModelRegistry json ? json.DeleteAsync(modelId, EnqueueAsync, ct) : registry.DeleteAsync(modelId, ct);
+    public Task<bool> DeleteModelAsync(string modelId, CancellationToken ct = default)
+    {
+        RoleGate.Demand(UserRole.Operator);
+        return registry is JsonModelRegistry json ? json.DeleteAsync(modelId, EnqueueAsync, ct) : registry.DeleteAsync(modelId, ct);
+    }
 
     private async Task EnqueueAsync(ModelDefinition model, CancellationToken ct)
     {

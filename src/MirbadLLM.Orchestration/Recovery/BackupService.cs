@@ -82,6 +82,7 @@ public sealed partial class BackupService(
     /// </summary>
     public async Task<BackupDocument> CreateAsync(string? passphrase, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Admin);
         var models = await registry.ListAsync(ct).ConfigureAwait(false);
 
         IReadOnlyList<NodeRecord>? records = nodes is null ? null : await nodes.ListAsync(ct).ConfigureAwait(false);

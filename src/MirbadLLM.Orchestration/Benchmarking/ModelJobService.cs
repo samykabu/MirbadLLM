@@ -459,6 +459,7 @@ public sealed partial class ModelJobService(
     /// </summary>
     public async Task<JobSnapshot> StartBenchmarkAsync(string modelId, TuningGoal? preset, bool prefillSweep, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Operator);
         var saved = await registry.GetAsync(modelId, ct).ConfigureAwait(false)
             ?? throw new KeyNotFoundException($"Unknown model '{modelId}'.");
         string nodeId = NodeOf(saved);
@@ -510,6 +511,7 @@ public sealed partial class ModelJobService(
         string modelId, TuningGoal goal, IReadOnlyCollection<TuningDimension>? dimensions,
         IReadOnlyCollection<TuningValueRef>? excluded, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Operator);
         var model = await registry.GetAsync(modelId, ct).ConfigureAwait(false)
             ?? throw new KeyNotFoundException($"Unknown model '{modelId}'.");
         if (TuningSupport.RefusalFor(model) is { } refusal)
@@ -553,6 +555,7 @@ public sealed partial class ModelJobService(
     /// </summary>
     public bool Cancel(JobKind? kind = null)
     {
+        RoleGate.Demand(UserRole.Operator);
         lock (_gate)
         {
             bool any = false;
@@ -574,6 +577,7 @@ public sealed partial class ModelJobService(
     /// <summary>Cancels the job on <paramref name="nodeId"/> (of <paramref name="kind"/>, when given). False when there is none.</summary>
     public bool CancelOnNode(string nodeId, JobKind? kind = null)
     {
+        RoleGate.Demand(UserRole.Operator);
         ArgumentNullException.ThrowIfNull(nodeId);
         lock (_gate)
         {
@@ -593,6 +597,7 @@ public sealed partial class ModelJobService(
     /// </summary>
     public bool CancelJob(string jobId)
     {
+        RoleGate.Demand(UserRole.Operator);
         ArgumentNullException.ThrowIfNull(jobId);
         lock (_gate)
         {
@@ -774,6 +779,7 @@ public sealed partial class ModelJobService(
     /// not accepted.</exception>
     public async Task<ModelDefinition> ApplyTuningCandidateAsync(string modelId, string runId, int candidateIndex, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Operator);
         // A job on the model's node blocks the apply (per node from P2; an unknown model fails below with 404).
         if (await registry.GetAsync(modelId, ct).ConfigureAwait(false) is { } current)
         {

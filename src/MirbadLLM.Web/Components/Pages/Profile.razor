@@ -1,143 +1,141 @@
 @page "/profile"
-@inject IOptions<AuthOptions> Auth
-@* Admin profile (redesign changes.md 1.35 to 1.37; review AC-13, XC-03). The password form prints each refusal on
-   its field: a wrong current password, a length outside 12 to 256, the same password again, two new entries that
-   differ. The endpoint names the refusal with a word in the address (SignInPages); the browser checks the same
+@inject UserAccounts Accounts
+@inject CurrentUser Me
+@* The signed-in user's own page (redesign changes.md 1.35 to 1.37; review AC-13, XC-03). The password form prints each
+   refusal on its field: a wrong current password, a length outside 12 to 256, the same password again, two new entries
+   that differ. The endpoint names the refusal with a word in the address (SignInPages); the browser checks the same
    rules before anything is sent (js/auth.js) and the endpoint checks them all again. Too many tries and a stale
    form are states of the page, with the button off and its reason.
-   The page is rendered statically and the form is an ordinary POST, so the passwords never travel over the circuit.
-   Only the button that asks first is interactive (ProfilePasswordChange). With admin login off there is no password
-   to change: the page says what to set. *@
+   The page is rendered statically and the forms are ordinary POSTs, so the passwords never travel over the circuit.
+   Only the button that asks first is interactive (ProfilePasswordChange). *@
 
-<PageTitle>Admin profile · MirbadLLM</PageTitle>
+<PageTitle>Profile · MirbadLLM</PageTitle>
 
+@if (_me is { } me)
+{
 <CPage TestId="profile">
-    <PageHeader Title="Admin profile">
-        <Stamp>
-            @if (LoginOff)
-            {
-                <text>Admin login is off · anyone who reaches this console can use it</text>
-            }
-            else
-            {
-                <text>Signed in as <b>admin</b> · the only console account</text>
-            }
-        </Stamp>
+    <PageHeader Title="Profile">
+        <Stamp>Signed in as <b data-testid="profile-name">@me.Name</b> · <span data-testid="profile-role">@me.Role</span></Stamp>
         <Actions>
-            @if (LoginOff)
-            {
-                <ActionButton Icon="logout" DisabledReason="No sign-out: admin login is off" TestId="profile-signout">Sign out</ActionButton>
-            }
-            else
-            {
-                <form method="post" action="logout">
-                    <ActionButton Type="submit" Icon="logout" TestId="profile-signout">Sign out</ActionButton>
-                </form>
-            }
+            <form method="post" action="logout">
+                <ActionButton Type="submit" Icon="logout" TestId="profile-signout">Sign out</ActionButton>
+            </form>
         </Actions>
     </PageHeader>
 
     <GridRow Fill="true">
-        <Card Title="Change admin password" Note="signs out every session" Span="5" Wide="4" TestId="profile-password">
+        <Card Title="Change password" Note="signs you out everywhere" Span="5" Wide="4" TestId="profile-password">
             <ChildContent>
-                @if (LoginOff)
+                @if (Emergency)
                 {
-                    <Callout Tone="Tone.Failed" Icon="lock" Title="Admin login is off on this master" TestId="profile-login-off">
-                        No admin password is set, so anyone who reaches this console can use it and there is no password to change here.
-                        Set <code>MirbadLLM__AdminPassword</code> on the master and restart MirbadLLM.
+                    <Callout Tone="Tone.Failed" Icon="lock" Title="The users can't be read" TestId="profile-emergency">
+                        You signed in with the admin password of the master. Passwords can be changed again when <code>@MirbadLLM.Orchestration.JsonUserStore.FileName</code> is readable.
                     </Callout>
                 }
                 else
                 {
-                    <form class="c-pf-form" id="profile-form" method="post" action="profile/password" data-password-form>
-                        <AntiforgeryToken />
-                        @if (_state == SignInPages.Paused)
-                        {
-                            @* Not a live region: its clock changes every second (see Sign in). *@
-                            <Callout Tone="Tone.Failed" Icon="clock" Title="Too many tries from this address" TestId="profile-paused">
-                                Password checks pause after @AdminPasswordGuard.PermitLimit tries within a minute, until that minute ends. Nothing changed. Try again in
-                                <b class="c-num" data-countdown="@_left" data-countdown-then="profile" data-testid="profile-left">@_left s</b>.
-                            </Callout>
-                        }
-                        else if (_state == SignInPages.Expired)
-                        {
-                            <Callout Tone="Tone.Busy" Icon="refresh" Title="This form expired" Announce="true" TestId="profile-expired">
-                                <ChildContent>The page was open too long or in another tab. Nothing changed. Reload and enter the passwords again.</ChildContent>
-                                <Actions><ActionButton Small="true" Href="profile" data-enhance-nav="false" TestId="profile-reload">Reload</ActionButton></Actions>
-                            </Callout>
-                        }
+                <form class="c-pf-form" id="profile-form" method="post" action="profile/password" data-password-form>
+                    <AntiforgeryToken />
+                    @if (_state == SignInPages.Paused)
+                    {
+                        @* Not a live region: its clock changes every second (see Sign in). *@
+                        <Callout Tone="Tone.Failed" Icon="clock" Title="Too many tries from this address" TestId="profile-paused">
+                            Password checks pause after @AdminPasswordGuard.PermitLimit tries within a minute, until that minute ends. Nothing changed. Try again in
+                            <b class="c-num" data-countdown="@_left" data-countdown-then="profile" data-testid="profile-left">@_left s</b>.
+                        </Callout>
+                    }
+                    else if (_state == SignInPages.Expired)
+                    {
+                        <Callout Tone="Tone.Busy" Icon="refresh" Title="This form expired" Announce="true" TestId="profile-expired">
+                            <ChildContent>The page was open too long or in another tab. Nothing changed. Reload and enter the passwords again.</ChildContent>
+                            <Actions><ActionButton Small="true" Href="profile" data-enhance-nav="false" TestId="profile-reload">Reload</ActionButton></Actions>
+                        </Callout>
+                    }
 
-                        <div class="c-field">
-                            <label for="profile-current">Current password</label>
-                            <input class="@Input("current")" id="profile-current" name="current" type="password" autocomplete="current-password" required
-                                   aria-invalid="@Invalid("current")" aria-describedby="profile-error-current" data-testid="profile-current" />
-                            @Error("current")
-                        </div>
-                        <div class="c-field">
-                            <label for="profile-next">New password</label>
-                            <input class="@Input("next")" id="profile-next" name="next" type="password" autocomplete="new-password" minlength="12" maxlength="256" required
-                                   aria-invalid="@Invalid("next")" aria-describedby="profile-hint profile-error-next" data-testid="profile-next" />
-                            <span class="c-hint" id="profile-hint">12 to 256 characters, and different from the current one. A long phrase is easier to type than symbols.</span>
-                            @Error("next")
-                        </div>
-                        <div class="c-field">
-                            <label for="profile-confirm">Confirm new password</label>
-                            <input class="@Input("confirm")" id="profile-confirm" name="confirm" type="password" autocomplete="new-password" required
-                                   aria-invalid="@Invalid("confirm")" aria-describedby="profile-error-confirm" data-testid="profile-confirm-field" />
-                            @Error("confirm")
-                        </div>
-                    </form>
+                    <div class="c-field">
+                        <label for="profile-current">Current password</label>
+                        <input class="@Input("current")" id="profile-current" name="current" type="password" autocomplete="current-password" required
+                               aria-invalid="@Invalid("current")" aria-describedby="profile-error-current" data-testid="profile-current" />
+                        @Error("current")
+                    </div>
+                    <div class="c-field">
+                        <label for="profile-next">New password</label>
+                        <input class="@Input("next")" id="profile-next" name="next" type="password" autocomplete="new-password" minlength="12" maxlength="256" required
+                               aria-invalid="@Invalid("next")" aria-describedby="profile-hint profile-error-next" data-testid="profile-next" />
+                        <span class="c-hint" id="profile-hint">12 to 256 characters, and different from the current one. A long phrase is easier to type than symbols.</span>
+                        @Error("next")
+                    </div>
+                    <div class="c-field">
+                        <label for="profile-confirm">Confirm new password</label>
+                        <input class="@Input("confirm")" id="profile-confirm" name="confirm" type="password" autocomplete="new-password" required
+                               aria-invalid="@Invalid("confirm")" aria-describedby="profile-error-confirm" data-testid="profile-confirm-field" />
+                        @Error("confirm")
+                    </div>
+                </form>
                 }
             </ChildContent>
             <Footer>
-                @if (LoginOff)
-                {
-                    <span>The form returns when a password is set.</span>
-                }
-                else if (!Off)
+                @if (!Emergency && !Off)
                 {
                     <span>You sign in again with the new password.</span>
                 }
             </Footer>
             <FooterActions>
-                @if (!LoginOff && Off)
+                @if (Emergency)
                 {
-                    <ActionButton TestId="profile-change"
-                                  DisabledReason="@(_state == SignInPages.Paused ? "Off until the pause ends; it turns on by itself." : "Off until the page is reloaded.")">Change password and sign out…</ActionButton>
                 }
-                else if (!LoginOff)
+                else if (Off)
+                {
+                    <ActionButton TestId="profile-change" DisabledReason="@OffReason">Change password and sign out…</ActionButton>
+                }
+                else
                 {
                     <ProfilePasswordChange />
                 }
             </FooterActions>
         </Card>
 
-        <Card Title="This account" Span="4" Wide="4" TestId="profile-account">
-            <KeyValues>
-                <KeyValue Label="Account"><b>admin</b> · one account for the whole console; there are no user names or roles</KeyValue>
-                <KeyValue Label="Used for">Signing in here. Add node, Re-pair, Revoke, takeover and service changes work only in a signed-in session, so they are refused while admin login is off</KeyValue>
-                <KeyValue Label="In the audit log" TestId="profile-audit">
-                    @if (_actor is not null)
-                    {
-                        <text>Your actions in this session are recorded as <span class="c-mono">@_actor</span>: <span class="c-mono">admin:</span> plus a code for the session, never the password or the cookie</text>
-                    }
-                    else
-                    {
-                        <text>A signed-in admin is recorded as <span class="c-mono">admin:</span> plus a code for the session, never the password or the cookie. With admin login off, an action is recorded as <span class="c-mono">api:</span> plus the address it came from</text>
-                    }
-                </KeyValue>
-                <KeyValue Label="Session">Ends on Sign out, when the admin password changes anywhere, or after 7 days without use</KeyValue>
-                <KeyValue Label="Tries">@AdminPasswordGuard.PermitLimit password tries a minute per address, counted together for sign-in and password changes</KeyValue>
-                <KeyValue Label="API clients">Do not use this password. They call <span class="c-mono">/v1</span> with a key from <a href="@KeysHref">API keys</a></KeyValue>
-            </KeyValues>
+        <Card Title="Email" Note="reset links go here" Span="3" Wide="4" TestId="profile-email-card">
+            @if (_state == SignInPages.EmailChanged)
+            {
+                <Callout Tone="Tone.Ready" Title="Email changed" Announce="true" TestId="profile-email-changed" />
+            }
+            <form class="c-pf-form" method="post" action="profile/email">
+                <AntiforgeryToken />
+                <div class="c-field">
+                    <label for="profile-email">Email</label>
+                    <input class="@Input("email")" id="profile-email" name="email" type="email" value="@me.Email" autocomplete="email" maxlength="254" required
+                           aria-invalid="@Invalid("email")" aria-describedby="profile-error-email" data-testid="profile-email" />
+                    @Error("email")
+                </div>
+                <div class="c-field">
+                    <label for="profile-email-password">Your password</label>
+                    <input class="@Input("password")" id="profile-email-password" name="password" type="password" autocomplete="current-password" required
+                           aria-invalid="@Invalid("password")" aria-describedby="profile-error-password" data-testid="profile-email-password" />
+                    @Error("password")
+                </div>
+                <ActionButton Type="submit" TestId="profile-email-save" DisabledReason="@(Emergency ? "Off while the users can't be read." : Off ? OffReason : null)">Change email</ActionButton>
+            </form>
         </Card>
 
-        <Card Title="Forgot the password?" Note="done on the master" Span="3" Wide="4" TestId="profile-reset">
-            <ChildContent><ResetPasswordSteps /></ChildContent>
-            <Footer><span>Also on the <a href="login">Sign in page</a>, where they are needed.</span></Footer>
+        <Card Title="This account" Span="4" Wide="4" TestId="profile-account">
+            <KeyValues>
+                <KeyValue Label="Role"><b>@me.Role</b> · @RoleText.Of(me.Role). An Admin changes roles</KeyValue>
+                @if (me.First && !Emergency)
+                {
+                    <KeyValue Label="Admin password" TestId="profile-first">@(me.PasswordHash is null
+                        ? "You sign in with the admin password of the master. Set your own here; the admin password then stays as the emergency sign-in"
+                        : "The admin password of the master also signs you in, for emergencies. Each such sign-in is in the audit log")</KeyValue>
+                }
+                <KeyValue Label="In the audit log" TestId="profile-audit">What you do is recorded under your user name, never with the password or the cookie</KeyValue>
+                <KeyValue Label="Session">Ends on Sign out, when your password or role changes, or after 7 days without use</KeyValue>
+                <KeyValue Label="Tries">@AdminPasswordGuard.PermitLimit password tries a minute per address, counted together for every password form</KeyValue>
+                <KeyValue Label="API clients">Do not use this password. They call <span class="c-mono">/v1</span> with an API key, which an Admin creates</KeyValue>
+            </KeyValues>
         </Card>
     </GridRow>
 </CPage>
+}
 
 @code {
     /// <summary>The refusal or state to show: one of the words of <see cref="SignInPages"/>.</summary>
@@ -148,27 +146,21 @@
     [SupplyParameterFromQuery]
     public string? Until { get; set; }
 
-    [CascadingParameter]
-    private HttpContext? HttpContext { get; set; }
-
     private string? _state;
     private int _left;
-    private string? _actor;
+    private ConsoleUser? _me;
 
-    private static string KeysHref => NavMap.Access.Items.First(i => i.Key == "keys").Href;
-
-    private bool LoginOff => string.IsNullOrEmpty(Auth.Value.AdminPassword);
+    private bool Emergency => Accounts.UsersUnreadable;
 
     private bool Off => _state is SignInPages.Paused or SignInPages.Expired;
 
-    protected override void OnInitialized()
+    private string OffReason => _state == SignInPages.Paused ? "Off until the pause ends; it turns on by itself." : "Off until the page is reloaded.";
+
+    protected override async Task OnInitializedAsync()
     {
         _left = SignInPages.SecondsLeft(Until, DateTimeOffset.UtcNow);
         _state = State == SignInPages.Paused && _left == 0 ? null : State;
-        if (HttpContext is { User.Identity.IsAuthenticated: true } http)
-        {
-            _actor = MirbadLLM.Orchestration.Audit.AuditActorResolver.Resolve(http);
-        }
+        _me = await Me.GetAsync();
     }
 
     // What the endpoint refused, for the field it concerns. The browser's own checks write into the same element.
@@ -178,6 +170,8 @@
         ("next", SignInPages.Length) => "Use 12 to 256 characters. Nothing changed.",
         ("next", SignInPages.Same) => "The same as the current password you entered. Choose a different one.",
         ("confirm", SignInPages.NoMatch) => "Does not match the new password. Nothing changed.",
+        ("password", SignInPages.EmailWrong) => "The password is wrong. Nothing changed.",
+        ("email", SignInPages.EmailRefused) => "This address can't be used. Nothing changed.",
         _ => null,
     };
 

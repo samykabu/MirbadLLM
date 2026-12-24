@@ -381,6 +381,7 @@ public sealed partial class MoveService : IHostedService, IDisposable
     /// <exception cref="ModelBusyException">Another record holds the model.</exception>
     public async Task<OwnershipRecord> StartMoveAsync(string modelId, ModelMoveRequest request, MoveCaller caller, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Operator);
         ArgumentException.ThrowIfNullOrEmpty(modelId);
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(caller);
@@ -457,6 +458,7 @@ public sealed partial class MoveService : IHostedService, IDisposable
     /// </summary>
     public async Task<OwnershipRecord> ForceCommitAsync(string modelId, ModelMoveForceCommitRequest request, MoveCaller caller, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Admin);
         ArgumentException.ThrowIfNullOrEmpty(modelId);
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(caller);
@@ -530,6 +532,7 @@ public sealed partial class MoveService : IHostedService, IDisposable
     /// </summary>
     public async Task<OwnershipRecord> CancelAsync(string modelId, MoveCaller caller, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Operator);
         ArgumentException.ThrowIfNullOrEmpty(modelId);
         ArgumentNullException.ThrowIfNull(caller);
         if (await _models.GetAsync(modelId, ct).ConfigureAwait(false) is null)
@@ -1390,6 +1393,7 @@ public sealed partial class MoveService : IHostedService, IDisposable
     /// <exception cref="TimeoutException">The stop did not finish in time (the model stays placed).</exception>
     public async Task<ModelDefinition> UnplaceAsync(string modelId, ModelUnplaceRequest? request, MoveCaller caller, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Operator);
         ArgumentException.ThrowIfNullOrEmpty(modelId);
         ArgumentNullException.ThrowIfNull(caller);
         var model = await _models.GetAsync(modelId, ct).ConfigureAwait(false)

@@ -27,19 +27,21 @@ public static class FindIndex
     /// <param name="status">The nodes, pending ones included.</param>
     /// <param name="snapshot">The models and their states.</param>
     /// <param name="place">Where the page is: on a model's pages the actions for that model are added.</param>
+    /// <param name="can">Whether the user has a role: pages and actions they cannot use are left out.</param>
     /// <param name="development">True in the Development environment, where the sample of the parts exists.</param>
-    public static IReadOnlyList<FindGroup> Build(FleetStatus status, LiveSnapshot snapshot, NavPlace place, bool development)
+    public static IReadOnlyList<FindGroup> Build(FleetStatus status, LiveSnapshot snapshot, NavPlace place, bool development, Func<UserRole, bool> can)
     {
         ArgumentNullException.ThrowIfNull(status);
         ArgumentNullException.ThrowIfNull(snapshot);
         ArgumentNullException.ThrowIfNull(place);
+        ArgumentNullException.ThrowIfNull(can);
         var keys = Shortcuts.All(place).Where(k => k.Href is not null).ToList();
         string? KeyOf(string href) => keys.FirstOrDefault(k => string.Equals(k.Href, href, StringComparison.Ordinal))?.Id.ToUpperInvariant();
 
         var go = new List<FindItem>();
         foreach (var goal in NavMap.Goals.Where(g => development || g != NavMap.Development))
         {
-            foreach (var item in goal.Items)
+            foreach (var item in goal.Items.Where(i => can(i.Needs)))
             {
                 string label = $"{goal.Label} › {item.Label}";
                 go.Add(Item($"go-{goal.Key}-{item.Key}", label, item.Href, KeyOf(item.Href), "go to page"));
@@ -66,19 +68,30 @@ public static class FindIndex
             nodes.Add(Item($"node-{node.Id}", label, ObjectLinks.Node(node.Id), StateBadge.NodeLook(node.State, node.Draining).Label, "node"));
         }
 
-        var actions = new List<FindItem>
+        var actions = new List<FindItem>();
+        if (can(UserRole.Operator))
         {
-            Action("add-model", "Add a model", Page(NavMap.Serve, "new")),
-            Action("install", "Install a model from a recipe", Page(NavMap.Serve, "install")),
-            Action("run-suite", "Run a scenario suite", Page(NavMap.Evaluate, "run")),
-            Action("api-key", "Create an API key", Page(NavMap.Access, "keys")),
-            Action("backup", "Back up now", Page(NavMap.Operate, "backup")),
-            Action("restore", "Restore from a backup file", Page(NavMap.Operate, "restore")),
-        };
+            actions.Add(Action("add-model", "Add a model", Page(NavMap.Serve, "new")));
+            actions.Add(Action("install", "Install a model from a recipe", Page(NavMap.Serve, "install")));
+            actions.Add(Action("run-suite", "Run a scenario suite", Page(NavMap.Evaluate, "run")));
+        }
+
+        if (can(UserRole.Admin))
+        {
+            actions.Add(Action("api-key", "Create an API key", Page(NavMap.Access, "keys")));
+            actions.Add(Action("user", "Add a user", Page(NavMap.Access, "users")));
+            actions.Add(Action("backup", "Back up now", Page(NavMap.Operate, "backup")));
+            actions.Add(Action("restore", "Restore from a backup file", Page(NavMap.Operate, "restore")));
+        }
+
         if (place.Subject == NavSubject.Model && place.SubjectId is { } id && all.FirstOrDefault(m => string.Equals(m.Id, id, StringComparison.Ordinal)) is { } current)
         {
-            actions.Add(Item("benchmark", $"Benchmark {current.ServedName}", ObjectLinks.ModelBenchmark(id), "B", "action"));
-            actions.Add(Item("tune", $"Tune {current.ServedName}", ObjectLinks.ModelTune(id), "T", "action"));
+            if (can(UserRole.Operator))
+            {
+                actions.Add(Item("benchmark", $"Benchmark {current.ServedName}", ObjectLinks.ModelBenchmark(id), "B", "action"));
+                actions.Add(Item("tune", $"Tune {current.ServedName}", ObjectLinks.ModelTune(id), "T", "action"));
+            }
+
             if (snapshot.Statuses?.GetValueOrDefault(id)?.State == ModelState.Ready)
             {
                 // The Playground lists Ready models only, so the action is offered for a Ready model only.

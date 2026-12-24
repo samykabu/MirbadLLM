@@ -320,6 +320,7 @@ public sealed partial class NodeAdminService
     /// </summary>
     public Task<JoinTokenCreateResponse> CreateJoinTokenAsync(JoinTokenCreateRequest request, NodeApiCaller caller, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Admin);
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(caller);
         return AuditedAsync(AuditActions.NodeJoinToken, request.NodeId, caller, async () =>
@@ -416,6 +417,7 @@ public sealed partial class NodeAdminService
     /// <summary><c>DELETE /api/nodes/{id}/join-tokens</c>: expires the node's unused join tokens; returns how many.</summary>
     public Task<int> ExpireJoinTokensAsync(string nodeId, NodeApiCaller caller, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Admin);
         ArgumentNullException.ThrowIfNull(caller);
         return AuditedAsync(AuditActions.NodeJoinToken, nodeId, caller, async () =>
         {
@@ -440,6 +442,7 @@ public sealed partial class NodeAdminService
     /// </summary>
     public Task<NodeView> ApproveAsync(string nodeId, NodeApproveRequest? request, NodeApiCaller caller, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Admin);
         ArgumentNullException.ThrowIfNull(caller);
         request ??= new NodeApproveRequest();
         return AuditedAsync(AuditActions.NodeApprove, nodeId, caller, async () =>
@@ -496,6 +499,7 @@ public sealed partial class NodeAdminService
     /// </summary>
     public Task<bool> RejectAsync(string nodeId, NodeApiCaller caller, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Admin);
         ArgumentNullException.ThrowIfNull(caller);
         return AuditedAsync(AuditActions.NodeReject, nodeId, caller, async () =>
         {
@@ -530,6 +534,7 @@ public sealed partial class NodeAdminService
     /// </summary>
     public Task<NodeView> SetDrainingAsync(string nodeId, bool draining, NodeApiCaller caller, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Admin);
         ArgumentNullException.ThrowIfNull(caller);
         return AuditedAsync(draining ? AuditActions.NodeDrain : AuditActions.NodeUndrain, nodeId, caller, async () =>
         {
@@ -555,6 +560,7 @@ public sealed partial class NodeAdminService
     /// </summary>
     public Task<NodeView> PatchAsync(string nodeId, NodePatchRequest request, NodeApiCaller caller, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Admin);
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(caller);
         return AuditedAsync(AuditActions.NodeUpdate, nodeId, caller, async () =>
@@ -587,6 +593,7 @@ public sealed partial class NodeAdminService
     /// </summary>
     public Task<NodeRevokeResult> RevokeAsync(string nodeId, NodeRevokeRequest request, NodeApiCaller caller, CancellationToken ct = default)
     {
+        RoleGate.Demand(UserRole.Admin);
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(caller);
         return AuditedAsync(AuditActions.NodeRevoke, nodeId, caller, async () =>

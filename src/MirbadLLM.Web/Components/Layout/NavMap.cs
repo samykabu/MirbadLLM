@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Components;
+using MirbadLLM.Core;
 using MirbadLLM.Web.Components.Ui;
 
 namespace MirbadLLM.Web.Components.Layout;
@@ -12,7 +13,7 @@ public enum NavFrame
     /// <summary>The top bar only: the Error and Not found pages, which belong to no goal.</summary>
     Plain,
 
-    /// <summary>No shell: Sign in.</summary>
+    /// <summary>No shell: the pages before sign-in.</summary>
     Bare,
 }
 
@@ -36,7 +37,8 @@ public enum NavSubject
 /// <param name="Key">Stable key ("models", "keys"), unique within its goal.</param>
 /// <param name="Label">The name in the menu; the same name is the page's title.</param>
 /// <param name="Href">The address, relative to the base (no leading slash).</param>
-public sealed record NavItem(string Key, string Label, string Href);
+/// <param name="Needs">The role the page needs (its <see cref="NeedsRoleAttribute"/>); the menu and Find leave it out for others.</param>
+public sealed record NavItem(string Key, string Label, string Href, UserRole Needs = UserRole.Viewer);
 
 /// <summary>A goal: a link in the top bar and the pages in the second bar under it.</summary>
 /// <param name="Key">Stable key ("overview", "serve", "evaluate", "operate", "access", "account", "development").</param>
@@ -84,8 +86,8 @@ public static class NavMap
     public static readonly NavGoal Serve = new("serve", "Serve", "layers", "models",
     [
         new("models", "Models", "models"),
-        new("new", "Add model", "models/new"),
-        new("install", "Install from recipe", "models/install"),
+        new("new", "Add model", "models/new", UserRole.Operator),
+        new("install", "Install from recipe", "models/install", UserRole.Operator),
         new("chat", "Playground", "chat"),
     ]);
 
@@ -99,7 +101,7 @@ public static class NavMap
         new("scenarios", "Scenarios", "scenarios"),
         new("reviews", "Reviews", "scenario-reviews"),
         new("saved", "Saved runs", "benchmark-history"),
-        new("publish", "Publishing", "almanac-publisher"),
+        new("publish", "Publishing", "almanac-publisher", UserRole.Admin),
     ]);
 
     /// <summary>Operate.</summary>
@@ -117,13 +119,14 @@ public static class NavMap
     public static readonly NavGoal Access = new("access", "Access", "key", "access",
     [
         new("connect", "Connect", "access"),
-        new("keys", "API keys", "access/keys"),
-        new("tokens", "Tokens", "access/tokens"),
+        new("keys", "API keys", "access/keys", UserRole.Admin),
+        new("tokens", "Tokens", "access/tokens", UserRole.Admin),
         new("mcp", "MCP", "access/mcp"),
+        new("users", "Users", "access/users", UserRole.Admin),
     ]);
 
     /// <summary>The account: reached from the account menu, not from the top bar.</summary>
-    public static readonly NavGoal Account = new("account", "Account", "user", "profile", [new("profile", "Admin profile", "profile")], InTopBar: false);
+    public static readonly NavGoal Account = new("account", "Account", "user", "profile", [new("profile", "Profile", "profile")], InTopBar: false);
 
     /// <summary>The development sample of the option C parts (<c>/dev/kit</c>, Development only).</summary>
     public static readonly NavGoal Development = new("development", "Development", "layers", "dev/kit", [new("kit", "Option C parts", "dev/kit")], InTopBar: false);
@@ -192,11 +195,15 @@ public static class NavMap
         new("/keys", Access, "keys"),
         new("/access/tokens", Access, "tokens"),
         new("/access/mcp", Access, "mcp"),
+        new("/access/users", Access, "users"),
 
         new("/profile", Account, "profile"),
         new("/dev/kit", Development, "kit"),
 
         new("/login", null, null, NavFrame.Bare),
+        new("/forgot-password", null, null, NavFrame.Bare),
+        new("/set-password", null, null, NavFrame.Bare),
+        new("/first-admin", null, null, NavFrame.Bare),
         new("/Error", null, null, NavFrame.Plain),
         new("/not-found", null, null, NavFrame.Plain),
     ];
