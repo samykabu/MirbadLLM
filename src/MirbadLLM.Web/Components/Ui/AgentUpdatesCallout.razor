@@ -32,7 +32,7 @@
         </span>
         @if (canPush)
         {
-            <ActionButton Small="true" Icon="download" aria-haspopup="dialog" TestId="agent-updates-all" OnClick="AskUpdateAll">Update @NodesText(pushable)…</ActionButton>
+            <ActionButton Needs="UserRole.Admin" Small="true" Icon="download" aria-haspopup="dialog" TestId="agent-updates-all" OnClick="AskUpdateAll">Update @NodesText(pushable)…</ActionButton>
         }
     }
     else
@@ -45,7 +45,7 @@
             <span data-testid="agent-updates-automatic-state">Automatic agent updates: <b>@(automatic ? "On" : "Off")</b></span>
             @if (canSwitch)
             {
-                <ActionButton Small="true" aria-haspopup="dialog" TestId="agent-updates-automatic" OnClick="() => AskAutomatic(!automatic)">@(automatic ? "Turn off…" : "Turn on…")</ActionButton>
+                <ActionButton Needs="UserRole.Admin" Small="true" aria-haspopup="dialog" TestId="agent-updates-automatic" OnClick="() => AskAutomatic(!automatic)">@(automatic ? "Turn off…" : "Turn on…")</ActionButton>
             }
         </div>
     }

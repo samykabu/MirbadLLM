@@ -37,7 +37,7 @@ public enum NavSubject
 /// <param name="Key">Stable key ("models", "keys"), unique within its goal.</param>
 /// <param name="Label">The name in the menu; the same name is the page's title.</param>
 /// <param name="Href">The address, relative to the base (no leading slash).</param>
-/// <param name="Needs">The role the page needs (its <see cref="NeedsRoleAttribute"/>); the menu and Find leave it out for others.</param>
+/// <param name="Needs">The role the page needs: Routes shows "Needs the … role" in its place to others, and the menu and Find leave it out.</param>
 public sealed record NavItem(string Key, string Label, string Href, UserRole Needs = UserRole.Viewer);
 
 /// <summary>A goal: a link in the top bar and the pages in the second bar under it.</summary>

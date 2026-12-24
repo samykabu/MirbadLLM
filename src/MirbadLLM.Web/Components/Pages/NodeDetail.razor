@@ -58,7 +58,7 @@ else if (_row is null)
                     <ChildContent>It may have been revoked or rejected, or the address has a typing error. A revoked node's history stays in the audit log.</ChildContent>
                     <Actions>
                         <ActionButton Kind="ButtonKind.Primary" Icon="nodes" Href="nodes">All nodes</ActionButton>
-                        <ActionButton Icon="plus" Href="@ObjectLinks.AddNode">Add node</ActionButton>
+                        <ActionButton Needs="UserRole.Admin" Icon="plus" Href="@ObjectLinks.AddNode">Add node</ActionButton>
                     </Actions>
                 </EmptyState>
             </Card>
@@ -231,7 +231,7 @@ else
                 <Actions>
                     @if (_approved == row.Id && !Pending)
                     {
-                        <ActionButton Small="true" Icon="plus" Href="@ObjectLinks.AddModelOn(row.Id)" TestId="node-status-add-model">Add model on this node</ActionButton>
+                        <ActionButton Needs="UserRole.Operator" Small="true" Icon="plus" Href="@ObjectLinks.AddModelOn(row.Id)" TestId="node-status-add-model">Add model on this node</ActionButton>
                     }
                     <ActionButton Small="true" Kind="ButtonKind.Ghost" OnClick="@(() => _outcome = null)" TestId="node-status-dismiss">Dismiss</ActionButton>
                 </Actions>
@@ -425,7 +425,7 @@ else
         @switch (line.Code)
         {
             case HealthReasonCodes.ModelRootLow when CleanupAvailable:
-                <div class="c-btns"><ActionButton Small="true" Icon="trash" aria-haspopup="dialog" OnClick="OpenCleanupAsync" TestId="node-reason-unused">Unused model files…</ActionButton></div>
+                <div class="c-btns"><ActionButton Needs="UserRole.Admin" Small="true" Icon="trash" aria-haspopup="dialog" OnClick="OpenCleanupAsync" TestId="node-reason-unused">Unused model files…</ActionButton></div>
                 break;
             case HealthReasonCodes.GpuExternalUseHigh:
                 <div class="c-btns">
@@ -434,7 +434,7 @@ else
                 </div>
                 break;
             case HealthReasonCodes.PlacedGpuMissing when PlacedModel(row.Reasons.FirstOrDefault(r => ReasonText(r) == line.Text) ?? "") is { } model:
-                <div class="c-btns"><ActionButton Small="true" Href="@ObjectLinks.ModelPlacement(model)" TestId="node-reason-placement">Choose @(model)'s GPUs</ActionButton></div>
+                <div class="c-btns"><ActionButton Needs="UserRole.Operator" Small="true" Href="@ObjectLinks.ModelPlacement(model)" TestId="node-reason-placement">Choose @(model)'s GPUs</ActionButton></div>
                 break;
         }
     };
@@ -478,13 +478,13 @@ else
         var models = ModelsHere(row);
         var runtimes = row.Runtimes.ToDictionary(r => r.ModelId, StringComparer.Ordinal);
         <Card Span="0" Title="Models on this node" Note="@($"{row.ReadyModels} Ready of {models.Count} placed")" Table="@(models.Count > 0)" TestId="node-models">
-            <Actions><ActionButton Small="true" Icon="plus" Href="@ObjectLinks.AddModelOn(row.Id)" TestId="node-add-model">Add model on this node</ActionButton></Actions>
+            <Actions><ActionButton Needs="UserRole.Operator" Small="true" Icon="plus" Href="@ObjectLinks.AddModelOn(row.Id)" TestId="node-add-model">Add model on this node</ActionButton></Actions>
             <ChildContent>
                 @if (models.Count == 0)
                 {
                     <EmptyState Title="No model is placed on this node" Icon="layers" TestId="node-models-empty">
                         <ChildContent>Add a model on @row.Id, or choose this node in a model's placement.</ChildContent>
-                        <Actions><ActionButton Small="true" Icon="plus" Href="@ObjectLinks.AddModelOn(row.Id)">Add model on this node</ActionButton></Actions>
+                        <Actions><ActionButton Needs="UserRole.Operator" Small="true" Icon="plus" Href="@ObjectLinks.AddModelOn(row.Id)">Add model on this node</ActionButton></Actions>
                     </EmptyState>
                 }
                 else
@@ -650,7 +650,7 @@ else
                 }
                 @if (CleanupAvailable)
                 {
-                    <div class="c-btns"><ActionButton Small="true" Icon="search" aria-haspopup="dialog" OnClick="OpenCleanupAsync" TestId="node-unused-open">Scan for unused model files…</ActionButton></div>
+                    <div class="c-btns"><ActionButton Needs="UserRole.Admin" Small="true" Icon="search" aria-haspopup="dialog" OnClick="OpenCleanupAsync" TestId="node-unused-open">Scan for unused model files…</ActionButton></div>
                 }
             </ChildContent>
         </Card>
@@ -1056,7 +1056,7 @@ else
                                             <span class="c-sub c-nd-detail">@detail</span>
                                         }
                                     </td>
-                                    <td class="c-p2">@ActorText(line.Actor)</td>
+                                    <td class="c-p2">@ActorText(line.Actor, ServiceProvider.GetService<UserAccounts>())</td>
                                     <td><span data-state="@line.Result"><StateBadge Text="@look.Label" Tone="look.Tone" Icon="@look.Icon" /></span></td>
                                 </tr>
                             }
@@ -1095,7 +1095,7 @@ else
             <Card Span="7" Title="General" TestId="node-settings">
                 <EmptyState Title="This node has no stored record yet" Icon="info" TestId="node-settings-unavailable">
                     <ChildContent>The master knows @row.Id from live status only, so there are no settings to edit. The record appears once the node has enrolled and been approved on this master.</ChildContent>
-                    <Actions><ActionButton Small="true" Href="@ObjectLinks.AddNode">Add node</ActionButton><ActionButton Small="true" Href="nodes">All nodes</ActionButton></Actions>
+                    <Actions><ActionButton Needs="UserRole.Admin" Small="true" Href="@ObjectLinks.AddNode">Add node</ActionButton><ActionButton Small="true" Href="nodes">All nodes</ActionButton></Actions>
                 </EmptyState>
             </Card>
             return;
@@ -1126,7 +1126,7 @@ else
         }
 
         bool dirty = errors.Count > 0 || changes.Count > 0;
-        string? saveOff = _saving ? "Saving…" : errors.Count > 0 ? (errors.Count == 1 ? "1 field needs fixing" : $"{errors.Count} fields need fixing") : null;
+        string? saveOff = ServiceProvider.Lacks(UserRole.Admin) ?? (_saving ? "Saving…" : errors.Count > 0 ? (errors.Count == 1 ? "1 field needs fixing" : $"{errors.Count} fields need fixing") : null);
         <Card Span="7" Title="General" TestId="node-settings">
             <State>
                 @if (dirty)
@@ -1192,7 +1192,7 @@ else
                     {
                         <ResultLine Outcome="refused" TestId="node-settings-result" />
                     }
-                    <ActionButton Small="true" DisabledReason="@(_saving ? "Saving…" : null)" OnClick="ResetForm" TestId="node-settings-reset">Discard</ActionButton>
+                    <ActionButton Needs="UserRole.Admin" Small="true" DisabledReason="@(_saving ? "Saving…" : null)" OnClick="ResetForm" TestId="node-settings-reset">Discard</ActionButton>
                     <ActionButton Small="true" Kind="ButtonKind.Primary" DisabledReason="@saveOff" OnClick="SaveAsync" TestId="node-settings-save">@(changes.Count switch { 0 => "Save", 1 => "Save 1 change", var n => $"Save {n} changes" })</ActionButton>
                 }
             </FooterActions>

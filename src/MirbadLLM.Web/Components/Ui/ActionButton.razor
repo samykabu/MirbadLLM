@@ -4,8 +4,12 @@
    given, and the reason is printed next to it and tied to it with aria-describedby, so a control can never be off
    without saying what turns it on. One Primary per view; Danger (dashed red) is for destruction only and opens a
    ConfirmDialog; ConfirmDanger is the button inside that dialog. With Href it is a link drawn as a button; a link
-   that is off becomes text with the reason. With Needs it is off for a user without that role. *@
-@if (Off && ReasonShownAt is not null)
+   that is off becomes text with the reason. For a user without the role in Needs, the
+   Primary button is off with that reason and any other is left out. *@
+@if (Lacks is not null && Kind != ButtonKind.Primary)
+{
+}
+else if (Off && ReasonShownAt is not null)
 {
     <button type="@Type" class="@Css" disabled aria-describedby="@ReasonShownAt" aria-label="@Label" title="@Title" data-testid="@TestId" @attributes="Attributes">@Content</button>
 }
@@ -90,8 +94,10 @@ else
     [Parameter(CaptureUnmatchedValues = true)]
     public IReadOnlyDictionary<string, object>? Attributes { get; set; }
 
+    private string? Lacks => Needs is { } role ? Services.Lacks(role) : null;
+
     // A missing role comes first: it is the reason that does not go away by itself.
-    private string? Reason => (Needs is { } role ? Services.Lacks(role) : null) ?? DisabledReason;
+    private string? Reason => Lacks ?? DisabledReason;
 
     private bool Off => !string.IsNullOrWhiteSpace(Reason);
 

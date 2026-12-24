@@ -126,7 +126,8 @@ public static class BackupServiceCollectionExtensions
             dataPath: DataPath(sp),
             startupTimes: sp.GetService<StartupTimeTracker>(),
             hostServiceManagers: sp.GetService<INodeHostServiceManagers>(),
-            stableNames: sp.GetService<StableNameSettings>()));
+            stableNames: sp.GetService<StableNameSettings>(),
+            users: sp.GetService<JsonUserStore>()));
 
         // Fleet disaster recovery (design §9.4, MN-113): active only when the master booted in recovery mode.
         services.AddSingleton(sp => new FleetRecovery(

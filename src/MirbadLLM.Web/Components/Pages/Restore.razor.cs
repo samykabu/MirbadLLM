@@ -80,6 +80,7 @@ public partial class Restore
     private readonly HashSet<string> _selected = new(StringComparer.Ordinal);
     private bool _replaceExisting = true;
     private bool _importKeys = true;
+    private bool _importUsers = true;
     private bool _importServices = true;
     private bool _startRunning = true;
     private bool _applyNodeSettings = true;
@@ -220,7 +221,8 @@ public partial class Restore
     }
 
     private string? PreviewOff =>
-        _previewing ? "Reading…"
+        ServiceProvider.Lacks(UserRole.Admin) is { } lacks ? lacks
+        : _previewing ? "Reading…"
         : _source == FileSource.None ? "Choose a file first."
         : null;
 
@@ -249,6 +251,7 @@ public partial class Restore
     /// </summary>
     private async Task PreviewAsync(bool keepChoices, bool unlocking = false)
     {
+        RoleGate.Demand(UserRole.Admin); // the file holds the whole configuration and, with its passphrase, every secret
         _restoreError = null;
         _unlockError = null;
         _previewing = true;
@@ -304,6 +307,7 @@ public partial class Restore
                 _selected.UnionWith(selectable);
                 _replaceExisting = true; // "Replace with the backup's" is the default (missed.md 7 item 14)
                 _importKeys = preview.ApiKeysNew > 0 || (secrets?.Tokens?.Count ?? 0) > 0;
+                _importUsers = true;
                 _importServices = backup.HostServices is not null || backup.HostUnits is { Count: > 0 };
                 _startRunning = true;
                 _applyNodeSettings = true;
@@ -467,7 +471,7 @@ public partial class Restore
                 ApplyNodeSettings: _applyNodeSettings,
                 ImportHistory: _importHistory,
                 ApplyDestination: _applyDestination ? DestinationToApply : null,
-                ClientKey: _caller?.ClientKey ?? AdminCallers.UnknownClient) { User = _caller?.User, HuggingFaceTokenName = tokenName });
+                ClientKey: _caller?.ClientKey ?? AdminCallers.UnknownClient) { User = _caller?.User, HuggingFaceTokenName = tokenName, Users = _importUsers ? _secrets?.Users : null });
         }
         catch (InvalidOperationException ex)
         {

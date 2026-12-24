@@ -32,7 +32,7 @@
                 {
                     <ActionButton Small="true" Href="@ObjectLinks.Node(_approvedId)" TestId="add-node-status-open">Open @_approvedId</ActionButton>
                     @* Add model opened on the node just approved (changes.md new 14, review MO-16). *@
-                    <ActionButton Small="true" Icon="plus" Href="@ObjectLinks.AddModelOn(_approvedId)" TestId="add-node-status-add-model">Add model on @_approvedId</ActionButton>
+                    <ActionButton Needs="UserRole.Operator" Small="true" Icon="plus" Href="@ObjectLinks.AddModelOn(_approvedId)" TestId="add-node-status-add-model">Add model on @_approvedId</ActionButton>
                     <ActionButton Small="true" OnClick="StartAgain" TestId="add-node-another">Add another node</ActionButton>
                 }
                 else
@@ -61,7 +61,6 @@
             <Callout Tone="Tone.Busy" Icon="lock" Title="Adding a node needs the Admin role" TestId="add-node-needs-admin">
                 <ChildContent>You can read the steps here. An Admin makes the join token and approves the node.</ChildContent>
                 <Actions>
-                    <ActionButton Small="true" Href="profile" TestId="add-node-profile">Admin profile</ActionButton>
                     <ActionButton Small="true" Href="nodes" TestId="add-node-login-nodes">Nodes</ActionButton>
                 </Actions>
             </Callout>
@@ -202,7 +201,7 @@
                         </p>
                         <div class="c-danger">
                             <div class="c-t"><b>Withdraw the token</b>The command stops working at once. Use it when the command went to the wrong machine or was shared by mistake.</div>
-                            <ActionButton Kind="ButtonKind.Danger" Icon="trash" aria-haspopup="dialog" TestId="add-node-withdraw"
+                            <ActionButton Needs="UserRole.Admin" Kind="ButtonKind.Danger" Icon="trash" aria-haspopup="dialog" TestId="add-node-withdraw"
                                           OnClick="() => Pick(NodeActionRequest.WithdrawToken(_nodeId, _displayName))">Withdraw token…</ActionButton>
                         </div>
                         break;
@@ -430,8 +429,8 @@
         else if (_enrolled is { } record)
         {
             var row = Nodes.Merge(record, null, null);
-            <ActionButton Icon="close" aria-haspopup="dialog" TestId="add-node-reject" OnClick="() => Pick(new NodeActionRequest(NodeAction.Reject, row))">Reject…</ActionButton>
-            <ActionButton Kind="ButtonKind.Primary" Icon="check" aria-haspopup="dialog" DisabledReason="@NodeActionRules.ApproveRefusal(row)" TestId="add-node-approve"
+            <ActionButton Needs="UserRole.Admin" Icon="close" aria-haspopup="dialog" TestId="add-node-reject" OnClick="() => Pick(new NodeActionRequest(NodeAction.Reject, row))">Reject…</ActionButton>
+            <ActionButton Needs="UserRole.Admin" Kind="ButtonKind.Primary" Icon="check" aria-haspopup="dialog" DisabledReason="@NodeActionRules.ApproveRefusal(row)" TestId="add-node-approve"
                           OnClick="() => Pick(new NodeActionRequest(NodeAction.Approve, row))">Approve…</ActionButton>
         }
     };

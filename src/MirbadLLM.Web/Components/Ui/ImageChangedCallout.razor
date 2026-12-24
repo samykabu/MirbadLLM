@@ -18,7 +18,7 @@
             <span class="c-ic-refusal" data-testid="image-changed-refusal">@LaunchSpecBuilder.ImageChangedRefusal(Model, NodeId, change)</span>
         </ChildContent>
         <Actions>
-            <ActionButton Small="true" Icon="refresh" OnClick="Ask" TestId="image-changed-refresh" aria-haspopup="dialog"
+            <ActionButton Needs="UserRole.Operator" Small="true" Icon="refresh" OnClick="Ask" TestId="image-changed-refresh" aria-haspopup="dialog"
                           DisabledReason="@(_running is null ? null : "A refresh is running.")">@ImageChangeWords.NextStep</ActionButton>
         </Actions>
     </Callout>

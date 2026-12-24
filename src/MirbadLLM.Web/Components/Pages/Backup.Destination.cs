@@ -144,7 +144,7 @@ public partial class Backup
         }
     }
 
-    private string? TestOff => _destTesting ? "Testing…" : Missing is { } missing ? $"Test and Save are off: {missing}." : null;
+    private string? TestOff => !_isAdmin ? RoleGate.Reason(UserRole.Admin) : _destTesting ? "Testing…" : Missing is { } missing ? $"Test and Save are off: {missing}." : null;
 
     private string? SaveOff => !_isAdmin ? "Needs the Admin role" : Missing is not null ? "Fill the fields first" : null;
 

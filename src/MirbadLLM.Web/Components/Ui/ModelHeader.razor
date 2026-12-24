@@ -45,7 +45,7 @@
                     @* Two more rows, not the design's two buttons: c.css draws every link of the list as a row (notes, section 5). *@
                     <div class="c-grp" role="presentation">Models</div>
                     <a role="menuitem" tabindex="-1" href="models" data-testid="model-header-back"><span class="c-n"><Icon Name="layers" /> All models</span></a>
-                    <a role="menuitem" tabindex="-1" href="models/new" data-testid="model-switch-add"><span class="c-n"><Icon Name="plus" /> Add model</span></a>
+                    <RoleOnly Needs="UserRole.Operator"><a role="menuitem" tabindex="-1" href="models/new" data-testid="model-switch-add"><span class="c-n"><Icon Name="plus" /> Add model</span></a></RoleOnly>
                 </div>
             </div>
             <span class="c-id" data-testid="model-header-id">@ModelId</span>
@@ -98,7 +98,7 @@
                 else if (_status is { RestartPending: true, State: ModelState.Ready or ModelState.Starting })
                 {
                     <span class="c-badge c-badge--busy" data-testid="model-header-restart-pending"><Icon Name="refresh" />Restart pending</span>
-                    <ActionButton Small="true" OnClick="@(() => AskAsync(l => l.AskApplyAsync(ModelId)))" TestId="model-header-apply"
+                    <ActionButton Needs="UserRole.Operator" Small="true" OnClick="@(() => AskAsync(l => l.AskApplyAsync(ModelId)))" TestId="model-header-apply"
                                   Label="@($"Apply saved settings to {ServedName}")" aria-haspopup="dialog">Apply…</ActionButton>
                     @if (_pendingCount is > 0)
                     {
@@ -127,23 +127,23 @@
                 }
                 @if (_status?.State is ModelState.Ready or ModelState.Starting)
                 {
-                    <ActionButton Icon="restart" DisabledReason="@restartOff" OnClick="@(() => AskAsync(l => l.AskRestartAsync(ModelId)))"
+                    <ActionButton Needs="UserRole.Operator" Icon="restart" DisabledReason="@restartOff" OnClick="@(() => AskAsync(l => l.AskRestartAsync(ModelId)))"
                                   Label="@($"Restart {ServedName}")" TestId="header-restart" aria-haspopup="@Opens(restartOff)">Restart…</ActionButton>
-                    <ActionButton Icon="stop" DisabledReason="@stopOff" OnClick="@(() => AskAsync(l => l.AskStopAsync(ModelId)))"
+                    <ActionButton Needs="UserRole.Operator" Icon="stop" DisabledReason="@stopOff" OnClick="@(() => AskAsync(l => l.AskStopAsync(ModelId)))"
                                   Label="@($"Stop {ServedName}")" TestId="header-stop" aria-haspopup="@Opens(stopOff)">Stop…</ActionButton>
                 }
                 else if (_status?.State == ModelState.Stopping)
                 {
-                    <ActionButton Icon="play" DisabledReason="@ModelControls.StartOff(facts)" TestId="header-stopping">Start…</ActionButton>
+                    <ActionButton Needs="UserRole.Operator" Icon="play" DisabledReason="@ModelControls.StartOff(facts)" TestId="header-stopping">Start…</ActionButton>
                 }
                 else if (Queued)
                 {
-                    <ActionButton Icon="clock" DisabledReason="@ModelControls.StartOff(facts)" TestId="header-start">Queued</ActionButton>
-                    <ActionButton OnClick="CancelQueuedStart" TestId="header-cancel-start">Cancel queued start</ActionButton>
+                    <ActionButton Needs="UserRole.Operator" Icon="clock" DisabledReason="@ModelControls.StartOff(facts)" TestId="header-start">Queued</ActionButton>
+                    <ActionButton Needs="UserRole.Operator" OnClick="CancelQueuedStart" TestId="header-cancel-start">Cancel queued start</ActionButton>
                 }
                 else
                 {
-                    <ActionButton Icon="play" DisabledReason="@ModelControls.StartOff(facts)" OnClick="@(() => AskAsync(l => l.AskStartAsync(ModelId)))"
+                    <ActionButton Needs="UserRole.Operator" Icon="play" DisabledReason="@ModelControls.StartOff(facts)" OnClick="@(() => AskAsync(l => l.AskStartAsync(ModelId)))"
                                   Label="@($"Start {ServedName}")" TestId="header-start" aria-haspopup="@Opens(ModelControls.StartOff(facts))">Start…</ActionButton>
                     @if (Unplaced)
                     {
@@ -153,7 +153,7 @@
                 <RowMenu Id="model-head" Label="@($"More actions for {ServedName}")" TestId="header-menu">
                     @if (_multiNode && !Unplaced)
                     {
-                        <a role="menuitem" tabindex="-1" href="@ObjectLinks.ModelPlacement(ModelId)" data-testid="header-menu-move"><Icon Name="arrow-right" />Move or unplace</a>
+                        <a role="menuitem" tabindex="-1" href="@ObjectLinks.ModelPlacement(ModelId)" data-testid="header-menu-move"><Icon Name="arrow-right" />@(ServiceProvider.Can(UserRole.Operator) ? "Move or unplace" : "Placement")</a>
                     }
                     <button type="button" role="menuitem" tabindex="-1" data-testid="header-menu-copy" @onclick="CopyNameAsync"><Icon Name="copy" />Copy served name</button>
                     <a role="menuitem" tabindex="-1" href="access" data-testid="header-menu-connect"><Icon Name="plug" />Connect a client</a>
@@ -161,6 +161,7 @@
                     {
                         <a role="menuitem" tabindex="-1" href="@($"./?model={Uri.EscapeDataString(ModelId)}")" data-testid="header-menu-readout"><Icon Name="dashboard" />Show on the Overview readout</a>
                     }
+                    <RoleOnly Needs="UserRole.Operator">
                     <hr />
                     @if (ModelControls.DeleteOff(facts) is { } deleteOff)
                     {
@@ -171,6 +172,7 @@
                         <button type="button" role="menuitem" tabindex="-1" class="c-danger-item" aria-haspopup="dialog" data-testid="header-menu-delete"
                                 @onclick="@(() => AskAsync(l => l.AskDeleteAsync(ModelId)))"><Icon Name="trash" />Delete…</button>
                     }
+                    </RoleOnly>
                 </RowMenu>
             </div>
         </div>

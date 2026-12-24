@@ -79,7 +79,7 @@
             <span class="c-small" data-testid="agent-update-push">Update from MirbadLLM: your signed-in session authorizes it and the agent disconnects briefly while it restarts.@(Row.State == NodeState.Degraded ? " Updating does not clear the other health warnings." : "")</span>
             @* "Update by hand" sits beside the button and takes the full width once opened, so the reason stays short. *@
             <div class="c-btns agent-update-row">
-                <ActionButton Kind="ButtonKind.Primary" Small="true" Icon="@(ended ? "refresh" : "download")" aria-haspopup="dialog" TestId="agent-update-start" OnClick="Ask">@(ended ? "Retry update…" : "Update agent…")</ActionButton>
+                <ActionButton Needs="UserRole.Admin" Kind="ButtonKind.Primary" Small="true" Icon="@(ended ? "refresh" : "download")" aria-haspopup="dialog" TestId="agent-update-start" OnClick="Ask">@(ended ? "Retry update…" : "Update agent…")</ActionButton>
                 @if (plan is not null)
                 {
                     @ByHandDetails(plan)

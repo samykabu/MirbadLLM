@@ -107,7 +107,7 @@
                             <dt>Transport</dt>
                             <dd>Streamable HTTP, stateless</dd>
                             <dt>Sign-in</dt>
-                            <dd>Send <code>Authorization: Bearer &lt;key&gt;</code> with a key that has an MCP scope. Keys without one and the admin login do not work here.</dd>
+                            <dd>Send <code>Authorization: Bearer &lt;key&gt;</code> with a key that has an MCP scope. Keys without one and a console sign-in do not work here.</dd>
                             <dt>Limits</dt>
                             <dd>256 KiB per request, 120 requests per minute, 100 items per page</dd>
                         </dl>
@@ -129,7 +129,7 @@
                         }
                     </State>
                     <Actions>
-                        <a class="c-btn c-btn--sm" href="access/keys" data-testid="mcp-api-keys"><Icon Name="key" />API keys</a>
+                        <RoleOnly Needs="UserRole.Admin"><a class="c-btn c-btn--sm" href="access/keys" data-testid="mcp-api-keys"><Icon Name="key" />API keys</a></RoleOnly>
                     </Actions>
                     <ChildContent>
                         <dl class="c-kv">
@@ -321,7 +321,7 @@
 
     protected override async Task OnInitializedAsync()
     {
-        if (Services.GetService<IApiKeyStore>() is { } store)
+        if (Services.Can(UserRole.Admin) && Services.GetService<IApiKeyStore>() is { } store)
         {
             _mcpKeys = [.. (await store.ListAsync())
                 .Where(k => k.IsActive && (k.Grants(ApiKeyScope.McpRead) || k.Grants(ApiKeyScope.McpOperator)))

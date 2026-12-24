@@ -586,7 +586,7 @@ else
                                         <input type="checkbox" data-testid="select-all"
                                                aria-label="Tick every service on this page that group actions can control"
                                                checked="@(eligible.Count > 0 && eligible.All(x => _selected.Contains(x.Name)))"
-                                               disabled="@(eligible.Count == 0)" @onchange="e => SelectAll(eligible, e.Value is true)" />
+                                               disabled="@(eligible.Count == 0 || !_isAdmin)" @onchange="e => SelectAll(eligible, e.Value is true)" />
                                     </th>
                                     <th scope="col">Service</th>
                                     <th scope="col" class="c-p2">Kind · unit</th>
@@ -618,7 +618,7 @@ else
             data-kind="@KindSlug(s.Kind)" data-state="@StateSlug(s.State)">
             <td class="c-min">
                 <input type="checkbox" data-testid="@($"select-{s.Name}")"
-                       aria-label="@(s.Protected ? $"{s.DisplayName} is protected and cannot be ticked" : $"Tick {s.DisplayName}")" checked="@picked" disabled="@s.Protected"
+                       aria-label="@(s.Protected ? $"{s.DisplayName} is protected and cannot be ticked" : $"Tick {s.DisplayName}")" checked="@picked" disabled="@(s.Protected || !_isAdmin)"
                        aria-describedby="@(s.Protected ? ProtectedNoteId : null)" @onchange="e => ToggleSelected(s, e.Value is true)" />
             </td>
             <td class="c-wrap">
@@ -651,7 +651,7 @@ else
             <td class="c-r c-p2" data-testid="@($"gpu-{s.Name}")">@GiBCell(s.GpuMemoryBytes)</td>
             <td class="c-r c-p2" data-testid="@($"uptime-{s.Name}")">@(s.Since is null ? UiFormat.Missing : Uptime(s.Since.Value, _now))</td>
             <td class="c-p2">
-                @if (s.Autostart is null)
+                @if (s.Autostart is null || !_isAdmin)
                 {
                     <span class="c-small" data-testid="@($"autostart-{s.Name}")">@AutostartText(s)</span>
                 }
@@ -667,16 +667,18 @@ else
                 <div class="c-btns">
                     @if (IsUp(s))
                     {
-                        <ActionButton Small="true" Icon="restart" Label="@($"Restart {s.DisplayName}…")" aria-haspopup="dialog" TestId="@($"restart-{s.Name}")"
+                        <ActionButton Needs="UserRole.Admin" Small="true" Icon="restart" Label="@($"Restart {s.DisplayName}…")" aria-haspopup="dialog" TestId="@($"restart-{s.Name}")"
                                       OnClick="() => Ask(s, HostServiceAction.Restart)">Restart…</ActionButton>
-                        <ActionButton Small="true" Icon="stop" Label="@($"Stop {s.DisplayName}…")" aria-haspopup="dialog" TestId="@($"stop-{s.Name}")"
+                        <ActionButton Needs="UserRole.Admin" Small="true" Icon="stop" Label="@($"Stop {s.DisplayName}…")" aria-haspopup="dialog" TestId="@($"stop-{s.Name}")"
                                       OnClick="() => Ask(s, HostServiceAction.Stop)">Stop…</ActionButton>
                     }
                     else
                     {
-                        <ActionButton Small="true" Icon="play" Label="@($"Start {s.DisplayName}…")" aria-haspopup="dialog" TestId="@($"start-{s.Name}")"
+                        <ActionButton Needs="UserRole.Admin" Small="true" Icon="play" Label="@($"Start {s.DisplayName}…")" aria-haspopup="dialog" TestId="@($"start-{s.Name}")"
                                       OnClick="() => Ask(s, HostServiceAction.Start)">Start…</ActionButton>
                     }
+                    @if (_isAdmin)
+                    {
                     <RowMenu Id="@($"svc-{s.Name}")" Label="@($"More actions for {s.DisplayName}")" TestId="@($"more-{s.Name}")">
                         @if (s.Protected)
                         {
@@ -684,20 +686,17 @@ else
                                 <Icon Name="lock" /> Unprotect…
                             </button>
                         }
-                        else if (_isAdmin)
+                        else
                         {
                             <button type="button" role="menuitem" tabindex="-1" data-testid="@($"protect-{s.Name}")" @onclick="() => ProtectAsync(s)">
                                 <Icon Name="lock" /> Protect
                             </button>
                         }
-                        else
-                        {
-                            <span class="c-off" data-testid="@($"protect-{s.Name}")" data-off="true"><Icon Name="lock" />Protect: needs the Admin role</span>
-                        }
                         <button type="button" role="menuitem" tabindex="-1" aria-haspopup="dialog" data-testid="@($"remove-{s.Name}")" @onclick="() => AskRemove(s)">
                             <Icon Name="close" /> Stop managing…
                         </button>
                     </RowMenu>
+                    }
                 </div>
             </td>
         </tr>
@@ -716,7 +715,11 @@ else
             <b>@services.Count(IsUp) running</b> · @MemoryInUse(services)
         </span>
         <div class="c-right" role="group" aria-label="Actions on the ticked services" data-testid="bulk-bar">
-            @if (_selected.Count == 0)
+            @if (!_isAdmin)
+            {
+                <span data-testid="bulk-count">@RoleGate.Reason(UserRole.Admin) to start, stop or restart a service</span>
+            }
+            else if (_selected.Count == 0)
             {
                 <span data-testid="bulk-count">Tick services to restart, stop or start them together</span>
             }
@@ -738,7 +741,7 @@ else
         string? off = _bulkRunning ? "Working…" : count > 0 ? null : action == HostServiceAction.Start
             ? $"{verb}: every ticked one runs"
             : $"{verb}: none of the ticked runs";
-        <ActionButton Small="true" Icon="@icon" DisabledReason="@off" aria-haspopup="@(off is null ? "dialog" : null)" TestId="@($"bulk-{verb.ToLowerInvariant()}")"
+        <ActionButton Needs="UserRole.Admin" Small="true" Icon="@icon" DisabledReason="@off" aria-haspopup="@(off is null ? "dialog" : null)" TestId="@($"bulk-{verb.ToLowerInvariant()}")"
                       OnClick="() => AskBulk(action)">@(count > 0 ? $"{verb} {count}…" : $"{verb}…")</ActionButton>
     };
 
@@ -943,7 +946,7 @@ else
                 }
                 else
                 {
-                    <ActionButton Small="true" Icon="plus" Label="@($"Add {DiscoveredTitle(d)} to managed…")" aria-haspopup="dialog"
+                    <ActionButton Needs="UserRole.Admin" Small="true" Icon="plus" Label="@($"Add {DiscoveredTitle(d)} to managed…")" aria-haspopup="dialog"
                                   TestId="@($"add-{slug}-{d.Name}")" OnClick="() => AskAdd(d)">Add to managed…</ActionButton>
                 }
             </td>

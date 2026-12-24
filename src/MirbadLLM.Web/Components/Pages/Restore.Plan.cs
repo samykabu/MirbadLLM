@@ -15,6 +15,8 @@ public partial class Restore
     /// <summary>Saved tokens in the unlocked backup's secrets.</summary>
     private int BackupTokenCount => _secrets?.Tokens?.Count ?? 0;
 
+    private int BackupUserCount => _secrets?.Users?.Count ?? 0;
+
     private bool HasSecretsToImport => (_preview?.ApiKeysNew ?? 0) > 0 || BackupTokenCount > 0;
 
     /// <summary>The backup's models that were running when it was made.</summary>
@@ -64,6 +66,13 @@ public partial class Restore
                 parts.Add(new Part("import-keys", BackupTokenCount > 0 ? "API keys and saved tokens" : "API keys",
                     $"Adds {Plural(preview.ApiKeysNew, "key")}; the {preview.ApiKeysExisting} already here are kept, none duplicated.{tokens}",
                     _importKeys, on => _importKeys = on));
+            }
+
+            if (BackupUserCount > 0)
+            {
+                parts.Add(new Part("import-users", "Console users",
+                    $"Adds up to {Plural(BackupUserCount, "user")} with their role and password. A user already here, or whose name or email is in use here, is skipped.",
+                    _importUsers, on => _importUsers = on));
             }
 
             if (backup.HostServices is not null || BackupUnitCount > 0)
@@ -205,6 +214,11 @@ public partial class Restore
         if (_importKeys && BackupTokenCount > 0)
         {
             yield return $"Imports up to {BackupTokenCount} saved token{(BackupTokenCount == 1 ? "" : "s")}; a token whose name is already in use here is skipped.";
+        }
+
+        if (_importUsers && BackupUserCount > 0)
+        {
+            yield return $"Adds up to {Plural(BackupUserCount, "console user")}; users already here are kept as they are.";
         }
 
         if (ShowPlacement && chosen.Count > 0)
@@ -363,6 +377,11 @@ public partial class Restore
         if (backup.AgentUpdatesAutomatic is bool automatic)
         {
             parts.Add($"automatic agent updates {(automatic ? "on" : "off")}");
+        }
+
+        if (BackupUserCount > 0)
+        {
+            parts.Add(Plural(BackupUserCount, "console user"));
         }
 
         if (_secrets?.BackupDestination is { } destination)

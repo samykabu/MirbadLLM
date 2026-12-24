@@ -20,8 +20,7 @@
     [Inject]
     private CurrentUser Me { get; set; } = null!;
 
-    // The role a signed-in user lacks for this page. A visitor without a session goes on to Sign in.
+    // The role a signed-in user lacks for this page (NavMap says which it needs). A visitor without a session goes on to Sign in.
     private UserRole? Lacking(RouteData route) =>
-        route.PageType.GetCustomAttributes(typeof(NeedsRoleAttribute), inherit: true).FirstOrDefault() is NeedsRoleAttribute needs &&
-        Me.Can(UserRole.Viewer) && !Me.Can(needs.Role) ? needs.Role : null;
+        NavMap.Find(route.Template ?? "").Item?.Needs is { } needs && Me.Can(UserRole.Viewer) && !Me.Can(needs) ? needs : null;
 }

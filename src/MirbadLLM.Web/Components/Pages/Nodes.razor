@@ -34,7 +34,7 @@
         <Actions>
             @if (_admin is not null && _caller is not null)
             {
-                <ActionButton Href="@ObjectLinks.AddNode" Icon="plus" Kind="ButtonKind.Primary" DisabledReason="@(_isAdmin ? null : "Needs the Admin role")"
+                <ActionButton Href="@ObjectLinks.AddNode" Icon="plus" Kind="ButtonKind.Primary" Needs="UserRole.Admin"
                               TestId="nodes-add" data-tour="nodes-add">Add node</ActionButton>
             }
         </Actions>
@@ -48,7 +48,7 @@
                 @if (_approvedNode is not null)
                 {
                     @* Add model opened on the node just approved (changes.md new 14, review MO-16). *@
-                    <ActionButton Small="true" Icon="plus" Href="@ObjectLinks.AddModelOn(_approvedNode)" TestId="nodes-status-add-model">Add model on @_approvedNode</ActionButton>
+                    <ActionButton Needs="UserRole.Operator" Small="true" Icon="plus" Href="@ObjectLinks.AddModelOn(_approvedNode)" TestId="nodes-status-add-model">Add model on @_approvedNode</ActionButton>
                 }
                 <ActionButton Small="true" OnClick="DismissOutcome" TestId="nodes-status-dismiss">Dismiss</ActionButton>
             </Actions>
@@ -133,7 +133,7 @@
                         <Actions>
                             @if (_admin is not null && _caller is not null && _isAdmin)
                             {
-                                <ActionButton Href="@ObjectLinks.AddNode" Icon="plus" Kind="ButtonKind.Primary" TestId="nodes-empty-add">Add node</ActionButton>
+                                <ActionButton Needs="UserRole.Admin" Href="@ObjectLinks.AddNode" Icon="plus" Kind="ButtonKind.Primary" TestId="nodes-empty-add">Add node</ActionButton>
                             }
                             else
                             {
@@ -427,7 +427,7 @@
                     @if (acts && NodeActionRules.CanReject(row))
                     {
                         @* One Approve per pending node (changes.md 6.5); off with "Not enrolled" until it sent its key (missed 11). *@
-                        <ActionButton Small="true" Kind="ButtonKind.Primary" Icon="check" DisabledReason="@NodeActionRules.ApproveRefusal(row)" Label="@($"Approve {row.Name}")"
+                        <ActionButton Needs="UserRole.Admin" Small="true" Kind="ButtonKind.Primary" Icon="check" DisabledReason="@NodeActionRules.ApproveRefusal(row)" Label="@($"Approve {row.Name}")"
                                       aria-haspopup="dialog" TestId="@($"nodes-approve-open-{row.Id}")" OnClick="() => Pick(new NodeActionRequest(NodeAction.Approve, row))">Approve…</ActionButton>
                     }
                     else
@@ -457,10 +457,10 @@
         switch (line.Act)
         {
             case WhyAct.Undrain when acts && NodeActionRules.CanDrain(row):
-                <ActionButton Small="true" aria-haspopup="dialog" TestId="@test" OnClick="() => Pick(new NodeActionRequest(NodeAction.Undrain, row))">Undrain…</ActionButton>
+                <ActionButton Needs="UserRole.Admin" Small="true" aria-haspopup="dialog" TestId="@test" OnClick="() => Pick(new NodeActionRequest(NodeAction.Undrain, row))">Undrain…</ActionButton>
                 break;
             case WhyAct.Repair when acts && NodeActionRules.CanRekey(row) && _isAdmin:
-                <ActionButton Small="true" aria-haspopup="dialog" TestId="@test" OnClick="() => Pick(new NodeActionRequest(NodeAction.Rekey, row))">Re-pair…</ActionButton>
+                <ActionButton Needs="UserRole.Admin" Small="true" aria-haspopup="dialog" TestId="@test" OnClick="() => Pick(new NodeActionRequest(NodeAction.Rekey, row))">Re-pair…</ActionButton>
                 break;
             case WhyAct.Repair or WhyAct.Certificate:
                 <a href="@ObjectLinks.NodeTab(row.Id, "settings")" data-testid="@test">Certificate</a>

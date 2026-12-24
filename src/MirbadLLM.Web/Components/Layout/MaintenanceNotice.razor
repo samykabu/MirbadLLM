@@ -162,6 +162,7 @@ else
             else
             {
                 <a class="c-btn c-btn--sm" href="@ObjectLinks.Paused(window)" data-testid="maintenance-view">View progress</a>
+                <RoleOnly Needs="UserRole.Operator">
                 @* One element in both states, so the focus the dialog gives back stays on it while the job stops. *@
                 @if (Stopping)
                 {
@@ -171,6 +172,7 @@ else
                         aria-disabled="@(Stopping ? "true" : null)" aria-describedby="@(Stopping ? WhyId : null)" @onclick="AskAsync">
                     <Icon Name="stop" />@(Stopping ? "Stopping…" : tuning ? "Stop tuning…" : "Stop benchmark…")
                 </button>
+                </RoleOnly>
             }
         </div>
     };

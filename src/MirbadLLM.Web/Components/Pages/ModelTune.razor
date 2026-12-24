@@ -142,7 +142,7 @@ else
                     }
                 </Footer>
                 <FooterActions>
-                    <ActionButton Small="true" Kind="ButtonKind.Primary" Icon="sliders" DisabledReason="@StartBlockedReason" OnClick="OpenStart" aria-haspopup="@Opens"
+                    <ActionButton Needs="UserRole.Operator" Small="true" Kind="ButtonKind.Primary" Icon="sliders" DisabledReason="@StartBlockedReason" OnClick="OpenStart" aria-haspopup="@Opens"
                                   data-shortcut="tune" TestId="start-tuning">Start tuning…</ActionButton>
                 </FooterActions>
             </Card>
@@ -183,7 +183,7 @@ else
                         <EmptyState Title="No tuning runs yet" Icon="sliders" TestId="tune-history-empty">
                             <ChildContent>Every run is kept with its full results, so you can come back to a winner later. Plan shows what the first run would try; Scores and notes and Past runs fill in after it.</ChildContent>
                             <Actions>
-                                <ActionButton Small="true" Icon="sliders" DisabledReason="@StartBlockedReason" OnClick="OpenStart" aria-haspopup="@Opens" TestId="tune-empty-start">Start tuning…</ActionButton>
+                                <ActionButton Needs="UserRole.Operator" Small="true" Icon="sliders" DisabledReason="@StartBlockedReason" OnClick="OpenStart" aria-haspopup="@Opens" TestId="tune-empty-start">Start tuning…</ActionButton>
                                 <ActionButton Small="true" OnClick="@(() => _part = "plan")" TestId="tune-empty-plan">Open Plan</ActionButton>
                             </Actions>
                         </EmptyState>
@@ -559,7 +559,7 @@ else
                 <ChildContent>@ModelJobService.FailureCause(run.Error)@(RestoreNote(run) is { } restored ? $" {restored}" : "")@(run.Winner is null ? " No winner." : "")</ChildContent>
                 <Actions>
                     <ActionButton Small="true" Icon="logs" Href="@ObjectLinks.ModelLogs(Id)">Log</ActionButton>
-                    <ActionButton Small="true" DisabledReason="@StartBlockedReason" OnClick="OpenStart" aria-haspopup="@Opens" TestId="tune-again">Tune again…</ActionButton>
+                    <ActionButton Needs="UserRole.Operator" Small="true" DisabledReason="@StartBlockedReason" OnClick="OpenStart" aria-haspopup="@Opens" TestId="tune-again">Tune again…</ActionButton>
                 </Actions>
             </Callout>
         }
@@ -584,7 +584,7 @@ else
                 <Actions>
                     @if (canApply)
                     {
-                        <ActionButton Small="true" DisabledReason="@ApplyOffReason" OnClick="@(() => AskApplyAsync(run.Id, winner))" aria-haspopup="@(ApplyOffReason is null ? "dialog" : null)"
+                        <ActionButton Needs="UserRole.Operator" Small="true" DisabledReason="@ApplyOffReason" OnClick="@(() => AskApplyAsync(run.Id, winner))" aria-haspopup="@(ApplyOffReason is null ? "dialog" : null)"
                                       TestId="apply-best">Apply best…</ActionButton>
                     }
                 </Actions>
@@ -616,7 +616,7 @@ else
                 </span>
                 @if (last.Winner is { Index: > 0 } lastBest)
                 {
-                    <ActionButton Small="true" DisabledReason="Off while a tuning run is active on this model." OnClick="@(() => AskApplyAsync(last.Id, lastBest))" TestId="apply-best">Apply best…</ActionButton>
+                    <ActionButton Needs="UserRole.Operator" Small="true" DisabledReason="Off while a tuning run is active on this model." OnClick="@(() => AskApplyAsync(last.Id, lastBest))" TestId="apply-best">Apply best…</ActionButton>
                 }
             </div>
         }
@@ -690,7 +690,7 @@ else
                                     }
                                     else
                                     {
-                                        <ActionButton Small="true" DisabledReason="@ApplyOffReason" OnClick="@(() => AskApplyAsync(runId, c))" aria-haspopup="@(ApplyOffReason is null ? "dialog" : null)"
+                                        <ActionButton Needs="UserRole.Operator" Small="true" DisabledReason="@ApplyOffReason" OnClick="@(() => AskApplyAsync(runId, c))" aria-haspopup="@(ApplyOffReason is null ? "dialog" : null)"
                                                       aria-label="@($"Apply {c.Label}")" TestId="@($"candidate-apply-{c.Index}")">Apply…</ActionButton>
                                     }
                                 }

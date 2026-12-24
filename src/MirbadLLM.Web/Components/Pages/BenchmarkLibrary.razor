@@ -510,7 +510,7 @@
         }
         else if (modelId is null)
         {
-            <ActionButton Small="true" Href="models/new">Add a model</ActionButton>
+            <ActionButton Needs="UserRole.Operator" Small="true" Href="models/new">Add a model</ActionButton>
         }
         @if (modelId is not null)
         {

@@ -37,7 +37,7 @@
                 <ChildContent>It may have been deleted. Pick a model from the list, or add it again.</ChildContent>
                 <Actions>
                     <ActionButton Kind="ButtonKind.Primary" Href="models">Go to Models</ActionButton>
-                    <ActionButton Icon="plus" Href="models/new">Add model</ActionButton>
+                    <ActionButton Needs="UserRole.Operator" Icon="plus" Href="models/new">Add model</ActionButton>
                 </Actions>
             </EmptyState>
         </Card>
@@ -97,6 +97,12 @@ else
             </div>
         </Card>
 
+        @* A Viewer reads the settings: the browser turns every control in the fieldset off, and the registry refuses a save. *@
+        @if (Services.Lacks(UserRole.Operator) is { } lacks)
+        {
+            <Callout Tone="Tone.Idle" Icon="lock" Title="@($"Changing settings: {char.ToLowerInvariant(lacks[0])}{lacks[1..]}")" TestId="settings-read-only" />
+        }
+        <fieldset class="c-ms-fields" disabled="@(!Services.Can(UserRole.Operator))">
         <div class="c-tabpane c-ms-pane" role="tabpanel" id="@TabWhere" aria-labelledby="tab-g-where" hidden="@(_tab != TabWhere)" data-settings-tab="@TabWhere">
             <GridRow Fill="true">
                 @SettingsPlacementCard
@@ -159,6 +165,7 @@ else
             </GridRow>
         </div>
 
+        </fieldset>
         @SettingsSaveBar
     </EditForm>
 
@@ -5056,7 +5063,7 @@ else
                             <b>Delete @_model.ServedName</b>
                             Removes the model from MirbadLLM and cleans up its unused files and container image.
                         </div>
-                        <ActionButton Kind="ButtonKind.Danger" Icon="trash" DisabledReason="@(_deleteDisabled ? "Stop the model first: a running model can't be deleted." : null)"
+                        <ActionButton Needs="UserRole.Operator" Kind="ButtonKind.Danger" Icon="trash" DisabledReason="@(_deleteDisabled ? "Stop the model first: a running model can't be deleted." : null)"
                                       OnClick="OpenDelete" TestId="delete-button">Delete model…</ActionButton>
                     </div>
                     @if (_deleteRefusal is not null)
@@ -5154,7 +5161,7 @@ else
                     @if (_savedWaits && IsRunningNow)
                     {
                         <ActionButton Small="true" OnClick="DismissSaved" TestId="save-later">Later</ActionButton>
-                        <ActionButton Small="true" Kind="ButtonKind.Primary" OnClick="OpenPendingApplyAsync" TestId="save-apply">Apply…</ActionButton>
+                        <ActionButton Needs="UserRole.Operator" Small="true" Kind="ButtonKind.Primary" OnClick="OpenPendingApplyAsync" TestId="save-apply">Apply…</ActionButton>
                     }
                     else
                     {

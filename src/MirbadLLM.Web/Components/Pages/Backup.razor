@@ -13,7 +13,7 @@
 <CPage TestId="backups">
     <PageHeader Title="Backups">
         <Actions>
-            <ActionButton Icon="upload" Href="@ObjectLinks.Restore" TestId="open-restore">Restore…</ActionButton>
+            <ActionButton Needs="UserRole.Admin" Icon="upload" Href="@ObjectLinks.Restore" TestId="open-restore">Restore…</ActionButton>
             <ActionButton Icon="download" aria-haspopup="dialog" OnClick="OpenDownload" TestId="open-download">Download a copy…</ActionButton>
             <ActionButton Kind="ButtonKind.Primary" Icon="archive" DisabledReason="@BackUpNowOff" OnClick="RunNowAsync" TestId="backup-now">@(_runningNow ? "Backing up…" : "Back up now")</ActionButton>
         </Actions>
@@ -58,7 +58,7 @@
             <Actions>
                 @if (BackUpNowOff is null)
                 {
-                    <ActionButton Small="true" Icon="refresh" OnClick="RunNowAsync" TestId="backup-try-again">Try again</ActionButton>
+                    <ActionButton Needs="UserRole.Admin" Small="true" Icon="refresh" OnClick="RunNowAsync" TestId="backup-try-again">Try again</ActionButton>
                 }
             </Actions>
         </Callout>
@@ -140,7 +140,7 @@
                     <span data-testid="schedule-source">@(_schedule.ScheduleSaved ? "Set on this page" : "From configuration") · controller time</span>
                     @if (_schedule.ScheduleSaved)
                     {
-                        <ActionButton Small="true" Kind="ButtonKind.Ghost" aria-haspopup="dialog" OnClick="() => _useConfigurationOpen = true" TestId="schedule-use-configuration">Use configuration again…</ActionButton>
+                        <ActionButton Needs="UserRole.Admin" Small="true" Kind="ButtonKind.Ghost" aria-haspopup="dialog" OnClick="() => _useConfigurationOpen = true" TestId="schedule-use-configuration">Use configuration again…</ActionButton>
                     }
                 </div>
             </ChildContent>
@@ -196,10 +196,10 @@
                                 <td class="c-r c-p2 c-num">@BackupPages.FileSize(file.Bytes)</td>
                                 <td class="c-act">
                                     <div class="c-btns">
-                                        <ActionButton Small="true" Icon="download" Href="@($"api/backup/files/{Uri.EscapeDataString(file.Name)}")" download="@file.Name"
+                                        <ActionButton Needs="UserRole.Admin" Small="true" Icon="download" Href="@($"api/backup/files/{Uri.EscapeDataString(file.Name)}")" download="@file.Name"
                                                       Label="@($"Download {file.Name}")" TestId="@($"download-{file.Name}")">Download</ActionButton>
-                                        <ActionButton Small="true" Href="@ObjectLinks.RestoreFile(file.Name)" Label="@($"Restore {file.Name}…")" TestId="@($"restore-{file.Name}")">Restore…</ActionButton>
-                                        <ActionButton Small="true" Kind="ButtonKind.Danger" aria-haspopup="dialog" Label="@($"Delete {file.Name}…")" OnClick="() => AskDelete(file)" TestId="@($"delete-{file.Name}")"
+                                        <ActionButton Needs="UserRole.Admin" Small="true" Href="@ObjectLinks.RestoreFile(file.Name)" Label="@($"Restore {file.Name}…")" TestId="@($"restore-{file.Name}")">Restore…</ActionButton>
+                                        <ActionButton Needs="UserRole.Admin" Small="true" Kind="ButtonKind.Danger" aria-haspopup="dialog" Label="@($"Delete {file.Name}…")" OnClick="() => AskDelete(file)" TestId="@($"delete-{file.Name}")"
                                                       DisabledReason="@(_isAdmin ? null : "Needs the Admin role")" ReasonShownAt="backup-files-delete-off">Delete…</ActionButton>
                                     </div>
                                 </td>
@@ -250,14 +250,14 @@
                 }
                 else
                 {
-                    <span class="c-hint" id="backup-passphrase-keep">Keep it somewhere other than @HostNode: without it, the API keys in this file can't be restored.</span>
+                    <span class="c-hint" id="backup-passphrase-keep">Keep it somewhere other than @HostNode: without it, the API keys and users in this file can't be restored.</span>
                 }
             </div>
         </div>
         @if (string.IsNullOrEmpty(_passphrase))
         {
             <Callout Tone="Tone.Busy" Icon="warning" Title="Without a passphrase the file has no secrets section" TestId="no-passphrase-warning">
-                API keys won't be restored, so every client needs a new key afterwards. Saved tokens, the backup share's password and the CA are left out too.
+                API keys won't be restored, so every client needs a new key afterwards. Saved tokens, console users, the backup share's password and the CA are left out too.
             </Callout>
         }
         @if (_downloadError is not null)
@@ -608,7 +608,7 @@
         if (_schedule.Enabled && !_schedule.PassphraseConfigured)
         {
             items.Add(new SetupItem("scheduled-no-passphrase", SetupLevel.Recommended, "Scheduled backups carry no secrets",
-                Fix(@<span>No scheduled passphrase (or <code>MirbadLLM:Backup:Passphrase</code>): files leave out the API keys, saved tokens, share password and CA. A restore needs new keys; fleet recovery is not possible.</span>),
+                Fix(@<span>No scheduled passphrase (or <code>MirbadLLM:Backup:Passphrase</code>): files leave out the API keys, console users, saved tokens, share password and CA. A restore needs new keys; fleet recovery is not possible.</span>),
                 null, _schedule.ScheduleEditable ? "#schedule" : null, "Set it in Schedule", BackupPages.BackupDoc));
         }
 

@@ -155,7 +155,7 @@ else
                     }
                 </Footer>
                 <FooterActions>
-                    <ActionButton Small="true" Kind="ButtonKind.Primary" Icon="gauge" DisabledReason="@RunBlockedReason" OnClick="OpenStart" aria-haspopup="@Opens"
+                    <ActionButton Needs="UserRole.Operator" Small="true" Kind="ButtonKind.Primary" Icon="gauge" DisabledReason="@RunBlockedReason" OnClick="OpenStart" aria-haspopup="@Opens"
                                   data-shortcut="benchmark" TestId="run-benchmark">Run benchmark…</ActionButton>
                 </FooterActions>
             </Card>
@@ -207,7 +207,7 @@ else
                         <EmptyState Title="No benchmarks yet" Icon="gauge" TestId="benchmark-history-empty">
                             <ChildContent>Each run is kept with the settings it measured, so you can compare before and after a change. Checks, History and Compare fill in after the first run.</ChildContent>
                             <Actions>
-                                <ActionButton Small="true" Icon="gauge" DisabledReason="@RunBlockedReason" OnClick="OpenStart" aria-haspopup="@Opens" TestId="benchmark-empty-run">Run benchmark…</ActionButton>
+                                <ActionButton Needs="UserRole.Operator" Small="true" Icon="gauge" DisabledReason="@RunBlockedReason" OnClick="OpenStart" aria-haspopup="@Opens" TestId="benchmark-empty-run">Run benchmark…</ActionButton>
                                 @if (RunBlockedReason is not null)
                                 {
                                     <ActionButton Small="true" Href="@(_job is { } holder ? ObjectLinks.ModelJob(holder.ModelId, holder.Kind == JobKind.Tuning) : _recovery is { } stuck ? ObjectLinks.JobRecover(stuck.Id) : ObjectLinks.Model(Id))" TestId="benchmark-empty-next">@(_job is not null ? "Open the running job" : _recovery is not null ? "Open the job" : "Open Overview")</ActionButton>
@@ -250,7 +250,7 @@ else
                             <ChildContent>@ModelJobService.FailureCause(failedRun.Error) Settings measured: @SettingChanges.Summary(failedRun.Settings).</ChildContent>
                             <Actions>
                                 <ActionButton Small="true" Icon="logs" Href="@ObjectLinks.ModelLogs(Id)">Log</ActionButton>
-                                <ActionButton Small="true" DisabledReason="@RunBlockedReason" OnClick="OpenStart" aria-haspopup="@Opens" TestId="benchmark-run-again">Run again…</ActionButton>
+                                <ActionButton Needs="UserRole.Operator" Small="true" DisabledReason="@RunBlockedReason" OnClick="OpenStart" aria-haspopup="@Opens" TestId="benchmark-run-again">Run again…</ActionButton>
                             </Actions>
                         </Callout>
                         <EmptyState Title="No figures for this run" Icon="state-failed">

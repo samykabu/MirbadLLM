@@ -132,13 +132,6 @@ public static class RoleText
     };
 }
 
-/// <summary>A page only users with this role may open; anyone else gets "Needs the … role" in its place (Routes.razor).</summary>
-[AttributeUsage(AttributeTargets.Class)]
-public sealed class NeedsRoleAttribute(UserRole role) : Attribute
-{
-    public UserRole Role { get; } = role;
-}
-
 /// <summary>The fallback policy of every page and <c>/api</c> route: a current session, with the role of <see cref="ApiRoles"/> on <c>/api</c>.</summary>
 public sealed class ConsoleRequirement : IAuthorizationRequirement;
 

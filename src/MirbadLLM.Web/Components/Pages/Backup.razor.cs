@@ -76,7 +76,8 @@ public partial class Backup
 
     /// <summary>Why Back up now is off, beside it (OP-01); null when it can run.</summary>
     private string? BackUpNowOff =>
-        _runningNow ? "A backup is being written"
+        !_isAdmin ? RoleGate.Reason(UserRole.Admin)
+        : _runningNow ? "A backup is being written"
         : !_schedule.Enabled ? "Off: no backup folder is configured. See Setup."
         : !_schedule.DirectoryCheck.Ready ? "Off: MirbadLLM cannot write to the backup folder. See Setup."
         : null;
@@ -315,7 +316,8 @@ public partial class Backup
         (_passphrase.Length == 0 || (_passphrase.Length >= 8 && string.Equals(_passphrase, _passphraseConfirm, StringComparison.Ordinal)));
 
     private string? DownloadOff =>
-        _downloading ? "The file is being prepared."
+        !_isAdmin ? RoleGate.Reason(UserRole.Admin)
+        : _downloading ? "The file is being prepared."
         : _passphrase.Length is > 0 and < 8 ? "Download is off: the passphrase has fewer than 8 characters."
         : _passphrase.Length > 0 && !string.Equals(_passphrase, _passphraseConfirm, StringComparison.Ordinal) ? "Download is off: the two passphrases differ."
         : null;
