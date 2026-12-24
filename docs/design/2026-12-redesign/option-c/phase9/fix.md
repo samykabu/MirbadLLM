@@ -6,7 +6,7 @@ claims held. 13 are fixed; item 12 is recorded as intended (shell.md, "The bar w
 
 ## 1. State
 
-Done. Build `MirbadLLM.slnx`: 0 warnings, 0 errors. Tests: see section 4.
+Done. Build `MirbadLLM.slnx`: 0 warnings, 0 errors. Tests: 7,264 total, 7,249 passed, 0 failed, 15 skipped.
 
 ## 2. The items
 
@@ -55,6 +55,6 @@ no `.c-ov-l` outside `.c-ov-slo`.
 | `shellwidth.py --routes / --widths 400,700,1000,1366,1920` | busy | 1 known: the bar is 102 px at 700 (item 12) |
 | Browser | busy 400, 700, 1000, 1366, 1920; calm 400, 1366 | as in section 2 |
 | `dotnet build MirbadLLM.slnx` | | 0 warnings, 0 errors |
-| `dotnet test tests/MirbadLLM.UnitTests` | | TOTALS |
+| `dotnet test tests/MirbadLLM.UnitTests` | whole suite | 7,264 total, 7,249 passed, 0 failed, 15 skipped (base 7,254; 10 new) |
 
 Screenshots: `fix-busy-1366.png`, `fix-calm-1366.png` (dark, full page).
