@@ -138,7 +138,7 @@ public static class VerdictWords
                 continue;
             }
 
-            if (windows.Count > 0 && MaintenanceScope.WindowFor(windows, model) is not null)
+            if (PausedBy(windows, model) is not null)
             {
                 paused++;
             }
@@ -150,6 +150,19 @@ public static class VerdictWords
         }
 
         return (paused, blocked);
+    }
+
+    /// <summary>
+    /// The one "paused" rule of the Overview (the verdict's count and the Models card's "paused, clients get 503" flag):
+    /// the open window that pauses <paramref name="model"/>, by the router's own rule (<see cref="MaintenanceScope.WindowFor(IReadOnlyList{MaintenanceState}, ModelDefinition)"/>:
+    /// the models a window lists, else a global window, the model under test, or a model on the window's node that is not
+    /// exempt). Null when nothing pauses it.
+    /// </summary>
+    public static MaintenanceState? PausedBy(IReadOnlyList<MaintenanceState> windows, ModelDefinition model)
+    {
+        ArgumentNullException.ThrowIfNull(windows);
+        ArgumentNullException.ThrowIfNull(model);
+        return windows.Count == 0 ? null : MaintenanceScope.WindowFor(windows, model);
     }
 
     /// <summary>

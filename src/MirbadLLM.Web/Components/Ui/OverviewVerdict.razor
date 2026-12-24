@@ -32,7 +32,7 @@
                     var window = windows[i];
                     <div class="c-ovv-line" data-testid="@($"{TestId}-notice")" data-kind="@MaintenanceNotice.KindOf(window)" @key="window.JobId">
                         <MaintenanceNotice Window="window" Exempt="MaintenanceNotice.ExemptOf(window, models)" Stopping="_stopping.Contains(window.JobId)"
-                                           OnStop="Ask" WhyId="@($"{TestId}-stopping-{i}")" Lead="@(i == 0 ? Heading(level) : null)" />
+                                           OnStop="Ask" WhyId="@($"{TestId}-stopping-{i}")" Lead="@(i == 0 ? Heading(level) : null)" Short="Short" />
                     </div>
                 }
             }
@@ -100,6 +100,10 @@
 
     [Parameter]
     public string TestId { get; set; } = "overview-verdict";
+
+    /// <summary>Each maintenance notice in one sentence (MaintenanceNotice.Short); the Overview passes true.</summary>
+    [Parameter]
+    public bool Short { get; set; }
 
     /// <summary>Job ids whose Stop went through, until their window closes.</summary>
     private readonly HashSet<string> _stopping = new(StringComparer.Ordinal);

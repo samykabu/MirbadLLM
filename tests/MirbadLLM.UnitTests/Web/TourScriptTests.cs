@@ -171,7 +171,7 @@ public sealed partial class TourScriptTests
     {
         string tour = Tour();
 
-        Assert.Contains("text: 'Pick the time window here and a node under Scope; press Readout on a leaderboard row. History is kept for one hour.'", tour, StringComparison.Ordinal);
+        Assert.Contains("text: 'Pick the time window (5, 15 or 60 min) and a node under Scope; press Readout on a model. History is kept for one hour.'", tour, StringComparison.Ordinal);
         Assert.Contains("text: 'New to tuning? Pick a goal: the search finds a faster setting and never applies anything without asking.'", tour, StringComparison.Ordinal);
         Assert.Contains("title: 'Overview',", tour, StringComparison.Ordinal);
         Assert.Contains("title: 'Tune',", tour, StringComparison.Ordinal);
@@ -180,8 +180,9 @@ public sealed partial class TourScriptTests
         Assert.Contains("return document.getElementById('tip-slot') || tourRoot();", tour, StringComparison.Ordinal);
         Assert.Contains("write(TIP_KEY, JSON.stringify(seen));", tour, StringComparison.Ordinal); // shown once per browser
 
-        // The pages still carry the hosts the tips look for.
-        Assert.Contains("data-tip=\"overview\"", RepoFile("src/MirbadLLM.Web/Components/Pages/Dashboard.razor"), StringComparison.Ordinal);
+        // The pages still carry the hosts the tips look for; the Overview's only while its verdict is green (bUnit:
+        // DashboardGroupingTests.TheTip_WaitsWhileTheVerdictIsNotGreen).
+        Assert.Contains("data-tip=\"@(TipMayShow ? \"overview\" : null)\"", RepoFile("src/MirbadLLM.Web/Components/Pages/Dashboard.razor"), StringComparison.Ordinal);
         Assert.Contains("data-tip=\"tune\"", RepoFile("src/MirbadLLM.Web/Components/Pages/ModelTune.razor"), StringComparison.Ordinal);
     }
 

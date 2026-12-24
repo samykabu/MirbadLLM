@@ -10,20 +10,63 @@
      and lists the models that keep serving there): View progress, and Stop;
    - a benchmark job that has not put back the models it paused holds its node's window under the id "recover-…"
      (ModelJobService.HoldScenarioRecoveryWindow). No job runs in it, so there is nothing to stop and no end to
-     estimate: the notice names the paused models and opens the job, whose page has "Retry serving restoration". *@
+     estimate: the notice names the paused models and opens the job, whose page has "Retry serving restoration".
+   Short (the Overview's verdict, phase 9 common change 5): one sentence from the same facts, with the same buttons;
+   the long text stays on the banner of every other page and on the job's page. *@
 @{
     var window = Window;
     bool tuning = window.JobKind == MaintenanceJobKinds.Tuning;
 }
-@if (IsRestore(window))
+@if (Short)
+{
+    <span>
+        @Lead
+        @if (IsRestore(window))
+        {
+            <text>API paused: this master is in recovery mode. Clients get 503 until a backup is installed on Restore.</text>
+        }
+        else if (IsRestoration(window))
+        {
+            var held = window.PausedModelIds ?? [];
+            if (held.Count > 0)
+            {
+                <span data-testid="maintenance-paused">
+                    @for (int m = 0; m < held.Count; m++)
+                    {
+                        <a href="@ObjectLinks.Model(held[m])">@held[m]</a>@(m < held.Count - 1 ? ", " : "")
+                    }
+                </span>
+                @(held.Count == 1 ? " is paused. Its clients get 503 until the benchmark job restores it." : " are paused. Their clients get 503 until the benchmark job restores them.")
+            }
+            else
+            {
+                <text>The models of </text><a href="@ObjectLinks.Node(window.NodeId!)" data-testid="maintenance-node">@window.NodeId</a>
+                <text> are paused. Their clients get 503 until the benchmark job restores them.</text>
+            }
+        }
+        else if (window.IsGlobal)
+        {
+            <text>API paused for @(tuning ? "tuning" : "benchmarking"): @Left(window) left. Clients get 503 until the job ends.</text>
+        }
+        else
+        {
+            <a href="@ObjectLinks.Node(window.NodeId!)" data-testid="maintenance-node">@window.NodeId</a>
+            <text> is paused for @(tuning ? "tuning" : "benchmarking"): @Left(window) left. Clients of its models get 503 until the job ends.</text>
+            @if (Exempt.Count > 0)
+            {
+                <span data-testid="maintenance-exempt"> Still serving there: @string.Join(", ", Exempt).</span>
+            }
+        }
+    </span>
+    @Buttons(window, tuning)
+}
+else if (IsRestore(window))
 {
     <span>
         @Lead<b>API paused while this master is in recovery mode.</b>
         Clients get 503 with a Retry-After until a fleet backup is installed on Restore and MirbadLLM restarts in normal mode.
     </span>
-    <div class="c-btns">
-        <a class="c-btn c-btn--sm" href="@ObjectLinks.Restore" data-testid="maintenance-restore">Open Restore</a>
-    </div>
+    @Buttons(window, tuning)
 }
 else if (IsRestoration(window))
 {
@@ -54,9 +97,7 @@ else if (IsRestoration(window))
         }
         @(" ")Models on other nodes keep serving. The job's page shows the restoration and has Retry serving restoration when it reads Recovery required.
     </span>
-    <div class="c-btns">
-        <a class="c-btn c-btn--sm" href="@ObjectLinks.Paused(window)" data-testid="maintenance-view">Open job</a>
-    </div>
+    @Buttons(window, tuning)
 }
 else
 {
@@ -86,18 +127,7 @@ else
             @(" ")Models on other nodes keep serving.
         </span>
     }
-    <div class="c-btns">
-        <a class="c-btn c-btn--sm" href="@ObjectLinks.Paused(window)" data-testid="maintenance-view">View progress</a>
-        @* One element in both states, so the focus the dialog gives back stays on it while the job stops. *@
-        @if (Stopping)
-        {
-            <span class="c-why-off" id="@WhyId">The job is being cancelled</span>
-        }
-        <button type="button" class="c-btn c-btn--sm" data-testid="maintenance-stop" aria-haspopup="@(Stopping ? null : "dialog")"
-                aria-disabled="@(Stopping ? "true" : null)" aria-describedby="@(Stopping ? WhyId : null)" @onclick="AskAsync">
-            <Icon Name="stop" />@(Stopping ? "Stopping…" : tuning ? "Stop tuning…" : "Stop benchmark…")
-        </button>
-    </div>
+    @Buttons(window, tuning)
 }
 
 @code {
@@ -116,6 +146,38 @@ else
     /// <summary>Stop was pressed (never while <see cref="Stopping"/>): the caller opens the confirmation.</summary>
     [Parameter]
     public EventCallback<MaintenanceState> OnStop { get; set; }
+
+    /// <summary>The window's buttons: Open Restore, Open job, or View progress and Stop (which asks first, through OnStop).</summary>
+    private RenderFragment Buttons(MaintenanceState window, bool tuning) => __builder =>
+    {
+        <div class="c-btns">
+            @if (IsRestore(window))
+            {
+                <a class="c-btn c-btn--sm" href="@ObjectLinks.Restore" data-testid="maintenance-restore">Open Restore</a>
+            }
+            else if (IsRestoration(window))
+            {
+                <a class="c-btn c-btn--sm" href="@ObjectLinks.Paused(window)" data-testid="maintenance-view">Open job</a>
+            }
+            else
+            {
+                <a class="c-btn c-btn--sm" href="@ObjectLinks.Paused(window)" data-testid="maintenance-view">View progress</a>
+                @* One element in both states, so the focus the dialog gives back stays on it while the job stops. *@
+                @if (Stopping)
+                {
+                    <span class="c-why-off" id="@WhyId">The job is being cancelled</span>
+                }
+                <button type="button" class="c-btn c-btn--sm" data-testid="maintenance-stop" aria-haspopup="@(Stopping ? null : "dialog")"
+                        aria-disabled="@(Stopping ? "true" : null)" aria-describedby="@(Stopping ? WhyId : null)" @onclick="AskAsync">
+                    <Icon Name="stop" />@(Stopping ? "Stopping…" : tuning ? "Stop tuning…" : "Stop benchmark…")
+                </button>
+            }
+        </div>
+    };
+
+    /// <summary>One sentence in place of the long text (the Overview's verdict); the buttons are the same.</summary>
+    [Parameter]
+    public bool Short { get; set; }
 
     /// <summary>Words drawn first inside the sentence: the verdict's "Serving interrupted".</summary>
     [Parameter]
