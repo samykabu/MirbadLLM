@@ -95,7 +95,8 @@ public sealed partial class DashboardGroupingTests
     [Fact]
     public void OnePausedRule_TheVerdictCountsWhatTheModelsCardFlags()
     {
-        // A tuning window on the DGX: the router pauses every model placed there but the exempt one, and the model under test.
+        // "Paused" is a model a job paused: the one its window lists (PausedModelIds), here a restoration on the DGX that
+        // has not put "held" back. The other stopped models stay ordinary stopped ones, in the verdict and in the card.
         var runtime = new FakeModelRuntime();
         runtime.SetStatus(new("ready", ModelState.Ready));
         runtime.SetStatus(new("held", ModelState.Stopped));
@@ -107,7 +108,8 @@ public sealed partial class DashboardGroupingTests
         ];
         var cache = new FakeNodeStatusCache(Dgx(), Pc());
         using var ctx = Context(models, runtime, cache, new ListOnlyNodeRegistry(Record("dgx", "DGX Spark"), Record("pc", "Office PC")), new NodeMetricsHistory());
-        var window = new MaintenanceState("job-t", "tuning", "ready", Now, DateTimeOffset.UtcNow.AddMinutes(20), NodeId: "dgx");
+        var window = new MaintenanceState(ModelJobService.ScenarioRecoveryWindowPrefix + "t", "benchmark", "ready", Now, DateTimeOffset.UtcNow.AddMinutes(20),
+            NodeId: "dgx", PausedModelIds: ["held"]);
         ctx.Services.AddSingleton<IMaintenanceMode>(new OneWindow(window));
 
         var cut = ctx.Render<Dashboard>();
@@ -118,6 +120,14 @@ public sealed partial class DashboardGroupingTests
         var snapshot = new LiveSnapshot(Now, default, models, statuses, null, new Dictionary<string, ModelKpis>(), null, window, null, [window]);
         Assert.Equal((1, 0), VerdictWords.StoppedHeld(snapshot));
         Assert.Contains("3 stopped (1 paused)", Words(cut.Find("[data-testid=overview-verdict-counts]").TextContent), StringComparison.Ordinal);
+        Assert.Equal(["model-off-elsewhere", "model-off-exempt"], cut.FindAll("[data-testid=model-table-stopped] tr").Select(r => r.GetAttribute("data-testid")));
+
+        // A node window that lists nothing (a tuning run on the DGX) pauses the API there, which the verdict's first line
+        // says; it makes no stopped model "paused": both say "3 stopped" and nothing flagged.
+        var tuning = new MaintenanceState("job-t", "tuning", "ready", Now, DateTimeOffset.UtcNow.AddMinutes(20), NodeId: "dgx");
+        Assert.Equal((0, 0), VerdictWords.StoppedHeld(snapshot with { Maintenance = tuning, MaintenanceWindows = [tuning] }));
+        Assert.Null(VerdictWords.PausedBy([tuning], models[1]));
+        Assert.Equal(window, VerdictWords.PausedBy([tuning, window], models[1]));
     }
 
     // ---------- the figures and the window ----------

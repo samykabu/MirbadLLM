@@ -111,7 +111,10 @@
         }
     };
 
-    /// <summary>GPU use with now, average and peak per strip, beside the models' legend.</summary>
+    /// <summary>
+    /// GPU use with now, average and peak per strip, beside the models' legend. No colour swatch: a dot or swatch marks
+    /// only a model drawn in the chart (common change 29); a GPU is its strip, named by its label.
+    /// </summary>
     private RenderFragment GpuLegend() => __builder =>
     {
         if (Data.Heat.Count > 0)
@@ -120,7 +123,7 @@
                 <span class="c-muted">GPU use</span><span class="c-muted c-r">now</span><span class="c-muted c-r">avg</span><span class="c-muted c-r">peak</span>
                 @foreach (var row in Data.Heat)
                 {
-                    <span class="c-clip" title="@row.Label"><span class="c-sw c-ov-sw" style="color:var(--ss-series-1)"></span>@row.Label</span>
+                    <span class="c-clip" title="@row.Label">@row.Label</span>
                     <b class="c-num c-r">@Percent(Last(row.Values))</b><span class="c-num c-r">@Percent(Average(row.Values))</span><span class="c-num c-r">@Percent(Peak(row.Values))</span>
                 }
             </div>

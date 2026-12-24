@@ -45,8 +45,11 @@
                         }</span>
                 </div>
             }
-            @if (level != VerdictLevel.Calm)
+            @* Before anything was read (the page is loading) the line has nothing to say. A single-box install has no
+               node: the node part is left out, as in green's line. *@
+            @if (level != VerdictLevel.Calm && (Fleet.ModelStatesKnown || Fleet.NodesKnown))
             {
+                bool nodePart = !Fleet.NodesKnown || Fleet.Nodes.Count + Fleet.PendingNodes.Count > 0;
                 <p class="c-ovv-counts" data-testid="@($"{TestId}-counts")">
                     @if (ScopeName is not null)
                     {
@@ -75,9 +78,15 @@
                                 @part.Text
                             }
                         }
-                        @(" · ")
+                        @if (nodePart)
+                        {
+                            @(" · ")
+                        }
                     }
-                    <span class="c-ovv-nodes" data-testid="@($"{TestId}-nodes")">@VerdictWords.NodeLine(Fleet)</span>
+                    @if (nodePart)
+                    {
+                        <span class="c-ovv-nodes" data-testid="@($"{TestId}-nodes")">@VerdictWords.NodeLine(Fleet)</span>
+                    }
                 </p>
             }
         </div>

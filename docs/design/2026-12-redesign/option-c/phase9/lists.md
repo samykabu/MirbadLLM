@@ -53,7 +53,8 @@ words on the first line), `needs-you-progress-{entry key}` (li of each In progre
 
 **Where In progress is read.** `ActivityFeed.InProgress` (new, `Layout/ActivityFeed.cs`): Activity's Running entries
 without a job that Needs you already names (`suite-{jobId}` and `pause-recover-{jobId}` are dropped for each job item).
-The page reads it with the new overload `ActivityFeed.ReadAsync(ServiceProvider, snapshot, _fleet)` right after
+The page reads it with the new overload `ActivityFeed.ReadAsync(ServiceProvider, snapshot, _fleet, ct)` (the page's
+cancellation stops its wait, review fix 14) right after
 `FleetStatus.Build`, and adds one line per node with a running download (`download-{nodeId}`, Open node). That is
 `Dashboard.InProgressLines`.
 
@@ -62,7 +63,7 @@ The page reads it with the new overload `ActivityFeed.ReadAsync(ServiceProvider,
 | Parameter | Type | Notes |
 |---|---|---|
 | `Rows` | `IReadOnlyList<Row>` | Ready models, unchanged record |
-| `NotRunning` | `IReadOnlyList<Off>` | `Off` lost `Cause`; gained `PausedHref` (the job that paused it), `ImageChanged`, `StartsOnRequest` |
+| `NotRunning` | `IReadOnlyList<Off>` | `Off` lost `Cause`; gained `PausedHref` (the job that paused it), `ImageChanged`, `StartsOnRequest`, `NotReported` (no state reported: kept out of the closed section, drawn after the held rows with "no state reported" and Start, review fix 10) |
 | `Title` | `string` | default "Models" |
 | `Note` | `string` | the scope words only: "every node", the node's name, or "this host"; the head adds the count |
 | `Charted` | `IReadOnlyCollection<string>?` | ids of the models drawn in the chart; null means "Ready rows with samples" |
@@ -73,14 +74,19 @@ Testids kept: `model-table`, `model-sort`, `model-table-all`, `monitoring-no-mod
 `model-row-open-{id}`, `model-table-off`, `model-off-{id}`, `model-off-state-{id}`, `model-off-why-{id}` (now the flag or
 the policy words), `model-off-fix-{id}`, `model-off-logs-{id}`, `start-{id}`, `cancel-start-{id}`. New:
 `model-sort-again`, `model-table-running`, `model-table-stopped-toggle`, `model-table-stopped-count`,
-`model-table-stopped` (the closed `tbody`), `model-dot-{id}`, `model-off-job-{id}`, `model-off-refresh-{id}`.
+`model-table-stopped` (the closed `tbody`), `model-dot-{id}`, `model-off-job-{id}`, `model-off-refresh-{id}`,
+`model-off-act-{id}` (the row's action cell, `tabindex=-1`). `FocusStartedAsync(id)` (public) focuses the row's first
+button when the model runs, else that cell: the page calls it when a confirmed Start's dialog has closed, because the
+Start button left with the row (review fix 13).
 
 ### NodeTable (`Widgets/NodeTable.razor`)
 
-Parameters unchanged (`Lines`, `Title`, `Note`, `Label`, `Actions`, `ChildContent`, `Now`, `Full`). The head's node
+Parameters `Lines`, `Title`, `Note`, `Label`, `Actions`, `ChildContent`, `Now`, `Full`, and `NeedsYouShown` (default
+true; review fix 6): false when the page has no Needs you card (the first run), and then every row keeps its reasons. The head's node
 sentence is the page's to fill through `Note` (the shell's `VerdictWords` gives it). A one-line row has
 `data-short="true"` and keeps `node-group-{key}`, `node-group-link-{key}`, `node-group-state-{key}`; its button is
-`node-group-open-{key}`. `node-group-reasons-{key}` now appears only on an Online, non-draining node.
+`node-group-open-{key}`. With Needs you shown, `node-group-reasons-{key}` appears only on an Online, non-draining
+node.
 
 ## 3. Decisions and differences
 
@@ -88,7 +94,7 @@ sentence is the page's to fill through `Note` (the shell's `VerdictWords` gives 
   order stays (stable sort).
 - **Paused row.** A stopped model is "paused, clients get 503" only when a maintenance window lists it in
   `PausedModelIds`. Marking every stopped model on a node under a benchmark would flag models nobody paused. The shell's
-  verdict counts "paused" in its own way; the lead should check both agree.
+  verdict counts with the same rule (`VerdictWords.PausedBy`, review fix 1).
 - **Refresh the recipe image** in the row and in Needs you is a link to the model page, where `ImageChangedCallout`
   asks first (ConfirmDialog) and runs `MoveService.RefreshRecipeImageAsync`. An in-row dialog would unmount mid-run:
   the refresh drops the pin, so the row leaves the always-shown group. Never runs on load.

@@ -119,6 +119,14 @@
     [Parameter]
     public EventCallback OnCancel { get; set; }
 
+    /// <summary>
+    /// Raised once the browser has closed the dialog it opened (after a confirm or Cancel; Esc closes it itself). The
+    /// background is inert while the dialog is open, so this is when the caller can move the focus, e.g. to a row that
+    /// moved while the action ran.
+    /// </summary>
+    [Parameter]
+    public EventCallback Closed { get; set; }
+
     [Parameter]
     public string TestId { get; set; } = "confirm-dialog";
 
@@ -159,6 +167,10 @@
         {
             _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./interop.js");
             await _module.InvokeVoidAsync(Open ? "showDialog" : "closeDialog", _dialog);
+            if (!Open)
+            {
+                await Closed.InvokeAsync();
+            }
         }
         catch (JSDisconnectedException)
         {

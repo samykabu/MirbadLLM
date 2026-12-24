@@ -6,7 +6,7 @@
    for a discrete one), GPU use with temperature and power, the peak memory of the window, the model disk and a
    running download. A node with no reading (waiting for approval, or not serving with no figure at all) is one line,
    its name, its state and its one button (Review, Open node); its cause is told in Needs you (phase 9, change 24), as
-   is the cause of any node in Needs you (change 12). A
+   is the cause of any node in Needs you (change 12); a page without Needs you (NeedsYouShown false) gets the causes in the rows. A
    node that is not serving but has figures says when it was last seen: they are the last known, not live. The
    memory bar fills with what its number says: the memory free for a new model after the reserve (change 23).
    With one row (a scoped node, or a one-node install) the parts of each bar, why a reading is not drawn as given
@@ -49,6 +49,10 @@
                                     @if (view.State is { } shortState)
                                     {
                                         <StateBadge Node="shortState" Draining="view.Draining" TestId="@($"node-group-state-{key}")" />
+                                    }
+                                    @if (!NeedsYouShown && view.Reasons.Count > 0)
+                                    {
+                                        <span class="c-sub" data-testid="@($"node-group-reasons-{key}")">@FleetStatus.ReasonsText(view.Reasons)</span>
                                     }
                                     @if (view.Known)
                                     {
@@ -112,8 +116,9 @@
                                 <span class="c-sub" data-testid="@($"node-group-seen-{key}")">@(view.LastContact is { } seen ? $"Last seen {UiFormat.Elapsed(seen, Now)} ago" : "Never seen") · figures are the last known, not live</span>
                             }
                             @* A node that is not Online, or is draining, is an item of Needs you, which tells its cause (FleetStatus);
-                               the row tells it only for a node that is not there (phase 9, change 12). *@
-                            @if (view.Reasons.Count > 0 && view.State == NodeState.Online && !view.Draining)
+                               the row tells it only for a node that is not there (phase 9, change 12), or when the page has no
+                               Needs you card (the first run). *@
+                            @if (view.Reasons.Count > 0 && (!NeedsYouShown || (view.State == NodeState.Online && !view.Draining)))
                             {
                                 <span class="c-sub" data-testid="@($"node-group-reasons-{key}")">@FleetStatus.ReasonsText(view.Reasons)</span>
                             }
@@ -218,6 +223,13 @@
     /// <summary>Clock for "last seen" (a node that is not serving, with its last known figures).</summary>
     [Parameter]
     public DateTimeOffset Now { get; set; } = DateTimeOffset.UtcNow;
+
+    /// <summary>
+    /// The page shows Needs you, which tells the cause of every node that is not Online or is draining, so the rows leave
+    /// it out. False (the first-run page, which has no Needs you card): every row prints its node's reasons.
+    /// </summary>
+    [Parameter]
+    public bool NeedsYouShown { get; set; } = true;
 
     /// <summary>Print the parts of each bar (models, other, free, reserve) under it. For a card with one row.</summary>
     [Parameter]

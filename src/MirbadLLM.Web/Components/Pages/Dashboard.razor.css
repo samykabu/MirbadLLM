@@ -3,15 +3,29 @@
    only the element that carries this file's scope, so it takes no box of its own. */
 .c-ov { display: contents; }
 
-/* V3 "Load first" (phase 9): one 12-column grid. Each column is a stack of its own (common change 28): a stack ends
-   with its content, and no card is stretched to the height of a neighbour. Busy: Load (8) beside Needs you (4),
-   Models (12), Nodes (8) beside Service level (4), Fleet totals (12). Calm: Service level under Needs you, Nodes 12. */
+/* V3 "Load first" (phase 9): one 12-column grid, the cards in the markup in reading order (Needs you, Load, Models,
+   Nodes, Service level, Fleet totals: the phone's order, so Tab and a screen reader follow it at every width) and placed
+   in the desktop columns here. Each card is its own grid item, aligned to the start (common change 28): no card is
+   stretched to the height of a neighbour. Under 1101 px it is one column in the markup's order (common change 32).
+   Busy: Load (8) beside Needs you (4), Models (12), Nodes (8) beside Service
+   level (4), Fleet totals (12). Calm: Load spans two rows beside Needs you and Service level under it; the second row
+   is a flexible track, so the first is as tall as Needs you and Service level starts right under it. Nodes 12. */
 .c-ov ::deep .c-ov-v3 { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--c-gap); align-items: start; }
-.c-ov ::deep .c-ov-stack { display: flex; flex-direction: column; gap: var(--c-gap); min-width: 0; }
-.c-ov ::deep .c-ov-l { grid-column: span 8; }
-.c-ov ::deep .c-ov-r { grid-column: span 4; }
-.c-ov ::deep .c-ov-full { grid-column: 1 / -1; min-width: 0; }
-.c-ov ::deep .c-ov-stack > *, .c-ov ::deep .c-ov-full > * { min-width: 0; }
+.c-ov ::deep .c-ov-v3 > * { grid-column: 1 / -1; min-width: 0; }
+@media (min-width: 1101px) {
+    .c-ov ::deep .c-ov-o1 { grid-column: 9 / -1; grid-row: 1; }
+    .c-ov ::deep .c-ov-o2 { grid-column: 1 / 9; grid-row: 1; }
+    .c-ov ::deep .c-ov-o3 { grid-row: 2; }
+    .c-ov ::deep .c-ov-o4 { grid-column: 1 / 9; grid-row: 3; }
+    .c-ov ::deep .c-ov-o5 { grid-column: 9 / -1; grid-row: 3; }
+    .c-ov ::deep .c-ov-o6 { grid-row: 4; }
+    .c-ov ::deep .c-ov-v3--calm { grid-template-rows: auto 1fr; }
+    .c-ov ::deep .c-ov-v3--calm > .c-ov-o2 { grid-row: 1 / span 2; }
+    .c-ov ::deep .c-ov-v3--calm > .c-ov-o5 { grid-row: 2; }
+    .c-ov ::deep .c-ov-v3--calm > .c-ov-o3 { grid-row: 3; }
+    .c-ov ::deep .c-ov-v3--calm > .c-ov-o4 { grid-column: 1 / -1; grid-row: 4; }
+    .c-ov ::deep .c-ov-v3--calm > .c-ov-o6 { grid-row: 5; }
+}
 
 /* The first-run row: a cell that stacks Nodes over Fleet totals; the first card takes the height left. */
 .c-ov ::deep .c-ov-cell { display: flex; flex-direction: column; gap: var(--c-gap); min-width: 0; }
@@ -81,15 +95,6 @@
 
 /* First run: the three next steps under the empty state. */
 .c-ov ::deep .c-ov-next { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--c-gap); }
-
-/* Under 1100 px one column, in the order of the spec's phone list: verdict, Needs you, Load, Models, Nodes, Service
-   level, totals (common change 32; Service level is kept after Nodes so nothing disappears). */
-@media (max-width: 1100px) {
-    .c-ov ::deep .c-ov-stack { display: contents; }
-    .c-ov ::deep .c-ov-v3 > .c-ov-stack > *, .c-ov ::deep .c-ov-v3 > .c-ov-full { grid-column: 1 / -1; }
-    .c-ov ::deep .c-ov-o1 { order: 1; } .c-ov ::deep .c-ov-o2 { order: 2; } .c-ov ::deep .c-ov-o3 { order: 3; }
-    .c-ov ::deep .c-ov-o4 { order: 4; } .c-ov ::deep .c-ov-o5 { order: 5; } .c-ov ::deep .c-ov-o6 { order: 6; }
-}
 
 @media (max-width: 760px) {
     .c-ov ::deep .c-ov-fg { grid-template-columns: minmax(0, 1fr); }

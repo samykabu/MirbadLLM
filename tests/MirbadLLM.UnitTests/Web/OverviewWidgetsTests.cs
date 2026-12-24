@@ -163,6 +163,10 @@ public sealed class OverviewWidgetsTests
         // The GPU strips sit in the plot, on the chart's time axis, and their figures are listed beside the models'.
         Assert.NotNull(cut.Find(".c-ov-plot [data-testid=signal-heat]"));
         Assert.Equal(["40 %", "30 %", "40 %"], cut.FindAll("[data-testid=signal-gpu-legend] .c-num").Select(n => n.TextContent));
+        // A swatch marks only a model drawn in the chart (common change 29): the GPU's row is its name and figures.
+        Assert.Equal("demo-pc · GPU 0", cut.Find("[data-testid=signal-gpu-legend] .c-clip").TextContent);
+        Assert.Empty(cut.FindAll("[data-testid=signal-gpu-legend] .c-sw"));
+        Assert.Single(cut.FindAll("[data-testid=signal-legend] .c-sw"));
 
         // Readings from the window's left edge: no mark.
         var full = SignalChart.Build(3, [new("chat", "var(--ss-cat-1)", [10, 20, 30])], []);
