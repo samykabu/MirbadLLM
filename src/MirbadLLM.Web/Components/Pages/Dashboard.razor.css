@@ -3,39 +3,71 @@
    only the element that carries this file's scope, so it takes no box of its own. */
 .c-ov { display: contents; }
 
-/* A grid cell that stacks cards (Needs you over Fleet totals); the first card takes the height left. */
+/* V3 "Load first" (phase 9): one 12-column grid, the cards in the markup in reading order (Needs you, Load, Models,
+   Nodes, Service level, Fleet totals: the phone's order, so Tab and a screen reader follow it at every width) and placed
+   in the desktop columns here. Each card is its own grid item, aligned to the start (common change 28): no card is
+   stretched to the height of a neighbour. Under 1101 px it is one column in the markup's order (common change 32).
+   Busy: Load (8) beside Needs you (4), Models (12), Nodes (8) beside Service
+   level (4), Fleet totals (12). Calm: Load spans two rows beside Needs you and Service level under it; the second row
+   is a flexible track, so the first is as tall as Needs you and Service level starts right under it. Nodes 12. */
+.c-ov ::deep .c-ov-v3 { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--c-gap); align-items: start; }
+.c-ov ::deep .c-ov-v3 > * { grid-column: 1 / -1; min-width: 0; }
+@media (min-width: 1101px) {
+    .c-ov ::deep .c-ov-o1 { grid-column: 9 / -1; grid-row: 1; }
+    .c-ov ::deep .c-ov-o2 { grid-column: 1 / 9; grid-row: 1; }
+    .c-ov ::deep .c-ov-o3 { grid-row: 2; }
+    .c-ov ::deep .c-ov-o4 { grid-column: 1 / 9; grid-row: 3; }
+    .c-ov ::deep .c-ov-o5 { grid-column: 9 / -1; grid-row: 3; }
+    .c-ov ::deep .c-ov-o6 { grid-row: 4; }
+    .c-ov ::deep .c-ov-v3--calm { grid-template-rows: auto 1fr; }
+    .c-ov ::deep .c-ov-v3--calm > .c-ov-o2 { grid-row: 1 / span 2; }
+    .c-ov ::deep .c-ov-v3--calm > .c-ov-o5 { grid-row: 2; }
+    .c-ov ::deep .c-ov-v3--calm > .c-ov-o3 { grid-row: 3; }
+    .c-ov ::deep .c-ov-v3--calm > .c-ov-o4 { grid-column: 1 / -1; grid-row: 4; }
+    .c-ov ::deep .c-ov-v3--calm > .c-ov-o6 { grid-row: 5; }
+}
+
+/* The first-run row: a cell that stacks Nodes over Fleet totals; the first card takes the height left. */
 .c-ov ::deep .c-ov-cell { display: flex; flex-direction: column; gap: var(--c-gap); min-width: 0; }
 .c-ov ::deep .c-ov-cell > .c-card { flex: 1; }
 .c-ov ::deep .c-ov-cell > .c-card.c-ov-fix { flex: none; }
 
-/* The Scope row: the node scope, the time window, and the three Next links at the right end. */
-.c-ov ::deep .c-ov-scope { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; }
-/* The node scope wraps at every width: eight nodes are wider than 1366 px in one line (phase 6, demo operate). */
-.c-ov ::deep .c-ov-nodes { flex-wrap: wrap; max-width: 100%; }
-.c-ov ::deep .c-ov-nextl { margin-left: auto; }
+/* Load: the six figures in two groups (Now, and the window with its control), then the facts, the plot and the legend. */
+.c-ov ::deep .c-ov-fg { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 2fr); gap: 6px var(--c-gap); padding: 8px var(--c-pad) 0; }
+.c-ov ::deep .c-ov-grp { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.c-ov ::deep .c-ov-grph { display: flex; align-items: center; gap: 4px 8px; min-height: 26px; flex-wrap: wrap; }
+.c-ov ::deep .c-ov-win { margin-left: auto; padding: 1px; }
+.c-ov ::deep .c-ov-win button { height: 22px; padding: 0 8px; }
+.c-ov ::deep .c-ov-grpt { flex: 1; }
+.c-ov ::deep .c-ov-grpt .c-kpi .c-k, .c-ov ::deep .c-ov-grpt .c-kpi .c-d { white-space: normal; overflow: visible; }
+.c-ov ::deep .c-ov-grpt .c-spark { width: 40px; margin-left: 8px; }
+.c-ov ::deep .c-ov-grpt .c-ov-traffic { grid-column: span 2; }
+.c-ov ::deep .c-ov-wrap { white-space: normal; }
+.c-ov ::deep .c-ov-tag { margin-left: 6px; }
+.c-ov ::deep .c-ov-loadcb { display: flex; flex-direction: column; gap: var(--ss-sp-2); padding: 8px var(--c-pad) var(--c-pad); min-width: 0; }
+.c-ov ::deep .c-ov-loadfigs { margin: 8px var(--c-pad); }
+/* The trend lines in the figures are second priority: they show where the tiles have room for them. */
+@media (max-width: 1699px) { .c-ov ::deep .c-ov-grpt .c-p2 { display: none; } }
 
-/* The figure strip: a short trend after each value; the "No requests" tile takes the place of the four it replaces. */
-.c-ov ::deep .c-ov-kwrap { min-width: 0; }
-.c-ov ::deep .c-ov-k .c-spark { width: 40px; margin-left: 8px; }
-.c-ov ::deep .c-ov-k .c-ov-traffic { grid-column: span 4; }
-.c-ov ::deep .c-ov-k .c-ov-wrap { white-space: normal; }
-
-/* Leaderboard. */
-.c-ov ::deep .c-ov-lb .c-spark { width: 40px; }
-.c-ov ::deep .c-ov-rank { display: inline-block; width: 16px; }
-/* Rank, then the name with "node · runtime" under it. A long served name ("meta/llama-3.1-8b-instruct") wraps (KIT
-   rule 3) only when the table has no room for it: the minmax(0, …) track keeps the name out of the column's minimum
-   width and still asks for its whole width when there is room. */
-.c-ov ::deep .c-ov-lb .c-ov-nm { display: grid; grid-template-columns: 16px minmax(0, max-content); align-items: baseline; }
-.c-ov ::deep .c-ov-lb .c-ov-nm .c-name { white-space: normal; overflow-wrap: break-word; }
-.c-ov ::deep .c-ov-lb .c-ov-where { grid-column: 2; }
-
-/* Signal: the plot takes the height the card has left; the figures of each model line up in four columns. */
-.c-ov ::deep .c-ov-signal { display: flex; flex-direction: column; gap: var(--ss-sp-2); flex: 1; min-height: 0; }
-.c-ov ::deep .c-ov-plot { flex: 1 1 0px; min-height: 48px; }
+/* The chart: a fixed plot height on the full scale, the GPU strips on the plot's own time axis (a subgrid, so their
+   labels share the axis column), "readings begin" over the dashed mark, and the two legends side by side. */
+.c-ov ::deep .c-ov-signal { display: flex; flex-direction: column; gap: var(--ss-sp-2); min-width: 0; }
+.c-ov ::deep .c-ov-plot { flex: none; grid-template-rows: 230px auto; gap: 3px 6px; }
+.c-ov ::deep .c-ov-plot .c-ax { grid-row: 1; }
+.c-ov ::deep .c-ov-plotbox { position: relative; min-width: 0; }
+.c-ov ::deep .c-ov-plotbox .c-chart { display: block; width: 100%; height: 100%; }
+.c-ov ::deep .c-ov-begin { position: absolute; top: 2px; transform: translateX(-100%); padding-right: 6px; white-space: nowrap; }
+.c-ov ::deep .c-ov-heat { grid-column: 1 / -1; grid-template-columns: subgrid; gap: 2px 6px; }
+.c-ov ::deep .c-ov-heat > span:nth-child(odd) { text-align: right; }
+.c-ov ::deep .c-ov-legs { display: flex; flex-wrap: wrap; gap: 6px 40px; align-items: flex-start; }
+.c-ov ::deep .c-ov-legs > .c-ov-leg { flex: 1 1 260px; max-width: 460px; }
 .c-ov ::deep .c-ov-leg { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, max-content); gap: 1px 12px; }
 .c-ov ::deep .c-ov-leg .c-r { text-align: right; }
 .c-ov ::deep .c-ov-sw { margin-right: 5px; }
+.c-ov ::deep .c-ov-facts { gap: 6px 8px; }
+
+/* Models: the sparkline beside a speed. */
+.c-ov ::deep .c-ov-lb .c-spark { width: 40px; }
 
 /* Nodes: fixed shares for the two wide columns, so the rows of every scope line up. */
 .c-ov ::deep .c-ov-nodes .c-ov-node { width: 41%; }
@@ -65,9 +97,11 @@
 .c-ov ::deep .c-ov-next { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--c-gap); }
 
 @media (max-width: 760px) {
-    .c-ov ::deep .c-ov-k .c-ov-traffic { grid-column: span 2; }
+    .c-ov ::deep .c-ov-fg { grid-template-columns: minmax(0, 1fr); }
+    .c-ov ::deep .c-ov-grpt { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .c-ov ::deep .c-ov-plot { grid-template-rows: 120px auto; }
     .c-ov ::deep .c-ov-next, .c-ov ::deep .c-ov-ro, .c-ov ::deep .c-ov-hist { grid-template-columns: minmax(0, 1fr); }
-    .c-ov ::deep .c-ov-nextl { margin-left: 0; }
     .c-ov ::deep .c-ov-figs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .c-ov ::deep .c-ov-cell > .c-card > .c-ch { flex-wrap: wrap; }
+    .c-ov ::deep .c-ov-win { margin-left: 0; }
 }

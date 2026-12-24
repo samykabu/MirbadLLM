@@ -68,7 +68,8 @@ JS = r"""(rebuilt) => {
   }
   // clipped state words and figures
   for (const el of all('.c-badge, .c-st, .c-num, .c-kpi .c-v, .c-kpi .c-k, .c-kpi .c-d, .c-card > .c-ch .c-note, .c-unitv, td.c-r, th, .c-btn, .c-tag, .c-chip, h1, .c-card > .c-ch h2, .c-tabs a, .c-tabs button, .c-subnav a, .c-stepper b')) {
-    if (!vis(el) || el.closest(closedLayer + ', .c-clip')) continue;
+    // .c-sr is drawn for screen readers only (a 1 px box by design): it is never cut text on screen
+    if (!vis(el) || el.closest(closedLayer + ', .c-clip, .c-sr')) continue;
     if (el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX !== 'visible')
       out.clip.push(`${el.tagName.toLowerCase()}.${cls(el)}: "${el.textContent.trim().slice(0, 40)}"`);
   }

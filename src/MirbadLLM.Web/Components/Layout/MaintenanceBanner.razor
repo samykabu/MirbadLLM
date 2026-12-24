@@ -3,153 +3,36 @@
 @inject IServiceProvider Services
 @* App-wide notice while the router holds a maintenance window: what is paused, why, until when, and what the operator
    can do about it (redesign changes.md 1.13; review XC-03, SH-11). One full-width banner of option C per open window,
-   read every 2 s; a status line, not an alert, because it stays on every page. Four kinds of window:
-   - recovery mode holds one global window for as long as the master runs in it (its estimate rolls forward, so no
-     time is printed): the button opens Restore;
-   - a benchmark or tuning job pauses the whole API, or one node (P2, design §6.5 / §12.3: the notice names the node
-     and lists the models that keep serving there): View progress, and Stop, which asks first;
-   - a benchmark job that has not put back the models it paused holds its node's window under the id "recover-…"
-     (ModelJobService.HoldScenarioRecoveryWindow). No job runs in it, so there is nothing to stop and no end to
-     estimate: the notice names the paused models and opens the job, whose page has "Retry serving restoration".
-   Renders nothing otherwise. *@
-@for (int i = 0; i < _entries.Count; i++)
+   read every 2 s; a status line, not an alert, because it stays on every page. The words and buttons of a window are
+   MaintenanceNotice's (the four kinds are described there). On the Overview the banner is not drawn: the same notice
+   is the first line of the page's verdict (phase 9 common change 5). Renders nothing otherwise. *@
+@if (!OnOverview)
 {
-    var entry = _entries[i];
-    var window = entry.Window;
-    bool tuning = window.JobKind == MaintenanceJobKinds.Tuning;
-    bool stopping = _stopping.Contains(window.JobId);
-    string whyId = $"maintenance-stopping-{i}";
-    <div class="c-ui c-banner c-banner--warn" role="status" data-testid="maintenance-banner" data-node="@window.NodeId" data-kind="@KindOf(window)">
-        <Icon Name="pause" />
-        @if (IsRestore(window))
-        {
-            <span>
-                <b>API paused while this master is in recovery mode.</b>
-                Clients get 503 with a Retry-After until a fleet backup is installed on Restore and MirbadLLM restarts in normal mode.
-            </span>
-            <div class="c-btns">
-                <a class="c-btn c-btn--sm" href="@ObjectLinks.Restore" data-testid="maintenance-restore">Open Restore</a>
-            </div>
-        }
-        else if (IsRestoration(window))
-        {
-            var paused = window.PausedModelIds ?? [];
-            <span>
-                <b>@window.NodeId: a benchmark job has not restored its models yet.</b>
-                @* Spaces next to a code block are written out: Razor drops the line breaks around one. *@
-                @(" ")
-                @if (paused.Count > 0)
-                {
-                    <span data-testid="maintenance-paused">
-                        @for (int m = 0; m < paused.Count; m++)
-                        {
-                            <a href="@ObjectLinks.Model(paused[m])">@paused[m]</a>@(m < paused.Count - 1 ? ", " : "")
-                        }
-                        @(paused.Count == 1 ? " is paused" : " are paused")
-                    </span>
-                }
-                else
-                {
-                    <span>Its models are paused</span>
-                }
-                @(" ")until the job has put back what <a href="@ObjectLinks.Node(window.NodeId!)" data-testid="maintenance-node">@window.NodeId</a> served.
-                Clients of a paused model get 503 with a Retry-After.
-                @if (entry.Exempt.Count > 0)
-                {
-                    <span data-testid="maintenance-exempt">Still serving on @window.NodeId: @string.Join(", ", entry.Exempt).</span>
-                }
-                @(" ")Models on other nodes keep serving. The job's page shows the restoration and has Retry serving restoration when it reads Recovery required.
-            </span>
-            <div class="c-btns">
-                <a class="c-btn c-btn--sm" href="@ObjectLinks.Paused(window)" data-testid="maintenance-view">Open job</a>
-            </div>
-        }
-        else
-        {
-            @* Each sentence is markup inside its own span: a Razor text line (at sign, colon) with a tag in it hands the
-               browser half a tag per render frame, and the attributes show as text. *@
-            @if (window.IsGlobal)
-            {
-                <span>
-                    <b>API paused for @(tuning ? "tuning" : "benchmarking"): @Left(window) left.</b>
-                    MirbadLLM is running @(tuning ? "a tuning run" : "a benchmark") on <a href="@ObjectLinks.Model(window.ModelId)">@window.ModelId</a>;
-                    the API is paused until about <time datetime="@UiFormat.IsoUtc(window.EstimatedEnd)" data-fmt="hm">@UiFormat.ClockTimeUtc(window.EstimatedEnd)</time>.
-                    Clients get 503 with a Retry-After.
-                </span>
-            }
-            else
-            {
-                <span>
-                    <b>@window.NodeId paused for @(tuning ? "tuning" : "benchmarking"): @Left(window) left.</b>
-                    MirbadLLM is running @(tuning ? "a tuning run" : "a benchmark") on <a href="@ObjectLinks.Model(window.ModelId)">@window.ModelId</a>
-                    on <a href="@ObjectLinks.Node(window.NodeId!)" data-testid="maintenance-node">@window.NodeId</a>;
-                    its models are paused until about <time datetime="@UiFormat.IsoUtc(window.EstimatedEnd)" data-fmt="hm">@UiFormat.ClockTimeUtc(window.EstimatedEnd)</time>
-                    and their clients get 503 with a Retry-After.
-                    @if (entry.Exempt.Count > 0)
-                    {
-                        <span data-testid="maintenance-exempt">Still serving on @window.NodeId: @string.Join(", ", entry.Exempt).</span>
-                    }
-                    @(" ")Models on other nodes keep serving.
-                </span>
-            }
-            <div class="c-btns">
-                <a class="c-btn c-btn--sm" href="@ObjectLinks.Paused(window)" data-testid="maintenance-view">View progress</a>
-                @* One element in both states, so the focus the dialog gives back stays on it while the job stops. *@
-                @if (stopping)
-                {
-                    <span class="c-why-off" id="@whyId">The job is being cancelled</span>
-                }
-                <button type="button" class="c-btn c-btn--sm" data-testid="maintenance-stop" aria-haspopup="@(stopping ? null : "dialog")"
-                        aria-disabled="@(stopping ? "true" : null)" aria-describedby="@(stopping ? whyId : null)" @onclick="() => Ask(window)">
-                    <Icon Name="stop" />@(stopping ? "Stopping…" : tuning ? "Stop tuning…" : "Stop benchmark…")
-                </button>
-            </div>
-        }
-    </div>
+    @for (int i = 0; i < _entries.Count; i++)
+    {
+        var entry = _entries[i];
+        var window = entry.Window;
+        <div class="c-ui c-banner c-banner--warn" role="status" data-testid="maintenance-banner" data-node="@window.NodeId" data-kind="@MaintenanceNotice.KindOf(window)" @key="window.JobId">
+            <Icon Name="pause" />
+            <MaintenanceNotice Window="window" Exempt="entry.Exempt" Stopping="_stopping.Contains(window.JobId)" OnStop="Ask" WhyId="@($"maintenance-stopping-{i}")" />
+        </div>
+    }
+
+    <MaintenanceStopDialog Window="_ask" @bind-Open="_askOpen" OnStopped="@(id => _stopping.Add(id))" />
 }
 
-@* Stop asks first (changes.md 0.3): what is cancelled, what restarts, what is kept. A refusal stays in the dialog. *@
-<ConfirmDialog @bind-Open="_askOpen" Title="@AskTitle" ConfirmLabel="@(AskTuning ? "Stop tuning" : "Stop benchmark")"
-               CancelLabel="Keep it running" Destructive="true" Action="StopAsync" TestId="maintenance-stop-dialog">
-    <FooterNote>If the stop is refused, the reason is shown here.</FooterNote>
-    <ChildContent>
-        @if (_ask is { } asked)
-        {
-            string scope = asked.NodeId is { } node ? $"the models on {node} serve" : "the API serves";
-            @if (AskTuning)
-            {
-                <p>
-                    The candidate being measured is cancelled and @asked.ModelId restarts with its saved settings.
-                    Clients keep getting 503 until that is done; then @scope again.
-                </p>
-                <dl class="c-kv">
-                    <dt>Kept</dt>
-                    <dd>The candidates measured so far, on the model's Tune page, in a run that reads Cancelled</dd>
-                    <dt>Not applied</dt>
-                    <dd>No candidate's settings; the saved settings stay as they are</dd>
-                </dl>
-            }
-            else
-            {
-                <p>
-                    The measurement in progress is cancelled and is not saved. No model restarts: @asked.ModelId keeps
-                    running as it is. When the job has stopped, @scope again.
-                </p>
-                <dl class="c-kv">
-                    <dt>Kept</dt>
-                    <dd>Earlier runs of @asked.ModelId, on its Benchmark page</dd>
-                    <dt>In a benchmark job</dt>
-                    <dd>If this benchmark is part of one, the job reads Cancelled and puts back what the node served before it; see the Evidence Board</dd>
-                </dl>
-            }
-        }
-    </ChildContent>
-</ConfirmDialog>
-
 @code {
+    /// <summary>
+    /// The page's address relative to the base, as MainLayout gives SubNav. On the Overview ("" and "monitoring", which
+    /// redirects there) the banner draws nothing; null (a test, a host without the layout) shows it.
+    /// </summary>
+    [Parameter]
+    public string? Address { get; set; }
+
+    private bool OnOverview => Address is not null && NavMap.Find(Address).Goal == NavMap.Overview;
+
     private IMaintenanceMode? _maintenance;
     private IModelRegistry? _registry;
-    private ModelJobService? _jobs;
     private IReadOnlyList<Entry> _entries = [];
     /// <summary>Job ids whose Stop was pressed (each notice stops its own window's job, MN-126).</summary>
     private readonly HashSet<string> _stopping = new(StringComparer.Ordinal);
@@ -160,26 +43,12 @@
     private MaintenanceState? _ask;
     private bool _askOpen;
 
-    private bool AskTuning => _ask?.JobKind == MaintenanceJobKinds.Tuning;
-
-    private string AskTitle => _ask is null ? "Stop the job?" : $"Stop the {(AskTuning ? "tuning run" : "benchmark")} on {_ask.ModelId}?";
-
-    private static bool IsRestore(MaintenanceState window) => window.JobKind == MaintenanceJobKinds.Restore;
-
-    /// <summary>The window a benchmark job holds on its node until the models it paused are back: no job runs in it.</summary>
-    private static bool IsRestoration(MaintenanceState window) =>
-        window.NodeId is not null && window.JobId.StartsWith(ModelJobService.ScenarioRecoveryWindowPrefix, StringComparison.Ordinal);
-
-    private static string KindOf(MaintenanceState window) =>
-        IsRestore(window) ? "restore" : IsRestoration(window) ? "restoration" : window.JobKind;
-
     private sealed record Entry(MaintenanceState Window, IReadOnlyList<string> Exempt);
 
     protected override async Task OnInitializedAsync()
     {
         _maintenance = Services.GetService<IMaintenanceMode>();
         _registry = Services.GetService<IModelRegistry>();
-        _jobs = Services.GetService<ModelJobService>();
         if (_maintenance is not null)
         {
             _cts = new CancellationTokenSource();
@@ -209,13 +78,7 @@
             }
         }
 
-        return [.. windows.Select(w => new Entry(w, MaintenanceModeService.ExemptModelIds(w, models)))];
-    }
-
-    private static string Left(MaintenanceState window)
-    {
-        var left = window.EstimatedEnd - DateTimeOffset.UtcNow;
-        return left <= TimeSpan.Zero ? "a little" : UiFormat.About(left);
+        return [.. windows.Select(w => new Entry(w, MaintenanceNotice.ExemptOf(w, models)))];
     }
 
     private async Task PollAsync(CancellationToken ct)
@@ -247,27 +110,6 @@
 
         _ask = window;
         _askOpen = true;
-    }
-
-    /// <summary>
-    /// Stops the job holding the asked window only; jobs on other nodes keep running. Null when the job took the
-    /// cancellation, else the refusal the dialog shows.
-    /// </summary>
-    private Task<Outcome?> StopAsync()
-    {
-        if (_ask is not { } window)
-        {
-            return Task.FromResult<Outcome?>(null);
-        }
-
-        if (_jobs?.CancelJob(window.JobId) == true)
-        {
-            _stopping.Add(window.JobId);
-            return Task.FromResult<Outcome?>(null);
-        }
-
-        return Task.FromResult<Outcome?>(Outcome.Fail(
-            $"Nothing was stopped: no {(AskTuning ? "tuning run" : "benchmark")} on {window.ModelId} is running any more. The notice goes away when its pause ends."));
     }
 
     public async ValueTask DisposeAsync()

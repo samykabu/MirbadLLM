@@ -1,0 +1,18 @@
+/* The verdict row (phase 9 common changes 2 to 5 and 8): an optional "Showing …" line, then the icon beside the text;
+   each maintenance notice is a line with its buttons at the right end; the count line under it. Layout only. */
+.c-ovv { display: flex; flex-direction: column; }
+.c-ovv-scope { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 6px var(--c-pad); }
+.c-ovv-main { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 2px 10px; align-items: start; padding: 10px var(--c-pad); }
+.c-ovv-main > ::deep .icon { width: 22px; height: 22px; margin-top: 2px; }
+.c-ovv-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.c-ovv-line { display: flex; align-items: center; gap: 4px 12px; min-width: 0; }
+.c-ovv-line > ::deep span { flex: 1 1 0; min-width: 0; }
+.c-ovv-line > ::deep .c-btns { flex: none; margin-left: auto; }
+::deep .c-ovv-h { margin-right: 6px; }
+.c-ovv-counts { margin: 0; }
+.c-ovv-counts > .c-tag { margin-right: 6px; }
+@media (max-width: 760px) {
+    .c-ovv-line { flex-wrap: wrap; }
+    .c-ovv-line > ::deep span { flex-basis: 100%; }
+    .c-ovv-line > ::deep .c-btns { margin-left: 0; }
+}

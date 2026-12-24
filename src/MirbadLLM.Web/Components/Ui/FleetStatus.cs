@@ -1,6 +1,7 @@
 using System.Globalization;
 using MirbadLLM.Core;
 using MirbadLLM.Orchestration;
+using MirbadLLM.Orchestration.Benchmarking;
 using MirbadLLM.Web.Components.Pages;
 
 namespace MirbadLLM.Web.Components.Ui;
@@ -94,7 +95,18 @@ public enum AttentionKind
 /// <param name="Detail">The cause in a sentence, when the product knows one: a model's error or progress text, a node's
 /// reasons, a job's recovery note.</param>
 /// <param name="NodeId">The node concerned: a model's placement, the node itself, a job's node; null when none.</param>
-public sealed record AttentionItem(AttentionKind Kind, string Id, string Name, string Reason, string Href, string? Detail = null, string? NodeId = null);
+public sealed record AttentionItem(AttentionKind Kind, string Id, string Name, string Reason, string Href, string? Detail = null, string? NodeId = null)
+{
+    /// <summary>
+    /// The sentence Needs you prints, when the builder knows it better than the first sentence of <see cref="Detail"/>:
+    /// a node's is the first sentence of each of its reasons. Null: <see cref="AttentionWords.Cause"/> takes it from
+    /// <see cref="Detail"/>.
+    /// </summary>
+    public string? Cause { get; init; }
+
+    /// <summary>Since when the object is in this state (a failed model's state time); null when the product has none.</summary>
+    public DateTimeOffset? Since { get; init; }
+}
 
 /// <summary>
 /// The one reading of the fleet's state counts and of what needs the operator, shared by the status bar, the rail and
@@ -103,7 +115,7 @@ public sealed record AttentionItem(AttentionKind Kind, string Id, string Name, s
 /// <para>The attention list (owner's rule, 11 Dec 2026): a Failed model; a Ready model that is stalled or slow
 /// (<see cref="ModelProgress.Assess"/>); a node that is not Online or is draining (revoked nodes are left out); a node
 /// waiting for approval; a job that needs recovery; a model whose image changed (phase 8). A model that is only Starting
-/// or Stopping is not on it.</para>
+/// or Stopping is not on it. The list is in harm order (<see cref="AttentionWords.Harm"/>, phase 9).</para>
 /// </summary>
 public sealed record FleetStatus
 {
@@ -119,7 +131,11 @@ public sealed record FleetStatus
     /// </summary>
     public bool ModelStatesKnown { get; init; }
 
-    /// <summary>What needs the operator: models first, then models whose image changed, then nodes, then jobs.</summary>
+    /// <summary>
+    /// What needs the operator, most harmful first (<see cref="AttentionWords.Harm"/>): jobs that need recovery, failed
+    /// models, stalled or slow models, nodes that cannot serve, models whose image changed, nodes waiting for approval;
+    /// within a rank in the order the models and nodes are listed.
+    /// </summary>
     public IReadOnlyList<AttentionItem> Attention { get; init; } = [];
 
     /// <summary>The attention count.</summary>
@@ -183,7 +199,6 @@ public sealed record FleetStatus
         ArgumentNullException.ThrowIfNull(nodes);
         ArgumentNullException.ThrowIfNull(jobs);
         var attention = new List<AttentionItem>();
-        var images = new List<AttentionItem>();
         foreach (var definition in snapshot.Models ?? [])
         {
             if (snapshot.Statuses?.GetValueOrDefault(definition.Id) is not { } status)
@@ -198,35 +213,43 @@ public sealed record FleetStatus
             {
                 attention.Add(new AttentionItem(AttentionKind.Model, definition.Id, definition.ServedName,
                     progress is null ? "Failed" : progress.Stalled ? "Stalled" : "Slow",
-                    ObjectLinks.Model(definition.Id), progress?.Text ?? status.Error, definition.Placement?.NodeId));
+                    ObjectLinks.Model(definition.Id), progress?.Text ?? status.Error, definition.Placement?.NodeId)
+                {
+                    Since = progress is null ? status.Since : null,
+                });
             }
 
             if (status.ImageChanged is { } changed)
             {
-                images.Add(new AttentionItem(AttentionKind.Image, definition.Id, definition.ServedName, changed.Message,
-                    ObjectLinks.Model(definition.Id), ImageChangeWords.Detail(changed), definition.Placement?.NodeId));
+                attention.Add(new AttentionItem(AttentionKind.Image, definition.Id, definition.ServedName, changed.Message,
+                    ObjectLinks.Model(definition.Id), ImageChangeWords.Detail(changed), definition.Placement?.NodeId)
+                {
+                    Cause = ImageChangeWords.Refusal,
+                });
             }
         }
-
-        attention.AddRange(images);
 
         var rows = nodes.Where(n => n.State != NodeState.Revoked).ToList();
         foreach (var node in rows.Where(n => n.State != NodeState.Online || n.Draining))
         {
             attention.Add(new AttentionItem(AttentionKind.Node, node.Id, node.Name, NodeReason(node), ObjectLinks.Node(node.Id),
-                node.Reasons.Count > 0 ? ReasonsText(node.Reasons) : null, node.Id));
+                node.Reasons.Count > 0 ? ReasonsText(node.Reasons) : null, node.Id)
+            {
+                Cause = node.Reasons.Count > 0 ? string.Join(" ", node.Reasons.Select(r => AttentionWords.FirstSentence(ReasonsText([r])))) : null,
+            });
         }
 
         foreach (var job in jobs)
         {
-            attention.Add(new AttentionItem(AttentionKind.Job, job.Key, job.Name, "Needs recovery", ObjectLinks.Job(job.Key), job.Note, job.NodeId));
+            attention.Add(new AttentionItem(AttentionKind.Job, job.Key, job.Name, "Needs recovery", ObjectLinks.Job(job.Key),
+                BenchmarkJobResults.PlainReason(job.Note), job.NodeId));
         }
 
         return new FleetStatus
         {
             Models = CountModels(snapshot),
             ModelStatesKnown = StatesKnown(snapshot),
-            Attention = attention,
+            Attention = [.. attention.OrderBy(AttentionWords.Harm)], // stable: within a rank, the order they were listed in
             Nodes = [.. rows.Where(n => n.State != NodeState.PendingApproval)],
             PendingNodes = [.. rows.Where(n => n.State == NodeState.PendingApproval)],
             NodesKnown = true,

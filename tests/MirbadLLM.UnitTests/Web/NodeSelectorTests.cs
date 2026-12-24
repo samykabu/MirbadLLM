@@ -120,9 +120,8 @@ public sealed class NodeSelectorTests
 
         var cut = ctx.Render<Dashboard>();
 
-        Assert.Equal("true", cut.Find("[data-testid=node-option-pc]").GetAttribute("aria-pressed"));
-        Assert.Equal("false", cut.Find("[data-testid=node-option-dgx]").GetAttribute("aria-pressed"));
-        Assert.Equal("false", cut.Find("[data-testid=node-option-all]").GetAttribute("aria-pressed"));
+        // The page has no Scope of its own (phase 9, V3): it reads ?node= and says which node it shows.
+        Assert.Equal("Office PC", OverviewScope.Showing(cut));
         Assert.Contains("pc", history.NodeReads);
         Assert.Contains("12", cut.Find("[data-testid=host-memory]").TextContent, StringComparison.Ordinal); // 32 − 20 on the PC
         // The history is in the node's own card: its head names the node and the window, once.
@@ -133,7 +132,8 @@ public sealed class NodeSelectorTests
         Assert.NotNull(cut.Find("[data-testid=model-row-on-pc]"));
         Assert.Empty(cut.FindAll("[data-testid=model-row-on-dgx]"));
         Assert.Empty(cut.FindAll("[data-testid=model-row-legacy]"));
-        Assert.Equal("Figures for Office PC, last 15 min", cut.Find("[data-testid=kpi-strip] section").GetAttribute("aria-label"));
+        Assert.Equal("Figures now, Office PC", cut.Find("[data-testid=figures-now]").GetAttribute("aria-label"));
+        Assert.Equal("Figures, last 15 min, Office PC", cut.Find("[data-testid=figures-window]").GetAttribute("aria-label"));
         Assert.Equal("20", cut.Find("[data-testid=kpi-gen-value]").TextContent.Trim());
         // The scoped node's card carries its name, and opens the node.
         Assert.Equal("Office PC and its history", cut.Find("[data-testid=node-groups]").GetAttribute("aria-label"));
@@ -150,29 +150,31 @@ public sealed class NodeSelectorTests
 
         var cut = ctx.Render<Dashboard>();
 
-        // Default: All nodes. Picking the bootstrap node shows its own and the unplaced models.
-        Assert.Equal("true", cut.Find("[data-testid=node-option-all]").GetAttribute("aria-pressed"));
-        cut.Find("[data-testid=node-option-dgx]").Click();
+        // Default: All nodes. Scoping to the bootstrap node (the second bar's Scope) shows its own and the unplaced models.
+        Assert.Null(OverviewScope.Showing(cut));
+        OverviewScope.To(cut, "dgx");
         cut.WaitForAssertion(() => Assert.Contains("38", cut.Find("[data-testid=host-memory]").TextContent, StringComparison.Ordinal)); // 128 − 90
         Assert.Contains("node=dgx", new Uri(nav.Uri).Query, StringComparison.Ordinal);
         Assert.NotNull(cut.Find("[data-testid=model-row-on-dgx]"));
         Assert.NotNull(cut.Find("[data-testid=model-row-legacy]"));
         Assert.Empty(cut.FindAll("[data-testid=model-row-on-pc]"));
 
-        cut.Find("[data-testid=node-option-pc]").Click();
+        OverviewScope.To(cut, "pc");
 
         Assert.Contains("node=pc", new Uri(nav.Uri).Query, StringComparison.Ordinal);
         cut.WaitForAssertion(() => Assert.Contains("12", cut.Find("[data-testid=host-memory]").TextContent, StringComparison.Ordinal));
         Assert.NotNull(cut.Find("[data-testid=model-row-on-pc]"));
         Assert.Empty(cut.FindAll("[data-testid=model-row-on-dgx]"));
 
-        // Pressing the scoped node again, or "All nodes" in its card, goes back to every node.
-        cut.Find("[data-testid=node-option-pc]").Click();
+        // "All nodes" in the verdict, or in the Models card, goes back to every node.
+        Assert.NotNull(cut.Find("[data-testid=overview-verdict-all-nodes]"));
+        OverviewScope.To(cut, Dashboard.AllScope);
         cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[data-testid=host-memory]")));
         Assert.DoesNotContain("node=", new Uri(nav.Uri).Query, StringComparison.Ordinal);
-        cut.Find("[data-testid=node-option-pc]").Click();
+        OverviewScope.To(cut, "pc");
+        cut.WaitForAssertion(() => Assert.Equal("Office PC", OverviewScope.Showing(cut)));
         cut.Find("[data-testid=model-table-clear]").Click();
-        cut.WaitForAssertion(() => Assert.Equal("true", cut.Find("[data-testid=node-option-all]").GetAttribute("aria-pressed")));
+        cut.WaitForAssertion(() => Assert.Null(OverviewScope.Showing(cut)));
     }
 
     [Fact]
@@ -185,17 +187,15 @@ public sealed class NodeSelectorTests
 
         var cut = ctx.Render<Dashboard>();
 
-        Assert.Equal("true", cut.Find("[data-testid=node-option-all]").GetAttribute("aria-pressed"));
+        Assert.Null(OverviewScope.Showing(cut));
         Assert.Empty(cut.FindAll("[data-testid=host-history]"));
         Assert.Contains("dgx", history.NodeReads);
         Assert.Contains("pc", history.NodeReads);
         // Each node's own memory in the window, measured: 128 − 90 on the DGX, 32 − 20 on the PC.
         Assert.Equal("38.0", cut.Find("[data-testid=node-peak-dgx]").TextContent.Trim());
         Assert.Equal("12.0", cut.Find("[data-testid=node-peak-pc]").TextContent.Trim());
-        // The Scope control names each node with its state as a word (no status cache here: the registry alone).
-        Assert.Equal("All nodes · 2", cut.Find("[data-testid=node-option-all]").TextContent);
-        Assert.Equal("DGX Spark · Offline", cut.Find("[data-testid=node-option-dgx]").TextContent);
-        Assert.Equal("offline", cut.Find("[data-testid=node-option-dgx]").GetAttribute("data-state"));
+        // The node's row names its state as a word (no status cache here: the registry alone). The second bar's Scope
+        // says the same words (DashboardGroupingTests.SubNavScope).
         Assert.Contains("Offline", cut.Find("[data-testid=node-group-state-dgx]").TextContent, StringComparison.Ordinal);
         // Models from both nodes, each saying where it runs; the Generation tile sums all of them.
         Assert.Contains("Office PC · vLLM", cut.Find("[data-testid=model-row-on-pc]").TextContent, StringComparison.Ordinal);
@@ -203,10 +203,10 @@ public sealed class NodeSelectorTests
         Assert.Equal("41", cut.Find("[data-testid=kpi-gen-value]").TextContent.Trim()); // 10 + 11 + 20
 
         // A node narrows the scope and keeps it in the URL; All nodes clears it again.
-        cut.Find("[data-testid=node-option-pc]").Click();
+        OverviewScope.To(cut, "pc");
         cut.WaitForAssertion(() => Assert.Contains("12", cut.Find("[data-testid=host-memory]").TextContent, StringComparison.Ordinal));
         Assert.Contains("node=pc", new Uri(nav.Uri).Query, StringComparison.Ordinal);
-        cut.Find("[data-testid=node-option-all]").Click();
+        OverviewScope.To(cut, Dashboard.AllScope);
         cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[data-testid=host-memory]")));
         Assert.DoesNotContain("node=", new Uri(nav.Uri).Query, StringComparison.Ordinal);
     }
@@ -233,11 +233,12 @@ public sealed class NodeSelectorTests
         Assert.NotNull(empty.QuerySelector("a[href=models]"));
 
         // Every node: a row each, and what a node does not report is a dash with the words for it.
-        cut.Find("[data-testid=node-option-all]").Click();
+        OverviewScope.To(cut, Dashboard.AllScope);
         cut.WaitForAssertion(() => Assert.Contains("not reported", cut.Find("[data-testid=node-facts-dgx]").TextContent, StringComparison.Ordinal));
         Assert.StartsWith("—", cut.Find("[data-testid=node-facts-dgx]").TextContent.Trim(), StringComparison.Ordinal);
-        Assert.Equal("—no samples", cut.Find("[data-testid=node-peak-pc]").TextContent.Trim());
-        Assert.Contains("no model placed", cut.Find("[data-testid=node-group-summary-pc]").TextContent, StringComparison.Ordinal);
+        // A node that is not serving and sent no figure at all is one line, without dashes (phase 9, common change 24).
+        Assert.Equal("true", cut.Find("[data-testid=node-group-pc]").GetAttribute("data-short"));
+        Assert.DoesNotContain("—", cut.Find("[data-testid=node-group-pc]").TextContent, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -254,9 +255,10 @@ public sealed class NodeSelectorTests
         Assert.Contains("Start one below", cut.Find("[data-testid=monitoring-no-models]").TextContent, StringComparison.Ordinal);
         Assert.Equal("Not running · 1", cut.Find("[data-testid=model-table-off]").TextContent);
         Assert.NotNull(cut.Find("[data-testid=model-off-on-pc]"));
-        // The figures follow the scope: one model on this node, none Ready, so no traffic figures.
-        Assert.Equal("0", cut.Find("[data-testid=kpi-ready-value]").TextContent);
-        Assert.Equal("of 1", cut.Find("[data-testid=kpi-ready-unit]").TextContent);
+        // The figures follow the scope: one model on this node, none Ready, so no traffic figures. (Ready has no tile
+        // since phase 9, V3: the verdict counts it for the fleet, and the node's own card says "0 Ready of 1".)
+        Assert.Empty(cut.FindAll("[data-testid=kpi-ready]"));
+        Assert.Contains("0 Ready of 1", cut.Find("[data-testid=node-groups]").TextContent, StringComparison.Ordinal);
         Assert.Contains("No model is Ready on Office PC", cut.Find("[data-testid=kpi-traffic-detail]").TextContent, StringComparison.Ordinal);
         Assert.Empty(cut.FindAll("[data-testid=kpi-gen]"));
     }
@@ -289,13 +291,13 @@ public sealed class NodeSelectorTests
         Assert.Equal("17.0", cut.Find("[data-testid=node-peak-pc]").TextContent.Trim());
 
         // The unified DGX keeps the single-pool charts.
-        cut.Find("[data-testid=node-option-dgx]").Click();
+        OverviewScope.To(cut, "dgx");
         cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=line-chart-memory-by-model]")));
         Assert.Empty(cut.FindAll("[data-testid=line-chart-gpu-0-memory]"));
     }
 
     [Fact]
-    public void Overview_TenOrMoreNodes_AreAllInTheOneScopeControl()
+    public void Overview_TenOrMoreNodes_AnyOfThemCanBeTheScope()
     {
         var history = TwoNodeHistory();
         NodeRecord[] twelve = [Node("dgx"), Node("pc"), .. Enumerable.Range(3, 10).Select(i => Node($"n{i:00}"))];
@@ -304,18 +306,14 @@ public sealed class NodeSelectorTests
 
         var cut = ctx.Render<Dashboard>();
 
-        // No select however many nodes: every node is a button of the one control, All nodes first; it wraps to more lines.
-        Assert.Empty(cut.FindAll("[data-testid=scope-row] select"));
-        var track = cut.Find("[data-testid=scope-track]");
-        Assert.Equal("group", track.GetAttribute("role"));
-        Assert.Equal("Scope the page to a node", track.GetAttribute("aria-label"));
-        Assert.Equal(13, track.QuerySelectorAll("button[aria-pressed]").Length);
-        Assert.Equal("node-option-all", track.QuerySelector("button")!.GetAttribute("data-testid"));
-        // The deep-linked node is pressed, and the page reads that node.
-        Assert.Equal("true", cut.Find("[data-testid=node-option-n12]").GetAttribute("aria-pressed"));
+        // The Scope control is the second bar's (phase 9, V3: it turns into a select past a few nodes, see
+        // DashboardGroupingTests.SubNavScope); the page has none of its own. The deep-linked node is the one the page
+        // shows and reads.
+        Assert.Empty(cut.FindAll("[data-testid=scope-track]"));
+        Assert.Equal("n12", OverviewScope.Showing(cut));
         Assert.Contains("n12", history.NodeReads);
 
-        cut.Find("[data-testid=node-option-pc]").Click();
+        OverviewScope.To(cut, "pc");
         cut.WaitForAssertion(() => Assert.Contains("12", cut.Find("[data-testid=host-memory]").TextContent, StringComparison.Ordinal));
     }
 

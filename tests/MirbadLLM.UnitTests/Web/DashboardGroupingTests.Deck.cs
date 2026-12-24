@@ -39,29 +39,31 @@ public sealed partial class DashboardGroupingTests
             var cut = ctx.Render<Dashboard>();
 
             Assert.Equal("60", cut.Find("[data-testid=kpi-gen-value]").TextContent);
-            Assert.Equal("Figures for the fleet, last 15 min", cut.Find("[data-testid=kpi-strip] section").GetAttribute("aria-label"));
+            Assert.Equal("Figures now, the fleet", cut.Find("[data-testid=figures-now]").GetAttribute("aria-label"));
+            Assert.Equal("Figures, last 15 min, the fleet", cut.Find("[data-testid=figures-window]").GetAttribute("aria-label"));
             // One heat row per node, per GPU on the discrete PC.
             var heat = cut.FindAll("[data-testid=signal-table] tbody th").Select(th => th.TextContent).ToList();
             Assert.Contains("DGX Spark, GPU %", heat);
             Assert.Contains("Office PC · GPU 1, GPU %", heat);
             Assert.Equal(3, cut.FindAll("tr[data-testid^=model-row-]").Count);
             Assert.Empty(cut.FindAll("[data-testid=host-history]")); // every node: no single node's history
-            Assert.Equal("3", cut.Find("[data-testid=kpi-ready-value]").TextContent);
-            Assert.Equal("of 5", cut.Find("[data-testid=kpi-ready-unit]").TextContent);
+            // Ready is counted once, in the verdict (phase 9, V3), and the verdict is always the fleet's.
+            Assert.StartsWith("3 Ready", cut.Find("[data-testid=overview-verdict-counts]").TextContent.Trim(), StringComparison.Ordinal);
             Assert.Equal("3 / 3", cut.Find("[data-testid=slo-availability-value]").TextContent);
 
-            cut.Find("[data-testid=node-option-pc]").Click();
+            OverviewScope.To(cut, "pc");
+            cut.WaitForAssertion(() => Assert.Equal("Office PC", OverviewScope.Showing(cut)));
 
             Assert.Equal("50", cut.Find("[data-testid=kpi-gen-value]").TextContent);
-            Assert.Equal("Figures for Office PC, last 15 min", cut.Find("[data-testid=kpi-strip] section").GetAttribute("aria-label"));
+            Assert.Equal("Figures now, Office PC", cut.Find("[data-testid=figures-now]").GetAttribute("aria-label"));
             Assert.Equal("90", cut.Find("[data-testid=kpi-gpu-value]").TextContent);
-            Assert.Equal("of 32.0 · 11.0 used", cut.Find("[data-testid=kpi-memory-detail]").TextContent);
-            // Every count follows the scope (review FL-20): Ready, the leaderboard's note, the service level, Needs you.
-            Assert.Equal("2", cut.Find("[data-testid=kpi-ready-value]").TextContent);
-            Assert.Equal("of 2", cut.Find("[data-testid=kpi-ready-unit]").TextContent);
-            Assert.Equal("Office PC · last 15 min", cut.Find("[data-testid=model-table] .c-note").TextContent);
+            Assert.StartsWith("on Office PC GPU 1, after reserve · 21 GiB free of 32", cut.Find("[data-testid=kpi-memory-detail]").TextContent, StringComparison.Ordinal);
+            // Every count follows the scope (review FL-20) but the verdict's: the Models card's note, the service level,
+            // Needs you; the verdict keeps the fleet's count and says "whole fleet".
+            Assert.StartsWith("whole fleet 3 Ready", Words(cut.Find("[data-testid=overview-verdict-counts]").TextContent), StringComparison.Ordinal);
+            Assert.Equal("2 · Office PC", cut.Find("[data-testid=model-table] .c-note").TextContent);
             Assert.Equal("2 / 2", cut.Find("[data-testid=slo-availability-value]").TextContent);
-            Assert.Equal("Office PC only", cut.Find("[data-testid=needs-you] .c-note").TextContent);
+            Assert.Equal("0 on Office PC · 1 across the fleet", cut.Find("[data-testid=needs-you] .c-note").TextContent.Trim());
             string legend = cut.Find("[data-testid=signal-legend]").TextContent;
             Assert.Contains("coder", legend, StringComparison.Ordinal);
             Assert.DoesNotContain("qwen", legend, StringComparison.Ordinal);
@@ -147,11 +149,10 @@ public sealed partial class DashboardGroupingTests
         Assert.Equal("watch", cut.Find("[data-testid=slo-availability-word]").TextContent);
         Assert.Equal("width:50%", cut.Find("[data-testid=slo-availability-bar] i").GetAttribute("style"));
         Assert.Equal("Availability: 1 / 2, watch", cut.Find("[data-testid=slo-availability-bar]").GetAttribute("aria-label"));
-        // The streak chips are figures that already exist: Ready is the first tile, crash-free is in Fleet totals.
+        // The streak chips are figures that already exist: Ready is in the verdict, crash-free is in Fleet totals.
         Assert.DoesNotContain("Ready · 1/2", cut.Find("[data-testid=service-level]").TextContent, StringComparison.Ordinal);
         Assert.DoesNotContain("Crash-free", cut.Find("[data-testid=service-level]").TextContent, StringComparison.Ordinal);
-        Assert.Equal("1", cut.Find("[data-testid=kpi-ready-value]").TextContent);
-        Assert.Equal("1 failed", cut.Find("[data-testid=kpi-ready-detail]").TextContent);
+        Assert.Equal("1 Ready · 1 failed", string.Join(" · ", Words(cut.Find("[data-testid=overview-verdict-counts]").TextContent).Split(" · ").Take(2)));
         // No health ring, level, XP or quests anywhere on the page.
         Assert.Empty(cut.FindAll("[data-testid=health-ring], [data-testid=fleet-level], [data-testid=attention], [data-testid=next-level]"));
         Assert.Empty(cut.FindAll("[data-testid^=model-level-], [data-testid^=quest-]"));

@@ -166,6 +166,22 @@ public sealed record ActivityFeed(FleetStatus Status, IReadOnlyList<ActivityEntr
     /// <summary>Nothing read yet.</summary>
     public static readonly ActivityFeed Empty = new(FleetStatus.Empty, [], []);
 
+    /// <summary>
+    /// Needs you's "In progress" line (phase 9, common change 14): <see cref="Running"/> without the lines of a job that is
+    /// already on the attention list (a suite, or the pause of a job that waits for its serving restoration), so a job is
+    /// told once. Starting models keep their clock (<see cref="ActivityEntry.Since"/>).
+    /// </summary>
+    public IReadOnlyList<ActivityEntry> InProgress
+    {
+        get
+        {
+            var told = Status.AttentionOf(AttentionKind.Job)
+                .SelectMany(a => new[] { $"suite-{a.Id}", $"pause-{ModelJobService.ScenarioRecoveryWindowPrefix}{a.Id}" })
+                .ToHashSet(StringComparer.Ordinal);
+            return [.. Running.Where(e => !told.Contains(e.Key))];
+        }
+    }
+
     /// <summary>The count on the Activity button.</summary>
     public int NeedsYou => Status.AttentionCount;
 
@@ -199,14 +215,26 @@ public sealed record ActivityFeed(FleetStatus Status, IReadOnlyList<ActivityEntr
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(snapshot);
-        var status = await FleetStatus.ReadAsync(services, snapshot, ct);
+        return await ReadAsync(services, snapshot, await FleetStatus.ReadAsync(services, snapshot, ct), ct);
+    }
+
+    /// <summary>
+    /// The feed over a status the caller already built (the Overview builds its own from its node rows). Never throws over
+    /// a failed read of the sources (that part is then empty). <paramref name="ct"/> stops the caller's wait, not the shared
+    /// read of the saved jobs, which other tabs use too.
+    /// </summary>
+    public static async Task<ActivityFeed> ReadAsync(IServiceProvider services, LiveSnapshot snapshot, FleetStatus status, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(snapshot);
+        ArgumentNullException.ThrowIfNull(status);
         var time = services.GetService<TimeProvider>() ?? TimeProvider.System;
         var local = time.GetLocalNow();
         var today = new DateTimeOffset(local.Date, local.Offset);
         ActivitySources sources;
         try
         {
-            sources = services.GetService<ActivitySources>() ?? await ReadSourcesAsync(services, status, today);
+            sources = services.GetService<ActivitySources>() ?? await ReadSourcesAsync(services, status, today, ct);
         }
         catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
         {
@@ -216,7 +244,7 @@ public sealed record ActivityFeed(FleetStatus Status, IReadOnlyList<ActivityEntr
         return Build(status, snapshot, sources, time.GetUtcNow(), today);
     }
 
-    private static async Task<ActivitySources> ReadSourcesAsync(IServiceProvider services, FleetStatus status, DateTimeOffset today)
+    private static async Task<ActivitySources> ReadSourcesAsync(IServiceProvider services, FleetStatus status, DateTimeOffset today, CancellationToken ct)
     {
         var jobs = services.GetService<ModelJobService>();
         var outcomes = new List<JobOutcome>();
@@ -234,7 +262,7 @@ public sealed record ActivityFeed(FleetStatus Status, IReadOnlyList<ActivityEntr
         return new ActivitySources
         {
             Jobs = jobs?.Running ?? [],
-            Suites = services.GetService<BenchmarkStore>() is { } store ? await ActivitySuites.For(store).GetAsync(today) : [],
+            Suites = services.GetService<BenchmarkStore>() is { } store ? await ActivitySuites.For(store).GetAsync(today).WaitAsync(ct) : [],
             IsSuiteRunning = jobs is null ? _ => false : jobs.IsScenarioPlanRunning,
             Outcomes = outcomes,
             LastBackup = services.GetService<BackupScheduler>()?.LastRun,

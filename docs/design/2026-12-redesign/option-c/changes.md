@@ -118,6 +118,10 @@ relative to `src/MirbadLLM.Web/Components/` unless they start with `src/` or `Pr
 23. **Models that are not running are always listed, each with its action** (FL-04). Today they are behind a fold
     with no link and no action (Widgets/ModelTable.razor:98-127). Failed has Fix, Starting has Logs, Stopped has
     Start, which shows the fit check first.
+    Revised by the owner on 24 Dec 2026 (phase 9, Overview V3): failed, starting, paused and start-blocked rows
+    are always shown; the ordinary stopped models sit in a closed, counted section ("10 stopped · 9 start on
+    request · Show") at the end of the Models card, opened with one action, each row keeping its link, Start and
+    the fit check. The owner said yes to this form of FL-04.
 24. **The readout is a side panel opened by a button** (FL-05, B 9). The "Select a model" panel goes
     (Pages/Dashboard.razor:1339-1351). The note that says why a Ready model has no metrics stays until the panel
     is closed; today the next refresh closes it (:856-859).

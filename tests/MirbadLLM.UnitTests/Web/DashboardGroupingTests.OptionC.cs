@@ -77,10 +77,11 @@ public sealed partial class DashboardGroupingTests
 
             var cut = ctx.Render<Dashboard>();
 
-            // The tile is the window's share and says so.
+            // The tile is the window's share: it sits in the "Last 15 min" group, and says its target.
             Assert.Equal("Failed requests", cut.Find("[data-testid=kpi-errors] .c-k").TextContent);
+            Assert.NotNull(cut.Find("[data-testid=figures-window] [data-testid=kpi-errors]"));
             Assert.Equal("10", cut.Find("[data-testid=kpi-errors-value]").TextContent);
-            Assert.Equal("4 of 40 in 15 min", cut.Find("[data-testid=kpi-errors-detail]").TextContent);
+            Assert.Equal("4 of 40 · target under 2 %", cut.Find("[data-testid=kpi-errors-detail]").TextContent);
             // The router's share since the master started moved to Fleet totals, which never follow the scope.
             Assert.Equal("5", cut.Find("[data-testid=fleet-failed-value]").TextContent);
             Assert.Equal("of 200", cut.Find("[data-testid=fleet-failed-detail]").TextContent);
@@ -90,7 +91,8 @@ public sealed partial class DashboardGroupingTests
             Assert.Contains("5.0 % failed", cut.Find("[data-testid=model-req-qwen]").TextContent, StringComparison.Ordinal);
 
             // Scoped to the node without that model: the tiles follow, Fleet totals do not.
-            cut.Find("[data-testid=node-option-pc]").Click();
+            OverviewScope.To(cut, "pc");
+            cut.WaitForAssertion(() => Assert.Equal("Office PC", OverviewScope.Showing(cut)));
             Assert.Equal("5", cut.Find("[data-testid=fleet-failed-value]").TextContent);
             Assert.Equal("of 200", cut.Find("[data-testid=fleet-failed-detail]").TextContent);
             Assert.Empty(cut.FindAll("[data-testid=model-row-qwen]"));
@@ -108,22 +110,19 @@ public sealed partial class DashboardGroupingTests
             var nav = ctx.Services.GetRequiredService<NavigationManager>();
             var cut = ctx.Render<Dashboard>();
 
-            cut.Find("[data-testid=node-option-new]").Click();
+            OverviewScope.To(cut, "new");
 
             Assert.Contains("node=new", nav.Uri, StringComparison.Ordinal);
-            Assert.Equal("true", cut.Find("[data-testid=node-option-new]").GetAttribute("aria-pressed"));
-            Assert.Equal("0", cut.Find("[data-testid=kpi-ready-value]").TextContent);
-            Assert.Equal("of 0", cut.Find("[data-testid=kpi-ready-unit]").TextContent);
-            Assert.Equal("no model placed", cut.Find("[data-testid=kpi-ready-detail]").TextContent);
+            cut.WaitForAssertion(() => Assert.Equal("New box", OverviewScope.Showing(cut)));
             Assert.Contains("No model is Ready on New box", cut.Find("[data-testid=kpi-traffic-detail]").TextContent, StringComparison.Ordinal);
             // The leaderboard has nothing to list and says why, with the way out.
             var board = cut.Find("[data-testid=leaderboard-pending]");
             Assert.Contains("No model is placed on New box", board.TextContent, StringComparison.Ordinal);
             Assert.Contains("A pending node cannot take a model", board.TextContent, StringComparison.Ordinal);
             Assert.Equal("nodes/new", board.QuerySelector("a")!.GetAttribute("href"));
-            // Needs you is the same list, narrowed to the node.
-            Assert.Equal("1", cut.Find("[data-testid=needs-you-count]").TextContent);
-            Assert.Equal("New box only", cut.Find("[data-testid=needs-you] .c-note").TextContent);
+            // Needs you is the fleet's list; the head counts the node's items (phase 9, common change 8).
+            Assert.Empty(cut.FindAll("[data-testid=needs-you-count]")); // the note says the count; no badge beside it
+            Assert.Equal("1 on New box · 1 across the fleet", cut.Find("[data-testid=needs-you] .c-note").TextContent.Trim());
             Assert.Contains("New box waits for approval", Words(cut.Find("[data-testid=needs-you-node-new]").TextContent), StringComparison.Ordinal);
             // Nothing should run there, so no service level is measured.
             Assert.Equal("nothing should run here", cut.Find("[data-testid=service-level] .c-note").TextContent);
@@ -137,10 +136,11 @@ public sealed partial class DashboardGroupingTests
             Assert.Equal("nodes/new", collecting.QuerySelector("a")!.GetAttribute("href"));
             Assert.Contains("Nothing to plot", cut.Find("[data-testid=signal-empty]").TextContent, StringComparison.Ordinal);
 
-            // Pressing the scoped node again goes back to every node.
-            cut.Find("[data-testid=node-option-new]").Click();
+            // All nodes (in the verdict, or the second bar) goes back to every node.
+            Assert.NotNull(cut.Find("[data-testid=overview-verdict-all-nodes]"));
+            OverviewScope.To(cut, Dashboard.AllScope);
             Assert.DoesNotContain("node=", nav.Uri, StringComparison.Ordinal);
-            Assert.Equal("true", cut.Find("[data-testid=node-option-all]").GetAttribute("aria-pressed"));
+            cut.WaitForAssertion(() => Assert.Null(OverviewScope.Showing(cut)));
         }
     }
 
@@ -163,7 +163,13 @@ public sealed partial class DashboardGroupingTests
 
         // The failed model, the degraded node, the node waiting for approval and the job; a model that is only Starting is not one.
         cut.WaitForAssertion(() => Assert.Equal("4", cut.Find("[data-testid=needs-you-count]").TextContent));
-        Assert.Equal("whole fleet", cut.Find("[data-testid=needs-you] .c-note").TextContent);
+        Assert.Equal("whole fleet · most harmful first", cut.Find("[data-testid=needs-you] .c-note").TextContent.Trim());
+        // In harm order (phase 9): the job, the failed model, the degraded node, the node waiting for approval.
+        Assert.Equal([$"needs-you-job-{job:N}", "needs-you-model-vision", "needs-you-node-lab", "needs-you-node-new", "needs-you-progress-model-planner"],
+            cut.FindAll("[data-testid=needs-you-list] > li").Select(li => li.GetAttribute("data-testid")));
+        // The last line is In progress: the model that is starting, with Logs (common change 14).
+        Assert.Equal("In progress · 1", cut.Find("[data-testid=needs-you-progress]").TextContent);
+        Assert.Equal("models/planner/logs", cut.Find("[data-testid=needs-you-progress-model-planner] .c-btns a").GetAttribute("href"));
         Assert.Empty(cut.FindAll("[data-testid=needs-you-model-planner]"));
         Assert.Empty(cut.FindAll("[data-testid=needs-you-none]"));
 
@@ -197,14 +203,17 @@ public sealed partial class DashboardGroupingTests
         Assert.True(activity.HasAttribute("data-activity-open"));
         Assert.Equal("dialog", activity.GetAttribute("aria-haspopup"));
 
-        // Scoped, the list is the node's own: its model and itself on Lab, the job on the DGX.
-        cut.Find("[data-testid=node-option-lab]").Click();
-        Assert.Equal("2", cut.Find("[data-testid=needs-you-count]").TextContent);
-        Assert.Equal("Lab only", cut.Find("[data-testid=needs-you] .c-note").TextContent);
-        Assert.Equal("Needs you on Lab", cut.Find("[data-testid=needs-you]").GetAttribute("aria-label"));
-        Assert.Equal(["needs-you-model-vision", "needs-you-node-lab"], cut.FindAll("[data-testid=needs-you-list] li").Select(li => li.GetAttribute("data-testid")));
-        cut.Find("[data-testid=node-option-dgx]").Click();
-        Assert.Equal([$"needs-you-job-{job:N}"], cut.FindAll("[data-testid=needs-you-list] li").Select(li => li.GetAttribute("data-testid")));
+        // Scoped (phase 9, common change 8): the list stays the fleet's, the head counts the node's items and they are
+        // marked: its model and itself on Lab, the job on the DGX.
+        OverviewScope.To(cut, "lab");
+        cut.WaitForAssertion(() => Assert.Equal("Lab", OverviewScope.Showing(cut)));
+        Assert.Empty(cut.FindAll("[data-testid=needs-you-count]")); // the note says the count
+        Assert.Equal("2 on Lab · 4 across the fleet", cut.Find("[data-testid=needs-you] .c-note").TextContent.Trim());
+        Assert.Equal(4, cut.FindAll("[data-testid=needs-you-list] > li:not(.c-nyc-prog)").Count);
+        Assert.Equal(["needs-you-model-vision", "needs-you-node-lab"], cut.FindAll("[data-testid=needs-you-list] li[data-here=true]").Select(li => li.GetAttribute("data-testid")));
+        OverviewScope.To(cut, "dgx");
+        cut.WaitForAssertion(() => Assert.Equal("DGX Spark", OverviewScope.Showing(cut)));
+        Assert.Equal([$"needs-you-job-{job:N}"], cut.FindAll("[data-testid=needs-you-list] li[data-here=true]").Select(li => li.GetAttribute("data-testid")));
     }
 
     [Fact]
@@ -216,11 +225,13 @@ public sealed partial class DashboardGroupingTests
 
         var cut = ctx.Render<Dashboard>();
 
-        Assert.Equal("0", cut.Find("[data-testid=needs-you-count]").TextContent);
+        Assert.Empty(cut.FindAll("[data-testid=needs-you-count]")); // "Nothing needs you" says it; a "0" badge would clip the line
+        // One line (phase 9): the words and what would show there, as the words' title.
         var none = cut.Find("[data-testid=needs-you-none]");
-        Assert.Contains("c-ok", none.ClassList);
-        Assert.StartsWith("Nothing needs you", Words(none.TextContent), StringComparison.Ordinal);
-        Assert.Contains("Failed or stalled models, jobs to recover and nodes that are not Online show here.", none.TextContent, StringComparison.Ordinal);
+        Assert.Equal("Nothing needs you", none.TextContent);
+        Assert.Equal("Nothing needs you · nothing in progress", Words(cut.Find("[data-testid=needs-you] .c-note").TextContent));
+        Assert.Equal("Failed or stalled models, jobs to recover and nodes that are not Online show here.", none.GetAttribute("title"));
+        Assert.Empty(cut.FindAll("[data-testid=needs-you-list]"));
     }
 
     // ---------- 23: models that are not running, each with its action ----------
@@ -229,7 +240,7 @@ public sealed partial class DashboardGroupingTests
     public void ALongServedName_IsShownWhole_AndNeitherItNorTheStateIsCut()
     {
         // phase 5 fixes: "meta/llama-3.1-8b-instruct" is NIM's own name; with a Starting clock beside it the table
-        // scrolled sideways at 1366. The name cell (c-ov-nmc) lets the whole name wrap (Dashboard.razor.css; the
+        // scrolled sideways at 1366. The name cell (c-mt-nmc) lets the whole name wrap (ModelTable.razor.css; the
         // widths are checked in the browser); nothing in the name or the state is cut with an ellipsis.
         const string nim = "meta/llama-3.1-8b-instruct";
         const string tensorfold = "demo/qwen3-8b-tensorfold";
@@ -246,12 +257,12 @@ public sealed partial class DashboardGroupingTests
 
         foreach (var (row, name) in new[] { ("model-row-ready", nim), ("model-off-loading", tensorfold) })
         {
-            var cell = cut.Find($"tr[data-testid={row}] td.c-ov-nmc");
-            Assert.Equal(name, cell.QuerySelector(".c-ov-nm > a.c-name")!.TextContent.Trim());
+            var cell = cut.Find($"tr[data-testid={row}] td.c-mt-nmc");
+            Assert.Equal(name, cell.QuerySelector(".c-mt-nm > a.c-name")!.TextContent.Trim());
             Assert.Empty(cell.QuerySelectorAll(".c-clip, .c-nowrap"));
         }
 
-        Assert.Equal("vLLM", cut.Find("tr[data-testid=model-row-ready] .c-ov-nm > .c-ov-where").TextContent); // one node: the runtime alone
+        Assert.Equal("vLLM", cut.Find("tr[data-testid=model-row-ready] .c-mt-nm > .c-mt-where").TextContent); // one node: the runtime alone
         Assert.Empty(cut.FindAll("[data-testid=model-off-state-loading] .c-clip, [data-testid=model-row-state-ready] .c-clip"));
         Assert.StartsWith("Starting 13:", Words(cut.Find("[data-testid=model-off-state-loading]").TextContent), StringComparison.Ordinal);
     }
@@ -265,6 +276,7 @@ public sealed partial class DashboardGroupingTests
         runtime.SetStatus(new("loading", ModelState.Starting, Since: DateTimeOffset.UtcNow.AddSeconds(-102)));
         runtime.SetStatus(new("leaving", ModelState.Stopping));
         runtime.SetStatus(new("asleep", ModelState.Stopped));
+        runtime.SetStatus(new("measured", ModelState.Stopped));
         var history = new NodeMetricsHistory();
         history.Kpis["ready"] = Gen(10);
         // The last sample of a model stays fresh for a minute after it stops or fails: its state decides, not the sample.
@@ -274,23 +286,39 @@ public sealed partial class DashboardGroupingTests
             [Model("asleep", "dgx") with { StartOnRequest = true }, Model("measured", "dgx"), Model("leaving", "dgx"), Model("loading", "dgx"), Model("broken", "dgx"), Model("ready", "dgx")],
             runtime, new FakeNodeStatusCache(Dgx()), new ListOnlyNodeRegistry(Record("dgx", "DGX Spark")), history);
         ctx.Services.AddSingleton<IRouterStats>(new FakeRouterStats([new RouterModelStats("asleep", 2113, 0, 0)]));
+        // A global benchmark window (P1) on "measured": the API is paused for every model and the verdict says so once, but
+        // no stopped model is a "paused" one (no window lists it): they stay in the closed section, as ordinary rows.
         ctx.Services.AddSingleton<IMaintenanceMode>(new OneWindow(new MaintenanceState("job-1", "benchmark", "measured", Now, Now.AddMinutes(5))));
 
         var cut = ctx.Render<Dashboard>();
 
-        // Always open, never a fold: the failed one first, then the ones on their way, then the stopped by name.
+        // The failed one first, then the ones on their way, all shown; the ordinary stopped ones by name behind the closed,
+        // counted section (phase 9, the owner's FL-04 revision), opened with one button.
         Assert.Equal("Not running · 5", cut.Find("[data-testid=model-table-off]").TextContent);
         Assert.Equal(["model-row-ready"], cut.FindAll("tr[data-testid^=model-row-]").Select(r => r.GetAttribute("data-testid")));
         Assert.Equal(["model-off-broken", "model-off-loading", "model-off-leaving", "model-off-asleep", "model-off-measured"],
             cut.FindAll("tr[data-testid^=model-off-]").Select(r => r.GetAttribute("data-testid")));
+        Assert.Equal(["model-off-asleep", "model-off-measured"],
+            cut.FindAll("[data-testid=model-table-stopped] tr").Select(r => r.GetAttribute("data-testid")));
+        Assert.Equal("2 stopped · 1 start on request", cut.Find("[data-testid=model-table-stopped-count]").TextContent);
+        // The window is told once, by the verdict's first line; the count says "2 stopped" with nothing paused.
+        Assert.Single(cut.FindAll("[data-testid=overview-verdict-notice]"));
+        var counts = Words(cut.Find("[data-testid=overview-verdict-counts]").TextContent);
+        Assert.Contains("2 stopped", counts, StringComparison.Ordinal);
+        Assert.DoesNotContain("paused", counts, StringComparison.Ordinal);
+        Assert.Empty(cut.FindAll("[data-testid^=model-off-job-]"));
+        cut.Find("[data-testid=model-table-stopped-toggle]").Click();
+        Assert.False(cut.Find("[data-testid=model-table-stopped]").HasAttribute("hidden"));
         Assert.All(cut.FindAll("tr[data-testid^=model-off-]"), row => Assert.StartsWith("models/", row.QuerySelector("a.c-name")!.GetAttribute("href"), StringComparison.Ordinal));
 
-        // Failed: never drawn as Stopped; the cause is open in the row, and Fix opens the model, where the fixes are.
+        // Failed: never drawn as Stopped; Fix opens the model, where the fixes are. The cause and its time are told once,
+        // in Needs you (phase 9, common changes 12 and 13).
         var broken = cut.Find("[data-testid=model-off-broken]");
         Assert.Contains("c-bad", broken.ClassList);
         Assert.Contains("Failed", cut.Find("[data-testid=model-off-state-broken]").TextContent, StringComparison.Ordinal);
-        Assert.Equal("CUDA out of memory", cut.Find("[data-testid=model-off-why-broken] b").TextContent);
-        Assert.Contains("ago", cut.Find("[data-testid=model-off-why-broken]").TextContent, StringComparison.Ordinal);
+        Assert.Empty(cut.FindAll("[data-testid=model-off-why-broken]"));
+        Assert.Equal("CUDA out of memory", cut.Find("[data-testid=needs-you-cause-model-broken]").TextContent);
+        Assert.Contains(" · since ", cut.Find("[data-testid=needs-you-model-broken]").TextContent, StringComparison.Ordinal);
         Assert.Equal("models/broken/overview", cut.Find("[data-testid=model-off-fix-broken]").GetAttribute("href"));
         Assert.Equal("Fix broken", cut.Find("[data-testid=model-off-fix-broken]").GetAttribute("aria-label"));
 
@@ -310,13 +338,11 @@ public sealed partial class DashboardGroupingTests
         Assert.Equal("dialog", start.GetAttribute("aria-haspopup"));
         Assert.Equal("Start asleep", start.GetAttribute("aria-label"));
 
-        // A stopped model with nothing more to say ends at where it runs: no separator with nothing after it.
-        Assert.False(Words(cut.Find("[data-testid=model-off-why-measured]").TextContent).EndsWith('·'));
-
-        // A model a job is measuring cannot be started, and the reason is printed next to the button.
+        // A model a job is measuring cannot be started, and the reason is printed next to the button (as before phase 9).
         var blocked = cut.Find("[data-testid=start-measured]");
         Assert.True(blocked.HasAttribute("disabled"));
         Assert.Equal("A job is measuring it", cut.Find($"#{blocked.GetAttribute("aria-describedby")}").TextContent);
+        Assert.DoesNotContain("paused", cut.Find("[data-testid=model-off-measured]").TextContent, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -528,9 +554,9 @@ public sealed partial class DashboardGroupingTests
             Assert.Equal(["node-group-new", "node-group-dgx", "node-group-pc"], GroupIds(cut));
             Assert.Contains("1 node waits for approval", cut.Find("[data-testid=first-run-nodes]").TextContent, StringComparison.Ordinal);
 
-            cut.Find("[data-testid=node-option-dgx]").Click();
+            OverviewScope.To(cut, "dgx");
 
-            Assert.Equal(["node-group-dgx"], GroupIds(cut));
+            cut.WaitForAssertion(() => Assert.Equal(["node-group-dgx"], GroupIds(cut)));
             Assert.NotNull(cut.Find("[data-testid=host-history] [data-testid=host-charts]"));
         }
     }
@@ -548,7 +574,7 @@ public sealed partial class DashboardGroupingTests
         ctx.Services.AddScoped<LiveDataService>();
         var cut = ctx.Render<Dashboard>();
         Assert.Empty(cut.FindAll("[data-testid=dashboard-error]"));
-        Assert.Equal("60.0", cut.Find("[data-testid=kpi-memory-value]").TextContent);
+        Assert.Equal("52", cut.Find("[data-testid=kpi-memory-value]").TextContent); // 60 free − the 8 GiB reserve
 
         probe.Fail = true;
         await ctx.Services.GetRequiredService<LiveDataService>().RefreshAsync(Xunit.TestContext.Current.CancellationToken);
@@ -562,7 +588,7 @@ public sealed partial class DashboardGroupingTests
         Assert.DoesNotContain("ETIMEDOUT", cut.Markup, StringComparison.Ordinal);
         Assert.DoesNotContain("10.0.0.7", cut.Markup, StringComparison.Ordinal);
         // The last reading stays on screen, and the stamp says how old it is.
-        Assert.Equal("60.0", cut.Find("[data-testid=kpi-memory-value]").TextContent);
+        Assert.Equal("52", cut.Find("[data-testid=kpi-memory-value]").TextContent);
         Assert.NotNull(cut.Find("[data-testid=model-row-qwen]"));
         Assert.StartsWith("reading from ", cut.Find("[data-testid=overview-kept]").TextContent, StringComparison.Ordinal);
 
@@ -603,10 +629,12 @@ public sealed partial class DashboardGroupingTests
         Assert.Contains("no time window to pick", notice.QuerySelector($"#{why}")!.TextContent, StringComparison.Ordinal);
 
         // Live state still reads; the cards that need history say what they are drawn from and where to go.
-        Assert.Equal("1", cut.Find("[data-testid=kpi-ready-value]").TextContent);
+        Assert.StartsWith("1 model Ready", cut.Find("[data-testid=overview-verdict]").TextContent.Trim(), StringComparison.Ordinal);
         var board = cut.Find("[data-testid=leaderboard-no-history]");
-        Assert.Contains("No leaderboard without history", board.TextContent, StringComparison.Ordinal);
-        Assert.Equal(["models", "services"], board.QuerySelectorAll("a").Select(a => a.GetAttribute("href")));
+        Assert.Contains("No speeds without history", board.TextContent, StringComparison.Ordinal);
+        // "All models" once, in the card's head (phase 9); the empty state adds where monitoring is switched on.
+        Assert.Equal(["services"], board.QuerySelectorAll("a").Select(a => a.GetAttribute("href")));
+        Assert.Equal("models", cut.Find("[data-testid=model-table-all]").GetAttribute("href"));
         Assert.Equal("needs monitoring history", cut.Find("[data-testid=model-table] .c-note").TextContent);
         Assert.Contains("Monitoring isn't running on this host", cut.Find("[data-testid=signal-empty]").TextContent, StringComparison.Ordinal);
         Assert.Contains("No history for this host", cut.Find("[data-testid=host-no-history]").TextContent, StringComparison.Ordinal);
@@ -634,9 +662,9 @@ public sealed partial class DashboardGroupingTests
         Assert.Empty(cut.FindAll("[data-testid=added-suggestion]"));
         Assert.DoesNotContain("added=", nav.Uri, StringComparison.Ordinal);
         Assert.Equal(["Dismissed. planner is on Models."], ToastTexts(ctx));
-        // The button that had the focus is gone with the notice: the page head takes it, so the next Tab stays on the page.
-        // (Which element it is was checked in a browser: bUnit does not print the id of a reference captured in a child's content.)
-        Assert.Equal(-1, int.Parse(cut.Find("[data-testid=overview-stamp]").GetAttribute("tabindex")!, System.Globalization.CultureInfo.InvariantCulture));
+        // The button that had the focus is gone with the notice: the page's heading takes it (visually hidden since
+        // phase 9, V3), so the next Tab stays on the page.
+        Assert.Equal(-1, int.Parse(cut.Find("[data-testid=overview-title]").GetAttribute("tabindex")!, System.Globalization.CultureInfo.InvariantCulture));
         ctx.JSInterop.VerifyFocusAsyncInvoke();
     }
 
@@ -666,7 +694,7 @@ public sealed partial class DashboardGroupingTests
 
         var cut = ctx.Render<Dashboard>();
 
-        Assert.Equal("15 min · no failure in the window", cut.Find("[data-testid=service-level] .c-note").TextContent);
+        Assert.Equal("last 15 min · no failure in the window", cut.Find("[data-testid=service-level] .c-note").TextContent);
         Assert.Empty(cut.FindAll("[data-testid=service-level] .c-chip"));
         Assert.Contains("Availability counts the Ready models of the models that should run", cut.Find("[data-testid=slo-help-panel]").TextContent, StringComparison.Ordinal);
     }
@@ -683,16 +711,67 @@ public sealed partial class DashboardGroupingTests
         var cut = ctx.Render<Dashboard>();
 
         Assert.Equal("reading…", cut.Find("[data-testid=overview-reading]").TextContent);
-        Assert.Equal(7, cut.FindAll("[data-testid=overview-loading] .c-kpi").Count);
+        // The V3 shape (phase 9): the six figures of Load, then the cards in their places, each saying it is busy. The
+        // markup is in reading order (Needs you first, as on a phone); the CSS places the desktop columns.
+        Assert.NotNull(cut.Find("[data-testid=overview-v3] [data-testid=overview-loading]"));
+        Assert.Equal(6, cut.FindAll("[data-testid=overview-loading] .c-kpi").Count);
         Assert.All(cut.FindAll("[data-testid=overview-loading] .c-kpi .c-v"), v => Assert.Equal("…", v.TextContent.Trim()));
-        Assert.Equal(["Needs you", "Leaderboard", "Signal", "Nodes", "Service level"], cut.FindAll(".c-card[aria-busy=true] h2").Select(h => h.TextContent));
+        Assert.Equal(["Needs you", "Load", "Models", "Nodes", "Service level"], cut.FindAll(".c-card[aria-busy=true] h2").Select(h => h.TextContent));
+        // No window is open: nothing is said above the skeleton.
+        Assert.Empty(cut.FindAll("[data-testid=overview-verdict]"));
         Assert.Empty(cut.FindAll("[data-testid=kpi-strip], [data-testid=scope-row], [data-testid=dashboard-empty]"));
-        // The page head is there from the start.
-        Assert.Equal("models/new", cut.Find("[data-testid=add-model]").GetAttribute("href"));
+        // The page's one heading is there from the start (visually hidden: the verdict is the first thing read).
+        Assert.Equal("Overview", cut.Find("h1[data-testid=overview-title]").TextContent);
+        Assert.Contains("c-sr", cut.Find("h1[data-testid=overview-title]").ClassList);
+        Assert.Single(cut.FindAll("h1"));
 
         gate.SetResult(new MemorySnapshot(128, 60));
         cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=kpi-strip]")));
         Assert.Empty(cut.FindAll("[data-testid=overview-loading]"));
+    }
+
+    [Fact]
+    public void WhileThePageLoads_AnOpenWindowIsStillTold_ByTheVerdict()
+    {
+        // The banner is not drawn on the Overview (its notice is the verdict's first line), so the verdict must show it
+        // before the first reading too: a restore in recovery mode keeps its Open Restore.
+        var gate = new TaskCompletionSource<MemorySnapshot>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var ctx = Context([Model("qwen", null)]);
+        ctx.Services.AddSingleton<IMemoryProbe>(new WaitingProbe(gate.Task));
+        ctx.Services.AddSingleton<IMaintenanceMode>(new OneWindow(new MaintenanceState("recovery", MaintenanceJobKinds.Restore, "", Now, Now.AddMinutes(5))));
+
+        var cut = ctx.Render<Dashboard>();
+
+        Assert.NotNull(cut.Find("[data-testid=overview-loading]"));
+        Assert.Equal("bad", cut.Find("[data-testid=overview-verdict]").GetAttribute("data-level"));
+        Assert.Equal("restore", cut.Find("[data-testid=overview-verdict-notice]").GetAttribute("data-kind"));
+        Assert.NotNull(cut.Find("[data-testid=maintenance-restore]"));
+        // Nothing is read yet: no count and no node line, only the window.
+        Assert.Empty(cut.FindAll("[data-testid=overview-verdict-counts]"));
+
+        gate.SetResult(new MemorySnapshot(128, 60));
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=kpi-strip]")));
+        Assert.Single(cut.FindAll("[data-testid=overview-verdict-notice]"));
+    }
+
+    [Fact]
+    public void TheCards_AreInReadingOrder_InTheMarkup_BusyAndCalm()
+    {
+        // Below 1101 px the page is one column in the markup's order, and Tab follows the markup at every width (phase 9,
+        // common change 32): Needs you, Load, Models, Nodes, Service level, Fleet totals.
+        string[] order = ["needs-you", "fleet-pulse", "model-table", "node-groups", "service-level", "fleet-stats"];
+        var runtime = new FakeModelRuntime();
+        runtime.SetStatus(new("qwen", ModelState.Ready));
+        runtime.SetStatus(new("broken", ModelState.Failed, Error: "CUDA out of memory"));
+        foreach (bool busy in new[] { true, false })
+        {
+            using var ctx = Context(busy ? [Model("qwen", "dgx"), Model("broken", "dgx")] : [Model("qwen", "dgx")], runtime,
+                new FakeNodeStatusCache(Dgx()), new ListOnlyNodeRegistry(Record("dgx", "DGX Spark")), new NodeMetricsHistory());
+            var cut = ctx.Render<Dashboard>();
+            Assert.Equal(busy ? "busy" : "calm", cut.Find("[data-testid=overview-v3]").GetAttribute("data-layout"));
+            var cells = cut.FindAll("[data-testid=overview-v3] > div");
+            Assert.Equal(order, cells.Select(c => order.First(id => c.QuerySelector($"[data-testid={id}]") is not null)));
+        }
     }
 
     // ---------- what the tour and the one-time tip point at (BUILD-PHASE1, contracts) ----------
@@ -707,9 +786,42 @@ public sealed partial class DashboardGroupingTests
         var cut = ctx.Render<Dashboard>();
 
         Assert.NotNull(cut.Find("[data-testid=window-selector][data-tip=overview]"));
-        Assert.NotNull(cut.Find("[data-testid=add-model][data-tour=add-model]"));
+        Assert.NotNull(cut.Find("[data-testid=kpi-strip][data-tour=kpis]"));
+        // Add model and its tour anchor are in the second bar since phase 9 (DashboardGroupingTests.SubNavScope).
+        Assert.Empty(cut.FindAll("[data-testid=add-model]"));
         Assert.NotNull(cut.Find("[data-testid=service-level][data-tour=overview-service-level]"));
         Assert.NotNull(cut.Find("[data-testid=node-group-dgx] [data-tour=overview-headroom] [data-testid$=memory-bar]"));
+    }
+
+    [Fact]
+    public void TheTip_WaitsWhileTheVerdictIsNotGreen()
+    {
+        // Amber: a failed model needs you. The tip's anchor is not there, so tour.js shows nothing yet.
+        var runtime = new FakeModelRuntime();
+        runtime.SetStatus(new("qwen", ModelState.Ready));
+        runtime.SetStatus(new("broken", ModelState.Failed, Error: "CUDA out of memory"));
+        using var ctx = Context([Model("qwen", "dgx"), Model("broken", "dgx")], runtime, new FakeNodeStatusCache(Dgx()), new ListOnlyNodeRegistry(Record("dgx", "DGX Spark")), new NodeMetricsHistory());
+
+        var cut = ctx.Render<Dashboard>();
+
+        Assert.Equal("warn", cut.Find("[data-testid=overview-verdict]").GetAttribute("data-level"));
+        Assert.NotNull(cut.Find("[data-testid=window-selector]"));
+        Assert.Empty(cut.FindAll("[data-tip]"));
+        // On a green verdict the anchor is there (TheTourAndTheTip_FindTheirAnchorsOnThePage); tour.js keeps "seen".
+    }
+
+    [Fact]
+    public void TheTip_WaitsWhileAWindowInterruptsTheFleet()
+    {
+        var runtime = new FakeModelRuntime();
+        runtime.SetStatus(new("qwen", ModelState.Ready));
+        using var ctx = Context([Model("qwen", "dgx")], runtime, new FakeNodeStatusCache(Dgx()), new ListOnlyNodeRegistry(Record("dgx", "DGX Spark")), new NodeMetricsHistory());
+        ctx.Services.AddSingleton<IMaintenanceMode>(new OneWindow(new MaintenanceState("job-1", "benchmark", "qwen", Now, Now.AddMinutes(5))));
+
+        var cut = ctx.Render<Dashboard>();
+
+        Assert.Equal("bad", cut.Find("[data-testid=overview-verdict]").GetAttribute("data-level"));
+        Assert.Empty(cut.FindAll("[data-tip]"));
     }
 
     private sealed class WaitingProbe(Task<MemorySnapshot> answer) : IMemoryProbe

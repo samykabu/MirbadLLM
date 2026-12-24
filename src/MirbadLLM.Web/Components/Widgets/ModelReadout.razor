@@ -2,7 +2,7 @@
 @using System.Globalization
 @using MirbadLLM.Orchestration
 @using MirbadLLM.Web.Components.Ui
-@* A Ready model's readout, as a side panel opened by the Readout button of its leaderboard row: the three head
+@* A Ready model's readout, as a side panel opened by the Readout button of its row in the Models card: the three head
    figures, the stamina bars (KV headroom, latency budget), throughput, latency, cache and decoding, the router's
    counters and the history of the window, with links to the model's logs, benchmark, tune and its own page. A model
    whose runtime reports no engine figures gets the reason in place of them, and the reason stays as long as the
@@ -47,7 +47,7 @@
                     <Kpis Inline="true" Columns="3" Label="@($"{m.Name} now")">
                         <StatTile Label="@(m.Pooling ? "Input" : "Generation")" Accent="true" TestId="readout-rate" Unit="tok/s"
                                   Value="@UiFormat.Number(m.Pooling ? kpis.Load.PromptTokensPerSecond : kpis.Load.GenerationTokensPerSecond)" />
-                        <StatTile Label="Running · waiting" TestId="readout-load" Unit="requests"
+                        <StatTile Label="Running · queued" TestId="readout-load" Unit="requests"
                                   Value="@(UiFormat.HasValue(kpis.Load.RunningRequests) ? $"{UiFormat.Whole(kpis.Load.RunningRequests)} · {UiFormat.Whole(kpis.Load.WaitingRequests)}" : null)" />
                         <StatTile Label="KV cache" TestId="readout-kv" Unit="% in use" Value="@UiFormat.Number(kpis.Load.KvCacheUsage * 100)" />
                     </Kpis>
@@ -57,7 +57,7 @@
                             <span>KV headroom</span>
                             <span class="c-meter" role="img" aria-label="@($"KV headroom {(kvLeft is double k1 ? $"{UiFormat.Whole(k1 * 100)} % left" : "not reported")}")">@Fill(kvLeft)</span>
                             <b>@(kvLeft is double kl ? $"{UiFormat.Whole(kl * 100)} % left" : "not reported")</b>
-                            <span>Latency budget · TTFT p95 against @TtftTargetText</span>
+                            <span>Latency budget · First token p95 against @TtftTargetText</span>
                             <span class="c-meter" role="img" aria-label="@($"Latency budget {(latencyLeft is double l1 ? $"{UiFormat.Whole(l1 * 100)} % left" : "not measured")}")">@Fill(latencyLeft)</span>
                             <b>@(latencyLeft is double ll ? $"{UiFormat.Whole(ll * 100)} % left" : "not measured")</b>
                         </div>
@@ -86,14 +86,14 @@
                                 <KeyValue Label="Generation" Numeric="true" TestId="@($"kpi-gen-tps-{m.Id}")">@(m.Pooling && !(kpis.Load.GenerationTokensPerSecond > 0) ? "none: embedding model" : Rate(kpis.Load.GenerationTokensPerSecond, "tok/s"))</KeyValue>
                                 <KeyValue Label="Prompt" Numeric="true">@Rate(kpis.Load.PromptTokensPerSecond, "tok/s")</KeyValue>
                                 <KeyValue Label="Requests" Numeric="true">@Rate(kpis.RequestsPerMinute, "req/min")</KeyValue>
-                                <KeyValue Label="Running · waiting" Numeric="true" TestId="@($"kpi-running-waiting-{m.Id}")">@(UiFormat.HasValue(kpis.Load.RunningRequests) ? $"{Fmt0(kpis.Load.RunningRequests)} · {Fmt0(kpis.Load.WaitingRequests)}" : NotReported)</KeyValue>
+                                <KeyValue Label="Running · queued" Numeric="true" TestId="@($"kpi-running-waiting-{m.Id}")">@(UiFormat.HasValue(kpis.Load.RunningRequests) ? $"{Fmt0(kpis.Load.RunningRequests)} · {Fmt0(kpis.Load.WaitingRequests)}" : NotReported)</KeyValue>
                                 <KeyValue Label="KV cache" Numeric="true">@PercentOr(kpis.Load.KvCacheUsage * 100)</KeyValue>
                             </KeyValues>
                         </div>
                         <div>
                             <div class="c-h3">Latency p50 / p95</div>
                             <KeyValues AlignRight="true" Class="c-small">
-                                <KeyValue Label="TTFT" Numeric="true" TestId="@($"kpi-ttft-{m.Id}")">@Latency(kpis.TimeToFirstToken)</KeyValue>
+                                <KeyValue Label="First token" Numeric="true" TestId="@($"kpi-ttft-{m.Id}")">@Latency(kpis.TimeToFirstToken)</KeyValue>
                                 <KeyValue Label="Inter-token" Numeric="true">@Latency(kpis.InterTokenLatency)</KeyValue>
                                 <KeyValue Label="End to end" Numeric="true">@Latency(kpis.EndToEndLatency)</KeyValue>
                                 <KeyValue Label="Queue" Numeric="true">@Latency(kpis.QueueTime)</KeyValue>
@@ -188,7 +188,7 @@
     [Parameter]
     public double TtftTargetMs { get; set; } = 1000;
 
-    /// <summary>The TTFT target as people say it: "1 s".</summary>
+    /// <summary>The first-token target as people say it: "1 s".</summary>
     [Parameter]
     public string TtftTargetText { get; set; } = "1 s";
 
