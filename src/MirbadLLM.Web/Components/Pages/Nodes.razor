@@ -34,12 +34,7 @@
         <Actions>
             @if (_admin is not null && _caller is not null)
             {
-                @* Add node needs admin login (changes.md 6.8): said up front, beside the button. *@
-                @if (_loginEnabled)
-                {
-                    <span class="c-why-off" data-testid="nodes-add-login">Needs admin login: on</span>
-                }
-                <ActionButton Href="@ObjectLinks.AddNode" Icon="plus" Kind="ButtonKind.Primary" DisabledReason="@(_loginEnabled ? null : "Needs admin login: off")"
+                <ActionButton Href="@ObjectLinks.AddNode" Icon="plus" Kind="ButtonKind.Primary" DisabledReason="@(_isAdmin ? null : "Needs the Admin role")"
                               TestId="nodes-add" data-tour="nodes-add">Add node</ActionButton>
             }
         </Actions>
@@ -69,17 +64,6 @@
                 reading succeeds. Actions stay available; the master checks each one when you confirm it.
             </ChildContent>
             <Actions><ActionButton Small="true" Icon="refresh" OnClick="ReadAgainAsync" TestId="nodes-read-again">Read again</ActionButton></Actions>
-        </Callout>
-    }
-
-    @if (_admin is not null && _caller is not null && !_loginEnabled)
-    {
-        <Callout Tone="Tone.Busy" Icon="lock" Title="Admin login is off on this master" TestId="nodes-login-off">
-            <ChildContent>
-                Add node, Re-pair, Revoke and agent updates need a signed-in admin. Set <code>MirbadLLM__AdminPassword</code> and restart MirbadLLM.
-                Approve, Reject, Drain and Rotate certificate still work.
-            </ChildContent>
-            <Actions><ActionButton Small="true" Href="profile" TestId="nodes-login-off-profile">Admin profile</ActionButton></Actions>
         </Callout>
     }
 
@@ -144,10 +128,10 @@
                     <EmptyState Title="No nodes yet" Icon="nodes" TestId="nodes-empty">
                         <ChildContent>
                             A node appears here once its agent has enrolled with this master. This master's own node enrolls by itself on first start; add any
-                            other machine with Add node. Adding a node needs admin login, which is @(_loginEnabled ? "on" : "off").
+                            other machine with Add node. Adding a node needs the Admin role.
                         </ChildContent>
                         <Actions>
-                            @if (_admin is not null && _caller is not null && _loginEnabled)
+                            @if (_admin is not null && _caller is not null && _isAdmin)
                             {
                                 <ActionButton Href="@ObjectLinks.AddNode" Icon="plus" Kind="ButtonKind.Primary" TestId="nodes-empty-add">Add node</ActionButton>
                             }
@@ -210,7 +194,7 @@
     private ModelJobService? _jobs;
     private NodeApiCaller? _caller;
     private bool _canRotate;
-    private bool _loginEnabled;
+    private bool _isAdmin;
     private NodeActionRequest? _action;
     private IReadOnlyList<ModelDefinition>? _models;
     private IReadOnlyDictionary<string, ModelStatus>? _statuses;
@@ -236,7 +220,7 @@
         _admin = ServiceProvider.GetService<NodeAdminService>();
         _jobs = ServiceProvider.GetService<ModelJobService>();
         _canRotate = ServiceProvider.GetService<MirbadLLM.Orchestration.Pki.CertificateRotationService>() is not null;
-        _loginEnabled = ServiceProvider.GetService<IAdminReauthenticator>()?.LoginEnabled ?? false;
+        _isAdmin = ServiceProvider.Can(UserRole.Admin);
         if (_admin is not null)
         {
             _caller = await NodeActionDialogs.ResolveCallerAsync(ServiceProvider, PageHost(Nav), Nav.BaseUri);
@@ -475,7 +459,7 @@
             case WhyAct.Undrain when acts && NodeActionRules.CanDrain(row):
                 <ActionButton Small="true" aria-haspopup="dialog" TestId="@test" OnClick="() => Pick(new NodeActionRequest(NodeAction.Undrain, row))">Undrain…</ActionButton>
                 break;
-            case WhyAct.Repair when acts && NodeActionRules.CanRekey(row) && _loginEnabled:
+            case WhyAct.Repair when acts && NodeActionRules.CanRekey(row) && _isAdmin:
                 <ActionButton Small="true" aria-haspopup="dialog" TestId="@test" OnClick="() => Pick(new NodeActionRequest(NodeAction.Rekey, row))">Re-pair…</ActionButton>
                 break;
             case WhyAct.Repair or WhyAct.Certificate:

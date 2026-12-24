@@ -1321,13 +1321,13 @@ else
         }
 
         int placed = NodeActionRules.PlacedIds(row.Id, _models).Count;
-        bool login = ServiceProvider.GetService<IAdminReauthenticator>()?.LoginEnabled ?? false;
+        bool admin = ServiceProvider.Can(UserRole.Admin);
         <Card Span="0" Label="@($"Revoke {row.Id}")" TestId="node-danger-zone">
             <div class="c-danger">
                 <div class="c-t"><b>Revoke @row.Id</b>The agent keeps running, but the master stops trusting its certificate and removes the node; a revoked id cannot be used again.
                     @(placed == 0 ? "No model is placed on it." : placed == 1 ? "Its 1 model must be stopped and unplaced first, which the dialog does when you tick it." : $"Its {placed} models must be stopped and unplaced first, which the dialog does when you tick it.")
-                    Needs admin login, which is @(login ? "on" : "off").</div>
-                <ActionButton Kind="ButtonKind.Danger" Icon="trash" aria-haspopup="@(login ? "dialog" : null)" DisabledReason="@(login ? null : "Needs admin login")" TestId="@($"node-danger-revoke-{row.Id}")"
+                    Needs the Admin role.</div>
+                <ActionButton Kind="ButtonKind.Danger" Icon="trash" aria-haspopup="@(admin ? "dialog" : null)" DisabledReason="@(admin ? null : "Needs the Admin role")" TestId="@($"node-danger-revoke-{row.Id}")"
                               OnClick="@(() => Pick(new NodeActionRequest(NodeAction.Revoke, row)))">Revoke…</ActionButton>
             </div>
         </Card>

@@ -359,8 +359,7 @@ public sealed class HostServiceManager(
     public const string ModelLabel = "mirbadllm.model";
     public const string DownloadLabel = "mirbadllm.download";
 
-    public const string LoginDisabledMessage =
-        "Whitelist changes need admin login. Set MirbadLLM__AdminPassword (and restart mirbadllm) first.";
+    public const string AdminRequiredMessage = "Whitelist changes need the Admin role.";
 
     private static readonly TimeSpan ContainerStopTimeout = TimeSpan.FromSeconds(30);
 
@@ -463,7 +462,7 @@ public sealed class HostServiceManager(
 
     public async Task RemoveFromWhitelistAsync(string name, CancellationToken ct = default)
     {
-        RequireLoginEnabled();
+        RoleGate.Demand(UserRole.Admin);
         var container = await FindContainerConfigAsync(name, ct).ConfigureAwait(false);
         if (container is null)
         {
@@ -480,7 +479,7 @@ public sealed class HostServiceManager(
     public async Task<HostServiceStatus> UpdateWhitelistAsync(string name, HostServiceWhitelistUpdate request, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-        RequireLoginEnabled();
+        RoleGate.Demand(UserRole.Admin);
         var container = await FindContainerConfigAsync(name, ct).ConfigureAwait(false);
         bool currentlyProtected = container?.Protected ?? (await FindUnitAsync(name, ct).ConfigureAwait(false)).Protected;
         bool unprotecting = currentlyProtected && request.Protected == false;
@@ -660,18 +659,9 @@ public sealed class HostServiceManager(
 
     private static string NormalizePolicy(string policy) => string.IsNullOrEmpty(policy) ? "no" : policy;
 
-    private void RequireLoginEnabled()
-    {
-        if (reauth is null || !reauth.LoginEnabled)
-        {
-            throw new AdminReauthenticationException(AdminReauthOutcome.LoginDisabled, LoginDisabledMessage);
-        }
-    }
-
     private void RequireAdmin(System.Security.Claims.ClaimsPrincipal? user, string clientKey, string target, string change)
     {
-        RequireLoginEnabled();
-        var outcome = reauth!.Verify(user);
+        var outcome = reauth?.Verify(user) ?? AdminReauthOutcome.RoleRequired;
         if (outcome == AdminReauthOutcome.Verified)
         {
             return;
@@ -681,7 +671,7 @@ public sealed class HostServiceManager(
         throw outcome switch
         {
             AdminReauthOutcome.RateLimited => new AdminReauthenticationException(outcome, "Too many password attempts. Try again in a minute."),
-            AdminReauthOutcome.LoginDisabled => new AdminReauthenticationException(outcome, LoginDisabledMessage),
+            AdminReauthOutcome.RoleRequired => new AdminReauthenticationException(outcome, AdminRequiredMessage),
             _ => new AdminReauthenticationException(outcome, "Sign in to the portal to perform this action."),
         };
     }

@@ -64,7 +64,7 @@ public static class SignInPages
     /// <summary>Sign in, after Sign out.</summary>
     public const string SignedOut = "out";
 
-    /// <summary>Sign in, after the admin password was changed.</summary>
+    /// <summary>Sign in, after the user's password was changed or set.</summary>
     public const string Changed = "changed";
 
     /// <summary>Admin profile: the new password has fewer than 12 or more than 256 characters.</summary>
@@ -75,6 +75,21 @@ public static class SignInPages
 
     /// <summary>Admin profile: the new password equals what was entered as the current one.</summary>
     public const string Same = "same";
+
+    /// <summary>Forgot password, after the form was sent; the same for an address nobody has.</summary>
+    public const string Sent = "sent";
+
+    /// <summary>First Admin: the user name or the email address was refused.</summary>
+    public const string Name = "name";
+
+    /// <summary>Profile: the email address was changed.</summary>
+    public const string EmailChanged = "email";
+
+    /// <summary>Profile: the password given for a new email address was wrong.</summary>
+    public const string EmailWrong = "email-wrong";
+
+    /// <summary>Profile: the new email address is not one, or another user has it.</summary>
+    public const string EmailRefused = "email-refused";
 
     private const string LoginPath = "/login";
     private const int MaxRejectedForm = 16 * 1024;
@@ -87,7 +102,20 @@ public static class SignInPages
     public static string Login(string? state = null, string? returnUrl = null, DateTimeOffset? until = null) =>
         Page(LoginPath, state, until, LocalAddress.Is(returnUrl) ? returnUrl : null);
 
-    /// <summary>The Admin profile page in <paramref name="state"/>.</summary>
+    /// <summary>The Forgot password page in <paramref name="state"/>.</summary>
+    public static string Forgot(string? state = null, DateTimeOffset? until = null) => Page("/forgot-password", state, until, null);
+
+    /// <summary>The first Admin page in <paramref name="state"/>.</summary>
+    public static string FirstAdmin(string? state = null, DateTimeOffset? until = null) => Page("/first-admin", state, until, null);
+
+    /// <summary>The Set password page; with <paramref name="token"/> the link is still open there.</summary>
+    public static string SetPassword(string? state, string? token, DateTimeOffset? until = null)
+    {
+        string page = Page("/set-password", state, until, null);
+        return string.IsNullOrEmpty(token) ? page : QueryHelpers.AddQueryString(page, "token", token);
+    }
+
+    /// <summary>The Profile page in <paramref name="state"/>.</summary>
     public static string Profile(string state, DateTimeOffset? until = null) => Page(ProfilePath, state, until, null);
 
     /// <summary>
@@ -121,6 +149,26 @@ public static class SignInPages
     }
 
     /// <summary>
+    /// What a page before sign-in shows for the words in its address: the state and the seconds left of a pause. A pause
+    /// that ended is no state; one that runs keeps the status the limiter answers with.
+    /// </summary>
+    public static (string? State, int Left) Open(string? state, string? until, HttpContext? http)
+    {
+        int left = SecondsLeft(until, DateTimeOffset.UtcNow);
+        if (state != Paused)
+        {
+            return (state, 0);
+        }
+
+        if (left > 0 && http is { Response.HasStarted: false })
+        {
+            http.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+        }
+
+        return left > 0 ? (Paused, left) : (null, 0);
+    }
+
+    /// <summary>
     /// Where a request the password limiter rejected is sent: the page of its form, in the "too many tries" state with
     /// the moment the pause ends. Null for any other request (it keeps the plain 429). The form is read only for the
     /// address to return to.
@@ -129,9 +177,8 @@ public static class SignInPages
     {
         ArgumentNullException.ThrowIfNull(http);
         ArgumentNullException.ThrowIfNull(lease);
-        bool login = http.Request.Path.Equals("/login/submit", StringComparison.OrdinalIgnoreCase);
-        bool profile = http.Request.Path.Equals("/profile/password", StringComparison.OrdinalIgnoreCase);
-        if (!HttpMethods.IsPost(http.Request.Method) || !(login || profile))
+        string path = http.Request.Path.Value?.ToLowerInvariant() ?? "";
+        if (!HttpMethods.IsPost(http.Request.Method))
         {
             return null;
         }
@@ -139,9 +186,20 @@ public static class SignInPages
         var wait = lease.TryGetMetadata(MetadataName.RetryAfter, out TimeSpan retry) && retry > TimeSpan.Zero ? retry : AdminPasswordGuard.Window;
         // A second more than the limiter says, so the page never turns its form on before the limiter does.
         var until = DateTimeOffset.UtcNow + wait + TimeSpan.FromSeconds(1);
-        if (profile)
+        switch (path)
         {
-            return Profile(Paused, until);
+            case SignInForms.ProfilePasswordPath or SignInForms.ProfileEmailPath:
+                return Profile(Paused, until);
+            case SignInForms.ForgotPath:
+                return Forgot(Paused, until);
+            case SignInForms.FirstPath:
+                return FirstAdmin(Paused, until);
+            case SignInForms.SetPath:
+                return SetPassword(Paused, null, until); // the form was not read, so the user opens their link again
+            case SignInForms.LoginPath:
+                break;
+            default:
+                return null;
         }
 
         string? returnUrl = null;

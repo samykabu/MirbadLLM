@@ -1809,20 +1809,14 @@ public sealed partial class MoveService : IHostedService, IDisposable
 
     private void Reauthenticate(MoveCaller caller)
     {
-        if (_reauth is null || !_reauth.LoginEnabled)
-        {
-            throw new MoveRefusedException(ErrorCodes.ReauthenticationFailed,
-                "Admin login is disabled (no MirbadLLM:AdminPassword), so this action cannot be confirmed.");
-        }
-
-        switch (_reauth.Verify(caller.User))
+        switch (_reauth?.Verify(caller.User) ?? AdminReauthOutcome.RoleRequired)
         {
             case AdminReauthOutcome.Verified:
                 return;
             case AdminReauthOutcome.RateLimited:
                 throw new MoveRefusedException(ErrorCodes.RateLimited, "Too many password attempts. Try again in a minute.", 429);
-            case AdminReauthOutcome.LoginDisabled:
-                throw new MoveRefusedException(ErrorCodes.ReauthenticationFailed, "Admin login is disabled, so this action cannot be confirmed.");
+            case AdminReauthOutcome.RoleRequired:
+                throw new MoveRefusedException(ErrorCodes.ReauthenticationFailed, RoleGate.Reason(UserRole.Admin) + ". Nothing was changed.");
             default:
                 throw new MoveRefusedException(ErrorCodes.ReauthenticationFailed,
                     "Sign in to the portal to perform this action.");

@@ -19,10 +19,8 @@ public sealed record FencingRefusal(string Code, string Message, int Status, Adm
 /// </summary>
 public static class FencingConfirmation
 {
-    /// <summary>The re-check refusal while admin login is disabled.</summary>
-    public const string LoginDisabledMessage =
-        "Admin login is disabled (no MirbadLLM:AdminPassword), so a signed-in session is required. Set an admin password, " +
-        "or create the takeover flag file {DataPath}/takeover after confirming the previous master is stopped.";
+    /// <summary>The refusal of a signed-in user who is not an Admin.</summary>
+    public const string AdminRequiredMessage = "This needs the Admin role.";
 
     /// <summary>The takeover's typed confirmation (<see cref="TakeoverConfirmations.PreviousMasterStopped"/>, any case); null when it matches.</summary>
     public static FencingRefusal? CheckTakeoverConfirmation(string? typed) =>
@@ -39,13 +37,13 @@ public static class FencingConfirmation
     /// <summary>The authenticated-session check (403 <c>reauthentication_failed</c>); null when authorized.</summary>
     public static FencingRefusal? Reauthenticate(IAdminReauthenticator? reauth, System.Security.Claims.ClaimsPrincipal? user)
     {
-        AdminReauthOutcome outcome = reauth?.Verify(user) ?? AdminReauthOutcome.LoginDisabled;
+        AdminReauthOutcome outcome = reauth?.Verify(user) ?? AdminReauthOutcome.RoleRequired;
         return outcome switch
         {
             AdminReauthOutcome.Verified => null,
             AdminReauthOutcome.RateLimited => new FencingRefusal(ErrorCodes.ReauthenticationFailed,
                 "Too many password attempts. Try again in a minute.", StatusCodes.Status429TooManyRequests, outcome),
-            AdminReauthOutcome.LoginDisabled => new FencingRefusal(ErrorCodes.ReauthenticationFailed, LoginDisabledMessage,
+            AdminReauthOutcome.RoleRequired => new FencingRefusal(ErrorCodes.ReauthenticationFailed, AdminRequiredMessage,
                 ErrorCodes.ApiStatus(ErrorCodes.ReauthenticationFailed), outcome),
             _ => new FencingRefusal(ErrorCodes.ReauthenticationFailed, "Sign in to the portal to perform this action.",
                 ErrorCodes.ApiStatus(ErrorCodes.ReauthenticationFailed), outcome),

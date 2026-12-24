@@ -75,8 +75,7 @@ public sealed partial class BackupScheduler(
     IAuditLog? audit = null,
     IAdminReauthenticator? reauth = null) : BackgroundService
 {
-    public const string LoginDisabledMessage =
-        "Changing the backup schedule or deleting a backup file needs admin login. Set MirbadLLM__AdminPassword (and restart MirbadLLM) first.";
+    public const string AdminRequiredMessage = "Changing the backup schedule or deleting a backup file needs the Admin role.";
 
     private static readonly TimeOnly DefaultDailyAt = new(3, 0);
 
@@ -189,7 +188,7 @@ public sealed partial class BackupScheduler(
     /// <summary>The fresh admin login (<see cref="BackupDestinationManager.RequireAdmin(IAdminReauthenticator?, ClaimsPrincipal?, ILogger, string, string)"/>) and a known caller for the audit line.</summary>
     private void RequireCaller(ClaimsPrincipal? user, string actor, string change)
     {
-        BackupDestinationManager.RequireAdmin(reauth, user, logger, change, LoginDisabledMessage);
+        BackupDestinationManager.RequireAdmin(reauth, user, logger, change, AdminRequiredMessage);
         ArgumentException.ThrowIfNullOrWhiteSpace(actor);
     }
 

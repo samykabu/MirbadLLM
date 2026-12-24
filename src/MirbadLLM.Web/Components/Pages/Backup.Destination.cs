@@ -19,10 +19,10 @@ public partial class Backup
     private bool _destSaveOpen;
     private bool _destDisconnectOpen;
     private string? _destError;
-    private bool _loginEnabled;
+    private bool _isAdmin;
     private readonly Dictionary<(string Server, string Share, string User), bool> _keptPasswords = [];
 
-    private static RenderFragment NeedsLogin => Text("Needs the admin login.");
+    private static RenderFragment NeedsLogin => Text("Needs the Admin role.");
 
     private async Task LoadDestinationAsync(bool prefill)
     {
@@ -146,7 +146,7 @@ public partial class Backup
 
     private string? TestOff => _destTesting ? "Testing…" : Missing is { } missing ? $"Test and Save are off: {missing}." : null;
 
-    private string? SaveOff => !_loginEnabled ? "Needs the admin login" : Missing is not null ? "Fill the fields first" : null;
+    private string? SaveOff => !_isAdmin ? "Needs the Admin role" : Missing is not null ? "Fill the fields first" : null;
 
     /// <summary>The destination card's note: where the share is mounted and its space, or the node's own disk.</summary>
     private string DestinationNote =>

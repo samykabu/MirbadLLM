@@ -142,7 +142,7 @@
                         <div class="c-field"><span class="c-lbl">Current certificate</span><span>expires <span class="c-num">@Nodes.CertExpiryText(row.CertNotAfter, _now)</span></span></div>
                     </div>
                     <p class="c-muted c-small">The command and the token appear once the token exists@(NodeOs(row) is { } os ? $"; it opens on the node's own system, {OsName(os)}" : "").</p>
-                    @LoginRequirement("node-rekey-password")
+                    @AdminRequirement("node-rekey-password")
                 }
                 break;
 
@@ -172,7 +172,7 @@
                            data-testid="node-revoke-typed" value="@_typed" @oninput="e => _typed = e.Value?.ToString() ?? string.Empty" />
                 </div>
                 <p class="c-muted c-small">While the revoke runs the node is drained; if it is refused, the drain is lifted again.</p>
-                @LoginRequirement("node-revoke-password")
+                @AdminRequirement("node-revoke-password")
                 break;
 
             case NodeAction.WithdrawToken:
@@ -192,7 +192,7 @@
     private NodeAdminService? _admin;
     private CertificateRotationService? _rotation;
     private TimeProvider _time = TimeProvider.System;
-    private bool _loginEnabled;
+    private bool _isAdmin;
     private DateTimeOffset _now;
     private string _typed = "";
     private bool _unplace;
@@ -256,7 +256,7 @@
         _admin = ServiceProvider.GetService<NodeAdminService>();
         _rotation = ServiceProvider.GetService<CertificateRotationService>();
         _time = ServiceProvider.GetService<TimeProvider>() ?? TimeProvider.System;
-        _loginEnabled = ServiceProvider.GetService<IAdminReauthenticator>()?.LoginEnabled ?? false;
+        _isAdmin = ServiceProvider.Can(UserRole.Admin);
     }
 
     protected override void OnParametersSet()
@@ -359,9 +359,9 @@
                 return "Rotating…";
             }
 
-            if (RequiresSession && !_loginEnabled)
+            if (RequiresSession && !_isAdmin)
             {
-                return "Needs admin login: off";
+                return "Needs the Admin role";
             }
 
             switch (r.Action)
@@ -404,13 +404,11 @@
         };
     }
 
-    private RenderFragment LoginRequirement(string id) => __builder =>
+    private RenderFragment AdminRequirement(string id) => __builder =>
     {
-        @if (!_loginEnabled)
+        @if (!_isAdmin)
         {
-            <Callout Tone="Tone.Busy" Icon="lock" Title="This action needs admin login" TestId="@($"{id}-disabled")">
-                Set <code>MirbadLLM__AdminPassword</code> and restart MirbadLLM first.
-            </Callout>
+            <Callout Tone="Tone.Busy" Icon="lock" Title="This action needs the Admin role" TestId="@($"{id}-disabled")" />
         }
 
     };

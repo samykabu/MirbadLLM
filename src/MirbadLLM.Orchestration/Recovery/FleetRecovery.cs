@@ -123,7 +123,7 @@ public sealed record FleetRecoveryRecord
 /// Fleet disaster recovery (design §9.4, <see cref="RestoreMode.FleetRecovery"/>, MN-113): on an <b>empty</b> master
 /// started in recovery mode, installs a version-2 backup with its CA — <c>master.json</c> (the backup's instance id and
 /// epoch), <c>pki/</c> (the backup's CA), <c>nodes.json</c> (uid, pins, addresses, approved/draining/revoked),
-/// <c>models.json</c> (v2, placements), <c>apikeys.json</c>, <c>host-services.json</c> and every other node's <c>host-services.{nodeId}.json</c>,
+/// <c>models.json</c> (v2, placements), <c>apikeys.json</c>, <c>users.json</c>, <c>host-services.json</c> and every other node's <c>host-services.{nodeId}.json</c>,
 /// and when the backup has them the running intent (<c>running-models.json</c>, seeded so the models come back), the
 /// agent-update setting, the benchmark/tuning history and the backup destination's kept settings — before normal registry and PKI
 /// initialization, requests the takeover (<c>{DataPath}/takeover</c>), removes the recovery marker and asks the host to
@@ -607,6 +607,14 @@ public sealed partial class FleetRecovery : IDisposable
         {
             using var keys = new JsonApiKeyStore(stagingOptions, _time, NullLogger<JsonApiKeyStore>.Instance);
             keyCount = (await keys.ImportAsync(secrets.ApiKeys, ct).ConfigureAwait(false)).Added;
+        }
+
+        // users.json: the console users (password hashes only). They replace the ones of this empty master.
+        if (secrets.Users is { Count: > 0 } savedUsers)
+        {
+            using var userStore = new JsonUserStore(stagingOptions, NullLogger<JsonUserStore>.Instance);
+            int added = await userStore.ImportAsync(savedUsers, ct).ConfigureAwait(false);
+            notes.Add($"Console users restored: {added}. Sign in as one of them after the restart.");
         }
 
         // tokens.json: saved tokens, encrypted with this master's Data Protection keys, which recovery keeps.

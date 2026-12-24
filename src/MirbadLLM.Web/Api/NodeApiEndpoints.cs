@@ -768,20 +768,14 @@ public sealed partial class NodeAdminService
 
     private void Reauthenticate(NodeApiCaller caller)
     {
-        if (_reauth is null || !_reauth.LoginEnabled)
-        {
-            throw new NodeApiException(ErrorCodes.ReauthenticationFailed,
-                "Admin login is disabled (no MirbadLLM:AdminPassword), so this action cannot be confirmed.");
-        }
-
-        switch (_reauth.Verify(caller.User))
+        switch (_reauth?.Verify(caller.User) ?? AdminReauthOutcome.RoleRequired)
         {
             case AdminReauthOutcome.Verified:
                 return;
             case AdminReauthOutcome.RateLimited:
                 throw new NodeApiException(ErrorCodes.RateLimited, "Too many password attempts. Try again in a minute.", StatusCodes.Status429TooManyRequests);
-            case AdminReauthOutcome.LoginDisabled:
-                throw new NodeApiException(ErrorCodes.ReauthenticationFailed, "Admin login is disabled, so this action cannot be confirmed.");
+            case AdminReauthOutcome.RoleRequired:
+                throw new NodeApiException(ErrorCodes.ReauthenticationFailed, RoleGate.Reason(UserRole.Admin) + ". Nothing was changed.");
             default:
                 throw new NodeApiException(ErrorCodes.ReauthenticationFailed, "Sign in to the portal to perform this action.");
         }

@@ -72,7 +72,9 @@ public static class BackupServiceCollectionExtensions
             DataPath(sp),
             sp.GetService<StartupTimeTracker>(),
             sp.GetService<INodeHostServiceManagers>(),
-            sp.GetService<StableNameStore>()));
+            sp.GetService<StableNameStore>(),
+            sp.GetService<JsonUserStore>(),
+            sp.GetService<AdminCredential>()));
         services.AddSingleton<BackupDownloadTokens>();
         services.AddSingleton(sp => new BackupScheduler(
             sp.GetRequiredService<BackupService>(),

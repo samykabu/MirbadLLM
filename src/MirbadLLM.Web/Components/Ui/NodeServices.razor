@@ -12,7 +12,7 @@
     option C's "services"). Two places, one part (changes.md 6.30, FL-19):
     - the Services page (ShowNodeSelector): the page head with the node choice and the age of the reading, five figures
       (managed, need you, RAM and GPU memory they hold, found and not managed: changes.md 6.32), and one switch Managed /
-      Discovered (Discovered: everything found, filtered by kind, "Add to managed…" behind admin login);
+      Discovered (Discovered: everything found, filtered by kind, "Add to managed…" for an Admin);
     - a node's Services tab (NodeId set): the Managed table of that node and a link to the Services page.
     Every row has one action area at its end: Start… or Restart… and Stop… as buttons, Protect, Unprotect… and Stop
     managing… in its menu (changes.md 6.31, FL-18). Each action asks first where today's code asks, goes through the
@@ -238,9 +238,9 @@ else
         </p>
     }
 
-    @if (!_loginEnabled)
+    @if (!_isAdmin)
     {
-        <Callout Tone="Tone.Busy" Icon="lock" Title="Admin login is off on this master" TestId="whitelist-dialog-login-disabled">@HostServiceManagerLoginMessage</Callout>
+        <Callout Tone="Tone.Busy" Icon="lock" Title="Needs the Admin role" TestId="whitelist-dialog-needs-admin">@WhitelistNeedsAdmin</Callout>
     }
     else if (NeedsReauth)
     {
@@ -290,7 +290,7 @@ else
     private int? _discoveredSize;
     private int _ticks;
 
-    private bool _loginEnabled;
+    private bool _isAdmin;
     private string _clientKey = "unknown";
     private bool _wlOpen;
     private WhitelistMode _wlMode;
@@ -475,8 +475,8 @@ else
         }
     }
 
-    private static string HostServiceManagerLoginMessage =>
-        "Adding a service to Managed, Protect, Unprotect and Stop managing need a signed-in admin. Set MirbadLLM__AdminPassword and restart MirbadLLM first.";
+    private static string WhitelistNeedsAdmin =>
+        "Adding a service to Managed, Protect, Unprotect and Stop managing need the Admin role.";
 
     private string ViewIntro => _topTab == "managed"
         ? $"Services MirbadLLM may start and stop on {SelectedNodeName}, to free memory for models."
@@ -684,7 +684,7 @@ else
                                 <Icon Name="lock" /> Unprotect…
                             </button>
                         }
-                        else if (_loginEnabled)
+                        else if (_isAdmin)
                         {
                             <button type="button" role="menuitem" tabindex="-1" data-testid="@($"protect-{s.Name}")" @onclick="() => ProtectAsync(s)">
                                 <Icon Name="lock" /> Protect
@@ -692,7 +692,7 @@ else
                         }
                         else
                         {
-                            <span class="c-off" data-testid="@($"protect-{s.Name}")" data-off="true"><Icon Name="lock" />Protect: needs admin login</span>
+                            <span class="c-off" data-testid="@($"protect-{s.Name}")" data-off="true"><Icon Name="lock" />Protect: needs the Admin role</span>
                         }
                         <button type="button" role="menuitem" tabindex="-1" aria-haspopup="dialog" data-testid="@($"remove-{s.Name}")" @onclick="() => AskRemove(s)">
                             <Icon Name="close" /> Stop managing…
@@ -839,14 +839,10 @@ else
 
     private RenderFragment DiscoveredCard() => __builder =>
     {
-        @if (!_loginEnabled)
+        @if (!_isAdmin)
         {
-            <Callout Tone="Tone.Busy" Icon="lock" Title="Admin login is off on this master" TestId="whitelist-login-disabled">
-                <ChildContent>
-                    Start, Stop, Restart and Start at boot work as usual. Adding a service to Managed, Protect, Unprotect and Stop managing need a
-                    signed-in admin: set <code>MirbadLLM__AdminPassword</code> and restart MirbadLLM.
-                </ChildContent>
-                <Actions><ActionButton Small="true" Href="profile" TestId="whitelist-login-profile">Admin profile</ActionButton></Actions>
+            <Callout Tone="Tone.Busy" Icon="lock" Title="Changing services needs the Admin role" TestId="whitelist-needs-admin">
+                You see every service and its state. An Admin starts, stops and manages them.
             </Callout>
         }
         <GridRow Fill="true">
@@ -1028,7 +1024,7 @@ else
         _nodeRegistry = ServiceProvider.GetService<INodeRegistry>();
         _requestedNodeId = NodeId ?? NodeSelector.FromQuery(Nav);
         _kindTab = NodeSelector.FromQuery(Nav, KindQueryKey) is { } kind && KindIds.Contains(kind, StringComparer.Ordinal) ? kind : "all";
-        _loginEnabled = ServiceProvider.GetService<IAdminReauthenticator>()?.LoginEnabled ?? false;
+        _isAdmin = ServiceProvider.Can(UserRole.Admin);
         _clientKey = (await AdminCallers.ResolveAsync(ServiceProvider)).ClientKey; // sid-keyed budget (W8 review MN-128)
         _cts = new CancellationTokenSource();
         _live = LiveDataService.Resolve(ServiceProvider, out _ownsLive);
@@ -1729,10 +1725,10 @@ else
 
     private string WhitelistName => _wlMode == WhitelistMode.Add ? _wlAdd?.Name ?? "" : _wlTarget?.Name ?? "";
 
-    private bool WhitelistReady => _loginEnabled
+    private bool WhitelistReady => _isAdmin
         && (!NeedsReauth || (string.Equals(_wlTyped.Trim(), WhitelistName, StringComparison.Ordinal)));
 
-    private string WhitelistOffReason => _loginEnabled ? "Off until the name is typed" : "Needs admin login: off";
+    private string WhitelistOffReason => _isAdmin ? "Off until the name is typed" : "Needs the Admin role";
 
     private string WhitelistTitle => _wlMode switch
     {

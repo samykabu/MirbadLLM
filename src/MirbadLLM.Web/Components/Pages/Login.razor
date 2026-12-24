@@ -2,109 +2,71 @@
 @attribute [AllowAnonymous]
 @layout EmptyLayout
 @inject IAntiforgery Antiforgery
+@inject UserAccounts Accounts
+@inject NavigationManager Nav
 @* Sign in (redesign changes.md 1.33 and 1.34; review AC-12). One state per cause, named by the word the endpoints
-   put in the address (SignInPages): a wrong password under the field; too many tries with the time left; a form
+   put in the address (SignInPages): a wrong name or password under the fields; too many tries with the time left; a form
    that expired, with Reload; signed out, with the address to return to; the password was changed. While sign-in is
    paused and while the form is stale the button is off and says why.
-   Rendered statically, with no circuit: the form is an ordinary POST to /login/submit, and the pause clock and the
-   dialog's buttons are plain browser behaviour (js/auth.js). *@
+   Rendered statically, with no circuit: the form is an ordinary POST to /login/submit, and the pause clock is plain
+   browser behaviour (js/auth.js). A new master, where nobody can sign in yet, goes to the first Admin page. *@
 
 <PageTitle>Sign in · MirbadLLM</PageTitle>
 
-<CPage TestId="login">
-    <div class="c-lg">
-        <a class="c-brand c-lg-brand" href="login" aria-label="MirbadLLM"><img src="@Assets["brand/mirbadllm-mark.png"]" alt="" width="24" height="24" /><span>Mirbad<b>LLM</b></span></a>
-        <Card Span="0" Label="Sign in" BodyClass="c-stack">
-            <ChildContent>
-                <h1 tabindex="-1">Sign in</h1>
-                <p class="c-muted c-small">Admin access to this MirbadLLM console: models, nodes, benchmarks and API keys.</p>
-
-                @switch (_state)
+<SignInFrame Title="Sign in" TestId="login" State="@_state" Left="@_left" Fresh="@_fresh" ExpiredName="sign-in form"
+             Intro="Your MirbadLLM console: models, nodes and benchmarks." Foot="The session ends when your password or role changes">
+    <ChildContent>
+        @if (Accounts.UsersUnreadable)
+        {
+            <Callout Tone="Tone.Failed" Title="The list of users can't be read" TestId="login-unreadable">
+                Only the admin password of the master works now. The cause is in the log of MirbadLLM.
+            </Callout>
+        }
+        @if (_state == SignInPages.SignedOut)
+        {
+            <Callout Tone="Tone.Idle" Title="You are signed out" Announce="true" TestId="login-out">
+                @if (_return is { Length: > 1 })
                 {
-                    case SignInPages.Paused:
-                        @* Not a live region: its clock changes every second and would be read out every second. The
-                           field and the button point at it instead. *@
-                        <div id="login-notice">
-                            <Callout Tone="Tone.Failed" Icon="clock" Title="Too many tries from this address" TestId="login-paused">
-                                Sign-in pauses after @AdminPasswordGuard.PermitLimit tries within a minute, until that minute ends. Tries are counted per
-                                address, together with password changes on Admin profile. It opens again in
-                                <b class="c-num" data-countdown="@_left" data-countdown-then="@_fresh" data-testid="login-left">@_left s</b>.
-                                The password was not checked this time.
-                            </Callout>
-                        </div>
-                        break;
-                    case SignInPages.Expired:
-                        <div id="login-notice">
-                            <Callout Tone="Tone.Busy" Icon="refresh" Title="This sign-in form expired" Announce="true" TestId="login-expired">
-                                <ChildContent>The page was open too long or was opened in another tab. The password was not checked. Reload and enter it again.</ChildContent>
-                                <Actions><ActionButton Small="true" Href="@_fresh" data-enhance-nav="false" TestId="login-reload">Reload</ActionButton></Actions>
-                            </Callout>
-                        </div>
-                        break;
-                    case SignInPages.SignedOut:
-                        <Callout Tone="Tone.Idle" Title="You are signed out" Announce="true" TestId="login-out">
-                            @if (_return is { Length: > 1 })
-                            {
-                                <text>After sign-in you return to <span class="c-mono c-lg-address" data-testid="login-return">@LocalAddress.Shown(_return)</span>.</text>
-                            }
-                            else
-                            {
-                                <text>After sign-in the Overview opens.</text>
-                            }
-                        </Callout>
-                        break;
-                    case SignInPages.Changed:
-                        <Callout Tone="Tone.Ready" Title="The admin password was changed" Announce="true" TestId="login-changed">
-                            Every session was signed out, this one too. Sign in with the new password.
-                        </Callout>
-                        break;
+                    <text>After sign-in you return to <span class="c-mono c-lg-address" data-testid="login-return">@LocalAddress.Shown(_return)</span>.</text>
                 }
+                else
+                {
+                    <text>After sign-in the Overview opens.</text>
+                }
+            </Callout>
+        }
+        else if (_state == SignInPages.Changed)
+        {
+            <Callout Tone="Tone.Ready" Title="Your new password is saved" Announce="true" TestId="login-changed">
+                Every session of yours was signed out, this one too. Sign in with the new password.
+            </Callout>
+        }
 
-                <form method="post" action="login/submit" class="c-lg-form">
-                    <input type="hidden" name="__RequestVerificationToken" value="@_antiforgeryToken" />
-                    <input type="hidden" name="returnUrl" value="@_return" />
-                    <div class="c-field">
-                        <label for="password">Admin password</label>
-                        <input type="password" class="@(Wrong ? "c-input c-is-invalid" : "c-input")" id="password" name="password" autocomplete="current-password"
-                               data-testid="login-password" required autofocus
-                               aria-invalid="@(Wrong ? "true" : null)" aria-describedby="@(Wrong ? "login-error" : Off ? "login-notice" : null)" />
-                        @if (Wrong)
-                        {
-                            <span class="c-err" id="login-error" role="alert" data-testid="login-error"><Icon Name="state-failed" />Wrong password. After @AdminPasswordGuard.PermitLimit tries in a minute sign-in pauses until that minute ends.</span>
-                        }
-                    </div>
-                    @if (Off)
-                    {
-                        <ActionButton Type="submit" TestId="login-submit"
-                                      DisabledReason="@(_state == SignInPages.Paused ? "Off until the pause ends; it turns on by itself." : "Off until the page is reloaded.")">Sign in</ActionButton>
-                    }
-                    else
-                    {
-                        <ActionButton Type="submit" Kind="ButtonKind.Primary" TestId="login-submit">Sign in</ActionButton>
-                    }
-                </form>
-            </ChildContent>
-            <Footer><span>API clients never sign in here: they call <span class="c-mono">/v1</span> with an API key.</span></Footer>
-            <FooterActions>
-                <ActionButton Small="true" Kind="ButtonKind.Ghost" commandfor="login-reset" command="show-modal" aria-haspopup="dialog" TestId="login-forgot">Forgot the password?</ActionButton>
-            </FooterActions>
-        </Card>
-        <p class="c-muted c-small c-lg-foot">One admin account · no user names · the session ends when the password changes</p>
-    </div>
-
-    @* A modal dialog opened and closed by the browser itself (invoker commands; js/auth.js for a browser without them). *@
-    <dialog class="c-ui c-dlg" id="login-reset" aria-labelledby="login-reset-title" data-testid="login-reset">
-        <header>
-            <h2 id="login-reset-title">Reset a forgotten admin password</h2>
-            <button type="button" class="c-btn c-btn--ghost c-btn--icon" commandfor="login-reset" command="close" aria-label="Close"><Icon Name="close" /></button>
-        </header>
-        <div class="c-db">
-            <p>It is done on the machine that runs the MirbadLLM master. Nothing in this console can reset it.</p>
-            <ResetPasswordSteps />
-        </div>
-        <footer><button type="button" class="c-btn c-btn--primary" commandfor="login-reset" command="close" autofocus>Close</button></footer>
-    </dialog>
-</CPage>
+        <form method="post" action="login/submit" class="c-lg-form">
+            <input type="hidden" name="__RequestVerificationToken" value="@_antiforgeryToken" />
+            <input type="hidden" name="returnUrl" value="@_return" />
+            <div class="c-field">
+                <label for="username">User name or email</label>
+                <input class="@(Wrong ? "c-input c-is-invalid" : "c-input")" id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false"
+                       data-testid="login-username" required autofocus aria-invalid="@(Wrong ? "true" : null)" aria-describedby="@Described" />
+            </div>
+            <div class="c-field">
+                <label for="password">Password</label>
+                <input type="password" class="@(Wrong ? "c-input c-is-invalid" : "c-input")" id="password" name="password" autocomplete="current-password"
+                       data-testid="login-password" required aria-invalid="@(Wrong ? "true" : null)" aria-describedby="@Described" />
+                @if (Wrong)
+                {
+                    <span class="c-err" id="login-error" role="alert" data-testid="login-error"><Icon Name="state-failed" />Wrong user name or password. After @AdminPasswordGuard.PermitLimit tries in a minute sign-in pauses until that minute ends.</span>
+                }
+            </div>
+            <ActionButton Type="submit" Kind="@(Off ? ButtonKind.Default : ButtonKind.Primary)" TestId="login-submit" DisabledReason="@SignInFrame.Off(_state)">Sign in</ActionButton>
+        </form>
+    </ChildContent>
+    <Footer><span>API clients never sign in here: they call <span class="c-mono">/v1</span> with an API key.</span></Footer>
+    <FooterActions>
+        <ActionButton Small="true" Kind="ButtonKind.Ghost" Href="forgot-password" TestId="login-forgot">Forgot password?</ActionButton>
+    </FooterActions>
+</SignInFrame>
 
 @code {
     /// <summary>Where sign-in leads afterwards. Kept and printed only when it is an address of this console.</summary>
@@ -130,10 +92,18 @@
 
     private bool Wrong => _state == SignInPages.Wrong;
 
-    private bool Off => _state is SignInPages.Paused or SignInPages.Expired;
+    private bool Off => SignInFrame.Off(_state) is not null;
+
+    private string? Described => Wrong ? "login-error" : Off ? "login-notice" : null;
 
     protected override void OnInitialized()
     {
+        if (Accounts.NeedsFirstAdmin)
+        {
+            Nav.NavigateTo("first-admin");
+            return;
+        }
+
         _return = LocalAddress.Is(ReturnUrl) ? ReturnUrl : null;
         // The same page with no state: what Reload opens and what the pause clock opens when it ends.
         _fresh = SignInPages.Login(returnUrl: _return).TrimStart('/');

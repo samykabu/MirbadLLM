@@ -122,17 +122,16 @@ public enum AdminReauthOutcome
     Verified,
     WrongPassword,
     RateLimited,
-    LoginDisabled,
     LoginRequired,
+
+    /// <summary>Signed in, but without the Admin role.</summary>
+    RoleRequired,
 }
 
 /// <summary>Authorizes sensitive changes using the server-resolved portal session.</summary>
 public interface IAdminReauthenticator
 {
-    /// <summary>False when no admin password is configured; whitelist changes are then refused.</summary>
-    bool LoginEnabled { get; }
-
-    /// <summary>Rejects missing, anonymous or legacy sessions. Never accepts a password in place of a session.</summary>
+    /// <summary>Verified only for a current session of an Admin. Never accepts a password in place of a session.</summary>
     AdminReauthOutcome Verify(System.Security.Claims.ClaimsPrincipal? user);
 }
 

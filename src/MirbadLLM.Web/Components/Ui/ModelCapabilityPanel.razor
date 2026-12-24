@@ -324,7 +324,7 @@
             caller = await AdminCallers.ResolveAsync(Services, AuthenticationState);
             if (FencingConfirmation.Reauthenticate(Services.GetService<IAdminReauthenticator>(), caller.User) is { } refusal)
             {
-                _error = refusal.Outcome == AdminReauthOutcome.LoginDisabled ? "Enable admin login to run a capability check." : refusal.Message;
+                _error = refusal.Outcome == AdminReauthOutcome.RoleRequired ? "A capability check needs the Admin role." : refusal.Message;
                 result = AuditResults.Refused;
                 return;
             }

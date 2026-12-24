@@ -6,7 +6,9 @@ using Microsoft.Extensions.Options;
 namespace MirbadLLM.Web;
 
 /// <summary>
-/// Signs out an admin cookie whose ticket has no session id (<see cref="ClaimTypes.Sid"/>, MN-132). The login adds a random
+/// Ends a session that is no longer good: its user is gone, turned off, or changed role or password since
+/// (<see cref="UserAccounts.UserOf"/>; a cookie from before there were users names none). Also
+/// signs out a cookie whose ticket has no session id (<see cref="ClaimTypes.Sid"/>, MN-132). The login adds a random
 /// <c>sid</c> since the W7 review (MN-126, D81); a cookie issued before that deploy has none, and with the 7-day sliding
 /// expiry it would be renewed without one for as long as it is used. Such a session has no session hash: its audit actor
 /// would be the shared <c>admin:{hash of "admin"}</c> and, on a Blazor circuit (no request, so no remote IP), its password
@@ -37,7 +39,7 @@ public sealed class SessionCookieValidation : IPostConfigureOptions<CookieAuthen
             }
 
             if (context.Principal is { } principal && (!HasSessionId(principal) ||
-                context.HttpContext.RequestServices.GetService<AdminCredential>()?.IsCurrent(principal.FindFirst("admin-credential")?.Value) == false))
+                context.HttpContext.RequestServices.GetService<UserAccounts>() is { } accounts && accounts.UserOf(principal) is null))
             {
                 context.RejectPrincipal();
                 await context.HttpContext.SignOutAsync(context.Scheme.Name).ConfigureAwait(false);

@@ -104,9 +104,9 @@
                 </li>
             </ul>
         }
-        @if (!_loginEnabled)
+        @if (!_isAdmin)
         {
-            <Callout Tone="Tone.Failed" Icon="lock" Title="Admin login is off" TestId="takeover-login-disabled">@LoginOffText</Callout>
+            <Callout Tone="Tone.Failed" Icon="lock" Title="Needs the Admin role" TestId="takeover-needs-admin">@NotAdminText</Callout>
         }
         else
         {
@@ -145,9 +145,9 @@
                 <li>If that other master still runs, it loses @NameOf(node.NodeId) and the two take it from each other.</li>
             </ul>
         }
-        @if (!_loginEnabled)
+        @if (!_isAdmin)
         {
-            <Callout Tone="Tone.Failed" Icon="lock" Title="Admin login is off" TestId="continue-login-disabled">@LoginOffText</Callout>
+            <Callout Tone="Tone.Failed" Icon="lock" Title="Needs the Admin role" TestId="continue-needs-admin">@NotAdminText</Callout>
         }
         else
         {
@@ -166,12 +166,11 @@
 
 @code {
     /// <summary>
-    /// What to do when admin login is off (changes.md 1.17): the flag file is named with its real folder, where the
-    /// text read "{DataPath}/takeover".
+    /// What a user who is not an Admin can do (changes.md 1.17): the flag file is named with its real folder.
     /// </summary>
-    private string LoginOffText =>
-        "A takeover from this page needs a signed-in admin, and no MirbadLLM__AdminPassword is set. Set an admin password " +
-        $"and restart MirbadLLM, or create the takeover flag file {_flagFile} after confirming the previous master is stopped.";
+    private string NotAdminText =>
+        "A takeover from this page needs the Admin role. Ask an Admin, " +
+        $"or create the takeover flag file {_flagFile} on the master after confirming the previous master is stopped.";
 
     /// <summary>The takeover flag file as the master reads it; a description when this host does not say where its data is.</summary>
     private string _flagFile = "named \"takeover\" in MirbadLLM's data folder";
@@ -183,7 +182,7 @@
     private TimeProvider _time = TimeProvider.System;
     private FencingOptions _fencing = new();
     private TimeSpan _infoTimeout = new TakeoverServiceOptions().InfoTimeout;
-    private bool _loginEnabled;
+    private bool _isAdmin;
     private System.Security.Claims.ClaimsPrincipal? _user;
     private string _actor = AuditActors.ApiCaller("unknown");
 
@@ -210,15 +209,15 @@
     public TimeSpan PollInterval { get; set; } = TimeSpan.FromSeconds(2);
 
     private bool CanConfirmTakeover =>
-        _loginEnabled && !_running &&
+        _isAdmin && !_running &&
         string.Equals(_typed.Trim(), TakeoverConfirmations.PreviousMasterStopped, StringComparison.OrdinalIgnoreCase);
 
     private bool CanConfirmContinue =>
-        _loginEnabled && !_running && _continueNode is { AgentEpoch: not null } &&
+        _isAdmin && !_running && _continueNode is { AgentEpoch: not null } &&
         _continueTakeoverId is not null && string.Equals(_typed.Trim(), _continueNode.NodeId, StringComparison.Ordinal);
 
     /// <summary>What turns a dialog's confirm button on, printed next to it while it is off (changes.md 0.5).</summary>
-    private string? WhyOff(string whenLoginIsOn) => _running ? null : _loginEnabled ? whenLoginIsOn : "Needs admin login";
+    private string? WhyOff(string whenLoginIsOn) => _running ? null : _isAdmin ? whenLoginIsOn : "Needs the Admin role";
 
     private string InfoTimeoutText => _infoTimeout.TotalSeconds.ToString("0.#", CultureInfo.InvariantCulture) + " s";
 
@@ -232,7 +231,7 @@
 
         _cache = Services.GetService<INodeStatusCache>();
         _reauth = Services.GetService<IAdminReauthenticator>();
-        _loginEnabled = _reauth?.LoginEnabled ?? false;
+        _isAdmin = Services.Can(UserRole.Admin);
         _audit = Services.GetService<IAuditLog>() ?? NullAuditLog.Instance;
         _time = Services.GetService<TimeProvider>() ?? TimeProvider.System;
         _fencing = Services.GetService<IOptions<FencingOptions>>()?.Value ?? new FencingOptions();
@@ -497,7 +496,7 @@
         }
 
         await RefuseAsync(action, nodeId, target, refusal);
-        return refusal.Outcome == AdminReauthOutcome.LoginDisabled ? $"Admin login is off. {LoginOffText}" : $"{refusal.Message} {nothingDone}";
+        return refusal.Outcome == AdminReauthOutcome.RoleRequired ? NotAdminText : $"{refusal.Message} {nothingDone}";
     }
 
     /// <summary>The refused line the fencing API writes for the same refusal (the coordinator writes the others).</summary>

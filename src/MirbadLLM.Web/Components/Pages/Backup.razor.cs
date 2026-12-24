@@ -56,7 +56,7 @@ public partial class Backup
     protected override async Task OnInitializedAsync()
     {
         _destinations = ServiceProvider.GetService<IBackupDestinationManager>();
-        _loginEnabled = ServiceProvider.GetService<IAdminReauthenticator>()?.LoginEnabled ?? false;
+        _isAdmin = ServiceProvider.Can(UserRole.Admin);
         var caller = await AdminCallers.ResolveAsync(ServiceProvider, AuthenticationState);
         _caller = caller;
         HostNode = await BackupPages.HostNodeAsync(ServiceProvider);
@@ -160,13 +160,13 @@ public partial class Backup
 
     private string? ScheduleOff =>
         !_schedule.ScheduleEditable ? "This master has no data folder, so the schedule comes from configuration (MirbadLLM:Backup)."
-        : !_loginEnabled ? "Needs the admin login"
+        : !_isAdmin ? "Needs the Admin role"
         : ScheduleChange is not { } change ? $"Keep newest must be a whole number from 1 to {BackupScheduleSettings.MaxKeep}."
         : BackupScheduleSettings.Problem(change) is { } problem ? problem
         : !ScheduleChanged ? "Nothing changed yet."
         : null;
 
-    /// <summary>Save schedule: the fresh admin login (D2), as Save destination; a refusal is said beside the button.</summary>
+    /// <summary>Save schedule: a signed-in Admin (D2), as Save destination; a refusal is said beside the button.</summary>
     private async Task SaveScheduleAsync()
     {
         if (ScheduleChange is not { } change)
@@ -207,7 +207,7 @@ public partial class Backup
 
     private bool _useConfigurationOpen;
 
-    /// <summary>"Use configuration again" (fix round item 5): deletes the saved schedule, behind its dialog and the admin login.</summary>
+    /// <summary>"Use configuration again" (fix round item 5): deletes the saved schedule, behind its dialog, for an Admin.</summary>
     private async Task<Outcome?> UseConfigurationAsync()
     {
         if (_caller is not { } caller)
@@ -260,7 +260,7 @@ public partial class Backup
             return Outcome.Fail("No file is chosen. Close this and press Delete… on the file again.");
         }
 
-        // The fresh admin login (D2); the actor is the signed-in caller, never a stand-in.
+        // A signed-in Admin (D2); the actor is the signed-in caller, never a stand-in.
         if (_caller is not { } caller)
         {
             return Outcome.Fail("Sign in to the portal. Nothing was deleted.");
