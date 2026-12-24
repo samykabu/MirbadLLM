@@ -612,6 +612,7 @@
         // The rule of the Nodes card's bar (NodeTable.BarMath.Admittable): free, capped at the total, less the reserve.
         static double Admittable(double total, double available, double reserve) => Math.Max(0, Math.Clamp(available, 0, total) - reserve);
     }
+
     /// <summary>Running · waiting over the scope's Ready models; "not reported" when no engine reports a load (never two bare dashes).</summary>
     private string PulseLoad => !_latestKpis.Values.Any(k => UiFormat.HasValue(k.Load.RunningRequests) || UiFormat.HasValue(k.Load.WaitingRequests))
         ? "not reported"
