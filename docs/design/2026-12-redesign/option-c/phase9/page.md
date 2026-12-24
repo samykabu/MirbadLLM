@@ -7,7 +7,8 @@ second bar and verdict and the lists' cards.
 ## 1. State
 
 Done. The page is built, tested and seen in a browser in the busy, calm and full demo states. Build: 0 warnings.
-Tests: the full run at the end is in the report; the Overview classes are listed in section 4.
+Tests: full `dotnet test tests/MirbadLLM.UnitTests` at the end: 7,254 total, 7,239 passed, 0 failed, 15 skipped (the
+base had 7,244). New tests: `DashboardGroupingTests.V3.cs` (8), the two tip tests, two `SignalChart`/readout checks.
 
 The page now, top to bottom (1366 px):
 
