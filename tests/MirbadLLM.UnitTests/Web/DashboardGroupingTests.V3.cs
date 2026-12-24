@@ -177,6 +177,22 @@ public sealed partial class DashboardGroupingTests
         Assert.Null(Dashboard.LargestForNewModel([new NodeGroupView { Id = "new", Name = "new", State = NodeState.Online }]));
     }
 
+    [Fact]
+    public void ServiceLevel_SaysACleanWindow_FromTheRouter_WhenNoEngineReportsFinishReasons()
+    {
+        var history = new NodeMetricsHistory();
+        history.Kpis["qwen"] = Gen(10); // no finish reasons: the failed-requests trend is empty
+        var (ctx, _, _) = TwoNodes(history: history);
+        using (ctx)
+        {
+            ctx.Services.AddSingleton<IRouterStats>(new FakeRouterStats([new RouterModelStats("qwen", 40, 0, 0)], [new RouterModelStats("qwen", 40, 0, 0)]));
+            var cut = ctx.Render<Dashboard>();
+
+            Assert.Equal("0 of 40 · target under 2 %", cut.Find("[data-testid=kpi-errors-detail]").TextContent);
+            Assert.Equal("last 15 min · no failure in the window", cut.Find("[data-testid=service-level] .c-note").TextContent);
+        }
+    }
+
     // ---------- the Models card: rows stay in place until Sort again ----------
 
     [Fact]

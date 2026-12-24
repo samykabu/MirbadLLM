@@ -1216,12 +1216,15 @@
         _errorStreak = ZeroErrorStreak();
     }
 
-    /// <summary>"no failure for 47 min" from the failed-requests trend; "no failure in the window" for a clean window; null without traffic.</summary>
+    /// <summary>
+    /// "no failure for 47 min" from the failed-requests trend; "no failure in the window" for a clean window, from the
+    /// trend or, when no engine reports finish reasons, from the router's finished requests in the window; null without traffic.
+    /// </summary>
     private string? ZeroErrorStreak()
     {
         if (!_errTrend.Any(v => v is not null))
         {
-            return null;
+            return _pulse.Finished > 0 && _pulse.Failed == 0 ? "no failure in the window" : null;
         }
 
         for (int i = _errTrend.Count - 1; i >= 0; i--)
