@@ -169,10 +169,11 @@ public sealed class MonitoringTests
         Assert.Contains("10", req.TextContent, StringComparison.Ordinal);
         Assert.Contains("20.0 % failed", req.TextContent, StringComparison.Ordinal);
         Assert.NotNull(req.QuerySelector(".c-warn-t svg"));
-        // The Failed requests tile counts the window (default 15 min), not the master's lifetime, and says so.
+        // The Failed requests tile counts the window (default 15 min), not the master's lifetime: it sits under "Last 15 min".
         Assert.Equal(TimeSpan.FromMinutes(15), router.LastWindow);
         Assert.Equal("10", cut.Find("[data-testid=kpi-errors-value]").TextContent);
-        Assert.Equal("4 of 40 in 15 min", cut.Find("[data-testid=kpi-errors-detail]").TextContent);
+        Assert.Equal("4 of 40 · target under 2 %", cut.Find("[data-testid=kpi-errors-detail]").TextContent);
+        Assert.Equal("Last 15 min", cut.Find("[data-testid=figures-window] .c-ov-grph .c-h3").TextContent);
         Assert.Contains("c-warn", cut.Find("[data-testid=kpi-errors-value]").ParentElement!.ClassList);
         Assert.Equal("1", cut.Find("[data-testid=pulse-in-flight]").TextContent);
 
@@ -401,12 +402,10 @@ public sealed class MonitoringTests
         Assert.Equal("models/model-c/overview", off.QuerySelector("a.c-name")!.GetAttribute("href"));
         Assert.Contains("Stopped", cut.Find("[data-testid=model-off-state-model-c]").TextContent, StringComparison.Ordinal);
         Assert.NotNull(cut.Find("[data-testid=start-model-c]"));
-        // Ready is the first tile, counted by state, and names the rest.
-        Assert.Equal("1", cut.Find("[data-testid=kpi-ready-value]").TextContent);
-        Assert.Equal("of 2", cut.Find("[data-testid=kpi-ready-unit]").TextContent);
-        Assert.Equal("1 stopped", cut.Find("[data-testid=kpi-ready-detail]").TextContent);
+        // Ready is counted by state in the verdict (phase 9, V3: no Ready tile): green counts the models that should run.
+        Assert.StartsWith("1 model Ready", cut.Find("[data-testid=overview-verdict]").TextContent.Trim(), StringComparison.Ordinal);
         // The generation rate is the last sample interval, not the chart window, and the tile says so.
-        Assert.Equal("1 model · last 2 s sample", cut.Find("[data-testid=kpi-gen-detail]").TextContent);
+        Assert.Equal("1 model · last 2 s", cut.Find("[data-testid=kpi-gen-detail]").TextContent);
     }
 
     private sealed class FixedMaintenance(MaintenanceState? state) : IMaintenanceMode
@@ -464,7 +463,8 @@ public sealed class MonitoringTests
         Assert.Equal("Time window", group.GetAttribute("aria-label"));
         Assert.Equal(["5 min", "15 min", "60 min"], group.QuerySelectorAll("button").Select(b => b.TextContent));
         Assert.Equal("true", cut.Find("[data-testid=window-15]").GetAttribute("aria-pressed"));
-        Assert.Equal("overview", group.GetAttribute("data-tip"));
+        // The control heads the windowed group of figures (phase 9, V3).
+        Assert.NotNull(cut.Find("[data-testid=figures-window] [data-testid=window-selector]"));
 
         cut.Find("[data-testid=window-5]").Click();
 
@@ -474,7 +474,9 @@ public sealed class MonitoringTests
             Assert.Equal("false", cut.Find("[data-testid=window-15]").GetAttribute("aria-pressed"));
             Assert.EndsWith("last 5 min", cut.Find("[data-testid=node-groups] .c-note").TextContent, StringComparison.Ordinal); // the host's history
             // The KPI strip follows the window too; the Models card's figures count since start, so its head names no window (phase 9).
-            Assert.Equal("Figures for this host, last 5 min", cut.Find("[data-testid=kpi-strip] section").GetAttribute("aria-label"));
+            Assert.Equal("Figures, last 5 min, this host", cut.Find("[data-testid=figures-window]").GetAttribute("aria-label"));
+            Assert.Equal("Last 5 min", cut.Find("[data-testid=figures-window] .c-ov-grph .c-h3").TextContent);
+            Assert.Equal("Figures now, this host", cut.Find("[data-testid=figures-now]").GetAttribute("aria-label"));
             Assert.EndsWith("· this host", cut.Find("[data-testid=model-table] .c-note").TextContent, StringComparison.Ordinal);
         });
     }
@@ -521,6 +523,6 @@ public sealed class MonitoringTests
 
         Assert.Contains("Tuning", cut.Find("[data-testid=model-state-model-a]").TextContent, StringComparison.Ordinal);
         Assert.Equal("models/model-a/tune", cut.Find("[data-testid=model-job-link-model-a]").GetAttribute("href"));
-        Assert.NotNull(cut.Find("[data-testid=dashboard-updated]").GetAttribute("data-live-at"));
+        // The page's "Updated" stamp is the second bar's since phase 9 (DashboardGroupingTests.SubNavScope).
     }
 }

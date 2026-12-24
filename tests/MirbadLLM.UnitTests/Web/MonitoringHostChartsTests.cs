@@ -268,7 +268,7 @@ public sealed class MonitoringHostChartsTests
         // The signal stacks generation only: the embedding model shows its input rate in the leaderboard, and the cell says so.
         Assert.DoesNotContain("Qwen3-Embedding-4B", signalLegend, StringComparison.Ordinal);
         Assert.Equal("80", cut.Find("[data-testid=kpi-gen-value]").TextContent.Trim());
-        Assert.Equal("1 model · last 2 s sample", cut.Find("[data-testid=kpi-gen-detail]").TextContent);
+        Assert.Equal("1 model · last 2 s", cut.Find("[data-testid=kpi-gen-detail]").TextContent);
         var embedRate = cut.Find("[data-testid=model-tps-embed-4b]");
         Assert.Equal("500", embedRate.TextContent.Trim());
         Assert.Contains("input tok/s", embedRate.ParentElement!.TextContent, StringComparison.Ordinal);
@@ -283,6 +283,7 @@ public sealed class MonitoringHostChartsTests
         Assert.Equal("color:var(--ss-cat-2)", signal.QuerySelector("[data-testid=signal-legend] .c-sw")!.GetAttribute("style"));
         Assert.Equal("color:var(--ss-cat-2)", cut.Find("[data-testid=model-row-qwen36] .c-dot8").GetAttribute("style"));
         Assert.Equal("background:var(--ss-cat-1)", Key(memory, "Qwen3-Embedding-4B"));
-        Assert.Equal("color:var(--ss-cat-1)", cut.Find("[data-testid=model-row-embed-4b] .c-dot8").GetAttribute("style"));
+        // The embedding model is not in the Load chart (it generates nothing), so its row has no chart dot (ModelTable.Charted).
+        Assert.Empty(cut.FindAll("[data-testid=model-row-embed-4b] .c-dot8"));
     }
 }

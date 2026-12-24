@@ -2013,14 +2013,11 @@
         if (_history is null)
         {
             <Card Span="0" Title="Models" Note="needs monitoring history" Label="Models, no history" TestId="model-table">
-                <Actions><ActionButton Small="true" Href="models" Icon="layers">All models</ActionButton></Actions>
+                <Actions><ActionButton Small="true" Href="models" Icon="layers" TestId="model-table-all">All models</ActionButton></Actions>
                 <ChildContent>
                     <EmptyState Title="No speeds without history" Icon="activity" TestId="leaderboard-no-history">
-                        <ChildContent>Speed, Running · queued, KV cache and First token come from the samples monitoring keeps. State, memory and the router counts of every model are on Models.</ChildContent>
-                        <Actions>
-                            <ActionButton Href="models">Open Models</ActionButton>
-                            <ActionButton Href="services">Open Services</ActionButton>
-                        </Actions>
+                        <ChildContent>Speed, Running · queued, KV cache and First token come from the samples monitoring keeps. State, memory and the router counts of every model are on All models.</ChildContent>
+                        <Actions><ActionButton Href="services">Open Services</ActionButton></Actions>
                     </EmptyState>
                 </ChildContent>
             </Card>
@@ -2028,7 +2025,7 @@
         else if (ScopedPending)
         {
             <Card Span="0" Title="Models" Note="@ModelsNote" Label="@($"Models, {SelectedNodeName}")" TestId="model-table">
-                <Actions><ActionButton Small="true" Href="models" Icon="layers">All models</ActionButton></Actions>
+                <Actions><ActionButton Small="true" Href="models" Icon="layers" TestId="model-table-all">All models</ActionButton></Actions>
                 <ChildContent>
                     <EmptyState Title="@($"No model is placed on {SelectedNodeName}")" TestId="leaderboard-pending">
                         <ChildContent>@SelectedNodeName waits for approval. A pending node cannot take a model.</ChildContent>

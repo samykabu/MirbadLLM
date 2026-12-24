@@ -27,12 +27,14 @@ public sealed partial class DashboardGroupingTests
             var cut = ctx.Render<Dashboard>();
             Assert.True(cut.Markup.IndexOf("data-testid=\"kpi-strip\"", StringComparison.Ordinal)
                 < cut.Markup.IndexOf("data-testid=\"node-groups\"", StringComparison.Ordinal));
-            // Nothing is behind a fold (KIT rule 1), and the three Next links are in the Scope row.
+            // Nothing is behind a fold (KIT rule 1). The three Next links are in the second bar since phase 9 (V3:
+            // DashboardGroupingTests.SubNavScope); the page has none of its own.
             Assert.Empty(cut.FindAll("details"));
-            Assert.Equal(["chat", "access", "models"], cut.FindAll("[data-testid=overview-next] a").Select(a => a.GetAttribute("href")));
+            Assert.Empty(cut.FindAll("[data-testid=overview-next]"));
 
             // Scoped to a node, its Ready models are listed with their rates; one without a reading is a dash.
-            cut.Find("[data-testid=node-option-dgx]").Click();
+            OverviewScope.To(cut, "dgx");
+            cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=host-ready-here]")));
             var here = cut.Find("[data-testid=host-ready-here]");
             Assert.Equal("models/qwen/overview", here.QuerySelector("a")!.GetAttribute("href"));
             Assert.Equal("—", here.QuerySelector(".c-num")!.TextContent);
@@ -53,8 +55,8 @@ public sealed partial class DashboardGroupingTests
             // A node with no reading is one line: its name, its state and Review (phase 9, common change 24).
             Assert.Equal("true", cut.Find("[data-testid=node-group-new]").GetAttribute("data-short"));
             Assert.Equal(("Review", "nodes/new"), (cut.Find("[data-testid=node-group-open-new]").TextContent, cut.Find("[data-testid=node-group-open-new]").GetAttribute("href")));
-            Assert.Equal("New box · Pending approval", cut.Find("[data-testid=node-option-new]").TextContent);
-            Assert.Equal("2 of 3 online · scope a node for its history", cut.Find("[data-testid=node-groups] .c-note").TextContent);
+            // The card's note is the verdict's node sentence (VerdictWords.NodeSentence), then how many nodes report memory.
+            Assert.Equal("2 online · 1 awaiting approval · 2 of 2 nodes report memory · scope a node for its history", cut.Find("[data-testid=node-groups] .c-note").TextContent);
             // The tour points at the first bar: the first node that can hold a model.
             Assert.NotNull(cut.Find("[data-testid=node-group-dgx] [data-tour=overview-headroom]"));
             Assert.Single(cut.FindAll("[data-tour=overview-headroom]"));
@@ -62,16 +64,15 @@ public sealed partial class DashboardGroupingTests
             Assert.Equal("online", cut.Find("[data-testid=node-group-state-pc]").GetAttribute("data-state"));
             Assert.NotNull(cut.Find("[data-testid=node-group-state-pc] svg")); // colour + icon + text
             Assert.Contains("1 Ready of 2", cut.Find("[data-testid=node-group-summary-dgx]").TextContent, StringComparison.Ordinal);
-            Assert.Equal("3", cut.Find("[data-testid=kpi-ready-value]").TextContent);
-            Assert.Equal("of 5", cut.Find("[data-testid=kpi-ready-unit]").TextContent);
-            Assert.Equal("models", cut.Find("[data-testid=kpi-ready]").GetAttribute("href"));
+            // The verdict counts the models and the nodes (phase 9, V3: no Ready tile, no node count in a page head).
+            Assert.StartsWith("3 Ready", cut.Find("[data-testid=overview-verdict-counts]").TextContent.Trim(), StringComparison.Ordinal);
+            Assert.Equal("Nodes: 2 online · 1 awaiting approval", cut.Find("[data-testid=overview-verdict-nodes]").TextContent);
 
-            // Headroom only: no model cards, no page-level bar, a link to the full list instead.
+            // Headroom only: no model cards, no page-level bar, a link to the full list instead (once, in the Models head).
             Assert.Empty(cut.FindAll("article.model-card"));
             Assert.Empty(cut.FindAll("[data-testid=memory-bar]"));
-            Assert.Equal("models", cut.Find("[data-testid=all-models]").GetAttribute("href"));
-            Assert.Equal("Overview", cut.Find("[data-testid=page-title]").TextContent);
-            Assert.Contains("3 nodes", cut.Find("[data-testid=overview-node-count]").TextContent, StringComparison.Ordinal);
+            Assert.Equal("models", cut.Find("[data-testid=model-table-all]").GetAttribute("href"));
+            Assert.Equal("Overview", cut.Find("[data-testid=overview-title]").TextContent);
         }
     }
 
@@ -125,7 +126,7 @@ public sealed partial class DashboardGroupingTests
 
         Assert.Equal(["node-group-dgx"], GroupIds(cut));
         Assert.Empty(cut.FindAll("[data-testid=scope-track]"));
-        Assert.Equal("1 node · ", cut.Find("[data-testid=overview-node-count]").TextContent);
+        Assert.Equal("1 node online · Nothing needs you", cut.Find("[data-testid=overview-verdict-calm]").TextContent);
         // With one node its card carries its name and platform, the bar's parts are printed, and nothing is "scoped".
         var card = cut.Find("[data-testid=node-groups]");
         Assert.Equal("DGX Spark", card.QuerySelector("h2")!.TextContent);
@@ -161,7 +162,7 @@ public sealed partial class DashboardGroupingTests
             cut.WaitForAssertion(
                 () => Assert.Equal("true", cut.Find("[data-testid=node-group-pc]").GetAttribute("data-stale")),
                 TimeSpan.FromSeconds(15));
-            Assert.Equal("Office PC · Offline", cut.Find("[data-testid=node-option-pc]").TextContent);
+            Assert.Contains("Offline", cut.Find("[data-testid=node-group-state-pc]").TextContent, StringComparison.Ordinal);
         }
     }
 

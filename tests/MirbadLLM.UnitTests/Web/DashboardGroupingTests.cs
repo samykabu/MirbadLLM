@@ -331,7 +331,8 @@ public sealed partial class DashboardGroupingTests
             Assert.Equal(2, bar.QuerySelectorAll(".c-meter").Length);
 
             // Scoped to the node, each bar's parts are printed under it, with the GPU's name and size.
-            cut.Find("[data-testid=node-option-pc]").Click();
+            OverviewScope.To(cut, "pc");
+            cut.WaitForAssertion(() => Assert.Equal("Office PC", OverviewScope.Showing(cut)));
             string legend0 = cut.Find("[data-testid=node-pc-memory-gpu-0-legend]").TextContent;
             Assert.Contains("RTX 4060 Ti · 16.0 GiB total", legend0, StringComparison.Ordinal);
             Assert.Contains("models 10.0 · budget 14.0", legend0, StringComparison.Ordinal);
@@ -383,9 +384,9 @@ public sealed partial class DashboardGroupingTests
             Assert.Equal("draining", cut.Find("[data-testid=node-group-state-dgx]").GetAttribute("data-state"));
             Assert.Null(cut.Find("[data-testid=node-group-pc]").GetAttribute("data-stale"));
             Assert.Null(cut.Find("[data-testid=node-group-dgx]").GetAttribute("data-stale"));
-            // The Scope control says the same states as words.
-            Assert.Equal("Office PC · Degraded", cut.Find("[data-testid=node-option-pc]").TextContent);
-            Assert.Equal("DGX Spark · Draining", cut.Find("[data-testid=node-option-dgx]").TextContent);
+            // The states are words too (the second bar's Scope says the same, see DashboardGroupingTests.SubNavScope).
+            Assert.Contains("Degraded", cut.Find("[data-testid=node-group-state-pc]").TextContent, StringComparison.Ordinal);
+            Assert.Contains("Draining", cut.Find("[data-testid=node-group-state-dgx]").TextContent, StringComparison.Ordinal);
         }
     }
 
@@ -408,11 +409,12 @@ public sealed partial class DashboardGroupingTests
         {
             var cut = ctx.Render<Dashboard>();
 
-            // dgx 80.5 free of 119.7 (unified) + pc 6 + 15 free of 32 VRAM (discrete).
-            Assert.Equal("101.5", cut.Find("[data-testid=kpi-memory-value]").TextContent);
-            Assert.Equal("of 151.7 · 2 of 2 nodes", cut.Find("[data-testid=kpi-memory-detail]").TextContent);
+            // For a new model: the largest single place after its reserve, dgx 80.5 − 8 (pc's best GPU is 15 − 2); the
+            // fleet's free memory, dgx 80.5 (unified) + pc 6 + 15 VRAM (discrete), is the small line.
+            Assert.Equal("72.5", cut.Find("[data-testid=kpi-memory-value]").TextContent);
+            Assert.Equal("on DGX Spark, after reserve · 101.5 GiB free on 2 of 2 nodes", cut.Find("[data-testid=kpi-memory-detail]").TextContent);
             Assert.Equal("90", cut.Find("[data-testid=kpi-gpu-value]").TextContent);
-            Assert.Equal("busiest: Office PC", cut.Find("[data-testid=kpi-gpu-detail]").TextContent);
+            Assert.Equal("Office PC · 2 of 2 nodes report GPU use", cut.Find("[data-testid=kpi-gpu-detail]").TextContent);
         }
     }
 
