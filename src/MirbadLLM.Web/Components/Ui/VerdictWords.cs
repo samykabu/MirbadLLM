@@ -27,7 +27,7 @@ public sealed record VerdictPart(string Key, string Text);
 /// <summary>
 /// The words of the Overview verdict (phase 9 common changes 2, 3, 4 and r4 fix 1), as pure functions so the page and
 /// the Nodes card use the same sentences. Every count is <see cref="FleetStatus"/>'s; the two subsets inside the
-/// stopped count (paused, start blocked) are read with the product's own rules (<see cref="MaintenanceScope"/>,
+/// stopped count (paused, start blocked) are read with the product's own data (<see cref="MaintenanceState.PausedModelIds"/>,
 /// <see cref="ModelStatus.ImageChanged"/>), because FleetStatus does not count them.
 /// </summary>
 public static class VerdictWords
@@ -118,7 +118,7 @@ public static class VerdictWords
         string.Join(" · ", CountParts(counts, paused, blocked).Select(p => p.Text));
 
     /// <summary>
-    /// The stopped models that an open maintenance window pauses (<see cref="MaintenanceScope.WindowFor(IReadOnlyList{MaintenanceState}, ModelDefinition)"/>)
+    /// The stopped models that an open maintenance window paused (<see cref="PausedBy"/>)
     /// and the stopped models whose start is refused until the recipe image is refreshed (<see cref="ModelStatus.ImageChanged"/>).
     /// A model can be both. Zero when the snapshot holds no states.
     /// </summary>
@@ -154,15 +154,16 @@ public static class VerdictWords
 
     /// <summary>
     /// The one "paused" rule of the Overview (the verdict's count and the Models card's "paused, clients get 503" flag):
-    /// the open window that pauses <paramref name="model"/>, by the router's own rule (<see cref="MaintenanceScope.WindowFor(IReadOnlyList{MaintenanceState}, ModelDefinition)"/>:
-    /// the models a window lists, else a global window, the model under test, or a model on the window's node that is not
-    /// exempt). Null when nothing pauses it.
+    /// the open window whose job paused <paramref name="model"/>, the one that lists it in
+    /// <see cref="MaintenanceState.PausedModelIds"/> (a restoration holds the models it has not put back). A window that
+    /// lists nothing (a benchmark, a tuning run, recovery mode) pauses the API for every model it covers, and the
+    /// verdict's first line says so once; it does not make every stopped model a paused one. Null when no window lists it.
     /// </summary>
     public static MaintenanceState? PausedBy(IReadOnlyList<MaintenanceState> windows, ModelDefinition model)
     {
         ArgumentNullException.ThrowIfNull(windows);
         ArgumentNullException.ThrowIfNull(model);
-        return windows.Count == 0 ? null : MaintenanceScope.WindowFor(windows, model);
+        return windows.FirstOrDefault(w => w.PausedModelIds?.Contains(model.Id, StringComparer.Ordinal) == true);
     }
 
     /// <summary>
